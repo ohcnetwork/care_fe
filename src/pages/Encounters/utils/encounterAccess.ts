@@ -3,12 +3,14 @@ import { HTTPError } from "@/Utils/request/types";
 export function isEncounterAccessDenied({
   isPrimaryEncounterLoading,
   isPatientLoading,
+  isSelectedEncounterLoading,
   canReadClinicalData,
   canReadSelectedEncounter,
   primaryEncounterError,
 }: {
   isPrimaryEncounterLoading: boolean;
   isPatientLoading: boolean;
+  isSelectedEncounterLoading: boolean;
   canReadClinicalData: boolean;
   canReadSelectedEncounter: boolean;
   primaryEncounterError: Error | null;
@@ -24,7 +26,7 @@ export function isEncounterAccessDenied({
     return true;
   }
 
-  if (primaryEncounterError) {
+  if (primaryEncounterError || isSelectedEncounterLoading) {
     return false;
   }
 

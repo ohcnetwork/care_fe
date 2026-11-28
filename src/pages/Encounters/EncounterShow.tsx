@@ -103,6 +103,7 @@ export const EncounterShow = (props: Props) => {
   const accessDenied = isEncounterAccessDenied({
     isPrimaryEncounterLoading,
     isPatientLoading,
+    isSelectedEncounterLoading,
     canReadClinicalData,
     canReadSelectedEncounter,
     primaryEncounterError,

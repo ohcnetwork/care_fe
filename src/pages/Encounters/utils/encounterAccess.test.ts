@@ -23,6 +23,18 @@ test("denies encounter access when primary encounter returns 403 even if patient
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
+      canReadClinicalData: true,
+      canReadSelectedEncounter: false,
+      primaryEncounterError: forbiddenError,
+    }),
+    true,
+  );
+  assert.equal(
+    isEncounterAccessDenied({
+      isPrimaryEncounterLoading: false,
+      isPatientLoading: false,
+      isSelectedEncounterLoading: true,
       canReadClinicalData: true,
       canReadSelectedEncounter: false,
       primaryEncounterError: forbiddenError,
@@ -31,11 +43,12 @@ test("denies encounter access when primary encounter returns 403 even if patient
   );
 });
 
-test("waits until both primary encounter and patient queries finish loading", () => {
+test("waits until primary encounter, patient, and selected encounter queries finish loading", () => {
   assert.equal(
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: true,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: false,
       canReadSelectedEncounter: false,
       primaryEncounterError: null,
@@ -46,9 +59,21 @@ test("waits until both primary encounter and patient queries finish loading", ()
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: true,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: true,
       canReadSelectedEncounter: false,
       primaryEncounterError: forbiddenError,
+    }),
+    false,
+  );
+  assert.equal(
+    isEncounterAccessDenied({
+      isPrimaryEncounterLoading: false,
+      isPatientLoading: false,
+      isSelectedEncounterLoading: true,
+      canReadClinicalData: false,
+      canReadSelectedEncounter: false,
+      primaryEncounterError: null,
     }),
     false,
   );
@@ -59,6 +84,7 @@ test("allows access when primary encounter loads and user can read clinical data
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: true,
       canReadSelectedEncounter: false,
       primaryEncounterError: null,
@@ -69,6 +95,7 @@ test("allows access when primary encounter loads and user can read clinical data
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: false,
       canReadSelectedEncounter: true,
       primaryEncounterError: null,
@@ -82,6 +109,7 @@ test("denies access when primary encounter loads without clinical or encounter r
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: false,
       canReadSelectedEncounter: false,
       primaryEncounterError: null,
@@ -95,6 +123,7 @@ test("does not misclassify non-403 primary encounter errors as permission denied
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: true,
       canReadSelectedEncounter: false,
       primaryEncounterError: notFoundError,
@@ -105,6 +134,7 @@ test("does not misclassify non-403 primary encounter errors as permission denied
     isEncounterAccessDenied({
       isPrimaryEncounterLoading: false,
       isPatientLoading: false,
+      isSelectedEncounterLoading: false,
       canReadClinicalData: false,
       canReadSelectedEncounter: false,
       primaryEncounterError: new Error("Network Error"),
