@@ -172,7 +172,7 @@ export function BedBoard({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2
               id={headingId}
-              className="text-xl leading-tight font-semibold break-words"
+              className="min-w-0 text-xl leading-tight font-semibold wrap-anywhere"
             >
               {location.name}
             </h2>
