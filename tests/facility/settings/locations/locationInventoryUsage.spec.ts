@@ -10,13 +10,25 @@ function locationRow(page: Page, name: string) {
   });
 }
 
-async function reopenLocation(page: Page, name: string) {
+async function reopenLocation(
+  page: Page,
+  name: string,
+  kind: "location" | "bed" = "location",
+) {
   // Reload so persisted API data, rather than cached form state, is verified.
   await page.reload();
   await page.getByRole("textbox", { name: "Search by name" }).fill(name);
-  await locationRow(page, name)
-    .getByRole("button", { name: "Edit Location" })
-    .click();
+  if (kind === "bed") {
+    // Beds sit in a grid; a tile opens the same edit sheet.
+    await page
+      .locator('[data-cy="location-beds"]')
+      .getByRole("button", { name, exact: true })
+      .click();
+  } else {
+    await locationRow(page, name)
+      .getByRole("button", { name: "Edit Location" })
+      .click();
+  }
 }
 
 async function selectInventoryUsage(page: Page, usage: string) {
@@ -28,7 +40,7 @@ async function selectInventoryUsage(page: Page, usage: string) {
 
 async function saveLocation(page: Page, action: "Create" | "Update") {
   await page.getByRole("button", { name: action, exact: true }).click();
-  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
 }
 
 test.describe("Facility Location Inventory Usage", () => {
@@ -91,7 +103,7 @@ test.describe("Facility Location Inventory Usage", () => {
         page.getByRole("combobox", { name: "Inventory Usage", exact: true }),
       ).toContainText("None");
       await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).not.toBeVisible();
+      await expect(page.getByRole("dialog")).toBeHidden();
       await locationRow(page, parentName).click();
     });
 
@@ -111,12 +123,12 @@ test.describe("Facility Location Inventory Usage", () => {
 
     await test.step("Reload and verify the saved usage on each bed", async () => {
       for (const index of [1, 2]) {
-        await reopenLocation(page, `${bedName} ${index}`);
+        await reopenLocation(page, `${bedName} ${index}`, "bed");
         await expect(
           page.getByRole("combobox", { name: "Inventory Usage", exact: true }),
         ).toContainText("Consumption");
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("dialog")).not.toBeVisible();
+        await expect(page.getByRole("dialog")).toBeHidden();
       }
     });
   });

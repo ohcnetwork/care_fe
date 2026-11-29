@@ -1,4 +1,3 @@
-import { booleanFromString } from "@/common/utils";
 import { AnimatedCounter } from "@/components/Common/AnimatedCounter";
 import BackButton from "@/components/Common/BackButton";
 import Page from "@/components/Common/Page";
@@ -12,7 +11,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -33,6 +31,7 @@ import {
 } from "@/components/ui/tooltip";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { queueBoardSearch } from "@/lib/router/search/queues";
 import { ManageQueueFinishedTab } from "@/pages/Facility/queues/ManageQueueFinishedTab";
 import { ManageQueueOngoingTab } from "@/pages/Facility/queues/ManageQueueOngoingTab";
 import QueueFormSheet from "@/pages/Facility/queues/QueueFormSheet";
@@ -48,6 +47,7 @@ import careConfig from "@careConfig";
 import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "date-fns";
 import { ChevronLeft, Edit3, InfoIcon, SettingsIcon } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getQueueBoardPath, getTokenQueueStatusCount } from "./utils";
 
@@ -68,9 +68,10 @@ export function ManageQueuePage({
 }: ManageQueuePageProps) {
   const { t } = useTranslation();
   const resource = useScheduleResource();
-  const [qParams, setQueryParams] = useQueryParams<{
-    autoRefresh?: string;
-  }>();
+  const [editOpen, setEditOpen] = useState(false);
+  const [servicePointsOpen, setServicePointsOpen] = useState(false);
+
+  const [qParams, setQueryParams] = useQueryParams(queueBoardSearch);
   const { data: queue, isLoading: isQueueLoading } = useQuery({
     queryKey: ["tokenQueue", facilityId, queueId],
     queryFn: query(tokenQueueApi.get, {
@@ -103,10 +104,7 @@ export function ManageQueuePage({
     return <QueueManagementSkeleton />;
   }
 
-  const shouldAutoRefresh = booleanFromString(
-    qParams.autoRefresh ?? "",
-    careConfig.enableAutoRefresh,
-  );
+  const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
 
   return (
     <Page
@@ -190,7 +188,11 @@ export function ManageQueuePage({
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("settings")}
+                >
                   <SettingsIcon />
                 </Button>
               </DropdownMenuTrigger>
@@ -214,29 +216,29 @@ export function ManageQueuePage({
                   </div>
                 </div>
                 <DropdownMenuSeparator className="sm:hidden" />
-                <ManageServicePointsDialog
-                  trigger={
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <SettingsIcon className="mr-2 size-4" />
-                      {t("manage_service_points")}
-                    </DropdownMenuItem>
-                  }
-                />
-                <QueueFormSheet
-                  facilityId={facilityId}
-                  resourceType={resourceType}
-                  resourceId={resourceId}
-                  queueId={queueId}
-                  trigger={
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <Edit3 className="mr-2 size-4" />
-                      {t("edit_queue_name")}
-                    </DropdownMenuItem>
-                  }
-                />
+                <DropdownMenuItem onSelect={() => setServicePointsOpen(true)}>
+                  <SettingsIcon className="mr-2 size-4" />
+                  {t("manage_service_points")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                  <Edit3 className="mr-2 size-4" />
+                  {t("edit_queue_name")}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </DropdownMenuContent>
             </DropdownMenu>
+            <ManageServicePointsDialog
+              open={servicePointsOpen}
+              onOpenChange={setServicePointsOpen}
+            />
+            <QueueFormSheet
+              facilityId={facilityId}
+              resourceType={resourceType}
+              resourceId={resourceId}
+              queueId={queueId}
+              open={editOpen}
+              onOpenChange={setEditOpen}
+            />
           </div>
         </div>
 
@@ -336,63 +338,85 @@ function QueueManagementSkeleton() {
 }
 
 function ManageServicePointsDialog({
-  trigger,
-  ...props
+  open,
+  onOpenChange,
 }: {
-  trigger: React.ReactNode;
-} & React.ComponentProps<typeof Dialog>) {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
 
-  const { allServicePoints, assignedServicePointIds, toggleServicePoint } =
-    useQueueServicePoints();
-
-  if (!allServicePoints) {
-    return (
-      <DialogContent className="w-[95vw] max-w-md">
-        <DialogHeader>
-          <Skeleton className="h-6 w-48" />
-        </DialogHeader>
-        <div className="space-y-2">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="flex items-center space-x-3 p-3">
-              <Skeleton className="size-4 rounded" />
-              <Skeleton className="h-4 flex-1" />
-            </div>
-          ))}
-        </div>
-      </DialogContent>
-    );
-  }
-
   return (
-    <Dialog {...props}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[95vw] max-w-md">
         <DialogHeader>
           <DialogTitle>{t("assigned_service_points")}</DialogTitle>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto -mx-2 px-2">
-          {allServicePoints.map((subQueue) => {
-            const isSelected = assignedServicePointIds.includes(subQueue.id);
-            return (
-              <Label
-                key={subQueue.id}
-                className="flex items-center justify-between rounded-sm w-full p-3 hover:bg-gray-100 cursor-pointer"
-              >
-                <div className="flex items-center space-x-3">
-                  <Checkbox
-                    checked={isSelected}
-                    onCheckedChange={(checked) =>
-                      toggleServicePoint(subQueue.id, checked)
-                    }
-                  />
-                  <span className="text-sm font-medium">{subQueue.name}</span>
-                </div>
-              </Label>
-            );
-          })}
-        </div>
+        <ManageServicePointsList />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ManageServicePointsList() {
+  const { t } = useTranslation();
+  const {
+    allServicePoints,
+    isError,
+    assignedServicePointIds,
+    toggleServicePoint,
+  } = useQueueServicePoints();
+
+  if (isError) {
+    return (
+      <p className="p-3 text-sm text-muted-foreground">
+        {t("error_loading_service_points")}
+      </p>
+    );
+  }
+
+  if (!allServicePoints) {
+    return (
+      <div className="space-y-2">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="flex items-center space-x-3 p-3">
+            <Skeleton className="size-4 rounded" />
+            <Skeleton className="h-4 flex-1" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (allServicePoints.length === 0) {
+    return (
+      <p className="p-3 text-sm text-muted-foreground">
+        {t("no_service_points_found")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="max-h-[60vh] overflow-y-auto -mx-2 px-2">
+      {allServicePoints.map((subQueue) => {
+        const isSelected = assignedServicePointIds.includes(subQueue.id);
+        return (
+          <Label
+            key={subQueue.id}
+            className="flex items-center justify-between rounded-sm w-full p-3 hover:bg-gray-100 cursor-pointer"
+          >
+            <div className="flex items-center space-x-3">
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={(checked) =>
+                  toggleServicePoint(subQueue.id, checked)
+                }
+              />
+              <span className="text-sm font-medium">{subQueue.name}</span>
+            </div>
+          </Label>
+        );
+      })}
+    </div>
   );
 }

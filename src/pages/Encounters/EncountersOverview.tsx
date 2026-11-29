@@ -2,7 +2,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 import { navigate } from "@/lib/router/navigate";
 import { EncounterList } from "@/pages/Encounters/EncounterList";
-import LocationList from "@/pages/Facility/locations/LocationList";
+import BedBoardPage from "@/pages/Facility/locations/bed-board/BedBoardPage";
 import { EncounterClass } from "@/types/emr/encounter/encounter";
 
 interface EncountersOverviewProps {
@@ -31,15 +31,19 @@ export default function EncountersOverview({
         }}
       >
         <TabsContent value="patients">
-          <EncounterList
-            key={`${facilityId}:${encounterClass ?? "all"}`}
-            facilityId={facilityId}
-            encounterClass={encounterClass}
-          />
+          {tab === "patients" && (
+            <EncounterList
+              key={`${facilityId}:${encounterClass ?? "all"}`}
+              facilityId={facilityId}
+              encounterClass={encounterClass}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="locations">
-          <LocationList facilityId={facilityId} locationId={locationId} />
+          {tab === "locations" && (
+            <BedBoardPage facilityId={facilityId} locationId={locationId} />
+          )}
         </TabsContent>
       </Tabs>
     </div>
