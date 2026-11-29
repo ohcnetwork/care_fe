@@ -36,7 +36,7 @@ import { SchedulingTimeZoneCallout } from "@/pages/Appointments/components/Sched
 import {
   formatSchedulingTimeRange,
   getAppointmentsSchedulingTimeZone,
-  getClinicDateFromInstant,
+  getRescheduleStartDate,
   getSchedulingTimeZoneSuffix,
 } from "@/pages/Appointments/schedulingTimeZone";
 import {
@@ -868,13 +868,13 @@ const AppointmentActions = ({
   const [selectedSlotId, setSelectedSlotId] = useState<string>();
 
   const [selectedDate, setSelectedDate] = useState(() =>
-    getClinicDateFromInstant(appointment.token_slot.start_datetime),
+    getRescheduleStartDate(appointment.token_slot.start_datetime),
   );
 
   useEffect(() => {
     if (isRescheduleOpen) {
       setSelectedDate(
-        getClinicDateFromInstant(appointment.token_slot.start_datetime),
+        getRescheduleStartDate(appointment.token_slot.start_datetime),
       );
       setSelectedSlotId(undefined);
     }

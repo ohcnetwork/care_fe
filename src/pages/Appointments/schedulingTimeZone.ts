@@ -3,7 +3,7 @@
  * times use schedulingTimeZone (default Asia/Kolkata). Plain yyyy-MM-dd still
  * goes to the API; those strings mean clinic calendar days, not viewer locale.
  */
-import { addDays, subDays } from "date-fns";
+import { addDays, max, subDays } from "date-fns";
 
 import careConfig from "@careConfig";
 
@@ -44,6 +44,21 @@ export function getClinicDateFromInstant(
   return parseLocalDate(
     facilityLocalDateQueryString(parseDate(date), timeZone),
   )!;
+}
+
+/**
+ * Day the reschedule calendar opens on: the slot's clinic day, or clinic today
+ * when that day has passed (a past day has no slots to pick).
+ */
+export function getRescheduleStartDate(
+  slotStart: DateLike,
+  timeZone: string = getAppointmentsSchedulingTimeZone(),
+  at: Date = new Date(),
+): Date {
+  return max([
+    getClinicDateFromInstant(slotStart, timeZone),
+    getClinicTodayDate(timeZone, at),
+  ]);
 }
 
 /**

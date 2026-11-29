@@ -12,6 +12,7 @@ import {
   formatSchedulingTimeRange,
   getClinicShortDateRangeOptions,
   getClinicTodayYmd,
+  getRescheduleStartDate,
   getSchedulingTimeZoneAbbreviation,
   getSchedulingTimeZoneSuffix,
   shouldShowSchedulingTimeZoneHint,
@@ -265,5 +266,22 @@ test("a midnight IST instant counts as the clinic day, not the UTC day", () => {
       "Asia/Kolkata",
     ),
     false,
+  );
+});
+
+test("reschedule opens on the slot's day, or clinic today when that day has passed", () => {
+  const zone = "Asia/Kolkata";
+  // 4:53 PM on Nov 29 in India
+  const now = new Date("2026-11-29T11:23:00.000Z");
+  const startDay = (slotStart: string, at = now) =>
+    format(getRescheduleStartDate(slotStart, zone, at), "yyyy-MM-dd");
+
+  assert.equal(startDay("2026-11-24T06:18:00.000Z"), "2026-11-29");
+  assert.equal(startDay("2026-12-02T04:30:00.000Z"), "2026-12-02");
+  assert.equal(startDay("2026-11-29T03:30:00.000Z"), "2026-11-29");
+
+  assert.equal(
+    startDay("2026-11-26T18:00:00.000Z", new Date("2026-11-26T18:40:00.000Z")),
+    "2026-11-27",
   );
 });
