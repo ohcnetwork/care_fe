@@ -15,7 +15,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -66,7 +65,6 @@ import { goBack } from "@/Utils/utils";
 const createRequestOrderFormSchema = (
   t: (key: string) => string,
   internal: boolean,
-  isEditMode: boolean,
 ) =>
   z.object({
     name: z.string().trim().min(1, t("name_is_required")),
@@ -75,14 +73,12 @@ const createRequestOrderFormSchema = (
     category: z.enum(RequestOrderCategory),
     priority: z.enum(RequestOrderPriority),
     reason: z.enum(RequestOrderReason),
-    supplier:
-      internal || isEditMode
-        ? z.string().optional()
-        : z.string().min(1, t("supplier_required")),
-    origin:
-      internal && !isEditMode
-        ? z.string().min(1, t("origin_required"))
-        : z.string().optional(),
+    supplier: internal
+      ? z.string().optional()
+      : z.string().min(1, t("supplier_required")),
+    origin: internal
+      ? z.string().min(1, t("origin_required"))
+      : z.string().optional(),
     destination: z.string().min(1, t("destination_required")),
     tags: z.array(z.string()),
   });
@@ -138,7 +134,6 @@ export default function RequestOrderForm({
         name: supplierSearchQuery || undefined,
       },
     }),
-    enabled: !internal && !isEditMode,
   });
 
   const {
@@ -156,13 +151,15 @@ export default function RequestOrderForm({
       },
     }),
     select: (data: PaginatedResponse<LocationRead>) => {
-      // Only inventory locations other than the current one
+      // Only inventory locations other than the current one; keep an existing
+      // order's origin so it still shows when editing
       return data.results.filter(
         (location) =>
-          location.id !== locationId && location.inventory_usage !== "none",
+          location.id !== locationId &&
+          (location.inventory_usage !== "none" ||
+            location.id === existingData?.origin?.id),
       );
     },
-    enabled: internal && !isEditMode,
   });
 
   const vendorOptions =
@@ -178,9 +175,7 @@ export default function RequestOrderForm({
     })) || [];
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(
-      createRequestOrderFormSchema(t, internal, isEditMode),
-    ),
+    resolver: zodResolver(createRequestOrderFormSchema(t, internal)),
     defaultValues: {
       name: "",
       note: "",
@@ -255,13 +250,8 @@ export default function RequestOrderForm({
   function onSubmit(data: FormValues) {
     if (isEditMode && requestOrderId) {
       updateRequestOrder({
+        ...data,
         id: requestOrderId,
-        name: data.name,
-        note: data.note,
-        intent: data.intent,
-        category: data.category,
-        priority: data.priority,
-        reason: data.reason,
         status: existingData?.status || RequestOrderStatus.draft,
       });
     } else {
@@ -335,34 +325,15 @@ export default function RequestOrderForm({
                   />
 
                   <div className="grid sm:grid-cols-2 gap-4 items-start">
-                    <FormField
-                      control={form.control}
-                      name={internal ? "origin" : "supplier"}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            {internal ? t("deliver_from") : t("vendor")}
-                          </FormLabel>
-                          {isEditMode ? (
-                            <>
-                              <FormControl>
-                                <Input
-                                  className="h-9 cursor-default bg-gray-100 text-gray-600"
-                                  value={
-                                    (internal
-                                      ? existingData?.origin?.name
-                                      : existingData?.supplier?.name) ?? ""
-                                  }
-                                  readOnly
-                                />
-                              </FormControl>
-                              <FormDescription>
-                                {internal
-                                  ? t("deliver_from_cannot_be_changed")
-                                  : t("vendor_cannot_be_changed")}
-                              </FormDescription>
-                            </>
-                          ) : (
+                    {!isEditMode && (
+                      <FormField
+                        control={form.control}
+                        name={internal ? "origin" : "supplier"}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>
+                              {internal ? t("deliver_from") : t("vendor")}
+                            </FormLabel>
                             <FormControl>
                               <Autocomplete
                                 options={
@@ -397,11 +368,11 @@ export default function RequestOrderForm({
                                 }
                               />
                             </FormControl>
-                          )}
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                     <FormField
                       control={form.control}
                       name="intent"
