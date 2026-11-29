@@ -85,8 +85,15 @@ export function UserCard(props: UserCardProps) {
   const { t } = useTranslation();
   const responsibilities = user.role_orgs ?? [];
   const visibleResponsibilities = responsibilities.slice(0, 2);
-  const additionalResponsibilities =
-    responsibilities.length - visibleResponsibilities.length;
+  const hiddenResponsibilities = responsibilities.slice(2);
+  const detailsLink = facility ? (
+    <Link
+      to="/facility/$facilityId/users/$username"
+      params={{ facilityId: facility, username: user.username }}
+    />
+  ) : (
+    <Link to="/users/$username" params={{ username: user.username }} />
+  );
   const handleExit = () => {
     if (facility) {
       navigate({
@@ -142,42 +149,55 @@ export function UserCard(props: UserCardProps) {
                 {editRoleAction}
               </div>
             )}
+            {visibleResponsibilities.length > 0 && (
+              <ul
+                aria-label={t("role_organizations")}
+                className="mt-3 flex flex-wrap items-center gap-1.5"
+              >
+                {visibleResponsibilities.map((membership) => (
+                  <li key={membership.id} className="min-w-0 max-w-full">
+                    <Badge
+                      variant="secondary"
+                      size="sm"
+                      className="max-w-full"
+                      title={membership.organization.name}
+                    >
+                      <span className="truncate">
+                        {membership.organization.name}
+                      </span>
+                    </Badge>
+                  </li>
+                ))}
+                {hiddenResponsibilities.length > 0 && (
+                  <li>
+                    <Badge
+                      render={detailsLink}
+                      variant="outline"
+                      size="sm"
+                      className="hit-area-y-3 overflow-visible text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                      title={hiddenResponsibilities
+                        .map((membership) => membership.organization.name)
+                        .join(", ")}
+                    >
+                      +
+                      {t("count_more", {
+                        count: hiddenResponsibilities.length,
+                      })}
+                    </Badge>
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
         </div>
-        <div className="mt-2 -mx-2 -mb-2 sm:-mx-4 sm:-mb-4 rounded-md py-4 px-4 bg-gray-50 flex items-center justify-between gap-2">
+        <div className="mt-2 -mx-2 -mb-2 sm:-mx-4 sm:-mb-4 rounded-md py-4 px-4 bg-gray-50 flex justify-end gap-2">
           {!user.deleted ? (
             <>
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {visibleResponsibilities.map((membership) => (
-                  <Badge
-                    key={membership.id}
-                    variant="outline"
-                    className="w-auto"
-                    size="sm"
-                  >
-                    {membership.organization.name}
-                  </Badge>
-                ))}
-                {additionalResponsibilities > 0 && (
-                  <Button
-                    variant="outline"
-                    className="h-4 w-fit px-2 text-xs"
-                    aria-label={t("see_count_more_responsibilities", {
-                      count: additionalResponsibilities,
-                    })}
-                    onClick={handleExit}
-                  >
-                    +{t("count_more", { count: additionalResponsibilities })}
-                  </Button>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center justify-end gap-2">
-                {actions}
-                <Button variant="outline" size="sm" onClick={handleExit}>
-                  <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
-                  <span>{t("see_details")}</span>
-                </Button>
-              </div>
+              {actions}
+              <Button variant="outline" size="sm" onClick={handleExit}>
+                <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
+                <span>{t("see_details")}</span>
+              </Button>
             </>
           ) : (
             <div className="bg-gray-200 rounded-md px-2 py-1 text-sm inline-block">
