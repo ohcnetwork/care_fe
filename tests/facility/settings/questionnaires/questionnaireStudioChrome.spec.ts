@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   addTopLevelQuestion,
+  clickCanvasQuestionLabel,
   createQuestionnaireAndOpenBuilder,
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
@@ -140,7 +141,7 @@ test.describe("Questionnaire v2 studio chrome", () => {
     await test.step("Each plain leaf label selects its inspector for title editing", async () => {
       for (const [index, title] of leafTitles.entries()) {
         await nav.getByRole("button", { name: outerTitle }).click();
-        await leafBlock(title).getByText(title, { exact: true }).click();
+        await clickCanvasQuestionLabel(leafBlock(title));
         await expect(titleInput).toHaveValue(title);
         await expect(titleInput).toBeFocused();
         await expect(
@@ -216,9 +217,7 @@ test.describe("Questionnaire v2 studio chrome", () => {
       await page
         .getByRole("textbox", { name: "Question Title" })
         .pressSequentially(`Fixed ${stamp}`);
-      await expect(
-        page.getByRole("button", { name: "to fix" }),
-      ).not.toBeVisible();
+      await expect(page.getByRole("button", { name: "to fix" })).toBeHidden();
       await expect(page.getByText("Ready to save")).toBeVisible();
     });
   });
@@ -281,7 +280,7 @@ test.describe("Questionnaire v2 studio chrome", () => {
       ).toBeVisible();
       await expect(
         nav.getByRole("button", { name: `Alpha ${stamp}` }),
-      ).not.toBeVisible();
+      ).toBeHidden();
       // Insert separators are positional in the filtered list — they hide
       // while a filter is active so an insert can't land at the wrong
       // index; the footer add stays reachable.
