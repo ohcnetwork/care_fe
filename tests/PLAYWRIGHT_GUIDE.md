@@ -97,7 +97,7 @@ const accountId = getAccountId();
 
 // Patient pages
 /facility/${facilityId}/patient/${patientId}/encounter/${encounterId}
-/facility/${facilityId}/patient/${patientId}/profile
+/facility/${facilityId}/patient/${patientId}
 /facility/${facilityId}/encounters
 
 // Admin pages
