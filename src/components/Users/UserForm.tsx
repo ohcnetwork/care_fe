@@ -1076,13 +1076,7 @@ export default function UserForm({
                     control={form.control}
                     name="role_orgs"
                     render={({ field }) => (
-                      // react-hook-form focuses this wrapper when role_orgs is the
-                      // invalid field, which scrolls the list and its error into view.
-                      <UserFormItem
-                        ref={field.ref}
-                        tabIndex={-1}
-                        className="outline-none"
-                      >
+                      <UserFormItem>
                         <FormControl>
                           <RoleOrgAccessEditor
                             value={field.value || []}

@@ -174,7 +174,7 @@ export function RoleOrgAccessEditor({
                   })
                 }
                 context={RoleContext.ROLE_ORG}
-                disabled={disabled || !entry.organization}
+                disabled={disabled}
                 placeholder={t("select_designation")}
                 aria-invalid={!!rowErrors?.[index]?.role}
               />
@@ -318,7 +318,6 @@ export function RoleOrgAccessSummary({
                       value={newRole}
                       onChange={setNewRole}
                       context={RoleContext.ROLE_ORG}
-                      disabled={!newOrg}
                       placeholder={t("select_designation")}
                     />
                     <Button
