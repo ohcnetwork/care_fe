@@ -766,7 +766,11 @@ for (const layout of ["desktop", "mobile"] as const) {
       await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/facility/${facility.id}/encounters/patients/all`);
     const search = page.getByRole("combobox", { name: /^search visits$/i });
-    const field = page.getByRole("combobox", { name: /^search field$/i });
+    // On mobile the field list opens in a drawer from a button, as the other
+    // pickers do there; on desktop it is a select.
+    const field = page.getByRole(layout === "mobile" ? "button" : "combobox", {
+      name: /^search field$/i,
+    });
     const clearText = page.getByRole("button", { name: /^clear search$/i });
     const scan = page.getByRole("button", { name: /^scan patient qr code$/i });
     await search.fill("Taylor");
@@ -1324,6 +1328,10 @@ test.describe("All encounters search", () => {
     await expect(page.getByRole("option")).toContainText(
       "Too many digits for a Singapore number",
     );
+    // The country list hands focus back to the number once it has closed; a
+    // key pressed before then goes to the closing list instead.
+    await expect(page.getByPlaceholder("Search country...")).toHaveCount(0);
+    await expect(searchBox(page)).toBeFocused();
     await searchBox(page).press("Backspace");
     await expect(searchBox(page)).toHaveValue("987654321");
   });
