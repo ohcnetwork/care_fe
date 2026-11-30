@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 
 import type { Question } from "@/types/questionnaire/question";
 
+import type { StoredAnswer } from "@/components/QuestionnaireV2/shared/storedAnswers";
 import { RegisteredGroupView } from "./RegisteredGroupView";
 import {
   getQuestionGroup,
@@ -9,7 +10,8 @@ import {
   subscribeToQuestionGroups,
 } from "./registry";
 import { compatibleGroupFields, incompatibleGroupQuestions } from "./schema";
-import { storedGroupFields, type StoredGroupAnswer } from "./storedGroupFields";
+
+import { storedGroupFields } from "./storedGroupFields";
 
 const noop = () => {};
 
@@ -19,7 +21,7 @@ export function RegisteredGroupAnswerView({
   fallback,
 }: {
   question: Question;
-  responses: readonly StoredGroupAnswer[];
+  responses: readonly StoredAnswer[];
   fallback: ReactNode;
 }) {
   useSyncExternalStore(

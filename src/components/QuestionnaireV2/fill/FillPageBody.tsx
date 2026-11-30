@@ -32,6 +32,7 @@ import type {
   SubjectType,
 } from "@/types/questionnaire/questionnaire";
 
+import { CopyLastButton } from "./CopyLastButton";
 import { FillFormSection } from "./FillFormSection";
 import { FillHeader } from "./FillHeader";
 import {
@@ -484,6 +485,7 @@ export function FillPageBody({
                   }
                   onStore={handleStore}
                   onRemove={forms.length > 1 ? removeForm : undefined}
+                  headerActions={<CopyLastButton subject={subject} />}
                   frozen={frozen}
                 />
               ))}
