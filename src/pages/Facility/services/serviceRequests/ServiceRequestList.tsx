@@ -5,6 +5,10 @@ import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
+import { getPermissions } from "@/common/Permissions";
+import { usePermissions } from "@/context/PermissionContext";
+import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -183,6 +187,12 @@ export default function ServiceRequestList({
   locationId: string;
 }) {
   const { t } = useTranslation();
+  const { facility } = useCurrentFacility();
+  const { hasPermission } = usePermissions();
+  const { canWriteSpecimen } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
     schema: serviceRequestListSearch,
     limit: 14,
@@ -357,6 +367,7 @@ export default function ServiceRequestList({
   // Specimens are collected one patient at a time.
   const selection = useServiceRequestSelection(serviceRequests, {
     enabled:
+      canWriteSpecimen &&
       !!qParams.patient &&
       (!qParams.status || qParams.status === Status.active),
     resetKey: JSON.stringify(qParams),
