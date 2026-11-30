@@ -142,7 +142,6 @@ test.describe("Patient Service Request Tab", () => {
       .first()
       .getByRole("button", { name: "See Details" })
       .click();
-    await page.waitForLoadState("networkidle");
     const specimens = page.locator("section").filter({ hasText: "To collect" });
     const quantity = specimens.getByRole("spinbutton", { name: "Quantity" });
     await quantity.fill("2");
@@ -205,7 +204,6 @@ test("should fill result value, capture a photo and save results", async ({
     .first()
     .getByRole("button", { name: "See Details" })
     .click();
-  await page.waitForLoadState("networkidle");
 
   // Collect the specimen so a diagnostic report can be created
   const specimens = page.locator("section").filter({ hasText: "To collect" });

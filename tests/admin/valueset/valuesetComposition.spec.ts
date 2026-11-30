@@ -34,7 +34,6 @@ test.beforeEach(async ({ page }) => {
             username: "composition-admin",
             first_name: "Composition",
             last_name: "Admin",
-            user_type: "administrator",
             is_superuser: true,
             permissions: [],
             facilities: [],
@@ -249,7 +248,7 @@ for (const disableComposition of [false, true]) {
           preview.getByText(previewDisplay(disableComposition), {
             exact: true,
           }),
-        ).not.toBeVisible();
+        ).toBeHidden();
       } finally {
         releaseChangedPreview();
       }

@@ -129,6 +129,7 @@ export function ServiceRequestSpecimenWorkflow({
     setLabel(null);
   };
   const [expanded, setExpanded] = useState<boolean | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const handleCollect = (item: PendingSpecimen) => {
     if (isSaving) return;
@@ -204,20 +205,21 @@ export function ServiceRequestSpecimenWorkflow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <SpecimenHistorySheet
-                specimens={request.specimens.filter(({ status }) =>
-                  DISCARDED_STATUSES.includes(status),
-                )}
+              <DropdownMenuItem
+                onSelect={() => setHistoryOpen(true)}
+                onClick={(e) => e.stopPropagation()}
               >
-                <DropdownMenuItem
-                  onSelect={(e) => e.preventDefault()}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {t("view_specimen_history")}
-                </DropdownMenuItem>
-              </SpecimenHistorySheet>
+                {t("view_specimen_history")}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <SpecimenHistorySheet
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            specimens={request.specimens.filter(({ status }) =>
+              DISCARDED_STATUSES.includes(status),
+            )}
+          />
           {allCollected && (
             <Button
               variant="ghost"

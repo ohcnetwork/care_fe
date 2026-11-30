@@ -42,7 +42,14 @@ export function SpecimenDiscardDialog({
   const [reason, setReason] = useState<SpecimenStatus | null>(null);
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        // A dismissed reason must not come back when the dialog reopens.
+        if (!next) setReason(null);
+        onOpenChange(next);
+      }}
+    >
       <AlertDialogContent>
         {/* The dialog's gap already spaces the reasons from the header. */}
         <AlertDialogHeader className="pb-0 md:pb-0">

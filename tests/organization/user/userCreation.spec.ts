@@ -42,6 +42,29 @@ test.describe("User Creation", () => {
     await validateFieldError(page, "Gender", "Gender is required");
   });
 
+  test("Require both responsibility and designation in a responsibility assignment", async ({
+    page,
+  }) => {
+    const incompleteMessage =
+      "Select both a responsibility and a designation for each assignment, or remove the incomplete one.";
+
+    await page.getByRole("button", { name: "Add User" }).click();
+    const sheet = page.getByRole("dialog");
+
+    await sheet
+      .getByRole("combobox")
+      .filter({ hasText: "Select organization" })
+      .click();
+    await page.getByPlaceholder("Search organization").fill("Nurse");
+    await page.getByRole("option", { name: "Nurse" }).click();
+
+    await sheet.getByRole("button", { name: "Create User" }).click();
+    await expect(sheet.getByText(incompleteMessage).first()).toBeVisible();
+
+    await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(sheet.getByText(incompleteMessage)).toHaveCount(0);
+  });
+
   test("Keep focus in the mobile language list when adding and removing cards", async ({
     page,
   }) => {

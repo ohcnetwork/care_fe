@@ -325,52 +325,54 @@ export default function RequestOrderForm({
                   />
 
                   <div className="grid sm:grid-cols-2 gap-4 items-start">
-                    <FormField
-                      control={form.control}
-                      name={internal ? "origin" : "supplier"}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            {internal ? t("deliver_from") : t("vendor")}
-                          </FormLabel>
-                          <FormControl>
-                            <Autocomplete
-                              options={
-                                internal ? deliveryFromOptions : vendorOptions
-                              }
-                              value={field.value || ""}
-                              onChange={field.onChange}
-                              isLoading={
-                                internal
-                                  ? isLoadingDeliveryFromLocations
-                                  : false
-                              }
-                              onSearch={
-                                internal
-                                  ? setSearchDeliveryFrom
-                                  : setSupplierSearchQuery
-                              }
-                              placeholder={
-                                internal
-                                  ? t("select_location")
-                                  : t("select_vendor")
-                              }
-                              inputPlaceholder={
-                                internal
-                                  ? t("search_location")
-                                  : t("search_vendor")
-                              }
-                              noOptionsMessage={
-                                internal
-                                  ? t("no_location_found")
-                                  : t("no_vendor_found")
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {!isEditMode && (
+                      <FormField
+                        control={form.control}
+                        name={internal ? "origin" : "supplier"}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>
+                              {internal ? t("deliver_from") : t("vendor")}
+                            </FormLabel>
+                            <FormControl>
+                              <Autocomplete
+                                options={
+                                  internal ? deliveryFromOptions : vendorOptions
+                                }
+                                value={field.value || ""}
+                                onChange={field.onChange}
+                                isLoading={
+                                  internal
+                                    ? isLoadingDeliveryFromLocations
+                                    : false
+                                }
+                                onSearch={
+                                  internal
+                                    ? setSearchDeliveryFrom
+                                    : setSupplierSearchQuery
+                                }
+                                placeholder={
+                                  internal
+                                    ? t("select_location")
+                                    : t("select_vendor")
+                                }
+                                inputPlaceholder={
+                                  internal
+                                    ? t("search_location")
+                                    : t("search_vendor")
+                                }
+                                noOptionsMessage={
+                                  internal
+                                    ? t("no_location_found")
+                                    : t("no_vendor_found")
+                                }
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                     <FormField
                       control={form.control}
                       name="intent"
@@ -379,7 +381,7 @@ export default function RequestOrderForm({
                           <FormLabel>{t("intent")}</FormLabel>
                           <Select
                             onValueChange={field.onChange}
-                            defaultValue={field.value}
+                            value={field.value}
                           >
                             <FormControl>
                               <SelectTrigger

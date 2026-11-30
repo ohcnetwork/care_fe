@@ -1,4 +1,5 @@
 import { ChevronDown, type LucideIcon, MoreVertical } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +41,7 @@ export function DiagnosticReportHeader({
   hasObservationHistory = false,
 }: DiagnosticReportHeaderProps) {
   const { t } = useTranslation();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const statusBadge = (className: string) => (
     <Badge
       variant={DIAGNOSTIC_REPORT_STATUS_COLORS[report.status]}
@@ -92,28 +94,31 @@ export function DiagnosticReportHeader({
         />
       </CollapsibleTrigger>
       {hasObservationHistory && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("view_observation_history")}
-              className="shrink-0 text-soft-foreground"
-            >
-              <MoreVertical />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <ObservationHistorySheet
-              patientId={patientId}
-              diagnosticReportId={report.id}
-            >
-              <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("view_observation_history")}
+                className="shrink-0 text-soft-foreground"
+              >
+                <MoreVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
                 {t("view_observation_history")}
               </DropdownMenuItem>
-            </ObservationHistorySheet>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ObservationHistorySheet
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            patientId={patientId}
+            diagnosticReportId={report.id}
+          />
+        </>
       )}
     </div>
   );
