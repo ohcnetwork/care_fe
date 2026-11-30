@@ -135,6 +135,9 @@ export const PERMISSION_READ_ACCOUNT = "can_read_account";
 // Charge Item Permissions
 export const PERMISSION_CREATE_CHARGE_ITEM = "can_create_charge_item";
 
+// Specimen Permissions
+export const PERMISSION_WRITE_SPECIMEN = "can_write_specimen";
+
 // Payment Reconciliation Permissions
 export const PERMISSION_WRITE_PAYMENT_RECONCILIATION =
   "can_write_payment_reconciliation";
@@ -334,6 +337,9 @@ export interface Permissions {
 
   /** Permission slug: "can_create_charge_item" */
   canCreateChargeItem: boolean;
+
+  /** Permission slug: "can_write_specimen" */
+  canWriteSpecimen: boolean;
 
   /** Permission slug: "can_write_payment_reconciliation" */
   canWritePaymentReconciliation: boolean;
@@ -608,6 +614,9 @@ export function getPermissions(
       PERMISSION_CREATE_CHARGE_ITEM,
       permissions,
     ),
+
+    // Specimen
+    canWriteSpecimen: hasPermission(PERMISSION_WRITE_SPECIMEN, permissions),
 
     // Payment Reconciliation
     canWritePaymentReconciliation: hasPermission(
