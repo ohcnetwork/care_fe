@@ -283,7 +283,7 @@ export const PractitionerSelector = ({
               resource_type: SchedulableResourceType.Practitioner,
               resource: selected[0],
             }}
-            className="size-6 rounded-full"
+            className="size-6 rounded-full after:rounded-full"
           />
           <span className="truncate">
             {formatScheduleResourceName({
@@ -382,7 +382,7 @@ export const PractitionerSelector = ({
                       <Avatar
                         imageUrl={user.profile_picture_url}
                         name={formatName(user, true)}
-                        className="size-6 rounded-full"
+                        className="size-6 rounded-full after:rounded-full"
                       />
                       <div className="flex flex-col min-w-0 flex-1">
                         <span
@@ -459,7 +459,7 @@ export const PractitionerSelector = ({
                         <Avatar
                           imageUrl={user.profile_picture_url}
                           name={formatName(user, true)}
-                          className="size-6 rounded-full"
+                          className="size-6 rounded-full after:rounded-full"
                         />
                         <div className="flex flex-col min-w-0 flex-1">
                           <span
@@ -623,7 +623,7 @@ export const PractitionerSelector = ({
                         <Avatar
                           imageUrl={user.profile_picture_url}
                           name={formatName(user, true)}
-                          className="size-8 rounded-full"
+                          className="size-8 rounded-full after:rounded-full"
                         />
                         <div className="flex flex-col min-w-0 flex-1">
                           <span
@@ -666,7 +666,7 @@ export const PractitionerSelector = ({
                       <Avatar
                         imageUrl={user.profile_picture_url}
                         name={formatName(user, true)}
-                        className="size-8 rounded-full cursor-pointer"
+                        className="size-8 rounded-full cursor-pointer after:rounded-full"
                       />
                     </TooltipTrigger>
                     <TooltipContent className="flex flex-col gap-0">
