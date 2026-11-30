@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import RadioInput from "@/components/ui/RadioInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -33,6 +32,7 @@ import {
   MedicationAdministrationStatus,
 } from "@/types/emr/medicationAdministration/medicationAdministration";
 import {
+  ACTIVE_MEDICATION_STATUSES,
   getMedicationActiveWindow,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -57,11 +57,13 @@ interface MedicineAdminFormProps {
 
 interface DosageInstructionSelectorProps {
   medication: MedicationRequestRead;
-  administrationRequest: MedicationAdministrationRequest;
-  onChange: (request: MedicationAdministrationRequest) => void;
+  selectedIndex: number;
+  onSelect: (index: number) => void;
   formId: string;
 }
 
+// An administration does not store which instruction it followed, so infer it
+// from the recorded dose.
 function findSelectedDosageIndex(
   medication: MedicationRequestRead,
   administrationRequest: MedicationAdministrationRequest,
@@ -74,20 +76,24 @@ function findSelectedDosageIndex(
       doseUnit === administrationRequest.dosage?.dose?.unit?.code
     );
   });
-  return idx >= 0 ? idx : 0;
+  if (idx >= 0) return idx;
+  // A saved partial amount matches no instruction exactly, so match on the unit.
+  const unitCode = administrationRequest.dosage?.dose?.unit?.code;
+  const unitIdx = unitCode
+    ? medication.dosage_instruction.findIndex(
+        (di) => di.dose_and_rate?.dose_quantity?.unit?.code === unitCode,
+      )
+    : -1;
+  return unitIdx >= 0 ? unitIdx : 0;
 }
 
 const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
   medication,
-  administrationRequest,
-  onChange,
+  selectedIndex,
+  onSelect,
   formId,
 }) => {
   const { t } = useTranslation();
-  const selectedIndex = findSelectedDosageIndex(
-    medication,
-    administrationRequest,
-  );
   const hasSingleInstruction = medication.dosage_instruction.length === 1;
   const allDosagesAreSame = medication.dosage_instruction.every(
     (di, _, arr) => {
@@ -99,16 +105,6 @@ const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
       );
     },
   );
-
-  const handleSelectDosage = (idx: number) => {
-    const instruction = medication.dosage_instruction[idx];
-    if (instruction) {
-      onChange({
-        ...administrationRequest,
-        dosage: getDosageFromInstruction(instruction),
-      });
-    }
-  };
 
   // If there's only one instruction or all dosages are the same, show read-only display)
   if (hasSingleInstruction || allDosagesAreSame) {
@@ -148,7 +144,7 @@ const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
       <Label>{t("select_dosage_instruction")}</Label>
       <RadioGroup
         value={String(selectedIndex)}
-        onValueChange={(value) => handleSelectDosage(parseInt(value, 10))}
+        onValueChange={(value) => onSelect(parseInt(value, 10))}
         className="space-y-2"
       >
         {medication.dosage_instruction.map((di, idx) => {
@@ -215,15 +211,69 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const [isPastTime, setIsPastTime] = useState(
-    administrationRequest.occurrence_period_start !==
-      administrationRequest.occurrence_period_end || !!administrationRequest.id,
-  );
   const [startTimeError, setStartTimeError] = useState("");
   const [endTimeError, setEndTimeError] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(
-    !!administrationRequest.id || isPastTime,
+    !!administrationRequest.id ||
+      administrationRequest.occurrence_period_start !==
+        administrationRequest.occurrence_period_end,
   );
+
+  // Ended, cancelled and erroneous prescriptions cannot be administered, so
+  // list only the active ones, and only when there is another to switch to.
+  const activeGroupRequests =
+    otherGroupRequests?.filter((req) =>
+      ACTIVE_MEDICATION_STATUSES.includes(
+        req.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
+      ),
+    ) ?? [];
+  const showGroupRequests = activeGroupRequests.some(
+    (req) => req.id !== medication.id,
+  );
+
+  const [dosageIndex, setDosageIndex] = useState(() =>
+    findSelectedDosageIndex(medication, administrationRequest),
+  );
+  // Amount actually administered, which can be less than the prescribed dose.
+  // When left blank, the prescribed dose is recorded.
+  const [amount, setAmount] = useState("");
+  const prescribedDose =
+    medication.dosage_instruction[dosageIndex]?.dose_and_rate?.dose_quantity;
+  // A saved record shows the dose that was recorded, with its own unit.
+  const displayedDose = administrationRequest.id
+    ? administrationRequest.dosage?.dose
+    : prescribedDose;
+  // Giving none is recorded with the "Not Done" status, not as a zero amount.
+  const amountError =
+    amount && !(Number(amount) > 0)
+      ? t("amount_must_be_greater_than_zero")
+      : "";
+
+  const handleDosageSelect = (index: number) => {
+    const instruction = medication.dosage_instruction[index];
+    if (!instruction) return;
+    setDosageIndex(index);
+    setAmount("");
+    onChange({
+      ...administrationRequest,
+      dosage: getDosageFromInstruction(instruction),
+    });
+  };
+
+  const handleAmountChange = (value: string) => {
+    if (!prescribedDose) return;
+    setAmount(value);
+    onChange({
+      ...administrationRequest,
+      dosage: {
+        ...administrationRequest.dosage,
+        dose: {
+          value: value || prescribedDose.value,
+          unit: prescribedDose.unit,
+        },
+      },
+    });
+  };
 
   const validateDateTime = (date: Date, isStartTime: boolean): string => {
     const now = startOfMinute(new Date());
@@ -264,16 +314,17 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
       const endDate = new Date(administrationRequest.occurrence_period_end);
       const endError = validateDateTime(endDate, false);
       setEndTimeError(endError);
-      isValid?.(!startError && !endError);
+      isValid?.(!startError && !endError && !amountError);
     } else {
       setEndTimeError("");
-      isValid?.(!startError);
+      isValid?.(!startError && !amountError);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     administrationRequest.occurrence_period_start,
     administrationRequest.occurrence_period_end,
     administrationRequest.status,
+    amountError,
   ]);
 
   const handleDateChange = (newTime: string, isStartTime: boolean) => {
@@ -357,7 +408,6 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
       occurrence_period_start: now,
       occurrence_period_end: now,
     });
-    setIsPastTime(false);
     setShowAdvanced(false);
   };
 
@@ -600,20 +650,20 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 
       <DosageInstructionSelector
         medication={medication}
-        administrationRequest={administrationRequest}
-        onChange={onChange}
+        selectedIndex={dosageIndex}
+        onSelect={handleDosageSelect}
         formId={formId}
       />
 
-      {/* All prescriptions in the group */}
-      {otherGroupRequests && otherGroupRequests.length > 0 && (
+      {/* Active prescriptions in the group */}
+      {showGroupRequests && (
         <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
           <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
             <CareIcon icon="l-clipboard-notes" className="size-4" />
             <span>{t("all_prescriptions_in_group")}</span>
           </div>
           <div className="space-y-1.5">
-            {otherGroupRequests.map((req) => {
+            {activeGroupRequests.map((req) => {
               const isCurrentMedication = req.id === medication.id;
               const canSelect = !isCurrentMedication && onMedicationChange;
               const instructionSummaries = req.dosage_instruction.map((di) => {
@@ -722,6 +772,44 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         </Select>
       </div>
 
+      {displayedDose && (
+        <div className="space-y-2">
+          <Label htmlFor={`${formId}-amount`}>{t("amount_administered")}</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={`${formId}-amount`}
+              type="number"
+              min={0}
+              step="any"
+              className="w-full sm:max-w-40"
+              placeholder={prescribedDose?.value}
+              value={
+                administrationRequest.id ? (displayedDose.value ?? "") : amount
+              }
+              onChange={(e) => handleAmountChange(e.target.value)}
+              disabled={!!administrationRequest.id}
+              aria-invalid={!!amountError}
+              aria-describedby={
+                amountError
+                  ? `${formId}-amount-unit ${formId}-amount-error`
+                  : `${formId}-amount-unit`
+              }
+            />
+            <span
+              id={`${formId}-amount-unit`}
+              className="text-sm text-gray-600"
+            >
+              {displayedDose.unit?.display}
+            </span>
+          </div>
+          {amountError && (
+            <p id={`${formId}-amount-error`} className="text-sm text-red-500">
+              {amountError}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label>{t("administration_notes")}</Label>
         <Textarea
@@ -734,39 +822,6 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
           rows={2}
         />
       </div>
-
-      {!administrationRequest.id && (
-        <div className="space-y-2">
-          <Label>{t("is_this_administration_for_a_past_time")}?</Label>
-          <RadioInput
-            name={`${formId}isPastTime`}
-            value={isPastTime ? "yes" : "no"}
-            onValueChange={(newValue: string) => {
-              setIsPastTime(newValue === "yes");
-              if (newValue === "no") {
-                const now = new Date().toISOString();
-                const newRequest = {
-                  ...administrationRequest,
-                  occurrence_period_start: now,
-                };
-
-                if (!(
-                  administrationRequest.status === "in_progress" ||
-                  administrationRequest.status === "not_done"
-                )) {
-                  newRequest.occurrence_period_end = now;
-                }
-
-                onChange(newRequest);
-              }
-            }}
-            options={[
-              { value: "yes", label: t("yes") },
-              { value: "no", label: t("no") },
-            ]}
-          />
-        </div>
-      )}
 
       <div className="space-y-2">
         <Label>{t("start_time")}</Label>
@@ -789,7 +844,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
               );
               return date < encounterStart || date > now;
             }}
-            disablePicker={!isPastTime || !!administrationRequest.id}
+            disablePicker={!!administrationRequest.id}
             className="flex-1"
           />
           <Input
@@ -797,7 +852,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             className="w-full sm:max-w-40 text-sm sm:text-base"
             value={formatTime(administrationRequest.occurrence_period_start)}
             onChange={(e) => handleTimeChange(e, true)}
-            disabled={!isPastTime || !!administrationRequest.id}
+            disabled={!!administrationRequest.id}
           />
         </div>
         {startTimeError && (
@@ -829,9 +884,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             }}
             className="flex-1"
             disablePicker={
-              !isPastTime ||
-              (!!administrationRequest.id &&
-                administrationRequest.status !== "in_progress") ||
+              !!administrationRequest.id ||
               administrationRequest.status === "in_progress"
             }
           />
@@ -841,9 +894,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             value={formatTime(administrationRequest.occurrence_period_end)}
             onChange={(e) => handleTimeChange(e, false)}
             disabled={
-              !isPastTime ||
-              (!!administrationRequest.id &&
-                administrationRequest.status !== "in_progress") ||
+              !!administrationRequest.id ||
               administrationRequest.status === "in_progress"
             }
           />

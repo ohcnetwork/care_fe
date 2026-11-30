@@ -108,6 +108,7 @@ export const MedicineAdminDialog = ({
 
         <div className="py-4">
           <MedicineAdminForm
+            key={medication.id}
             formId="single"
             medication={medication}
             lastAdministeredDate={lastAdministeredDate}
