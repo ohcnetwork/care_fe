@@ -59,7 +59,7 @@ interface SpecimenCollectionRowProps {
   item: PendingSpecimen;
   title: string;
   subtitle: string;
-  /** The batch sheet's scanner rules; the request page keeps its old form's. */
+  /** The batch sheet: Enter moves to the next tube, and notes stay one line. */
   scanner?: boolean;
   entry: SpecimenEntry;
   errors: SpecimenEntryErrors;
@@ -117,7 +117,7 @@ export function SpecimenCollectionRow({
   const identifier = entry.accessionIdentifier.trim();
   // Ticked only once the ID can be saved.
   const scanned =
-    identifier.length >= (scanner ? MIN_ACCESSION_IDENTIFIER_LENGTH : 1) &&
+    identifier.length >= MIN_ACCESSION_IDENTIFIER_LENGTH &&
     !errors.accessionIdentifier;
   // Like the old form, Enter in a field saves the tube.
   const handleFormEnter = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -372,7 +372,7 @@ export function SpecimenCollectionRow({
                         : "",
                     })
                   }
-                  disabled={scanner ? (date) => date > new Date() : undefined}
+                  disabled={(date) => date > new Date()}
                   disablePicker={disabled}
                   dateFormat="d MMM yyyy"
                 />
@@ -380,13 +380,11 @@ export function SpecimenCollectionRow({
                   type="time"
                   value={collectedTime}
                   onChange={(e) => {
-                    // The sheet ignores an emptied time; the old form saved it empty.
+                    // An emptied time is ignored; the tube saves with the one shown.
                     if (e.target.value) {
                       onChange({
                         collectedAt: `${collectedDate || dayjs().format("YYYY-MM-DD")}T${e.target.value}`,
                       });
-                    } else if (!scanner) {
-                      onChange({ collectedAt: "" });
                     }
                   }}
                   aria-label={t("time")}
@@ -453,7 +451,7 @@ export function SpecimenCollectionRow({
                   />
                   <Input
                     type="number"
-                    min={scanner ? 0 : undefined}
+                    min={0}
                     value={entry.fastingHours ?? ""}
                     onChange={(e) =>
                       onChange({

@@ -16,7 +16,7 @@ import {
  * What is typed or scanned for tests still to collect, shared by the request
  * page and the batch sheet. `included` are the tests being collected, in the
  * order a scanner moves through them; `nameOf` is what each row is called;
- * `scanner` is the batch sheet's rules (see specimenCollection.ts).
+ * `scanner` is the batch sheet, where Enter moves on to the next tube.
  */
 export function useSpecimenEntries(
   included: PendingSpecimen[],
@@ -77,14 +77,23 @@ export function useSpecimenEntries(
     );
     if (row) return nameOf(row);
     // The tubes' own drafts are left out: they save with the ID above.
-    const owner = included.find(({ request }) =>
-      request.specimens.some(
+    for (const { request } of included) {
+      const specimen = request.specimens.find(
         (specimen) =>
           specimen.accession_identifier === id &&
           !included.some((other) => other.draft?.id === specimen.id),
-      ),
-    );
-    return owner && nameOf(owner);
+      );
+      if (specimen) {
+        return specimen.specimen_definition
+          ? nameOf({
+              key: specimen.id,
+              request,
+              requirement: specimen.specimen_definition,
+            })
+          : request.title;
+      }
+    }
+    return undefined;
   };
 
   // Shows why an ID can't be used, and returns whether it can.
@@ -122,7 +131,7 @@ export function useSpecimenEntries(
   const handleCameraScan = (value: string) => {
     if (!cameraFor) return;
     updateEntry(cameraFor, { accessionIdentifier: value.trim() });
-    if (scanner) checkIdentifier(cameraFor, value.trim());
+    checkIdentifier(cameraFor, value.trim());
   };
 
   /** Checks the tests and returns their save requests, or null after showing why not. */
@@ -134,7 +143,7 @@ export function useSpecimenEntries(
     const found: Record<string, SpecimenEntryErrors> = {};
     for (const item of items) {
       const itemErrors = validateEntry(entryOf(item), t, scanner);
-      const owner = scanner && usedBy(item, savedIdOf(item));
+      const owner = usedBy(item, savedIdOf(item));
       if (owner) {
         itemErrors.accessionIdentifier = t("specimen_id_used_for", {
           name: owner,
@@ -152,7 +161,7 @@ export function useSpecimenEntries(
       return null;
     }
     return items.map((item) =>
-      collectRequest(facilityId, item, entryOf(item), collector, scanner),
+      collectRequest(facilityId, item, entryOf(item), collector),
     );
   };
 

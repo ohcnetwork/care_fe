@@ -56,8 +56,8 @@ export type SpecimenEntryErrors = Partial<
 // The lab's scan lookup rejects shorter IDs.
 export const MIN_ACCESSION_IDENTIFIER_LENGTH = 5;
 
-// `scanner` is the batch sheet's rules (5+ character IDs, a time always set);
-// the request page keeps its old collection form's checks.
+// `scanner` is the batch sheet: there 0 is an invalid quantity, while the
+// request page, like its old form, reads 0 as no quantity.
 
 // CLSI order of draw by HL7 container-cap code; other caps go last.
 const ORDER_OF_DRAW = [
@@ -204,7 +204,7 @@ export function validateEntry(
 ): SpecimenEntryErrors {
   const errors: SpecimenEntryErrors = {};
   const id = entry.accessionIdentifier.trim();
-  if (scanner && id && id.length < MIN_ACCESSION_IDENTIFIER_LENGTH) {
+  if (id && id.length < MIN_ACCESSION_IDENTIFIER_LENGTH) {
     errors.accessionIdentifier = t("min_char_length_error", {
       min_length: MIN_ACCESSION_IDENTIFIER_LENGTH,
     });
@@ -221,7 +221,7 @@ export function validateEntry(
     }
   }
   const hours = entry.fastingHours;
-  if (hours !== null && (!Number.isInteger(hours) || (scanner && hours < 0))) {
+  if (hours !== null && (!Number.isInteger(hours) || hours < 0)) {
     errors.fastingHours = t("invalid_value");
   }
   return errors;
@@ -233,7 +233,6 @@ export function collectRequest(
   { key, request, requirement, draft }: PendingSpecimen,
   entry: SpecimenEntry,
   collector: string,
-  scanner = true,
 ): BatchRequestObject {
   const { quantityValue: value, quantityUnit: unit } = entry;
   const collectedAt = entry.collectedAt ? dayjs(entry.collectedAt) : null;
@@ -247,12 +246,8 @@ export function collectRequest(
     note: entry.note.trim() || null,
     collection: {
       method: entry.method ?? draft?.collection?.method ?? null,
-      // The sheet saves an emptied time as now; the old form saved it empty.
-      collected_date_time: collectedAt
-        ? collectedAt.toISOString()
-        : scanner
-          ? dayjs().toISOString()
-          : null,
+      // An emptied time saves as now.
+      collected_date_time: (collectedAt ?? dayjs()).toISOString(),
       quantity: value !== null && unit ? { value: String(value), unit } : null,
       procedure: null,
       body_site: entry.bodySite,
