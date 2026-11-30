@@ -12,7 +12,6 @@ import * as z from "zod";
 import { navigate } from "@/lib/router/navigate";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -28,7 +27,6 @@ import {
   FormItem,
   FormMessage,
 } from "@/components/ui/form";
-import { MemberCard } from "@/components/ui/member-card";
 import { numberFormatter } from "@/components/ui/monetary-display";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import RadioInput from "@/components/ui/RadioInput";
@@ -46,8 +44,7 @@ import { DateTimeInput } from "@/components/Common/DateTimeInput";
 import { AdmissionAccountOption } from "@/components/Encounter/AdmissionAccountOption";
 import { AdmissionAccountSummary } from "@/components/Encounter/AdmissionAccountSummary";
 import { AdmissionBedSheet } from "@/components/Encounter/AdmissionBedSheet";
-import { AdmissionCareTeamSheet } from "@/components/Encounter/AdmissionCareTeamSheet";
-import { AdmissionDepartmentsSheet } from "@/components/Encounter/AdmissionDepartmentsSheet";
+import { AdmissionCareTeam } from "@/components/Encounter/AdmissionCareTeam";
 import { AdmissionPanel } from "@/components/Encounter/AdmissionPanel";
 import { AdmissionRow } from "@/components/Encounter/AdmissionRow";
 import {
@@ -58,7 +55,9 @@ import { TagSelectorPopover } from "@/components/Tags/TagAssignmentSheet";
 
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 
-import { useDefaultOrganizations } from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
+import FacilityOrganizationTreeSelect, {
+  useDefaultOrganizations,
+} from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 import {
   AccountBase,
   AccountBillingStatus,
@@ -89,7 +88,6 @@ import dayjs from "@/Utils/dayjs";
 import { add, isPositive, roundWhole, toNumber } from "@/Utils/decimal";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import query from "@/Utils/request/query";
-import { formatName } from "@/Utils/utils";
 
 export const ADMISSION_ENCOUNTER_CLASSES = (
   ["imp", "obsenc"] as const satisfies EncounterClass[]
@@ -192,8 +190,8 @@ export function AdmissionForm({
     },
   });
 
-  // The department picker is in a sheet, so its usual preselection (the
-  // user's preferred departments) is applied here, as the default value.
+  // The user's preferred departments are the form's default value (not a
+  // change), so leaving an untouched form doesn't ask first.
   useDefaultOrganizations(facilityId, "encounter_departments", (defaults) => {
     if (!form.getValues("organizations").length) {
       form.resetField("organizations", { defaultValue: defaults });
@@ -201,6 +199,10 @@ export function AdmissionForm({
   });
 
   const tagIds = useWatch({ control: form.control, name: "tags" });
+  const departments = useWatch({
+    control: form.control,
+    name: "organizations",
+  });
   const tagQueries = useTagConfigs({ ids: tagIds, facilityId });
   const selectedTags = tagQueries
     .map((query) => query.data)
@@ -402,6 +404,9 @@ export function AdmissionForm({
           encounterId: encounter.id,
           tab: "updates",
         },
+        // The encounter takes the admission's place in history, so leaving it
+        // returns to patient home, not to a form that was already submitted.
+        replace: true,
         ignoreBlocker: true,
       });
     },
@@ -590,28 +595,20 @@ export function AdmissionForm({
                 name="organizations"
                 render={({ field }) => (
                   <FormItem>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {field.value.map((organization) => (
-                        <Badge
-                          key={organization.id}
-                          variant="secondary"
-                          size="lg"
-                          className="max-w-full whitespace-normal capitalize [overflow-wrap:anywhere]"
-                        >
-                          {organization.name}
-                        </Badge>
-                      ))}
-                      <AdmissionDepartmentsSheet
-                        facilityId={facilityId}
-                        value={field.value}
-                        onChange={field.onChange}
-                        trigger={sheetTrigger(
-                          !field.value.length,
-                          t("admission_select_departments"),
-                          t("admission_change_departments"),
-                        )}
-                      />
-                    </div>
+                    {/* The picker lists the chosen departments, with remove
+                        buttons, as on the create encounter form. */}
+                    <FacilityOrganizationTreeSelect
+                      facilityId={facilityId}
+                      value={field.value.map(({ id }) => id)}
+                      knownOrganizations={field.value}
+                      onChange={(_, organizations) =>
+                        field.onChange(organizations ?? [])
+                      }
+                      favoriteList="encounter_departments"
+                      // The form starts with the preferred departments as its
+                      // default value, so an untouched form stays unchanged.
+                      noDefaultSelection
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -624,31 +621,12 @@ export function AdmissionForm({
                 name="care_team"
                 render={({ field }) => (
                   <FormItem>
-                    {field.value.length > 0 && (
-                      <ul className="grid gap-2 @lg:grid-cols-2">
-                        {field.value.map(({ member, role }) => (
-                          <li key={member.id} className="min-w-0">
-                            <MemberCard
-                              name={formatName(member)}
-                              imageUrl={member.profile_picture_url}
-                              description={role.display || role.code}
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div>
-                      <AdmissionCareTeamSheet
-                        facilityId={facilityId}
-                        value={field.value}
-                        onChange={field.onChange}
-                        trigger={sheetTrigger(
-                          !field.value.length,
-                          t("admission_add_care_team"),
-                          t("admission_change_care_team"),
-                        )}
-                      />
-                    </div>
+                    <AdmissionCareTeam
+                      facilityId={facilityId}
+                      departments={departments}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
                   </FormItem>
                 )}
               />

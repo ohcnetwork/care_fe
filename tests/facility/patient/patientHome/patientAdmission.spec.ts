@@ -101,11 +101,9 @@ async function openAdmission(page: Page) {
   await expect(
     page.getByRole("heading", { name: "Admit Patient", exact: true }),
   ).toBeVisible();
-  // The department panel starts with the user's preferred department.
+  // The department picker starts with the user's preferred department.
   await expect(
-    panel(page, "Departments and Teams").getByRole("button", {
-      name: "Change Departments",
-    }),
+    departmentCards(panel(page, "Departments and Teams")).first(),
   ).toBeVisible();
   await expect(accountChoice(page, "System Default")).toBeVisible();
 }
@@ -290,41 +288,27 @@ test.describe("Patient admission", () => {
       await selectInRow(page, "Diet Preference", "Vegetarian");
     });
 
-    await test.step("Add a care team member in its sheet", async () => {
-      await panel(page, "Care Team")
+    await test.step("Add a care team member and their role", async () => {
+      const careTeam = panel(page, "Care Team");
+      await careTeam
         .getByRole("button", { name: "Add Care Team Members" })
         .click();
-      const careTeam = sheet(page, "Manage Care Team");
-      await careTeam
-        .getByRole("combobox")
-        .filter({ hasText: "Select Member" })
-        .click();
       await page
-        .getByPlaceholder("Search", { exact: true })
+        .getByPlaceholder("Search staff or departments")
         .fill(CARE_TEAM_USER);
       await page.getByRole("option", { name: CARE_TEAM_USER }).first().click();
-      await careTeam
-        .getByRole("combobox")
-        .filter({ hasText: "Select Role" })
-        .click();
+      // The same panel asks for the member's role next.
       await page.getByPlaceholder("Select Role").fill(CARE_TEAM_ROLE);
       await page
         .getByRole("option", { name: CARE_TEAM_ROLE, exact: true })
         .click();
-      await careTeam.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(
-        careTeam.getByRole("listitem").filter({ hasText: CARE_TEAM_ROLE }),
-      ).toBeVisible();
-      await careTeam.getByRole("button", { name: "Done", exact: true }).click();
-      await expect(careTeam).toBeHidden();
-      await expect(
-        panel(page, "Care Team").getByText(CARE_TEAM_ROLE),
-      ).toBeVisible();
-      await expect(
-        panel(page, "Care Team").getByRole("button", {
-          name: "Change Care Team",
-        }),
-      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      const member = careTeam
+        .getByRole("listitem")
+        .filter({ hasText: CARE_TEAM_ROLE });
+      await expect(member).toBeVisible();
+      // The first member is the primary one, as on the encounter.
+      await expect(member.getByText("Primary", { exact: true })).toBeVisible();
     });
 
     await test.step("Pick a free bed in its sheet", async () => {
@@ -394,6 +378,11 @@ test.describe("Patient admission", () => {
       expect(account.primary_encounter?.id).toBe(encounterId);
       expect(account.status).toBe("active");
       expect(account.billing_status).toBe("open");
+    });
+
+    await test.step("Back leaves the encounter for patient home", async () => {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(page).toHaveURL(/\/patients\/home\?/);
     });
   });
 
@@ -571,6 +560,47 @@ test.describe("Patient admission", () => {
     await expect(encounterAccountPanel(page)).toContainText("No account found");
   });
 
+  test("warns before admitting a patient who is already admitted", async ({
+    page,
+  }) => {
+    await openPatientHome(page, facilityId, patientId);
+    await openAdmission(page);
+    await accountChoice(page, "System Default").check();
+    await admit(page);
+    await expectToast(page, "Patient admitted");
+
+    // Patient home knows the inpatient encounter from its encounter list.
+    await openPatientHome(page, facilityId, patientId);
+    const admission = page.getByRole("button", {
+      name: "Admission",
+      exact: true,
+    });
+    const warning = page.getByRole("alertdialog", {
+      name: /patient is already admitted/i,
+    });
+
+    await test.step("Cancel stays on patient home", async () => {
+      await admission.click();
+      await expect(warning).toContainText(
+        "This patient has an active inpatient encounter in this facility",
+      );
+      await expect(
+        warning.getByRole("button", { name: "View Encounter" }),
+      ).toBeVisible();
+      await warning.getByRole("button", { name: "Cancel" }).click();
+      await expect(warning).toBeHidden();
+      await expect(page).toHaveURL(/\/patients\/home\?/);
+    });
+
+    await test.step("The I shortcut asks too; Admit Again proceeds", async () => {
+      await page.keyboard.press("i");
+      await warning.getByRole("button", { name: "Admit Again" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Admit Patient", exact: true }),
+      ).toBeVisible();
+    });
+  });
+
   test("requires a department and an account choice, and asks before discarding answers", async ({
     page,
   }) => {
@@ -599,21 +629,15 @@ test.describe("Patient admission", () => {
     });
 
     await test.step("Remove the preselected departments", async () => {
-      await departments
-        .getByRole("button", { name: "Change Departments" })
-        .click();
-      const departmentSheet = sheet(page, "Departments and Teams");
-      const cards = departmentCards(departmentSheet);
+      const cards = departmentCards(departments);
       await expect(cards.first()).toBeVisible();
-      for (const card of await cards.all()) {
-        await card.getByRole("button", { name: /^Remove / }).click();
+      while ((await cards.count()) > 0) {
+        await cards
+          .first()
+          .getByRole("button", { name: /^Remove / })
+          .click();
       }
       await expect(cards).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(departmentSheet).toBeHidden();
-      await expect(
-        departments.getByRole("button", { name: "Select Departments" }),
-      ).toBeVisible();
     });
 
     await test.step("Submitting shows both missing answers", async () => {
@@ -627,17 +651,9 @@ test.describe("Patient admission", () => {
     });
 
     await test.step("Picking a department clears its error", async () => {
-      await departments
-        .getByRole("button", { name: "Select Departments" })
-        .click();
-      const departmentSheet = sheet(page, "Departments and Teams");
-      // A cleared selection stays cleared when the sheet opens again.
-      await expect(departmentCards(departmentSheet)).toHaveCount(0);
-      await selectFirstAvailableDepartment(page, departmentSheet);
-      await expect(departmentCards(departmentSheet)).toHaveCount(1);
-      await page.keyboard.press("Escape");
-      await expect(departmentSheet).toBeHidden();
-      await expect(departments.locator('[data-slot="badge"]')).toHaveCount(1);
+      // A cleared selection stays cleared: the preferred one isn't refilled.
+      await selectFirstAvailableDepartment(page, departments);
+      await expect(departmentCards(departments)).toHaveCount(1);
       await expect(
         departments.getByText("At least one department is required"),
       ).toBeHidden();
