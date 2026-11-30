@@ -95,8 +95,12 @@ async function openPatientHome(
   ).toBeVisible();
 }
 
+// Its name ends with the title: the shortcut badge ("I") comes first.
+const admissionButton = (page: Page) =>
+  page.getByRole("button", { name: /Admission$/ });
+
 async function openAdmission(page: Page) {
-  await page.getByRole("button", { name: "Admission", exact: true }).click();
+  await admissionButton(page).click();
   await expect(page).toHaveURL(/\/patients\/admission\?/);
   await expect(
     page.getByRole("heading", { name: "Admit Patient", exact: true }),
@@ -571,10 +575,7 @@ test.describe("Patient admission", () => {
 
     // Patient home knows the inpatient encounter from its encounter list.
     await openPatientHome(page, facilityId, patientId);
-    const admission = page.getByRole("button", {
-      name: "Admission",
-      exact: true,
-    });
+    const admission = admissionButton(page);
     const warning = page.getByRole("alertdialog", {
       name: /patient is already admitted/i,
     });
@@ -694,7 +695,7 @@ test.describe("Patient admission", () => {
     });
 
     await openPatientHome(page, facilityId, patientId);
-    await page.getByRole("button", { name: "Admission", exact: true }).click();
+    await admissionButton(page).click();
     const accountPanel = panel(page, "Account");
     await expect(accountPanel.getByRole("alert")).toContainText(
       "The patient's accounts could not be loaded",
@@ -791,9 +792,7 @@ test.describe("Patient admission permissions", () => {
     await withoutFacilityPermissions(page, facilityId, ["can_read_account"]);
 
     await openPatientHome(page, facilityId, patientId);
-    await expect(
-      page.getByRole("button", { name: "Admission", exact: true }),
-    ).toHaveCount(0);
+    await expect(admissionButton(page)).toHaveCount(0);
 
     // Opening the page directly shows why it cannot be used.
     await page.goto(
