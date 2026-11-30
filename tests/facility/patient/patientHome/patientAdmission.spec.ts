@@ -38,6 +38,16 @@ interface Account {
   primary_encounter?: { id: string };
 }
 
+interface Encounter {
+  priority: string;
+  period: { start?: string };
+  hospitalization?: {
+    re_admission?: boolean;
+    admit_source?: string;
+    diet_preference?: string;
+  };
+}
+
 const CARE_TEAM_USER = "care-doctor";
 const CARE_TEAM_ROLE = "Primary healthcare service";
 
@@ -97,7 +107,7 @@ async function openAdmission(page: Page) {
       name: "Change Departments",
     }),
   ).toBeVisible();
-  await expect(accountChoice(page, "Auto Managed")).toBeVisible();
+  await expect(accountChoice(page, "System Default")).toBeVisible();
 }
 
 /** Submits and returns the id of the encounter the page redirects to. */
@@ -150,6 +160,24 @@ async function getAccount(
   );
   expect(response.ok()).toBe(true);
   return (await response.json()) as Account;
+}
+
+async function getEncounter(
+  request: APIRequestContext,
+  encounterId: string,
+): Promise<Encounter> {
+  const response = await request.get(
+    `${apiBaseUrl()}/api/v1/encounter/${encounterId}/`,
+    { headers: adminApiHeaders() },
+  );
+  expect(response.ok()).toBe(true);
+  return (await response.json()) as Encounter;
+}
+
+/** Picks `option` in the select of the admission row named `row`. */
+async function selectInRow(page: Page, row: string, option: string) {
+  await panel(page, row).getByRole("combobox").click();
+  await page.getByRole("option", { name: option, exact: true }).click();
 }
 
 /** An open account with an invoice for `invoiced` and the given payment. */
@@ -228,11 +256,38 @@ test.describe("Patient admission", () => {
     await test.step("Keep Inpatient and mark a re-admission", async () => {
       const encounterType = panel(page, "Type of Encounter");
       await expect(
-        encounterType.getByRole("button", { name: /^Inpatient/ }),
-      ).toHaveAttribute("aria-pressed", "true");
-      await encounterType
-        .getByRole("checkbox", { name: "Is this a re-admission?" })
+        encounterType.getByRole("radio", { name: /^Inpatient/ }),
+      ).toBeChecked();
+      const readmission = panel(page, "Is this a re-admission?");
+      await expect(
+        readmission.getByRole("radio", { name: "No", exact: true }),
+      ).toBeChecked();
+      await readmission
+        .getByRole("radio", { name: "Yes", exact: true })
         .check();
+    });
+
+    // An hour ago, as when the desk records an admission after the fact.
+    const admittedAt = new Date(Date.now() - 60 * 60 * 1000);
+    admittedAt.setSeconds(0, 0);
+
+    await test.step("Answer the admission details", async () => {
+      const pad = (value: number) => String(value).padStart(2, "0");
+      await panel(page, "Admission Time")
+        .getByLabel("Admission Time")
+        .fill(
+          `${admittedAt.getFullYear()}-${pad(admittedAt.getMonth() + 1)}-${pad(admittedAt.getDate())}T${pad(admittedAt.getHours())}:${pad(admittedAt.getMinutes())}`,
+        );
+      await expect(panel(page, "Priority").getByRole("combobox")).toContainText(
+        "Routine",
+      );
+      await selectInRow(page, "Priority", "Urgent");
+      await selectInRow(
+        page,
+        "Admit Source",
+        "From accident/emergency department",
+      );
+      await selectInRow(page, "Diet Preference", "Vegetarian");
     });
 
     await test.step("Add a care team member in its sheet", async () => {
@@ -302,7 +357,7 @@ test.describe("Patient admission", () => {
     });
 
     await test.step("Link the open account", async () => {
-      await accountChoice(page, openAccount.name).check();
+      await accountChoice(page, "Use Open Account").check();
     });
 
     const encounterId = await admit(page);
@@ -319,6 +374,19 @@ test.describe("Patient admission", () => {
       await expect(visibleText(page, tagName)).toBeVisible();
       await expect(visibleText(page, CARE_TEAM_ROLE)).toBeVisible();
       await expect(encounterAccountPanel(page)).toContainText(openAccount.name);
+    });
+
+    await test.step("The encounter saves the admission details", async () => {
+      const encounter = await getEncounter(request, encounterId);
+      expect(encounter.priority).toBe("urgent");
+      expect(new Date(encounter.period.start ?? "").getTime()).toBe(
+        admittedAt.getTime(),
+      );
+      expect(encounter.hospitalization).toMatchObject({
+        re_admission: true,
+        admit_source: "emd",
+        diet_preference: "vegetarian",
+      });
     });
 
     await test.step("The open account now belongs to the admission", async () => {
@@ -376,20 +444,19 @@ test.describe("Patient admission", () => {
     await expect(accountPanel.getByRole("alert")).toContainText(
       "₹400.00 is still due on an earlier account of this patient.",
     );
-    const linkChoice = accountChoice(page, openAccount.name);
-    await expect(linkChoice).toHaveAccessibleName(/Amount Due\s*₹300\.00/);
-    await expect(linkChoice).toHaveAccessibleName(/Billable\s*₹150\.00/);
-    await expect(linkChoice).toHaveAccessibleName(/Total Paid\s*₹200\.00/);
+    const openAccountRow = panel(page, "Open Account");
+    await expect(openAccountRow).toContainText(openAccount.name);
+    await expect(openAccountRow).toContainText(/Amount Due\s*₹300\.00/);
+    await expect(openAccountRow).toContainText(/Billable\s*₹150\.00/);
+    await expect(openAccountRow).toContainText(/Total Paid\s*₹200\.00/);
     const dueWarning = new RegExp(
       `The ₹300\\.00 due on ${openAccount.name} stays on that account`,
     );
-    await expect(
-      accountChoice(page, "Create New Account"),
-    ).toHaveAccessibleName(dueWarning);
-    // Auto managed leaves the open account, and its dues, as they are.
-    await expect(accountChoice(page, "Auto Managed")).not.toHaveAccessibleName(
-      dueWarning,
-    );
+    await accountChoice(page, "Create New Account").check();
+    await expect(accountPanel).toContainText(dueWarning);
+    // System default leaves the open account, and its dues, as they are.
+    await accountChoice(page, "System Default").check();
+    await expect(accountPanel).not.toContainText(dueWarning);
   });
 
   test("creates a new account and closes the open one", async ({
@@ -403,14 +470,13 @@ test.describe("Patient admission", () => {
     await openPatientHome(page, facilityId, patientId);
     await openAdmission(page);
     await panel(page, "Type of Encounter")
-      .getByRole("button", { name: /^Observation/ })
+      .getByRole("radio", { name: /^Observation/ })
       .click();
 
-    const choice = accountChoice(page, "Create New Account");
-    await expect(choice).toHaveAccessibleName(
-      /Marks the open account as care complete/,
+    await accountChoice(page, "Create New Account").check();
+    await expect(panel(page, "Account")).toContainText(
+      "Closes the open account and opens a new one.",
     );
-    await choice.check();
     const encounterId = await admit(page);
     await expectToast(page, "Patient admitted");
     await expect(
@@ -444,11 +510,11 @@ test.describe("Patient admission", () => {
     // there are no dues to show.
     await expect(panel(page, "Account").getByRole("radio")).toHaveCount(2);
     await expect(panel(page, "Account").getByRole("alert")).toHaveCount(0);
-    const choice = accountChoice(page, "Create New Account");
-    await expect(choice).toHaveAccessibleName(
-      /Opens a new account for this admission/,
+    await expect(panel(page, "Open Account")).toHaveCount(0);
+    await accountChoice(page, "Create New Account").check();
+    await expect(panel(page, "Account")).toContainText(
+      "Opens a new account for this admission.",
     );
-    await choice.check();
     const encounterId = await admit(page);
     await expectToast(page, "Patient admitted");
 
@@ -463,7 +529,7 @@ test.describe("Patient admission", () => {
     await expect(encounterAccountPanel(page)).toContainText(accounts[0].name);
   });
 
-  test("auto managed leaves the open account as it is", async ({
+  test("system default leaves the open account as it is", async ({
     page,
     request,
   }) => {
@@ -474,11 +540,7 @@ test.describe("Patient admission", () => {
     await openPatientHome(page, facilityId, patientId);
     await openAdmission(page);
 
-    const choice = accountChoice(page, "Auto Managed");
-    await expect(choice).toHaveAccessibleName(
-      /Makes no account change\. Charges go to the open account/,
-    );
-    await choice.check();
+    await accountChoice(page, "System Default").check();
     await admit(page);
     await expectToast(page, "Patient admitted");
 
@@ -494,18 +556,14 @@ test.describe("Patient admission", () => {
     await expect(encounterAccountPanel(page)).toContainText(openAccount.name);
   });
 
-  test("auto managed without an open account creates only the encounter", async ({
+  test("system default without an open account creates only the encounter", async ({
     page,
     request,
   }) => {
     await openPatientHome(page, facilityId, patientId);
     await openAdmission(page);
 
-    const choice = accountChoice(page, "Auto Managed");
-    await expect(choice).toHaveAccessibleName(
-      /Makes no account change\. An account is created when the first charge is added/,
-    );
-    await choice.check();
+    await accountChoice(page, "System Default").check();
     await admit(page);
     await expectToast(page, "Patient admitted");
 
@@ -526,12 +584,13 @@ test.describe("Patient admission", () => {
     await openPatientHome(page, facilityId, patientId);
     await openAdmission(page);
     const encounterType = panel(page, "Type of Encounter");
-    const observation = encounterType.getByRole("button", {
+    const observation = encounterType.getByRole("radio", {
       name: /^Observation/,
     });
-    const readmission = encounterType.getByRole("checkbox", {
-      name: "Is this a re-admission?",
-    });
+    const readmission = panel(page, "Is this a re-admission?").getByRole(
+      "radio",
+      { name: "Yes", exact: true },
+    );
     const departments = panel(page, "Departments and Teams");
 
     await test.step("Answer the encounter type", async () => {
@@ -588,7 +647,7 @@ test.describe("Patient admission", () => {
       page.once("dialog", (dialog) => dialog.dismiss());
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(page).toHaveURL(/\/patients\/admission\?/);
-      await expect(observation).toHaveAttribute("aria-pressed", "true");
+      await expect(observation).toBeChecked();
       await expect(readmission).toBeChecked();
     });
 
@@ -598,8 +657,8 @@ test.describe("Patient admission", () => {
       await expect(page).toHaveURL(/\/patients\/home\?/);
       await openAdmission(page);
       await expect(
-        encounterType.getByRole("button", { name: /^Inpatient/ }),
-      ).toHaveAttribute("aria-pressed", "true");
+        encounterType.getByRole("radio", { name: /^Inpatient/ }),
+      ).toBeChecked();
       await expect(readmission).not.toBeChecked();
     });
 
@@ -640,7 +699,7 @@ test.describe("Patient admission", () => {
 
     await openPatientHome(page, facilityId, patientId);
     await openAdmission(page);
-    await accountChoice(page, openAccount.name).check();
+    await accountChoice(page, "Use Open Account").check();
     await admit(page);
 
     await expectToast(page, /Patient admitted, but the bed, care team/);
@@ -671,7 +730,7 @@ test.describe("Patient admission permissions", () => {
   test("disables creating an account without the create permission", async ({
     page,
   }) => {
-    const openAccount = await createAccount(facilityId, patientId, {
+    await createAccount(facilityId, patientId, {
       name: `Admission Account ${faker.string.alphanumeric(8)}`,
     });
     await withoutFacilityPermissions(page, facilityId, ["can_create_account"]);
@@ -681,11 +740,11 @@ test.describe("Patient admission permissions", () => {
 
     const create = accountChoice(page, "Create New Account");
     await expect(create).toBeDisabled();
-    await expect(create).toHaveAccessibleName(
+    await expect(create).toHaveAccessibleDescription(
       /You don't have permission to make this account change/,
     );
-    await expect(accountChoice(page, openAccount.name)).toBeEnabled();
-    await expect(accountChoice(page, "Auto Managed")).toBeEnabled();
+    await expect(accountChoice(page, "Use Open Account")).toBeEnabled();
+    await expect(accountChoice(page, "System Default")).toBeEnabled();
   });
 
   test("hides admission without the account read permission", async ({

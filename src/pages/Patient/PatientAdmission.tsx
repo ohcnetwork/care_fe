@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { AlertCircle, ArrowLeft } from "lucide-react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 
 import BackButton from "@/components/Common/BackButton";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
@@ -11,6 +12,7 @@ import {
   ADMISSION_ENCOUNTER_CLASSES,
   AdmissionForm,
 } from "@/components/Encounter/AdmissionForm";
+import { PatientHeader } from "@/components/Patient/PatientHeader";
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
@@ -68,7 +70,7 @@ export default function PatientAdmission() {
 
   if (isVerifyingPatient || !facility) {
     return (
-      <div className="mx-auto w-full max-w-5xl space-y-4 py-4">
+      <div className="mx-auto w-full max-w-4xl space-y-4 py-4">
         <CardListSkeleton count={4} />
       </div>
     );
@@ -89,32 +91,26 @@ export default function PatientAdmission() {
     ADMISSION_ENCOUNTER_CLASSES.length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 py-4">
-      <div className="space-y-3">
-        <BackButton
-          variant="link"
-          size="sm"
-          className="px-0 text-gray-700"
-          fallback={patientHome}
-        >
-          <ArrowLeft />
-          {t("back")}
-        </BackButton>
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-950">
-            {t("admit_patient")}
-          </h1>
-          <p className="text-sm text-gray-600">
-            <Trans
-              i18nKey="admit_patient_description"
-              values={{ patientName: patient.name }}
-              components={{
-                strong: <strong className="font-semibold text-gray-950" />,
-              }}
-            />
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-4xl space-y-4 py-4">
+      <BackButton
+        variant="link"
+        size="sm"
+        className="px-0 text-muted-foreground"
+        fallback={patientHome}
+      >
+        <ArrowLeft />
+        {t("back")}
+      </BackButton>
+
+      {/* The patient header of the encounter page, where admitting lands. */}
+      <Card className="rounded-xl px-3 py-2 shadow-none">
+        <PatientHeader
+          patient={patient}
+          variant="encounter"
+          facilityId={facilityId}
+          className="p-0"
+        />
+      </Card>
 
       {canAdmit ? (
         <AdmissionForm

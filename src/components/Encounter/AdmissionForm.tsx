@@ -2,39 +2,54 @@ import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ExternalLink, Plus } from "lucide-react";
+import { AlertCircle, ChevronRight, ExternalLink, Plus } from "lucide-react";
+import { Fragment, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
 
 import { navigate } from "@/lib/router/navigate";
-import { cn } from "@/lib/utils";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { MemberCard } from "@/components/ui/member-card";
 import { numberFormatter } from "@/components/ui/monetary-display";
-import { RadioGroup } from "@/components/ui/radio-group";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import RadioInput from "@/components/ui/RadioInput";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Muted } from "@/components/ui/typography";
 
-import { Avatar } from "@/components/Common/Avatar";
+import { DateTimeInput } from "@/components/Common/DateTimeInput";
 import { AdmissionAccountOption } from "@/components/Encounter/AdmissionAccountOption";
 import { AdmissionAccountSummary } from "@/components/Encounter/AdmissionAccountSummary";
 import { AdmissionBedSheet } from "@/components/Encounter/AdmissionBedSheet";
 import { AdmissionCareTeamSheet } from "@/components/Encounter/AdmissionCareTeamSheet";
 import { AdmissionDepartmentsSheet } from "@/components/Encounter/AdmissionDepartmentsSheet";
 import { AdmissionPanel } from "@/components/Encounter/AdmissionPanel";
-import { LocationTree } from "@/components/Location/LocationTree";
+import { AdmissionRow } from "@/components/Encounter/AdmissionRow";
 import {
   createLocationAssociationRequest,
   createLocationUpdateOperationalStatusRequest,
@@ -45,7 +60,6 @@ import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 
 import { useDefaultOrganizations } from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 import {
-  ACCOUNT_BILLING_STATUS_COLORS,
   AccountBase,
   AccountBillingStatus,
   AccountCreate,
@@ -57,7 +71,10 @@ import accountApi from "@/types/billing/account/accountApi";
 import { CareTeamResponse, toCareTeamMembers } from "@/types/careTeam/careTeam";
 import careTeamApi from "@/types/careTeam/careTeamApi";
 import {
+  ENCOUNTER_ADMIT_SOURCE,
   ENCOUNTER_CLASS_ICONS,
+  ENCOUNTER_DIET_PREFERENCE,
+  ENCOUNTER_PRIORITY,
   EncounterClass,
   EncounterCreate,
   EncounterRead,
@@ -79,10 +96,10 @@ export const ADMISSION_ENCOUNTER_CLASSES = (
 ).filter((value) => careConfig.encounterClasses.includes(value));
 
 /** Account choices besides linking one of the patient's open accounts (whose
- * id is then the value). Auto managed makes no account change: the backend
+ * id is then the value). System default makes no account change: the backend
  * charges the open account, or creates one with the first charge. */
 const CREATE_ACCOUNT = "create";
-const AUTO_MANAGED_ACCOUNT = "auto";
+const SYSTEM_DEFAULT_ACCOUNT = "default";
 
 /** Billing statuses of accounts whose care ended but that may still be due. */
 const UNSETTLED_BILLING_STATUSES = [
@@ -103,6 +120,15 @@ const toAccountUpdate = (
   patient: patientId,
   extensions: account.extensions,
 });
+
+/** A location's parents, from the top down. */
+const locationAncestors = (location: LocationRead) => {
+  const ancestors: LocationRead[] = [];
+  for (let parent = location.parent; parent?.id; parent = parent.parent) {
+    ancestors.unshift(parent);
+  }
+  return ancestors;
+};
 
 const formatAmount = (amount: string) =>
   numberFormatter.format(toNumber(roundWhole(amount)));
@@ -129,12 +155,21 @@ export function AdmissionForm({
 
   const admissionFormSchema = z.object({
     encounter_class: z.enum(["imp", "obsenc"]),
+    admitted_at: z
+      .string()
+      .min(1, { message: t("field_required") })
+      .refine((value) => !dayjs(value).isAfter(dayjs()), {
+        message: t("date_cannot_be_future"),
+      }),
+    priority: z.enum(ENCOUNTER_PRIORITY),
+    admit_source: z.enum(ENCOUNTER_ADMIT_SOURCE).optional(),
     re_admission: z.boolean(),
     organizations: z.array(z.custom<FacilityOrganizationRead>()).min(1, {
       message: t("at_least_one_department_is_required"),
     }),
     care_team: z.array(z.custom<CareTeamResponse>()),
     bed: z.custom<LocationRead>().nullable(),
+    diet_preference: z.enum(ENCOUNTER_DIET_PREFERENCE).optional(),
     tags: z.array(z.string()),
     account: z.string().min(1, { message: t("admission_account_required") }),
   });
@@ -144,10 +179,14 @@ export function AdmissionForm({
     resolver: zodResolver(admissionFormSchema),
     defaultValues: {
       encounter_class: ADMISSION_ENCOUNTER_CLASSES[0] ?? "imp",
+      admitted_at: new Date().toISOString(),
+      priority: "routine",
+      admit_source: undefined,
       re_admission: false,
       organizations: [],
       care_team: [],
       bed: null,
+      diet_preference: undefined,
       tags: [],
       account: "",
     },
@@ -212,7 +251,7 @@ export function AdmissionForm({
   );
   // Those dues stay on the open accounts that a new account closes.
   const openAccountDues = openAccountsWithDues.length > 0 && (
-    <ul className="mt-2 space-y-1 text-xs text-amber-800">
+    <ul className="mt-2 space-y-1 text-xs text-destructive">
       {openAccountsWithDues.map((account) => (
         <li key={account.id}>
           {t("admission_open_account_due", {
@@ -226,12 +265,17 @@ export function AdmissionForm({
   const canLinkAccount = canUpdateAccount;
   const canCreateNewAccount =
     canCreateAccount && (!mustCloseAccounts || canUpdateAccount);
+  const hasDisabledAccountChoice =
+    (openAccounts.length > 0 && !canLinkAccount) || !canCreateNewAccount;
+  const permissionReasonId = useId();
 
   const { mutateAsync: sendBatch } = useBatchRequest({});
 
   const { mutate: admit, isPending } = useMutation({
     mutationFn: async (values: AdmissionFormValues) => {
       const now = new Date().toISOString();
+      // The encounter, its bed and a new account all start at admission.
+      const admittedAt = values.admitted_at;
       const linkedAccount = openAccounts.find(
         (account) => account.id === values.account,
       );
@@ -260,10 +304,10 @@ export function AdmissionForm({
           pathParams: { facilityId },
           referenceId: "create-account",
           body: {
-            name: `${patientName} ${dayjs(now).format("YYYY-MM-DD")}`,
+            name: `${patientName} ${dayjs(admittedAt).format("YYYY-MM-DD")}`,
             status: AccountStatus.active,
             billing_status: AccountBillingStatus.open,
-            service_period: { start: now },
+            service_period: { start: admittedAt },
             patient: patientId,
             extensions: {},
           } satisfies AccountCreate,
@@ -275,13 +319,17 @@ export function AdmissionForm({
         body: {
           status: EncounterStatus.IN_PROGRESS,
           encounter_class: values.encounter_class,
-          priority: "routine",
-          hospitalization: { re_admission: values.re_admission },
+          priority: values.priority,
+          hospitalization: {
+            re_admission: values.re_admission,
+            admit_source: values.admit_source,
+            diet_preference: values.diet_preference,
+          },
           organizations: values.organizations.map(({ id }) => id),
           tags: values.tags.map((tag) => ({ tag })),
           patient: patientId,
           facility: facilityId,
-          period: { start: now },
+          period: { start: admittedAt },
         } satisfies EncounterCreate,
       });
 
@@ -298,7 +346,7 @@ export function AdmissionForm({
         secondBatch.push(
           createLocationAssociationRequest(
             values.bed.id,
-            { start: new Date(now), status: "active" },
+            { start: new Date(admittedAt), status: "active" },
             facilityId,
             encounter.id,
           ),
@@ -364,8 +412,8 @@ export function AdmissionForm({
     t("unsaved_changes"),
   );
 
-  // A sheet opens from its panel's content: an add button (styled like the
-  // tag picker's) while nothing is picked, else a change button below it.
+  // A sheet opens from its row: an add button (styled like the
+  // tag picker's) while nothing is picked, else a change button after it.
   const sheetTrigger = (
     isEmpty: boolean,
     addLabel: string,
@@ -391,195 +439,320 @@ export function AdmissionForm({
   return (
     <Form {...form}>
       <div className="space-y-4">
-        <AdmissionPanel title={t("type_of_encounter")}>
-          <FormField
-            control={form.control}
-            name="encounter_class"
-            render={({ field }) => (
-              <FormItem>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {ADMISSION_ENCOUNTER_CLASSES.map((value) => {
-                    const Icon = ENCOUNTER_CLASS_ICONS[value];
-                    return (
-                      <Button
-                        key={value}
-                        type="button"
-                        aria-pressed={field.value === value}
-                        className={cn(
-                          "h-auto min-h-20 w-full justify-start gap-3 p-3 text-left",
-                          field.value === value &&
-                            "ring-2 ring-primary text-primary",
-                        )}
-                        variant="outline"
-                        onClick={() => field.onChange(value)}
-                      >
-                        <Icon className="size-6 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold">
-                            {t(`encounter_class__${value}`)}
-                          </div>
-                          <div className="text-xs whitespace-normal text-gray-500 wrap-break-word">
-                            {t(`encounter_class_description__${value}`)}
-                          </div>
-                        </div>
-                      </Button>
-                    );
-                  })}
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="re_admission"
-            render={({ field }) => (
-              <FormItem className="flex items-center gap-2">
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={(checked) =>
-                      field.onChange(checked === true)
-                    }
-                  />
-                </FormControl>
-                <FormLabel>{t("admission_is_readmission")}</FormLabel>
-              </FormItem>
-            )}
-          />
-        </AdmissionPanel>
+        <AdmissionPanel title={t("admit_patient")} headingLevel={1}>
+          <div className="divide-y divide-soft-border">
+            <AdmissionRow title={t("type_of_encounter")}>
+              <FormField
+                control={form.control}
+                name="encounter_class"
+                render={({ field }) => (
+                  <FormItem>
+                    <RadioGroup
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      aria-label={t("type_of_encounter")}
+                      className="grid gap-3 @md:grid-cols-2"
+                    >
+                      {ADMISSION_ENCOUNTER_CLASSES.map((value) => {
+                        const Icon = ENCOUNTER_CLASS_ICONS[value];
+                        const id = `admission-encounter-class-${value}`;
+                        return (
+                          <FieldLabel key={value} htmlFor={id}>
+                            <Field orientation="horizontal">
+                              <RadioGroupItem id={id} value={value} />
+                              <FieldContent className="min-w-0">
+                                <FieldTitle>
+                                  {t(`encounter_class__${value}`)}
+                                </FieldTitle>
+                                <FieldDescription>
+                                  {t(`encounter_class_description__${value}`)}
+                                </FieldDescription>
+                              </FieldContent>
+                              <Icon
+                                aria-hidden="true"
+                                className="size-5 shrink-0 text-muted-foreground"
+                              />
+                            </Field>
+                          </FieldLabel>
+                        );
+                      })}
+                    </RadioGroup>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="organizations"
-            render={({ field }) => (
-              <FormItem>
-                <AdmissionPanel
-                  title={t("departments_and_teams")}
-                  className="h-full"
-                >
-                  {field.value.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
+            <AdmissionRow title={t("admission_time")}>
+              <FormField
+                control={form.control}
+                name="admitted_at"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <DateTimeInput
+                        aria-label={t("admission_time")}
+                        value={field.value}
+                        onDateChange={(value) => field.onChange(value ?? "")}
+                        max={dayjs().format("YYYY-MM-DDTHH:mm")}
+                        className="@md:max-w-xs"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+
+            <AdmissionRow title={t("priority")}>
+              <FormField
+                control={form.control}
+                name="priority"
+                render={({ field }) => (
+                  <FormItem>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger
+                          aria-label={t("priority")}
+                          className="@md:max-w-xs"
+                        >
+                          <SelectValue placeholder={t("select_priority")} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {ENCOUNTER_PRIORITY.map((priority) => (
+                          <SelectItem key={priority} value={priority}>
+                            {t(`encounter_priority__${priority}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+
+            <AdmissionRow title={t("admit_source")}>
+              <FormField
+                control={form.control}
+                name="admit_source"
+                render={({ field }) => (
+                  <FormItem>
+                    <Select
+                      value={field.value ?? ""}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger
+                          aria-label={t("admit_source")}
+                          className="@md:max-w-xs"
+                        >
+                          <SelectValue placeholder={t("select_admit_source")} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {ENCOUNTER_ADMIT_SOURCE.map((admitSource) => (
+                          <SelectItem key={admitSource} value={admitSource}>
+                            {t(`encounter_admit_sources__${admitSource}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+
+            <AdmissionRow title={t("admission_is_readmission")}>
+              <FormField
+                control={form.control}
+                name="re_admission"
+                render={({ field }) => (
+                  <FormItem>
+                    <RadioInput
+                      required
+                      aria-label={t("admission_is_readmission")}
+                      value={field.value ? "yes" : "no"}
+                      onValueChange={(value) => field.onChange(value === "yes")}
+                      options={[
+                        { label: t("no"), value: "no" },
+                        { label: t("yes"), value: "yes" },
+                      ]}
+                    />
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+
+            <AdmissionRow title={t("departments_and_teams")}>
+              <FormField
+                control={form.control}
+                name="organizations"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex flex-wrap items-center gap-2">
                       {field.value.map((organization) => (
                         <Badge
                           key={organization.id}
-                          variant="blue"
+                          variant="secondary"
+                          size="lg"
                           className="max-w-full whitespace-normal capitalize [overflow-wrap:anywhere]"
                         >
                           {organization.name}
                         </Badge>
                       ))}
+                      <AdmissionDepartmentsSheet
+                        facilityId={facilityId}
+                        value={field.value}
+                        onChange={field.onChange}
+                        trigger={sheetTrigger(
+                          !field.value.length,
+                          t("admission_select_departments"),
+                          t("admission_change_departments"),
+                        )}
+                      />
                     </div>
-                  )}
-                  <AdmissionDepartmentsSheet
-                    facilityId={facilityId}
-                    value={field.value}
-                    onChange={field.onChange}
-                    trigger={sheetTrigger(
-                      !field.value.length,
-                      t("admission_select_departments"),
-                      t("admission_change_departments"),
-                    )}
-                  />
-                  <FormMessage />
-                </AdmissionPanel>
-              </FormItem>
-            )}
-          />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
 
-          <FormField
-            control={form.control}
-            name="care_team"
-            render={({ field }) => (
-              <FormItem>
-                <AdmissionPanel title={t("care_team")} className="h-full">
-                  {field.value.length > 0 && (
-                    <ul className="flex flex-col gap-1">
-                      {field.value.map(({ member, role }) => (
-                        <li
-                          key={member.id}
-                          className="flex items-center gap-2 rounded-lg border border-gray-200 p-2"
+            <AdmissionRow title={t("care_team")}>
+              <FormField
+                control={form.control}
+                name="care_team"
+                render={({ field }) => (
+                  <FormItem>
+                    {field.value.length > 0 && (
+                      <ul className="grid gap-2 @lg:grid-cols-2">
+                        {field.value.map(({ member, role }) => (
+                          <li key={member.id} className="min-w-0">
+                            <MemberCard
+                              name={formatName(member)}
+                              imageUrl={member.profile_picture_url}
+                              description={role.display || role.code}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div>
+                      <AdmissionCareTeamSheet
+                        facilityId={facilityId}
+                        value={field.value}
+                        onChange={field.onChange}
+                        trigger={sheetTrigger(
+                          !field.value.length,
+                          t("admission_add_care_team"),
+                          t("admission_change_care_team"),
+                        )}
+                      />
+                    </div>
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+
+            <AdmissionRow title={t("bed")}>
+              <FormField
+                control={form.control}
+                name="bed"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      {field.value && (
+                        <p className="flex min-w-0 flex-wrap items-center gap-1 text-sm [overflow-wrap:anywhere]">
+                          {locationAncestors(field.value).map((location) => (
+                            <Fragment key={location.id}>
+                              <span className="text-muted-foreground">
+                                {location.name}
+                              </span>
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0 text-muted-foreground"
+                              />
+                            </Fragment>
+                          ))}
+                          <span className="font-medium text-foreground">
+                            {field.value.name}
+                          </span>
+                        </p>
+                      )}
+                      <AdmissionBedSheet
+                        facilityId={facilityId}
+                        value={field.value}
+                        onChange={field.onChange}
+                        trigger={sheetTrigger(
+                          !field.value,
+                          t("select_bed"),
+                          t("admission_change_bed"),
+                        )}
+                      />
+                    </div>
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+
+            <AdmissionRow title={t("diet_preference")}>
+              <FormField
+                control={form.control}
+                name="diet_preference"
+                render={({ field }) => (
+                  <FormItem>
+                    <Select
+                      value={field.value ?? ""}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger
+                          aria-label={t("diet_preference")}
+                          className="@md:max-w-xs"
                         >
-                          <Avatar
-                            name={formatName(member, true)}
-                            imageUrl={member.profile_picture_url}
-                            className="size-9 shrink-0 rounded-full border border-white shadow-sm"
+                          <SelectValue
+                            placeholder={t("select_diet_preference")}
                           />
-                          <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-                            <span className="text-sm font-medium text-black">
-                              {formatName(member)}
-                            </span>
-                            <span className="text-xs text-gray-500">
-                              {role.display || role.code}
-                            </span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <AdmissionCareTeamSheet
-                    facilityId={facilityId}
-                    value={field.value}
-                    onChange={field.onChange}
-                    trigger={sheetTrigger(
-                      !field.value.length,
-                      t("admission_add_care_team"),
-                      t("admission_change_care_team"),
-                    )}
-                  />
-                </AdmissionPanel>
-              </FormItem>
-            )}
-          />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {ENCOUNTER_DIET_PREFERENCE.map((dietPreference) => (
+                          <SelectItem
+                            key={dietPreference}
+                            value={dietPreference}
+                          >
+                            {t(`encounter_diet_preference__${dietPreference}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
 
-          <FormField
-            control={form.control}
-            name="bed"
-            render={({ field }) => (
-              <FormItem>
-                <AdmissionPanel title={t("bed")} className="h-full">
-                  {field.value && (
-                    <div className="min-w-0 overflow-x-auto [overflow-wrap:anywhere] [&_[data-slot=badge]]:whitespace-normal">
-                      <LocationTree location={field.value} />
-                    </div>
-                  )}
-                  <AdmissionBedSheet
-                    facilityId={facilityId}
-                    value={field.value}
-                    onChange={field.onChange}
-                    trigger={sheetTrigger(
-                      !field.value,
-                      t("select_bed"),
-                      t("admission_change_bed"),
-                    )}
-                  />
-                </AdmissionPanel>
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="tags"
-            render={({ field }) => (
-              <FormItem>
-                <AdmissionPanel title={t("encounter_tags")} className="h-full">
-                  <FormControl>
-                    <TagSelectorPopover
-                      selected={selectedTags}
-                      onChange={(tags) => {
-                        field.onChange(tags.map((tag) => tag.id));
-                      }}
-                      resource={TagResource.ENCOUNTER}
-                      facilityId={facilityId}
-                    />
-                  </FormControl>
-                </AdmissionPanel>
-              </FormItem>
-            )}
-          />
-        </div>
+            <AdmissionRow title={t("encounter_tags")}>
+              <FormField
+                control={form.control}
+                name="tags"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <TagSelectorPopover
+                        selected={selectedTags}
+                        onChange={(tags) => {
+                          field.onChange(tags.map((tag) => tag.id));
+                        }}
+                        resource={TagResource.ENCOUNTER}
+                        facilityId={facilityId}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </AdmissionRow>
+          </div>
+        </AdmissionPanel>
 
         <FormField
           control={form.control}
@@ -613,71 +786,90 @@ export function AdmissionForm({
                   </Alert>
                 )}
                 {isLoadingAccounts ? (
-                  <Skeleton className="h-32 w-full" />
+                  <Skeleton className="h-24 w-full" />
                 ) : (
-                  <RadioGroup
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    aria-label={t("account")}
-                    className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))]"
-                  >
-                    {openAccounts.map((account) => (
-                      <AdmissionAccountOption
-                        key={account.id}
-                        value={account.id}
-                        title={account.name}
-                        disabled={!canLinkAccount}
-                        badge={
-                          <>
-                            <Badge
-                              variant={
-                                ACCOUNT_BILLING_STATUS_COLORS[
-                                  account.billing_status
-                                ]
-                              }
-                            >
-                              {t(account.billing_status)}
-                            </Badge>
-                            <Link
-                              to="/facility/$facilityId/billing/account/$accountId"
-                              params={{ facilityId, accountId: account.id }}
-                              target="_blank"
-                              aria-label={t("view_account")}
-                              className="ml-auto text-gray-500 hover:text-gray-950"
-                            >
-                              <ExternalLink className="size-4" />
-                            </Link>
-                          </>
-                        }
+                  <div className="divide-y divide-soft-border">
+                    {openAccounts.length > 0 && (
+                      <AdmissionRow title={t("admission_open_account")}>
+                        {/* Level with the row title, which sits lower to
+                            line up with a control's text. */}
+                        <ul className="space-y-3 @2xl/admission-panel:pt-2.5">
+                          {openAccounts.map((account) => (
+                            <li key={account.id} className="space-y-1">
+                              <Link
+                                to="/facility/$facilityId/billing/account/$accountId"
+                                params={{ facilityId, accountId: account.id }}
+                                target="_blank"
+                                className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground [overflow-wrap:anywhere] hover:underline"
+                              >
+                                {account.name}
+                                <ExternalLink
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 text-muted-foreground"
+                                />
+                              </Link>
+                              <AdmissionAccountSummary account={account} />
+                            </li>
+                          ))}
+                        </ul>
+                      </AdmissionRow>
+                    )}
+
+                    <AdmissionRow title={t("admission_account_for_admission")}>
+                      <RadioGroup
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        aria-label={t("admission_account_for_admission")}
+                        className="flex flex-wrap gap-3"
                       >
-                        <AdmissionAccountSummary account={account} />
-                      </AdmissionAccountOption>
-                    ))}
-                    <AdmissionAccountOption
-                      value={CREATE_ACCOUNT}
-                      title={t("admission_create_new_account")}
-                      disabled={!canCreateNewAccount}
-                      description={t(
-                        mustCloseAccounts
-                          ? "admission_create_new_account_closes_open"
-                          : "admission_create_new_account_description",
+                        {openAccounts.map((account) => (
+                          <AdmissionAccountOption
+                            key={account.id}
+                            value={account.id}
+                            // One open account is the usual case; with more,
+                            // each choice needs its account's name.
+                            title={
+                              openAccounts.length > 1
+                                ? account.name
+                                : t("admission_use_open_account")
+                            }
+                            disabled={!canLinkAccount}
+                            disabledReasonId={permissionReasonId}
+                          />
+                        ))}
+                        <AdmissionAccountOption
+                          value={CREATE_ACCOUNT}
+                          title={t("admission_create_new_account")}
+                          disabled={!canCreateNewAccount}
+                          disabledReasonId={permissionReasonId}
+                        />
+                        <AdmissionAccountOption
+                          value={SYSTEM_DEFAULT_ACCOUNT}
+                          title={t("admission_system_default_account")}
+                          disabled={false}
+                        />
+                      </RadioGroup>
+                      {hasDisabledAccountChoice && (
+                        <Muted id={permissionReasonId}>
+                          {t("admission_account_permission_required")}
+                        </Muted>
                       )}
-                    >
-                      {openAccountDues}
-                    </AdmissionAccountOption>
-                    <AdmissionAccountOption
-                      value={AUTO_MANAGED_ACCOUNT}
-                      title={t("admission_auto_managed_account")}
-                      disabled={false}
-                      description={t(
-                        mustCloseAccounts
-                          ? "admission_auto_managed_account_uses_open"
-                          : "admission_auto_managed_account_description",
+                      {field.value === CREATE_ACCOUNT && (
+                        <div>
+                          <Muted>
+                            {t(
+                              mustCloseAccounts
+                                ? "admission_create_new_account_closes_open"
+                                : "admission_create_new_account_description",
+                            )}
+                          </Muted>
+                          {openAccountDues}
+                        </div>
                       )}
-                    />
-                  </RadioGroup>
+                      <FormMessage />
+                    </AdmissionRow>
+                  </div>
                 )}
-                <FormMessage />
               </AdmissionPanel>
             </FormItem>
           )}
