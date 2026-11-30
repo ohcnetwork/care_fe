@@ -26,7 +26,7 @@ import ServiceRequestTable from "@/components/ServiceRequest/ServiceRequestTable
 import useFilters from "@/hooks/useFilters";
 import { serviceRequestListSearch } from "@/lib/router/search/services";
 
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { ActivityDefinitionFilterValue } from "@/components/ui/multi-filter/activityDefinitionFilter";
 import {
@@ -424,8 +424,7 @@ export default function ServiceRequestList({
               onSelect={(patientId, patientName) =>
                 updateQuery({ patient: patientId, patient_name: patientName })
               }
-              placeholder={t("filter_by_identifier")}
-              className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+              className="w-full sm:w-96"
               patientId={qParams.patient}
               patientName={qParams.patient_name}
             />

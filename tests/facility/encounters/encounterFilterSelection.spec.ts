@@ -896,7 +896,7 @@ for (const layout of ["desktop", "mobile"] as const) {
     // The combined search shares the line on desktop and has its own row on
     // mobile.
     const searchBox = (await page
-      .locator('[data-slot="encounter-search"]')
+      .locator('[data-slot="patient-search"]')
       .boundingBox())!;
     if (layout === "mobile") expect(searchBox.y).toBeLessThan(addBox.y);
     else expect(searchBox.y).toBeCloseTo(addBox.y, 0);
@@ -1061,7 +1061,7 @@ test.describe("All encounters search", () => {
   const searchBox = (page: Page) =>
     page.getByRole("combobox", { name: /^search visits$/i });
   const chip = (page: Page) =>
-    page.locator('[data-slot="encounter-search-applied"]');
+    page.locator('[data-slot="patient-search-applied"]');
 
   /** Splits encounter list requests into list pages and limit=1 previews. */
   function trackEncounterRequests(page: Page) {
@@ -1151,8 +1151,9 @@ test.describe("All encounters search", () => {
       .getByRole("button", { name: "Remove name filter" })
       .click();
     await expect(page).toHaveURL((url) => !url.searchParams.has("name"));
-    // The next search is by the same field.
-    await expect(field).toHaveText(/^name$/i);
+    // A field chosen from the results isn't kept: the next search starts
+    // from Auto.
+    await expect(field).toHaveText(/^auto$/i);
     await expect(searchBox(page)).toBeEditable();
   });
 
@@ -1226,7 +1227,7 @@ test.describe("All encounters search", () => {
     await page.goto(listUrl());
     // The open dropdown hides the rest of the page from the a11y tree.
     const country = (name: string) =>
-      page.locator(`[data-slot="encounter-search"] [aria-label="${name}"]`);
+      page.locator(`[data-slot="patient-search"] [aria-label="${name}"]`);
     const india = country("Phone country: India (+91)");
     await searchBox(page).pressSequentially("Ravi", { delay: 50 });
     await expect(india).toBeHidden();
@@ -1298,7 +1299,7 @@ test.describe("All encounters search", () => {
     await searchBox(page).pressSequentially("phone:", { delay: 50 });
     // The country's calling code shows before the number, not editable.
     const callingCode = page.locator(
-      '[data-slot="encounter-search-calling-code"]',
+      '[data-slot="patient-search-calling-code"]',
     );
     await expect(callingCode).toHaveText("+91");
     await searchBox(page).pressSequentially("98a76b5", { delay: 50 });
@@ -1364,7 +1365,7 @@ test.describe("All encounters search", () => {
     // With a patient applied, the selector's place says Patient.
     const field = page.getByRole("combobox", { name: /^search field$/i });
     await expect(
-      page.locator('[data-slot="encounter-search-patient-label"]'),
+      page.locator('[data-slot="patient-search-patient-label"]'),
     ).toHaveText("Patient");
     await expect(field).toHaveCount(0);
     // Removed, the field and country that found them are back.
@@ -1504,7 +1505,7 @@ test.describe("All encounters search", () => {
     await expect(searchBox(page)).not.toBeEditable();
     await expect(page.getByRole("button", { name: /scan/i })).toBeVisible();
     await expect(
-      page.locator('[data-slot="encounter-search-patient-label"]'),
+      page.locator('[data-slot="patient-search-patient-label"]'),
     ).toHaveText("Patient");
     await expect(
       page.getByRole("combobox", { name: /^search field$/i }),
@@ -1586,7 +1587,7 @@ test.describe("All encounters search", () => {
         !url.searchParams.get("name"),
     );
     await expect(
-      page.locator('[data-slot="encounter-search-patient-label"]'),
+      page.locator('[data-slot="patient-search-patient-label"]'),
     ).toHaveText("Patient");
   });
 
