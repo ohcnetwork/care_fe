@@ -276,11 +276,17 @@ export function PatientIdentifierFilter({
 }: PatientIdentifierFilterProps) {
   const { t } = useTranslation();
   const { facility } = useCurrentFacility();
-  // The field and phone country last picked stay for the next search.
+  // The field and phone country last picked stay for the next search. The
+  // global search (inline) keeps its field to itself and starts from Auto
+  // each time it opens.
   const [preference, setPreference] = useAtom(patientSearchPreferenceAtom);
+  const [inlineField, setInlineField] = useState<SearchField>("auto");
   const { country } = preference;
+  const storedField = inline ? inlineField : preference.field;
   const setField = (next: SearchField) =>
-    setPreference((prev) => ({ ...prev, field: next }));
+    inline
+      ? setInlineField(next)
+      : setPreference((prev) => ({ ...prev, field: next }));
   const setCountry = (next: Country) =>
     setPreference((prev) => ({ ...prev, country: next }));
   const [draft, setDraft] = useState("");
@@ -326,11 +332,11 @@ export function PatientIdentifierFilter({
   // longer has, or another page's text field) falls back to Auto, without
   // forgetting it while the facility's configs are still loading.
   const storedFieldOffered =
-    preference.field === "auto" ||
-    !!configOfField(preference.field, configs) ||
-    !!textFieldOf(preference.field);
+    storedField === "auto" ||
+    !!configOfField(storedField, configs) ||
+    !!textFieldOf(storedField);
   const field: SearchField =
-    appliedTextField ?? (storedFieldOffered ? preference.field : "auto");
+    appliedTextField ?? (storedFieldOffered ? storedField : "auto");
   const fieldConfig = configOfField(field, configs);
   const fieldText = textFieldOf(field);
   const fieldLabel =

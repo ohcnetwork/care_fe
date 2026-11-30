@@ -81,6 +81,14 @@ test("finds a patient by phone number and opens their Patient Home", async ({
     await expectPatientHome(page, fullPatient);
     await expect(searchDialog(page)).toBeHidden();
   });
+
+  // The identifier that found them isn't kept for the next search.
+  await test.step("The next search starts from Auto", async () => {
+    await openSearch(page, { navigate: false });
+    await expect(
+      searchDialog(page).getByRole("combobox", { name: /^search field$/i }),
+    ).toHaveText(/^auto$/i);
+  });
 });
 
 test("confirms a partial record's year of birth before opening it", async ({
