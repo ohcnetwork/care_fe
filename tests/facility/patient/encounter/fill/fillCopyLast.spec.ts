@@ -17,9 +17,15 @@ import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
+interface Coding {
+  system: string;
+  code: string;
+  display: string;
+}
+
 interface StoredResult {
   question_id: string;
-  values?: { value?: string }[];
+  values?: { value?: string; coding?: Coding }[];
   note?: string;
   sub_results?: StoredResult[][];
 }
@@ -31,7 +37,11 @@ interface QuestionDefinition {
   type: string;
   repeats?: boolean;
   read_only?: boolean;
-  answer_option?: { value: string; initial_selected?: boolean }[];
+  answer_option?: {
+    value: string;
+    initial_selected?: boolean;
+    code?: Coding;
+  }[];
   questions?: QuestionDefinition[];
 }
 
@@ -381,6 +391,74 @@ test.describe("Fill page Copy last", () => {
     ).toHaveValue("");
     await expectChecked(page, "Severity", "Mild", false);
     await expectChecked(page, "Severity", "Severe", false);
+  });
+
+  test("restores a coded option saved as its coding alone", async ({
+    page,
+  }) => {
+    const { ids, questions, answers } = buildForm();
+    const form = await createQuestionnaire(questions);
+    await submitResponse(form.id, answers);
+    const system = "https://example.com/severity";
+    const moderate = { system, code: "moderate", display: "Moderate pain" };
+    // The backend drops option codes, so the form is served with coded
+    // options, and the lookup with the answer as the submit stores one.
+    await serveQuestions(
+      page,
+      form.id,
+      questions.map((question) =>
+        question.id === ids.severity
+          ? {
+              ...question,
+              answer_option: [
+                {
+                  value: "Mild",
+                  code: { system, code: "mild", display: "Mild pain" },
+                },
+                { value: "Moderate", code: moderate },
+                {
+                  value: "Severe",
+                  code: { system, code: "severe", display: "Severe pain" },
+                },
+              ],
+            }
+          : question,
+      ),
+    );
+    await page.route(
+      (url) => isLookup(url, form.id),
+      async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        for (const result of body.results[0].responses as StoredResult[]) {
+          if (result.question_id === ids.severity) {
+            result.values = [{ coding: moderate }];
+          }
+        }
+        await route.fulfill({ response, json: body });
+      },
+    );
+    let submitted: StoredResult[] = [];
+    await page.route("**/api/v1/batch_requests/", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const batch = route.request().postDataJSON() as {
+        requests: { url: string; body: { results?: StoredResult[] } }[];
+      };
+      submitted =
+        batch.requests.find((request) => request.url.endsWith("/submit/"))?.body
+          .results ?? [];
+      await route.fulfill({ status: 200, json: { results: [] } });
+    });
+
+    await page.goto(fillUrl(form.id));
+    await copyLastButton(page, form.title).click();
+
+    await expectChecked(page, "Severity", "Moderate", true);
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expectToast(page, "Questionnaire submitted successfully");
+    expect(byQuestion(submitted)[ids.severity]?.values).toEqual([
+      { coding: moderate },
+    ]);
   });
 
   test("names an earlier encounter as the source", async ({ page }) => {

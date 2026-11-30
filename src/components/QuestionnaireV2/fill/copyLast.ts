@@ -14,7 +14,10 @@ import {
 } from "@/components/QuestionnaireV2/shared/storedAnswers";
 
 import type { Code } from "@/types/base/code/code";
-import type { QuestionnaireResponse } from "@/types/questionnaire/form";
+import type {
+  QuestionnaireResponse,
+  ResponseValue,
+} from "@/types/questionnaire/form";
 import type { Question } from "@/types/questionnaire/question";
 
 import type { FormStore } from "./StoreRegistrar";
@@ -36,10 +39,15 @@ function isStructured(question: Question) {
   return question.type === "structured" || !!question.structured_type;
 }
 
+/** A repeating group is copied whole, so one holding a question Copy Last
+ *  never writes is left out: its copied rows would replace that question's
+ *  answers in the live rows. */
+function isProtected(question: Question) {
+  return isStructured(question) || !!question.read_only;
+}
+
 /** The questions Copy Last writes, keyed by id the way stored answers are:
- *  non-repeating groups flattened, repeating groups whole. A repeating
- *  group holding a structured question is left out, since its copied rows
- *  would replace the structured answers of the live rows. */
+ *  non-repeating groups flattened, repeating groups whole. */
 function copyableQuestions(questions: Question[]): Map<string, Question> {
   const byId = new Map<string, Question>();
   const walk = (list: Question[]) => {
@@ -55,7 +63,7 @@ function copyableQuestions(questions: Question[]): Map<string, Question> {
         walk(question.questions ?? []);
       } else if (
         question.type !== "group" ||
-        !findFirstQuestion(question.questions ?? [], isStructured)
+        !findFirstQuestion(question.questions ?? [], isProtected)
       ) {
         byId.set(question.id, question);
       }
@@ -85,6 +93,19 @@ function isCode(value: unknown): value is Code {
     value !== null &&
     typeof (value as Code).system === "string" &&
     typeof (value as Code).code === "string"
+  );
+}
+
+/** Whether a restored choice entry is a current option, code included: a
+ *  coded option removed since can keep the display text of another. */
+function isOfferedOption(question: Question, entry: ResponseValue): boolean {
+  const options = question.answer_option;
+  if (question.type !== "choice" || !options?.length) return true;
+  return options.some(
+    (option) =>
+      option.value === entry.value &&
+      option.code?.code === entry.coding?.code &&
+      option.code?.system === entry.coding?.system,
   );
 }
 
@@ -155,7 +176,9 @@ export function copyLastResponses(
     const values = (answer.values ?? [])
       .map((entry) => restoreStoredValue(question, entry))
       .filter(entryIsAnswered);
-    const { kept } = filterAvailableEntries(question, values);
+    const kept = filterAvailableEntries(question, values).kept.filter((entry) =>
+      isOfferedOption(question, entry),
+    );
     const storedCount = (answer.values ?? []).filter(
       (entry) => (entry.value != null && entry.value !== "") || entry.coding,
     ).length;
