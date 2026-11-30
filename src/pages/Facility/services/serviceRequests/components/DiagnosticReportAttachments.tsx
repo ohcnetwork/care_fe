@@ -55,7 +55,7 @@ export function DiagnosticReportAttachments({
             {t("result_document")}
           </h3>
           {isReadOnly && <Badge variant="outline">{t("view_only")}</Badge>}
-          <p className="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground md:block">
+          <p className="basis-full text-sm text-muted-foreground md:min-w-0 md:flex-1 md:basis-auto md:truncate">
             {t("add_supporting_photos_or_documents", {
               formats:
                 BACKEND_ALLOWED_EXTENSIONS.slice(0, 5)
