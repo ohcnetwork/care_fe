@@ -108,7 +108,6 @@ export const MedicineAdminDialog = ({
 
         <div className="py-4">
           <MedicineAdminForm
-            // Remount per medication so an amount typed for another one is cleared.
             key={medication.id}
             formId="single"
             medication={medication}

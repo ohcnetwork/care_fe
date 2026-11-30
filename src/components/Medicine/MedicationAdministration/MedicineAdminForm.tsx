@@ -32,6 +32,7 @@ import {
   MedicationAdministrationStatus,
 } from "@/types/emr/medicationAdministration/medicationAdministration";
 import {
+  ACTIVE_MEDICATION_STATUSES,
   getMedicationActiveWindow,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -56,11 +57,13 @@ interface MedicineAdminFormProps {
 
 interface DosageInstructionSelectorProps {
   medication: MedicationRequestRead;
-  administrationRequest: MedicationAdministrationRequest;
-  onChange: (request: MedicationAdministrationRequest) => void;
+  selectedIndex: number;
+  onSelect: (index: number) => void;
   formId: string;
 }
 
+// An administration does not store which instruction it followed, so infer it
+// from the recorded dose.
 function findSelectedDosageIndex(
   medication: MedicationRequestRead,
   administrationRequest: MedicationAdministrationRequest,
@@ -74,7 +77,7 @@ function findSelectedDosageIndex(
     );
   });
   if (idx >= 0) return idx;
-  // A partial amount matches no instruction exactly, so match on the unit.
+  // A saved partial amount matches no instruction exactly, so match on the unit.
   const unitCode = administrationRequest.dosage?.dose?.unit?.code;
   const unitIdx = unitCode
     ? medication.dosage_instruction.findIndex(
@@ -86,15 +89,11 @@ function findSelectedDosageIndex(
 
 const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
   medication,
-  administrationRequest,
-  onChange,
+  selectedIndex,
+  onSelect,
   formId,
 }) => {
   const { t } = useTranslation();
-  const selectedIndex = findSelectedDosageIndex(
-    medication,
-    administrationRequest,
-  );
   const hasSingleInstruction = medication.dosage_instruction.length === 1;
   const allDosagesAreSame = medication.dosage_instruction.every(
     (di, _, arr) => {
@@ -106,16 +105,6 @@ const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
       );
     },
   );
-
-  const handleSelectDosage = (idx: number) => {
-    const instruction = medication.dosage_instruction[idx];
-    if (instruction) {
-      onChange({
-        ...administrationRequest,
-        dosage: getDosageFromInstruction(instruction),
-      });
-    }
-  };
 
   // If there's only one instruction or all dosages are the same, show read-only display)
   if (hasSingleInstruction || allDosagesAreSame) {
@@ -155,7 +144,7 @@ const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
       <Label>{t("select_dosage_instruction")}</Label>
       <RadioGroup
         value={String(selectedIndex)}
-        onValueChange={(value) => handleSelectDosage(parseInt(value, 10))}
+        onValueChange={(value) => onSelect(parseInt(value, 10))}
         className="space-y-2"
       >
         {medication.dosage_instruction.map((di, idx) => {
@@ -230,15 +219,24 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         administrationRequest.occurrence_period_end,
   );
 
+  // Ended, cancelled and erroneous prescriptions cannot be administered, so
+  // list only the active ones, and only when there is another to switch to.
+  const activeGroupRequests =
+    otherGroupRequests?.filter((req) =>
+      ACTIVE_MEDICATION_STATUSES.includes(
+        req.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
+      ),
+    ) ?? [];
+  const showGroupRequests = activeGroupRequests.some(
+    (req) => req.id !== medication.id,
+  );
+
+  const [dosageIndex, setDosageIndex] = useState(() =>
+    findSelectedDosageIndex(medication, administrationRequest),
+  );
   // Amount actually administered, which can be less than the prescribed dose.
   // When left blank, the prescribed dose is recorded.
-  const [amount, setAmount] = useState<{
-    dosageIndex: number;
-    value: string;
-  }>();
-  const dosageIndex =
-    amount?.dosageIndex ??
-    findSelectedDosageIndex(medication, administrationRequest);
+  const [amount, setAmount] = useState("");
   const prescribedDose =
     medication.dosage_instruction[dosageIndex]?.dose_and_rate?.dose_quantity;
   // A saved record shows the dose that was recorded, with its own unit.
@@ -247,13 +245,24 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
     : prescribedDose;
   // Giving none is recorded with the "Not Done" status, not as a zero amount.
   const amountError =
-    amount?.value && !(Number(amount.value) > 0)
+    amount && !(Number(amount) > 0)
       ? t("amount_must_be_greater_than_zero")
       : "";
 
+  const handleDosageSelect = (index: number) => {
+    const instruction = medication.dosage_instruction[index];
+    if (!instruction) return;
+    setDosageIndex(index);
+    setAmount("");
+    onChange({
+      ...administrationRequest,
+      dosage: getDosageFromInstruction(instruction),
+    });
+  };
+
   const handleAmountChange = (value: string) => {
     if (!prescribedDose) return;
-    setAmount({ dosageIndex, value });
+    setAmount(value);
     onChange({
       ...administrationRequest,
       dosage: {
@@ -641,28 +650,20 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 
       <DosageInstructionSelector
         medication={medication}
-        // Match the selected instruction on the prescribed dose, not the
-        // entered amount, so the selection stays put.
-        administrationRequest={{
-          ...administrationRequest,
-          dosage: { ...administrationRequest.dosage, dose: prescribedDose },
-        }}
-        onChange={(request) => {
-          setAmount(undefined);
-          onChange(request);
-        }}
+        selectedIndex={dosageIndex}
+        onSelect={handleDosageSelect}
         formId={formId}
       />
 
-      {/* All prescriptions in the group */}
-      {otherGroupRequests && otherGroupRequests.length > 0 && (
+      {/* Active prescriptions in the group */}
+      {showGroupRequests && (
         <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
           <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
             <CareIcon icon="l-clipboard-notes" className="size-4" />
             <span>{t("all_prescriptions_in_group")}</span>
           </div>
           <div className="space-y-1.5">
-            {otherGroupRequests.map((req) => {
+            {activeGroupRequests.map((req) => {
               const isCurrentMedication = req.id === medication.id;
               const canSelect = !isCurrentMedication && onMedicationChange;
               const instructionSummaries = req.dosage_instruction.map((di) => {
@@ -783,9 +784,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
               className="w-full sm:max-w-40"
               placeholder={prescribedDose?.value}
               value={
-                administrationRequest.id
-                  ? (displayedDose.value ?? "")
-                  : (amount?.value ?? "")
+                administrationRequest.id ? (displayedDose.value ?? "") : amount
               }
               onChange={(e) => handleAmountChange(e.target.value)}
               disabled={!!administrationRequest.id}
