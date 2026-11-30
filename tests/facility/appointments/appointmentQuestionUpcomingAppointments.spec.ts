@@ -7,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { addDays, format } from "date-fns";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
@@ -18,15 +19,26 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 // The questionnaire's appointment question opens a "Select appointment slot"
 // sheet. Below the slot picker, it lists the patient's upcoming appointments
-// at the facility, latest first.
+// at the facility, latest first, 5 at a time with a "Load More" button.
+
+interface Session {
+  key: string;
+  start: string;
+  end: string;
+}
 
 const SESSIONS = [
   { key: "morning", start: "01:00:00", end: "01:30:00" },
   { key: "evening", start: "03:00:00", end: "03:30:00" },
   { key: "late", start: "04:00:00", end: "04:30:00" },
-] as const;
+] as const satisfies readonly Session[];
 
-type SessionKey = (typeof SESSIONS)[number]["key"];
+/** Seven half-hour sessions, s1 at 01:00 to s7 at 07:00: more than one page. */
+const HOURLY_SESSIONS: Session[] = Array.from({ length: 7 }, (_, index) => ({
+  key: `s${index + 1}`,
+  start: `0${index + 1}:00:00`,
+  end: `0${index + 1}:30:00`,
+}));
 
 /**
  * Creates a schedule for the current user, three days from now, with one
@@ -34,7 +46,10 @@ type SessionKey = (typeof SESSIONS)[number]["key"];
  * sheet shows for each appointment. Returns the name and a slot of each
  * session.
  */
-async function createSessions(request: APIRequestContext) {
+async function createSessions<K extends string>(
+  request: APIRequestContext,
+  sessions: readonly (Session & { key: K })[],
+) {
   const facilityId = getFacilityId();
   const headers = getApiHeaders();
   const api = getApiUrl();
@@ -47,8 +62,8 @@ async function createSessions(request: APIRequestContext) {
   const suffix = faker.string.alphanumeric(8);
   const day = format(addDays(new Date(), 3), "yyyy-MM-dd");
   const names = Object.fromEntries(
-    SESSIONS.map(({ key }) => [key, `Upcoming ${key} ${suffix}`]),
-  ) as Record<SessionKey, string>;
+    sessions.map(({ key }) => [key, `Upcoming ${key} ${suffix}`]),
+  ) as Record<K, string>;
 
   const scheduleResponse = await request.post(
     `${api}/api/v1/facility/${facilityId}/schedule/`,
@@ -61,7 +76,7 @@ async function createSessions(request: APIRequestContext) {
         is_public: false,
         valid_from: `${day}T00:00:00`,
         valid_to: `${day}T23:59:59`,
-        availabilities: SESSIONS.map(({ key, start, end }) => ({
+        availabilities: sessions.map(({ key, start, end }) => ({
           name: names[key],
           slot_type: "appointment",
           slot_size_in_minutes: 30,
@@ -97,12 +112,12 @@ async function createSessions(request: APIRequestContext) {
   ).results.filter((slot) => slot.availability.schedule.id === schedule.id);
 
   const slotIds = Object.fromEntries(
-    SESSIONS.map(({ key }) => {
+    sessions.map(({ key }) => {
       const slot = slots.find((item) => item.availability.name === names[key]);
       expect(slot, `A slot for the ${key} session`).toBeDefined();
       return [key, slot!.id];
     }),
-  ) as Record<SessionKey, string>;
+  ) as Record<K, string>;
 
   return { names, slotIds };
 }
@@ -112,15 +127,23 @@ async function bookAppointment(
   slotId: string,
   patientId: string,
 ) {
-  const response = await request.post(
-    `${getApiUrl()}/api/v1/facility/${getFacilityId()}/slots/${slotId}/create_appointment/`,
-    {
-      headers: getApiHeaders(),
-      data: { patient: patientId, note: "", tags: [] },
-    },
-  );
-  expect(response.ok(), await response.text()).toBe(true);
-  return ((await response.json()) as { id: string }).id;
+  for (let attempt = 0; ; attempt++) {
+    const response = await request.post(
+      `${getApiUrl()}/api/v1/facility/${getFacilityId()}/slots/${slotId}/create_appointment/`,
+      {
+        headers: getApiHeaders(),
+        data: { patient: patientId, note: "", tags: [] },
+      },
+    );
+    // The backend locks a practitioner while it books one of their slots,
+    // and rejects a parallel booking with 423 before writing anything.
+    if (response.status() === 423 && attempt < 4) {
+      await delay(250 * (attempt + 1));
+      continue;
+    }
+    expect(response.ok(), await response.text()).toBe(true);
+    return ((await response.json()) as { id: string }).id;
+  }
 }
 
 /**
@@ -149,12 +172,15 @@ const upcomingAppointments = (sheet: Locator) =>
 const appointmentRows = (section: Locator) =>
   section.locator('[data-slot="card"]');
 
+const loadMore = (section: Locator) =>
+  section.getByRole("button", { name: "Load More" });
+
 test.describe("Appointment question upcoming appointments", () => {
   test("lists the patient's upcoming appointments, latest first", async ({
     page,
     request,
   }) => {
-    const { names, slotIds } = await createSessions(request);
+    const { names, slotIds } = await createSessions(request, SESSIONS);
     const patientId = await createTestPatient("Upcoming Appointments");
 
     // Book out of order, so the list order comes from the start times
@@ -186,6 +212,36 @@ test.describe("Appointment question upcoming appointments", () => {
 
     // The list is for viewing only: it does not navigate away from the sheet.
     await expect(section.getByRole("link")).toHaveCount(0);
+    // Everything fits on the first page.
+    await expect(loadMore(section)).toHaveCount(0);
+  });
+
+  test("shows 5 appointments, then the rest from Load More", async ({
+    page,
+    request,
+  }) => {
+    const { names, slotIds } = await createSessions(request, HOURLY_SESSIONS);
+    const patientId = await createTestPatient("Upcoming Appointments Paged");
+    for (const { key } of HOURLY_SESSIONS) {
+      await bookAppointment(request, slotIds[key], patientId);
+    }
+
+    const sheet = await openSlotSheet(page, patientId);
+    const section = upcomingAppointments(sheet);
+    const rows = appointmentRows(section);
+
+    // The first page: the 5 latest, s7 down to s3.
+    await expect(rows).toHaveCount(5);
+    await expect(rows.nth(0)).toContainText(names.s7);
+    await expect(rows.nth(4)).toContainText(names.s3);
+    await expect(section).not.toContainText(names.s2);
+
+    await loadMore(section).click();
+
+    await expect(rows).toHaveCount(7);
+    await expect(rows.nth(5)).toContainText(names.s2);
+    await expect(rows.nth(6)).toContainText(names.s1);
+    await expect(loadMore(section)).toHaveCount(0);
   });
 
   test("says so when the patient has no upcoming appointments", async ({

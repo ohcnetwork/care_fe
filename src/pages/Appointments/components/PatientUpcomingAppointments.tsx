@@ -1,12 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
 
 import {
   Appointment,
@@ -17,6 +18,8 @@ import {
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
 import { dateQueryString } from "@/Utils/utils";
+
+const PAGE_SIZE = 5;
 
 interface PatientUpcomingAppointmentsProps {
   patientId: string;
@@ -30,15 +33,25 @@ export function PatientUpcomingAppointments({
   const { t } = useTranslation();
   const today = dateQueryString(new Date());
 
-  const { data, isLoading, isError } = useQuery({
+  // The next page loads from the "Load more" button, not on scroll, so the
+  // list's `ref` stays unattached.
+  const {
+    data,
+    isLoading,
+    isError,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteList({
     queryKey: ["patient-upcoming-appointments", patientId, facilityId, today],
-    queryFn: query.paginated(scheduleApi.appointments.getAppointments, {
+    ...query.infinite(scheduleApi.appointments.getAppointments, {
       pathParams: { patientId },
       queryParams: {
         facility: facilityId,
         date_after: today,
         status: UpcomingAppointmentStatuses.join(","),
       },
+      pageSize: PAGE_SIZE,
     }),
   });
 
@@ -56,17 +69,30 @@ export function PatientUpcomingAppointments({
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
         </div>
-      ) : isError ? null : appointments.length === 0 ? (
+      ) : appointments.length > 0 ? (
+        <>
+          {appointments.map((appointment) => (
+            <UpcomingAppointmentRow
+              key={appointment.id}
+              appointment={appointment}
+            />
+          ))}
+          {hasNextPage && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="font-semibold underline justify-start"
+              disabled={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+            >
+              {isFetchingNextPage ? t("loading") : t("load_more")}
+            </Button>
+          )}
+        </>
+      ) : isError ? null : (
         <p role="status" className="text-sm text-gray-500">
           {t("no_upcoming_appointments")}
         </p>
-      ) : (
-        appointments.map((appointment) => (
-          <UpcomingAppointmentRow
-            key={appointment.id}
-            appointment={appointment}
-          />
-        ))
       )}
     </div>
   );
