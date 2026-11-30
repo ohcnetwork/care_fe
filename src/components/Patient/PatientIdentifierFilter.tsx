@@ -175,6 +175,8 @@ interface Lookup {
   config: PatientIdentifierConfig;
   value: string;
   display: string;
+  /** Searched again as more is typed: waits for a pause in typing. */
+  retyped?: boolean;
 }
 
 interface PatientIdentifierFilterProps {
@@ -183,13 +185,14 @@ interface PatientIdentifierFilterProps {
   patientName?: string;
   /**
    * A patient chosen (with their record when looked up), or `undefined` once
-   * removed. A scan gives only the id, named "Scanned Patient".
+   * removed. A scan gives only the id, named "Scanned Patient": a page that
+   * loads the record first returns a promise, rejected if the load fails.
    */
   onSelect: (
     patientId: string | undefined,
     patientName?: string,
     patient?: PatientRead,
-  ) => void;
+  ) => void | Promise<void>;
   /** Text filters of the page's own, offered beside the patient lookup. */
   textSearch?: PatientFilterTextSearch;
   /**
@@ -276,17 +279,14 @@ export function PatientIdentifierFilter({
 }: PatientIdentifierFilterProps) {
   const { t } = useTranslation();
   const { facility } = useCurrentFacility();
-  // The field and phone country last picked stay for the next search. The
-  // global search (inline) keeps its field to itself and starts from Auto
-  // each time it opens.
+  // The field picked (from the selector, or by a typed prefix) and the phone
+  // country stay for the next search. One this search moved to on its way,
+  // an identifier row chosen from the results, holds only until it ends.
   const [preference, setPreference] = useAtom(patientSearchPreferenceAtom);
-  const [inlineField, setInlineField] = useState<SearchField>("auto");
+  const [searchField, setSearchField] = useState<SearchField | null>(null);
   const { country } = preference;
-  const storedField = inline ? inlineField : preference.field;
   const setField = (next: SearchField) =>
-    inline
-      ? setInlineField(next)
-      : setPreference((prev) => ({ ...prev, field: next }));
+    setPreference((prev) => ({ ...prev, field: next }));
   const setCountry = (next: Country) =>
     setPreference((prev) => ({ ...prev, country: next }));
   const [draft, setDraft] = useState("");
@@ -332,11 +332,13 @@ export function PatientIdentifierFilter({
   // longer has, or another page's text field) falls back to Auto, without
   // forgetting it while the facility's configs are still loading.
   const storedFieldOffered =
-    storedField === "auto" ||
-    !!configOfField(storedField, configs) ||
-    !!textFieldOf(storedField);
+    preference.field === "auto" ||
+    !!configOfField(preference.field, configs) ||
+    !!textFieldOf(preference.field);
   const field: SearchField =
-    appliedTextField ?? (storedFieldOffered ? storedField : "auto");
+    appliedTextField ??
+    searchField ??
+    (storedFieldOffered ? preference.field : "auto");
   const fieldConfig = configOfField(field, configs);
   const fieldText = textFieldOf(field);
   const fieldLabel =
@@ -376,6 +378,7 @@ export function PatientIdentifierFilter({
       setOpen(false);
       setLookup(null);
       setPending(null);
+      setSearchField(null);
     }
   }
   const popupOpen = open && (!!term || !!lookup);
@@ -386,24 +389,28 @@ export function PatientIdentifierFilter({
     isPhoneTooLong(term, shownCountry);
 
   // The patient search runs only for a chosen, complete identifier.
+  const lookupBody = {
+    body: { config: lookup?.config.id, value: lookup?.value, page_size: 20 },
+  };
   const patientLookup = useQuery({
     queryKey: ["patient-search-lookup", lookup?.config.id, lookup?.value],
-    queryFn: query(patientApi.search, {
-      body: {
-        config: lookup?.config.id,
-        value: lookup?.value,
-        page_size: 20,
-      },
-    }),
+    queryFn: lookup?.retyped
+      ? query.debounced(patientApi.search, {
+          ...lookupBody,
+          debounceInterval: 300,
+        })
+      : query(patientApi.search, lookupBody),
     enabled: !!lookup,
   });
 
-  // A picked field and country are kept: only the draft is cleared.
+  // A picked field and country are kept: only the draft, and the field it
+  // moved to, are cleared.
   const reset = () => {
     setDraft("");
     setOpen(false);
     setLookup(null);
     setPending(null);
+    setSearchField(null);
     scanner.reset();
   };
 
@@ -435,23 +442,33 @@ export function PatientIdentifierFilter({
     return true;
   };
 
-  // A patient found here leaves the selector on the identifier that found
-  // them, even when Auto detected it, so removing the chip searches the
-  // same way again.
   const selectLookedUp = (patient: PatientRead) => {
-    if (lookup) setField(identifierField(lookup.config));
     onSelect(patient.id, patient.name, patient);
   };
 
+  // Said once the page has taken the patient: a form may load their record
+  // first, and a failed load shows its error instead.
   const applyScan = (scannedId: string) => {
-    onSelect(scannedId, t("scanned_patient"));
-    toast.info(t("patient_details_scanned_successfully"));
+    Promise.resolve(onSelect(scannedId, t("scanned_patient"))).then(
+      () => toast.info(t("patient_details_scanned_successfully")),
+      () => undefined,
+    );
     reset();
   };
 
   // A scanner used with nothing focused keeps today's behaviour.
   useBarcodeScanner({
-    onScan: (code) => applyScan(scannedPatientId(code) ?? code),
+    onScan: (code) => {
+      // Only the search on top takes a scan: one under an open dialog or
+      // sheet (a form's own patient picker, say) leaves it to that.
+      const overlay = [
+        ...document.querySelectorAll(
+          "[role='dialog'][data-open], [role='dialog'][data-state='open']",
+        ),
+      ].at(-1);
+      if (overlay && !overlay.contains(anchorRef.current)) return;
+      applyScan(scannedPatientId(code) ?? code);
+    },
     // On with a chip applied too: a scan replaces it. Off while the list
     // shows (always, inline): the input reads the scanner then.
     enabled: !inline && !popupOpen && !scanOpen,
@@ -523,6 +540,8 @@ export function PatientIdentifierFilter({
             patient,
           })),
         },
+        // Matching actions follow the patients found, as before the lookup.
+        ...matchingActions(),
         ...addPatient,
       ].filter((group) => group.items.length > 0);
     }
@@ -586,8 +605,6 @@ export function PatientIdentifierFilter({
 
   const choose = (row: Row) => {
     if (row.kind === "text") {
-      // The selector keeps the field used, as for a patient.
-      setField(row.field.value);
       textSearch?.onApply(row.field.value, row.term);
       reset();
     } else if (row.kind === "action") {
@@ -599,6 +616,8 @@ export function PatientIdentifierFilter({
     } else if (row.kind === "identifier") {
       keepOpen.current = true;
       setPending(null);
+      // More typing searches the same identifier, not every one again.
+      setSearchField(identifierField(row.config));
       setLookup({
         config: row.config,
         value: row.check.value,
@@ -651,10 +670,31 @@ export function PatientIdentifierFilter({
       announceLimit(digitCount(draft));
       return;
     }
-    if (prefixed) setField(prefixed.field);
+    // A prefix picks the field, as the selector does. Clearing the text ends
+    // the field this search moved to.
+    if (prefixed) {
+      setField(prefixed.field);
+      setSearchField(null);
+    } else if (!next.trim()) setSearchField(null);
     setDraft(next);
     setPending(null);
-    if (!lookupIfReady(nextField, next, country)) setLookup(null);
+    // In a lookup, more typing searches the same identifier again, while the
+    // text still fits it.
+    const again =
+      lookup && !prefixed && next.trim()
+        ? {
+            config: lookup.config,
+            check: checkIdentifier(lookup.config, next, country),
+          }
+        : null;
+    if (again?.check.status === "complete") {
+      setLookup({
+        config: again.config,
+        value: again.check.value,
+        display: again.check.display,
+        retyped: true,
+      });
+    } else if (!lookupIfReady(nextField, next, country)) setLookup(null);
     setOpen(next.trim() !== "");
   };
 
@@ -701,9 +741,6 @@ export function PatientIdentifierFilter({
   );
   const removeText = () => {
     setArmed(null);
-    // Keeps the chip's field for the next search, also for a chip from a
-    // link.
-    if (appliedTextField) setField(appliedTextField);
     refocusOnUnlock.current = true;
     textSearch?.onRemove();
     // With a patient chip left, the input stays locked but keeps focus.
@@ -721,9 +758,6 @@ export function PatientIdentifierFilter({
   // merge into the same old URL, and the second would undo the first.
   const clearApplied = () => {
     setArmed(null);
-    // As removing the chip does, the next search is by the same field; a
-    // type picked instead replaces it straight after.
-    if (appliedTextField) setField(appliedTextField);
     refocusOnUnlock.current = true;
     if (textSearch) textSearch.onClearAll();
     else onSelect(undefined);
@@ -773,6 +807,7 @@ export function PatientIdentifierFilter({
     fieldPicked.current = true;
     if (locked) clearApplied();
     setField(next);
+    setSearchField(null);
     setPending(null);
     if (!lookupIfReady(next, term, country)) setLookup(null);
     setOpen(term !== "");
@@ -875,6 +910,7 @@ export function PatientIdentifierFilter({
             onClick={() => {
               setLookup(null);
               setPending(null);
+              setSearchField(null);
               inputRef.current?.focus();
             }}
           >
@@ -1395,6 +1431,7 @@ export function PatientIdentifierFilter({
             <InputGroupButton
               size="xs"
               aria-label={t("scan_patient_qr")}
+              data-shortcut-id="scan-patient"
               onClick={() => setScanOpen(true)}
             >
               <QrCode />

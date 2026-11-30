@@ -136,13 +136,13 @@ export async function mockPatientSearchApis(page: Page) {
   });
 }
 
-/** The query params of each API GET request the page sends. */
+/** The path and query params of each API GET request the page sends. */
 export function trackApiQueries(page: Page) {
-  const queries: URLSearchParams[] = [];
+  const queries: { path: string; params: URLSearchParams }[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (request.method() === "GET" && url.pathname.startsWith("/api/"))
-      queries.push(url.searchParams);
+      queries.push({ path: url.pathname, params: url.searchParams });
   });
   return queries;
 }

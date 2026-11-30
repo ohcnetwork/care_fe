@@ -7,6 +7,7 @@ import {
   mockPatientSearchApis,
   partialPatient,
   patientSearchBox,
+  phoneConfig,
   pickPatientByPhone,
   searchFacility,
   trackApiQueries,
@@ -45,54 +46,63 @@ const lists = [
     name: "Appointments",
     path: `${facilityPath}/appointments`,
     urlParam: "patient",
+    apiPath: `/api/v1/facility/${searchFacility.id}/appointments/`,
     apiParam: "patient",
   },
   {
     name: "Queue board",
     path: `${locationPath}/queues/${queue.id}/ongoing`,
     urlParam: "patient",
+    apiPath: `/api/v1/facility/${searchFacility.id}/token/queue/${queue.id}/token/`,
     apiParam: "patient",
   },
   {
     name: "Prescription queue",
     path: `${locationPath}/medication_requests`,
     urlParam: "patient_external_id",
+    apiPath: `/api/v1/facility/${searchFacility.id}/medication_prescription/summary/`,
     apiParam: "patient_external_id",
   },
   {
     name: "Medication returns",
     path: `${locationPath}/medication_return`,
     urlParam: "patient_external_id",
+    apiPath: `/api/v1/facility/${searchFacility.id}/order/delivery/`,
     apiParam: "patient",
   },
   {
     name: "Medication dispense",
     path: `${locationPath}/medication_dispense`,
     urlParam: "patientId",
+    apiPath: `/api/v1/facility/${searchFacility.id}/order/dispense/`,
     apiParam: "patient",
   },
   {
     name: "Service requests",
     path: `${locationPath}/service_requests`,
     urlParam: "patient",
+    apiPath: `/api/v1/facility/${searchFacility.id}/service_request/`,
     apiParam: "patient",
   },
   {
     name: "Accounts",
     path: `${facilityPath}/billing/account`,
     urlParam: "patient_filter",
+    apiPath: `/api/v1/facility/${searchFacility.id}/account/`,
     apiParam: "patient",
   },
   {
     name: "Invoices",
     path: `${facilityPath}/billing/invoices`,
     urlParam: "patient",
+    apiPath: `/api/v1/facility/${searchFacility.id}/invoice/`,
     apiParam: "patient",
   },
   {
     name: "Encounters of a class",
     path: `${facilityPath}/encounters/patients/imp`,
     urlParam: "patient_filter",
+    apiPath: "/api/v1/encounter/",
     apiParam: "patient_filter",
   },
 ];
@@ -128,10 +138,13 @@ for (const list of lists) {
       await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
       // One search at a time: the input stays off while the chip is applied.
       await expect(patientSearchBox(page)).not.toBeEditable();
+      // The list's own request, not any other, carries the patient.
       await expect
         .poll(() =>
           queries.some(
-            (params) => params.get(list.apiParam) === fullPatient.id,
+            ({ path, params }) =>
+              path === list.apiPath &&
+              params.get(list.apiParam) === fullPatient.id,
           ),
         )
         .toBe(true);
@@ -179,13 +192,44 @@ test("a list filter offers no Add New Patient unless the page asks for it", asyn
   page,
 }) => {
   await page.goto(`${facilityPath}/billing/account`);
+  const lookup = page.waitForRequest((request) =>
+    request.url().endsWith("/api/v1/patient/search/"),
+  );
   await patientSearchBox(page).pressSequentially(unknownPhone.slice(3), {
     delay: 50,
+  });
+  // The number is looked up by phone, normalized, and no one has it.
+  expect((await lookup).postDataJSON()).toMatchObject({
+    config: phoneConfig.id,
+    value: unknownPhone,
   });
   await expect(
     page.getByRole("status").filter({ hasText: "No patient found" }),
   ).toHaveText("No patient found with this Phone Number");
   await expect(page.getByRole("option")).toHaveCount(0);
+});
+
+test("only a field picked from the selector is kept for the next search", async ({
+  page,
+}) => {
+  const field = page.getByRole("combobox", { name: /^search field$/i });
+
+  await test.step("A patient found in Auto leaves it on Auto", async () => {
+    await page.goto(`${facilityPath}/billing/account`);
+    await pickPatientByPhone(page);
+    await appliedPatientChip(page)
+      .getByRole("button", { name: "Remove patient" })
+      .click();
+    await expect(field).toHaveText(/^auto$/i);
+  });
+
+  await test.step("A field picked from the selector is kept", async () => {
+    await field.click();
+    await page.getByRole("option", { name: "ABHA Number" }).click();
+    await expect(field).toHaveText(/^abha number$/i);
+    await page.reload();
+    await expect(field).toHaveText(/^abha number$/i);
+  });
 });
 
 test("a partial record is confirmed by year of birth before it filters", async ({

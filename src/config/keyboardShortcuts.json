@@ -34,9 +34,8 @@
   ],
 
   "patient:search": [
-    { "key": "shift+?", "action": "show-shortcuts", "description": "Show Keyboard Shortcuts" },
-    { "key": "shift+enter", "action": "submit-action", "description": "Submit Current Action" },
-    { "key": "cmd+k", "action": "search-input-shortcut", "description": "Search Input" }
+    { "key": "cmd+k", "action": "show-shortcuts", "description": "Show Keyboard Shortcuts" },
+    { "key": "shift+enter", "action": "submit-action", "description": "Submit Current Action" }
   ],
 
   "facility:patient:home": [

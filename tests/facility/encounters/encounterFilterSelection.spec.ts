@@ -1151,8 +1151,9 @@ test.describe("All encounters search", () => {
       .getByRole("button", { name: "Remove name filter" })
       .click();
     await expect(page).toHaveURL((url) => !url.searchParams.has("name"));
-    // The next search is by the same field.
-    await expect(field).toHaveText(/^name$/i);
+    // A field chosen from the results isn't kept: the next search starts
+    // from Auto.
+    await expect(field).toHaveText(/^auto$/i);
     await expect(searchBox(page)).toBeEditable();
   });
 

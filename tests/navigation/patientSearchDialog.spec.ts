@@ -156,11 +156,11 @@ test("a patient without a year of birth opens their page", async ({ page }) => {
   await expect(page).toHaveURL(`${facilityPath}/patient/${noYear.id}`);
 });
 
-test("lists the page's actions after the patients and runs them", async ({
-  page,
-}) => {
-  // An identifier without a format rule may be any text, so it is offered
-  // for words too.
+/**
+ * Gives the facility an identifier without a format rule: it may be any
+ * text, so it is offered for words too.
+ */
+async function addHospitalId(page: Page) {
   const hospitalId = {
     ...abhaConfig,
     id: faker.string.uuid(),
@@ -177,6 +177,55 @@ test("lists the page's actions after the patients and runs them", async ({
       },
     }),
   );
+  return hospitalId;
+}
+
+test("a chosen identifier holds while more is typed", async ({ page }) => {
+  const hospitalId = await addHospitalId(page);
+  const lookups: { config: string; value: string }[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/v1/patient/search/"))
+      lookups.push(request.postDataJSON());
+  });
+  await openSearch(page);
+
+  await test.step("Choose the Hospital ID row", async () => {
+    await searchBox(page).pressSequentially("rith", { delay: 50 });
+    await searchDialog(page)
+      .getByRole("option", { name: /^hospital id rith/i })
+      .click();
+    await expect.poll(() => lookups.at(-1)?.value).toBe("rith");
+  });
+
+  // Not every identifier again: the same one, with the longer text.
+  await test.step("More typing searches Hospital ID again", async () => {
+    await searchBox(page).pressSequentially("vik", { delay: 50 });
+    await expect(
+      searchDialog(page).getByRole("combobox", { name: /^search field$/i }),
+    ).toHaveText(/^hospital id$/i);
+    await expect
+      .poll(() => lookups.at(-1))
+      .toMatchObject({ config: hospitalId.id, value: "rithvik" });
+    await expect(
+      searchDialog(page)
+        .getByRole("status")
+        .filter({ hasText: "No patient found" }),
+    ).toHaveText("No patient found with this Hospital ID");
+  });
+
+  await test.step("The next search starts from Auto", async () => {
+    await page.keyboard.press("Escape");
+    await openSearch(page, { navigate: false });
+    await expect(
+      searchDialog(page).getByRole("combobox", { name: /^search field$/i }),
+    ).toHaveText(/^auto$/i);
+  });
+});
+
+test("lists the page's actions after the patients and runs them", async ({
+  page,
+}) => {
+  await addHospitalId(page);
   await page.goto(`${facilityPath}/overview`);
   const sidebarToggle = page.getByRole("button", { name: "Toggle Sidebar" });
   const expanded = await sidebarToggle.getAttribute("aria-expanded");

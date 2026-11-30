@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ export function PatientIdentifierSelector({
 }: PatientIdentifierSelectorProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const selection = useRef(0);
 
   return (
     <div className="flex flex-col gap-3">
@@ -40,18 +42,18 @@ export function PatientIdentifierSelector({
         patientId={selectedPatient?.id}
         patientName={selectedPatient?.name}
         onSelect={async (id, _name, patient) => {
+          // A newer pick or clear supersedes a record still loading.
+          const current = ++selection.current;
           if (!id) return onClearPatient();
           // A scan gives only the patient's id: load their record. A failed
-          // load shows its error and selects no one.
+          // load shows its error, rejects and selects no one.
           const record =
             patient ??
-            (await queryClient
-              .query({
-                queryKey: ["patient", id],
-                queryFn: query(patientApi.get, { pathParams: { id } }),
-              })
-              .catch(() => undefined));
-          if (record) onPatientSelect(record);
+            (await queryClient.query({
+              queryKey: ["patient", id],
+              queryFn: query(patientApi.get, { pathParams: { id } }),
+            }));
+          if (record && current === selection.current) onPatientSelect(record);
         }}
         scanLabelClassName="hidden sm:inline"
       />
