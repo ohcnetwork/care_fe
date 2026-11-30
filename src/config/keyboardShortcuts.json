@@ -42,7 +42,8 @@
     { "key": "p", "action": "print-token", "description": "Print Token" },
     { "key": "e", "action": "create-encounter", "description": "Create Encounter" },
     { "key": "s", "action": "schedule-appointment", "description": "Schedule Appointment" },
-    { "key": "a", "action": "view-the-accounts", "description": "View Accounts" }
+    { "key": "a", "action": "view-the-accounts", "description": "View Accounts" },
+    { "key": "i", "action": "admit-patient", "description": "Admit Patient" }
   ],
 
   "facility:appointment": [
