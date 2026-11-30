@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import RadioInput from "@/components/ui/RadioInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -215,14 +214,12 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const [isPastTime, setIsPastTime] = useState(
-    administrationRequest.occurrence_period_start !==
-      administrationRequest.occurrence_period_end || !!administrationRequest.id,
-  );
   const [startTimeError, setStartTimeError] = useState("");
   const [endTimeError, setEndTimeError] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(
-    !!administrationRequest.id || isPastTime,
+    !!administrationRequest.id ||
+      administrationRequest.occurrence_period_start !==
+        administrationRequest.occurrence_period_end,
   );
 
   const validateDateTime = (date: Date, isStartTime: boolean): string => {
@@ -357,7 +354,6 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
       occurrence_period_start: now,
       occurrence_period_end: now,
     });
-    setIsPastTime(false);
     setShowAdvanced(false);
   };
 
@@ -735,39 +731,6 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         />
       </div>
 
-      {!administrationRequest.id && (
-        <div className="space-y-2">
-          <Label>{t("is_this_administration_for_a_past_time")}?</Label>
-          <RadioInput
-            name={`${formId}isPastTime`}
-            value={isPastTime ? "yes" : "no"}
-            onValueChange={(newValue: string) => {
-              setIsPastTime(newValue === "yes");
-              if (newValue === "no") {
-                const now = new Date().toISOString();
-                const newRequest = {
-                  ...administrationRequest,
-                  occurrence_period_start: now,
-                };
-
-                if (!(
-                  administrationRequest.status === "in_progress" ||
-                  administrationRequest.status === "not_done"
-                )) {
-                  newRequest.occurrence_period_end = now;
-                }
-
-                onChange(newRequest);
-              }
-            }}
-            options={[
-              { value: "yes", label: t("yes") },
-              { value: "no", label: t("no") },
-            ]}
-          />
-        </div>
-      )}
-
       <div className="space-y-2">
         <Label>{t("start_time")}</Label>
         <div className="flex flex-col sm:flex-row gap-2">
@@ -789,7 +752,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
               );
               return date < encounterStart || date > now;
             }}
-            disablePicker={!isPastTime || !!administrationRequest.id}
+            disablePicker={!!administrationRequest.id}
             className="flex-1"
           />
           <Input
@@ -797,7 +760,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             className="w-full sm:max-w-40 text-sm sm:text-base"
             value={formatTime(administrationRequest.occurrence_period_start)}
             onChange={(e) => handleTimeChange(e, true)}
-            disabled={!isPastTime || !!administrationRequest.id}
+            disabled={!!administrationRequest.id}
           />
         </div>
         {startTimeError && (
@@ -829,9 +792,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             }}
             className="flex-1"
             disablePicker={
-              !isPastTime ||
-              (!!administrationRequest.id &&
-                administrationRequest.status !== "in_progress") ||
+              !!administrationRequest.id ||
               administrationRequest.status === "in_progress"
             }
           />
@@ -841,9 +802,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             value={formatTime(administrationRequest.occurrence_period_end)}
             onChange={(e) => handleTimeChange(e, false)}
             disabled={
-              !isPastTime ||
-              (!!administrationRequest.id &&
-                administrationRequest.status !== "in_progress") ||
+              !!administrationRequest.id ||
               administrationRequest.status === "in_progress"
             }
           />
