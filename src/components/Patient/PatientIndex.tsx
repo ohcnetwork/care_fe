@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 import { toast } from "sonner";
@@ -31,9 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import SearchInput from "@/components/Common/SearchInput";
 import {
   PatientIdentifierFilter,
   type PatientIdentifierLookup,
@@ -53,26 +51,12 @@ import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
-import encounterApi from "@/types/emr/encounter/encounterApi";
 import {
   getPartialId,
   PartialPatientModel,
-  PatientListRead,
   PatientRead,
 } from "@/types/emr/patient/patient";
 import patientApi from "@/types/emr/patient/patientApi";
-import { TFunction } from "i18next";
-
-const SEARCH_MODE_IDENTIFIER = "identifier" as const;
-const SEARCH_MODE_ENCOUNTER = "encounter" as const;
-const ENCOUNTER_SEARCH_PATIENT_NAME = "name" as const;
-const ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER = "external_identifier" as const;
-
-type PatientSearchMode =
-  typeof SEARCH_MODE_IDENTIFIER | typeof SEARCH_MODE_ENCOUNTER;
-type EncounterSearchKey =
-  | typeof ENCOUNTER_SEARCH_PATIENT_NAME
-  | typeof ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER;
 
 export default function PatientIndex({ facilityId }: { facilityId: string }) {
   const { phone_number } = useSearch({
@@ -122,21 +106,9 @@ function PatientSearchPage({
   const [verificationOpen, setVerificationOpen] = useState(false);
   const { t } = useTranslation();
 
-  // Track identifier search state
-  const [searchMode, setSearchMode] = useState<PatientSearchMode>(
-    SEARCH_MODE_IDENTIFIER,
-  );
   const [lookup, setLookup] = useState(initialLookup);
   const phoneNumber =
     lookup && isPhoneConfig(lookup.config) ? lookup.value : undefined;
-  const [encounterSearch, setEncounterSearch] = useState<{
-    key?: EncounterSearchKey;
-    value?: string;
-  }>({});
-
-  const handleEncounterSearch = useCallback((key: string, value: string) => {
-    setEncounterSearch({ key: key as EncounterSearchKey, value });
-  }, []);
 
   const { data: patientList, isFetching } = useQuery({
     queryKey: ["patient-search", facilityId, lookup?.config.id, lookup?.value],
@@ -147,33 +119,11 @@ function PatientSearchPage({
         page_size: 20,
       },
     }),
-    enabled: searchMode === SEARCH_MODE_IDENTIFIER && !!lookup,
-  });
-
-  const { data: encounterList, isFetching: isFetchingEncounters } = useQuery({
-    queryKey: ["patient-encounter-search", facilityId, encounterSearch],
-    queryFn: query.debounced(encounterApi.list, {
-      queryParams: {
-        facility: facilityId,
-        limit: 20,
-        offset: 0,
-        name:
-          encounterSearch.key === ENCOUNTER_SEARCH_PATIENT_NAME
-            ? encounterSearch.value
-            : undefined,
-        external_identifier:
-          encounterSearch.key === ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER
-            ? encounterSearch.value
-            : undefined,
-      },
-    }),
-    enabled:
-      searchMode === SEARCH_MODE_ENCOUNTER &&
-      !!(encounterSearch.key && encounterSearch.value),
+    enabled: !!lookup,
   });
 
   const navigateToVerify = (
-    patient: PartialPatientModel | PatientListRead | PatientRead,
+    patient: PartialPatientModel | PatientRead,
     yearOfBirth?: string,
     action?: "schedule" | "create_encounter",
   ) => {
@@ -280,352 +230,152 @@ function PatientSearchPage({
 
           <div>
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <Tabs
-                  value={searchMode}
-                  onValueChange={(value) =>
-                    setSearchMode(value as PatientSearchMode)
+              <PatientIdentifierFilter
+                autoFocus
+                lookupControl={{ value: lookup, onChange: setLookup }}
+                onSelect={(patientId) => {
+                  if (patientId) {
+                    navigate({
+                      to: "/facility/$facilityId/patient/$patientId/{-$tab}",
+                      params: { facilityId, patientId },
+                    });
                   }
-                >
-                  <TabsList className="w-full sm:w-auto">
-                    <TabsTrigger
-                      value={SEARCH_MODE_IDENTIFIER}
-                      className="flex-1 sm:flex-none"
-                    >
-                      {t("patient_identifiers")}
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value={SEARCH_MODE_ENCOUNTER}
-                      className="flex-1 sm:flex-none"
-                    >
-                      {t("encounters")}
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
-
-              {searchMode === SEARCH_MODE_IDENTIFIER && (
-                <PatientIdentifierFilter
-                  autoFocus
-                  lookupControl={{ value: lookup, onChange: setLookup }}
-                  onSelect={(patientId) => {
-                    if (patientId) {
-                      navigate({
-                        to: "/facility/$facilityId/patient/$patientId/{-$tab}",
-                        params: { facilityId, patientId },
-                      });
-                    }
-                  }}
-                />
-              )}
-
-              {searchMode === SEARCH_MODE_ENCOUNTER && (
-                <SearchInput
-                  key={SEARCH_MODE_ENCOUNTER}
-                  options={getEncounterSearchOptions(t, encounterSearch)}
-                  onSearch={handleEncounterSearch}
-                  className="w-full"
-                  autoFocus
-                  hideSearchButton
-                />
-              )}
+                }}
+              />
 
               <div className="min-h-[200px]" id="patient-search-results">
-                {searchMode === SEARCH_MODE_IDENTIFIER &&
-                  lookup && (
-                    <>
-                      {isFetching || !patientList ? (
-                        <TableSkeleton count={5} />
-                      ) : !patientList.results.length ? (
-                        <div>
-                          <div className="flex flex-col items-center justify-center py-10 text-center">
-                            <h3 className="text-lg font-semibold">
-                              {t("no_patient_record_found")}
-                            </h3>
-                            <p className="text-sm text-gray-500 mb-6">
-                              {t("no_patient_record_text", {
-                                text: lookup.config.config.display,
-                              })}
-                            </p>
-                            {canCreatePatient && (
-                              <AddPatientButton
-                                facilityId={facilityId}
-                                outline
-                                phoneNumber={phoneNumber}
-                              />
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <div>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead className="w-[300px]">
-                                  {t("patient_name")}
-                                </TableHead>
-                                <TableHead>{t("phone_number")}</TableHead>
-                                <TableHead>{t("gender")}</TableHead>
-                                <TableHead className="w-[220px]">
-                                  {t("actions")}
-                                </TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {patientList.results.map((patient, index) => (
-                                <TableRow
-                                  key={patient.id}
-                                  className="cursor-pointer"
-                                  onClick={() => handlePatientSelect(index)}
-                                >
-                                  <TableCell className="font-medium">
-                                    <button
-                                      type="button"
-                                      className="text-start hover:underline"
-                                    >
-                                      {patient.name}
-                                    </button>
-                                    {!patientList?.partial && (
-                                      <p className="text-xs text-gray-500 text-wrap line-clamp-2">
-                                        {"address" in patient &&
-                                          patient.address}
-                                      </p>
-                                    )}
-                                  </TableCell>
-                                  <TableCell>
-                                    {formatPhoneNumberIntl(
-                                      patient.phone_number,
-                                    )}
-                                  </TableCell>
-                                  <TableCell>
-                                    {
-                                      GENDER_TYPES.find(
-                                        (g) => g.id === patient.gender,
-                                      )?.text
-                                    }
-                                  </TableCell>
-                                  <TableCell>
-                                    <ButtonGroup
-                                      aria-label={t("schedule_appointment")}
-                                      className="w-full rounded-md shadow-md"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <Button
-                                        variant="outline"
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          handleScheduleAppointment(index);
-                                        }}
-                                        className="flex-1 shadow-none"
-                                      >
-                                        {t("schedule_appointment")}
-                                      </Button>
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <Button
-                                            variant="outline"
-                                            size="icon"
-                                            onClick={(event) => {
-                                              event.stopPropagation();
-                                            }}
-                                            aria-label={t("more_actions")}
-                                            className="shadow-none"
-                                          >
-                                            <ChevronDown className="size-4" />
-                                          </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                          <DropdownMenuItem
-                                            onSelect={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              handleScheduleAppointment(index);
-                                            }}
-                                          >
-                                            {t("schedule_appointment")}
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            onSelect={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              handleCreateEncounter(index);
-                                            }}
-                                          >
-                                            {t("create_encounter")}
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            onSelect={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              handlePatientSelect(index);
-                                            }}
-                                          >
-                                            {t("patient_home")}
-                                          </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    </ButtonGroup>
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
+                {lookup &&
+                  (isFetching || !patientList ? (
+                    <TableSkeleton count={5} />
+                  ) : !patientList.results.length ? (
+                    <div className="flex flex-col items-center justify-center py-10 text-center">
+                      <h3 className="text-lg font-semibold">
+                        {t("no_patient_record_found")}
+                      </h3>
+                      <p className="text-sm text-gray-500 mb-6">
+                        {t("no_patient_record_text", {
+                          text: lookup.config.config.display,
+                        })}
+                      </p>
+                      {canCreatePatient && (
+                        <AddPatientButton
+                          facilityId={facilityId}
+                          outline
+                          phoneNumber={phoneNumber}
+                        />
                       )}
-                    </>
-                  )}
-                {searchMode === SEARCH_MODE_ENCOUNTER &&
-                  !!encounterSearch.key &&
-                  !!encounterSearch.value && (
-                    <>
-                      {isFetchingEncounters || !encounterList ? (
-                        <TableSkeleton count={5} />
-                      ) : !encounterList.results.length ? (
-                        <div>
-                          <div className="flex flex-col items-center justify-center py-10 text-center">
-                            <h3 className="text-lg font-semibold">
-                              {t("no_patient_record_found")}
-                            </h3>
-                            <p className="text-sm text-gray-500 mb-6">
-                              {t("no_encounters_found_description")}
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead className="w-[300px]">
-                                  {t("patient_name")}
-                                </TableHead>
-                                <TableHead>{t("phone_number")}</TableHead>
-                                <TableHead>{t("gender")}</TableHead>
-                                <TableHead className="w-[220px]">
-                                  {t("actions")}
-                                </TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {encounterList.results.map((encounter) => (
-                                <TableRow
-                                  key={encounter.id}
-                                  className="cursor-pointer"
-                                  onClick={() =>
-                                    navigateToVerify(encounter.patient)
-                                  }
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[300px]">
+                            {t("patient_name")}
+                          </TableHead>
+                          <TableHead>{t("phone_number")}</TableHead>
+                          <TableHead>{t("gender")}</TableHead>
+                          <TableHead className="w-[220px]">
+                            {t("actions")}
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {patientList.results.map((patient, index) => (
+                          <TableRow
+                            key={patient.id}
+                            className="cursor-pointer"
+                            onClick={() => handlePatientSelect(index)}
+                          >
+                            <TableCell className="font-medium">
+                              <button
+                                type="button"
+                                className="text-start hover:underline"
+                              >
+                                {patient.name}
+                              </button>
+                              {!patientList?.partial && (
+                                <p className="text-xs text-gray-500 text-wrap line-clamp-2">
+                                  {"address" in patient && patient.address}
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {formatPhoneNumberIntl(patient.phone_number)}
+                            </TableCell>
+                            <TableCell>
+                              {
+                                GENDER_TYPES.find(
+                                  (g) => g.id === patient.gender,
+                                )?.text
+                              }
+                            </TableCell>
+                            <TableCell>
+                              <ButtonGroup
+                                aria-label={t("schedule_appointment")}
+                                className="w-full rounded-md shadow-md"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Button
+                                  variant="outline"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleScheduleAppointment(index);
+                                  }}
+                                  className="flex-1 shadow-none"
                                 >
-                                  <TableCell>
-                                    <p className="font-medium text-wrap">
-                                      {encounter.patient.name}
-                                      {encounter.external_identifier && (
-                                        <span className="text-gray-700">
-                                          {" "}
-                                          ({encounter.external_identifier})
-                                        </span>
-                                      )}
-                                    </p>
-                                    <p className="text-xs text-gray-500 text-wrap line-clamp-2">
-                                      {encounter.patient.address}
-                                    </p>
-                                  </TableCell>
-                                  <TableCell>
-                                    {formatPhoneNumberIntl(
-                                      encounter.patient.phone_number,
-                                    )}
-                                  </TableCell>
-                                  <TableCell>
-                                    {
-                                      GENDER_TYPES.find(
-                                        (g) =>
-                                          g.id === encounter.patient.gender,
-                                      )?.text
-                                    }
-                                  </TableCell>
-                                  <TableCell>
-                                    <ButtonGroup
-                                      aria-label={t("schedule_appointment")}
-                                      className="w-full rounded-md shadow-md"
-                                      onClick={(e) => e.stopPropagation()}
+                                  {t("schedule_appointment")}
+                                </Button>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      variant="outline"
+                                      size="icon"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                      }}
+                                      aria-label={t("more_actions")}
+                                      className="shadow-none"
                                     >
-                                      <Button
-                                        variant="outline"
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          navigateToVerify(
-                                            encounter.patient,
-                                            undefined,
-                                            "schedule",
-                                          );
-                                        }}
-                                        className="flex-1 shadow-none"
-                                      >
-                                        {t("schedule_appointment")}
-                                      </Button>
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <Button
-                                            variant="outline"
-                                            size="icon"
-                                            onClick={(event) => {
-                                              event.stopPropagation();
-                                            }}
-                                            aria-label={t("more_actions")}
-                                            className="shadow-none"
-                                          >
-                                            <ChevronDown className="size-4" />
-                                          </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                          <DropdownMenuItem
-                                            onSelect={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              navigateToVerify(
-                                                encounter.patient,
-                                                undefined,
-                                                "schedule",
-                                              );
-                                            }}
-                                          >
-                                            {t("schedule_appointment")}
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            onSelect={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              navigateToVerify(
-                                                encounter.patient,
-                                                undefined,
-                                                "create_encounter",
-                                              );
-                                            }}
-                                          >
-                                            {t("create_encounter")}
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            onSelect={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              navigateToVerify(
-                                                encounter.patient,
-                                              );
-                                            }}
-                                          >
-                                            {t("patient_home")}
-                                          </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    </ButtonGroup>
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      )}
-                    </>
-                  )}
+                                      <ChevronDown className="size-4" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                      onSelect={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handleScheduleAppointment(index);
+                                      }}
+                                    >
+                                      {t("schedule_appointment")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onSelect={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handleCreateEncounter(index);
+                                      }}
+                                    >
+                                      {t("create_encounter")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onSelect={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handlePatientSelect(index);
+                                      }}
+                                    >
+                                      {t("patient_home")}
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </ButtonGroup>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  ))}
               </div>
             </div>
           </div>
@@ -675,30 +425,6 @@ function PatientSearchPage({
     </div>
   );
 }
-
-const getEncounterSearchOptions = (
-  t: TFunction,
-  search: { key?: EncounterSearchKey; value?: string },
-) => [
-  {
-    key: ENCOUNTER_SEARCH_PATIENT_NAME,
-    type: "text" as const,
-    placeholder: t("search_by_patient_name"),
-    value:
-      search.key === ENCOUNTER_SEARCH_PATIENT_NAME ? (search.value ?? "") : "",
-    display: "patient_name",
-  },
-  {
-    key: ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER,
-    type: "text" as const,
-    placeholder: t("search_by_external_id"),
-    value:
-      search.key === ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER
-        ? (search.value ?? "")
-        : "",
-    display: "external_id",
-  },
-];
 
 function AddPatientButton({
   facilityId,

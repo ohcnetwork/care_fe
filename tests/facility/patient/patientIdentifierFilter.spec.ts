@@ -140,6 +140,7 @@ test("Search Patients keeps the selected patient's appointment action after an i
   await page.goto(`${facilityPath}/patients`);
   const search = patientSearchBox(page);
   await expect(search).toBeFocused();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
   await search.fill("9876500000");
   await page.getByRole("option", { name: /^phone number/i }).click();
   await page
