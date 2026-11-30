@@ -1770,11 +1770,18 @@ test.describe("Encounter list search", () => {
     page,
   }) => {
     const scanned = faker.string.uuid();
+    await page.clock.install();
     await page.goto(listUrl());
     await searchBox(page).click();
-    // A handheld scanner types the whole code at once, then Enter.
-    await page.keyboard.type(scanned);
+    // Keep runner load out of the key timestamps that distinguish a scan
+    // from typing. The slow, typed Enter below still uses real time.
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    for (const key of scanned) {
+      await page.keyboard.press(key);
+      await page.clock.runFor(5);
+    }
     await page.keyboard.press("Enter");
+    await page.clock.resume();
     await expect(page).toHaveURL(
       (url) =>
         url.searchParams.get("patient_filter") === scanned &&

@@ -5,7 +5,7 @@ import { useRef, type KeyboardEvent } from "react";
  * People don't type a whole patient id this fast; the global wedge hook
  * allows 500 ms.
  */
-export const SCAN_KEY_GAP_MS = 100;
+const SCAN_KEY_GAP_MS = 100;
 
 /**
  * Tells a handheld scanner's Enter from a typed one in a focused input. The
@@ -13,31 +13,36 @@ export const SCAN_KEY_GAP_MS = 100;
  * the whole value arrived in one rapid burst, and Enter followed at once.
  */
 export function useScannerBurst() {
-  const burst = useRef({ length: 0, last: 0 });
-
-  const track = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key.length !== 1 || event.ctrlKey || event.metaKey) return;
-    // When the key was pressed, not when a busy page got to it.
-    const now = event.timeStamp;
-    const rapid = now - burst.current.last <= SCAN_KEY_GAP_MS;
-    burst.current = { length: rapid ? burst.current.length + 1 : 1, last: now };
-  };
-
-  const isScannerEnter = (
-    value: string,
-    event: KeyboardEvent<HTMLInputElement>,
-  ) => {
-    const { length, last } = burst.current;
-    return (
-      value.length > 0 &&
-      length >= value.length &&
-      event.timeStamp - last <= SCAN_KEY_GAP_MS * 2
-    );
-  };
+  const burst = useRef({ text: "", last: 0 });
 
   const reset = () => {
-    burst.current = { length: 0, last: 0 };
+    burst.current = { text: "", last: 0 };
   };
 
-  return { track, isScannerEnter, reset };
+  const read = (event: KeyboardEvent<HTMLInputElement>) => {
+    // When the key was pressed, not when a busy page got to it.
+    const now = event.timeStamp;
+    const { text, last } = burst.current;
+    if (event.key === "Enter") {
+      reset();
+      return !event.shiftKey && now - last <= SCAN_KEY_GAP_MS * 2 ? text : "";
+    }
+    if (event.key === "Shift") return "";
+    if (
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      burst.current = {
+        text: (now - last <= SCAN_KEY_GAP_MS ? text : "") + event.key,
+        last: now,
+      };
+    } else {
+      reset();
+    }
+    return "";
+  };
+
+  return { read, reset };
 }
