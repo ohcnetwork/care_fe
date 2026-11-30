@@ -8,7 +8,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PatientSearchDialog } from "@/components/Patient/PatientSearchDialog";
@@ -100,6 +100,13 @@ export function ShortcutCommandDialog({
     [onOpenChange],
   );
 
+  // Outside a facility the dialog lists only the page's actions: a page
+  // without any doesn't open it.
+  const nothingToShow = !facilityId && !facilityActions.length;
+  useEffect(() => {
+    if (open && nothingToShow) onOpenChange(false);
+  }, [open, nothingToShow, onOpenChange]);
+
   // In a facility, the search finds patients first; the page's actions
   // follow them.
   if (facilityId) {
@@ -129,7 +136,7 @@ export function ShortcutCommandDialog({
     <>
       {trigger}
       <CommandDialog
-        open={open}
+        open={open && !nothingToShow}
         onOpenChange={onOpenChange}
         className="md:max-w-2xl"
       >

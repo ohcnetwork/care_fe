@@ -126,7 +126,8 @@ export function PatientSearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="bg-foreground/10 top-1/4 translate-y-0 overflow-hidden p-1.5 md:max-w-2xl"
-        innerClassName="bg-background flex flex-col gap-1 rounded-lg p-1 text-sm"
+        // min-w-0: a long search stays in the dialog's grid column.
+        innerClassName="bg-background flex min-w-0 flex-col gap-1 rounded-lg p-1 text-sm"
         showCloseButton={false}
         initialFocus={inputRef}
       >

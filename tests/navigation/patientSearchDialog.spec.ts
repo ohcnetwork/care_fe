@@ -222,6 +222,24 @@ test("a chosen identifier holds while more is typed", async ({ page }) => {
   });
 });
 
+test("a long search stays inside the dialog", async ({ page }) => {
+  await addHospitalId(page);
+  await openSearch(page);
+  const term = faker.string.alpha(200);
+  await searchBox(page).fill(term);
+  await expect(
+    searchDialog(page).getByRole("option", { name: /^hospital id /i }),
+  ).toBeVisible();
+
+  // The row cuts the text short: the search keeps to the dialog's width,
+  // so its Scan button stays in view.
+  const dialog = (await searchDialog(page).boundingBox())!;
+  const scan = (await searchDialog(page)
+    .getByRole("button", { name: "Scan Patient QR Code" })
+    .boundingBox())!;
+  expect(scan.x + scan.width).toBeLessThanOrEqual(dialog.x + dialog.width);
+});
+
 test("lists the page's actions after the patients and runs them", async ({
   page,
 }) => {
@@ -356,4 +374,29 @@ test("outside a facility, the search lists page actions only", async ({
   await expect(page.getByRole("combobox", { name: searchLabel })).toHaveCount(
     0,
   );
+});
+
+test("outside a facility, a page without actions doesn't open the search", async ({
+  page,
+}) => {
+  const actionSearch = page.getByPlaceholder("Search page actions");
+
+  await test.step("Cmd/Ctrl+K on the home page opens nothing", async () => {
+    await page.goto("/");
+    const adminDashboard = page.getByRole("link", { name: "Admin Dashboard" });
+    await expect(adminDashboard).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(actionSearch).toBeHidden();
+    // An open dialog would block this click.
+    await adminDashboard.click();
+    await expect(
+      page.getByRole("button", { name: "Search page actions" }),
+    ).toBeVisible();
+    await expect(actionSearch).toBeHidden();
+  });
+
+  await test.step("A page with actions opens it", async () => {
+    await page.keyboard.press("Control+k");
+    await expect(actionSearch).toBeFocused();
+  });
 });
