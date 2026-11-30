@@ -426,7 +426,9 @@ export async function ensureQuestionnaireE2EFixtures(): Promise<void> {
 
   // Admin list pagination: three pages (15 + 15 + 2), and two subject types
   // so the subject type filter paginates on its own. Not in the backend
-  // fixture script, so only this setup creates them.
+  // fixture script, so only this setup creates them. Every admin Draft list
+  // now carries these 32 rows: a spec that expects a small or empty draft
+  // list, or a given row on page 1, must search for its own rows first.
   for (let index = 1; index <= ADMIN_LIST_FIXTURE_COUNT; index++) {
     const suffix = String(index).padStart(3, "0");
     const slug = `e2e-admin-list-${suffix}`;

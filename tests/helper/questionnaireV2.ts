@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 
-import { waitForApiList } from "./searchParams";
+import { filterSelectButton, waitForApiList, withSearch } from "./searchParams";
 import { expectToast } from "./ui";
 
 /** Deterministic fixtures seeded by the setup project
@@ -107,6 +107,10 @@ export async function getQuestionnaireIdBySlug(slug: string): Promise<string> {
  *  `/admin/questionnaires/{uuid}`). */
 export const QUESTIONNAIRE_DETAIL_URL = /\/questionnaires\/[0-9a-f-]+$/;
 
+/** Subject type radio labels of the create form. */
+export type QuestionnaireSubjectTypeLabel =
+  "Patient" | "Encounter" | "Referral" | "Location" | "Device" | "Facility";
+
 export interface CreateQuestionnaireOptions {
   /** Mount base path, e.g. `/facility/${facilityId}/settings/questionnaires`
    *  or `/admin/questionnaires`. */
@@ -116,9 +120,10 @@ export interface CreateQuestionnaireOptions {
   /** Status radio to pick before saving (display label); default Draft. */
   status?: "Active" | "Draft" | "Retired";
   /** Subject type radio to pick (display label); default is the mount's
-   *  first option — Patient on admin, Encounter on facility settings. */
-  subjectType?:
-    "Patient" | "Encounter" | "Referral" | "Location" | "Device" | "Facility";
+   *  first option — Patient on admin, Encounter on facility settings.
+   *  Patient is admin-only (`SUBJECT_TYPES_FOR_CONTEXT`): facility settings
+   *  has no Patient radio, so picking it there times out on the click. */
+  subjectType?: QuestionnaireSubjectTypeLabel;
 }
 
 /**
@@ -186,11 +191,7 @@ export async function selectQuestionnaireSubjectType(
   page: Page,
   option: string,
 ): Promise<void> {
-  await page
-    .locator('[data-slot="filter-select"]')
-    .getByRole("button")
-    .filter({ hasText: "Subject Type" })
-    .click();
+  await filterSelectButton(page, "Subject Type").click();
   await page.getByRole("menuitemradio", { name: option, exact: true }).click();
 }
 
@@ -235,6 +236,47 @@ export async function loadQuestionnaireListPage(
   const titles = body.results.map(({ title }) => title);
   await expect(questionnaireListTitles(page)).toHaveText(titles);
   return { count: body.count, ids: body.results.map(({ id }) => id), titles };
+}
+
+/** Rows per page of the questionnaire list (its `useFilters` limit). */
+export const QUESTIONNAIRE_LIST_PAGE_SIZE = 15;
+
+/**
+ * The list request for the page at `offset` of the admin list fixtures
+ * (Draft tab, searched by their title prefix). `extra` adds or overrides
+ * query keys (`null`: the key is absent).
+ */
+export function adminListFixtureQuery(
+  offset: number,
+  extra: Record<string, string | null> = {},
+): Record<string, string | null> {
+  return {
+    status: "draft",
+    title: ADMIN_LIST_TITLE_PREFIX,
+    limit: String(QUESTIONNAIRE_LIST_PAGE_SIZE),
+    offset: String(offset),
+    subject_type: null,
+    ...extra,
+  };
+}
+
+/** Opens page `listPage` of the admin list fixtures straight from the URL. */
+export function openAdminListFixturePage(
+  page: Page,
+  listPage: number,
+): Promise<QuestionnaireListResult> {
+  return loadQuestionnaireListPage(
+    page,
+    () =>
+      page.goto(
+        withSearch("/admin/questionnaires", {
+          status: "draft",
+          search: ADMIN_LIST_TITLE_PREFIX,
+          page: String(listPage),
+        }),
+      ),
+    adminListFixtureQuery((listPage - 1) * QUESTIONNAIRE_LIST_PAGE_SIZE),
+  );
 }
 
 /**

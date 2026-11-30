@@ -1,12 +1,14 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import {
-  ADMIN_LIST_TITLE_PREFIX,
+  adminListFixtureQuery,
   expectNoRepeatedRows,
   loadQuestionnaireListPage,
+  openAdminListFixturePage,
+  QUESTIONNAIRE_LIST_PAGE_SIZE,
   questionnaireListTitles,
   type QuestionnaireListResult,
 } from "tests/helper/questionnaireV2";
-import { queryParam, withSearch } from "tests/helper/searchParams";
+import { queryParam } from "tests/helper/searchParams";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -17,34 +19,7 @@ test.use({ storageState: "tests/.auth/user.json" });
  * arrive late. Read-only.
  */
 
-const LIST_PATH = "/admin/questionnaires";
-const PAGE_SIZE = 15;
-
-/** The list request of the fixtures on the page at `offset`. */
-function fixtureQuery(offset: number) {
-  return {
-    status: "draft",
-    title: ADMIN_LIST_TITLE_PREFIX,
-    limit: String(PAGE_SIZE),
-    offset: String(offset),
-    subject_type: null,
-  };
-}
-
-function openFixturePage(page: Page, listPage: number) {
-  return loadQuestionnaireListPage(
-    page,
-    () =>
-      page.goto(
-        withSearch(LIST_PATH, {
-          status: "draft",
-          search: ADMIN_LIST_TITLE_PREFIX,
-          page: String(listPage),
-        }),
-      ),
-    fixtureQuery((listPage - 1) * PAGE_SIZE),
-  );
-}
+const PAGE_SIZE = QUESTIONNAIRE_LIST_PAGE_SIZE;
 
 /**
  * Holds the next list request for the page at `offset` until `release` is
@@ -52,7 +27,7 @@ function openFixturePage(page: Page, listPage: number) {
  * `requested` resolves once the page has sent it.
  */
 async function holdListRequest(page: Page, offset: number) {
-  const params = fixtureQuery(offset);
+  const params = adminListFixtureQuery(offset);
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -158,16 +133,15 @@ async function countListBodyReads(page: Page, offset: number) {
 }
 
 /**
- * Lets the page finish what a response it has read queues: query updates
- * notify on a task, and React commits within the next frames.
+ * Resolves once the page has handled every update queued so far. TanStack
+ * Query hands a fetched result to React in a `setTimeout(cb, 0)` (its default
+ * notifyManager scheduler, which the app keeps), and React commits that
+ * `useSyncExternalStore` update synchronously within that task. A timeout
+ * queued after the body was read runs after both — an ordering point, not a
+ * wait for some duration, so a slow machine can't make it resolve early.
  */
-async function settle(page: Page) {
+async function afterQueuedUpdates(page: Page) {
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
-  for (let frame = 0; frame < 2; frame++) {
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(resolve)),
-    );
-  }
 }
 
 /**
@@ -211,7 +185,7 @@ test.describe("Questionnaire list page transitions", () => {
     let secondPage: QuestionnaireListResult;
 
     await test.step("Open page 1 of the admin list fixtures", async () => {
-      firstPage = await openFixturePage(page, 1);
+      firstPage = await openAdminListFixturePage(page, 1);
     });
 
     await test.step("While page 2 loads, none of page 1's rows stay on screen", async () => {
@@ -226,7 +200,7 @@ test.describe("Questionnaire list page transitions", () => {
       secondPage = await loadQuestionnaireListPage(
         page,
         async () => held.release(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
       expectNoRepeatedRows([firstPage], secondPage);
       expectPreviousRowsNeverReturn(await renders(), firstPage);
@@ -244,7 +218,7 @@ test.describe("Questionnaire list page transitions", () => {
       const backOnFirst = await loadQuestionnaireListPage(
         page,
         async () => held.release(),
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       expect(backOnFirst.ids).toEqual(firstPage.ids);
       expectPreviousRowsNeverReturn(await renders(), secondPage);
@@ -257,13 +231,13 @@ test.describe("Questionnaire list page transitions", () => {
     const pages: QuestionnaireListResult[] = [];
 
     await test.step("Visit pages 1, 2 and 3 so each is cached", async () => {
-      pages.push(await openFixturePage(page, 1));
+      pages.push(await openAdminListFixturePage(page, 1));
       for (const listPage of [2, 3]) {
         pages.push(
           await loadQuestionnaireListPage(
             page,
             () => page.locator(`#page-${listPage}`).click(),
-            fixtureQuery((listPage - 1) * PAGE_SIZE),
+            adminListFixtureQuery((listPage - 1) * PAGE_SIZE),
           ),
         );
       }
@@ -282,7 +256,7 @@ test.describe("Questionnaire list page transitions", () => {
       const third = await loadQuestionnaireListPage(
         page,
         () => page.locator("#page-3").click(),
-        fixtureQuery(2 * PAGE_SIZE),
+        adminListFixtureQuery(2 * PAGE_SIZE),
       );
       expect(third.ids).toEqual(pages[2].ids);
     });
@@ -293,9 +267,9 @@ test.describe("Questionnaire list page transitions", () => {
       const response = await (await held.requested).response();
       if (response) {
         // The page kept the request: wait until the app has read the late
-        // body, then for what that queues, before reading the renders.
+        // body, then until it has rendered what that body queued.
         await expect.poll(bodyReads).toBe(1);
-        await settle(page);
+        await afterQueuedUpdates(page);
       }
       // Otherwise (null) the page cancelled the request it no longer needs,
       // so no late reply can arrive and the renders so far are final.

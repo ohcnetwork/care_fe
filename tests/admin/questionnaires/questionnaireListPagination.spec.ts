@@ -4,16 +4,19 @@ import {
   ADMIN_LIST_ENCOUNTER_COUNT,
   ADMIN_LIST_FIXTURE_COUNT,
   ADMIN_LIST_TITLE_PREFIX,
+  adminListFixtureQuery,
   expectNoRepeatedRows,
   loadQuestionnaireListPage,
   numberedFixtureTitles,
+  openAdminListFixturePage,
+  QUESTIONNAIRE_LIST_PAGE_SIZE,
   questionnaireListRows,
   questionnaireListTitles,
   selectQuestionnaireStatusTab,
   selectQuestionnaireSubjectType,
   type QuestionnaireListResult,
 } from "tests/helper/questionnaireV2";
-import { queryParam, withSearch } from "tests/helper/searchParams";
+import { filterSelectButton, queryParam } from "tests/helper/searchParams";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -25,7 +28,7 @@ test.use({ storageState: "tests/.auth/user.json" });
  */
 
 const LIST_PATH = "/admin/questionnaires";
-const PAGE_SIZE = 15;
+const PAGE_SIZE = QUESTIONNAIRE_LIST_PAGE_SIZE;
 const ALL_TITLES = numberedFixtureTitles(
   ADMIN_LIST_TITLE_PREFIX,
   ADMIN_LIST_FIXTURE_COUNT,
@@ -39,37 +42,6 @@ const PATIENT_TITLES = numberedFixtureTitles(
   ADMIN_LIST_FIXTURE_COUNT,
   ADMIN_LIST_ENCOUNTER_COUNT + 1,
 );
-
-/** The list request of the fixtures on the page at `offset`. */
-function fixtureQuery(
-  offset: number,
-  extra: Record<string, string | null> = {},
-) {
-  return {
-    status: "draft",
-    title: ADMIN_LIST_TITLE_PREFIX,
-    limit: String(PAGE_SIZE),
-    offset: String(offset),
-    subject_type: null,
-    ...extra,
-  };
-}
-
-/** Opens the fixture-scoped list on `listPage` straight from the URL. */
-function openFixturePage(page: Page, listPage: number) {
-  return loadQuestionnaireListPage(
-    page,
-    () =>
-      page.goto(
-        withSearch(LIST_PATH, {
-          status: "draft",
-          search: ADMIN_LIST_TITLE_PREFIX,
-          page: String(listPage),
-        }),
-      ),
-    fixtureQuery((listPage - 1) * PAGE_SIZE),
-  );
-}
 
 function sortedTitles(pages: QuestionnaireListResult[]) {
   return pages.flatMap(({ titles }) => titles).sort();
@@ -95,7 +67,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
             .getByPlaceholder("Search Questionnaires")
             .fill(ADMIN_LIST_TITLE_PREFIX);
         },
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       expect(first.count).toBe(ADMIN_LIST_FIXTURE_COUNT);
       expect(first.titles).toHaveLength(PAGE_SIZE);
@@ -112,7 +84,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const second = await loadQuestionnaireListPage(
         page,
         () => page.locator("#page-2").click(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
       expect(second.titles).toHaveLength(PAGE_SIZE);
       expect(second.titles).not.toContain(pages[0].titles[0]);
@@ -130,7 +102,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const third = await loadQuestionnaireListPage(
         page,
         () => page.locator("#next-pages").click(),
-        fixtureQuery(2 * PAGE_SIZE),
+        adminListFixtureQuery(2 * PAGE_SIZE),
       );
       expect(third.titles).toHaveLength(
         ADMIN_LIST_FIXTURE_COUNT - 2 * PAGE_SIZE,
@@ -147,14 +119,14 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const previous = await loadQuestionnaireListPage(
         page,
         () => page.locator("#prev-pages").click(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
       expect(previous.ids).toEqual(pages[1].ids);
 
       const first = await loadQuestionnaireListPage(
         page,
         () => page.locator("#first-page").click(),
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       expect(first.ids).toEqual(pages[0].ids);
       await expect(page.locator("#first-page")).toBeDisabled();
@@ -163,7 +135,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const last = await loadQuestionnaireListPage(
         page,
         () => page.locator("#last-page").click(),
-        fixtureQuery(2 * PAGE_SIZE),
+        adminListFixtureQuery(2 * PAGE_SIZE),
       );
       expect(last.ids).toEqual(pages[2].ids);
     });
@@ -172,7 +144,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const reloaded = await loadQuestionnaireListPage(
         page,
         () => page.reload(),
-        fixtureQuery(2 * PAGE_SIZE),
+        adminListFixtureQuery(2 * PAGE_SIZE),
       );
       expect(reloaded.ids).toEqual(pages[2].ids);
       await expect(page).toHaveURL(queryParam("page", 3));
@@ -183,15 +155,11 @@ test.describe("Questionnaire list pagination (admin)", () => {
     page,
   }) => {
     await test.step("Open page 2 of the fixtures", async () => {
-      await openFixturePage(page, 2);
+      await openAdminListFixturePage(page, 2);
     });
 
     await test.step("The filter offers every admin subject type", async () => {
-      await page
-        .locator('[data-slot="filter-select"]')
-        .getByRole("button")
-        .filter({ hasText: "Subject Type" })
-        .click();
+      await filterSelectButton(page, "Subject Type").click();
       await expect(page.getByRole("menuitemradio")).toHaveText([
         "All",
         "Patient",
@@ -210,7 +178,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const first = await loadQuestionnaireListPage(
         page,
         () => selectQuestionnaireSubjectType(page, "Encounter"),
-        fixtureQuery(0, { subject_type: "encounter" }),
+        adminListFixtureQuery(0, { subject_type: "encounter" }),
       );
       expect(first.count).toBe(ADMIN_LIST_ENCOUNTER_COUNT);
       await expect(page).toHaveURL(queryParam("page", 1));
@@ -226,7 +194,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const second = await loadQuestionnaireListPage(
         page,
         () => page.locator("#page-2").click(),
-        fixtureQuery(PAGE_SIZE, { subject_type: "encounter" }),
+        adminListFixtureQuery(PAGE_SIZE, { subject_type: "encounter" }),
       );
       await expect(subjectTypeCells(page)).toHaveText(
         Array(ADMIN_LIST_ENCOUNTER_COUNT - PAGE_SIZE).fill("Encounter"),
@@ -240,7 +208,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const patient = await loadQuestionnaireListPage(
         page,
         () => selectQuestionnaireSubjectType(page, "Patient"),
-        fixtureQuery(0, { subject_type: "patient" }),
+        adminListFixtureQuery(0, { subject_type: "patient" }),
       );
       expect(patient.count).toBe(PATIENT_TITLES.length);
       expect([...patient.titles].sort()).toEqual(PATIENT_TITLES);
@@ -255,7 +223,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const all = await loadQuestionnaireListPage(
         page,
         () => selectQuestionnaireSubjectType(page, "All"),
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       expect(all.count).toBe(ADMIN_LIST_FIXTURE_COUNT);
       await expect(page).not.toHaveURL(/subject_type=/);
@@ -268,12 +236,12 @@ test.describe("Questionnaire list pagination (admin)", () => {
     const search = page.getByPlaceholder("Search Questionnaires");
 
     await test.step("Searching from page 3 finds the row on page 1", async () => {
-      await openFixturePage(page, 3);
+      await openAdminListFixturePage(page, 3);
       const title = `${ADMIN_LIST_TITLE_PREFIX} 007`;
       const result = await loadQuestionnaireListPage(
         page,
         () => search.fill(title),
-        fixtureQuery(0, { title }),
+        adminListFixtureQuery(0, { title }),
       );
       expect(result.titles).toEqual([title]);
       await expect(page).toHaveURL(queryParam("page", 1));
@@ -283,13 +251,13 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const result = await loadQuestionnaireListPage(
         page,
         () => search.fill(ADMIN_LIST_TITLE_PREFIX),
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       expect(result.count).toBe(ADMIN_LIST_FIXTURE_COUNT);
       await loadQuestionnaireListPage(
         page,
         () => page.locator("#page-2").click(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
     });
 
@@ -313,7 +281,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const result = await loadQuestionnaireListPage(
         page,
         () => selectQuestionnaireStatusTab(page, "Draft"),
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       expect(result.titles).toHaveLength(PAGE_SIZE);
     });
@@ -328,7 +296,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
     let secondPage: QuestionnaireListResult;
 
     await test.step("Every row has a hidden See Details button", async () => {
-      secondPage = await openFixturePage(page, 2);
+      secondPage = await openAdminListFixturePage(page, 2);
       await page.mouse.move(0, 0);
       await expect(
         rows.getByRole("button", { name: "See Details", includeHidden: true }),
@@ -382,7 +350,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const back = await loadQuestionnaireListPage(
         page,
         () => page.goBack(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
       expect(back.ids).toEqual(secondPage.ids);
       await expect(page).toHaveURL(queryParam("page", 2));
@@ -395,7 +363,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
     let secondPage: QuestionnaireListResult;
 
     await test.step("Open page 2 of the fixtures", async () => {
-      secondPage = await openFixturePage(page, 2);
+      secondPage = await openAdminListFixturePage(page, 2);
     });
 
     await test.step("Create Questionnaire opens an empty create form", async () => {
@@ -423,7 +391,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
       const back = await loadQuestionnaireListPage(
         page,
         () => page.getByRole("button", { name: "Cancel", exact: true }).click(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
       expect(back.ids).toEqual(secondPage.ids);
       await expect(page).toHaveURL(queryParam("page", 2));
@@ -478,12 +446,12 @@ test.describe("Questionnaire list pagination (admin)", () => {
             .getByPlaceholder("Search Questionnaires")
             .fill(ADMIN_LIST_TITLE_PREFIX);
         },
-        fixtureQuery(0),
+        adminListFixtureQuery(0),
       );
       secondPage = await loadQuestionnaireListPage(
         page,
         () => page.locator("#page-2").click(),
-        fixtureQuery(PAGE_SIZE),
+        adminListFixtureQuery(PAGE_SIZE),
       );
     });
 
@@ -505,12 +473,12 @@ test.describe("Questionnaire list pagination (admin)", () => {
       await loadQuestionnaireListPage(
         page,
         () => page.locator("#page-3").click(),
-        fixtureQuery(2 * PAGE_SIZE),
+        adminListFixtureQuery(2 * PAGE_SIZE),
       );
       await loadQuestionnaireListPage(
         page,
         () => selectQuestionnaireSubjectType(page, "Encounter"),
-        fixtureQuery(0, { subject_type: "encounter" }),
+        adminListFixtureQuery(0, { subject_type: "encounter" }),
       );
       await expect(sidebarState).toHaveAttribute(
         "data-app-sidebar-pinned",
