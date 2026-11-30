@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { Check, LayoutGrid, List as ListIcon, Search } from "lucide-react";
+import { LayoutGrid, List as ListIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -10,27 +10,13 @@ import {
   encounterListFiltersAtom,
 } from "@/atoms/encounterFilterAtom";
 
-import CareIcon from "@/CAREUI/icons/CareIcon";
-
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import {
-  Command,
-  CommandGroup,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import {
   Frame,
   FrameFooter,
   FrameHeader,
   FramePanel,
 } from "@/components/ui/frame";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import { DateFilterButton } from "@/components/ui/multi-filter/dateFilter";
 import {
   careTeamFilter,
@@ -47,11 +33,6 @@ import {
   FilterDateRange,
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import useAuthUser from "@/hooks/useAuthUser";
@@ -68,7 +49,6 @@ import {
 import useFilters from "@/hooks/useFilters";
 import { encounterListSearch } from "@/lib/router/search/encounter";
 
-import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { EncounterListEmptyState } from "@/pages/Encounters/encounter-search/EncounterListEmptyState";
 import {
   EncounterSearch,
@@ -101,12 +81,6 @@ interface EncounterListProps {
   facilityId: string;
   encounterClass?: EncounterClass;
 }
-
-const SEARCH_WITH_NAME = "name" as const;
-const SEARCH_WITH_EXTERNAL_IDENTIFIER = "external_identifier" as const;
-
-type SearchWith =
-  typeof SEARCH_WITH_NAME | typeof SEARCH_WITH_EXTERNAL_IDENTIFIER;
 
 // URL calendar dates are local days; timestamps retain their explicit offset.
 const parseDateFilterValue = (value: string) =>
@@ -213,21 +187,6 @@ function EncounterViewTabs({
   );
 }
 
-function EmptyState() {
-  const { t } = useTranslation();
-  return (
-    <Card className="flex flex-col items-center justify-center p-8 text-center border-dashed">
-      <div className="rounded-full bg-primary/10 p-3 mb-4">
-        <CareIcon icon="l-folder-open" className="size-6 text-primary" />
-      </div>
-      <h3 className="text-lg font-semibold mb-1">{t("no_encounters_found")}</h3>
-      <p className="text-sm text-gray-500 mb-4">
-        {t("no_encounters_found_description")}
-      </p>
-    </Card>
-  );
-}
-
 export function EncounterList({
   encounters: propEncounters,
   facilityId,
@@ -252,18 +211,6 @@ export function EncounterList({
   const [, setSavedFilters] = useAtom(encounterListFiltersAtom(filterScope));
   const hasRestoredFilters = useRef<string | null>(null);
   const hasAppliedDefaultStatus = useRef(false);
-  const [searchWith, setSearchWith] = useState<SearchWith>(
-    qParams.external_identifier
-      ? SEARCH_WITH_EXTERNAL_IDENTIFIER
-      : SEARCH_WITH_NAME,
-  );
-  const [searchText, setSearchText] = useState(
-    qParams.external_identifier || qParams.name || "",
-  );
-  const [searchOptionsOpen, setSearchOptionsOpen] = useState(false);
-  const [activeSearchOptionIndex, setActiveSearchOptionIndex] = useState(0);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
   const {
     status,
     priority,
@@ -279,8 +226,6 @@ export function EncounterList({
   // filters by, saves and restores an encounter class. A stray
   // ?encounter_class= on a class-specific list is ignored.
   const filtersByEncounterClass = !encounterClass;
-  // Only the All list has the combined search; class lists keep theirs.
-  const isAllList = !encounterClass;
   const [preferredView, setPreferredView] =
     useState<EncounterListView>(readStoredView);
   const changeView = (next: EncounterListView) => {
@@ -307,105 +252,6 @@ export function EncounterList({
       ),
       created_date_before: dateQueryString(today),
     };
-  };
-
-  const searchWithOptions = [
-    {
-      key: SEARCH_WITH_NAME,
-      label: t("patient_name"),
-      placeholder: t("search_by_patient_name"),
-    },
-    {
-      key: SEARCH_WITH_EXTERNAL_IDENTIFIER,
-      label: t("external_identifier"),
-      placeholder: t("search_by_external_id"),
-    },
-  ];
-
-  useEffect(() => {
-    if (qParams.external_identifier) {
-      setSearchWith(SEARCH_WITH_EXTERNAL_IDENTIFIER);
-      setSearchText(qParams.external_identifier);
-    } else if (qParams.name) {
-      setSearchWith(SEARCH_WITH_NAME);
-      setSearchText(qParams.name);
-    } else {
-      setSearchText("");
-    }
-  }, [qParams.name, qParams.external_identifier]);
-
-  const selectedSearchType =
-    searchWithOptions.find((option) => option.key === searchWith) ||
-    searchWithOptions[0];
-  const showSearchOptions = searchText.trim() !== "";
-
-  const searchQueryParams =
-    searchWith === SEARCH_WITH_NAME
-      ? { name: searchText || undefined, external_identifier: undefined }
-      : { name: undefined, external_identifier: searchText || undefined };
-
-  const updateSearchQuery = (
-    nextSearchWith: SearchWith,
-    nextSearchText: string,
-  ) => {
-    if (nextSearchWith === SEARCH_WITH_NAME) {
-      updateQuery({
-        name: nextSearchText,
-        external_identifier: "",
-      });
-    } else {
-      updateQuery({
-        name: "",
-        external_identifier: nextSearchText,
-      });
-    }
-  };
-
-  const handleSearchWithChange = (nextSearchWith: SearchWith) => {
-    setSearchWith(nextSearchWith);
-    updateSearchQuery(nextSearchWith, searchText);
-    setSearchOptionsOpen(false);
-    searchInputRef.current?.focus();
-  };
-
-  const handleSearchInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && !searchOptionsOpen) {
-      event.preventDefault();
-      updateSearchQuery(searchWith, searchText);
-      return;
-    }
-
-    if (!showSearchOptions) {
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setSearchOptionsOpen(true);
-      setActiveSearchOptionIndex((prev) =>
-        prev < searchWithOptions.length - 1 ? prev + 1 : prev,
-      );
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveSearchOptionIndex((prev) => (prev > 0 ? prev - 1 : prev));
-      return;
-    }
-
-    if (event.key === "Enter" && searchOptionsOpen) {
-      event.preventDefault();
-      handleSearchWithChange(
-        searchWithOptions[activeSearchOptionIndex]?.key || SEARCH_WITH_NAME,
-      );
-      return;
-    }
-
-    // Dismiss suggestions before the browser moves focus to the next toolbar control.
-    if (event.key === "Tab" || event.key === "Escape") {
-      setSearchOptionsOpen(false);
-    }
   };
 
   // Restore filters from sessionStorage on mount AND set default dates if needed
@@ -477,7 +323,7 @@ export function EncounterList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
-  // The list's filters without its search text; the All search previews its
+  // The list's filters without its search text; the search previews its
   // visit counts with the same ones.
   const listFilterParams = {
     ...buildQueryParams(
@@ -496,20 +342,15 @@ export function EncounterList({
     tags_behavior: qParams.tags_behavior,
     patient_filter: patient_filter,
   };
-  // The All list reads only what the URL applies, never the unsubmitted draft.
-  const listSearch = isAllList
-    ? { name: qParams.name, external_identifier: qParams.external_identifier }
-    : searchQueryParams;
-
   const { data: queryEncounters, isFetching } = useQuery({
     queryKey: ["encounters", facilityId, qParams, encounterClass],
     queryFn: query.debounced(encounterApi.list, {
       queryParams: {
         ...listFilterParams,
-        external_identifier: listSearch.external_identifier,
+        external_identifier: qParams.external_identifier,
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
-        name: listSearch.name,
+        name: qParams.name,
       },
     }),
     enabled: !propEncounters && !encounter_id,
@@ -876,130 +717,21 @@ export function EncounterList({
       }
     >
       <Frame ref={frameRef} className="mt-4">
-        {/* The toolbar: search and filters on the left, the view tabs on
-            the right; applied-search chips and the date notice below. */}
+        {/* Search and filters on the left, view tabs on the right, and
+            mobile applied-search chips below. */}
         <FrameHeader className="@container/toolbar gap-2">
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 @4xl/toolbar:flex-nowrap">
-            <div
-              className={
-                isAllList
-                  ? // The search grows into the toolbar's free space, from
-                    // 384px up to 576px: room for the field selector, the
-                    // phone country and a full patient chip. Two chips
-                    // (only from a URL) may take 640px.
-                    "flex w-full min-w-0 items-center gap-2 @4xl/toolbar:w-auto @4xl/toolbar:min-w-96 @4xl/toolbar:max-w-144 @4xl/toolbar:flex-1 @4xl/toolbar:has-[[data-slot=patient-search-applied]+[data-slot=patient-search-applied]]:max-w-160"
-                  : "flex w-full min-w-0 items-center gap-2 @4xl/toolbar:w-auto"
-              }
-            >
-              {isAllList ? (
-                <EncounterSearch
-                  className="w-full"
-                  previewQueryParams={listFilterParams}
-                  applied={isMobile ? {} : appliedSearch}
-                  onApplyText={applySearchText}
-                  onRemoveText={removeSearchText}
-                  onSelectPatient={selectPatient}
-                  onRemovePatient={removePatient}
-                  onClearAll={clearSearch}
-                />
-              ) : (
-                <>
-                  <div className="relative min-w-24 flex-1 @4xl/toolbar:w-60 @4xl/toolbar:flex-none">
-                    <Popover
-                      open={searchOptionsOpen && showSearchOptions}
-                      onOpenChange={setSearchOptionsOpen}
-                    >
-                      <PopoverAnchor asChild>
-                        <InputGroup>
-                          <InputGroupInput
-                            ref={searchInputRef}
-                            value={searchText}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              setSearchText(value);
-                              setSearchOptionsOpen(value.trim() !== "");
-                              setActiveSearchOptionIndex(0);
-                            }}
-                            onFocus={() => {
-                              if (showSearchOptions) {
-                                setSearchOptionsOpen(true);
-                              }
-                            }}
-                            onKeyDown={handleSearchInputKeyDown}
-                            placeholder={selectedSearchType.placeholder}
-                          />
-                          <InputGroupAddon>
-                            <Search aria-hidden="true" />
-                          </InputGroupAddon>
-                        </InputGroup>
-                      </PopoverAnchor>
-                      <PopoverContent
-                        className="w-(--anchor-width) p-0"
-                        align="start"
-                        onOpenAutoFocus={(event) => {
-                          event.preventDefault();
-                          searchInputRef.current?.focus();
-                        }}
-                        onCloseAutoFocus={(event) => {
-                          event.preventDefault();
-                        }}
-                      >
-                        <Command>
-                          <CommandList>
-                            <CommandGroup>
-                              {searchWithOptions.map((option, index) => (
-                                <CommandItem
-                                  key={option.key}
-                                  value={option.key}
-                                  onSelect={() =>
-                                    handleSearchWithChange(option.key)
-                                  }
-                                  className={`flex items-center gap-2 ${
-                                    activeSearchOptionIndex === index
-                                      ? "bg-accent"
-                                      : ""
-                                  }`}
-                                  onMouseEnter={() =>
-                                    setActiveSearchOptionIndex(index)
-                                  }
-                                >
-                                  <div>
-                                    {searchText}{" "}
-                                    <span className="text-muted-foreground">
-                                      {option.label}
-                                    </span>
-                                  </div>
-                                  <Check
-                                    className={`ml-auto size-4 ${
-                                      option.key === searchWith
-                                        ? "opacity-100"
-                                        : "opacity-0"
-                                    }`}
-                                  />
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                  <PatientIdentifierFilter
-                    onSelect={(patientId, patientName) =>
-                      updateQuery({
-                        patient_filter: patientId,
-                        patient_name: patientName,
-                        created_date_after: undefined,
-                        created_date_before: undefined,
-                      })
-                    }
-                    className="min-w-0 flex-1 @4xl/toolbar:w-96 @4xl/toolbar:flex-none"
-                    scanLabelClassName="hidden @lg/toolbar:inline"
-                    patientId={qParams.patient_filter}
-                    patientName={qParams.patient_name}
-                  />
-                </>
-              )}
+            <div className="flex w-full min-w-0 items-center gap-2 @4xl/toolbar:w-auto @4xl/toolbar:min-w-96 @4xl/toolbar:max-w-144 @4xl/toolbar:flex-1 @4xl/toolbar:has-[[data-slot=patient-search-applied]+[data-slot=patient-search-applied]]:max-w-160">
+              <EncounterSearch
+                className="w-full"
+                previewQueryParams={listFilterParams}
+                applied={isMobile ? {} : appliedSearch}
+                onApplyText={applySearchText}
+                onRemoveText={removeSearchText}
+                onSelectPatient={selectPatient}
+                onRemovePatient={removePatient}
+                onClearAll={clearSearch}
+              />
             </div>
             {/* On mobile the filters and Date share their row equally. Both
               halves are unpadded wrappers, so flex-basis 0 splits it evenly. */}
@@ -1034,7 +766,7 @@ export function EncounterList({
             )}
           </div>
 
-          {isAllList && isMobile && (
+          {isMobile && (
             <EncounterSearchChips
               applied={appliedSearch}
               onRemoveText={removeSearchText}
@@ -1054,15 +786,12 @@ export function EncounterList({
             className="@container"
           >
             {!isFetching && encounters.length === 0 ? (
-              isAllList ? (
-                <EncounterListEmptyState
-                  applied={appliedNames}
-                  onClearFilters={clearEmptyStateFilters}
-                  onShowAnyDate={showAnyDate}
-                />
-              ) : (
-                <EmptyState />
-              )
+              <EncounterListEmptyState
+                hasDateRange={!!(created_date_after || created_date_before)}
+                applied={appliedNames}
+                onClearFilters={clearEmptyStateFilters}
+                onShowAnyDate={showAnyDate}
+              />
             ) : view === "list" ? (
               // One panel holds the table; its own container border is
               // dropped so only the frame and the panel draw borders.

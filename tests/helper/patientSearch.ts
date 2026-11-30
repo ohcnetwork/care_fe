@@ -149,7 +149,7 @@ export function trackApiQueries(page: Page) {
 
 /** The patient search's input on a list page. */
 export const patientSearchBox = (page: Page) =>
-  page.getByRole("combobox", { name: "Search patients", exact: true });
+  page.getByRole("combobox", { name: /^Search (patients|visits)$/ });
 
 /** The chip of the applied patient. */
 export const appliedPatientChip = (page: Page) =>
