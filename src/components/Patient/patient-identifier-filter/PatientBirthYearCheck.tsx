@@ -38,7 +38,7 @@ export function PatientBirthYearCheck({
   const { mutate: verify, isPending } = useMutation({
     mutationFn: mutate(patientApi.searchRetrieve, { silent: true }),
     onSuccess: (verified) => onVerified(verified as PatientRead),
-    onError: () => setError(t("encounter_search_verify_failed")),
+    onError: () => setError(t("patient_search_verify_failed")),
   });
 
   const submit = () => {
@@ -66,7 +66,7 @@ export function PatientBirthYearCheck({
       }}
     >
       <label htmlFor={inputId} className="text-sm">
-        {t("encounter_search_verify_prompt", { name: patient.name })}
+        {t("patient_search_verify_prompt", { name: patient.name })}
       </label>
       <div className="flex gap-2">
         <Input
@@ -75,7 +75,7 @@ export function PatientBirthYearCheck({
           inputMode="numeric"
           autoComplete="off"
           maxLength={4}
-          placeholder={t("encounter_search_year_placeholder")}
+          placeholder={t("patient_search_year_placeholder")}
           aria-invalid={!!error || undefined}
           aria-describedby={error ? errorId : undefined}
           value={year}

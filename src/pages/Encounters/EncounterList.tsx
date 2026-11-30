@@ -68,14 +68,14 @@ import {
 import useFilters from "@/hooks/useFilters";
 import { encounterListSearch } from "@/lib/router/search/encounter";
 
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { EncounterListEmptyState } from "@/pages/Encounters/encounter-search/EncounterListEmptyState";
 import {
   EncounterSearch,
+  EncounterSearchChips,
   SelectedPatient,
   VisitField,
 } from "@/pages/Encounters/encounter-search/EncounterSearch";
-import { EncounterSearchChips } from "@/pages/Encounters/encounter-search/EncounterSearchChips";
 import {
   EncounterClass,
   EncounterListRead,
@@ -776,13 +776,13 @@ export function EncounterList({
     });
   const scannedPatient =
     qParams.patient_name === t("scanned_patient") ||
-    qParams.patient_name === t("encounter_search_scanned_patient");
+    qParams.patient_name === t("patient_search_scanned_patient");
   // Inside the search on desktop; on mobile, a row below the toolbar.
   const appliedSearch = {
     name: qParams.name,
     visitId: qParams.external_identifier,
     patient: patient_filter
-      ? { name: qParams.patient_name, scanned: scannedPatient }
+      ? { id: patient_filter, name: qParams.patient_name }
       : undefined,
   };
 
@@ -803,7 +803,7 @@ export function EncounterList({
     ...(patient_filter
       ? [
           scannedPatient || !qParams.patient_name
-            ? t("encounter_search_patient_fallback")
+            ? t("patient_search_patient_fallback")
             : qParams.patient_name,
         ]
       : []),
@@ -887,7 +887,7 @@ export function EncounterList({
                     // 384px up to 576px: room for the field selector, the
                     // phone country and a full patient chip. Two chips
                     // (only from a URL) may take 640px.
-                    "flex w-full min-w-0 items-center gap-2 @4xl/toolbar:w-auto @4xl/toolbar:min-w-96 @4xl/toolbar:max-w-144 @4xl/toolbar:flex-1 @4xl/toolbar:has-[[data-slot=encounter-search-applied]+[data-slot=encounter-search-applied]]:max-w-160"
+                    "flex w-full min-w-0 items-center gap-2 @4xl/toolbar:w-auto @4xl/toolbar:min-w-96 @4xl/toolbar:max-w-144 @4xl/toolbar:flex-1 @4xl/toolbar:has-[[data-slot=patient-search-applied]+[data-slot=patient-search-applied]]:max-w-160"
                   : "flex w-full min-w-0 items-center gap-2 @4xl/toolbar:w-auto"
               }
             >
@@ -993,10 +993,8 @@ export function EncounterList({
                         created_date_before: undefined,
                       })
                     }
-                    placeholder={t("filter_by_identifier")}
-                    size="default"
-                    className="w-auto min-w-0 flex-1 @4xl/toolbar:flex-none [&>[data-variant]]:shadow-2xs"
-                    scanLabelClassName="hidden @lg/toolbar:block"
+                    className="min-w-0 flex-1 @4xl/toolbar:w-96 @4xl/toolbar:flex-none"
+                    scanLabelClassName="hidden @lg/toolbar:inline"
                     patientId={qParams.patient_filter}
                     patientName={qParams.patient_name}
                   />
@@ -1038,8 +1036,7 @@ export function EncounterList({
 
           {isAllList && isMobile && (
             <EncounterSearchChips
-              layout="row"
-              {...appliedSearch}
+              applied={appliedSearch}
               onRemoveText={removeSearchText}
               onRemovePatient={removePatient}
             />

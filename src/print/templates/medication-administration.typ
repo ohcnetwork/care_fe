@@ -13,24 +13,15 @@
   running-header: patient-running-header(c.patient, l.patient),
 )
 
-#let check = box(width: px(9), height: px(8), {
-  let stroke = (paint: palette("green", 700), thickness: px(1.6), cap: "round")
-  place(top + left, line(start: (px(0.5), px(4.5)), end: (px(3.5), px(7.5)), stroke: stroke))
-  place(top + left, line(start: (px(3.5), px(7.5)), end: (px(8.5), px(0.5)), stroke: stroke))
-})
-
-#let count-cell(count) = {
-  let content = if count == 0 {
+#let time-cell(times) = {
+  let content = if times.len() == 0 {
     text(fill: gray(200), "·")
-  } else if count <= 3 {
-    stack(dir: ltr, spacing: px(2), ..range(count).map(_ => check))
   } else {
-    stack(dir: ltr, spacing: px(2), check, text(size: px(9), weight: "semibold", fill: gray(700), "×" + str(count)))
+    stack(spacing: px(2), ..times.map(time => text(size: px(8), weight: "semibold", time)).intersperse(line(length: 70%, stroke: px(0.5) + gray(300))))
   }
   table.cell(
-    fill: if count > 0 { palette("green", 100) },
-    inset: 0pt,
-    box(width: 100%, height: px(28), align(center + horizon, content)),
+    inset: (y: px(2)),
+    box(width: 100%, height: if times.len() <= 2 { px(28) } else { auto }, align(center + horizon, content)),
   )
 }
 
@@ -68,7 +59,7 @@
           text(size: px(8), fill: gray(400), row.orders)
         }
       }),
-      ..row.counts.map(count-cell),
+      ..row.times.map(time-cell),
     )).flatten(),
   )
 })
@@ -80,20 +71,23 @@
     tracking: 0.025em,
     upper(c.title),
   ))
+  let primary-identifier = c.patient.identifiers.at(0, default: none)
   grid(
-    columns: (2fr, 1fr, 1fr),
+    columns: if primary-identifier == none { (2fr, 1fr, 1fr) } else { (2fr, 1fr, 1fr, 1fr) },
     stroke: (x, y) => (left: if x > 0 { heavy }),
     inset: px(8),
     stack(spacing: px(2), text(size: text-size.xs, weight: "bold", fill: gray(500), upper(l.patient_name)), text(size: text-size.base, weight: "bold", c.info.patient_name)),
     stack(spacing: px(2), text(size: text-size.xs, weight: "bold", fill: gray(500), upper(l.age_sex)), text(weight: "semibold", c.info.age_sex)),
     stack(spacing: px(2), text(size: text-size.xs, weight: "bold", fill: gray(500), upper(l.encounter_date)), text(weight: "semibold", c.info.encounter_date)),
+    ..if primary-identifier != none {
+      (stack(spacing: px(2), text(size: text-size.xs, weight: "bold", fill: gray(500), upper(primary-identifier.label)), text(weight: "semibold", primary-identifier.value)),)
+    },
   )
 })
 
 #for (s, section) in c.sections.enumerate() {
   if s > 0 { pagebreak(weak: true) }
   for (r, week) in section.ranges.enumerate() {
-    if r > 0 { pagebreak(weak: true) }
     if r == 0 {
       block(width: 100%, below: px(8), breakable: false, fill: if section.prn { palette("pink", 700) } else { gray(800) }, inset: (x: px(8), y: px(4)), text(
         size: text-size.sm,
