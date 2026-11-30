@@ -105,6 +105,10 @@ export function SpecimenCollectionRow({
     if (errors.fastingHours) setShowDetails(true);
   }
   const identifierInput = useRef<HTMLInputElement | null>(null);
+  const showShortcut =
+    shortcut &&
+    !entry.accessionIdentifier &&
+    !!getShortcutDisplay("collect-specimen");
   const inSheet = !!onIncludedChange;
   const quantityError = errors.quantityValue ?? errors.quantityUnit;
   const identifier = entry.accessionIdentifier.trim();
@@ -245,23 +249,19 @@ export function SpecimenCollectionRow({
                   disabled={disabled}
                   className="font-mono placeholder:font-sans"
                 />
-                <InputGroupAddon align="inline-end">
+                {/* The collect shortcut clicks this slot, which focuses the ID field */}
+                <InputGroupAddon
+                  align="inline-end"
+                  data-shortcut-target={showShortcut || undefined}
+                >
                   {scanned ? (
                     <CircleCheck className="text-green-600" />
                   ) : (
-                    shortcut &&
-                    !entry.accessionIdentifier &&
-                    !!getShortcutDisplay("collect-specimen") && (
-                      // What the collect shortcut clicks: it moves to this ID field.
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-hidden
-                        onClick={() => identifierInput.current?.focus()}
+                    showShortcut && (
+                      <ShortcutBadge
+                        actionId="collect-specimen"
                         className="group-focus-within/input-group:hidden"
-                      >
-                        <ShortcutBadge actionId="collect-specimen" />
-                      </button>
+                      />
                     )
                   )}
                 </InputGroupAddon>
