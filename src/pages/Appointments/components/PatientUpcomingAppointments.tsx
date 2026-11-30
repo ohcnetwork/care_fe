@@ -21,14 +21,11 @@ import { dateQueryString } from "@/Utils/utils";
 interface PatientUpcomingAppointmentsProps {
   patientId: string;
   facilityId: string;
-  /** An appointment to leave out of the list, such as the one being rescheduled. */
-  excludeAppointmentId?: string;
 }
 
 export function PatientUpcomingAppointments({
   patientId,
   facilityId,
-  excludeAppointmentId,
 }: PatientUpcomingAppointmentsProps) {
   const { t } = useTranslation();
   const today = dateQueryString(new Date());
@@ -46,9 +43,7 @@ export function PatientUpcomingAppointments({
   });
 
   // In the order the API returns them: the latest appointment first.
-  const appointments = (data?.results ?? []).filter(
-    (appointment) => appointment.id !== excludeAppointmentId,
-  );
+  const appointments = data?.results ?? [];
 
   return (
     <div data-slot="upcoming-appointments" className="space-y-2">
@@ -62,7 +57,7 @@ export function PatientUpcomingAppointments({
         </div>
       ) : appointments.length === 0 ? (
         <p role="status" className="text-sm text-gray-500">
-          {t("no_other_upcoming_appointments")}
+          {t("no_upcoming_appointments")}
         </p>
       ) : (
         appointments.map((appointment) => (

@@ -8,18 +8,20 @@ import {
 } from "@playwright/test";
 import { addDays, format } from "date-fns";
 
+import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
+import { questionBlock } from "tests/helper/questionnaireV2";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// The Reschedule Appointment sheet lists the patient's other upcoming
-// appointments at the facility, latest first, below the slot picker.
+// The questionnaire's appointment question opens a "Select appointment slot"
+// sheet. Below the slot picker, it lists the patient's upcoming appointments
+// at the facility, latest first.
 
 const SESSIONS = [
   { key: "morning", start: "01:00:00", end: "01:30:00" },
-  { key: "midday", start: "02:00:00", end: "02:30:00" },
   { key: "evening", start: "03:00:00", end: "03:30:00" },
   { key: "late", start: "04:00:00", end: "04:30:00" },
 ] as const;
@@ -45,7 +47,7 @@ async function createSessions(request: APIRequestContext) {
   const suffix = faker.string.alphanumeric(8);
   const day = format(addDays(new Date(), 3), "yyyy-MM-dd");
   const names = Object.fromEntries(
-    SESSIONS.map(({ key }) => [key, `Reschedule ${key} ${suffix}`]),
+    SESSIONS.map(({ key }) => [key, `Upcoming ${key} ${suffix}`]),
   ) as Record<SessionKey, string>;
 
   const scheduleResponse = await request.post(
@@ -53,7 +55,7 @@ async function createSessions(request: APIRequestContext) {
     {
       headers,
       data: {
-        name: `Reschedule upcoming ${suffix}`,
+        name: `Upcoming appointments ${suffix}`,
         resource_type: "practitioner",
         resource_id: user.id,
         is_public: false,
@@ -64,7 +66,7 @@ async function createSessions(request: APIRequestContext) {
           slot_type: "appointment",
           slot_size_in_minutes: 30,
           tokens_per_slot: 10,
-          reason: "Reschedule upcoming appointments regression",
+          reason: "Upcoming appointments regression",
           availability: Array.from({ length: 7 }, (_, day_of_week) => ({
             day_of_week,
             start_time: start,
@@ -121,27 +123,21 @@ async function bookAppointment(
   return ((await response.json()) as { id: string }).id;
 }
 
-/** Opens the Reschedule Appointment sheet of an appointment. */
-async function openRescheduleSheet(
-  page: Page,
-  patientId: string,
-  appointmentId: string,
-) {
+/**
+ * Opens the appointment questionnaire on a new encounter of the patient, then
+ * its "Select appointment slot" sheet.
+ */
+async function openSlotSheet(page: Page, patientId: string) {
+  const facilityId = getFacilityId();
+  const encounterId = await createTestEncounter(facilityId, patientId);
   await page.goto(
-    `/facility/${getFacilityId()}/patient/${patientId}/appointments/${appointmentId}`,
+    `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/appointment`,
   );
-  await page.getByRole("button", { name: "Actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Reschedule", exact: true }).click();
-
-  const reasonDialog = page.getByRole("alertdialog");
-  const editor = reasonDialog.getByRole("textbox");
-  await expect(editor).toBeEditable();
-  await editor.pressSequentially("Patient asked for another day");
-  await reasonDialog
-    .getByRole("button", { name: "Continue", exact: true })
+  await questionBlock(page, "Appointment")
+    .getByRole("button", { name: "Select appointment slot" })
     .click();
 
-  const sheet = page.getByRole("dialog", { name: "Reschedule Appointment" });
+  const sheet = page.getByRole("dialog", { name: "Select appointment slot" });
   await expect(sheet).toBeVisible();
   return sheet;
 }
@@ -153,19 +149,18 @@ const upcomingAppointments = (sheet: Locator) =>
 const appointmentRows = (section: Locator) =>
   section.locator('[data-slot="card"]');
 
-test.describe("Reschedule sheet upcoming appointments", () => {
-  test("lists the patient's other upcoming appointments, latest first", async ({
+test.describe("Appointment question upcoming appointments", () => {
+  test("lists the patient's upcoming appointments, latest first", async ({
     page,
     request,
   }) => {
     const { names, slotIds } = await createSessions(request);
-    const patientId = await createTestPatient("Reschedule Upcoming");
+    const patientId = await createTestPatient("Upcoming Appointments");
 
     // Book out of order, so the list order comes from the start times
     // (the API lists the latest appointment first).
-    await bookAppointment(request, slotIds.evening, patientId);
-    const current = await bookAppointment(request, slotIds.midday, patientId);
     await bookAppointment(request, slotIds.morning, patientId);
+    await bookAppointment(request, slotIds.evening, patientId);
     const late = await bookAppointment(request, slotIds.late, patientId);
 
     const cancelled = await request.post(
@@ -177,36 +172,32 @@ test.describe("Reschedule sheet upcoming appointments", () => {
     );
     expect(cancelled.ok(), await cancelled.text()).toBe(true);
 
-    const sheet = await openRescheduleSheet(page, patientId, current);
+    const sheet = await openSlotSheet(page, patientId);
     const section = upcomingAppointments(sheet);
     await expect(section).toBeVisible();
 
-    // The appointment being rescheduled and the cancelled one are left out.
+    // The cancelled appointment is left out.
     const rows = appointmentRows(section);
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText(names.evening);
     await expect(rows.nth(1)).toContainText(names.morning);
     await expect(rows.nth(0)).toContainText("Booked");
-    await expect(section).not.toContainText(names.midday);
     await expect(section).not.toContainText(names.late);
 
     // The list is for viewing only: it does not navigate away from the sheet.
     await expect(section.getByRole("link")).toHaveCount(0);
   });
 
-  test("says so when the patient has no other upcoming appointments", async ({
+  test("says so when the patient has no upcoming appointments", async ({
     page,
-    request,
   }) => {
-    const { slotIds } = await createSessions(request);
-    const patientId = await createTestPatient("Reschedule No Upcoming");
-    const current = await bookAppointment(request, slotIds.midday, patientId);
+    const patientId = await createTestPatient("No Upcoming Appointments");
 
-    const sheet = await openRescheduleSheet(page, patientId, current);
+    const sheet = await openSlotSheet(page, patientId);
     const section = upcomingAppointments(sheet);
 
     await expect(section.getByRole("status")).toHaveText(
-      "The patient has no other upcoming appointments at this facility",
+      "The patient has no upcoming appointments at this facility",
     );
     await expect(appointmentRows(section)).toHaveCount(0);
   });

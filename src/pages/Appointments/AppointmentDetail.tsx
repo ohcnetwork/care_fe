@@ -111,7 +111,6 @@ import { cn } from "@/lib/utils";
 import { AppointmentDateSelection } from "@/pages/Appointments/BookAppointment/AppointmentDateSelection";
 import { AppointmentSlotPicker } from "@/pages/Appointments/BookAppointment/AppointmentSlotPicker";
 import { TokenCard } from "@/pages/Appointments/components/AppointmentTokenCard";
-import { PatientUpcomingAppointments } from "@/pages/Appointments/components/PatientUpcomingAppointments";
 import { TokenGenerationSheet } from "@/pages/Appointments/components/TokenGenerationSheet";
 import { QuickAction } from "@/pages/Encounters/tabs/overview/quick-actions";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -1086,11 +1085,6 @@ const AppointmentActions = ({
                       currentAppointment={appointment}
                     />
                   </div>
-                  <PatientUpcomingAppointments
-                    patientId={appointment.patient.id}
-                    facilityId={facilityId}
-                    excludeAppointmentId={appointment.id}
-                  />
                 </SheetBody>
                 <SheetFooter>
                   <Button
