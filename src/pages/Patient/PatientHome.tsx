@@ -105,7 +105,7 @@ export default function PatientHome() {
 
   // The same first page of active encounters as the list below
   // (PatientHomeEncounters), so this reads its cache.
-  const { data: activeEncounters } = useQuery({
+  const { data: activeEncounters, isLoading: isCheckingEncounters } = useQuery({
     queryKey: ["encounters", patientData?.id, "active", 1, 15],
     queryFn: query(encounterApi.list, {
       queryParams: {
@@ -229,6 +229,9 @@ export default function PatientHome() {
                         icon={<BedDouble className="text-blue-500" />}
                         title={t("admission")}
                         actionId="admit-patient"
+                        // Until the check loads, an admitted patient would
+                        // skip the warning.
+                        disabled={isCheckingEncounters}
                         onClick={() =>
                           activeInpatient
                             ? setIsAdmissionWarningOpen(true)

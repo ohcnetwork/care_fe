@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronRight, ExternalLink, Plus } from "lucide-react";
-import { Fragment, useId } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -81,7 +81,6 @@ import {
 } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
-import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
 import dayjs from "@/Utils/dayjs";
@@ -129,7 +128,7 @@ const locationAncestors = (location: LocationRead) => {
 };
 
 const formatAmount = (amount: string) =>
-  numberFormatter.format(toNumber(roundWhole(amount)));
+  numberFormatter.format(toNumber(amount));
 
 interface Props {
   patientId: string;
@@ -162,13 +161,14 @@ export function AdmissionForm({
     priority: z.enum(ENCOUNTER_PRIORITY),
     admit_source: z.enum(ENCOUNTER_ADMIT_SOURCE).optional(),
     re_admission: z.boolean(),
-    organizations: z.array(z.custom<FacilityOrganizationRead>()).min(1, {
+    // Ids, as a parent ticked in a search result has no record of its own.
+    organizations: z.array(z.string()).min(1, {
       message: t("at_least_one_department_is_required"),
     }),
     care_team: z.array(z.custom<CareTeamResponse>()),
     bed: z.custom<LocationRead>().nullable(),
     diet_preference: z.enum(ENCOUNTER_DIET_PREFERENCE).optional(),
-    tags: z.array(z.string()),
+    tags: z.array(z.custom<TagConfig>()),
     account: z.string().min(1, { message: t("admission_account_required") }),
   });
   type AdmissionFormValues = z.infer<typeof admissionFormSchema>;
@@ -190,23 +190,29 @@ export function AdmissionForm({
     },
   });
 
+  // Records of the departments seen so far, for the chosen ones' names.
+  const [departmentRecords, setDepartmentRecords] = useState<
+    FacilityOrganizationRead[]
+  >([]);
+  // Set once the user picks or removes a department.
+  const hasChangedDepartments = useRef(false);
   // The user's preferred departments are the form's default value (not a
-  // change), so leaving an untouched form doesn't ask first.
+  // change), so leaving an untouched form doesn't ask first. They arrive
+  // after a request, so a choice the user made meanwhile wins.
   useDefaultOrganizations(facilityId, "encounter_departments", (defaults) => {
-    if (!form.getValues("organizations").length) {
-      form.resetField("organizations", { defaultValue: defaults });
-    }
+    if (hasChangedDepartments.current) return;
+    setDepartmentRecords(defaults);
+    form.resetField("organizations", {
+      defaultValue: defaults.map(({ id }) => id),
+    });
   });
-
-  const tagIds = useWatch({ control: form.control, name: "tags" });
-  const departments = useWatch({
+  const departmentIds = useWatch({
     control: form.control,
     name: "organizations",
   });
-  const tagQueries = useTagConfigs({ ids: tagIds, facilityId });
-  const selectedTags = tagQueries
-    .map((query) => query.data)
-    .filter(Boolean) as TagConfig[];
+  const departments = departmentRecords.filter(({ id }) =>
+    departmentIds.includes(id),
+  );
 
   // The backend allows one active and open account per patient in a facility,
   // so this is usually zero or one account.
@@ -341,8 +347,8 @@ export function AdmissionForm({
             admit_source: values.admit_source,
             diet_preference: values.diet_preference,
           },
-          organizations: values.organizations.map(({ id }) => id),
-          tags: values.tags.map((tag) => ({ tag })),
+          organizations: values.organizations,
+          tags: values.tags.map(({ id }) => ({ tag: id })),
           patient: patientId,
           facility: facilityId,
           period: { start: admittedAt },
@@ -426,10 +432,7 @@ export function AdmissionForm({
     },
   });
 
-  useNavigationBlocker(
-    form.formState.isDirty && !isPending,
-    t("unsaved_changes"),
-  );
+  useNavigationBlocker(form.formState.isDirty, t("unsaved_changes"));
 
   // No <form> element: the bed sheet renders a form of its own (the bed
   // search), and React would bubble its submit events up to this one.
@@ -591,11 +594,19 @@ export function AdmissionForm({
                         buttons, as on the create encounter form. */}
                     <FacilityOrganizationTreeSelect
                       facilityId={facilityId}
-                      value={field.value.map(({ id }) => id)}
-                      knownOrganizations={field.value}
-                      onChange={(_, organizations) =>
-                        field.onChange(organizations ?? [])
-                      }
+                      value={field.value}
+                      knownOrganizations={departmentRecords}
+                      onChange={(ids, organizations = []) => {
+                        hasChangedDepartments.current = true;
+                        setDepartmentRecords((previous) => [
+                          ...organizations,
+                          ...previous.filter(
+                            ({ id }) =>
+                              !organizations.some((record) => record.id === id),
+                          ),
+                        ]);
+                        field.onChange(ids ?? []);
+                      }}
                       favoriteList="encounter_departments"
                       // The form starts with the preferred departments as its
                       // default value, so an untouched form stays unchanged.
@@ -721,10 +732,8 @@ export function AdmissionForm({
                   <FormItem>
                     <FormControl>
                       <TagSelectorPopover
-                        selected={selectedTags}
-                        onChange={(tags) => {
-                          field.onChange(tags.map((tag) => tag.id));
-                        }}
+                        selected={field.value}
+                        onChange={field.onChange}
                         resource={TagResource.ENCOUNTER}
                         facilityId={facilityId}
                       />
@@ -789,7 +798,10 @@ export function AdmissionForm({
                 ) : (
                   <div className="divide-y divide-soft-border">
                     {openAccounts.length > 0 && (
-                      <AdmissionRow title={t("admission_open_account")}>
+                      <AdmissionRow
+                        title={t("admission_open_account")}
+                        headingLevel={3}
+                      >
                         {/* Level with the row title, which sits lower to
                             line up with a control's text. */}
                         <ul className="space-y-3 @2xl/admission-panel:pt-2.5">
@@ -814,7 +826,10 @@ export function AdmissionForm({
                       </AdmissionRow>
                     )}
 
-                    <AdmissionRow title={t("admission_account_for_admission")}>
+                    <AdmissionRow
+                      title={t("admission_account_for_admission")}
+                      headingLevel={3}
+                    >
                       <RadioGroup
                         value={field.value}
                         onValueChange={field.onChange}
@@ -881,7 +896,22 @@ export function AdmissionForm({
           <Button
             type="button"
             disabled={isPending || isLoadingAccounts || hasAccountsError}
-            onClick={form.handleSubmit((values) => admit(values))}
+            onClick={form.handleSubmit((values) => {
+              // The account list can refetch after another desk closes the
+              // chosen account; linking nothing would still report success.
+              const isAccountGone =
+                values.account !== CREATE_ACCOUNT &&
+                values.account !== SYSTEM_DEFAULT_ACCOUNT &&
+                !openAccounts.some(({ id }) => id === values.account);
+              if (isAccountGone) {
+                form.setValue("account", "");
+                form.setError("account", {
+                  message: t("admission_account_no_longer_open"),
+                });
+                return;
+              }
+              admit(values);
+            })}
           >
             {t(isPending ? "admitting" : "admit_patient")}
           </Button>

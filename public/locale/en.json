@@ -409,6 +409,7 @@
   "administrator": "Administrator",
   "admission": "Admission",
   "admission_account_for_admission": "Account for This Admission",
+  "admission_account_no_longer_open": "The chosen account is no longer open. Choose what to do with the account again.",
   "admission_account_permission_required": "You don't have permission to make this account change.",
   "admission_account_required": "Choose what to do with the account",
   "admission_accounts_failed": "The patient's accounts could not be loaded, so the account choice is unavailable.",

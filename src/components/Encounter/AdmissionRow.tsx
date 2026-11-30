@@ -4,6 +4,8 @@ import { EyebrowTitle } from "@/components/ui/typography";
 
 interface Props {
   title: string;
+  /** Below the card title: 2 under the page's title, 3 under a section's. */
+  headingLevel?: 2 | 3;
   children: React.ReactNode;
 }
 
@@ -15,7 +17,7 @@ interface Props {
  * Sits in an AdmissionPanel, whose content is the `@container` that sets
  * when the title moves aside.
  */
-export function AdmissionRow({ title, children }: Props) {
+export function AdmissionRow({ title, headingLevel = 2, children }: Props) {
   const titleId = useId();
   return (
     <section
@@ -24,6 +26,8 @@ export function AdmissionRow({ title, children }: Props) {
     >
       <EyebrowTitle
         id={titleId}
+        // An h6 in style, at its real place in the outline.
+        aria-level={headingLevel}
         className="[overflow-wrap:anywhere] @2xl:pt-2.5"
       >
         {title}

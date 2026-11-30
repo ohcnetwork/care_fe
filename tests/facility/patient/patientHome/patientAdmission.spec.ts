@@ -40,6 +40,7 @@ interface Account {
 
 interface Encounter {
   priority: string;
+  care_team: { member: { username: string }; role: { display: string } }[];
   period: { start?: string };
   hospitalization?: {
     re_admission?: boolean;
@@ -370,6 +371,12 @@ test.describe("Patient admission", () => {
       expect(new Date(encounter.period.start ?? "").getTime()).toBe(
         admittedAt.getTime(),
       );
+      expect(
+        encounter.care_team.map(({ member, role }) => [
+          member.username,
+          role.display,
+        ]),
+      ).toEqual([[CARE_TEAM_USER, CARE_TEAM_ROLE]]);
       expect(encounter.hospitalization).toMatchObject({
         re_admission: true,
         admit_source: "emd",

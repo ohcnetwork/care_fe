@@ -173,8 +173,14 @@ export function AdmissionCareTeamPicker({
     setStaffSearch("");
   };
 
+  // Each step (and each opened department) remounts its search box, which
+  // takes focus on mount, so keyboard users stay in the picker.
   const staffStep = (
-    <Command shouldFilter={false} className="h-auto">
+    <Command
+      key={`staff-${department?.id ?? "all"}`}
+      shouldFilter={false}
+      className="h-auto"
+    >
       {department && (
         <div className="flex items-center gap-2 border-b border-border p-2">
           <Button
@@ -204,7 +210,9 @@ export function AdmissionCareTeamPicker({
       />
       <CommandList className="max-h-72">
         <CommandEmpty>
-          {staffQuery.isFetching ? t("searching") : t("no_results")}
+          {staffQuery.isFetching || departmentSearchQuery.isFetching
+            ? t("searching")
+            : t("no_results")}
         </CommandEmpty>
         {shownDepartments.length > 0 && (
           <CommandGroup
@@ -276,7 +284,7 @@ export function AdmissionCareTeamPicker({
   );
 
   const roleStep = person && (
-    <Command shouldFilter={false} className="h-auto">
+    <Command key="role" shouldFilter={false} className="h-auto">
       <div className="flex items-center gap-2 border-b border-border p-2">
         {!editing && (
           <Button

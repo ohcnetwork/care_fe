@@ -11,9 +11,13 @@ import { isPositive, roundWhole } from "@/Utils/decimal";
  * one line that wraps when narrow. */
 export function AdmissionAccountSummary({ account }: { account: AccountRead }) {
   const { t } = useTranslation();
-  const amountDue = roundWhole(account.total_balance);
   const facts = [
-    { label: t("amount_due"), amount: amountDue, isDue: isPositive(amountDue) },
+    {
+      label: t("amount_due"),
+      amount: account.total_balance,
+      // Sub-unit leftovers don't count as due, as in the rest of the form.
+      isDue: isPositive(roundWhole(account.total_balance)),
+    },
     { label: t("billable"), amount: account.total_billable_charge_items },
     { label: t("total_paid"), amount: account.total_paid },
   ];
