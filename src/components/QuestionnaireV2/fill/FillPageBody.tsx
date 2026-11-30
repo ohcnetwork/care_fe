@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus } from "lucide-react";
+import { Check, Copy, Plus } from "lucide-react";
 import {
   type CSSProperties,
   useCallback,
@@ -48,6 +48,7 @@ import { useSaveServerDraft } from "./draft/useSaveServerDraft";
 import type { FillSubject } from "./subject";
 import { rendererSubjectOf } from "./subject";
 import { useSubmitFillSession } from "./submit/useSubmitFillSession";
+import { useCopyLastResponse } from "./useCopyLastResponse";
 import { useFillActions } from "./useFillActions";
 import { useFillSessionForms } from "./useFillSessionForms";
 
@@ -105,6 +106,8 @@ export function FillPageBody({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [showCloseConfirmation, setShowCloseConfirmation] = useState(false);
+  const [showCopyLastConfirmation, setShowCopyLastConfirmation] =
+    useState(false);
   const storesRef = useRef(new Map<string, FormStore>());
   const [storesVersion, setStoresVersion] = useState(0);
   const handleStore = useCallback((key: string, store: FormStore | null) => {
@@ -249,11 +252,21 @@ export function FillPageBody({
     onError: () => toast.error(t("form_submission_discard_failed")),
   });
 
+  const { copyLast, isCopying } = useCopyLastResponse({
+    forms,
+    getStore,
+    subject,
+  });
+
   // Both saves capture the current answers and clear the local draft on
   // success. Freeze editing until either request settles so later edits
-  // cannot be discarded with a payload that did not contain them.
+  // cannot be discarded with a payload that did not contain them. Copy Last
+  // freezes too: the copied answers would overwrite edits made meanwhile.
   const frozen =
-    isPending || serverDraftSave.isSavingDraft || discardServerDraft.isPending;
+    isPending ||
+    serverDraftSave.isSavingDraft ||
+    discardServerDraft.isPending ||
+    isCopying;
 
   // A detected local draft stays untouched until Resume or Discard; a
   // successful submit would delete it unreviewed, so Save waits too.
@@ -266,6 +279,21 @@ export function FillPageBody({
     }
     void submit();
   }, [frozen, contextRefreshFailed, restoredDraftPending, submit, t]);
+
+  // A resumed draft (local or server) holds answers before any edit, so it
+  // asks before overwriting them, as an edited form does.
+  const requestCopyLast = () => {
+    if (frozen) return;
+    if (restoredDraftPending) {
+      toast.error(t("resolve_draft_before_copying"));
+      return;
+    }
+    if (autosave.dirty || continueDraftId) {
+      setShowCopyLastConfirmation(true);
+    } else {
+      void copyLast();
+    }
+  };
 
   useEffect(() => {
     const saveOnShortcut = (event: KeyboardEvent) => {
@@ -367,6 +395,20 @@ export function FillPageBody({
         }
       }}
     >
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={requestCopyLast}
+        disabled={frozen}
+      >
+        {isCopying ? (
+          <Spinner className="size-4 animate-spin" />
+        ) : (
+          <Copy className="size-4" />
+        )}
+        {t("copy_last")}
+      </Button>
       <Button
         type="button"
         variant="ghost"
@@ -546,6 +588,15 @@ export function FillPageBody({
           onConfirm={closeSession}
           confirmText={t("discard")}
           variant="destructive"
+          disabled={frozen}
+        />
+        <ConfirmActionDialog
+          open={showCopyLastConfirmation}
+          onOpenChange={setShowCopyLastConfirmation}
+          title={t("copy_last_confirm_title")}
+          description={t("copy_last_confirm_description")}
+          onConfirm={() => void copyLast()}
+          confirmText={t("copy_last")}
           disabled={frozen}
         />
       </div>
