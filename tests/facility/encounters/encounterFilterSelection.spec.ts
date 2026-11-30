@@ -1131,44 +1131,51 @@ test.describe("Encounter list search", () => {
           remove: "Remove visit ID filter",
         },
       ]) {
-        await searchBox(page).fill(term);
         const row = page.getByRole("option", { name: option });
-        await expect(row).toContainText("0 visits");
-        await expect
-          .poll(() =>
-            requests.preview.some(
-              (params) =>
-                params.get(field) === term &&
-                params.get("encounter_class") === encounterClass &&
-                (encounterClass === "imp"
-                  ? params.get("status") === "planned,in_progress"
-                  : params.has("created_date_after")),
-            ),
-          )
-          .toBe(true);
-        expect(
-          requests.list.some((params) => params.get(field) === term),
-        ).toBe(false);
-        expect(new URL(page.url()).searchParams.has(field)).toBe(false);
+        await test.step(`Preview ${field} without changing the list`, async () => {
+          await searchBox(page).fill(term);
+          await expect(row).toContainText("0 visits");
+          await expect
+            .poll(() =>
+              requests.preview.some(
+                (params) =>
+                  params.get(field) === term &&
+                  params.get("encounter_class") === encounterClass &&
+                  (encounterClass === "imp"
+                    ? params.get("status") === "planned,in_progress"
+                    : params.has("created_date_after")),
+              ),
+            )
+            .toBe(true);
+          expect(
+            requests.list.some((params) => params.get(field) === term),
+          ).toBe(false);
+          expect(new URL(page.url()).searchParams.has(field)).toBe(false);
+        });
 
-        await row.click();
-        await expect(page).toHaveURL(
-          (url) => url.searchParams.get(field) === term,
-        );
-        await expect(chip(page)).toHaveText(term);
-        await expect(searchBox(page)).not.toBeEditable();
-        await expect
-          .poll(() =>
-            requests.list.some(
-              (params) =>
-                params.get(field) === term &&
-                params.get("encounter_class") === encounterClass,
-            ),
-          )
-          .toBe(true);
-        await chip(page).getByRole("button", { name: remove }).click();
-        await expect(page).toHaveURL((url) => !url.searchParams.has(field));
-        await expect(searchBox(page)).toBeEditable();
+        await test.step(`Apply ${field} to the class list`, async () => {
+          await row.click();
+          await expect(page).toHaveURL(
+            (url) => url.searchParams.get(field) === term,
+          );
+          await expect(chip(page)).toHaveText(term);
+          await expect(searchBox(page)).not.toBeEditable();
+          await expect
+            .poll(() =>
+              requests.list.some(
+                (params) =>
+                  params.get(field) === term &&
+                  params.get("encounter_class") === encounterClass,
+              ),
+            )
+            .toBe(true);
+        });
+
+        await test.step(`Remove the ${field} chip`, async () => {
+          await chip(page).getByRole("button", { name: remove }).click();
+          await expect(page).toHaveURL((url) => !url.searchParams.has(field));
+          await expect(searchBox(page)).toBeEditable();
+        });
       }
       expect(
         [...requests.list, ...requests.preview].every(
@@ -1187,54 +1194,65 @@ test.describe("Encounter list search", () => {
         `/facility/${facility.id}/encounters/patients/${encounterClass}?external_identifier=12345&created_date_after=2026-01-01&created_date_before=2026-01-02`,
       );
       await expect(chip(page)).toHaveText("Visit ID: 12345");
-      await searchBox(page).focus();
-      await page.keyboard.type(scanned);
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(
-        (url) =>
-          url.searchParams.get("patient_filter") === scanned &&
-          !url.searchParams.has("external_identifier") &&
-          !url.searchParams.has("created_date_after") &&
-          !url.searchParams.has("created_date_before"),
-      );
-      await expect(chip(page)).toHaveCount(1);
-      await expect(
-        page.getByRole("heading", { name: "No encounters found", exact: true }),
-      ).toBeVisible();
-      await expect
-        .poll(() =>
-          requests.list.some(
-            (params) =>
-              params.get("patient_filter") === scanned &&
-              params.get("encounter_class") === encounterClass &&
-              !params.has("created_date_after"),
-          ),
-        )
-        .toBe(true);
-      await chip(page).getByRole("button", { name: "Remove patient" }).click();
-      await expect(page).toHaveURL(
-        (url) =>
-          !url.searchParams.has("patient_filter") &&
-          (encounterClass === "imp"
-            ? !url.searchParams.has("created_date_after")
-            : url.searchParams.has("created_date_after")),
-      );
 
-      await searchBox(page).fill("Taylor");
-      await page
-        .getByRole("option", { name: /name contains taylor/i })
-        .click();
-      await expect(chip(page)).toHaveText("Name: Taylor");
-      await page
-        .getByRole("button", { name: "Clear filters", exact: true })
-        .click();
-      await expect(page).toHaveURL(
-        (url) =>
-          !url.searchParams.has("name") &&
-          !url.searchParams.has("status") &&
-          url.pathname.endsWith(`/patients/${encounterClass}`),
-      );
-      await expect(chip(page)).toHaveCount(0);
+      await test.step("Scan a patient to replace the visit ID and dates", async () => {
+        await searchBox(page).focus();
+        await page.keyboard.type(scanned);
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(
+          (url) =>
+            url.searchParams.get("patient_filter") === scanned &&
+            !url.searchParams.has("external_identifier") &&
+            !url.searchParams.has("created_date_after") &&
+            !url.searchParams.has("created_date_before"),
+        );
+        await expect(chip(page)).toHaveCount(1);
+        await expect(
+          page.getByRole("heading", { name: "No encounters found", exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(() =>
+            requests.list.some(
+              (params) =>
+                params.get("patient_filter") === scanned &&
+                params.get("encounter_class") === encounterClass &&
+                !params.has("created_date_after"),
+            ),
+          )
+          .toBe(true);
+      });
+
+      await test.step("Remove the patient chip to restore the default dates", async () => {
+        await chip(page).getByRole("button", { name: "Remove patient" }).click();
+        await expect(page).toHaveURL(
+          (url) =>
+            !url.searchParams.has("patient_filter") &&
+            (encounterClass === "imp"
+              ? !url.searchParams.has("created_date_after")
+              : url.searchParams.has("created_date_after")),
+        );
+      });
+
+      await test.step("Apply a name search", async () => {
+        await searchBox(page).fill("Taylor");
+        await page
+          .getByRole("option", { name: /name contains taylor/i })
+          .click();
+        await expect(chip(page)).toHaveText("Name: Taylor");
+      });
+
+      await test.step("Clear filters from the empty state", async () => {
+        await page
+          .getByRole("button", { name: "Clear filters", exact: true })
+          .click();
+        await expect(page).toHaveURL(
+          (url) =>
+            !url.searchParams.has("name") &&
+            !url.searchParams.has("status") &&
+            url.pathname.endsWith(`/patients/${encounterClass}`),
+        );
+        await expect(chip(page)).toHaveCount(0);
+      });
       expect(
         [...requests.list, ...requests.preview].every(
           (params) => params.get("encounter_class") === encounterClass,
