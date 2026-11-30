@@ -210,7 +210,12 @@ export function AdmissionForm({
 
   // The backend allows one active and open account per patient in a facility,
   // so this is usually zero or one account.
-  const { data: accountsResponse, isLoading: isLoadingAccounts } = useQuery({
+  const {
+    data: accountsResponse,
+    isLoading: isLoadingAccounts,
+    isError: hasAccountsError,
+    refetch: refetchAccounts,
+  } = useQuery({
     queryKey: ["admission-accounts", facilityId, patientId],
     queryFn: query(accountApi.listAccount, {
       pathParams: { facilityId },
@@ -275,7 +280,6 @@ export function AdmissionForm({
 
   const { mutate: admit, isPending } = useMutation({
     mutationFn: async (values: AdmissionFormValues) => {
-      const now = new Date().toISOString();
       // The encounter, its bed and a new account all start at admission.
       const admittedAt = values.admitted_at;
       const linkedAccount = openAccounts.find(
@@ -295,7 +299,17 @@ export function AdmissionForm({
             body: {
               ...toAccountUpdate(account, patientId),
               billing_status: AccountBillingStatus.carecomplete_notbilled,
-              service_period: { ...account.service_period, end: now },
+              // Its care ends where this admission begins, so a backdated
+              // admission doesn't overlap the two accounts; never before the
+              // account's own start.
+              service_period: {
+                ...account.service_period,
+                end:
+                  account.service_period.start &&
+                  dayjs(account.service_period.start).isAfter(admittedAt)
+                    ? account.service_period.start
+                    : admittedAt,
+              },
             } satisfies AccountUpdate,
           });
         }
@@ -417,30 +431,8 @@ export function AdmissionForm({
     t("unsaved_changes"),
   );
 
-  // A sheet opens from its row: an add button (styled like the
-  // tag picker's) while nothing is picked, else a change button after it.
-  const sheetTrigger = (
-    isEmpty: boolean,
-    addLabel: string,
-    changeLabel: string,
-  ) =>
-    isEmpty ? (
-      <Button
-        type="button"
-        variant="outline"
-        className="h-10 w-full justify-start gap-2 border-strong-border px-2.5 font-normal text-placeholder-foreground shadow-none!"
-      >
-        <Plus className="size-3" />
-        {addLabel}
-      </Button>
-    ) : (
-      <Button type="button" variant="outline" size="sm">
-        {changeLabel}
-      </Button>
-    );
-
-  // No <form> element: the sheets render forms of their own (the bed
-  // search), and React would bubble their submit events up to this one.
+  // No <form> element: the bed sheet renders a form of its own (the bed
+  // search), and React would bubble its submit events up to this one.
   return (
     <Form {...form}>
       <div className="space-y-4">
@@ -661,11 +653,23 @@ export function AdmissionForm({
                         facilityId={facilityId}
                         value={field.value}
                         onChange={field.onChange}
-                        trigger={sheetTrigger(
-                          !field.value,
-                          t("select_bed"),
-                          t("admission_change_bed"),
-                        )}
+                        trigger={
+                          field.value ? (
+                            <Button type="button" variant="outline" size="sm">
+                              {t("admission_change_bed")}
+                            </Button>
+                          ) : (
+                            // Styled like the tag picker's add button.
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-10 w-full justify-start gap-2 border-strong-border px-2.5 font-normal text-placeholder-foreground shadow-none!"
+                            >
+                              <Plus className="size-3" />
+                              {t("select_bed")}
+                            </Button>
+                          )
+                        }
                       />
                     </div>
                   </FormItem>
@@ -765,6 +769,23 @@ export function AdmissionForm({
                 )}
                 {isLoadingAccounts ? (
                   <Skeleton className="h-24 w-full" />
+                ) : hasAccountsError ? (
+                  // Without the open account, Create New Account would not
+                  // close it, so the account choice waits for a retry.
+                  <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      {t("admission_accounts_failed")}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => refetchAccounts()}
+                      >
+                        {t("retry")}
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
                 ) : (
                   <div className="divide-y divide-soft-border">
                     {openAccounts.length > 0 && (
@@ -859,7 +880,7 @@ export function AdmissionForm({
           </Button>
           <Button
             type="button"
-            disabled={isPending || isLoadingAccounts}
+            disabled={isPending || isLoadingAccounts || hasAccountsError}
             onClick={form.handleSubmit((values) => admit(values))}
           >
             {t(isPending ? "admitting" : "admit_patient")}

@@ -411,6 +411,7 @@
   "admission_account_for_admission": "Account for This Admission",
   "admission_account_permission_required": "You don't have permission to make this account change.",
   "admission_account_required": "Choose what to do with the account",
+  "admission_accounts_failed": "The patient's accounts could not be loaded, so the account choice is unavailable.",
   "admission_add_care_team": "Add Care Team Members",
   "admission_add_care_team_member": "Add Member",
   "admission_admit_again": "Admit Again",

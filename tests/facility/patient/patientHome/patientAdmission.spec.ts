@@ -681,6 +681,28 @@ test.describe("Patient admission", () => {
     expect(batches).toHaveLength(0);
   });
 
+  test("blocks admitting while the patient's accounts can't be loaded", async ({
+    page,
+  }) => {
+    // Without the open account, Create New Account would not close it.
+    await page.route("**/api/v1/facility/*/account/?*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("billing_status") !== "open") {
+        return route.fallback();
+      }
+      await route.fulfill({ status: 500, json: {} });
+    });
+
+    await openPatientHome(page, facilityId, patientId);
+    await page.getByRole("button", { name: "Admission", exact: true }).click();
+    const accountPanel = panel(page, "Account");
+    await expect(accountPanel.getByRole("alert")).toContainText(
+      "The patient's accounts could not be loaded",
+    );
+    await expect(accountPanel.getByRole("radio")).toHaveCount(0);
+    await expect(admitButton(page)).toBeDisabled();
+  });
+
   test("opens the encounter with an error when the bed, care team or account link fails", async ({
     page,
     request,

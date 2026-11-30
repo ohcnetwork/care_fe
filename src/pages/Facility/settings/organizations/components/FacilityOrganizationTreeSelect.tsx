@@ -284,7 +284,8 @@ function useMyOrganizations(facilityId: string) {
 /**
  * Calls `apply` once with the departments that the tree select preselects:
  * the user's preferred ones in `favoriteList`, else their only department.
- * For a form that shows the tree select only on demand (in a sheet).
+ * For a form that keeps them as its default value rather than as a change
+ * (so an untouched form stays pristine); pair it with `noDefaultSelection`.
  */
 export function useDefaultOrganizations(
   facilityId: string,
