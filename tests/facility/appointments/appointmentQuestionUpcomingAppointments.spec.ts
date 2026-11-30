@@ -15,7 +15,10 @@ import { questionBlock } from "tests/helper/questionnaireV2";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
-test.use({ storageState: "tests/.auth/user.json" });
+// The backend reads a session's start and end times in its TIME_ZONE
+// (Asia/Kolkata), and the slot picker shows each slot in the browser's time
+// zone. CI runs in UTC, where the 03:00 slot reads 21:30 of the day before.
+test.use({ storageState: "tests/.auth/user.json", timezoneId: "Asia/Kolkata" });
 
 // The questionnaire's appointment question opens a "Select appointment slot"
 // sheet. Below the slot picker, it lists the patient's upcoming appointments
@@ -177,9 +180,14 @@ async function selectSlot(
   { date, scheduleName }: { date: Date; scheduleName: string },
   time: string,
 ) {
-  if (date.getMonth() !== new Date().getMonth()) {
-    await sheet.getByRole("button", { name: "Next Month" }).click();
-  }
+  // The calendar opens on the browser's month. Late in the last day of a
+  // month (UTC), that is already the next month in Asia/Kolkata, so go by the
+  // calendar's heading, not by the test runner's clock.
+  const month = sheet.getByText(format(date, "MMMM yyyy"), { exact: true });
+  const nextMonth = sheet.getByRole("button", { name: "Next Month" });
+  await expect(nextMonth).toBeVisible();
+  if (!(await month.isVisible())) await nextMonth.click();
+  await expect(month).toBeVisible();
   await sheet
     .getByRole("button")
     .filter({
