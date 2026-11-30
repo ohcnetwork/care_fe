@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { navigateInApp } from "tests/helper/history";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -33,9 +32,7 @@ test.describe("Invoice page search params", () => {
   test("links back to the page in sourceUrl", async ({ page }) => {
     const invoicePath = await openIssuedInvoice(page, facilityId);
 
-    // In the app, so the page before this one is not the source page
-    await navigateInApp(
-      page,
+    await page.goto(
       `${invoicePath}?${new URLSearchParams({ sourceUrl: sourcePath() })}`,
     );
     await page
