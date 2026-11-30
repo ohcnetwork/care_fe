@@ -114,7 +114,7 @@ function useVisitFields(
 }
 
 /**
- * The All Encounters search: the patient search, which also filters visits
+ * The encounter list search: the patient search, which also filters visits
  * by name or visit ID.
  */
 export function EncounterSearch({
