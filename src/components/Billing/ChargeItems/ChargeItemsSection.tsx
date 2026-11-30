@@ -64,8 +64,9 @@ export function ChargeItemsSection({
   const [isExpanded, setIsExpanded] = useState(false);
 
   const { data: chargeItems } = useQuery({
-    queryKey: ["chargeItems", facilityId, resourceId],
-    queryFn: query(chargeItemApi.listChargeItem, {
+    // Every page: the list, total and unpaid count need all items
+    queryKey: ["chargeItems", facilityId, resourceId, "all"],
+    queryFn: query.paginated(chargeItemApi.listChargeItem, {
       pathParams: {
         facilityId: facilityId,
       },
