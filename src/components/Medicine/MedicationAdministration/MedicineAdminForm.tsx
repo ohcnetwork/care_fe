@@ -73,7 +73,15 @@ function findSelectedDosageIndex(
       doseUnit === administrationRequest.dosage?.dose?.unit?.code
     );
   });
-  return idx >= 0 ? idx : 0;
+  if (idx >= 0) return idx;
+  // A partial amount matches no instruction exactly, so match on the unit.
+  const unitCode = administrationRequest.dosage?.dose?.unit?.code;
+  const unitIdx = unitCode
+    ? medication.dosage_instruction.findIndex(
+        (di) => di.dose_and_rate?.dose_quantity?.unit?.code === unitCode,
+      )
+    : -1;
+  return unitIdx >= 0 ? unitIdx : 0;
 }
 
 const DosageInstructionSelector: React.FC<DosageInstructionSelectorProps> = ({
@@ -224,22 +232,28 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 
   // Amount actually administered, which can be less than the prescribed dose.
   // When left blank, the prescribed dose is recorded.
-  const [enteredAmount, setEnteredAmount] = useState<{
-    medicationId: string;
+  const [amount, setAmount] = useState<{
     dosageIndex: number;
     value: string;
   }>();
-  const amount =
-    enteredAmount?.medicationId === medication.id ? enteredAmount : undefined;
   const dosageIndex =
     amount?.dosageIndex ??
     findSelectedDosageIndex(medication, administrationRequest);
   const prescribedDose =
     medication.dosage_instruction[dosageIndex]?.dose_and_rate?.dose_quantity;
+  // A saved record shows the dose that was recorded, with its own unit.
+  const displayedDose = administrationRequest.id
+    ? administrationRequest.dosage?.dose
+    : prescribedDose;
+  // Giving none is recorded with the "Not Done" status, not as a zero amount.
+  const amountError =
+    amount?.value && !(Number(amount.value) > 0)
+      ? t("amount_must_be_greater_than_zero")
+      : "";
 
   const handleAmountChange = (value: string) => {
-    if (!prescribedDose || Number(value) < 0) return;
-    setEnteredAmount({ medicationId: medication.id, dosageIndex, value });
+    if (!prescribedDose) return;
+    setAmount({ dosageIndex, value });
     onChange({
       ...administrationRequest,
       dosage: {
@@ -291,16 +305,17 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
       const endDate = new Date(administrationRequest.occurrence_period_end);
       const endError = validateDateTime(endDate, false);
       setEndTimeError(endError);
-      isValid?.(!startError && !endError);
+      isValid?.(!startError && !endError && !amountError);
     } else {
       setEndTimeError("");
-      isValid?.(!startError);
+      isValid?.(!startError && !amountError);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     administrationRequest.occurrence_period_start,
     administrationRequest.occurrence_period_end,
     administrationRequest.status,
+    amountError,
   ]);
 
   const handleDateChange = (newTime: string, isStartTime: boolean) => {
@@ -633,7 +648,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
           dosage: { ...administrationRequest.dosage, dose: prescribedDose },
         }}
         onChange={(request) => {
-          setEnteredAmount(undefined);
+          setAmount(undefined);
           onChange(request);
         }}
         formId={formId}
@@ -756,7 +771,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         </Select>
       </div>
 
-      {prescribedDose && (
+      {displayedDose && (
         <div className="space-y-2">
           <Label htmlFor={`${formId}-amount`}>{t("amount_administered")}</Label>
           <div className="flex items-center gap-2">
@@ -766,19 +781,33 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
               min={0}
               step="any"
               className="w-full sm:max-w-40"
-              placeholder={prescribedDose.value}
+              placeholder={prescribedDose?.value}
               value={
                 administrationRequest.id
-                  ? (administrationRequest.dosage?.dose?.value ?? "")
+                  ? (displayedDose.value ?? "")
                   : (amount?.value ?? "")
               }
               onChange={(e) => handleAmountChange(e.target.value)}
               disabled={!!administrationRequest.id}
+              aria-invalid={!!amountError}
+              aria-describedby={
+                amountError
+                  ? `${formId}-amount-unit ${formId}-amount-error`
+                  : `${formId}-amount-unit`
+              }
             />
-            <span className="text-sm text-gray-600">
-              {prescribedDose.unit?.display}
+            <span
+              id={`${formId}-amount-unit`}
+              className="text-sm text-gray-600"
+            >
+              {displayedDose.unit?.display}
             </span>
           </div>
+          {amountError && (
+            <p id={`${formId}-amount-error`} className="text-sm text-red-500">
+              {amountError}
+            </p>
+          )}
         </div>
       )}
 
