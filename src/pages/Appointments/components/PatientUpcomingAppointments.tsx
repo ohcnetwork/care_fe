@@ -30,7 +30,7 @@ export function PatientUpcomingAppointments({
   const { t } = useTranslation();
   const today = dateQueryString(new Date());
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["patient-upcoming-appointments", patientId, facilityId, today],
     queryFn: query.paginated(scheduleApi.appointments.getAppointments, {
       pathParams: { patientId },
@@ -50,12 +50,13 @@ export function PatientUpcomingAppointments({
       <h5 className="font-semibold text-gray-900">
         {t("upcoming_appointments")}
       </h5>
+      {/* On a failed load the global handler reports the error, so show no empty message. */}
       {isLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
         </div>
-      ) : appointments.length === 0 ? (
+      ) : isError ? null : appointments.length === 0 ? (
         <p role="status" className="text-sm text-gray-500">
           {t("no_upcoming_appointments")}
         </p>

@@ -201,4 +201,28 @@ test.describe("Appointment question upcoming appointments", () => {
     );
     await expect(appointmentRows(section)).toHaveCount(0);
   });
+
+  test("doesn't say there are none when the list fails to load", async ({
+    page,
+  }) => {
+    const patientId = await createTestPatient("Upcoming Appointments Error");
+    let failedRequests = 0;
+    await page.route(
+      "**/api/v1/patient/*/get_appointments/**",
+      async (route) => {
+        failedRequests++;
+        await route.abort("failed");
+      },
+    );
+
+    const sheet = await openSlotSheet(page, patientId);
+    const section = upcomingAppointments(sheet);
+    await expect(section).toBeVisible();
+    await expect.poll(() => failedRequests).toBeGreaterThan(0);
+    await expect(section.locator('[data-slot="skeleton"]')).toHaveCount(0);
+
+    // The global handler reports the error; the section claims nothing.
+    await expect(section.getByRole("status")).toHaveCount(0);
+    await expect(appointmentRows(section)).toHaveCount(0);
+  });
 });
