@@ -89,7 +89,8 @@ function UpcomingAppointmentRow({ appointment }: { appointment: Appointment }) {
           <span className="flex shrink-0">
             <ScheduleResourceIcon resource={appointment} className="size-4" />
           </span>
-          <span className="truncate">
+          {/* Keeps a short resource name whole next to a long session name. */}
+          <span className="max-w-[50%] shrink-0 truncate">
             {formatScheduleResourceName(appointment)}
           </span>
           <span aria-hidden="true">·</span>
