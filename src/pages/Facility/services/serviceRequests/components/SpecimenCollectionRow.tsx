@@ -43,11 +43,11 @@ import { SpecimenNameCell } from "./SpecimenNameCell";
 import { SpecimenRequirementsInfo } from "./SpecimenRequirements";
 
 /** The batch sheet's columns, shared with its column headings. */
-// As tall as one input (48px on phones, 40px from md), centring what sits beside the fields.
-const CONTROL_ROW = "flex min-h-12 items-center md:min-h-10";
-
 export const SHEET_ROW_COLUMNS =
   "md:grid-cols-[1.125rem_minmax(0,1fr)_13.75rem_10.5rem_2.5rem]";
+
+// As tall as one input (48px on phones, 40px from md), centring what sits beside the fields.
+const CONTROL_ROW = "flex min-h-12 items-center md:min-h-10";
 
 // Joins a picker with a short input, the picker taking the free width.
 const JOINED_FIELD = cn(
