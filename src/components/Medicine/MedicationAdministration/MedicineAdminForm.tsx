@@ -222,6 +222,36 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         administrationRequest.occurrence_period_end,
   );
 
+  // Amount actually administered, which can be less than the prescribed dose.
+  // When left blank, the prescribed dose is recorded.
+  const [enteredAmount, setEnteredAmount] = useState<{
+    medicationId: string;
+    dosageIndex: number;
+    value: string;
+  }>();
+  const amount =
+    enteredAmount?.medicationId === medication.id ? enteredAmount : undefined;
+  const dosageIndex =
+    amount?.dosageIndex ??
+    findSelectedDosageIndex(medication, administrationRequest);
+  const prescribedDose =
+    medication.dosage_instruction[dosageIndex]?.dose_and_rate?.dose_quantity;
+
+  const handleAmountChange = (value: string) => {
+    if (!prescribedDose || Number(value) < 0) return;
+    setEnteredAmount({ medicationId: medication.id, dosageIndex, value });
+    onChange({
+      ...administrationRequest,
+      dosage: {
+        ...administrationRequest.dosage,
+        dose: {
+          value: value || prescribedDose.value,
+          unit: prescribedDose.unit,
+        },
+      },
+    });
+  };
+
   const validateDateTime = (date: Date, isStartTime: boolean): string => {
     const now = startOfMinute(new Date());
     const startTime = startOfMinute(
@@ -596,8 +626,16 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 
       <DosageInstructionSelector
         medication={medication}
-        administrationRequest={administrationRequest}
-        onChange={onChange}
+        // Match the selected instruction on the prescribed dose, not the
+        // entered amount, so the selection stays put.
+        administrationRequest={{
+          ...administrationRequest,
+          dosage: { ...administrationRequest.dosage, dose: prescribedDose },
+        }}
+        onChange={(request) => {
+          setEnteredAmount(undefined);
+          onChange(request);
+        }}
         formId={formId}
       />
 
@@ -717,6 +755,32 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
           </SelectContent>
         </Select>
       </div>
+
+      {prescribedDose && (
+        <div className="space-y-2">
+          <Label htmlFor={`${formId}-amount`}>{t("amount_administered")}</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={`${formId}-amount`}
+              type="number"
+              min={0}
+              step="any"
+              className="w-full sm:max-w-40"
+              placeholder={prescribedDose.value}
+              value={
+                administrationRequest.id
+                  ? (administrationRequest.dosage?.dose?.value ?? "")
+                  : (amount?.value ?? "")
+              }
+              onChange={(e) => handleAmountChange(e.target.value)}
+              disabled={!!administrationRequest.id}
+            />
+            <span className="text-sm text-gray-600">
+              {prescribedDose.unit?.display}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label>{t("administration_notes")}</Label>

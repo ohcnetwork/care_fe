@@ -472,6 +472,7 @@
   "always_shown": "Always shown",
   "always_shown_hint": "Add a rule to show this question only in certain cases.",
   "amount": "Amount",
+  "amount_administered": "Amount Administered",
   "amount_due": "Amount Due",
   "amount_given_by_customer": "Amount given by the customer",
   "amount_must_be_greater_than_zero": "Amount must be greater than 0",
