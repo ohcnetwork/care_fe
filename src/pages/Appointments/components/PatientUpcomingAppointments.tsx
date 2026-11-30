@@ -61,7 +61,7 @@ export function PatientUpcomingAppointments({
           <Skeleton className="h-16 w-full" />
         </div>
       ) : appointments.length === 0 ? (
-        <p className="text-sm text-gray-500">
+        <p role="status" className="text-sm text-gray-500">
           {t("no_other_upcoming_appointments")}
         </p>
       ) : (

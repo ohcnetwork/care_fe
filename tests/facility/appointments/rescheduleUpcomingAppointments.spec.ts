@@ -205,11 +205,9 @@ test.describe("Reschedule sheet upcoming appointments", () => {
     const sheet = await openRescheduleSheet(page, patientId, current);
     const section = upcomingAppointments(sheet);
 
-    await expect(
-      section.getByText(
-        "The patient has no other upcoming appointments at this facility",
-      ),
-    ).toBeVisible();
+    await expect(section.getByRole("status")).toHaveText(
+      "The patient has no other upcoming appointments at this facility",
+    );
     await expect(appointmentRows(section)).toHaveCount(0);
   });
 });
