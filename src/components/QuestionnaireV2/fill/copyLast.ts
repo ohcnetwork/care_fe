@@ -121,8 +121,11 @@ export function copyLastResponses(
   stored: readonly StoredAnswer[],
   previousQuestions: Question[] = [],
 ): CopiedResponses {
-  const shownLastTime = new Set(
-    flattenQuestions(previousQuestions).map(({ question }) => question.id),
+  const previousTypes = new Map(
+    flattenQuestions(previousQuestions).map(({ question }) => [
+      question.id,
+      question.type,
+    ]),
   );
   let skipped = 0;
 
@@ -130,6 +133,13 @@ export function copyLastResponses(
     question: Question,
     answer: StoredAnswer,
   ): QuestionnaireResponse | undefined => {
+    // A question keeps its id when its type is edited, and a stored value
+    // read as another type can turn into a different answer ("6" as a date).
+    const previousType = previousTypes.get(question.id);
+    if (previousType && previousType !== question.type) {
+      skipped++;
+      return undefined;
+    }
     const note = answer.note?.trim() ? answer.note : undefined;
     if (question.type === "group") {
       const children = question.questions ?? [];
@@ -178,7 +188,7 @@ export function copyLastResponses(
       else if (!question) skipped++;
     }
     for (const question of byId.values()) {
-      if (!answered.has(question.id) && shownLastTime.has(question.id)) {
+      if (!answered.has(question.id) && previousTypes.has(question.id)) {
         responses[question.id] = emptyResponse(question);
       }
     }

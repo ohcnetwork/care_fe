@@ -84,6 +84,14 @@ export function CopyLastButton({ subject }: { subject: FillSubject }) {
 
   useEffect(() => () => lookup.current?.abort(), []);
 
+  // A save captures the answers when it starts, and a successful one leaves
+  // the page: a copy must not land, or be undone, while the form is frozen.
+  const frozenRef = useRef(frozen);
+  useEffect(() => {
+    frozenRef.current = frozen;
+    if (frozen) lookup.current?.abort();
+  }, [frozen]);
+
   if (!canCopyLast(questionnaire.questions)) return null;
 
   const title = questionnaire.title;
@@ -103,6 +111,7 @@ export function CopyLastButton({ subject }: { subject: FillSubject }) {
         questionnaire.id,
         controller.signal,
       );
+      if (frozenRef.current) return;
       if (!last) {
         toast.info(t("copy_last_none", { title }));
         return;
@@ -142,12 +151,17 @@ export function CopyLastButton({ subject }: { subject: FillSubject }) {
           ]
             .filter(Boolean)
             .join(" "),
-          action: { label: t("undo"), onClick: undo },
+          action: {
+            label: t("undo"),
+            onClick: () => {
+              if (!frozenRef.current) undo();
+            },
+          },
           duration: 10_000,
         },
       );
     } catch (error) {
-      // Leaving the form aborts the lookup without a word.
+      // Leaving the form, or saving it, aborts the lookup without a word.
       if (timedOut) toast.error(t("copy_last_failed", { title }));
       else if (!controller.signal.aborted) handleHttpError(error as Error);
     } finally {

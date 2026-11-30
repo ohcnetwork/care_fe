@@ -348,8 +348,8 @@ test.describe("Fill page Copy last", () => {
     const { ids, questions, answers } = buildForm();
     const form = await createQuestionnaire(questions);
     await submitResponse(form.id, answers);
-    // Since then: Chief complaint became read-only, and the chosen
-    // Severity option was removed.
+    // Since then: Chief complaint became read-only, the chosen Severity
+    // option was removed, and Patient stable was retyped (same id) to text.
     await serveQuestions(
       page,
       form.id,
@@ -361,7 +361,9 @@ test.describe("Fill page Copy last", () => {
                 ...question,
                 answer_option: [{ value: "Mild" }, { value: "Severe" }],
               }
-            : question,
+            : question.id === ids.stable
+              ? { ...question, type: "string" }
+              : question,
       ),
     );
 
@@ -370,10 +372,13 @@ test.describe("Fill page Copy last", () => {
 
     await expectToast(
       page,
-      "2 answers weren't copied because their questions changed.",
+      "3 answers weren't copied because their questions changed.",
     );
     await expect(painInput(page)).toHaveValue("6");
     await expect(complaintInput(page)).toHaveValue("");
+    await expect(
+      questionBlock(page, "Patient stable").getByRole("textbox"),
+    ).toHaveValue("");
     await expectChecked(page, "Severity", "Mild", false);
     await expectChecked(page, "Severity", "Severe", false);
   });
@@ -444,6 +449,49 @@ test.describe("Fill page Copy last", () => {
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.waitForURL(`**/encounter/${getEncounterId()}/updates`);
     await expect(page.getByText(/Couldn't load the last/)).toHaveCount(0);
+  });
+
+  test("a copy still loading when Save starts never lands", async ({
+    page,
+  }) => {
+    const { questions, answers } = buildForm();
+    const form = await createQuestionnaire(questions);
+    await submitResponse(form.id, answers);
+    let answerLookup = () => {};
+    const lookupHeld = new Promise<void>((resolve) => {
+      answerLookup = resolve;
+    });
+    await page.route(
+      (url) => isLookup(url, form.id),
+      async (route) => {
+        await lookupHeld;
+        await route.continue().catch(() => {});
+      },
+    );
+    let finishSave = () => {};
+    const saveHeld = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    await page.route("**/api/v1/batch_requests/", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await saveHeld;
+      await route.fulfill({ status: 200, json: { results: [] } });
+    });
+
+    await page.goto(fillUrl(form.id));
+    await complaintInput(page).fill("Typed by hand");
+    await copyLastButton(page, form.title).click();
+    const lookupAborted = page.waitForEvent("requestfailed", (request) =>
+      isLookup(new URL(request.url()), form.id),
+    );
+    await page.getByRole("button", { name: "Save Changes" }).click();
+
+    await lookupAborted;
+    answerLookup();
+    await expect(complaintInput(page)).toHaveValue("Typed by hand");
+    await expect(page.getByText(/^Copied .+ answers from/)).toHaveCount(0);
+    finishSave();
+    await expectToast(page, "Questionnaire submitted successfully");
   });
 
   test("gives up on a lookup that does not answer", async ({ page }) => {
