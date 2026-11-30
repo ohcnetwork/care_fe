@@ -11,8 +11,10 @@ import {
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PatientSearchDialog } from "@/components/Patient/PatientSearchDialog";
 import actionsJson from "@/config/keyboardShortcuts.json";
 import { useShortcuts } from "@/context/ShortcutContext";
+import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
   canRunFromCommandDialog,
   formatKeyboardShortcut,
@@ -47,6 +49,7 @@ export function ShortcutCommandDialog({
 }: ShortcutCommandDialogProps) {
   const { t } = useTranslation();
   const { subContext } = useShortcuts();
+  const { facilityId } = useCurrentFacilitySilently();
 
   const facilityActions: ActionGroup[] = useMemo(() => {
     const allContexts = expandShortcutContext(subContext || "");
@@ -96,6 +99,31 @@ export function ShortcutCommandDialog({
     },
     [onOpenChange],
   );
+
+  // In a facility, the search finds patients first; the page's actions
+  // follow them.
+  if (facilityId) {
+    return (
+      <>
+        {trigger}
+        <PatientSearchDialog
+          facilityId={facilityId}
+          open={open}
+          onOpenChange={onOpenChange}
+          actions={facilityActions.map((group) => ({
+            key: group.group,
+            label: group.group,
+            items: group.items.map((action) => ({
+              key: action.id,
+              label: action.label,
+              shortcut: action.shortcut,
+              onSelect: () => handleSelect(action.id),
+            })),
+          }))}
+        />
+      </>
+    );
+  }
 
   return (
     <>

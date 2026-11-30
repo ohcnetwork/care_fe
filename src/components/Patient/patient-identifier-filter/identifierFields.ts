@@ -14,10 +14,12 @@ import { PatientIdentifierConfig } from "@/types/patient/patientIdentifierConfig
 import careConfig from "@careConfig";
 
 /**
- * What the All Encounters search applies its text to. `auto` offers every
- * field that fits; the others come from the field selector or a prefix.
+ * What the patient search applies its text to. `auto` offers every field that
+ * fits; the others come from the field selector or a prefix. A page may offer
+ * text fields of its own (the encounter list's `name` and `visit`), keyed by
+ * their prefix.
  */
-export type SearchField = "auto" | "name" | "visit" | `identifier:${string}`;
+export type SearchField = "auto" | `identifier:${string}` | (string & {});
 
 export const identifierField = (config: PatientIdentifierConfig) =>
   `identifier:${config.id}` as const;
@@ -51,17 +53,17 @@ const IDENTIFIER_PREFIXES: {
   },
 ];
 
-/** Reads a leading `name:`, `visit:` or known identifier prefix. */
+/** Reads a leading text field (`name:`) or known identifier prefix. */
 export function parseFieldPrefix(
   text: string,
   configs: PatientIdentifierConfig[],
+  textFields: string[] = [],
 ): { field: SearchField; rest: string } | null {
   const match = /^\s*([a-z]+):\s?(.*)$/is.exec(text);
   if (!match) return null;
   const prefix = match[1].toLowerCase();
   const rest = match[2];
-  if (prefix === "name") return { field: "name", rest };
-  if (prefix === "visit") return { field: "visit", rest };
+  if (textFields.includes(prefix)) return { field: prefix, rest };
   const known = IDENTIFIER_PREFIXES.find((entry) => entry.prefix === prefix);
   const config = known && configs.find(known.matches);
   return config ? { field: identifierField(config), rest } : null;

@@ -15,7 +15,11 @@ function getPageActionsPalette(page: Page) {
 
 async function openPageActionsPalette(page: Page) {
   await page.keyboard.press("Shift+?");
-  await expect(page.getByPlaceholder("Search page actions")).toBeFocused();
+  // In a facility the palette searches patients first; the page's actions
+  // follow them.
+  await expect(
+    page.getByRole("combobox", { name: "Search patients and page actions" }),
+  ).toBeFocused();
   return getPageActionsPalette(page);
 }
 

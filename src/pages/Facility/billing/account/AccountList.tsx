@@ -36,7 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Common/Table";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 
 import { getPermissions } from "@/common/Permissions";
@@ -219,8 +219,7 @@ export function AccountList({
                     patient_name: patientName,
                   })
                 }
-                placeholder={t("filter_by_identifier")}
-                className="w-full sm:w-auto sm:max-w-xs rounded-md h-9 text-gray-500 shadow-sm"
+                className="w-full sm:w-96"
                 patientId={qParams.patient_filter}
                 patientName={qParams.patient_name}
               />

@@ -1,0 +1,254 @@
+import { faker } from "@faker-js/faker";
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  abhaConfig,
+  fullPatient,
+  mockPatientSearchApis,
+  partialPatient,
+  phoneConfig,
+  searchFacility,
+  unknownPhone,
+  verifiedPatient,
+} from "tests/helper/patientSearch";
+
+// In a facility, the header search (and Shift+?) is a patient search first:
+// it finds a patient as the list filters do and opens their Patient Home.
+// The page's actions follow the patients.
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const facilityPath = `/facility/${searchFacility.id}`;
+const searchLabel = "Search patients and page actions";
+
+const searchDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Search", exact: true });
+const searchBox = (page: Page) =>
+  searchDialog(page).getByRole("combobox", { name: searchLabel });
+
+// The open dialog hides the page from the accessibility tree: read the
+// header before opening it.
+const headerSearch = (page: Page) =>
+  page.getByRole("button", { name: searchLabel });
+
+async function openSearch(page: Page, { navigate = true } = {}) {
+  if (navigate) await page.goto(`${facilityPath}/overview`);
+  await headerSearch(page).click();
+  await expect(searchBox(page)).toBeFocused();
+}
+
+/** Patient Home's URL, which confirms the patient by these three values. */
+function expectPatientHome(
+  page: Page,
+  patient: { id: string; phone_number: string; year_of_birth: number },
+) {
+  return expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${facilityPath}/patients/home` &&
+      url.searchParams.get("phone_number") === patient.phone_number &&
+      url.searchParams.get("year_of_birth") === String(patient.year_of_birth) &&
+      url.searchParams.get("partial_id") === patient.id.slice(0, 5),
+  );
+}
+
+test.beforeEach(async ({ page }) => {
+  await mockPatientSearchApis(page);
+});
+
+test("finds a patient by phone number and opens their Patient Home", async ({
+  page,
+}) => {
+  await page.goto(`${facilityPath}/overview`);
+  await expect(headerSearch(page)).toContainText("Search patients");
+  await openSearch(page, { navigate: false });
+  await expect(searchBox(page)).toHaveAttribute(
+    "placeholder",
+    "Patient phone or ID, or an action",
+  );
+
+  // As in the list filters, Auto recognises a full phone number and lists
+  // its patients at once.
+  await searchBox(page).pressSequentially("9876543210", { delay: 50 });
+  await searchDialog(page)
+    .getByRole("option", { name: fullPatient.name })
+    .click();
+
+  await expectPatientHome(page, fullPatient);
+  await expect(searchDialog(page)).toBeHidden();
+});
+
+test("confirms a partial record's year of birth before opening it", async ({
+  page,
+}) => {
+  await page.goto(`${facilityPath}/overview`);
+  await expect(headerSearch(page)).toBeVisible();
+  // The page actions shortcut opens it too.
+  await page.keyboard.press("Shift+?");
+  await expect(searchBox(page)).toBeFocused();
+
+  await searchBox(page).pressSequentially("9876500000", { delay: 50 });
+  await searchDialog(page)
+    .getByRole("option", { name: partialPatient.name })
+    .click();
+  const year = searchDialog(page).getByRole("textbox", {
+    name: /year of birth/i,
+  });
+  await year.fill("1985");
+  await searchDialog(page).getByRole("button", { name: "Verify" }).click();
+  await expect(searchDialog(page).getByRole("alert")).toHaveText(
+    /year of birth doesn't match/i,
+  );
+
+  await year.fill("1990");
+  await searchDialog(page).getByRole("button", { name: "Verify" }).click();
+  // The full record's id, never the partial one.
+  await expectPatientHome(page, verifiedPatient);
+  expect(page.url()).not.toContain(partialPatient.id);
+});
+
+test("a handheld scan opens the scanned patient's page", async ({ page }) => {
+  await openSearch(page);
+  const scanned = faker.string.uuid();
+  // A scanner types the whole code at once, then Enter.
+  await page.keyboard.type(scanned);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`${facilityPath}/patient/${scanned}`);
+  await expect(searchDialog(page)).toBeHidden();
+});
+
+test("lists the page's actions after the patients and runs them", async ({
+  page,
+}) => {
+  // An identifier without a format rule may be any text, so it is offered
+  // for words too.
+  const hospitalId = {
+    ...abhaConfig,
+    id: faker.string.uuid(),
+    config: { ...abhaConfig.config, display: "Hospital ID", regex: "" },
+  };
+  await page.route(`**/api/v1/facility/${searchFacility.id}/`, (route) =>
+    route.fulfill({
+      json: {
+        ...searchFacility,
+        permissions: [],
+        features: [],
+        patient_instance_identifier_configs: [phoneConfig, abhaConfig],
+        patient_facility_identifier_configs: [hospitalId],
+      },
+    }),
+  );
+  await page.goto(`${facilityPath}/overview`);
+  const sidebarToggle = page.getByRole("button", { name: "Toggle Sidebar" });
+  const expanded = await sidebarToggle.getAttribute("aria-expanded");
+  await openSearch(page, { navigate: false });
+
+  // Before anything is typed, the actions are listed.
+  const toggleSidebar = searchDialog(page).getByRole("option", {
+    name: /^toggle sidebar/i,
+  });
+  await expect(toggleSidebar).toBeVisible();
+
+  // Typed text looks up a patient first; matching actions follow.
+  await searchBox(page).pressSequentially("toggle", { delay: 50 });
+  const options = searchDialog(page).getByRole("option");
+  await expect(options).toHaveCount(3);
+  await expect(options.first()).toHaveText(/hospital id toggle/i);
+  await expect(options.nth(1)).toHaveText(/^toggle sidebar/i);
+  await expect(options.last()).toHaveText("Add New Patient");
+
+  await toggleSidebar.click();
+  await expect(searchDialog(page)).toBeHidden();
+  await expect(sidebarToggle).not.toHaveAttribute(
+    "aria-expanded",
+    expanded ?? "",
+  );
+});
+
+test("always offers Add New Patient last, also when a lookup finds none", async ({
+  page,
+}) => {
+  await openSearch(page);
+  const options = searchDialog(page).getByRole("option");
+  const addPatient = searchDialog(page).getByRole("option", {
+    name: "Add New Patient",
+  });
+  // Before anything is typed, after the page's actions.
+  await expect(options.last()).toHaveText("Add New Patient");
+
+  // After the patients found.
+  await searchBox(page).pressSequentially("9876543210", { delay: 50 });
+  await expect(
+    searchDialog(page).getByRole("option", { name: fullPatient.name }),
+  ).toBeVisible();
+  await expect(options).toHaveCount(2);
+  await expect(options.last()).toHaveText("Add New Patient");
+
+  // In their place when there are none.
+  await searchBox(page).fill("");
+  await searchBox(page).pressSequentially(unknownPhone.slice(3), {
+    delay: 50,
+  });
+  await expect(
+    searchDialog(page)
+      .getByRole("status")
+      .filter({ hasText: "No patient found" }),
+  ).toHaveText("No patient found with this Phone Number");
+  await expect(options).toHaveCount(1);
+  // The form starts with the number searched for.
+  await addPatient.click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${facilityPath}/patient/create` &&
+      url.searchParams.get("phone_number") === unknownPhone,
+  );
+  await expect(searchDialog(page)).toBeHidden();
+  await expect(
+    page.getByRole("textbox", { name: /^phone number/i }).first(),
+  ).toHaveValue(/90000\s?00000/);
+
+  // Without a phone number, the form starts empty.
+  await openSearch(page);
+  await searchBox(page).pressSequentially("Ravi", { delay: 50 });
+  await addPatient.click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${facilityPath}/patient/create` &&
+      !url.searchParams.has("phone_number"),
+  );
+});
+
+test("Escape closes the search from its input or its list", async ({
+  page,
+}) => {
+  await openSearch(page);
+  await page.keyboard.press("Escape");
+  await expect(searchDialog(page)).toBeHidden();
+
+  await openSearch(page, { navigate: false });
+  const list = searchDialog(page).getByRole("listbox");
+  await list.focus();
+  await expect(list).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(searchDialog(page)).toBeHidden();
+});
+
+test("opens as a drawer on mobile and finds a patient", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSearch(page);
+  await searchBox(page).pressSequentially("9876543210", { delay: 50 });
+  await searchDialog(page)
+    .getByRole("option", { name: fullPatient.name })
+    .click();
+  await expectPatientHome(page, fullPatient);
+});
+
+test("outside a facility, the search lists page actions only", async ({
+  page,
+}) => {
+  await page.goto("/admin/questionnaires");
+  await page.getByRole("button", { name: "Search page actions" }).click();
+  await expect(page.getByPlaceholder("Search page actions")).toBeFocused();
+  await expect(page.getByRole("combobox", { name: searchLabel })).toHaveCount(
+    0,
+  );
+});
