@@ -30,6 +30,7 @@ import {
 import countryLabels from "react-phone-number-input/locale/en.json";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import {
   Combobox,
   ComboboxCollection,
@@ -939,7 +940,7 @@ export function PatientIdentifierFilter({
       ) : (
         <>
           {/* Said here, not as the list's empty state: the add row may
-              follow. A failed lookup shows its error instead. */}
+              follow. A failed lookup says so, with a retry, instead. */}
           {lookup &&
             patientLookup.isSuccess &&
             !patientLookup.data.results.length && (
@@ -952,6 +953,24 @@ export function PatientIdentifierFilter({
                 })}
               </p>
             )}
+          {lookup && patientLookup.isError && (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground"
+            >
+              {t("patient_search_lookup_failed")}
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  patientLookup.refetch();
+                  inputRef.current?.focus();
+                }}
+              >
+                {t("retry")}
+              </Button>
+            </div>
+          )}
           <ComboboxEmpty className="not-empty:p-4">
             {!lookup && term ? t("no_results") : null}
           </ComboboxEmpty>

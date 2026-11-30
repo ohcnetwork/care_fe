@@ -209,6 +209,36 @@ test("a list filter offers no Add New Patient unless the page asks for it", asyn
   await expect(page.getByRole("option")).toHaveCount(0);
 });
 
+test("a failed lookup says so and can be retried", async ({ page }) => {
+  // The first search fails; the next is answered as usual.
+  let failed = false;
+  await page.route("**/api/v1/patient/search/", (route) => {
+    if (failed) return route.fallback();
+    failed = true;
+    return route.fulfill({ status: 500, json: { detail: "Server error" } });
+  });
+  await page.goto(`${facilityPath}/billing/account`);
+  const failure = page
+    .getByRole("status")
+    .filter({ hasText: "Couldn't search for patients." });
+
+  await test.step("The failure isn't shown as no patient found", async () => {
+    await patientSearchBox(page).pressSequentially("9876543210", {
+      delay: 50,
+    });
+    await expect(failure).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "No patient found" }),
+    ).toHaveCount(0);
+  });
+
+  await test.step("Retry finds the patient", async () => {
+    await failure.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("option", { name: fullPatient.name }).click();
+    await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
+  });
+});
+
 test("only a field picked from the selector is kept for the next search", async ({
   page,
 }) => {

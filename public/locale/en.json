@@ -3556,6 +3556,7 @@
   "patient_search_hint_phone_too_long": "Too many digits for a {{country}} number",
   "patient_search_identifier_row": "{{identifier}} <strong>{{term}}</strong>",
   "patient_search_look_up_patient_by": "Look up a patient by",
+  "patient_search_lookup_failed": "Couldn't search for patients.",
   "patient_search_needs_year_of_birth": "Confirm the year of birth to select",
   "patient_search_no_patients": "No patient found with this {{identifier}}",
   "patient_search_patient_fallback": "Patient",
