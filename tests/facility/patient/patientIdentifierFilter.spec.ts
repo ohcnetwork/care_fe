@@ -10,6 +10,7 @@ import {
   patientSearchBox,
   phoneConfig,
   pickPatientByPhone,
+  scanCode,
   searchFacility,
   trackApiQueries,
   unknownPhone,
@@ -217,8 +218,7 @@ test("Search Patients keeps handheld scans working in a linked phone field", asy
     page.getByRole("row", { name: new RegExp(fullPatient.name) }),
   ).toBeVisible();
   await patientSearchBox(page).focus();
-  await page.keyboard.type(fullPatient.id);
-  await page.keyboard.press("Enter");
+  await scanCode(page, fullPatient.id);
   await expect(page).toHaveURL(`${facilityPath}/patient/${fullPatient.id}`);
 });
 
@@ -304,8 +304,7 @@ test("a list keeps a patient from a link and a scan replaces it", async ({
   await test.step("Scan another patient", async () => {
     const scanned = faker.string.uuid();
     await patientSearchBox(page).focus();
-    await page.keyboard.type(scanned);
-    await page.keyboard.press("Enter");
+    await scanCode(page, scanned);
     await expect(page).toHaveURL(
       (url) => url.searchParams.get("patient_filter") === scanned,
     );
@@ -533,10 +532,8 @@ test.describe("Pharmacy sheets", () => {
       name: "Create Medication Return",
     });
 
-    // A handheld scanner types the whole code at once, then Enter.
     await patientPicker(sheet).focus();
-    await page.keyboard.type(scanned.id);
-    await page.keyboard.press("Enter");
+    await scanCode(page, scanned.id);
 
     // The record, not just the scanned id, names the return.
     await expect(appliedPatientChip(page)).toContainText(scanned.name);

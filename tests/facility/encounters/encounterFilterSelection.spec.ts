@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { waitForListRequest } from "tests/facility/services/helpers";
 import { openMultiFilter } from "tests/helper/multiFilter";
+import { scanCode } from "tests/helper/patientSearch";
 
 const facility = { id: faker.string.uuid(), name: "Test facility" };
 const group = {
@@ -1198,11 +1199,7 @@ test.describe("Encounter list search", () => {
 
       await test.step("Scan a patient to replace the visit ID and dates", async () => {
         await searchBox(page).focus();
-        // A hardware scan is one burst, regardless of delays in the test driver.
-        await page.clock.pauseAt(new Date("2026-01-03T09:00:00Z"));
-        await page.keyboard.type(scanned);
-        await page.keyboard.press("Enter");
-        await page.clock.resume();
+        await scanCode(page, scanned);
         await expect(page).toHaveURL(
           (url) =>
             url.searchParams.get("patient_filter") === scanned &&
@@ -1754,8 +1751,7 @@ test.describe("Encounter list search", () => {
     await expect(chip(page)).toHaveText(/^kumar$/i);
     const scanned = faker.string.uuid();
     await searchBox(page).focus();
-    await page.keyboard.type(scanned);
-    await page.keyboard.press("Enter");
+    await scanCode(page, scanned);
     await expect(page).toHaveURL(
       (url) =>
         url.searchParams.get("patient_filter") === scanned &&
@@ -1770,18 +1766,9 @@ test.describe("Encounter list search", () => {
     page,
   }) => {
     const scanned = faker.string.uuid();
-    await page.clock.install();
     await page.goto(listUrl());
     await searchBox(page).click();
-    // Keep runner load out of the key timestamps that distinguish a scan
-    // from typing. The slow, typed Enter below still uses real time.
-    await page.clock.pauseAt(new Date(Date.now() + 1000));
-    for (const key of scanned) {
-      await page.keyboard.press(key);
-      await page.clock.runFor(5);
-    }
-    await page.keyboard.press("Enter");
-    await page.clock.resume();
+    await scanCode(page, scanned);
     await expect(page).toHaveURL(
       (url) =>
         url.searchParams.get("patient_filter") === scanned &&

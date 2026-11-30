@@ -162,3 +162,18 @@ export async function pickPatientByPhone(page: Page) {
   await search.pressSequentially("9876543210", { delay: 50 });
   await page.getByRole("option", { name: fullPatient.name }).click();
 }
+
+/**
+ * Types `code`, then Enter, into the focused field the way a handheld scanner
+ * does: in one burst. The patient search tells a scan from typing by the
+ * gaps between key events (`useScannerBurst`, 100 ms), and a busy CI runner
+ * can stretch those gaps until the scan reads as typing. The page clock,
+ * which also drives `event.timeStamp`, stands still while the keys go in.
+ */
+export async function scanCode(page: Page, code: string) {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(new Date(now + 1000));
+  await page.keyboard.type(code);
+  await page.keyboard.press("Enter");
+  await page.clock.resume();
+}
