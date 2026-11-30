@@ -172,7 +172,7 @@ interface RowGroup {
   items: Row[];
 }
 
-interface Lookup {
+export interface PatientIdentifierLookup {
   config: PatientIdentifierConfig;
   value: string;
   display: string;
@@ -181,6 +181,12 @@ interface Lookup {
 }
 
 interface PatientIdentifierFilterProps {
+  /** A page with its own results table owns the active lookup and its request. */
+  lookupControl?: {
+    value: PatientIdentifierLookup | null;
+    onChange: (lookup: PatientIdentifierLookup | null) => void;
+  };
+  autoFocus?: boolean;
   /** The applied patient, from the URL: a chip before the input. */
   patientId?: string;
   patientName?: string;
@@ -263,6 +269,8 @@ function useTextFits(
  * visit name and ID), and a dialog may list it `inline` with other actions.
  */
 export function PatientIdentifierFilter({
+  lookupControl,
+  autoFocus,
   patientId,
   patientName,
   onSelect,
@@ -284,15 +292,20 @@ export function PatientIdentifierFilter({
   // country stay for the next search. One this search moved to on its way,
   // an identifier row chosen from the results, holds only until it ends.
   const [preference, setPreference] = useAtom(patientSearchPreferenceAtom);
-  const [searchField, setSearchField] = useState<SearchField | null>(null);
+  const [searchField, setSearchField] = useState<SearchField | null>(() =>
+    lookupControl?.value ? identifierField(lookupControl.value.config) : null,
+  );
   const { country } = preference;
   const setField = (next: SearchField) =>
     setPreference((prev) => ({ ...prev, field: next }));
   const setCountry = (next: Country) =>
     setPreference((prev) => ({ ...prev, country: next }));
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(lookupControl?.value?.value ?? "");
   const [open, setOpen] = useState(false);
-  const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [ownLookup, setOwnLookup] =
+    useState<PatientIdentifierLookup | null>(null);
+  const lookup = lookupControl ? lookupControl.value : ownLookup;
+  const setLookup = lookupControl?.onChange ?? setOwnLookup;
   const [pending, setPending] = useState<PartialPatientModel | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const keepOpen = useRef(false);
@@ -377,31 +390,35 @@ export function PatientIdentifierFilter({
     if (locked) {
       setDraft("");
       setOpen(false);
-      setLookup(null);
+      setOwnLookup(null);
       setPending(null);
       setSearchField(null);
     }
   }
-  const popupOpen = open && (!!term || !!lookup);
+  const popupOpen = open && (!!term || !!lookup) && !(lookupControl && lookup);
   // A number too long for its country can't become valid by typing more.
   const phoneTooLong =
     !!fieldConfig &&
     isPhoneConfig(fieldConfig) &&
     isPhoneTooLong(term, shownCountry);
 
-  // The patient search runs only for a chosen, complete identifier.
+  // The results table runs its own query when it controls the lookup.
   const lookupBody = {
-    body: { config: lookup?.config.id, value: lookup?.value, page_size: 20 },
+    body: {
+      config: ownLookup?.config.id,
+      value: ownLookup?.value,
+      page_size: 20,
+    },
   };
   const patientLookup = useQuery({
-    queryKey: ["patient-search-lookup", lookup?.config.id, lookup?.value],
-    queryFn: lookup?.retyped
+    queryKey: ["patient-search-lookup", ownLookup?.config.id, ownLookup?.value],
+    queryFn: ownLookup?.retyped
       ? query.debounced(patientApi.search, {
           ...lookupBody,
           debounceInterval: 300,
         })
       : query(patientApi.search, lookupBody),
-    enabled: !!lookup,
+    enabled: !!ownLookup,
   });
 
   // A picked field and country are kept: only the draft, and the field it
@@ -615,7 +632,7 @@ export function PatientIdentifierFilter({
       reset();
       onAddPatient?.(typedPhone);
     } else if (row.kind === "identifier") {
-      keepOpen.current = true;
+      keepOpen.current = !lookupControl;
       setPending(null);
       // More typing searches the same identifier, not every one again.
       setSearchField(identifierField(row.config));
@@ -1059,7 +1076,7 @@ export function PatientIdentifierFilter({
             return;
           }
           setOpen(false);
-          setLookup(null);
+          if (!lookupControl) setLookup(null);
           setPending(null);
         }}
       >
@@ -1323,6 +1340,7 @@ export function PatientIdentifierFilter({
                 </span>
               )}
               <ComboboxPrimitive.Input
+                autoFocus={autoFocus}
                 render={
                   <InputGroupInput
                     ref={inputRef}

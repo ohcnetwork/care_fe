@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, type Locator, test } from "@playwright/test";
 
 import {
+  abhaConfig,
   appliedPatientChip,
   fullPatient,
   mockPatientSearchApis,
@@ -115,6 +116,69 @@ test.beforeEach(async ({ page }) => {
   );
   await page.route(`${api}/token/queue/${queue.id}/`, (route) =>
     route.fulfill({ json: queue }),
+  );
+});
+
+test("Search Patients keeps the selected patient's appointment action after an identifier lookup", async ({
+  page,
+}) => {
+  // Both identifiers match: explicitly choosing the phone row must keep its
+  // lookup active after the suggestions close and focus moves to the table.
+  await page.route(`**/api/v1/facility/${searchFacility.id}/`, (route) =>
+    route.fulfill({
+      json: {
+        ...searchFacility,
+        permissions: [],
+        features: [],
+        patient_instance_identifier_configs: [phoneConfig],
+        patient_facility_identifier_configs: [
+          { ...abhaConfig, config: { ...abhaConfig.config, regex: "\\d{10}" } },
+        ],
+      },
+    }),
+  );
+  await page.goto(`${facilityPath}/patients`);
+  const search = patientSearchBox(page);
+  await expect(search).toBeFocused();
+  await search.fill("9876500000");
+  await page.getByRole("option", { name: /^phone number/i }).click();
+  await page
+    .getByRole("row", { name: new RegExp(partialPatient.name) })
+    .getByRole("button", { name: "Schedule Appointment" })
+    .click();
+
+  const verification = page.getByRole("dialog");
+  await verification.getByRole("textbox").fill("1990");
+  await verification.getByRole("button", { name: "Verify" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${facilityPath}/patients/home` &&
+      url.searchParams.get("action") === "schedule" &&
+      url.searchParams.get("partial_id") === partialPatient.partial_id &&
+      url.searchParams.get("config") === phoneConfig.id &&
+      url.searchParams.get("value") === partialPatient.phone_number,
+  );
+});
+
+test("Search Patients starts from a linked phone number and uses the edited number for registration", async ({
+  page,
+}) => {
+  await page.goto(
+    `${facilityPath}/patients?${new URLSearchParams({ phone_number: fullPatient.phone_number })}`,
+  );
+  await expect(
+    page.getByRole("row", { name: new RegExp(fullPatient.name) }),
+  ).toBeVisible();
+  const search = patientSearchBox(page);
+  await expect(search).toHaveValue(fullPatient.phone_number);
+  await search.fill(unknownPhone);
+  await expect(page.getByRole("heading", { name: /no patient record/i }))
+    .toBeVisible();
+  await search.press("Shift+Enter");
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${facilityPath}/patient/create` &&
+      url.searchParams.get("phone_number") === unknownPhone,
   );
 });
 

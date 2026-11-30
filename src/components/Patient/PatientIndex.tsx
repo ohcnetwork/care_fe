@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 import { toast } from "sonner";
@@ -34,6 +34,11 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import SearchInput from "@/components/Common/SearchInput";
+import {
+  PatientIdentifierFilter,
+  type PatientIdentifierLookup,
+} from "@/components/Patient/PatientIdentifierFilter";
+import { isPhoneConfig } from "@/components/Patient/patient-identifier-filter/identifierFields";
 
 import { getPermissions } from "@/common/Permissions";
 import { GENDER_TYPES } from "@/common/constants";
@@ -44,7 +49,7 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { usePermissions } from "@/context/PermissionContext";
-import { useShortcuts, useShortcutSubContext } from "@/context/ShortcutContext";
+import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -56,8 +61,6 @@ import {
   PatientRead,
 } from "@/types/emr/patient/patient";
 import patientApi from "@/types/emr/patient/patientApi";
-import { PatientIdentifierConfig } from "@/types/patient/patientIdentifierConfig/patientIdentifierConfig";
-import careConfig from "@careConfig";
 import { TFunction } from "i18next";
 
 const SEARCH_MODE_IDENTIFIER = "identifier" as const;
@@ -72,7 +75,43 @@ type EncounterSearchKey =
   | typeof ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER;
 
 export default function PatientIndex({ facilityId }: { facilityId: string }) {
-  useShortcutSubContext("patient:search:-global");
+  const { phone_number } = useSearch({
+    from: "/_app/facility/$facilityId/patients/",
+  });
+  const { facility } = useCurrentFacility();
+  const { hasPermission } = usePermissions();
+  const { canCreatePatient } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
+  const phoneConfig =
+    facility?.patient_instance_identifier_configs?.find(isPhoneConfig) ??
+    facility?.patient_facility_identifier_configs?.find(isPhoneConfig);
+  const initialLookup =
+    phone_number && phoneConfig
+      ? { config: phoneConfig, value: phone_number, display: phone_number }
+      : null;
+
+  return (
+    <PatientSearchPage
+      key={`${facilityId}:${initialLookup?.config.id ?? ""}:${phone_number ?? ""}`}
+      facilityId={facilityId}
+      initialLookup={initialLookup}
+      canCreatePatient={canCreatePatient}
+    />
+  );
+}
+
+function PatientSearchPage({
+  facilityId,
+  initialLookup,
+  canCreatePatient,
+}: {
+  facilityId: string;
+  initialLookup: PatientIdentifierLookup | null;
+  canCreatePatient: boolean;
+}) {
+  useShortcutSubContext("patient:search:-global", { ignoreInputFields: true });
   const [yearOfBirth, setYearOfBirth] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<
     PartialPatientModel | PatientRead | null
@@ -80,62 +119,35 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
   const [actionOnVerify, setActionOnVerify] = useState<
     "schedule" | "create_encounter" | undefined
   >(undefined);
-  const shortcuts = useShortcuts();
-  const qParams = useSearch({ from: "/_app/facility/$facilityId/patients/" });
   const [verificationOpen, setVerificationOpen] = useState(false);
   const { t } = useTranslation();
-  const { hasPermission } = usePermissions();
-
-  const { facility } = useCurrentFacility();
-
-  // Combine instance and facility identifier configs
-  const allIdentifierConfigs = useMemo(
-    () => [
-      ...(facility?.patient_instance_identifier_configs || []),
-      ...(facility?.patient_facility_identifier_configs || []),
-    ],
-    [
-      facility?.patient_instance_identifier_configs,
-      facility?.patient_facility_identifier_configs,
-    ],
-  );
-
-  const { canCreatePatient } = getPermissions(
-    hasPermission,
-    facility?.permissions ?? [],
-  );
 
   // Track identifier search state
   const [searchMode, setSearchMode] = useState<PatientSearchMode>(
     SEARCH_MODE_IDENTIFIER,
   );
-  const [identifierSearch, setIdentifierSearch] = useState<{
-    config?: string;
-    value?: string;
-  }>({});
+  const [lookup, setLookup] = useState(initialLookup);
+  const phoneNumber =
+    lookup && isPhoneConfig(lookup.config) ? lookup.value : undefined;
   const [encounterSearch, setEncounterSearch] = useState<{
     key?: EncounterSearchKey;
     value?: string;
   }>({});
-
-  const handleSearch = useCallback((key: string, value: string) => {
-    setIdentifierSearch({ config: key, value });
-  }, []);
 
   const handleEncounterSearch = useCallback((key: string, value: string) => {
     setEncounterSearch({ key: key as EncounterSearchKey, value });
   }, []);
 
   const { data: patientList, isFetching } = useQuery({
-    queryKey: ["patient-search", facilityId, identifierSearch],
+    queryKey: ["patient-search", facilityId, lookup?.config.id, lookup?.value],
     queryFn: query.debounced(patientApi.search, {
       body: {
-        config: identifierSearch.config,
-        value: identifierSearch.value,
+        config: lookup?.config.id,
+        value: lookup?.value,
         page_size: 20,
       },
     }),
-    enabled: !!(identifierSearch.config && identifierSearch.value),
+    enabled: searchMode === SEARCH_MODE_IDENTIFIER && !!lookup,
   });
 
   const { data: encounterList, isFetching: isFetchingEncounters } = useQuery({
@@ -169,8 +181,8 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
       to: "/facility/$facilityId/patients/home",
       params: { facilityId },
       search: {
-        config: identifierSearch.config,
-        value: identifierSearch.value,
+        config: lookup?.config.id,
+        value: lookup?.value,
         phone_number: patient.phone_number,
         year_of_birth:
           yearOfBirth ||
@@ -235,26 +247,6 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
     navigateToVerify(selectedPatient, yearOfBirth, actionOnVerify);
   };
 
-  useEffect(() => {
-    shortcuts.setIgnoreInputFields(true);
-    return () => shortcuts.setIgnoreInputFields(false);
-  }, [shortcuts]);
-
-  useEffect(() => {
-    if (!facility) {
-      return;
-    }
-
-    const phoneNumberConfig = getPhoneNumberConfig(allIdentifierConfigs);
-
-    if (qParams.phone_number && phoneNumberConfig) {
-      setIdentifierSearch({
-        config: phoneNumberConfig.id,
-        value: qParams.phone_number,
-      });
-    }
-  }, [qParams.phone_number, facility, allIdentifierConfigs]);
-
   return (
     <div>
       <div className="container max-w-5xl mx-auto py-6">
@@ -270,8 +262,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
             />
             <AddPatientButton
               facilityId={facilityId}
-              identifierConfigs={allIdentifierConfigs}
-              identifierSearch={identifierSearch}
+              phoneNumber={phoneNumber}
             />
           </div>
         )}
@@ -314,17 +305,17 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
               </div>
 
               {searchMode === SEARCH_MODE_IDENTIFIER && (
-                <SearchInput
-                  key={SEARCH_MODE_IDENTIFIER}
-                  options={getSearchOptions(
-                    t,
-                    identifierSearch,
-                    allIdentifierConfigs,
-                  )}
-                  onSearch={handleSearch}
-                  className="w-full"
+                <PatientIdentifierFilter
                   autoFocus
-                  hideSearchButton
+                  lookupControl={{ value: lookup, onChange: setLookup }}
+                  onSelect={(patientId) => {
+                    if (patientId) {
+                      navigate({
+                        to: "/facility/$facilityId/patient/$patientId/{-$tab}",
+                        params: { facilityId, patientId },
+                      });
+                    }
+                  }}
                 />
               )}
 
@@ -341,8 +332,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
 
               <div className="min-h-[200px]" id="patient-search-results">
                 {searchMode === SEARCH_MODE_IDENTIFIER &&
-                  !!identifierSearch.config &&
-                  !!identifierSearch.value && (
+                  lookup && (
                     <>
                       {isFetching || !patientList ? (
                         <TableSkeleton count={5} />
@@ -354,21 +344,16 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                             </h3>
                             <p className="text-sm text-gray-500 mb-6">
                               {t("no_patient_record_text", {
-                                text: getSearchOptions(
-                                  t,
-                                  identifierSearch,
-                                  allIdentifierConfigs,
-                                ).find(
-                                  (opt) => opt.key === identifierSearch.config,
-                                )?.display,
+                                text: lookup.config.config.display,
                               })}
                             </p>
-                            <AddPatientButton
-                              facilityId={facilityId}
-                              outline
-                              identifierConfigs={allIdentifierConfigs}
-                              identifierSearch={identifierSearch}
-                            />
+                            {canCreatePatient && (
+                              <AddPatientButton
+                                facilityId={facilityId}
+                                outline
+                                phoneNumber={phoneNumber}
+                              />
+                            )}
                           </div>
                         </div>
                       ) : (
@@ -394,7 +379,12 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                   onClick={() => handlePatientSelect(index)}
                                 >
                                   <TableCell className="font-medium">
-                                    {patient.name}
+                                    <button
+                                      type="button"
+                                      className="text-start hover:underline"
+                                    >
+                                      {patient.name}
+                                    </button>
                                     {!patientList?.partial && (
                                       <p className="text-xs text-gray-500 text-wrap line-clamp-2">
                                         {"address" in patient &&
@@ -686,40 +676,6 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
   );
 }
 
-const getSearchOptions = (
-  t: TFunction,
-  searchIdentifier: { config?: string; value?: string },
-  configs: PatientIdentifierConfig[],
-) => {
-  // Phone number configs first, followed by auto-maintained configs, and then non-auto-maintained configs
-  return [
-    // Phone number configs
-    ...configs.filter(
-      ({ config }) =>
-        config.auto_maintained &&
-        config.system === careConfig.phoneNumberConfigSystem,
-    ),
-    // Auto-maintained configs but not phone number configs
-    ...configs.filter(
-      ({ config }) =>
-        config.auto_maintained &&
-        config.system !== careConfig.phoneNumberConfigSystem,
-    ),
-    // Non-auto-maintained configs
-    ...configs.filter((c) => !c.config.auto_maintained),
-  ].map((c) => ({
-    key: c.id,
-    type:
-      c.config.system === careConfig.phoneNumberConfigSystem
-        ? ("phone" as const)
-        : ("text" as const),
-    placeholder: t("search_by_identifier", { name: c.config.display }),
-    value:
-      searchIdentifier.config === c.id ? (searchIdentifier.value ?? "") : "",
-    display: c.config.display,
-  }));
-};
-
 const getEncounterSearchOptions = (
   t: TFunction,
   search: { key?: EncounterSearchKey; value?: string },
@@ -744,41 +700,16 @@ const getEncounterSearchOptions = (
   },
 ];
 
-const getPhoneNumberConfig = (identifierConfigs: PatientIdentifierConfig[]) => {
-  return identifierConfigs.find(
-    (c) => c.config.system === careConfig.phoneNumberConfigSystem,
-  );
-};
-
-const getPhoneNumberFromIdentifierSearch = (
-  identifierConfigs: PatientIdentifierConfig[],
-  identifierSearch: { config?: string; value?: string },
-) => {
-  const phoneNumberConfig = getPhoneNumberConfig(identifierConfigs);
-
-  if (phoneNumberConfig && identifierSearch.config === phoneNumberConfig.id) {
-    return identifierSearch.value;
-  }
-
-  return undefined;
-};
-
 function AddPatientButton({
   facilityId,
   outline,
-  identifierConfigs,
-  identifierSearch,
+  phoneNumber,
 }: {
   facilityId: string;
   outline?: boolean;
-  identifierConfigs: PatientIdentifierConfig[];
-  identifierSearch?: { config?: string; value?: string };
+  phoneNumber?: string;
 }) {
   const { t } = useTranslation();
-
-  const phoneNumber =
-    identifierSearch &&
-    getPhoneNumberFromIdentifierSearch(identifierConfigs, identifierSearch);
 
   return (
     <Button
