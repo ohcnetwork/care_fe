@@ -32,6 +32,7 @@ import { UserProfileSection } from "@/components/Users/UserProfileSection";
 import { RoleBase, RoleContext } from "@/types/emr/role/role";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
+import { UserRoleOrg } from "@/types/user/user";
 import mutate from "@/Utils/request/mutate";
 
 const ROLE_ORG_COLUMNS = "sm:grid-cols-[1fr_1fr_var(--row-action)]";
@@ -41,16 +42,28 @@ export interface RoleOrgFormValue {
   role: string;
 }
 
-interface RoleOrgMembership {
-  id: string;
-  organization: Organization;
-  role: Pick<RoleBase, "id" | "name" | "description" | "is_system">;
+/**
+ * A row needs both a responsibility and a designation, or neither. Returns the
+ * missing half when only one of them is picked.
+ */
+export function getMissingRoleOrgField({
+  organization,
+  role,
+}: RoleOrgFormValue): keyof RoleOrgFormValue | undefined {
+  if (organization && !role) return "role";
+  if (role && !organization) return "organization";
+  return undefined;
 }
 
 interface RoleOrgAccessEditorProps {
   value: RoleOrgFormValue[];
   onChange: (value: RoleOrgFormValue[]) => void;
   disabled?: boolean;
+  /** Validation errors by row index. The invalid fields of a row are highlighted. */
+  rowErrors?: Record<
+    number,
+    Partial<Record<keyof RoleOrgFormValue, unknown>> | undefined
+  >;
 }
 
 const EMPTY_ROLE_ORG: RoleOrgFormValue = {
@@ -62,6 +75,7 @@ export function RoleOrgAccessEditor({
   value,
   onChange,
   disabled = false,
+  rowErrors,
 }: RoleOrgAccessEditorProps) {
   const { t } = useTranslation();
   const mobile = useMobileAddUser();
@@ -82,7 +96,6 @@ export function RoleOrgAccessEditor({
   };
 
   const removeEntry = (index: number) => {
-    if (entries.length <= 1) return;
     onChange(entries.filter((_, currentIndex) => currentIndex !== index));
   };
 
@@ -115,7 +128,9 @@ export function RoleOrgAccessEditor({
                 ? t("profile_remove_responsibility", { number: index + 1 })
                 : t("remove")
             }
-            onlyEntry={entries.length <= 1}
+            onlyEntry={
+              entries.length === 1 && !entry.organization && !entry.role
+            }
             removeDisabled={disabled}
             onRemove={() => removeAt(index)}
           >
@@ -133,6 +148,7 @@ export function RoleOrgAccessEditor({
                 placeholder={t("select_role_organization")}
                 inputPlaceholder={t("search_organization")}
                 disabled={disabled}
+                aria-invalid={!!rowErrors?.[index]?.organization}
               />
             </EntryField>
             <EntryField
@@ -160,6 +176,7 @@ export function RoleOrgAccessEditor({
                 context={RoleContext.ROLE_ORG}
                 disabled={disabled}
                 placeholder={t("select_designation")}
+                aria-invalid={!!rowErrors?.[index]?.role}
               />
             </EntryField>
           </UserFormListRow>
@@ -171,7 +188,7 @@ export function RoleOrgAccessEditor({
 
 interface RoleOrgAccessSummaryProps {
   userId: string;
-  memberships: RoleOrgMembership[];
+  memberships: UserRoleOrg[];
 }
 
 export function RoleOrgAccessSummary({
