@@ -38,12 +38,15 @@ export function SpecimenRequirements({
 /** The requirements behind an info button beside the specimen's name. */
 export function SpecimenRequirementsInfo({
   requirement,
+  specimenId,
 }: {
   requirement: SpecimenDefinitionRead;
+  specimenId?: string;
 }) {
   const { t } = useTranslation();
+  const hasRequirements = requirementDetails(requirement, t).length > 0;
 
-  if (!requirementDetails(requirement, t).length) return null;
+  if (!hasRequirements && !specimenId) return null;
 
   return (
     <Popover>
@@ -52,16 +55,30 @@ export function SpecimenRequirementsInfo({
           variant="ghost"
           size="icon-xs"
           className="size-5 text-soft-foreground hover:text-foreground"
-          aria-label={t("requirements")}
+          aria-label={specimenId ? t("specimen_details") : t("requirements")}
         >
           <Info className="size-3.5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 space-y-2 p-4">
-        <h4 className="text-sm font-semibold text-muted-foreground">
-          {t("requirements")}
-        </h4>
-        <SpecimenRequirements requirement={requirement} />
+      <PopoverContent align="start" className="w-80 space-y-3 p-4">
+        {specimenId && (
+          <div className="space-y-1">
+            <h4 className="text-sm font-semibold text-muted-foreground">
+              {t("specimen_id")}
+            </h4>
+            <p className="font-mono text-sm font-medium break-all text-foreground">
+              {specimenId}
+            </p>
+          </div>
+        )}
+        {hasRequirements && (
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-muted-foreground">
+              {t("requirements")}
+            </h4>
+            <SpecimenRequirements requirement={requirement} />
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

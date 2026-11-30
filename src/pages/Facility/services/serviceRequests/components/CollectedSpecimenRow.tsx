@@ -24,7 +24,7 @@ import { useSpecimenWorkflowActions } from "./useSpecimenWorkflowActions";
 
 /** The collected table's columns, shared with its column headings. */
 export const COLLECTED_ROW_COLUMNS =
-  "lg:grid-cols-[minmax(0,1fr)_8rem_6.5rem_10rem_5.75rem_5.25rem]";
+  "lg:grid-cols-[minmax(0,1fr)_6.5rem_10rem_5.75rem_5.25rem]";
 
 interface CollectedSpecimenRowProps {
   item: CollectedSpecimen;
@@ -131,14 +131,13 @@ export function CollectedSpecimenRow({
         ]
           .filter(Boolean)
           .join(" · ")}
-        info={<SpecimenRequirementsInfo requirement={requirement} />}
+        info={
+          <SpecimenRequirementsInfo
+            requirement={requirement}
+            specimenId={specimenId}
+          />
+        }
       />
-      <span
-        className="hidden truncate font-mono text-sm font-medium text-foreground lg:block"
-        title={specimenId}
-      >
-        {specimenId}
-      </span>
       <span
         className="hidden truncate text-sm text-foreground lg:block"
         title={quantity ?? undefined}
@@ -204,13 +203,15 @@ export function CollectedSpecimenRow({
           />
         </Button>
       </div>
-      <div className="col-span-full flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-5.5 text-sm text-soft-foreground lg:hidden">
-        <span className="font-mono font-medium break-all text-foreground">
-          {specimenId}
-        </span>
-        {[quantity, collectedAt, collectedBy].filter(Boolean).map((part) => (
-          <span key={part}>· {part}</span>
-        ))}
+      <div className="col-span-full flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-5.5 text-sm text-soft-foreground empty:hidden lg:hidden">
+        {[quantity, collectedAt, collectedBy]
+          .filter(Boolean)
+          .map((part, index) => (
+            <span key={part}>
+              {index > 0 && "· "}
+              {part}
+            </span>
+          ))}
         {steps > 0 && <span className="ml-auto">{processing}</span>}
       </div>
       {showDetails && hasDetails && (

@@ -299,7 +299,6 @@ export function ServiceRequestSpecimenWorkflow({
             )}
           >
             <span>{t("specimen")}</span>
-            <span>{t("specimen_id")}</span>
             <span>{t("qty")}</span>
             <span>{t("collected")}</span>
             <span>{t("processing")}</span>
