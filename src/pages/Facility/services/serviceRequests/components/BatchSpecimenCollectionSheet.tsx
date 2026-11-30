@@ -275,7 +275,9 @@ function BatchSpecimenCollectionForm({
               <Button
                 variant="outline"
                 onClick={() =>
-                  prepareDrafts(draftsToMake).then(() => setPrintOpen(true))
+                  prepareDrafts(draftsToMake).then(
+                    (ready) => ready && setPrintOpen(true),
+                  )
                 }
                 disabled={isError || isLoading || isSaving || isPreparingDrafts}
               >

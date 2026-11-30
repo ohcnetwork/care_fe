@@ -112,7 +112,7 @@ export function useBatchSpecimenCollection(
   const { mutateAsync: prepareDrafts, isPending: isPreparingDrafts } =
     useMutation({
       mutationFn: async (items: PendingSpecimen[]) => {
-        await sendInBatches(
+        const sent = await sendInBatches(
           createDrafts,
           items.map(({ key, request, requirement }) => ({
             api: specimenApi.createSpecimenFromDefinition,
@@ -124,6 +124,8 @@ export function useBatchSpecimenCollection(
         await queryClient.invalidateQueries({
           queryKey: ["service_request_batch"],
         });
+        // Labels print only once every draft exists.
+        return sent === items.length;
       },
     });
 
