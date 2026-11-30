@@ -109,7 +109,12 @@ function PatientSearchPage({
   const phoneNumber =
     lookup && isPhoneConfig(lookup.config) ? lookup.value : undefined;
 
-  const { data: patientList, isFetching, isError, refetch } = useQuery({
+  const {
+    data: patientList,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["patient-search", facilityId, lookup?.config.id, lookup?.value],
     queryFn: query.debounced(patientApi.search, {
       body: {

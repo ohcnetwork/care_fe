@@ -1132,6 +1132,7 @@ test.describe("Encounter list search", () => {
         },
       ]) {
         const row = page.getByRole("option", { name: option });
+
         await test.step(`Preview ${field} without changing the list`, async () => {
           await searchBox(page).fill(term);
           await expect(row).toContainText("0 visits");
@@ -1212,7 +1213,10 @@ test.describe("Encounter list search", () => {
         );
         await expect(chip(page)).toHaveCount(1);
         await expect(
-          page.getByRole("heading", { name: "No encounters found", exact: true }),
+          page.getByRole("heading", {
+            name: "No encounters found",
+            exact: true,
+          }),
         ).toBeVisible();
         await expect
           .poll(() =>
@@ -1227,7 +1231,9 @@ test.describe("Encounter list search", () => {
       });
 
       await test.step("Remove the patient chip to restore the default dates", async () => {
-        await chip(page).getByRole("button", { name: "Remove patient" }).click();
+        await chip(page)
+          .getByRole("button", { name: "Remove patient" })
+          .click();
         await expect(page).toHaveURL(
           (url) =>
             !url.searchParams.has("patient_filter") &&
@@ -1257,6 +1263,7 @@ test.describe("Encounter list search", () => {
         );
         await expect(chip(page)).toHaveCount(0);
       });
+
       expect(
         [...requests.list, ...requests.preview].every(
           (params) => params.get("encounter_class") === encounterClass,
