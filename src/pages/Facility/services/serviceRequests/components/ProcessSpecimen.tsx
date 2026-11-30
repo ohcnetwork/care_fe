@@ -147,13 +147,13 @@ export function ProcessSpecimen({
                   className="size-4 shrink-0 text-green-600"
                 />
                 <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
-                  <p
-                    className="text-sm break-words text-foreground sm:truncate"
-                    title={detail ? `${name} · ${detail}` : name}
-                  >
+                  <p className="min-w-0 text-sm break-words text-foreground">
                     <span className="font-medium">{name}</span>
                     {detail && (
-                      <span className="text-soft-foreground"> · {detail}</span>
+                      <span className="whitespace-pre-wrap text-soft-foreground">
+                        {" "}
+                        · {detail}
+                      </span>
                     )}
                   </p>
                   {performed && (
