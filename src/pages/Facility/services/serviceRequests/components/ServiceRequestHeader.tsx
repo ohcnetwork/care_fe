@@ -1,5 +1,12 @@
 import { format } from "date-fns";
-import { Hospital, Info, StickyNote } from "lucide-react";
+import {
+  CalendarClock,
+  Hospital,
+  Info,
+  StickyNote,
+  UserPen,
+  UserRound,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -82,38 +89,39 @@ export function ServiceRequestHeader({
             </Badge>
             <Badge variant="outline">{t(request.intent)}</Badge>
           </div>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-soft-foreground">
-            <span>
-              {request.requester ? (
-                <>
-                  {t("requested by")}{" "}
-                  <span className="font-medium text-foreground">
-                    {formatName(request.requester)}
-                  </span>
-                  {requestedOn && ` · ${requestedOn}`}
-                </>
-              ) : (
-                requestedOn && `${t("requested_on")} ${requestedOn}`
-              )}
-            </span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-soft-foreground">
+            {requestedOn && (
+              <span
+                className="inline-flex items-center gap-1.5"
+                title={t("requested_on")}
+              >
+                <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
+                <span className="sr-only">{t("requested_on")}:</span>
+                {requestedOn}
+              </span>
+            )}
+            {request.requester && (
+              <span className="inline-flex items-center gap-1.5">
+                <UserRound aria-hidden="true" className="size-4 shrink-0" />
+                {t("requested by")}
+                <span className="font-medium text-foreground">
+                  {formatName(request.requester)}
+                </span>
+              </span>
+            )}
             {/* Shown only when someone else entered the request */}
             {request.created_by &&
               request.created_by.id !== request.requester?.id && (
-                <>
-                  <span aria-hidden="true" className="max-sm:hidden">
-                    ·
+                <span className="inline-flex items-center gap-1.5">
+                  <UserPen aria-hidden="true" className="size-4 shrink-0" />
+                  {t("created by")}
+                  <span className="font-medium text-foreground">
+                    {formatName(request.created_by)}
                   </span>
-                  <span>
-                    {t("created by")}{" "}
-                    <span className="font-medium text-foreground">
-                      {formatName(request.created_by)}
-                    </span>
-                  </span>
-                </>
+                </span>
               )}
             <RequestIdInfo requestId={request.id} />
-          </p>
-          <ServiceRequestDetails request={request} facilityId={facilityId} />
+          </div>
         </div>
         <ServiceRequestActions
           request={request}
@@ -123,6 +131,8 @@ export function ServiceRequestHeader({
           pendingReports={pendingReports}
         />
       </div>
+
+      <ServiceRequestDetails request={request} facilityId={facilityId} />
 
       {(request.patient_instruction || request.note) && (
         <div className="space-y-1.5 rounded-lg border border-border bg-soft-background px-3.5 py-2.5 text-sm text-foreground">

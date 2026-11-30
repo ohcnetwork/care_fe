@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Hash, Info, MapPin } from "lucide-react";
+import { Copy, Hash, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -10,12 +10,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { LocationPathBreadcrumb } from "@/components/Location/LocationPathBreadcrumb";
+import { LocationNode } from "@/components/Location/LocationTree";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import TagBadge from "@/components/Tags/TagBadge";
 
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
-import { buildLocationPath } from "@/types/location/utils";
 
 export function RequestIdInfo({ requestId }: { requestId: string }) {
   const { t } = useTranslation();
@@ -72,61 +71,44 @@ export function ServiceRequestDetails({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const location = request.encounter.current_location;
-  const locationIcon = (
-    <span className="flex shrink-0 items-center">
-      <MapPin aria-hidden="true" className="size-4 text-soft-foreground" />
-      <span className="sr-only">{t("patient_location")}</span>
-    </span>
-  );
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-sm">
+    <div className="grid gap-x-6 gap-y-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
       {location && (
-        <div className="min-w-0" title={t("patient_location")}>
-          {/* Parents fold into the "…" menu, which still lists them; nothing here navigates.
-              Phones fold the top level too, so the bed keeps its room. */}
-          <div className="sm:hidden">
-            <LocationPathBreadcrumb
-              ancestors={buildLocationPath(location).slice(0, -1)}
-              current={location}
-              root={locationIcon}
-              onOpen={() => {}}
-              canOpen={() => false}
-            />
-          </div>
-          <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
-            {locationIcon}
-            <LocationPathBreadcrumb
-              ancestors={buildLocationPath(location).slice(0, -1)}
-              current={location}
-              onOpen={() => {}}
-              canOpen={() => false}
-            />
-          </div>
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-sm font-normal text-soft-foreground">
+            {t("patient_location")}
+          </h3>
+          <LocationNode location={location} isLast />
         </div>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <TagAssignmentSheet
-          entityType="service_request"
-          entityId={request.id}
-          facilityId={facilityId}
-          currentTags={request.tags}
-          onUpdate={() => {
-            queryClient.invalidateQueries({
-              queryKey: ["serviceRequest", facilityId, request.id],
-            });
-          }}
-          patientId={request.encounter.patient.id}
-          trigger={
-            <Button variant="outline" size="xs">
-              <Hash />
-              {request.tags.length ? t("manage_tags") : t("add_tags")}
-            </Button>
-          }
-        />
-        {request.tags.map((tag) => (
-          <TagBadge key={tag.id} tag={tag} />
-        ))}
+      <div className="min-w-0 space-y-2">
+        <h3 className="text-sm font-normal text-soft-foreground">
+          {t("tags")}
+        </h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TagAssignmentSheet
+            entityType="service_request"
+            entityId={request.id}
+            facilityId={facilityId}
+            currentTags={request.tags}
+            onUpdate={() => {
+              queryClient.invalidateQueries({
+                queryKey: ["serviceRequest", facilityId, request.id],
+              });
+            }}
+            patientId={request.encounter.patient.id}
+            trigger={
+              <Button variant="outline" size="xs">
+                <Hash />
+                {request.tags.length ? t("manage_tags") : t("add_tags")}
+              </Button>
+            }
+          />
+          {request.tags.map((tag) => (
+            <TagBadge key={tag.id} tag={tag} />
+          ))}
+        </div>
       </div>
     </div>
   );
