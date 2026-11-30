@@ -40,6 +40,9 @@ export function ServiceRequestSelectionBar({
           <Checkbox
             id="select-all-service-requests"
             checked={selection.allSelected}
+            indeterminate={
+              selection.selected.length > 0 && !selection.allSelected
+            }
             onCheckedChange={selection.setAllSelected}
           />
           <label
