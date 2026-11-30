@@ -144,10 +144,10 @@ test.describe("Encounter Keyboard Shortcuts", () => {
       await expect(page.getByRole("dialog")).toBeVisible();
     });
 
-    test("should open keyboard shortcuts help using 'Shift+?' shortcut", async ({
+    test("should open keyboard shortcuts help using 'Cmd/Ctrl+K' shortcut", async ({
       page,
     }) => {
-      await page.keyboard.press("Shift+?");
+      await page.keyboard.press("Control+k");
 
       // Keyboard shortcuts dialog/panel should be visible
       await expect(

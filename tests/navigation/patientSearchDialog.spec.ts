@@ -12,7 +12,7 @@ import {
   verifiedPatient,
 } from "tests/helper/patientSearch";
 
-// In a facility, the header search (and Shift+?) is a patient search first:
+// In a facility, the header search (and Cmd/Ctrl+K) is a patient search first:
 // it finds a patient as the list filters do and opens their Patient Home.
 // The page's actions follow the patients.
 
@@ -82,8 +82,9 @@ test("confirms a partial record's year of birth before opening it", async ({
 }) => {
   await page.goto(`${facilityPath}/overview`);
   await expect(headerSearch(page)).toBeVisible();
-  // The page actions shortcut opens it too.
-  await page.keyboard.press("Shift+?");
+  // Cmd/Ctrl+K opens it too. Tests run with a Windows user agent, so the
+  // app expects Ctrl.
+  await page.keyboard.press("Control+k");
   await expect(searchBox(page)).toBeFocused();
 
   await searchBox(page).pressSequentially("9876500000", { delay: 50 });

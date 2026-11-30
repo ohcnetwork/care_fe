@@ -14,7 +14,7 @@ function getPageActionsPalette(page: Page) {
 }
 
 async function openPageActionsPalette(page: Page) {
-  await page.keyboard.press("Shift+?");
+  await page.keyboard.press("Control+k");
   // In a facility the palette searches patients first; the page's actions
   // follow them.
   await expect(
