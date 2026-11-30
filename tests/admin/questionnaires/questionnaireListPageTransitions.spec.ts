@@ -117,8 +117,52 @@ async function recordListRenders(page: Page) {
     );
 }
 
-/** Lets the page render a couple of frames, e.g. after a late response. */
-async function nextFrames(page: Page) {
+/**
+ * Counts, in the page, the list responses for the page at `offset` whose
+ * body the app has read. The app reads a body before it can render it, so
+ * this tells when a late response has reached the app. Wraps `fetch`, so
+ * install it before the request is sent.
+ */
+async function countListBodyReads(page: Page, offset: number) {
+  await page.evaluate((offset) => {
+    const state = window as unknown as { __listBodyReads: number };
+    state.__listBodyReads = 0;
+    const fetch = window.fetch;
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      const url = new URL(
+        typeof input === "string" || input instanceof URL ? input : input.url,
+        location.href,
+      );
+      if (
+        url.pathname.endsWith("/questionnaire/") &&
+        url.searchParams.get("offset") === String(offset)
+      ) {
+        for (const method of ["json", "text"] as const) {
+          const read = response[method].bind(response);
+          Object.defineProperty(response, method, {
+            value: () =>
+              read().finally(() => {
+                state.__listBodyReads++;
+              }),
+          });
+        }
+      }
+      return response;
+    };
+  }, offset);
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __listBodyReads: number }).__listBodyReads,
+    );
+}
+
+/**
+ * Lets the page finish what a response it has read queues: query updates
+ * notify on a task, and React commits within the next frames.
+ */
+async function settle(page: Page) {
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
   for (let frame = 0; frame < 2; frame++) {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(resolve)),
@@ -226,6 +270,7 @@ test.describe("Questionnaire list page transitions", () => {
     });
 
     const held = await holdListRequest(page, PAGE_SIZE);
+    const bodyReads = await countListBodyReads(page, PAGE_SIZE);
 
     await test.step("Page 2 shows its cached rows while its refresh is slow", async () => {
       await page.locator("#page-2").click();
@@ -245,9 +290,15 @@ test.describe("Questionnaire list page transitions", () => {
     await test.step("Page 2's late reply leaves page 3 on screen", async () => {
       const renders = await recordListRenders(page);
       held.release();
-      // Null when the page cancelled the request it no longer needs.
-      await (await held.requested).response();
-      await nextFrames(page);
+      const response = await (await held.requested).response();
+      if (response) {
+        // The page kept the request: wait until the app has read the late
+        // body, then for what that queues, before reading the renders.
+        await expect.poll(bodyReads).toBe(1);
+        await settle(page);
+      }
+      // Otherwise (null) the page cancelled the request it no longer needs,
+      // so no late reply can arrive and the renders so far are final.
       await expect(questionnaireListTitles(page)).toHaveText(pages[2].titles);
       await expect(page).toHaveURL(queryParam("page", 3));
       expectNeverRendered(await renders(), pages[1].titles);
