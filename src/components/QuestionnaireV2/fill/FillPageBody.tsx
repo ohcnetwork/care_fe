@@ -252,7 +252,11 @@ export function FillPageBody({
     onError: () => toast.error(t("form_submission_discard_failed")),
   });
 
-  const { copyLast, isCopying } = useCopyLastResponse({
+  const {
+    copyLast,
+    isCopying,
+    cancel: cancelCopyLast,
+  } = useCopyLastResponse({
     forms,
     getStore,
     subject,
@@ -260,30 +264,30 @@ export function FillPageBody({
 
   // Both saves capture the current answers and clear the local draft on
   // success. Freeze editing until either request settles so later edits
-  // cannot be discarded with a payload that did not contain them. Copy Last
-  // freezes too: the copied answers would overwrite edits made meanwhile.
+  // cannot be discarded with a payload that did not contain them.
   const frozen =
-    isPending ||
-    serverDraftSave.isSavingDraft ||
-    discardServerDraft.isPending ||
-    isCopying;
+    isPending || serverDraftSave.isSavingDraft || discardServerDraft.isPending;
+  // Copy Last locks editing and saving while it loads (bounded by its
+  // timeout): the copied answers would overwrite edits made meanwhile.
+  // Leaving the session stays available and cancels it.
+  const editingLocked = frozen || isCopying;
 
   // A detected local draft stays untouched until Resume or Discard; a
   // successful submit would delete it unreviewed, so Save waits too.
   const restoredDraftPending = !!autosave.restoredDraft;
   const saveChanges = useCallback(() => {
-    if (frozen || contextRefreshFailed) return;
+    if (editingLocked || contextRefreshFailed) return;
     if (restoredDraftPending) {
       toast.error(t("resolve_draft_before_saving"));
       return;
     }
     void submit();
-  }, [frozen, contextRefreshFailed, restoredDraftPending, submit, t]);
+  }, [editingLocked, contextRefreshFailed, restoredDraftPending, submit, t]);
 
   // A resumed draft (local or server) holds answers before any edit, so it
   // asks before overwriting them, as an edited form does.
   const requestCopyLast = () => {
-    if (frozen) return;
+    if (editingLocked) return;
     if (restoredDraftPending) {
       toast.error(t("resolve_draft_before_copying"));
       return;
@@ -341,6 +345,7 @@ export function FillPageBody({
 
   const closeSession = () => {
     if (frozen) return;
+    cancelCopyLast();
     if (serverDraft) {
       discardServerDraft.mutate(serverDraft);
     } else if (autosave.discardDraft()) {
@@ -357,6 +362,7 @@ export function FillPageBody({
   };
   const minimizeSession = () => {
     if (frozen) return;
+    cancelCopyLast();
     if (continueDraftId) {
       if (!contextRefreshFailed) serverDraftSave.saveDraft();
     } else if (autosave.minimizeDraft()) {
@@ -376,7 +382,7 @@ export function FillPageBody({
     subject,
     forms,
     getStore,
-    frozen,
+    frozen: editingLocked,
   });
 
   const formActions = (
@@ -395,12 +401,16 @@ export function FillPageBody({
         }
       }}
     >
+      {/* Not `disabled` while copying: disabling the focused button would
+          drop keyboard focus to the page. */}
       <Button
         type="button"
         variant="outline"
         size="sm"
         onClick={requestCopyLast}
         disabled={frozen}
+        aria-disabled={isCopying || undefined}
+        aria-busy={isCopying || undefined}
       >
         {isCopying ? (
           <Spinner className="size-4 animate-spin" />
@@ -427,7 +437,7 @@ export function FillPageBody({
           onClick={() => {
             if (!contextRefreshFailed) serverDraftSave.saveDraft();
           }}
-          disabled={frozen || contextRefreshFailed}
+          disabled={editingLocked || contextRefreshFailed}
         >
           {serverDraftSave.isSavingDraft && (
             <Spinner className="size-4 animate-spin" />
@@ -440,7 +450,7 @@ export function FillPageBody({
         size="sm"
         onClick={saveChanges}
         aria-keyshortcuts="Shift+Enter"
-        disabled={frozen || contextRefreshFailed}
+        disabled={editingLocked || contextRefreshFailed}
         className="border border-primary-900/80 bg-linear-to-b from-primary-700 to-primary-800 text-white shadow-sm hover:from-primary-800 hover:to-primary-900"
       >
         {isPending ? (
@@ -501,7 +511,7 @@ export function FillPageBody({
               />
               <FillSessionNotices
                 questionnaireStale={questionnaireStale}
-                frozen={frozen}
+                frozen={editingLocked}
                 resumeLocalDraft={resumeLocalDraft}
                 localDraft={localDraft}
                 serverDraftDropped={serverDraftDropped}
@@ -526,7 +536,7 @@ export function FillPageBody({
                   }
                   onStore={handleStore}
                   onRemove={forms.length > 1 ? removeForm : undefined}
-                  frozen={frozen}
+                  frozen={editingLocked}
                 />
               ))}
               {/* A resumed SERVER draft is one questionnaire's
@@ -547,7 +557,7 @@ export function FillPageBody({
                         type="button"
                         variant="outline"
                         className="border-primary-600 text-primary-800"
-                        disabled={frozen}
+                        disabled={editingLocked}
                       >
                         <Plus className="size-4" />
                         {t("add_questionnaire")}
@@ -597,7 +607,7 @@ export function FillPageBody({
           description={t("copy_last_confirm_description")}
           onConfirm={() => void copyLast()}
           confirmText={t("copy_last")}
-          disabled={frozen}
+          disabled={editingLocked}
         />
       </div>
     </FillSessionTabs>

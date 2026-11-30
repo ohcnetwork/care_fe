@@ -1,6 +1,8 @@
+import { entryIsAnswered } from "@/components/QuestionnaireV2/form/engine/inputs/answeredEntry";
 import {
   errorsAtom,
   responsesAtom,
+  structuredRenderFailedAtom,
 } from "@/components/QuestionnaireV2/form/engine/store";
 
 import type { Code } from "@/types/base/code/code";
@@ -95,7 +97,15 @@ function reviveValue(
     case "integer":
     case "decimal": {
       const value = parseNumber(raw);
-      return value === undefined ? undefined : { type: "number", value };
+      // A question retyped from decimal to integer would otherwise carry a
+      // fraction the backend rejects at submit.
+      if (
+        value === undefined ||
+        (question.type === "integer" && !Number.isInteger(value))
+      ) {
+        return undefined;
+      }
+      return { type: "number", value };
     }
 
     case "quantity": {
@@ -190,9 +200,31 @@ function indexQuestions(
   return index;
 }
 
+/** Every question id at any depth, groups included. */
+function allQuestionIds(questions: Question[], ids = new Set<string>()) {
+  for (const question of questions) {
+    ids.add(question.id);
+    allQuestionIds(question.questions ?? [], ids);
+  }
+  return ids;
+}
+
+/** Whether Copy Last may write this question. Structured answers are
+ *  separate records a stored response never carries, and the clinician
+ *  cannot change a read-only answer once it is written. Groups — plugin
+ *  groups included — hold plain child answers. */
+function isCopyable(question: Question): boolean {
+  if (question.read_only || question.type === "display") return false;
+  if (question.type === "group") return true;
+  return question.type !== "structured" && !question.structured_type;
+}
+
+/** Revives stored results onto the current questions. `skipped` counts
+ *  answered stored items that produced no response, at any depth. */
 function reviveResults(
   questions: Question[],
   stored: unknown[],
+  tally: { skipped: number },
 ): Record<string, QuestionnaireResponse> {
   const byId = indexQuestions(questions);
   const responses: Record<string, QuestionnaireResponse> = {};
@@ -200,19 +232,29 @@ function reviveResults(
   for (const item of stored) {
     if (!isRecord(item) || typeof item.question_id !== "string") continue;
     const question = byId.get(item.question_id);
-    if (!question || responses[question.id]) continue;
+    // A duplicate entry for one question: the first one wins.
+    if (question && responses[question.id]) continue;
+    const answered = hasStoredContent(item);
+    if (!question || !isCopyable(question)) {
+      if (answered) tally.skipped++;
+      continue;
+    }
     const note =
       typeof item.note === "string" && item.note ? item.note : undefined;
 
     if (question.type === "group") {
-      if (!Array.isArray(item.sub_results)) continue;
+      if (!Array.isArray(item.sub_results)) {
+        if (answered) tally.skipped++;
+        continue;
+      }
+      // Answers inside the rows are counted where they are dropped.
       const rows = item.sub_results
         .filter(Array.isArray)
         .map((row) =>
-          Object.values(reviveResults(question.questions ?? [], row)),
+          Object.values(reviveResults(question.questions ?? [], row, tally)),
         )
         .filter((row) => row.length > 0);
-      if (!rows.length) continue;
+      if (!rows.length && !note) continue;
       responses[question.id] = {
         question_id: question.id,
         link_id: question.link_id,
@@ -224,19 +266,14 @@ function reviveResults(
       continue;
     }
 
-    if (
-      question.type === "structured" ||
-      question.type === "display" ||
-      question.structured_type
-    ) {
-      continue;
-    }
-
     const values = (Array.isArray(item.values) ? item.values : [])
       .filter(isRecord)
       .map((entry) => reviveValue(question, entry))
       .filter((entry): entry is ResponseValue => entry !== undefined);
-    if (!values.length && !note) continue;
+    if (!values.length && !note) {
+      if (answered) tally.skipped++;
+      continue;
+    }
 
     const bodySite = asCode(item.body_site);
     const method = asCode(item.method);
@@ -254,27 +291,84 @@ function reviveResults(
   return responses;
 }
 
+/** An unanswered response: no values, and none of the authored defaults
+ *  `initializeResponses` would seed. */
+function emptyResponse(question: Question): QuestionnaireResponse {
+  return {
+    question_id: question.id,
+    link_id: question.link_id,
+    structured_type: question.structured_type ?? null,
+    values: [],
+    ...(question.type === "group" ? { sub_results: [] } : {}),
+  };
+}
+
+/** In copied rows, a child the last form showed but did not answer is left
+ *  empty rather than re-seeded with its authored default. */
+function clearUnansweredInRows(
+  group: Question,
+  merged: QuestionnaireResponse,
+  revived: QuestionnaireResponse | undefined,
+  shownLastTime: Set<string>,
+): QuestionnaireResponse {
+  const children = indexQuestions(group.questions ?? []);
+  return {
+    ...merged,
+    sub_results: merged.sub_results?.map((row, index) => {
+      const revivedRow = new Map(
+        (revived?.sub_results?.[index] ?? []).map((entry) => [
+          entry.question_id,
+          entry,
+        ]),
+      );
+      return row.map((entry) => {
+        const child = children.get(entry.question_id);
+        if (!child) return entry;
+        const revivedEntry = revivedRow.get(entry.question_id);
+        if (!revivedEntry) {
+          return shownLastTime.has(child.id) && isCopyable(child)
+            ? emptyResponse(child)
+            : entry;
+        }
+        return child.type === "group" && entry.sub_results
+          ? clearUnansweredInRows(child, entry, revivedEntry, shownLastTime)
+          : entry;
+      });
+    }),
+  };
+}
+
 export interface CopiedResponses {
-  /** Responses to write over the live ones, keyed by question id. */
+  /** Responses to write over the live ones, keyed by question id: the
+   *  copied answers, plus empty responses for questions the last form
+   *  showed but left unanswered. */
   responses: Record<string, QuestionnaireResponse>;
-  /** Answered questions of the last response that could not be copied:
-   *  removed from the questionnaire, retyped, or with options removed. */
+  /** Questions that received an answer from the last response. */
+  answered: number;
+  /** Answers of the last response that could not be copied: their question
+   *  was removed, retyped, made read-only, or lost the chosen option. */
   skipped: number;
 }
 
-/** Answers of a stored response (`responses` as the API returns it) that
- *  still fit the current questionnaire. */
+/**
+ * Answers of a stored response (`responses` as the API returns it) that
+ * still fit the current questionnaire. `previousQuestions` are the questions
+ * of the questionnaire version that response was submitted against. A
+ * question in it the response left unanswered is cleared, so the copy
+ * matches the last form; a question added since keeps what it has.
+ */
 export function copyableResponses(
   questions: Question[],
   stored: unknown,
+  previousQuestions: Question[] | undefined,
 ): CopiedResponses {
+  const tally = { skipped: 0 };
   const storedItems = Array.isArray(stored) ? stored : [];
-  const revived = reviveResults(questions, storedItems);
+  const revived = reviveResults(questions, storedItems, tally);
   const { responses: merged, dropped } = mergeDraftResponses(
     questions,
     revived,
   );
-  const droppedIds = new Set(dropped.map((answer) => answer.questionId));
 
   const responses: Record<string, QuestionnaireResponse> = {};
   for (const id of Object.keys(revived)) {
@@ -282,35 +376,134 @@ export function copyableResponses(
     const answered =
       !!response?.note ||
       !!response?.sub_results?.length ||
-      !!response?.values.length;
+      !!response?.values.some(entryIsAnswered);
     if (answered) responses[id] = response;
   }
+  const answered = Object.keys(responses).length;
 
-  const answeredCount = storedItems.filter(
-    (item) => isRecord(item) && hasStoredContent(item),
-  ).length;
-  const partial = Object.keys(responses).filter((id) =>
-    droppedIds.has(id),
-  ).length;
-  return {
-    responses,
-    skipped:
-      Math.max(0, answeredCount - Object.keys(responses).length) + partial,
-  };
+  if (previousQuestions) {
+    const shownLastTime = allQuestionIds(previousQuestions);
+    // An answer that could not be copied leaves the live one alone; only a
+    // question the last form left blank is cleared.
+    const answeredLastTime = new Set(
+      storedItems
+        .filter((item) => isRecord(item) && hasStoredContent(item))
+        .map((item) => (item as Record<string, unknown>).question_id),
+    );
+    for (const question of indexQuestions(questions).values()) {
+      const copied = responses[question.id];
+      if (copied && question.type === "group") {
+        responses[question.id] = clearUnansweredInRows(
+          question,
+          copied,
+          revived[question.id],
+          shownLastTime,
+        );
+      } else if (
+        !copied &&
+        !answeredLastTime.has(question.id) &&
+        shownLastTime.has(question.id) &&
+        isCopyable(question)
+      ) {
+        responses[question.id] = emptyResponse(question);
+      }
+    }
+  }
+
+  return { responses, answered, skipped: tally.skipped + dropped.length };
+}
+
+/** A structured answer, or a row holding one, the clinician entered. */
+function hasStructuredAnswer(response: QuestionnaireResponse): boolean {
+  if (response.sub_results?.some((row) => row.some(hasStructuredAnswer))) {
+    return true;
+  }
+  return (
+    !!response.structured_type &&
+    (response.values.some(entryIsAnswered) || !!response.note)
+  );
 }
 
 /**
- * Write copied responses over the live ones. Questions the last response
- * did not answer, and every structured question, keep what they have.
- * Validation errors on the overwritten questions (and their repeat rows)
- * are cleared, as an edit clears them.
+ * Copied rows never carry structured answers, so keep the live ones in
+ * place: row i keeps the live structured answers of row i, and a live row
+ * past the copied ones survives (with every row before it) when it holds
+ * structured answers. Rows keep their positions, which the row-scoped
+ * render-failed marks and React row keys depend on.
+ */
+function keepLiveStructuredRows(
+  live: QuestionnaireResponse[][],
+  copied: QuestionnaireResponse[][],
+): QuestionnaireResponse[][] {
+  let length = copied.length;
+  live.forEach((row, index) => {
+    if (row.some(hasStructuredAnswer)) length = Math.max(length, index + 1);
+  });
+  return Array.from({ length }, (_, index) => {
+    const copiedRow = copied[index];
+    const liveRow = live[index];
+    if (!copiedRow) return liveRow;
+    if (!liveRow) return copiedRow;
+    const liveById = new Map(
+      liveRow.map((entry) => [entry.question_id, entry]),
+    );
+    return copiedRow.map((entry) => {
+      const liveEntry = liveById.get(entry.question_id);
+      if (!liveEntry) return entry;
+      if (entry.structured_type) {
+        return liveEntry.structured_type === entry.structured_type
+          ? liveEntry
+          : entry;
+      }
+      if (entry.sub_results && liveEntry.sub_results) {
+        return {
+          ...entry,
+          sub_results: keepLiveStructuredRows(
+            liveEntry.sub_results,
+            entry.sub_results,
+          ),
+        };
+      }
+      return entry;
+    });
+  });
+}
+
+/** The row index a render-failed key records under top-level group
+ *  `groupId` (see `renderFailedKey`), if any. */
+function renderFailedRow(key: string, groupId: string): number | undefined {
+  const marker = `@${groupId}:`;
+  const at = key.indexOf(marker);
+  if (at === -1) return undefined;
+  return parseInt(key.slice(at + marker.length), 10);
+}
+
+/**
+ * Write copied responses over the live ones. Structured questions keep what
+ * they have, including inside repeating-group rows. Validation errors on
+ * the overwritten questions (and their rows) are cleared, as an edit clears
+ * them, and so are render-failed marks of rows that no longer exist.
  */
 export function applyCopiedResponses(
   store: FormStore,
   copied: Record<string, QuestionnaireResponse>,
 ) {
+  const live = store.get(responsesAtom);
+  const next = { ...live };
+  const rowCounts = new Map<string, number>();
+  for (const [id, response] of Object.entries(copied)) {
+    const liveRows = live[id]?.sub_results;
+    if (response.sub_results && liveRows) {
+      const rows = keepLiveStructuredRows(liveRows, response.sub_results);
+      next[id] = { ...response, sub_results: rows };
+      rowCounts.set(id, rows.length);
+    } else {
+      next[id] = response;
+    }
+  }
+  store.set(responsesAtom, next);
+
   const ids = new Set(Object.keys(copied));
-  store.set(responsesAtom, { ...store.get(responsesAtom), ...copied });
   store.set(errorsAtom, (errors) =>
     errors.filter(
       (error) =>
@@ -318,4 +511,15 @@ export function applyCopiedResponses(
         !ids.has(error.response_path?.[0]?.questionId ?? ""),
     ),
   );
+  store.set(structuredRenderFailedAtom, (failed) => {
+    const kept = new Set(
+      [...failed].filter((key) =>
+        [...rowCounts].every(([groupId, count]) => {
+          const row = renderFailedRow(key, groupId);
+          return row === undefined || row < count;
+        }),
+      ),
+    );
+    return kept.size === failed.size ? failed : kept;
+  });
 }

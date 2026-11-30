@@ -52,6 +52,16 @@ export const actionRegistryKeys = {
 };
 
 /**
+ * The latest response a fill session's Copy Last reads (fetched fresh on
+ * every click). One root, so leaving the session cancels every lookup.
+ */
+export const copyLastKeys = {
+  all: ["copyLastResponse"] as const,
+  latest: (params: Record<string, string | number | undefined>) =>
+    [...copyLastKeys.all, params] as const,
+};
+
+/**
  * Keys for the server-side `form_submission` drafts the fill page saves and
  * resumes (`useSaveServerDraft`, `?continue_draft=`) and the encounter
  * overview lists. Hand-built literals here were a correctness hazard: the
