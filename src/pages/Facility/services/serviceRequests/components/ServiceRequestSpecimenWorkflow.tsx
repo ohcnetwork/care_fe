@@ -6,7 +6,7 @@ import {
   PrinterIcon,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -92,6 +92,7 @@ export function ServiceRequestSpecimenWorkflow({
   pending.sort((a, b) => drawOrder(a.requirement) - drawOrder(b.requirement));
   const {
     identifierOf,
+    identifierInputs,
     rowProps,
     collect,
     resetEntries,
@@ -104,6 +105,8 @@ export function ServiceRequestSpecimenWorkflow({
     false,
   );
   const queryKey = ["serviceRequest", facilityId, serviceRequestId];
+  // The tube whose ID field gets focus once the current collect saves.
+  const focusAfterCollect = useRef<string | null>(null);
 
   const {
     mutate: save,
@@ -117,6 +120,9 @@ export function ServiceRequestSpecimenWorkflow({
       // Keeps the row as it is until it moves to the collected list.
       await queryClient.invalidateQueries({ queryKey });
       resetEntries([referenceId]);
+      const next = focusAfterCollect.current;
+      focusAfterCollect.current = null;
+      if (next) identifierInputs.current.get(next)?.focus();
     },
     onError: () => toast.error(t("specimen_update_error")),
   });
@@ -138,7 +144,16 @@ export function ServiceRequestSpecimenWorkflow({
       return;
     }
     const [collectRequest] = collect([item], facilityId, collector) ?? [];
-    if (collectRequest) save(collectRequest);
+    if (!collectRequest) return;
+    // A tap on a touch screen skips it, so the keyboard doesn't pop up.
+    const fromKeyboard = document.activeElement instanceof HTMLInputElement;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    focusAfterCollect.current =
+      fromKeyboard || !touch
+        ? (pending.find((other) => other !== item && !identifierOf(other))
+            ?.key ?? null)
+        : null;
+    save(collectRequest);
   };
 
   if (!requirements.length) return null;
@@ -159,18 +174,24 @@ export function ServiceRequestSpecimenWorkflow({
 
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-white shadow-xs">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 py-3 sm:px-5">
-        <h5 className="font-semibold text-foreground">{t("specimens")}</h5>
-        <span className="flex items-center gap-1 text-sm text-soft-foreground">
-          {allCollected && (
-            <CircleCheck aria-hidden="true" className="size-4 text-green-600" />
-          )}
-          {t("specimens_collected_progress", {
-            collected: collected.length,
-            total: requirements.length,
-          })}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
+      {/* The count drops under the title on phones, so the buttons keep the title row */}
+      <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-0.5">
+          <h5 className="font-semibold text-foreground">{t("specimens")}</h5>
+          <span className="flex items-center gap-1 text-sm text-soft-foreground">
+            {allCollected && (
+              <CircleCheck
+                aria-hidden="true"
+                className="size-4 text-green-600"
+              />
+            )}
+            {t("specimens_collected_progress", {
+              collected: collected.length,
+              total: requirements.length,
+            })}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           <MultiQRCodePrintSheet
             specimens={getActiveAndDraftSpecimens(request.specimens)}
             open={isQRCodeSheetOpen}

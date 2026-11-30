@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
 import {
@@ -193,11 +192,13 @@ export function SpecimenCollectionRow({
           {inSheet ? (
             <div className="md:order-last">{detailsToggle}</div>
           ) : (
-            <div className="flex items-center gap-1 md:order-last">
+            // On phones the toggle stays by the name and Collect goes last, full width
+            <div className="contents md:order-last md:flex md:items-center md:gap-1">
               <Button
                 variant="primary"
                 onClick={onCollect}
                 disabled={disabled || collecting}
+                className="col-span-full max-md:order-[10000] max-md:w-full"
               >
                 {collecting ? t("saving") : t("collect")}
               </Button>
@@ -211,76 +212,74 @@ export function SpecimenCollectionRow({
                 : "col-span-full md:col-span-1",
             )}
           >
-            <InputGroup
-              className={cn(
-                "bg-background",
-                scanned && "border-green-600/50 bg-green-50/60",
-              )}
-            >
-              <InputGroupInput
-                ref={(input) => {
-                  identifierInput.current = input;
-                  identifierRef(input);
-                }}
-                value={entry.accessionIdentifier}
-                onChange={(e) =>
-                  onChange({ accessionIdentifier: e.target.value })
-                }
-                onKeyDown={(e) => {
-                  if (scanner && e.key === "Enter") {
-                    e.preventDefault();
-                    onIdentifierEnter();
-                  }
-                }}
-                placeholder={t("scan_specimen_id")}
-                aria-label={t("specimen_id")}
-                aria-invalid={!!errors.accessionIdentifier}
-                autoComplete="off"
-                autoFocus={autoFocus}
-                disabled={disabled}
-                className="font-mono placeholder:font-sans"
-              />
-              <InputGroupAddon>
-                {shortcut && !entry.accessionIdentifier ? (
-                  <>
-                    {/* What the collect shortcut clicks: it moves to this ID field. */}
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-hidden
-                      onClick={() => identifierInput.current?.focus()}
-                      className="group-focus-within/input-group:hidden"
-                    >
-                      <ShortcutBadge actionId="collect-specimen" />
-                    </button>
-                    {/* Phones show no shortcut badge, so the icon fills its place. */}
-                    <ScanBarcode
-                      className={cn(
-                        !!getShortcutDisplay("collect-specimen") &&
-                          "hidden group-focus-within/input-group:block",
-                      )}
-                    />
-                  </>
-                ) : scanned ? (
-                  <CircleCheck className="text-green-600" />
-                ) : (
-                  <ScanBarcode />
+            <ButtonGroup className="w-full">
+              <InputGroup
+                className={cn(
+                  "min-w-0 flex-1 bg-background",
+                  scanned && "border-green-600/50 bg-green-50/60",
                 )}
-              </InputGroupAddon>
-              <InputGroupAddon align="inline-end">
-                {/* Skipped by Tab, so one Tab goes from the ID to Qty. */}
-                <InputGroupButton
-                  size="icon-xs"
-                  tabIndex={-1}
-                  onClick={onCameraScan}
+              >
+                <InputGroupAddon>
+                  <ScanBarcode />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={(input) => {
+                    identifierInput.current = input;
+                    identifierRef(input);
+                  }}
+                  value={entry.accessionIdentifier}
+                  onChange={(e) =>
+                    onChange({ accessionIdentifier: e.target.value })
+                  }
+                  onKeyDown={(e) => {
+                    if (scanner && e.key === "Enter") {
+                      e.preventDefault();
+                      onIdentifierEnter();
+                    }
+                  }}
+                  placeholder={t("scan_specimen_id")}
+                  aria-label={t("specimen_id")}
+                  aria-invalid={!!errors.accessionIdentifier}
+                  autoComplete="off"
+                  autoFocus={autoFocus}
                   disabled={disabled}
-                  aria-label={t("scan_with_camera")}
-                  title={t("scan_with_camera")}
-                >
-                  <Camera />
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
+                  className="font-mono placeholder:font-sans"
+                />
+                <InputGroupAddon align="inline-end">
+                  {scanned ? (
+                    <CircleCheck className="text-green-600" />
+                  ) : (
+                    shortcut &&
+                    !entry.accessionIdentifier &&
+                    !!getShortcutDisplay("collect-specimen") && (
+                      // What the collect shortcut clicks: it moves to this ID field.
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-hidden
+                        onClick={() => identifierInput.current?.focus()}
+                        className="group-focus-within/input-group:hidden"
+                      >
+                        <ShortcutBadge actionId="collect-specimen" />
+                      </button>
+                    )
+                  )}
+                </InputGroupAddon>
+              </InputGroup>
+              {/* Skipped by Tab, so one Tab goes from the ID to Qty. */}
+              <Button
+                variant="outline"
+                size="icon"
+                tabIndex={-1}
+                onClick={onCameraScan}
+                disabled={disabled}
+                aria-label={t("scan_with_camera")}
+                title={t("scan_with_camera")}
+                className="bg-background"
+              >
+                <Camera />
+              </Button>
+            </ButtonGroup>
             {errors.accessionIdentifier && (
               <p className="mt-1 text-sm text-destructive">
                 {errors.accessionIdentifier}

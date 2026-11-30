@@ -74,10 +74,12 @@ export function ServiceRequestActions({
   }
 
   return (
-    <div className="ml-auto flex shrink-0 items-center gap-2">
+    // Placed on the header's grid: on phones the report button takes its own row
+    <div className="contents">
       {hasFinalizedReport && (
         <Button
           variant="primary"
+          className="col-span-2 row-start-2 w-full sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:w-auto"
           onClick={() =>
             navigate({
               to: "/facility/$facilityId/patient/$patientId/service_request/$serviceRequestId/diagnostic_reports/print",
@@ -99,7 +101,7 @@ export function ServiceRequestActions({
             <Button
               variant="ghost"
               size="icon"
-              className="text-soft-foreground"
+              className="col-start-2 row-start-1 text-soft-foreground sm:col-start-3"
               aria-label={t("more_actions")}
               disabled={isCancellingServiceRequest}
             >

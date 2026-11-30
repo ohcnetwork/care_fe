@@ -16,6 +16,7 @@ import {
 import { formatName } from "@/Utils/utils";
 
 import { ServiceRequestActions } from "./ServiceRequestActions";
+import { ServiceRequestDetails } from "./ServiceRequestDetails";
 
 interface ServiceRequestHeaderProps {
   request: ServiceRequestReadSpec;
@@ -48,8 +49,8 @@ export function ServiceRequestHeader({
       aria-labelledby={titleId}
       className="relative space-y-4 rounded-lg border border-border bg-white p-4 shadow-xs sm:p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-[1_1_16rem] space-y-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <div className="min-w-0 space-y-1">
           {activityDefinition.healthcare_service && (
             <p className="flex items-center gap-1.5 text-sm text-soft-foreground">
               <Hospital aria-hidden="true" className="size-4 shrink-0" />
@@ -79,6 +80,7 @@ export function ServiceRequestHeader({
             <Badge variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}>
               {t(request.status)}
             </Badge>
+            <Badge variant="outline">{t(request.intent)}</Badge>
           </div>
           {request.requester ? (
             <p className="text-sm text-soft-foreground">
@@ -117,6 +119,8 @@ export function ServiceRequestHeader({
           </p>
         </div>
       )}
+
+      <ServiceRequestDetails request={request} facilityId={facilityId} />
 
       {/* Billing stays in the header so its actions show on load at any width */}
       <div className="border-t border-border pt-4 empty:hidden">

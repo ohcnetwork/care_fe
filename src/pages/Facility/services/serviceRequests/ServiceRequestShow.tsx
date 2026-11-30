@@ -17,7 +17,6 @@ import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticR
 import { EDITABLE_SERVICE_REQUEST_STATUSES } from "@/types/emr/serviceRequest/serviceRequest";
 import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { ServiceRequestCompletion } from "./components/ServiceRequestCompletion";
-import { ServiceRequestDetails } from "./components/ServiceRequestDetails";
 import { ServiceRequestHeader } from "./components/ServiceRequestHeader";
 import {
   SECTION_HIGHLIGHT_CLASS,
@@ -208,12 +207,13 @@ export default function ServiceRequestShow({
     <div className="@container relative min-h-screen bg-soft-background">
       <div
         className={cn(
-          "mx-auto w-full max-w-4xl pt-4 @7xl:max-w-7xl",
+          "mx-auto w-full max-w-4xl pt-4",
           canShowMarkAsCompleteFootBar ? "pb-28" : "pb-5",
         )}
       >
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          {/* Phones give Back its own row so the patient details keep the width */}
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
             <BackButton variant="outline">
               <ArrowLeft />
               {t("back")}
@@ -222,7 +222,7 @@ export default function ServiceRequestShow({
               patient={request.encounter.patient}
               facilityId={facilityId}
               variant="encounter"
-              className="min-w-0 flex-1"
+              className="w-full min-w-0 sm:w-auto sm:flex-1"
             />
           </div>
 
@@ -246,12 +246,11 @@ export default function ServiceRequestShow({
             </Tabs>
           )}
 
-          {/* The details column follows the header in the DOM so phones show it there */}
-          <div className="grid gap-6 @7xl:grid-cols-[minmax(0,1fr)_20rem] @7xl:grid-rows-[auto_auto_auto_1fr]">
+          <div className="space-y-6">
             <div
               id={REQUEST_SECTION_ID}
               className={cn(
-                "min-w-0 scroll-mt-20 transition-shadow duration-500 @7xl:col-start-1",
+                "min-w-0 scroll-mt-20 transition-shadow duration-500",
                 activeSectionId === REQUEST_SECTION_ID &&
                   SECTION_HIGHLIGHT_CLASS,
               )}
@@ -268,26 +267,10 @@ export default function ServiceRequestShow({
               />
             </div>
 
-            <aside
-              className={cn(
-                "min-w-0 space-y-4 @7xl:sticky @7xl:top-4 @7xl:col-start-2 @7xl:row-span-4 @7xl:row-start-1 @7xl:self-start @7xl:overflow-y-auto",
-                // Capped to the screen like EncounterNavigation, less the completion bar
-                canShowMarkAsCompleteFootBar
-                  ? "@7xl:max-h-[calc(100dvh-6rem)]"
-                  : "@7xl:max-h-[calc(100dvh-2rem)]",
-              )}
-            >
-              <ServiceRequestDetails
-                request={request}
-                activityDefinition={activityDefinition}
-                facilityId={facilityId}
-              />
-            </aside>
-
             <div
               id={SPECIMEN_SECTION_ID}
               className={cn(
-                "min-w-0 scroll-mt-20 transition-shadow duration-500 @7xl:col-start-1",
+                "min-w-0 scroll-mt-20 transition-shadow duration-500",
                 activeSectionId === SPECIMEN_SECTION_ID &&
                   SECTION_HIGHLIGHT_CLASS,
               )}
@@ -301,7 +284,7 @@ export default function ServiceRequestShow({
               />
             </div>
 
-            <div className="min-w-0 space-y-6 @7xl:col-start-1">
+            <div className="min-w-0 space-y-6">
               <ServiceRequestReportWorkflow
                 request={request}
                 activityDefinition={activityDefinition}

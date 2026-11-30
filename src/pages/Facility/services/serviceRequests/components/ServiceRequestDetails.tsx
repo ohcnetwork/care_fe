@@ -1,48 +1,90 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Copy, MapPin, Tag as TagIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, MapPin, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { TagBadges } from "@/components/Tags/TagBadges";
 
 import { cn } from "@/lib/utils";
-import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
-import { LocationTypeIcons } from "@/types/location/location";
-import { getLocationPath } from "@/types/location/utils";
+import { LocationRead, LocationTypeIcons } from "@/types/location/location";
 import { formatName } from "@/Utils/utils";
-
-import { ServiceRequestRequirements } from "./ServiceRequestRequirements";
 
 interface ServiceRequestDetailsProps {
   request: ServiceRequestReadSpec;
-  activityDefinition: ActivityDefinitionReadSpec;
   facilityId: string;
+}
+
+const ROW = "grid gap-1 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3";
+
+// Outermost level first, so the ward, floor and bed read in order.
+function LocationPath({ location }: { location: LocationRead }) {
+  const { t } = useTranslation();
+  const levels: LocationRead[] = [];
+  for (
+    let level: LocationRead | undefined = location;
+    level?.id;
+    level = level.parent
+  ) {
+    levels.unshift(level);
+  }
+  return (
+    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      {levels.map((level, index) => {
+        const Icon = LocationTypeIcons[level.form] ?? MapPin;
+        const type = level.form ? t(`location_form__${level.form}`) : undefined;
+        const isPatientSpot = index === levels.length - 1;
+        return (
+          <li key={level.id} className="flex min-w-0 items-center gap-1.5">
+            {index > 0 && (
+              <ChevronRight
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-soft-foreground"
+              />
+            )}
+            {isPatientSpot ? (
+              <Badge variant="sky" title={type}>
+                <Icon aria-hidden="true" />
+                {level.name}
+              </Badge>
+            ) : (
+              <span
+                className="flex min-w-0 items-center gap-1 text-foreground"
+                title={type}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-soft-foreground"
+                />
+                <span className="wrap-break-word">{level.name}</span>
+              </span>
+            )}
+            {type && <span className="sr-only">({type})</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export function ServiceRequestDetails({
   request,
-  activityDefinition,
   facilityId,
 }: ServiceRequestDetailsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  // Folded on narrow screens so the specimens come up sooner
-  const [isOpen, setIsOpen] = useState(false);
-  const titleId = `service-request-details-${request.id}`;
-  const bodyId = `${titleId}-body`;
+  const [showMore, setShowMore] = useState(false);
   const location = request.encounter.current_location;
-  const LocationIcon = (location && LocationTypeIcons[location.form]) || MapPin;
-  const locationParents = location?.parent?.id
-    ? getLocationPath(location, undefined, true)
-    : "";
-  const summary = [t(request.intent), location?.name]
-    .filter(Boolean)
-    .join(" · ");
 
   const copyRequestId = async () => {
     try {
@@ -54,110 +96,20 @@ export function ServiceRequestDetails({
   };
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="rounded-lg border border-border bg-white shadow-xs"
-    >
-      <div className="flex items-center gap-2 px-4 py-3 sm:px-5">
-        <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-base font-semibold text-foreground">
-            {t("request_details")}
-          </h2>
-          {!isOpen && (
-            <p className="truncate text-sm text-soft-foreground @3xl:hidden">
-              {summary}
-            </p>
-          )}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-soft-foreground @3xl:hidden"
-          aria-expanded={isOpen}
-          aria-controls={bodyId}
-          aria-label={isOpen ? t("hide_details") : t("show_details")}
-          onClick={() => setIsOpen((open) => !open)}
-        >
-          <ChevronDown
-            className={cn("transition-transform", isOpen && "rotate-180")}
-          />
-        </Button>
-      </div>
-      {/* Outside the fold, so phones show the note without opening the card */}
-      {request.note && (
-        <div className="space-y-1 border-t border-border px-4 py-3 text-sm sm:px-5">
-          <h3 className="text-sm font-normal text-soft-foreground">
-            {t("note")}
-          </h3>
-          <p className="whitespace-pre-wrap text-foreground wrap-break-word">
-            {request.note}
-          </p>
-        </div>
-      )}
-      <div
-        id={bodyId}
-        className={cn(
-          "divide-y divide-soft-border border-t",
-          request.note ? "border-soft-border" : "border-border",
-          !isOpen && "hidden @3xl:block",
+    <div className="space-y-3 border-t border-border pt-4 text-sm">
+      <dl className="space-y-3">
+        {location && (
+          <div className={ROW}>
+            <dt className="text-soft-foreground">{t("patient_location")}</dt>
+            <dd className="min-w-0">
+              <LocationPath location={location} />
+            </dd>
+          </div>
         )}
-      >
-        <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-3 px-4 py-3 text-sm sm:px-5">
-          <dt className="text-soft-foreground">{t("intent")}</dt>
-          <dd className="text-foreground">{t(request.intent)}</dd>
-          {location && (
-            <>
-              <dt className="text-soft-foreground">{t("patient_location")}</dt>
-              <dd className="min-w-0">
-                <span className="flex items-start gap-1.5 text-foreground">
-                  <LocationIcon
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-soft-foreground"
-                  />
-                  <span className="min-w-0 wrap-break-word">
-                    {location.name}
-                  </span>
-                </span>
-                {locationParents && (
-                  <span className="mt-0.5 block pl-5.5 text-sm wrap-break-word text-soft-foreground">
-                    {locationParents}
-                  </span>
-                )}
-              </dd>
-            </>
-          )}
-          {request.created_by && (
-            <>
-              <dt className="text-soft-foreground">{t("created_by")}</dt>
-              <dd className="text-foreground wrap-break-word">
-                {formatName(request.created_by)}
-              </dd>
-            </>
-          )}
-          <dt className="text-soft-foreground">{t("request_id")}</dt>
-          <dd className="-my-1 flex min-w-0 items-center gap-1">
-            <span
-              className="truncate font-mono text-foreground"
-              title={request.id}
-            >
-              {request.id}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="shrink-0 text-soft-foreground"
-              aria-label={t("copy")}
-              onClick={copyRequestId}
-            >
-              <Copy />
-            </Button>
-          </dd>
-        </dl>
-        <div className="space-y-2 px-4 py-3 sm:px-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-normal text-soft-foreground">
-              {t("tags")}
-            </h3>
+        <div className={cn(ROW, "sm:items-center")}>
+          <dt className="text-soft-foreground">{t("tags")}</dt>
+          <dd className="flex min-w-0 flex-wrap items-center gap-2">
+            <TagBadges tags={request.tags} />
             <TagAssignmentSheet
               entityType="service_request"
               entityId={request.id}
@@ -170,23 +122,69 @@ export function ServiceRequestDetails({
               }}
               patientId={request.encounter.patient.id}
               trigger={
-                <Button variant="ghost" className="-mr-2 text-soft-foreground">
-                  <TagIcon className="size-4" />
+                <Button variant="outline" size="sm">
+                  <Plus />
                   {t("add_tags")}
                 </Button>
               }
             />
-          </div>
-          <TagBadges tags={request.tags} />
+          </dd>
         </div>
-        {!!activityDefinition.observation_result_requirements?.length && (
-          <div className="px-4 py-3 sm:px-5">
-            <ServiceRequestRequirements
-              activityDefinition={activityDefinition}
-            />
+        {request.note && (
+          <div className={ROW}>
+            <dt className="text-soft-foreground">{t("note")}</dt>
+            <dd className="whitespace-pre-wrap text-foreground wrap-break-word">
+              {request.note}
+            </dd>
           </div>
         )}
-      </div>
-    </section>
+      </dl>
+      <Collapsible open={showMore} onOpenChange={setShowMore}>
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 text-soft-foreground"
+          >
+            <ChevronDown
+              className={cn("transition-transform", showMore && "rotate-180")}
+            />
+            {t("more_details")}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <dl className="space-y-3 pt-2">
+            {request.created_by && (
+              <div className={ROW}>
+                <dt className="text-soft-foreground">{t("created_by")}</dt>
+                <dd className="text-foreground wrap-break-word">
+                  {formatName(request.created_by)}
+                </dd>
+              </div>
+            )}
+            <div className={cn(ROW, "sm:items-center")}>
+              <dt className="text-soft-foreground">{t("request_id")}</dt>
+              <dd className="flex min-w-0 items-center gap-1">
+                <span
+                  className="truncate font-mono text-foreground"
+                  title={request.id}
+                >
+                  {request.id}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="shrink-0 text-soft-foreground"
+                  aria-label={t("copy")}
+                  onClick={copyRequestId}
+                >
+                  <Copy />
+                </Button>
+              </dd>
+            </div>
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   );
 }
