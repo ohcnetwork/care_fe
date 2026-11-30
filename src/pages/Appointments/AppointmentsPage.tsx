@@ -394,7 +394,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 items-start sm:items-center">
           <div className="flex items-center justify-between gap-2">
             <Label className="text-sm font-medium">{t("auto_refresh")}</Label>
             <Switch

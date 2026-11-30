@@ -48,8 +48,9 @@ export function PatientSearchDialog({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // A patient found by an identifier opens on Patient Home, which confirms
-  // them as the patient search page does; a scan gives only their id, so it
-  // opens their page.
+  // them by phone number and year of birth as the patient search page does.
+  // A scan gives only their id, and Patient Home can't confirm a record
+  // without a year of birth: those open their page.
   const openPatient = (
     patientId: string | undefined,
     _name?: string,
@@ -57,13 +58,13 @@ export function PatientSearchDialog({
   ) => {
     if (!patientId) return;
     onOpenChange(false);
-    if (patient) {
+    if (patient?.year_of_birth) {
       navigate({
         to: "/facility/$facilityId/patients/home",
         params: { facilityId },
         search: {
           phone_number: patient.phone_number,
-          year_of_birth: patient.year_of_birth?.toString() ?? "",
+          year_of_birth: patient.year_of_birth.toString(),
           partial_id: patient.id.slice(0, 5),
         },
       });

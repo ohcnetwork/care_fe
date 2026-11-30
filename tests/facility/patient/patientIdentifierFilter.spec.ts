@@ -113,51 +113,66 @@ for (const list of lists) {
     page,
   }) => {
     const queries = trackApiQueries(page);
-    await page.goto(list.path);
-    await pickPatientByPhone(page);
 
-    await expect(page).toHaveURL(
-      (url) =>
-        url.searchParams.get(list.urlParam) === fullPatient.id &&
-        url.searchParams.get("patient_name") === fullPatient.name,
-    );
-    await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
-    // One search at a time: the input stays off while the chip is applied.
-    await expect(patientSearchBox(page)).not.toBeEditable();
-    await expect
-      .poll(() =>
-        queries.some((params) => params.get(list.apiParam) === fullPatient.id),
-      )
-      .toBe(true);
+    await test.step("Pick a patient found by phone number", async () => {
+      await page.goto(list.path);
+      await pickPatientByPhone(page);
+    });
 
-    await appliedPatientChip(page)
-      .getByRole("button", { name: "Remove patient" })
-      .click();
-    await expect(page).toHaveURL((url) => !url.searchParams.get(list.urlParam));
-    await expect(appliedPatientChip(page)).toHaveCount(0);
-    await expect(patientSearchBox(page)).toBeEditable();
+    await test.step("The list filters by the patient", async () => {
+      await expect(page).toHaveURL(
+        (url) =>
+          url.searchParams.get(list.urlParam) === fullPatient.id &&
+          url.searchParams.get("patient_name") === fullPatient.name,
+      );
+      await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
+      // One search at a time: the input stays off while the chip is applied.
+      await expect(patientSearchBox(page)).not.toBeEditable();
+      await expect
+        .poll(() =>
+          queries.some(
+            (params) => params.get(list.apiParam) === fullPatient.id,
+          ),
+        )
+        .toBe(true);
+    });
+
+    await test.step("Removing the chip drops the filter", async () => {
+      await appliedPatientChip(page)
+        .getByRole("button", { name: "Remove patient" })
+        .click();
+      await expect(page).toHaveURL(
+        (url) => !url.searchParams.get(list.urlParam),
+      );
+      await expect(appliedPatientChip(page)).toHaveCount(0);
+      await expect(patientSearchBox(page)).toBeEditable();
+    });
   });
 }
 
 test("a list keeps a patient from a link and a scan replaces it", async ({
   page,
 }) => {
-  await page.goto(
-    `${facilityPath}/billing/account?patient_filter=${fullPatient.id}&patient_name=${encodeURIComponent(fullPatient.name)}`,
-  );
-  await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
+  await test.step("Open the list with a patient in its link", async () => {
+    await page.goto(
+      `${facilityPath}/billing/account?patient_filter=${fullPatient.id}&patient_name=${encodeURIComponent(fullPatient.name)}`,
+    );
+    await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
+  });
 
   // A handheld scanner's burst into the locked input applies the scanned
   // patient instead.
-  const scanned = faker.string.uuid();
-  await patientSearchBox(page).focus();
-  await page.keyboard.type(scanned);
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("patient_filter") === scanned,
-  );
-  await expect(appliedPatientChip(page)).toContainText("Scanned patient");
-  await expect(appliedPatientChip(page)).toContainText("Unverified");
+  await test.step("Scan another patient", async () => {
+    const scanned = faker.string.uuid();
+    await patientSearchBox(page).focus();
+    await page.keyboard.type(scanned);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("patient_filter") === scanned,
+    );
+    await expect(appliedPatientChip(page)).toContainText("Scanned patient");
+    await expect(appliedPatientChip(page)).toContainText("Unverified");
+  });
 });
 
 test("a list filter offers no Add New Patient unless the page asks for it", async ({
@@ -176,24 +191,34 @@ test("a list filter offers no Add New Patient unless the page asks for it", asyn
 test("a partial record is confirmed by year of birth before it filters", async ({
   page,
 }) => {
-  await page.goto(`${facilityPath}/billing/invoices`);
-  await patientSearchBox(page).pressSequentially("9876500000", { delay: 50 });
-  await page.getByRole("option", { name: partialPatient.name }).click();
+  await test.step("Pick a partial record", async () => {
+    await page.goto(`${facilityPath}/billing/invoices`);
+    await patientSearchBox(page).pressSequentially("9876500000", {
+      delay: 50,
+    });
+    await page.getByRole("option", { name: partialPatient.name }).click();
+  });
 
   const year = page.getByRole("textbox", { name: /year of birth/i });
-  await year.fill("1985");
-  await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page.getByRole("alert")).toHaveText(
-    /year of birth doesn't match/i,
-  );
-  await year.fill("1990");
-  await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page).toHaveURL(
-    (url) =>
-      url.searchParams.get("patient") === verifiedPatient.id &&
-      url.searchParams.get("patient_name") === verifiedPatient.name,
-  );
-  expect(page.url()).not.toContain(partialPatient.id);
+
+  await test.step("A wrong year of birth is refused", async () => {
+    await year.fill("1985");
+    await page.getByRole("button", { name: "Verify" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      /year of birth doesn't match/i,
+    );
+  });
+
+  await test.step("The right year filters by the full record", async () => {
+    await year.fill("1990");
+    await page.getByRole("button", { name: "Verify" }).click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get("patient") === verifiedPatient.id &&
+        url.searchParams.get("patient_name") === verifiedPatient.name,
+    );
+    expect(page.url()).not.toContain(partialPatient.id);
+  });
 });
 
 // The pharmacy sheets pick their patient with the same search.
@@ -204,30 +229,39 @@ test.describe("Pharmacy sheets", () => {
   test("New Dispense picks a patient and opens their Patient Home to dispense", async ({
     page,
   }) => {
-    await page.goto(`${locationPath}/medication_dispense`);
-    await page.getByRole("button", { name: /^new dispense/i }).click();
     const sheet = page.getByRole("dialog", { name: "New Dispense" });
-    await expect(
-      sheet.getByRole("button", { name: "Add New Patient" }),
-    ).toBeVisible();
 
-    await patientPicker(sheet).pressSequentially("9876543210", { delay: 50 });
-    await page.getByRole("option", { name: fullPatient.name }).click();
-    await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
-    await expect(
-      sheet.getByRole("button", { name: "Add New Patient" }),
-    ).toHaveCount(0);
+    await test.step("Open New Dispense", async () => {
+      await page.goto(`${locationPath}/medication_dispense`);
+      await page.getByRole("button", { name: /^new dispense/i }).click();
+      await expect(
+        sheet.getByRole("button", { name: "Add New Patient" }),
+      ).toBeVisible();
+    });
 
-    await sheet.getByRole("button", { name: "Proceed to Dispense" }).click();
-    await expect(page).toHaveURL(
-      (url) =>
-        url.pathname === `${facilityPath}/patients/home` &&
-        url.searchParams.get("phone_number") === fullPatient.phone_number &&
-        url.searchParams.get("year_of_birth") ===
-          String(fullPatient.year_of_birth) &&
-        url.searchParams.get("partial_id") === fullPatient.id.slice(0, 5) &&
-        url.searchParams.get("flow") === "dispense",
-    );
+    await test.step("Pick a patient", async () => {
+      await patientPicker(sheet).pressSequentially("9876543210", {
+        delay: 50,
+      });
+      await page.getByRole("option", { name: fullPatient.name }).click();
+      await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
+      await expect(
+        sheet.getByRole("button", { name: "Add New Patient" }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("Proceed to their Patient Home", async () => {
+      await sheet.getByRole("button", { name: "Proceed to Dispense" }).click();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `${facilityPath}/patients/home` &&
+          url.searchParams.get("phone_number") === fullPatient.phone_number &&
+          url.searchParams.get("year_of_birth") ===
+            String(fullPatient.year_of_birth) &&
+          url.searchParams.get("partial_id") === fullPatient.id.slice(0, 5) &&
+          url.searchParams.get("flow") === "dispense",
+      );
+    });
   });
 
   test("Create Medication Return confirms a partial record before using it", async ({
@@ -241,6 +275,56 @@ test.describe("Pharmacy sheets", () => {
           json: { count: 1, results: [{ id: faker.string.uuid() }] },
         }),
     );
+    const sheet = page.getByRole("dialog", {
+      name: "Create Medication Return",
+    });
+    const name = sheet.getByRole("textbox", { name: "Name", exact: true });
+
+    await test.step("Pick and confirm a partial record", async () => {
+      await page.goto(`${locationPath}/medication_return`);
+      await page
+        .getByRole("button", { name: /^create medication return/i })
+        .click();
+      await patientPicker(sheet).pressSequentially("9876500000", {
+        delay: 50,
+      });
+      await page.getByRole("option", { name: partialPatient.name }).click();
+      await page.getByRole("textbox", { name: /year of birth/i }).fill("1990");
+      await page.getByRole("button", { name: "Verify" }).click();
+    });
+
+    // The full record, not the partial one, names the return.
+    await test.step("The full record names the return", async () => {
+      await expect(appliedPatientChip(page)).toContainText(
+        verifiedPatient.name,
+      );
+      await expect(name).toHaveValue(
+        `Medication Return - ${verifiedPatient.name}`,
+      );
+    });
+
+    await test.step("Removing the chip clears the form", async () => {
+      await appliedPatientChip(page)
+        .getByRole("button", { name: "Remove patient" })
+        .click();
+      await expect(appliedPatientChip(page)).toHaveCount(0);
+      await expect(name).toHaveCount(0);
+      await expect(patientPicker(sheet)).toBeEditable();
+    });
+  });
+
+  test("a scan loads the scanned patient's record", async ({ page }) => {
+    const scanned = { ...fullPatient, id: faker.string.uuid() };
+    await page.route(
+      `**/api/v1/facility/${searchFacility.id}/account/**`,
+      (route) =>
+        route.fulfill({
+          json: { count: 1, results: [{ id: faker.string.uuid() }] },
+        }),
+    );
+    await page.route(`**/api/v1/patient/${scanned.id}/`, (route) =>
+      route.fulfill({ json: scanned }),
+    );
     await page.goto(`${locationPath}/medication_return`);
     await page
       .getByRole("button", { name: /^create medication return/i })
@@ -249,24 +333,15 @@ test.describe("Pharmacy sheets", () => {
       name: "Create Medication Return",
     });
 
-    await patientPicker(sheet).pressSequentially("9876500000", { delay: 50 });
-    await page.getByRole("option", { name: partialPatient.name }).click();
-    await page.getByRole("textbox", { name: /year of birth/i }).fill("1990");
-    await page.getByRole("button", { name: "Verify" }).click();
+    // A handheld scanner types the whole code at once, then Enter.
+    await patientPicker(sheet).focus();
+    await page.keyboard.type(scanned.id);
+    await page.keyboard.press("Enter");
 
-    // The full record, not the partial one, names the return.
-    await expect(appliedPatientChip(page)).toContainText(verifiedPatient.name);
-    const name = sheet.getByRole("textbox", { name: "Name", exact: true });
-    await expect(name).toHaveValue(
-      `Medication Return - ${verifiedPatient.name}`,
-    );
-
-    // Removing the chip clears the patient and the form.
-    await appliedPatientChip(page)
-      .getByRole("button", { name: "Remove patient" })
-      .click();
-    await expect(appliedPatientChip(page)).toHaveCount(0);
-    await expect(name).toHaveCount(0);
-    await expect(patientPicker(sheet)).toBeEditable();
+    // The record, not just the scanned id, names the return.
+    await expect(appliedPatientChip(page)).toContainText(scanned.name);
+    await expect(
+      sheet.getByRole("textbox", { name: "Name", exact: true }),
+    ).toHaveValue(`Medication Return - ${scanned.name}`);
   });
 });

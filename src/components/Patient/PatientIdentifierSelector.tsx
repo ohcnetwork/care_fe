@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -5,11 +6,12 @@ import { Button } from "@/components/ui/button";
 
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 
+import query from "@/Utils/request/query";
 import {
   PartialPatientModel,
   PatientListRead,
-  PatientRead,
 } from "@/types/emr/patient/patient";
+import patientApi from "@/types/emr/patient/patientApi";
 
 export interface PatientIdentifierSelectorProps {
   selectedPatient: PatientListRead | PartialPatientModel | null;
@@ -29,6 +31,7 @@ export function PatientIdentifierSelector({
   onRegisterNewPatient,
 }: PatientIdentifierSelectorProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
 
   return (
     <div className="flex flex-col gap-3">
@@ -36,10 +39,19 @@ export function PatientIdentifierSelector({
         label={t("select_patient")}
         patientId={selectedPatient?.id}
         patientName={selectedPatient?.name}
-        onSelect={(id, name, patient) => {
-          if (!id) onClearPatient();
-          // A scan gives only the patient's id.
-          else onPatientSelect(patient ?? ({ id, name } as PatientRead));
+        onSelect={async (id, _name, patient) => {
+          if (!id) return onClearPatient();
+          // A scan gives only the patient's id: load their record. A failed
+          // load shows its error and selects no one.
+          const record =
+            patient ??
+            (await queryClient
+              .query({
+                queryKey: ["patient", id],
+                queryFn: query(patientApi.get, { pathParams: { id } }),
+              })
+              .catch(() => undefined));
+          if (record) onPatientSelect(record);
         }}
         scanLabelClassName="hidden sm:inline"
       />

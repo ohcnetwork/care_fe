@@ -58,53 +58,68 @@ test.beforeEach(async ({ page }) => {
 test("finds a patient by phone number and opens their Patient Home", async ({
   page,
 }) => {
-  await page.goto(`${facilityPath}/overview`);
-  await expect(headerSearch(page)).toContainText("Search patients");
-  await openSearch(page, { navigate: false });
-  await expect(searchBox(page)).toHaveAttribute(
-    "placeholder",
-    "Patient phone or ID, or an action",
-  );
+  await test.step("Open the search from the header", async () => {
+    await page.goto(`${facilityPath}/overview`);
+    await expect(headerSearch(page)).toContainText("Search patients");
+    await openSearch(page, { navigate: false });
+    await expect(searchBox(page)).toHaveAttribute(
+      "placeholder",
+      "Patient phone or ID, or an action",
+    );
+  });
 
   // As in the list filters, Auto recognises a full phone number and lists
   // its patients at once.
-  await searchBox(page).pressSequentially("9876543210", { delay: 50 });
-  await searchDialog(page)
-    .getByRole("option", { name: fullPatient.name })
-    .click();
+  await test.step("Pick a patient found by phone number", async () => {
+    await searchBox(page).pressSequentially("9876543210", { delay: 50 });
+    await searchDialog(page)
+      .getByRole("option", { name: fullPatient.name })
+      .click();
+  });
 
-  await expectPatientHome(page, fullPatient);
-  await expect(searchDialog(page)).toBeHidden();
+  await test.step("Their Patient Home opens", async () => {
+    await expectPatientHome(page, fullPatient);
+    await expect(searchDialog(page)).toBeHidden();
+  });
 });
 
 test("confirms a partial record's year of birth before opening it", async ({
   page,
 }) => {
-  await page.goto(`${facilityPath}/overview`);
-  await expect(headerSearch(page)).toBeVisible();
-  // Cmd/Ctrl+K opens it too. Tests run with a Windows user agent, so the
-  // app expects Ctrl.
-  await page.keyboard.press("Control+k");
-  await expect(searchBox(page)).toBeFocused();
+  await test.step("Open the search with Cmd/Ctrl+K", async () => {
+    await page.goto(`${facilityPath}/overview`);
+    await expect(headerSearch(page)).toBeVisible();
+    // Tests run with a Windows user agent, so the app expects Ctrl.
+    await page.keyboard.press("Control+k");
+    await expect(searchBox(page)).toBeFocused();
+  });
 
-  await searchBox(page).pressSequentially("9876500000", { delay: 50 });
-  await searchDialog(page)
-    .getByRole("option", { name: partialPatient.name })
-    .click();
+  await test.step("Pick a partial record", async () => {
+    await searchBox(page).pressSequentially("9876500000", { delay: 50 });
+    await searchDialog(page)
+      .getByRole("option", { name: partialPatient.name })
+      .click();
+  });
+
   const year = searchDialog(page).getByRole("textbox", {
     name: /year of birth/i,
   });
-  await year.fill("1985");
-  await searchDialog(page).getByRole("button", { name: "Verify" }).click();
-  await expect(searchDialog(page).getByRole("alert")).toHaveText(
-    /year of birth doesn't match/i,
-  );
 
-  await year.fill("1990");
-  await searchDialog(page).getByRole("button", { name: "Verify" }).click();
-  // The full record's id, never the partial one.
-  await expectPatientHome(page, verifiedPatient);
-  expect(page.url()).not.toContain(partialPatient.id);
+  await test.step("A wrong year of birth is refused", async () => {
+    await year.fill("1985");
+    await searchDialog(page).getByRole("button", { name: "Verify" }).click();
+    await expect(searchDialog(page).getByRole("alert")).toHaveText(
+      /year of birth doesn't match/i,
+    );
+  });
+
+  await test.step("The right year opens the full record", async () => {
+    await year.fill("1990");
+    await searchDialog(page).getByRole("button", { name: "Verify" }).click();
+    // The full record's id, never the partial one.
+    await expectPatientHome(page, verifiedPatient);
+    expect(page.url()).not.toContain(partialPatient.id);
+  });
 });
 
 test("a handheld scan opens the scanned patient's page", async ({ page }) => {
@@ -115,6 +130,22 @@ test("a handheld scan opens the scanned patient's page", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${facilityPath}/patient/${scanned}`);
   await expect(searchDialog(page)).toBeHidden();
+});
+
+test("a patient without a year of birth opens their page", async ({ page }) => {
+  // Patient Home confirms a patient by their year of birth.
+  const noYear = {
+    ...fullPatient,
+    id: faker.string.uuid(),
+    year_of_birth: null,
+  };
+  await page.route("**/api/v1/patient/search/", (route) =>
+    route.fulfill({ json: { partial: false, results: [noYear] } }),
+  );
+  await openSearch(page);
+  await searchBox(page).pressSequentially("9876543210", { delay: 50 });
+  await searchDialog(page).getByRole("option", { name: noYear.name }).click();
+  await expect(page).toHaveURL(`${facilityPath}/patient/${noYear.id}`);
 });
 
 test("lists the page's actions after the patients and runs them", async ({
@@ -143,26 +174,31 @@ test("lists the page's actions after the patients and runs them", async ({
   const expanded = await sidebarToggle.getAttribute("aria-expanded");
   await openSearch(page, { navigate: false });
 
-  // Before anything is typed, the actions are listed.
   const toggleSidebar = searchDialog(page).getByRole("option", {
     name: /^toggle sidebar/i,
   });
-  await expect(toggleSidebar).toBeVisible();
 
-  // Typed text looks up a patient first; matching actions follow.
-  await searchBox(page).pressSequentially("toggle", { delay: 50 });
-  const options = searchDialog(page).getByRole("option");
-  await expect(options).toHaveCount(3);
-  await expect(options.first()).toHaveText(/hospital id toggle/i);
-  await expect(options.nth(1)).toHaveText(/^toggle sidebar/i);
-  await expect(options.last()).toHaveText("Add New Patient");
+  await test.step("Before anything is typed, the actions are listed", async () => {
+    await expect(toggleSidebar).toBeVisible();
+  });
 
-  await toggleSidebar.click();
-  await expect(searchDialog(page)).toBeHidden();
-  await expect(sidebarToggle).not.toHaveAttribute(
-    "aria-expanded",
-    expanded ?? "",
-  );
+  await test.step("Typed text looks up a patient first", async () => {
+    await searchBox(page).pressSequentially("toggle", { delay: 50 });
+    const options = searchDialog(page).getByRole("option");
+    await expect(options).toHaveCount(3);
+    await expect(options.first()).toHaveText(/hospital id toggle/i);
+    await expect(options.nth(1)).toHaveText(/^toggle sidebar/i);
+    await expect(options.last()).toHaveText("Add New Patient");
+  });
+
+  await test.step("An action runs against the page", async () => {
+    await toggleSidebar.click();
+    await expect(searchDialog(page)).toBeHidden();
+    await expect(sidebarToggle).not.toHaveAttribute(
+      "aria-expanded",
+      expanded ?? "",
+    );
+  });
 });
 
 test("always offers Add New Patient last, also when a lookup finds none", async ({
@@ -173,64 +209,75 @@ test("always offers Add New Patient last, also when a lookup finds none", async 
   const addPatient = searchDialog(page).getByRole("option", {
     name: "Add New Patient",
   });
-  // Before anything is typed, after the page's actions.
-  await expect(options.last()).toHaveText("Add New Patient");
 
-  // After the patients found.
-  await searchBox(page).pressSequentially("9876543210", { delay: 50 });
-  await expect(
-    searchDialog(page).getByRole("option", { name: fullPatient.name }),
-  ).toBeVisible();
-  await expect(options).toHaveCount(2);
-  await expect(options.last()).toHaveText("Add New Patient");
-
-  // In their place when there are none.
-  await searchBox(page).fill("");
-  await searchBox(page).pressSequentially(unknownPhone.slice(3), {
-    delay: 50,
+  await test.step("Before anything is typed, after the actions", async () => {
+    await expect(options.last()).toHaveText("Add New Patient");
   });
-  await expect(
-    searchDialog(page)
-      .getByRole("status")
-      .filter({ hasText: "No patient found" }),
-  ).toHaveText("No patient found with this Phone Number");
-  await expect(options).toHaveCount(1);
-  // The form starts with the number searched for.
-  await addPatient.click();
-  await expect(page).toHaveURL(
-    (url) =>
-      url.pathname === `${facilityPath}/patient/create` &&
-      url.searchParams.get("phone_number") === unknownPhone,
-  );
-  await expect(searchDialog(page)).toBeHidden();
-  await expect(
-    page.getByRole("textbox", { name: /^phone number/i }).first(),
-  ).toHaveValue(/90000\s?00000/);
 
-  // Without a phone number, the form starts empty.
-  await openSearch(page);
-  await searchBox(page).pressSequentially("Ravi", { delay: 50 });
-  await addPatient.click();
-  await expect(page).toHaveURL(
-    (url) =>
-      url.pathname === `${facilityPath}/patient/create` &&
-      !url.searchParams.has("phone_number"),
-  );
+  await test.step("After the patients found", async () => {
+    await searchBox(page).pressSequentially("9876543210", { delay: 50 });
+    await expect(
+      searchDialog(page).getByRole("option", { name: fullPatient.name }),
+    ).toBeVisible();
+    await expect(options).toHaveCount(2);
+    await expect(options.last()).toHaveText("Add New Patient");
+  });
+
+  await test.step("In their place when there are none", async () => {
+    await searchBox(page).fill("");
+    await searchBox(page).pressSequentially(unknownPhone.slice(3), {
+      delay: 50,
+    });
+    await expect(
+      searchDialog(page)
+        .getByRole("status")
+        .filter({ hasText: "No patient found" }),
+    ).toHaveText("No patient found with this Phone Number");
+    await expect(options).toHaveCount(1);
+  });
+
+  await test.step("The form starts with the number searched for", async () => {
+    await addPatient.click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `${facilityPath}/patient/create` &&
+        url.searchParams.get("phone_number") === unknownPhone,
+    );
+    await expect(searchDialog(page)).toBeHidden();
+    await expect(
+      page.getByRole("textbox", { name: /^phone number/i }).first(),
+    ).toHaveValue(/90000\s?00000/);
+  });
+
+  await test.step("Without a phone number, the form starts empty", async () => {
+    await openSearch(page);
+    await searchBox(page).pressSequentially("Ravi", { delay: 50 });
+    await addPatient.click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `${facilityPath}/patient/create` &&
+        !url.searchParams.has("phone_number"),
+    );
+  });
 });
 
 test("Escape closes the search from its input or its list", async ({
   page,
 }) => {
-  await openSearch(page);
-  await page.keyboard.press("Escape");
-  await expect(searchDialog(page)).toBeHidden();
+  await test.step("From the input", async () => {
+    await openSearch(page);
+    await page.keyboard.press("Escape");
+    await expect(searchDialog(page)).toBeHidden();
+  });
 
-  await openSearch(page, { navigate: false });
-  const list = searchDialog(page).getByRole("listbox");
-  await list.focus();
-  await expect(list).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(searchDialog(page)).toBeHidden();
+  await test.step("From the list", async () => {
+    await openSearch(page, { navigate: false });
+    const list = searchDialog(page).getByRole("listbox");
+    await list.focus();
+    await expect(list).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(searchDialog(page)).toBeHidden();
+  });
 });
 
 test("opens as a drawer on mobile and finds a patient", async ({ page }) => {

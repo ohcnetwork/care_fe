@@ -107,20 +107,25 @@ export async function mockPatientSearchApis(page: Page) {
           patient_facility_identifier_configs: [],
         },
       });
+    // Only a phone number search, normalized to E.164, finds anyone.
     if (pathname === "/api/v1/patient/search/") {
-      const { value } = route.request().postDataJSON();
+      const { config, value } = route.request().postDataJSON();
+      const results =
+        config !== phoneConfig.id
+          ? []
+          : value === fullPatient.phone_number
+            ? [fullPatient]
+            : value === partialPatient.phone_number
+              ? [partialPatient]
+              : [];
       return route.fulfill({
-        json:
-          value === partialPatient.phone_number
-            ? { partial: true, results: [partialPatient] }
-            : value === unknownPhone
-              ? { partial: false, results: [] }
-              : { partial: false, results: [fullPatient] },
+        json: { partial: results[0] === partialPatient, results },
       });
     }
     if (pathname === "/api/v1/patient/search_retrieve/") {
       const body = route.request().postDataJSON();
-      return body.year_of_birth === "1990" &&
+      return body.phone_number === partialPatient.phone_number &&
+        body.year_of_birth === "1990" &&
         body.partial_id === partialPatient.partial_id
         ? route.fulfill({ json: verifiedPatient })
         : route.fulfill({ status: 400, json: { detail: "No match" } });

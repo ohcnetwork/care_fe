@@ -897,17 +897,19 @@ export function PatientIdentifierFilter({
       ) : (
         <>
           {/* Said here, not as the list's empty state: the add row may
-              follow. */}
-          {lookup && !patientLookup.data?.results.length && (
-            <p
-              role="status"
-              className="p-4 text-center text-sm text-muted-foreground"
-            >
-              {t("patient_search_no_patients", {
-                identifier: lookup.config.config.display,
-              })}
-            </p>
-          )}
+              follow. A failed lookup shows its error instead. */}
+          {lookup &&
+            patientLookup.isSuccess &&
+            !patientLookup.data.results.length && (
+              <p
+                role="status"
+                className="p-4 text-center text-sm text-muted-foreground"
+              >
+                {t("patient_search_no_patients", {
+                  identifier: lookup.config.config.display,
+                })}
+              </p>
+            )}
           <ComboboxEmpty className="not-empty:p-4">
             {!lookup && term ? t("no_results") : null}
           </ComboboxEmpty>
