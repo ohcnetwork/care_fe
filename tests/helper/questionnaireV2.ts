@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 
+import { waitForApiList } from "./searchParams";
 import { expectToast } from "./ui";
 
 /** Deterministic fixtures seeded by the setup project
@@ -12,6 +13,23 @@ export const VERSIONED_SLUG = "e2e-versioned";
 /** 18 records named `E2E Pagination 001..018`, facility-scoped, active. */
 export const PAGINATION_TITLE_PREFIX = "E2E Pagination";
 export const PAGINATION_FIXTURE_COUNT = 18;
+/** 32 records named `E2E Admin List 001..032`, instance-scoped drafts (so no
+ *  form picker lists them): 001..020 encounter, 021..032 patient. */
+export const ADMIN_LIST_TITLE_PREFIX = "E2E Admin List";
+export const ADMIN_LIST_FIXTURE_COUNT = 32;
+export const ADMIN_LIST_ENCOUNTER_COUNT = 20;
+
+/** `${prefix} 001` … `${prefix} ${count}`, the titles of a numbered fixture set. */
+export function numberedFixtureTitles(
+  prefix: string,
+  count: number,
+  start = 1,
+): string[] {
+  return Array.from(
+    { length: count - start + 1 },
+    (_, index) => `${prefix} ${String(start + index).padStart(3, "0")}`,
+  );
+}
 
 /** Reads the admin bearer token captured by tests/setup/auth.setup.ts. */
 export function adminApiHeaders(): Record<string, string> {
@@ -97,6 +115,10 @@ export interface CreateQuestionnaireOptions {
   title: string;
   /** Status radio to pick before saving (display label); default Draft. */
   status?: "Active" | "Draft" | "Retired";
+  /** Subject type radio to pick (display label); default is the mount's
+   *  first option — Patient on admin, Encounter on facility settings. */
+  subjectType?:
+    "Patient" | "Encounter" | "Referral" | "Location" | "Device" | "Facility";
 }
 
 /**
@@ -106,7 +128,7 @@ export interface CreateQuestionnaireOptions {
  */
 export async function createQuestionnaire(
   page: Page,
-  { basePath, title, status }: CreateQuestionnaireOptions,
+  { basePath, title, status, subjectType }: CreateQuestionnaireOptions,
 ): Promise<string> {
   await page.goto(`${basePath}/new`);
   await page.getByRole("textbox", { name: "Title" }).pressSequentially(title);
@@ -114,6 +136,12 @@ export async function createQuestionnaire(
     await page
       .getByRole("radiogroup", { name: "Status" })
       .getByRole("radio", { name: status })
+      .click();
+  }
+  if (subjectType) {
+    await page
+      .getByRole("radiogroup", { name: "Subject Type" })
+      .getByRole("radio", { name: subjectType, exact: true })
       .click();
   }
   await page.getByRole("button", { name: "Save Questionnaire" }).click();
@@ -151,6 +179,80 @@ export async function selectQuestionnaireStatusTab(
     .locator("label")
     .filter({ has: page.getByRole("radio", { name: status, exact: true }) })
     .click();
+}
+
+/** Picks an option (display label, or "All") in the list's subject type filter. */
+export async function selectQuestionnaireSubjectType(
+  page: Page,
+  option: string,
+): Promise<void> {
+  await page
+    .locator('[data-slot="filter-select"]')
+    .getByRole("button")
+    .filter({ hasText: "Subject Type" })
+    .click();
+  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+}
+
+/** The rows of the questionnaire list (desktop table), in display order. */
+export function questionnaireListRows(page: Page): Locator {
+  return page.locator('[data-slot="table-body"] tr');
+}
+
+/** The title cell of each questionnaire list row, in display order. */
+export function questionnaireListTitles(page: Page): Locator {
+  return questionnaireListRows(page).locator("td:first-child");
+}
+
+export interface QuestionnaireListResult {
+  /** Total matches across all pages. */
+  count: number;
+  ids: string[];
+  titles: string[];
+}
+
+/**
+ * Runs `action`, waits for the list request whose query has every `params`
+ * entry (`null`: the key is absent), and asserts the table shows exactly the
+ * rows of that response, in order — so a stale or half-rendered page fails
+ * instead of being read. Returns the response's rows.
+ */
+export async function loadQuestionnaireListPage(
+  page: Page,
+  action: () => Promise<unknown>,
+  params: Record<string, string | null>,
+): Promise<QuestionnaireListResult> {
+  const response = waitForApiList(page, "/questionnaire/", (search) =>
+    Object.entries(params).every(([key, value]) =>
+      value === null ? !search.has(key) : search.get(key) === value,
+    ),
+  );
+  await action();
+  const body = (await (await response).json()) as {
+    count: number;
+    results: { id: string; title: string }[];
+  };
+  const titles = body.results.map(({ title }) => title);
+  await expect(questionnaireListTitles(page)).toHaveText(titles);
+  return { count: body.count, ids: body.results.map(({ id }) => id), titles };
+}
+
+/**
+ * Asserts `current` repeats no row of `previous` pages — the list is ordered
+ * by a unique key, so a row seen on one page must never show on another.
+ */
+export function expectNoRepeatedRows(
+  previous: QuestionnaireListResult[],
+  current: QuestionnaireListResult,
+): void {
+  const seen = new Set(previous.flatMap(({ ids }) => ids));
+  const repeated = current.titles.filter((_, index) =>
+    seen.has(current.ids[index]),
+  );
+  expect(repeated, "rows already listed on an earlier page").toEqual([]);
+  expect(new Set(current.ids).size, "rows repeated within the page").toBe(
+    current.ids.length,
+  );
 }
 
 /**
