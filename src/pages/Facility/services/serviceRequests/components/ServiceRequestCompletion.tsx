@@ -42,8 +42,9 @@ export function ServiceRequestCompletion({
 
   // Same query as the charge items section, so it is served from the cache
   const { data: chargeItems } = useQuery({
-    queryKey: ["chargeItems", facilityId, request.id],
-    queryFn: query(chargeItemApi.listChargeItem, {
+    // Every page, so the unpaid count covers all items
+    queryKey: ["chargeItems", facilityId, request.id, "all"],
+    queryFn: query.paginated(chargeItemApi.listChargeItem, {
       pathParams: { facilityId },
       queryParams: {
         service_resource: ChargeItemServiceResource.service_request,
