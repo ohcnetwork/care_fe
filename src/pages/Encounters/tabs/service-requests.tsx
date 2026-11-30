@@ -3,6 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { ClipboardListIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { getPermissions } from "@/common/Permissions";
+import { usePermissions } from "@/context/PermissionContext";
+
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -29,6 +32,7 @@ import query from "@/Utils/request/query";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { ServiceRequestSelectionBar } from "@/pages/Facility/services/serviceRequests/components/ServiceRequestSelectionBar";
 import { useServiceRequestSelection } from "@/pages/Facility/services/serviceRequests/components/useServiceRequestSelection";
+import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import { Priority, Status } from "@/types/emr/serviceRequest/serviceRequest";
 import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 
@@ -41,6 +45,12 @@ export const EncounterServiceRequestTab = () => {
     canWriteClinicalData,
   } = useEncounter();
   const { t } = useTranslation();
+  const { facility } = useCurrentFacilitySilently();
+  const { hasPermission } = usePermissions();
+  const { canWriteSpecimen } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
   const {
     qParams,
     updateQuery,
@@ -70,6 +80,7 @@ export const EncounterServiceRequestTab = () => {
   const selection = useServiceRequestSelection(data?.results ?? [], {
     enabled:
       canWriteClinicalData &&
+      canWriteSpecimen &&
       (!qParams.status || qParams.status === Status.active),
     resetKey: JSON.stringify(qParams),
   });
