@@ -1,4 +1,9 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -126,6 +131,40 @@ export interface CreateQuestionnaireOptions {
   subjectType?: QuestionnaireSubjectTypeLabel;
 }
 
+/** Whether `request` creates a questionnaire (`POST /api/v1/questionnaire/`). */
+export function isQuestionnaireCreateRequest(request: Request): boolean {
+  return (
+    request.method() === "POST" &&
+    /\/api\/v1\/questionnaire\/$/.test(new URL(request.url()).pathname)
+  );
+}
+
+/** Records every questionnaire create request the page sends. */
+export function trackQuestionnaireCreateRequests(page: Page): Request[] {
+  const requests: Request[] = [];
+  page.on("request", (request) => {
+    if (isQuestionnaireCreateRequest(request)) requests.push(request);
+  });
+  return requests;
+}
+
+/** A Status option on the questionnaire create and detail forms. */
+export function questionnaireStatusRadio(page: Page, name: string): Locator {
+  return page
+    .getByRole("radiogroup", { name: "Status" })
+    .getByRole("radio", { name, exact: true });
+}
+
+/** A Subject Type option on the questionnaire create form. */
+export function questionnaireSubjectTypeRadio(
+  page: Page,
+  name: string,
+): Locator {
+  return page
+    .getByRole("radiogroup", { name: "Subject Type" })
+    .getByRole("radio", { name, exact: true });
+}
+
 /**
  * Drives the v2 create form end-to-end: open `${basePath}/new`, type the
  * title, submit, wait for the created toast and the detail-page redirect.
@@ -138,10 +177,7 @@ export async function createQuestionnaire(
   await page.goto(`${basePath}/new`);
   await page.getByRole("textbox", { name: "Title" }).pressSequentially(title);
   if (status) {
-    await page
-      .getByRole("radiogroup", { name: "Status" })
-      .getByRole("radio", { name: status })
-      .click();
+    await questionnaireStatusRadio(page, status).click();
   }
   if (subjectType) {
     await page
