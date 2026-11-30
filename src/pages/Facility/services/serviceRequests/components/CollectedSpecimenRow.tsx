@@ -41,6 +41,8 @@ export function CollectedSpecimenRow({
 }: CollectedSpecimenRowProps) {
   const { t } = useTranslation();
   const [showDetails, setShowDetails] = useState(false);
+  // "+ Add" opens the step picker too, so the next key types into its search.
+  const [stepPickerOpen, setStepPickerOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const {
     discardSpecimen,
@@ -99,7 +101,10 @@ export function CollectedSpecimenRow({
       variant="link"
       className="h-auto justify-self-start p-0"
       aria-label={t("process_specimen")}
-      onClick={() => setShowDetails(true)}
+      onClick={() => {
+        setShowDetails(true);
+        setStepPickerOpen(true);
+      }}
     >
       <Plus />
       {t("add")}
@@ -186,7 +191,10 @@ export function CollectedSpecimenRow({
           variant="ghost"
           size="icon"
           className={cn("text-soft-foreground", showDetails && "bg-muted")}
-          onClick={() => setShowDetails(!showDetails)}
+          onClick={() => {
+            setShowDetails(!showDetails);
+            setStepPickerOpen(false);
+          }}
           aria-expanded={showDetails}
           aria-label={t("more_details")}
           disabled={!hasDetails}
@@ -225,6 +233,8 @@ export function CollectedSpecimenRow({
             onUpdateProcessing={handleUpdateProcessing}
             hasReport={hasReport}
             disableEdit={disableEdit}
+            stepPickerOpen={stepPickerOpen}
+            onStepPickerOpenChange={setStepPickerOpen}
           />
         </div>
       )}

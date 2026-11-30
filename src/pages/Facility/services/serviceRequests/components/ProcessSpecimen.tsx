@@ -35,6 +35,8 @@ interface ProcessSpecimenProps {
   /** Steps can't be added once a report exists. */
   hasReport: boolean;
   disableEdit: boolean;
+  stepPickerOpen?: boolean;
+  onStepPickerOpenChange?: (open: boolean) => void;
 }
 
 export function ProcessSpecimen({
@@ -43,6 +45,8 @@ export function ProcessSpecimen({
   existingProcessing = [],
   hasReport,
   disableEdit,
+  stepPickerOpen,
+  onStepPickerOpenChange,
 }: ProcessSpecimenProps) {
   const [noteDialog, setNoteDialog] = useState<{
     open: boolean;
@@ -191,6 +195,8 @@ export function ProcessSpecimen({
             onSelect={handleSelectStep}
             value={null}
             disabled={disableEdit}
+            open={stepPickerOpen}
+            onOpenChange={onStepPickerOpenChange}
           />
         </div>
       )}
