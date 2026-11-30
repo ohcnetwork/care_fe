@@ -91,10 +91,7 @@ import {
   SearchField,
 } from "@/components/Patient/patient-identifier-filter/identifierFields";
 import { PatientBirthYearCheck } from "@/components/Patient/patient-identifier-filter/PatientBirthYearCheck";
-import {
-  SCAN_KEY_GAP_MS,
-  useScannerBurst,
-} from "@/components/Patient/patient-identifier-filter/useScannerBurst";
+import { useScannerBurst } from "@/components/Patient/patient-identifier-filter/useScannerBurst";
 import PatientIDScanDialog from "@/components/Scan/PatientIDScanDialog";
 
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -185,6 +182,7 @@ interface PatientIdentifierFilterProps {
   lookupControl?: {
     value: PatientIdentifierLookup | null;
     onChange: (lookup: PatientIdentifierLookup | null) => void;
+    renderRegistrationLink?: (phoneNumber?: string) => ReactNode;
   };
   autoFocus?: boolean;
   /** The applied patient, from the URL: a chip before the input. */
@@ -302,8 +300,9 @@ export function PatientIdentifierFilter({
     setPreference((prev) => ({ ...prev, country: next }));
   const [draft, setDraft] = useState(lookupControl?.value?.value ?? "");
   const [open, setOpen] = useState(false);
-  const [ownLookup, setOwnLookup] =
-    useState<PatientIdentifierLookup | null>(null);
+  const [ownLookup, setOwnLookup] = useState<PatientIdentifierLookup | null>(
+    null,
+  );
   const lookup = lookupControl ? lookupControl.value : ownLookup;
   const setLookup = lookupControl?.onChange ?? setOwnLookup;
   const [pending, setPending] = useState<PartialPatientModel | null>(null);
@@ -442,6 +441,7 @@ export function PatientIdentifierFilter({
     nextField: SearchField,
     text: string,
     nextCountry: Country,
+    retyped = false,
   ) => {
     const value = text.trim();
     if (!value) return false;
@@ -456,7 +456,7 @@ export function PatientIdentifierFilter({
     if (ready.length !== 1) return false;
     const [{ config, check }] = ready;
     setPending(null);
-    setLookup({ config, value: check.value, display: check.display });
+    setLookup({ config, value: check.value, display: check.display, retyped });
     return true;
   };
 
@@ -699,7 +699,7 @@ export function PatientIdentifierFilter({
     // In a lookup, more typing searches the same identifier again, while the
     // text still fits it.
     const again =
-      lookup && !prefixed && next.trim()
+      lookup && nextField !== "auto" && !prefixed && next.trim()
         ? {
             config: lookup.config,
             check: checkIdentifier(lookup.config, next, country),
@@ -712,7 +712,8 @@ export function PatientIdentifierFilter({
         display: again.check.display,
         retyped: true,
       });
-    } else if (!lookupIfReady(nextField, next, country)) setLookup(null);
+    } else if (!lookupIfReady(nextField, next, country, !!lookup))
+      setLookup(null);
     setOpen(next.trim() !== "");
   };
 
@@ -781,10 +782,6 @@ export function PatientIdentifierFilter({
     else onSelect(undefined);
     inputRef.current?.focus();
   };
-  // With a chip applied the input takes no text, so a handheld scanner's keys
-  // into it are gathered here: a rapid burst, then Enter, applies the patient.
-  const lockedScan = useRef({ typed: "", last: 0 });
-
   // The search types, grouped as the selector lists them (popup or drawer).
   const fieldGroups: {
     key: string;
@@ -1362,35 +1359,18 @@ export function PatientIdentifierFilter({
                 placeholder={locked && !hintFits ? undefined : placeholder}
                 onBlur={() => setArmed(null)}
                 onKeyDown={(event) => {
+                  // Read the raw burst even when the phone field strips letters
+                  // or an applied chip makes the input read-only.
+                  const raw = scanner.read(event);
+                  const scannedId = raw && scannedPatientId(raw);
+                  if (scannedId) {
+                    event.preventDefault();
+                    event.preventBaseUIHandler();
+                    setArmed(null);
+                    applyScan(scannedId);
+                    return;
+                  }
                   if (locked) {
-                    // A handheld scanner's code: a rapid burst, then Enter.
-                    // It replaces the applied search.
-                    const scan = lockedScan.current;
-                    if (event.key === "Enter" && scan.typed) {
-                      const typed = scan.typed;
-                      scan.typed = "";
-                      const scannedId = scanner.isScannerEnter(typed, event)
-                        ? scannedPatientId(typed)
-                        : null;
-                      if (scannedId) {
-                        event.preventDefault();
-                        event.preventBaseUIHandler();
-                        setArmed(null);
-                        applyScan(scannedId);
-                        return;
-                      }
-                    } else if (
-                      event.key.length === 1 &&
-                      !event.ctrlKey &&
-                      !event.metaKey &&
-                      !event.altKey
-                    ) {
-                      const rapid =
-                        event.timeStamp - scan.last <= SCAN_KEY_GAP_MS;
-                      scan.typed = (rapid ? scan.typed : "") + event.key;
-                      scan.last = event.timeStamp;
-                      scanner.track(event);
-                    }
                     // Read-only. Backspace or Delete highlights the last
                     // chip, and again removes it; a held key does neither.
                     // Escape, or any other key, drops the highlight.
@@ -1408,23 +1388,7 @@ export function PatientIdentifierFilter({
                     ) {
                       setArmed(null);
                     }
-                    return;
                   }
-                  scanner.track(event);
-                  if (
-                    event.key === "Enter" &&
-                    scanner.isScannerEnter(draft, event)
-                  ) {
-                    const scannedId = scannedPatientId(draft);
-                    if (scannedId) {
-                      event.preventDefault();
-                      event.preventBaseUIHandler();
-                      applyScan(scannedId);
-                      return;
-                    }
-                  }
-                  // Backspace in the empty input does nothing more: the field
-                  // stays as picked.
                 }}
               />
             </div>
@@ -1493,6 +1457,7 @@ export function PatientIdentifierFilter({
           </ComboboxContent>
         )}
       </Combobox>
+      {lookupControl?.renderRegistrationLink?.(typedPhone)}
       <PatientIDScanDialog
         open={scanOpen}
         onOpenChange={setScanOpen}

@@ -141,7 +141,25 @@ test("Search Patients keeps the selected patient's appointment action after an i
   const search = patientSearchBox(page);
   await expect(search).toBeFocused();
   await expect(page.getByRole("tablist")).toHaveCount(0);
+  const register = page.getByRole("link", { name: /add new patient/i });
+  await expect(register).toHaveAttribute(
+    "href",
+    `${facilityPath}/patient/create`,
+  );
+  await search.fill(fullPatient.phone_number);
+  await expect(
+    page.getByRole("row", { name: new RegExp(fullPatient.name) }),
+  ).toBeVisible();
   await search.fill("9876500000");
+  await expect(
+    page.getByRole("option", { name: /^ABHA Number/i }),
+  ).toBeVisible();
+  await search.press("Escape");
+  await expect(register).toHaveAttribute(
+    "href",
+    `${facilityPath}/patient/create?${new URLSearchParams({ phone_number: partialPatient.phone_number })}`,
+  );
+  await search.press("ArrowDown");
   await page.getByRole("option", { name: /^phone number/i }).click();
   await page
     .getByRole("row", { name: new RegExp(partialPatient.name) })
@@ -173,14 +191,57 @@ test("Search Patients starts from a linked phone number and uses the edited numb
   const search = patientSearchBox(page);
   await expect(search).toHaveValue(fullPatient.phone_number);
   await search.fill(unknownPhone);
-  await expect(page.getByRole("heading", { name: /no patient record/i }))
-    .toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /no patient record/i }),
+  ).toBeVisible();
+  const register = page.getByRole("link", { name: /add new patient/i });
+  await expect(register).toHaveCount(1);
+  await expect(page.locator("#patient-search-results")).toContainText(
+    "Add New Patient",
+  );
   await search.press("Shift+Enter");
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === `${facilityPath}/patient/create` &&
       url.searchParams.get("phone_number") === unknownPhone,
   );
+});
+
+test("Search Patients keeps handheld scans working in a linked phone field", async ({
+  page,
+}) => {
+  await page.goto(
+    `${facilityPath}/patients?${new URLSearchParams({ phone_number: fullPatient.phone_number })}`,
+  );
+  await expect(
+    page.getByRole("row", { name: new RegExp(fullPatient.name) }),
+  ).toBeVisible();
+  await patientSearchBox(page).focus();
+  await page.keyboard.type(fullPatient.id);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`${facilityPath}/patient/${fullPatient.id}`);
+});
+
+test("Search Patients keeps registration secondary when lookup fails and lets staff retry", async ({
+  page,
+}) => {
+  const api = "**/api/v1/patient/search/";
+  await page.route(api, (route) =>
+    route.fulfill({ status: 400, json: { detail: "Search unavailable" } }),
+  );
+  await page.goto(`${facilityPath}/patients`);
+  await patientSearchBox(page).fill(fullPatient.phone_number);
+  const results = page.locator("#patient-search-results");
+  const retry = results.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await expect(
+    results.getByRole("link", { name: /add new patient/i }),
+  ).toHaveCount(0);
+  await page.unroute(api);
+  await retry.click();
+  await expect(
+    results.getByRole("row", { name: new RegExp(fullPatient.name) }),
+  ).toBeVisible();
 });
 
 for (const list of lists) {

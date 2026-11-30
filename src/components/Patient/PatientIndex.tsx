@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,7 +41,6 @@ import { isPhoneConfig } from "@/components/Patient/patient-identifier-filter/id
 import { getPermissions } from "@/common/Permissions";
 import { GENDER_TYPES } from "@/common/constants";
 
-import CareIcon from "@/CAREUI/icons/CareIcon";
 import { PLUGIN_Component } from "@/PluginEngine";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
@@ -110,7 +109,7 @@ function PatientSearchPage({
   const phoneNumber =
     lookup && isPhoneConfig(lookup.config) ? lookup.value : undefined;
 
-  const { data: patientList, isFetching } = useQuery({
+  const { data: patientList, isFetching, isError, refetch } = useQuery({
     queryKey: ["patient-search", facilityId, lookup?.config.id, lookup?.value],
     queryFn: query.debounced(patientApi.search, {
       body: {
@@ -121,6 +120,8 @@ function PatientSearchPage({
     }),
     enabled: !!lookup,
   });
+  const noMatches =
+    !!lookup && !isFetching && !isError && patientList?.results.length === 0;
 
   const navigateToVerify = (
     patient: PartialPatientModel | PatientRead,
@@ -210,10 +211,6 @@ function PatientSearchPage({
                 "w-full",
               )}
             />
-            <AddPatientButton
-              facilityId={facilityId}
-              phoneNumber={phoneNumber}
-            />
           </div>
         )}
         <div className="space-y-6 mt-6">
@@ -230,24 +227,44 @@ function PatientSearchPage({
 
           <div>
             <div className="space-y-6">
-              <PatientIdentifierFilter
-                autoFocus
-                lookupControl={{ value: lookup, onChange: setLookup }}
-                onSelect={(patientId) => {
-                  if (patientId) {
-                    navigate({
-                      to: "/facility/$facilityId/patient/$patientId/{-$tab}",
-                      params: { facilityId, patientId },
-                    });
-                  }
-                }}
-              />
+              <div className="space-y-1">
+                <PatientIdentifierFilter
+                  autoFocus
+                  lookupControl={{
+                    value: lookup,
+                    onChange: setLookup,
+                    renderRegistrationLink: (typedPhone) =>
+                      canCreatePatient &&
+                      !noMatches && (
+                        <AddPatientLink
+                          facilityId={facilityId}
+                          phoneNumber={typedPhone}
+                        />
+                      ),
+                  }}
+                  onSelect={(patientId) => {
+                    if (patientId) {
+                      navigate({
+                        to: "/facility/$facilityId/patient/$patientId/{-$tab}",
+                        params: { facilityId, patientId },
+                      });
+                    }
+                  }}
+                />
+              </div>
 
               <div className="min-h-[200px]" id="patient-search-results">
                 {lookup &&
-                  (isFetching || !patientList ? (
+                  (isError && !isFetching ? (
+                    <div className="flex items-center justify-center gap-2 py-10">
+                      <p role="status">{t("patient_search_lookup_failed")}</p>
+                      <Button variant="outline" onClick={() => refetch()}>
+                        {t("retry")}
+                      </Button>
+                    </div>
+                  ) : isFetching || !patientList ? (
                     <TableSkeleton count={5} />
-                  ) : !patientList.results.length ? (
+                  ) : noMatches ? (
                     <div className="flex flex-col items-center justify-center py-10 text-center">
                       <h3 className="text-lg font-semibold">
                         {t("no_patient_record_found")}
@@ -258,9 +275,9 @@ function PatientSearchPage({
                         })}
                       </p>
                       {canCreatePatient && (
-                        <AddPatientButton
+                        <AddPatientLink
                           facilityId={facilityId}
-                          outline
+                          primary
                           phoneNumber={phoneNumber}
                         />
                       )}
@@ -426,33 +443,34 @@ function PatientSearchPage({
   );
 }
 
-function AddPatientButton({
+function AddPatientLink({
   facilityId,
-  outline,
+  primary,
   phoneNumber,
 }: {
   facilityId: string;
-  outline?: boolean;
+  primary?: boolean;
   phoneNumber?: string;
 }) {
   const { t } = useTranslation();
 
   return (
-    <Button
-      variant={outline ? "outline" : "primary_gradient"}
-      className="gap-3 group"
-      onClick={() =>
-        navigate({
-          to: "/facility/$facilityId/patient/create",
-          params: { facilityId },
-          search: phoneNumber ? { phone_number: phoneNumber } : undefined,
-        })
-      }
+    <Link
+      to="/facility/$facilityId/patient/create"
+      params={{ facilityId }}
+      search={phoneNumber ? { phone_number: phoneNumber } : {}}
+      className={cn(
+        primary
+          ? buttonVariants({ variant: "primary" })
+          : "inline-flex min-h-9 items-center rounded-sm px-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+        "gap-2",
+      )}
       data-shortcut-id="submit-action"
     >
-      <CareIcon icon="l-plus" className="size-4" />
-      {t("add_new_patient")}
-      <ShortcutBadge actionId="submit-action" className="bg-white" />
-    </Button>
+      <span className={primary ? undefined : "underline underline-offset-4"}>
+        {t("add_new_patient")}
+      </span>
+      <ShortcutBadge actionId="submit-action" />
+    </Link>
   );
 }
