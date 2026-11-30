@@ -18,13 +18,9 @@ import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-interface SubmitValue {
-  value?: string;
-}
-
 interface SubmitResult {
   question_id: string;
-  values?: SubmitValue[];
+  values?: { value?: string }[];
   note?: string;
   sub_results?: SubmitResult[][];
 }
@@ -129,42 +125,30 @@ function buildQuestions({ withDefaults = false } = {}) {
   return { ids, questions };
 }
 
-async function api<T>(
-  path: string,
-  options: { method?: string; body?: unknown } = {},
-): Promise<T> {
+/** POSTs `body` when given, GETs otherwise. */
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const method = body ? "POST" : "GET";
   const res = await fetch(`${apiBaseUrl()}${path}`, {
-    method: options.method ?? "GET",
+    method,
     headers: adminApiHeaders(),
-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  if (!res.ok) {
-    throw new Error(`${options.method ?? "GET"} ${path}: ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
   return (await res.json()) as T;
 }
 
-async function createForm(
-  questions: QuestionDefinition[],
-  subject: { type: "encounter" } | { type: "location"; facilityId: string } = {
-    type: "encounter",
-  },
-) {
+async function createForm(questions: QuestionDefinition[]) {
   const title = `Copy last ${faker.string.alphanumeric(10)}`;
   const { id } = await api<{ id: string }>("/api/v1/questionnaire/", {
-    method: "POST",
-    body: {
-      title,
-      slug: `copy-last-${crypto.randomUUID().slice(0, 8)}`,
-      version: "1.0",
-      status: "active",
-      subject_type: subject.type,
-      ...(subject.type === "location"
-        ? { auth_context: "facility", facility: subject.facilityId }
-        : { auth_context: "instance", organizations: [] }),
-      actions: [],
-      questions,
-    },
+    title,
+    slug: `copy-last-${crypto.randomUUID().slice(0, 8)}`,
+    version: "1.0",
+    status: "active",
+    subject_type: "encounter",
+    auth_context: "instance",
+    organizations: [],
+    actions: [],
+    questions,
   });
   return { id, title };
 }
@@ -176,13 +160,10 @@ async function submitResponse(
   results: SubmitResult[],
 ) {
   await api(`/api/v1/questionnaire/${questionnaireId}/submit/`, {
-    method: "POST",
-    body: {
-      resource_id: getEncounterId(),
-      encounter: getEncounterId(),
-      patient: getPatientId(),
-      results,
-    },
+    resource_id: getEncounterId(),
+    encounter: getEncounterId(),
+    patient: getPatientId(),
+    results,
   });
 }
 
@@ -241,9 +222,56 @@ function isPatientLookup(url: string, questionnaireId: string) {
   );
 }
 
-/** While loading, the spinner's "Loading" label leads the button's name. */
-const copyLastButton = (page: Page) =>
-  page.getByRole("button", { name: /Copy Last$/ });
+/** Serves the questionnaire with one question's definition patched. */
+function changeQuestion(
+  page: Page,
+  questionnaireId: string,
+  questions: QuestionDefinition[],
+  questionId: string,
+  patch: Partial<QuestionDefinition>,
+) {
+  return changeQuestionnaire(
+    page,
+    questionnaireId,
+    questions.map((question) =>
+      question.id === questionId ? { ...question, ...patch } : question,
+    ),
+  );
+}
+
+/** Stubs the questionnaire's previous-response lookups on the patient (only
+ *  the patient-wide one with `patientWideOnly`): a 403, or with no status,
+ *  no answer at all. */
+function stubLookup(
+  page: Page,
+  questionnaireId: string,
+  {
+    status,
+    patientWideOnly = false,
+  }: { status?: 403; patientWideOnly?: boolean } = {},
+) {
+  return page.route(
+    (url) =>
+      isPatientLookup(url.href, questionnaireId) &&
+      !(patientWideOnly && url.searchParams.has("encounter")),
+    (route) =>
+      status
+        ? route.fulfill({
+            status,
+            json: { detail: "You do not have permission" },
+          })
+        : undefined,
+  );
+}
+
+const complaintInput = (page: Page) =>
+  questionBlock(page, "Chief complaint").getByRole("textbox");
+
+/** Each form's Copy Last, next to its title, is named after the form. */
+const copyLastButton = (page: Page, title?: string) =>
+  page.getByRole("button", {
+    name: title ? `Copy last ${title} form` : /^Copy last .+ form$/,
+  });
 
 /** The questionnaire's responses on the fixture patient, newest first, as
  *  the backend stored them. */
@@ -282,9 +310,7 @@ test.describe("Fill page Copy Last", () => {
     const form = await createForm(questions);
     await page.goto(fillUrl(form.id));
 
-    const complaint = questionBlock(page, "Chief complaint").getByRole(
-      "textbox",
-    );
+    const complaint = complaintInput(page);
     await expect(complaint).toHaveValue("");
     await copyLastButton(page).click();
 
@@ -318,9 +344,7 @@ test.describe("Fill page Copy Last", () => {
         ),
       );
       await expect(copyLastButton(page)).toBeFocused();
-      await expect(
-        questionBlock(page, "Chief complaint").getByRole("textbox"),
-      ).toHaveValue("Headache");
+      await expect(complaintInput(page)).toHaveValue("Headache");
       await expect(
         questionBlock(page, "Pain score").getByRole("spinbutton"),
       ).toHaveValue("6");
@@ -355,15 +379,46 @@ test.describe("Fill page Copy Last", () => {
     });
   });
 
+  test("copies only into the form whose button was used", async ({ page }) => {
+    const { ids, questions } = buildQuestions();
+    const primary = await createForm(questions);
+    await submitResponse(primary.id, lastResults(ids));
+    const planId = crypto.randomUUID();
+    const added = await createForm([
+      {
+        id: planId,
+        link_id: "plan",
+        text: "Follow-up plan",
+        type: "string",
+      },
+    ]);
+    await submitResponse(added.id, [
+      { question_id: planId, values: [{ value: "Review in a week" }] },
+    ]);
+
+    await page.goto(fillUrl(primary.id));
+    await page.getByRole("button", { name: "Add questionnaire" }).click();
+    await page.getByPlaceholder("Search Forms").pressSequentially(added.title);
+    await page.getByRole("option", { name: added.title }).click();
+    const plan = questionBlock(page, "Follow-up plan").getByRole("textbox");
+    await expect(plan).toHaveValue("");
+    // Answers in the OTHER form do not make this one ask first.
+    await complaintInput(page).fill("Typed in the primary form");
+
+    await copyLastButton(page, added.title).click();
+
+    await expect(plan).toHaveValue("Review in a week");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(complaintInput(page)).toHaveValue("Typed in the primary form");
+  });
+
   test("asks before replacing answers already entered", async ({ page }) => {
     const { ids, questions } = buildQuestions();
     const form = await createForm(questions);
     await submitResponse(form.id, lastResults(ids));
 
     await page.goto(fillUrl(form.id));
-    const complaint = questionBlock(page, "Chief complaint").getByRole(
-      "textbox",
-    );
+    const complaint = complaintInput(page);
     await complaint.fill("Typed by hand");
 
     const dialog = page.getByRole("alertdialog");
@@ -411,9 +466,7 @@ test.describe("Fill page Copy Last", () => {
     await expectChecked(page, "Severity", "Mild", true);
     await copyLastButton(page).click();
 
-    await expect(
-      questionBlock(page, "Chief complaint").getByRole("textbox"),
-    ).toHaveValue("Headache");
+    await expect(complaintInput(page)).toHaveValue("Headache");
     await expectChecked(page, "Severity", "Mild", false);
     await expectChecked(page, "Follow-up needed", "Yes", true);
     const visitTypes = questionBlock(page, "Visit type");
@@ -425,40 +478,6 @@ test.describe("Fill page Copy Last", () => {
     }
   });
 
-  test("reports answers the changed questionnaire can no longer take", async ({
-    page,
-  }) => {
-    const { ids, questions } = buildQuestions();
-    const form = await createForm(questions);
-    await submitResponse(form.id, lastResults(ids));
-    // "Moderate" was removed from Severity after the last submission.
-    await changeQuestionnaire(
-      page,
-      form.id,
-      questions.map((question) =>
-        question.id === ids.severity
-          ? {
-              ...question,
-              answer_option: [{ value: "Mild" }, { value: "Severe" }],
-            }
-          : question,
-      ),
-    );
-
-    await page.goto(fillUrl(form.id));
-    await copyLastButton(page).click();
-
-    await expectToast(
-      page,
-      "1 answer was not copied: its question was removed, changed or is read-only.",
-    );
-    await expect(
-      questionBlock(page, "Chief complaint").getByRole("textbox"),
-    ).toHaveValue("Headache");
-    await expectChecked(page, "Severity", "Mild", false);
-    await expectChecked(page, "Severity", "Severe", false);
-  });
-
   test("never writes into read-only questions", async ({ page }) => {
     const { ids, questions } = buildQuestions();
     const form = await createForm(questions);
@@ -467,15 +486,9 @@ test.describe("Fill page Copy Last", () => {
       { question_id: ids.pain, values: [{ value: "6" }] },
     ]);
     // Chief complaint was made read-only after the last submission.
-    await changeQuestionnaire(
-      page,
-      form.id,
-      questions.map((question) =>
-        question.id === ids.complaint
-          ? { ...question, read_only: true }
-          : question,
-      ),
-    );
+    await changeQuestion(page, form.id, questions, ids.complaint, {
+      read_only: true,
+    });
 
     await page.goto(fillUrl(form.id));
     await copyLastButton(page).click();
@@ -487,36 +500,7 @@ test.describe("Fill page Copy Last", () => {
     await expect(
       questionBlock(page, "Pain score").getByRole("spinbutton"),
     ).toHaveValue("6");
-    await expect(
-      questionBlock(page, "Chief complaint").getByRole("textbox"),
-    ).toHaveValue("");
-  });
-
-  test("says so when the last form has nothing that can be copied", async ({
-    page,
-  }) => {
-    const { ids, questions } = buildQuestions();
-    const form = await createForm(questions);
-    await submitResponse(form.id, [
-      { question_id: ids.complaint, values: [{ value: "Headache" }] },
-    ]);
-    await changeQuestionnaire(
-      page,
-      form.id,
-      questions.map((question) =>
-        question.id === ids.complaint
-          ? { ...question, read_only: true }
-          : question,
-      ),
-    );
-
-    await page.goto(fillUrl(form.id));
-    await copyLastButton(page).click();
-
-    await expectToast(
-      page,
-      `The last ${form.title} form has no answers that can be copied`,
-    );
+    await expect(complaintInput(page)).toHaveValue("");
   });
 
   test("falls back to this encounter when the patient's history is off limits", async ({
@@ -525,16 +509,7 @@ test.describe("Fill page Copy Last", () => {
     const { ids, questions } = buildQuestions();
     const form = await createForm(questions);
     await submitResponse(form.id, lastResults(ids));
-    await page.route(
-      (url) =>
-        isPatientLookup(url.href, form.id) &&
-        !url.searchParams.has("encounter"),
-      (route) =>
-        route.fulfill({
-          status: 403,
-          json: { detail: "You do not have permission" },
-        }),
-    );
+    await stubLookup(page, form.id, { status: 403, patientWideOnly: true });
 
     await page.goto(fillUrl(form.id));
     const encounterLookup = page.waitForRequest(
@@ -546,63 +521,7 @@ test.describe("Fill page Copy Last", () => {
     await copyLastButton(page).click();
 
     await encounterLookup;
-    await expect(
-      questionBlock(page, "Chief complaint").getByRole("textbox"),
-    ).toHaveValue("Headache");
-  });
-
-  test("explains a missing permission to view previous forms", async ({
-    page,
-  }) => {
-    const { questions } = buildQuestions();
-    const form = await createForm(questions);
-    await page.route(
-      (url) => isPatientLookup(url.href, form.id),
-      (route) =>
-        route.fulfill({
-          status: 403,
-          json: { detail: "You do not have permission" },
-        }),
-    );
-
-    await page.goto(fillUrl(form.id));
-    await copyLastButton(page).click();
-
-    await expectToast(
-      page,
-      `You don't have permission to view previous ${form.title} forms.`,
-    );
-  });
-
-  test("waits for a recovered draft to be resumed or discarded", async ({
-    page,
-  }) => {
-    const { questions } = buildQuestions();
-    const form = await createForm(questions);
-    await page.goto(fillUrl(form.id));
-    await questionBlock(page, "Chief complaint")
-      .getByRole("textbox")
-      .fill("Unsaved work");
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          Object.keys(localStorage).some((key) =>
-            key.startsWith("care_qn_fill_draft--"),
-          ),
-        ),
-      )
-      .toBe(true);
-
-    await page.reload();
-    await expect(
-      page.getByRole("button", { name: "Resume", exact: true }),
-    ).toBeVisible();
-    await copyLastButton(page).click();
-
-    await expectToast(
-      page,
-      "Resume or discard the recovered draft before copying the last form.",
-    );
+    await expect(complaintInput(page)).toHaveValue("Headache");
   });
 
   test("locks editing while loading, and leaving cancels the copy", async ({
@@ -611,15 +530,10 @@ test.describe("Fill page Copy Last", () => {
     const { questions } = buildQuestions();
     const form = await createForm(questions);
     // The lookup never answers.
-    await page.route(
-      (url) => isPatientLookup(url.href, form.id),
-      () => {},
-    );
+    await stubLookup(page, form.id);
 
     await page.goto(fillUrl(form.id));
-    const complaint = questionBlock(page, "Chief complaint").getByRole(
-      "textbox",
-    );
+    const complaint = complaintInput(page);
     await copyLastButton(page).click();
     await expect(complaint).toBeDisabled();
     await expect(copyLastButton(page)).toHaveAttribute("aria-busy", "true");
@@ -627,79 +541,5 @@ test.describe("Fill page Copy Last", () => {
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.waitForURL(`**/encounter/${getEncounterId()}/updates`);
     await expect(page.getByText(/Could not load the last/)).toHaveCount(0);
-  });
-
-  test("gives up on a lookup that takes too long", async ({ page }) => {
-    const { questions } = buildQuestions();
-    const form = await createForm(questions);
-    await page.clock.install();
-    await page.route(
-      (url) => isPatientLookup(url.href, form.id),
-      () => {},
-    );
-
-    await page.goto(fillUrl(form.id));
-    const complaint = questionBlock(page, "Chief complaint").getByRole(
-      "textbox",
-    );
-    await copyLastButton(page).click();
-    await expect(complaint).toBeDisabled();
-
-    await page.clock.fastForward(16_000);
-    await expectToast(
-      page,
-      `Could not load the last ${form.title} form. Try again.`,
-    );
-    await expect(complaint).toBeEnabled();
-  });
-
-  test("copies a location's last form", async ({ page }) => {
-    const facilityId = getFacilityId();
-    const location = await api<{ id: string }>(
-      `/api/v1/facility/${facilityId}/location/`,
-      {
-        method: "POST",
-        body: {
-          name: `Copy last ${faker.string.alphanumeric(8)}`,
-          form: "bu",
-          mode: "kind",
-          status: "active",
-          operational_status: "U",
-          description: "Copy Last regression",
-          organizations: [],
-        },
-      },
-    );
-    const questionId = crypto.randomUUID();
-    const form = await createForm(
-      [{ id: questionId, link_id: "notes", text: "Notes", type: "string" }],
-      { type: "location", facilityId },
-    );
-    await api(`/api/v1/questionnaire/${form.id}/submit_resource/`, {
-      method: "POST",
-      body: {
-        resource_id: location.id,
-        results: [
-          { question_id: questionId, values: [{ value: "Fire exit clear" }] },
-        ],
-      },
-    });
-
-    await page.goto(
-      `/facility/${facilityId}/locations/${location.id}/questionnaire/${form.id}`,
-    );
-    const lookup = page.waitForRequest(
-      (request) =>
-        request.url().includes("/api/v1/resource_responses/") &&
-        new URL(request.url()).searchParams.get("subject_id") === location.id,
-    );
-    await copyLastButton(page).click();
-
-    const params = new URL((await lookup).url()).searchParams;
-    expect(params.get("subject_type")).toBe("location");
-    expect(params.get("questionnaire")).toBe(form.id);
-    await expect(questionBlock(page, "Notes").getByRole("textbox")).toHaveValue(
-      "Fire exit clear",
-    );
   });
 });

@@ -1,10 +1,11 @@
-import { Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 import { QuestionnaireFormProvider } from "@/components/QuestionnaireV2/form/FormContext";
 
@@ -31,6 +32,8 @@ export function FillFormSection({
   outlineLabel,
   onStore,
   onRemove,
+  onCopyLast,
+  copyingLast = false,
   frozen = false,
 }: {
   form: FillFormEntry;
@@ -43,10 +46,15 @@ export function FillFormSection({
   outlineLabel?: string;
   onStore: (key: string, store: FormStore | null) => void;
   onRemove?: (key: string) => void;
-  /** The session is mid-submit — forwarded into this form's renderer
-   *  context (freezes every question) and disables the Remove affordance
-   *  below, so a click during flight can't drop a form the in-flight
-   *  batch already accounts for. */
+  /** Copy Last for this form: shown next to its title. */
+  onCopyLast?: (form: FillFormEntry) => void;
+  /** This form's Copy Last lookup is in flight. */
+  copyingLast?: boolean;
+  /** The session is mid-submit, or a Copy Last lookup is in flight (the
+   *  copied answers would overwrite edits made meanwhile) — forwarded into
+   *  this form's renderer context (freezes every question) and disables the
+   *  Remove affordance below, so a click during flight can't drop a form
+   *  the in-flight batch already accounts for. */
   frozen?: boolean;
 }) {
   const { t } = useTranslation();
@@ -102,7 +110,31 @@ export function FillFormSection({
             </Button>
           </div>
         )}
-        <FillCanvas />
+        <FillCanvas
+          headerActions={
+            onCopyLast && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                aria-label={t("copy_last_form", {
+                  title: form.questionnaire.title,
+                })}
+                aria-disabled={frozen || undefined}
+                aria-busy={copyingLast || undefined}
+                onClick={() => onCopyLast(form)}
+              >
+                {copyingLast ? (
+                  <Spinner className="size-4 animate-spin" />
+                ) : (
+                  <Copy className="size-4" />
+                )}
+                {t("copy_last")}
+              </Button>
+            )
+          }
+        />
       </section>
     </QuestionnaireFormProvider>
   );

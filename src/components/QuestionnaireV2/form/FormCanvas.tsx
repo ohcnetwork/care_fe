@@ -25,6 +25,8 @@ export interface CanvasSlots {
   hideHeader?: boolean;
   /** Right-aligned hint next to the header. */
   headerHint?: React.ReactNode;
+  /** Controls at the right end of the title line (the fill page's Copy Last). */
+  headerActions?: React.ReactNode;
   className?: string;
 }
 
@@ -81,6 +83,7 @@ export function QuestionnaireFormCanvas({
   emptyState,
   hideHeader,
   headerHint,
+  headerActions,
   className,
 }: CanvasSlots & { chrome?: FormChrome }) {
   return (
@@ -89,6 +92,7 @@ export function QuestionnaireFormCanvas({
         emptyState={emptyState}
         hideHeader={hideHeader}
         headerHint={headerHint}
+        headerActions={headerActions}
         className={className}
       />
     </FormChromeProvider>
@@ -99,6 +103,7 @@ function CanvasBody({
   emptyState,
   hideHeader,
   headerHint,
+  headerActions,
   className,
 }: CanvasSlots) {
   const { t } = useTranslation();
@@ -129,10 +134,16 @@ function CanvasBody({
       )}
       {!hideHeader && (
         <div className="flex items-baseline justify-between gap-3 pb-4">
-          <div className="min-w-0 space-y-1">
-            <h2 className="text-lg font-semibold tracking-tight text-gray-900">
-              {questionnaire.title}
-            </h2>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-lg font-semibold tracking-tight text-gray-900">
+                {questionnaire.title}
+              </h2>
+
+              {headerActions && (
+                <div className="-my-1 shrink-0">{headerActions}</div>
+              )}
+            </div>
             {questionnaire.description && (
               <p className="text-sm text-gray-500">
                 {questionnaire.description}

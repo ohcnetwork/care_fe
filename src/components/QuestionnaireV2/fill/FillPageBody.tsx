@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import {
   type CSSProperties,
   useCallback,
@@ -40,11 +40,16 @@ import {
 } from "./FillOutlineOverlay";
 import { ServerErrorsPanel } from "./ServerErrorsPanel";
 import type { FormStore } from "./StoreRegistrar";
+import {
+  formHasEnteredAnswers,
+  hasCopyableQuestions,
+} from "./copyLastResponse";
 import type { DroppedDraftAnswer } from "./draft/draftMerge";
 import { removeFillDraftCache } from "./draft/fillDraftCache";
 import type { FillDraftScope, LoadedFillDraft } from "./draft/fillDraftStore";
 import { useFillSessionAutosave } from "./draft/useFillAutosave";
 import { useSaveServerDraft } from "./draft/useSaveServerDraft";
+import type { FillFormEntry } from "./formSession";
 import type { FillSubject } from "./subject";
 import { rendererSubjectOf } from "./subject";
 import { useSubmitFillSession } from "./submit/useSubmitFillSession";
@@ -106,8 +111,10 @@ export function FillPageBody({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [showCloseConfirmation, setShowCloseConfirmation] = useState(false);
-  const [showCopyLastConfirmation, setShowCopyLastConfirmation] =
-    useState(false);
+  /** The form a Copy Last waits on confirmation for. */
+  const [copyLastTarget, setCopyLastTarget] = useState<FillFormEntry | null>(
+    null,
+  );
   const storesRef = useRef(new Map<string, FormStore>());
   const [storesVersion, setStoresVersion] = useState(0);
   const handleStore = useCallback((key: string, store: FormStore | null) => {
@@ -254,13 +261,9 @@ export function FillPageBody({
 
   const {
     copyLast,
-    isCopying,
+    copyingKey,
     cancel: cancelCopyLast,
-  } = useCopyLastResponse({
-    forms,
-    getStore,
-    subject,
-  });
+  } = useCopyLastResponse({ getStore, subject });
 
   // Both saves capture the current answers and clear the local draft on
   // success. Freeze editing until either request settles so later edits
@@ -270,7 +273,7 @@ export function FillPageBody({
   // Copy Last locks editing and saving while it loads (bounded by its
   // timeout): the copied answers would overwrite edits made meanwhile.
   // Leaving the session stays available and cancels it.
-  const editingLocked = frozen || isCopying;
+  const editingLocked = frozen || copyingKey !== undefined;
 
   // A detected local draft stays untouched until Resume or Discard; a
   // successful submit would delete it unreviewed, so Save waits too.
@@ -284,20 +287,31 @@ export function FillPageBody({
     void submit();
   }, [editingLocked, contextRefreshFailed, restoredDraftPending, submit, t]);
 
-  // A resumed draft (local or server) holds answers before any edit, so it
-  // asks before overwriting them, as an edited form does.
-  const requestCopyLast = () => {
+  // Asks first when this form already holds answers (typed, or from a
+  // resumed draft), not when another form of the session does.
+  const requestCopyLast = (form: FillFormEntry) => {
     if (editingLocked) return;
     if (restoredDraftPending) {
       toast.error(t("resolve_draft_before_copying"));
       return;
     }
-    if (autosave.dirty || continueDraftId) {
-      setShowCopyLastConfirmation(true);
+    const store = getStore(form.key);
+    if (store && formHasEnteredAnswers(store, form.questionnaire.questions)) {
+      setCopyLastTarget(form);
     } else {
-      void copyLast();
+      void copyLast(form);
     }
   };
+  // Forms Copy Last can fill at all (a structured-only one never can).
+  const copyableFormKeys = useMemo(
+    () =>
+      new Set(
+        forms
+          .filter((form) => hasCopyableQuestions(form.questionnaire.questions))
+          .map((form) => form.key),
+      ),
+    [forms],
+  );
 
   useEffect(() => {
     const saveOnShortcut = (event: KeyboardEvent) => {
@@ -401,24 +415,6 @@ export function FillPageBody({
         }
       }}
     >
-      {/* Not `disabled` while copying: disabling the focused button would
-          drop keyboard focus to the page. */}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={requestCopyLast}
-        disabled={frozen}
-        aria-disabled={isCopying || undefined}
-        aria-busy={isCopying || undefined}
-      >
-        {isCopying ? (
-          <Spinner className="size-4 animate-spin" />
-        ) : (
-          <Copy className="size-4" />
-        )}
-        {t("copy_last")}
-      </Button>
       <Button
         type="button"
         variant="ghost"
@@ -536,6 +532,10 @@ export function FillPageBody({
                   }
                   onStore={handleStore}
                   onRemove={forms.length > 1 ? removeForm : undefined}
+                  onCopyLast={
+                    copyableFormKeys.has(form.key) ? requestCopyLast : undefined
+                  }
+                  copyingLast={copyingKey === form.key}
                   frozen={editingLocked}
                 />
               ))}
@@ -601,11 +601,15 @@ export function FillPageBody({
           disabled={frozen}
         />
         <ConfirmActionDialog
-          open={showCopyLastConfirmation}
-          onOpenChange={setShowCopyLastConfirmation}
+          open={!!copyLastTarget}
+          onOpenChange={(open) => {
+            if (!open) setCopyLastTarget(null);
+          }}
           title={t("copy_last_confirm_title")}
           description={t("copy_last_confirm_description")}
-          onConfirm={() => void copyLast()}
+          onConfirm={() => {
+            if (copyLastTarget) void copyLast(copyLastTarget);
+          }}
           confirmText={t("copy_last")}
           disabled={editingLocked}
         />

@@ -57,7 +57,7 @@ export const actionRegistryKeys = {
  */
 export const copyLastKeys = {
   all: ["copyLastResponse"] as const,
-  latest: (params: Record<string, string | number | undefined>) =>
+  latest: (params: Record<string, unknown>) =>
     [...copyLastKeys.all, params] as const,
 };
 

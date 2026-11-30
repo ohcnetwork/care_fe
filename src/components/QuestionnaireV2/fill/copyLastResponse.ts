@@ -1,9 +1,13 @@
 import { entryIsAnswered } from "@/components/QuestionnaireV2/form/engine/inputs/answeredEntry";
 import {
   errorsAtom,
+  initializeResponses,
   responsesAtom,
-  structuredRenderFailedAtom,
 } from "@/components/QuestionnaireV2/form/engine/store";
+import {
+  findFirstQuestion,
+  flattenQuestions,
+} from "@/components/QuestionnaireV2/shared/questionTree";
 
 import type { Code } from "@/types/base/code/code";
 import type {
@@ -11,6 +15,10 @@ import type {
   ResponseValue,
 } from "@/types/questionnaire/form";
 import type { Question } from "@/types/questionnaire/question";
+import type {
+  ResourceQuestionnaireAnswer,
+  ResourceQuestionnaireAnswerValue,
+} from "@/types/questionnaire/resourceQuestionnaireResponseApi";
 
 import type { FormStore } from "./StoreRegistrar";
 import { mergeDraftResponses } from "./draft/draftMerge";
@@ -20,22 +28,34 @@ import { mergeDraftResponses } from "./draft/draftMerge";
  * questionnaire into live fill responses.
  *
  * The server stores what the submit serializer sent
- * (`submit/serializeValues.ts`): untyped `{ value, unit, coding }` entries
- * with every value stringified, non-repeating groups flattened, and no
- * structured answers (those are separate resources, never part of the
- * response). The current question decides how each entry revives, and the
- * result goes through the same compatibility merge as a draft, so options
- * or units removed since that submission are not carried over.
+ * (`submit/serializeValues.ts`): `{ value, unit, coding }` entries with every
+ * value stringified, non-repeating groups flattened, and no structured
+ * answers (those are separate resources, never part of the response). The
+ * current question decides how each entry revives, and the result goes
+ * through the same compatibility merge as a draft, so options or units
+ * removed since that submission are not carried over.
  */
+
+/** One stored answer. The patient response API types `responses` as live
+ *  form responses, which they are not, so the input is checked at runtime. */
+interface StoredAnswer extends ResourceQuestionnaireAnswer {
+  body_site?: unknown;
+  method?: unknown;
+  sub_results?: StoredAnswer[][];
+}
 
 // Mirrors the backend's BOOLEAN_TRUE_STRINGS / BOOLEAN_FALSE_STRINGS.
 const TRUE_STRINGS = new Set(["true", "on", "ok", "y", "yes", "1"]);
-const FALSE_STRINGS = new Set(["false", "off", "n", "no", "0"]);
+const FALSE_STRINGS = new Set(["false", "off", "no", "n", "0"]);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStoredAnswer(item: unknown): item is StoredAnswer {
+  return isRecord(item) && typeof item.question_id === "string";
 }
 
 function asCode(value: unknown): Code | undefined {
@@ -71,12 +91,9 @@ function parseDate(raw: string | undefined): Date | undefined {
  *  when it cannot be read as an answer to the current question. */
 function reviveValue(
   question: Question,
-  stored: Record<string, unknown>,
+  stored: ResourceQuestionnaireAnswerValue,
 ): ResponseValue | undefined {
-  const raw =
-    stored.value === undefined || stored.value === null
-      ? undefined
-      : String(stored.value);
+  const raw = stored.value == null ? undefined : String(stored.value);
   const coding = asCode(stored.coding);
   const unit = asCode(stored.unit);
 
@@ -115,14 +132,10 @@ function reviveValue(
         : { type: "quantity", value, unit, coding };
     }
 
-    case "date": {
-      const value = parseDate(raw);
-      return value ? { type: "date", value } : undefined;
-    }
-
+    case "date":
     case "dateTime": {
       const value = parseDate(raw);
-      return value ? { type: "dateTime", value } : undefined;
+      return value ? { type: question.type, value } : undefined;
     }
 
     case "time": {
@@ -168,127 +181,62 @@ function reviveValue(
   }
 }
 
-function hasStoredContent(item: Record<string, unknown>): boolean {
-  if (typeof item.note === "string" && item.note.trim()) return true;
+function storedNote(item: StoredAnswer): string | undefined {
+  return typeof item.note === "string" && item.note.trim()
+    ? item.note
+    : undefined;
+}
+
+function hasStoredContent(item: StoredAnswer): boolean {
+  if (storedNote(item)) return true;
   if (Array.isArray(item.sub_results) && item.sub_results.length) return true;
   return (
     Array.isArray(item.values) &&
     item.values.some(
       (entry) =>
         isRecord(entry) &&
-        ((entry.value !== undefined &&
-          entry.value !== null &&
-          entry.value !== "") ||
-          !!asCode(entry.coding)),
+        ((entry.value != null && entry.value !== "") || !!asCode(entry.coding)),
     )
   );
 }
 
-/** Answerable questions by id: plain questions and repeating groups.
- *  Non-repeating groups are flattened, as the stored results are. */
-function indexQuestions(
-  questions: Question[],
-  index = new Map<string, Question>(),
-) {
-  for (const question of questions) {
-    if (question.type === "group" && !question.repeats) {
-      indexQuestions(question.questions ?? [], index);
-    } else {
-      index.set(question.id, question);
-    }
-  }
-  return index;
+function isStructured(question: Question): boolean {
+  return (
+    question.type === "structured" ||
+    (question.type !== "group" && !!question.structured_type)
+  );
 }
 
-/** Every question id at any depth, groups included. */
-function allQuestionIds(questions: Question[], ids = new Set<string>()) {
-  for (const question of questions) {
-    ids.add(question.id);
-    allQuestionIds(question.questions ?? [], ids);
-  }
-  return ids;
-}
-
-/** Whether Copy Last may write this question. Structured answers are
- *  separate records a stored response never carries, and the clinician
- *  cannot change a read-only answer once it is written. Groups — plugin
- *  groups included — hold plain child answers. */
+/**
+ * Whether Copy Last may write this question. Structured answers are
+ * separate records a stored response never carries, and the clinician
+ * cannot change a read-only answer once it is written. A repeating group
+ * is copied whole, so one holding structured questions is skipped: its
+ * copied rows would drop the structured answers in the live rows.
+ */
 function isCopyable(question: Question): boolean {
   if (question.read_only || question.type === "display") return false;
-  if (question.type === "group") return true;
-  return question.type !== "structured" && !question.structured_type;
+  if (question.type === "group") {
+    return !findFirstQuestion(question.questions ?? [], isStructured);
+  }
+  return !isStructured(question);
 }
 
-/** Revives stored results onto the current questions. `skipped` counts
- *  answered stored items that produced no response, at any depth. */
-function reviveResults(
-  questions: Question[],
-  stored: unknown[],
-  tally: { skipped: number },
-): Record<string, QuestionnaireResponse> {
-  const byId = indexQuestions(questions);
-  const responses: Record<string, QuestionnaireResponse> = {};
-
-  for (const item of stored) {
-    if (!isRecord(item) || typeof item.question_id !== "string") continue;
-    const question = byId.get(item.question_id);
-    // A duplicate entry for one question: the first one wins.
-    if (question && responses[question.id]) continue;
-    const answered = hasStoredContent(item);
-    if (!question || !isCopyable(question)) {
-      if (answered) tally.skipped++;
-      continue;
-    }
-    const note =
-      typeof item.note === "string" && item.note ? item.note : undefined;
-
-    if (question.type === "group") {
-      if (!Array.isArray(item.sub_results)) {
-        if (answered) tally.skipped++;
-        continue;
+/** Answerable questions by id: plain questions and repeating groups, with
+ *  non-repeating groups flattened, as the stored results are. */
+function indexQuestions(questions: Question[]): Map<string, Question> {
+  const byId = new Map<string, Question>();
+  const walk = (list: Question[]) => {
+    for (const question of list) {
+      if (question.type === "group" && !question.repeats) {
+        walk(question.questions ?? []);
+      } else {
+        byId.set(question.id, question);
       }
-      // Answers inside the rows are counted where they are dropped.
-      const rows = item.sub_results
-        .filter(Array.isArray)
-        .map((row) =>
-          Object.values(reviveResults(question.questions ?? [], row, tally)),
-        )
-        .filter((row) => row.length > 0);
-      if (!rows.length && !note) continue;
-      responses[question.id] = {
-        question_id: question.id,
-        link_id: question.link_id,
-        structured_type: null,
-        values: [],
-        sub_results: rows,
-        ...(note && { note }),
-      };
-      continue;
     }
-
-    const values = (Array.isArray(item.values) ? item.values : [])
-      .filter(isRecord)
-      .map((entry) => reviveValue(question, entry))
-      .filter((entry): entry is ResponseValue => entry !== undefined);
-    if (!values.length && !note) {
-      if (answered) tally.skipped++;
-      continue;
-    }
-
-    const bodySite = asCode(item.body_site);
-    const method = asCode(item.method);
-    responses[question.id] = {
-      question_id: question.id,
-      link_id: question.link_id,
-      structured_type: null,
-      values: question.repeats ? values : values.slice(0, 1),
-      ...(note && { note }),
-      ...(bodySite && { body_site: bodySite }),
-      ...(method && { method }),
-    };
-  }
-
-  return responses;
+  };
+  walk(questions);
+  return byId;
 }
 
 /** An unanswered response: no values, and none of the authored defaults
@@ -303,39 +251,110 @@ function emptyResponse(question: Question): QuestionnaireResponse {
   };
 }
 
-/** In copied rows, a child the last form showed but did not answer is left
- *  empty rather than re-seeded with its authored default. */
-function clearUnansweredInRows(
-  group: Question,
-  merged: QuestionnaireResponse,
-  revived: QuestionnaireResponse | undefined,
-  shownLastTime: Set<string>,
-): QuestionnaireResponse {
-  const children = indexQuestions(group.questions ?? []);
-  return {
-    ...merged,
-    sub_results: merged.sub_results?.map((row, index) => {
-      const revivedRow = new Map(
-        (revived?.sub_results?.[index] ?? []).map((entry) => [
-          entry.question_id,
-          entry,
-        ]),
-      );
-      return row.map((entry) => {
-        const child = children.get(entry.question_id);
-        if (!child) return entry;
-        const revivedEntry = revivedRow.get(entry.question_id);
-        if (!revivedEntry) {
-          return shownLastTime.has(child.id) && isCopyable(child)
-            ? emptyResponse(child)
-            : entry;
-        }
-        return child.type === "group" && entry.sub_results
-          ? clearUnansweredInRows(child, entry, revivedEntry, shownLastTime)
-          : entry;
-      });
-    }),
-  };
+function hasContent(response: QuestionnaireResponse): boolean {
+  return (
+    !!response.note ||
+    !!response.sub_results?.length ||
+    response.values.some(entryIsAnswered)
+  );
+}
+
+interface ReviveContext {
+  /** Answered stored items that produced no response, at any depth. */
+  skipped: number;
+  /** Every question id of the version the last response was submitted
+   *  against, when known. */
+  shownLastTime?: Set<string>;
+}
+
+/**
+ * Revives stored results onto the current questions. A question the last
+ * form showed but left blank gets an empty response, at every level and in
+ * every row, so the merge leaves it empty instead of seeding its authored
+ * default; a question added since is left out and keeps what it has.
+ */
+function reviveResults(
+  questions: Question[],
+  stored: unknown[],
+  context: ReviveContext,
+): Record<string, QuestionnaireResponse> {
+  const byId = indexQuestions(questions);
+  const responses: Record<string, QuestionnaireResponse> = {};
+  const answeredHere = new Set<string>();
+
+  for (const item of stored) {
+    if (!isStoredAnswer(item)) continue;
+    const question = byId.get(item.question_id);
+    // A duplicate entry for one question: the first one wins.
+    if (question && responses[question.id]) continue;
+    const answered = hasStoredContent(item);
+    if (answered) answeredHere.add(item.question_id);
+    const skip = () => {
+      if (answered) context.skipped++;
+    };
+    if (!question || !isCopyable(question)) {
+      // A repeating group holding structured questions is never copied, by
+      // design rather than because the questionnaire changed.
+      if (question?.type !== "group" || question.read_only) skip();
+      continue;
+    }
+    const note = storedNote(item);
+
+    if (question.type === "group") {
+      if (!Array.isArray(item.sub_results)) {
+        skip();
+        continue;
+      }
+      // Answers inside the rows are counted where they are dropped.
+      const rows = item.sub_results
+        .filter(Array.isArray)
+        .map((row) =>
+          Object.values(reviveResults(question.questions ?? [], row, context)),
+        )
+        .filter((row) => row.some(hasContent));
+      if (!rows.length && !note) continue;
+      responses[question.id] = {
+        ...emptyResponse(question),
+        sub_results: rows,
+        ...(note && { note }),
+      };
+      continue;
+    }
+
+    const values = (Array.isArray(item.values) ? item.values : [])
+      .filter(isRecord)
+      .map((entry) => reviveValue(question, entry))
+      .filter((entry): entry is ResponseValue => entry !== undefined);
+    if (!values.length && !note) {
+      skip();
+      continue;
+    }
+
+    const bodySite = asCode(item.body_site);
+    const method = asCode(item.method);
+    responses[question.id] = {
+      ...emptyResponse(question),
+      values: question.repeats ? values : values.slice(0, 1),
+      ...(note && { note }),
+      ...(bodySite && { body_site: bodySite }),
+      ...(method && { method }),
+    };
+  }
+
+  // An answer that could not be copied leaves the live one alone; only a
+  // question the last form left blank is cleared.
+  for (const question of byId.values()) {
+    if (
+      !responses[question.id] &&
+      !answeredHere.has(question.id) &&
+      context.shownLastTime?.has(question.id) &&
+      isCopyable(question)
+    ) {
+      responses[question.id] = emptyResponse(question);
+    }
+  }
+
+  return responses;
 }
 
 export interface CopiedResponses {
@@ -353,156 +372,97 @@ export interface CopiedResponses {
 /**
  * Answers of a stored response (`responses` as the API returns it) that
  * still fit the current questionnaire. `previousQuestions` are the questions
- * of the questionnaire version that response was submitted against. A
+ * of the questionnaire version that response was submitted against: a
  * question in it the response left unanswered is cleared, so the copy
- * matches the last form; a question added since keeps what it has.
+ * matches the last form, while a question added since keeps what it has.
  */
 export function copyableResponses(
   questions: Question[],
   stored: unknown,
   previousQuestions: Question[] | undefined,
 ): CopiedResponses {
-  const tally = { skipped: 0 };
-  const storedItems = Array.isArray(stored) ? stored : [];
-  const revived = reviveResults(questions, storedItems, tally);
+  const context: ReviveContext = {
+    skipped: 0,
+    shownLastTime:
+      previousQuestions &&
+      new Set(
+        flattenQuestions(previousQuestions).map(({ question }) => question.id),
+      ),
+  };
+  const revived = reviveResults(
+    questions,
+    Array.isArray(stored) ? stored : [],
+    context,
+  );
   const { responses: merged, dropped } = mergeDraftResponses(
     questions,
     revived,
   );
 
   const responses: Record<string, QuestionnaireResponse> = {};
-  for (const id of Object.keys(revived)) {
+  let answered = 0;
+  for (const [id, entry] of Object.entries(revived)) {
     const response = merged[id];
-    const answered =
-      !!response?.note ||
-      !!response?.sub_results?.length ||
-      !!response?.values.some(entryIsAnswered);
-    if (answered) responses[id] = response;
-  }
-  const answered = Object.keys(responses).length;
-
-  if (previousQuestions) {
-    const shownLastTime = allQuestionIds(previousQuestions);
-    // An answer that could not be copied leaves the live one alone; only a
-    // question the last form left blank is cleared.
-    const answeredLastTime = new Set(
-      storedItems
-        .filter((item) => isRecord(item) && hasStoredContent(item))
-        .map((item) => (item as Record<string, unknown>).question_id),
-    );
-    for (const question of indexQuestions(questions).values()) {
-      const copied = responses[question.id];
-      if (copied && question.type === "group") {
-        responses[question.id] = clearUnansweredInRows(
-          question,
-          copied,
-          revived[question.id],
-          shownLastTime,
-        );
-      } else if (
-        !copied &&
-        !answeredLastTime.has(question.id) &&
-        shownLastTime.has(question.id) &&
-        isCopyable(question)
-      ) {
-        responses[question.id] = emptyResponse(question);
-      }
+    if (!hasContent(entry)) {
+      // Left blank last time: clear it.
+      responses[id] = response;
+      continue;
+    }
+    // Every value was dropped (its option was removed since): like any
+    // answer that cannot be copied, the live one stays, note included.
+    const valuesLost =
+      entry.values.length > 0 && !response.values.some(entryIsAnswered);
+    if (!valuesLost && hasContent(response)) {
+      responses[id] = response;
+      answered++;
     }
   }
-
-  return { responses, answered, skipped: tally.skipped + dropped.length };
+  return { responses, answered, skipped: context.skipped + dropped.length };
 }
 
-/** A structured answer, or a row holding one, the clinician entered. */
-function hasStructuredAnswer(response: QuestionnaireResponse): boolean {
-  if (response.sub_results?.some((row) => row.some(hasStructuredAnswer))) {
-    return true;
-  }
-  return (
-    !!response.structured_type &&
-    (response.values.some(entryIsAnswered) || !!response.note)
-  );
+/** Whether Copy Last can ever fill anything in this questionnaire: a
+ *  structured-only one never can, since stored responses hold no
+ *  structured answers. */
+export function hasCopyableQuestions(questions: Question[]): boolean {
+  return [...indexQuestions(questions).values()].some(isCopyable);
 }
 
 /**
- * Copied rows never carry structured answers, so keep the live ones in
- * place: row i keeps the live structured answers of row i, and a live row
- * past the copied ones survives (with every row before it) when it holds
- * structured answers. Rows keep their positions, which the row-scoped
- * render-failed marks and React row keys depend on.
+ * Whether a form holds answers Copy Last would replace — typed, or from a
+ * resumed draft: a note, a repeat row, or plain values other than the
+ * authored defaults it was seeded with. Structured answers are never
+ * replaced, so they do not count.
  */
-function keepLiveStructuredRows(
-  live: QuestionnaireResponse[][],
-  copied: QuestionnaireResponse[][],
-): QuestionnaireResponse[][] {
-  let length = copied.length;
-  live.forEach((row, index) => {
-    if (row.some(hasStructuredAnswer)) length = Math.max(length, index + 1);
-  });
-  return Array.from({ length }, (_, index) => {
-    const copiedRow = copied[index];
-    const liveRow = live[index];
-    if (!copiedRow) return liveRow;
-    if (!liveRow) return copiedRow;
-    const liveById = new Map(
-      liveRow.map((entry) => [entry.question_id, entry]),
+export function formHasEnteredAnswers(
+  store: FormStore,
+  questions: Question[],
+): boolean {
+  const live = store.get(responsesAtom);
+  const seed = initializeResponses(questions);
+  const answeredValues = (response: QuestionnaireResponse | undefined) =>
+    JSON.stringify(response?.values.filter(entryIsAnswered) ?? []);
+  return [...indexQuestions(questions).values()].some((question) => {
+    const response = live[question.id];
+    if (!response || !isCopyable(question)) return false;
+    return (
+      !!response.note ||
+      !!response.sub_results?.length ||
+      answeredValues(response) !== answeredValues(seed[question.id])
     );
-    return copiedRow.map((entry) => {
-      const liveEntry = liveById.get(entry.question_id);
-      if (!liveEntry) return entry;
-      if (entry.structured_type) {
-        return liveEntry.structured_type === entry.structured_type
-          ? liveEntry
-          : entry;
-      }
-      if (entry.sub_results && liveEntry.sub_results) {
-        return {
-          ...entry,
-          sub_results: keepLiveStructuredRows(
-            liveEntry.sub_results,
-            entry.sub_results,
-          ),
-        };
-      }
-      return entry;
-    });
   });
-}
-
-/** The row index a render-failed key records under top-level group
- *  `groupId` (see `renderFailedKey`), if any. */
-function renderFailedRow(key: string, groupId: string): number | undefined {
-  const marker = `@${groupId}:`;
-  const at = key.indexOf(marker);
-  if (at === -1) return undefined;
-  return parseInt(key.slice(at + marker.length), 10);
 }
 
 /**
- * Write copied responses over the live ones. Structured questions keep what
- * they have, including inside repeating-group rows. Validation errors on
- * the overwritten questions (and their rows) are cleared, as an edit clears
- * them, and so are render-failed marks of rows that no longer exist.
+ * Write copied responses over the live ones. Structured questions, and
+ * repeating groups holding them, are never among them. As an edit does,
+ * this clears the validation errors of the overwritten questions and of
+ * their repeat rows.
  */
 export function applyCopiedResponses(
   store: FormStore,
   copied: Record<string, QuestionnaireResponse>,
 ) {
-  const live = store.get(responsesAtom);
-  const next = { ...live };
-  const rowCounts = new Map<string, number>();
-  for (const [id, response] of Object.entries(copied)) {
-    const liveRows = live[id]?.sub_results;
-    if (response.sub_results && liveRows) {
-      const rows = keepLiveStructuredRows(liveRows, response.sub_results);
-      next[id] = { ...response, sub_results: rows };
-      rowCounts.set(id, rows.length);
-    } else {
-      next[id] = response;
-    }
-  }
-  store.set(responsesAtom, next);
-
+  store.set(responsesAtom, { ...store.get(responsesAtom), ...copied });
   const ids = new Set(Object.keys(copied));
   store.set(errorsAtom, (errors) =>
     errors.filter(
@@ -511,15 +471,4 @@ export function applyCopiedResponses(
         !ids.has(error.response_path?.[0]?.questionId ?? ""),
     ),
   );
-  store.set(structuredRenderFailedAtom, (failed) => {
-    const kept = new Set(
-      [...failed].filter((key) =>
-        [...rowCounts].every(([groupId, count]) => {
-          const row = renderFailedRow(key, groupId);
-          return row === undefined || row < count;
-        }),
-      ),
-    );
-    return kept.size === failed.size ? failed : kept;
-  });
 }

@@ -1135,6 +1135,7 @@
   "copy_last_copied_from": "Copied answers from the last {{title}} form, submitted {{date}}",
   "copy_last_failed": "Could not load the last {{title}} form. Try again.",
   "copy_last_forbidden": "You don't have permission to view previous {{title}} forms.",
+  "copy_last_form": "Copy last {{title}} form",
   "copy_last_no_previous_form": "No previous form found for {{title}}",
   "copy_last_nothing_to_copy": "The last {{title}} form has no answers that can be copied",
   "copy_last_skipped_one": "{{count}} answer was not copied: its question was removed, changed or is read-only.",
