@@ -1,9 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Copy, Info, MapPin, Plus, Tag } from "lucide-react";
+import { Copy, Hash, Info, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -11,65 +10,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
+import { LocationPathBreadcrumb } from "@/components/Location/LocationPathBreadcrumb";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
-import { TagBadges } from "@/components/Tags/TagBadges";
+import TagBadge from "@/components/Tags/TagBadge";
 
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
-import { LocationRead, LocationTypeIcons } from "@/types/location/location";
-
-// Outermost level first, so the ward, floor and bed read in order.
-function LocationPath({ location }: { location: LocationRead }) {
-  const { t } = useTranslation();
-  const levels: LocationRead[] = [];
-  for (
-    let level: LocationRead | undefined = location;
-    level?.id;
-    level = level.parent
-  ) {
-    levels.unshift(level);
-  }
-  return (
-    <ol
-      aria-label={t("patient_location")}
-      title={t("patient_location")}
-      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
-    >
-      {levels.map((level, index) => {
-        const Icon = LocationTypeIcons[level.form] ?? MapPin;
-        const type = level.form ? t(`location_form__${level.form}`) : undefined;
-        const isPatientSpot = index === levels.length - 1;
-        return (
-          <li key={level.id} className="flex min-w-0 items-center gap-1.5">
-            {index > 0 && (
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-soft-foreground"
-              />
-            )}
-            {isPatientSpot ? (
-              <Badge variant="sky" title={type}>
-                <Icon aria-hidden="true" />
-                {level.name}
-              </Badge>
-            ) : (
-              <span
-                className="flex min-w-0 items-center gap-1 text-foreground"
-                title={type}
-              >
-                <Icon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-soft-foreground"
-                />
-                <span className="wrap-break-word">{level.name}</span>
-              </span>
-            )}
-            {type && <span className="sr-only">({type})</span>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+import { buildLocationPath } from "@/types/location/utils";
 
 export function RequestIdInfo({ requestId }: { requestId: string }) {
   const { t } = useTranslation();
@@ -126,21 +72,40 @@ export function ServiceRequestDetails({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const location = request.encounter.current_location;
-  const hasTags = request.tags.length > 0;
+  const locationIcon = (
+    <span className="flex shrink-0 items-center">
+      <MapPin aria-hidden="true" className="size-4 text-soft-foreground" />
+      <span className="sr-only">{t("patient_location")}</span>
+    </span>
+  );
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-sm">
-      {location && <LocationPath location={location} />}
-      <div
-        className="flex min-w-0 flex-wrap items-center gap-1.5"
-        aria-label={t("tags")}
-        role="group"
-      >
-        <Tag
-          aria-hidden="true"
-          className="size-4 shrink-0 text-soft-foreground"
-        />
-        {hasTags && <TagBadges tags={request.tags} />}
+      {location && (
+        <div className="min-w-0" title={t("patient_location")}>
+          {/* Parents fold into the "…" menu, which still lists them; nothing here navigates.
+              Phones fold the top level too, so the bed keeps its room. */}
+          <div className="sm:hidden">
+            <LocationPathBreadcrumb
+              ancestors={buildLocationPath(location).slice(0, -1)}
+              current={location}
+              root={locationIcon}
+              onOpen={() => {}}
+              canOpen={() => false}
+            />
+          </div>
+          <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
+            {locationIcon}
+            <LocationPathBreadcrumb
+              ancestors={buildLocationPath(location).slice(0, -1)}
+              current={location}
+              onOpen={() => {}}
+              canOpen={() => false}
+            />
+          </div>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <TagAssignmentSheet
           entityType="service_request"
           entityId={request.id}
@@ -153,26 +118,15 @@ export function ServiceRequestDetails({
           }}
           patientId={request.encounter.patient.id}
           trigger={
-            hasTags ? (
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="text-soft-foreground"
-                aria-label={t("add_tags")}
-              >
-                <Plus />
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="xs"
-                className="-ml-1 text-soft-foreground"
-              >
-                {t("add_tags")}
-              </Button>
-            )
+            <Button variant="outline" size="xs">
+              <Hash />
+              {request.tags.length ? t("manage_tags") : t("add_tags")}
+            </Button>
           }
         />
+        {request.tags.map((tag) => (
+          <TagBadge key={tag.id} tag={tag} />
+        ))}
       </div>
     </div>
   );
