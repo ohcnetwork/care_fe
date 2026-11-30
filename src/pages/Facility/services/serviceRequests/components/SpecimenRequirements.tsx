@@ -54,7 +54,8 @@ export function SpecimenRequirementsInfo({
         <Button
           variant="ghost"
           size="icon-xs"
-          className="size-5 text-soft-foreground hover:text-foreground"
+          // 20px icon, 44px touch area
+          className="relative size-5 text-soft-foreground after:absolute after:-inset-3 after:content-[''] hover:text-foreground"
           aria-label={specimenId ? t("specimen_details") : t("requirements")}
         >
           <Info className="size-3.5" />
