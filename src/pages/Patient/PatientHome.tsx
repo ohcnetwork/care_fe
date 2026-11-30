@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowRight,
+  BedDouble,
   SquareActivity,
   Stethoscope,
   Ticket,
@@ -16,6 +17,7 @@ import { useState } from "react";
 
 import { pharmacyDispenseServiceAtom } from "@/atoms/pharmacy";
 import { getPermissions } from "@/common/Permissions";
+import { ADMISSION_ENCOUNTER_CLASSES } from "@/components/Encounter/AdmissionForm";
 import CreateEncounterForm from "@/components/Encounter/CreateEncounterForm";
 import { PatientInfoCard } from "@/components/Patient/PatientInfoCard";
 import CreateTokenForm from "@/components/Tokens/CreateTokenForm";
@@ -68,6 +70,7 @@ export default function PatientHome() {
     canListEncounters,
     canWriteToken,
     canListTokens,
+    canReadAccount,
   } = getPermissions(hasPermission, facility?.permissions ?? []);
 
   const {
@@ -176,6 +179,22 @@ export default function PatientHome() {
                     }}
                   />
                 )}
+
+                {canCreateEncounter &&
+                  canReadAccount &&
+                  ADMISSION_ENCOUNTER_CLASSES.length > 0 && (
+                    <QuickAction
+                      icon={<BedDouble className="text-blue-500" />}
+                      title={t("admission")}
+                      onClick={() =>
+                        navigate({
+                          to: "/facility/$facilityId/patients/admission",
+                          params: { facilityId },
+                          search: { phone_number, year_of_birth, partial_id },
+                        })
+                      }
+                    />
+                  )}
 
                 {canWriteAppointment && (
                   <BookAppointmentSheet
