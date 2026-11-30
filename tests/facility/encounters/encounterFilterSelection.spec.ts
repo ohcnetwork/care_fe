@@ -1188,6 +1188,7 @@ test.describe("Encounter list search", () => {
       page,
     }) => {
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.clock.install({ time: new Date("2026-01-03T08:00:00Z") });
       const requests = trackEncounterRequests(page);
       const scanned = faker.string.uuid();
       await page.goto(
@@ -1197,8 +1198,11 @@ test.describe("Encounter list search", () => {
 
       await test.step("Scan a patient to replace the visit ID and dates", async () => {
         await searchBox(page).focus();
+        // A hardware scan is one burst, regardless of delays in the test driver.
+        await page.clock.pauseAt(new Date("2026-01-03T09:00:00Z"));
         await page.keyboard.type(scanned);
         await page.keyboard.press("Enter");
+        await page.clock.resume();
         await expect(page).toHaveURL(
           (url) =>
             url.searchParams.get("patient_filter") === scanned &&
