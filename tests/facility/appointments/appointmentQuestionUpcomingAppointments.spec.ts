@@ -19,7 +19,8 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 // The questionnaire's appointment question opens a "Select appointment slot"
 // sheet. Below the slot picker, it lists the patient's upcoming appointments
-// at the facility, latest first, 5 at a time with a "Load More" button.
+// at the facility, latest first, 5 at a time with a "Load More" button. It
+// flags, and always shows, the ones that overlap the slot being picked.
 
 interface Session {
   key: string;
@@ -43,8 +44,8 @@ const HOURLY_SESSIONS: Session[] = Array.from({ length: 7 }, (_, index) => ({
 /**
  * Creates a schedule for the current user, three days from now, with one
  * availability per session. Each availability has a unique name, which the
- * sheet shows for each appointment. Returns the name and a slot of each
- * session.
+ * sheet shows for each appointment. Returns the day, the schedule's name,
+ * and the name and a slot of each session.
  */
 async function createSessions<K extends string>(
   request: APIRequestContext,
@@ -60,7 +61,9 @@ async function createSessions<K extends string>(
   const user = (await currentUser.json()) as { id: string };
 
   const suffix = faker.string.alphanumeric(8);
-  const day = format(addDays(new Date(), 3), "yyyy-MM-dd");
+  const scheduleName = `Upcoming appointments ${suffix}`;
+  const date = addDays(new Date(), 3);
+  const day = format(date, "yyyy-MM-dd");
   const names = Object.fromEntries(
     sessions.map(({ key }) => [key, `Upcoming ${key} ${suffix}`]),
   ) as Record<K, string>;
@@ -70,7 +73,7 @@ async function createSessions<K extends string>(
     {
       headers,
       data: {
-        name: `Upcoming appointments ${suffix}`,
+        name: scheduleName,
         resource_type: "practitioner",
         resource_id: user.id,
         is_public: false,
@@ -119,7 +122,7 @@ async function createSessions<K extends string>(
     }),
   ) as Record<K, string>;
 
-  return { names, slotIds };
+  return { date, scheduleName, names, slotIds };
 }
 
 async function bookAppointment(
@@ -165,12 +168,52 @@ async function openSlotSheet(page: Page, patientId: string) {
   return sheet;
 }
 
-const upcomingAppointments = (sheet: Locator) =>
-  sheet.locator('[data-slot="upcoming-appointments"]');
+/**
+ * Picks a day in the sheet's calendar, then the slot of the schedule that
+ * starts at `time`.
+ */
+async function selectSlot(
+  sheet: Locator,
+  { date, scheduleName }: { date: Date; scheduleName: string },
+  time: string,
+) {
+  if (date.getMonth() !== new Date().getMonth()) {
+    await sheet.getByRole("button", { name: "Next Month" }).click();
+  }
+  await sheet
+    .getByRole("button")
+    .filter({
+      has: sheet.page().getByText(String(date.getDate()), { exact: true }),
+    })
+    .click();
+  const atTime = { name: new RegExp(`^${time}`) };
+  await expect(sheet.getByRole("button", atTime).first()).toBeVisible();
 
-/** Each appointment is a card in the section. */
-const appointmentRows = (section: Locator) =>
-  section.locator('[data-slot="card"]');
+  // When other tests' schedules share the day, the picker shows one schedule
+  // at a time, chosen with a radio.
+  const schedule = sheet.getByRole("radio", { name: scheduleName });
+  if (await schedule.count()) await schedule.click();
+
+  // The picker selects the first slot by itself, and clicking a selected slot
+  // clears it: wait for that, then pick a slot at `time` only if none is
+  // selected. Parallel tests can leave two slots at the same time in one
+  // session, and either one overlaps the same appointments.
+  await expect(sheet.getByRole("button", { pressed: true })).toHaveCount(1);
+  const selected = sheet.getByRole("button", { ...atTime, pressed: true });
+  if (!(await selected.count())) {
+    await sheet.getByRole("button", atTime).first().click();
+  }
+  await expect(selected).toHaveCount(1);
+}
+
+const upcomingAppointments = (sheet: Locator) =>
+  sheet.getByRole("region", { name: "Upcoming Appointments" });
+
+const appointmentRows = (section: Locator) => section.getByRole("listitem");
+
+const OVERLAP = "Overlaps the selected slot";
+
+const GET_APPOINTMENTS = /\/api\/v1\/patient\/[^/]+\/get_appointments\//;
 
 const loadMore = (section: Locator) =>
   section.getByRole("button", { name: "Load More" });
@@ -180,13 +223,14 @@ test.describe("Appointment question upcoming appointments", () => {
     page,
     request,
   }) => {
-    const { names, slotIds } = await createSessions(request, SESSIONS);
+    const sessions = await createSessions(request, SESSIONS);
+    const { names, slotIds } = sessions;
     const patientId = await createTestPatient("Upcoming Appointments");
 
     // Book out of order, so the list order comes from the start times
-    // (the API lists the latest appointment first).
-    await bookAppointment(request, slotIds.morning, patientId);
+    // (the API lists the latest appointment first), not the booking order.
     await bookAppointment(request, slotIds.evening, patientId);
+    await bookAppointment(request, slotIds.morning, patientId);
     const late = await bookAppointment(request, slotIds.late, patientId);
 
     const cancelled = await request.post(
@@ -214,13 +258,20 @@ test.describe("Appointment question upcoming appointments", () => {
     await expect(section.getByRole("link")).toHaveCount(0);
     // Everything fits on the first page.
     await expect(loadMore(section)).toHaveCount(0);
+
+    // Picking the evening slot flags the evening appointment, and only it.
+    await expect(section).not.toContainText(OVERLAP);
+    await selectSlot(sheet, sessions, "03:00");
+    await expect(rows.nth(0)).toContainText(OVERLAP);
+    await expect(rows.nth(1)).not.toContainText(OVERLAP);
   });
 
   test("shows 5 appointments, then the rest from Load More", async ({
     page,
     request,
   }) => {
-    const { names, slotIds } = await createSessions(request, HOURLY_SESSIONS);
+    const sessions = await createSessions(request, HOURLY_SESSIONS);
+    const { names, slotIds } = sessions;
     const patientId = await createTestPatient("Upcoming Appointments Paged");
     for (const { key } of HOURLY_SESSIONS) {
       await bookAppointment(request, slotIds[key], patientId);
@@ -234,6 +285,13 @@ test.describe("Appointment question upcoming appointments", () => {
     await expect(rows).toHaveCount(5);
     await expect(rows.nth(0)).toContainText(names.s7);
     await expect(rows.nth(4)).toContainText(names.s3);
+    await expect(section).not.toContainText(names.s2);
+
+    // A clash is never hidden: picking 01:00 brings s1 onto the first page.
+    await selectSlot(sheet, sessions, "01:00");
+    await expect(rows).toHaveCount(6);
+    await expect(rows.nth(5)).toContainText(names.s1);
+    await expect(rows.nth(5)).toContainText(OVERLAP);
     await expect(section).not.toContainText(names.s2);
 
     await loadMore(section).click();
@@ -258,27 +316,30 @@ test.describe("Appointment question upcoming appointments", () => {
     await expect(appointmentRows(section)).toHaveCount(0);
   });
 
-  test("doesn't say there are none when the list fails to load", async ({
+  test("says so when the upcoming appointments fail to load", async ({
     page,
   }) => {
     const patientId = await createTestPatient("Upcoming Appointments Error");
-    let failedRequests = 0;
-    await page.route(
-      "**/api/v1/patient/*/get_appointments/**",
-      async (route) => {
-        failedRequests++;
-        await route.abort("failed");
-      },
+    await page.route(GET_APPOINTMENTS, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { detail: "Server error" } })
+        : route.continue(),
     );
 
     const sheet = await openSlotSheet(page, patientId);
     const section = upcomingAppointments(sheet);
-    await expect(section).toBeVisible();
-    await expect.poll(() => failedRequests).toBeGreaterThan(0);
-    await expect(section.locator('[data-slot="skeleton"]')).toHaveCount(0);
 
-    // The global handler reports the error; the section claims nothing.
+    // A failed load must not read as "no upcoming appointments".
+    await expect(section.getByRole("alert")).toContainText(
+      "Could not load the patient's upcoming appointments",
+    );
     await expect(section.getByRole("status")).toHaveCount(0);
     await expect(appointmentRows(section)).toHaveCount(0);
+
+    await page.unroute(GET_APPOINTMENTS);
+    await section.getByRole("button", { name: "Retry" }).click();
+    await expect(section.getByRole("status")).toHaveText(
+      "The patient has no upcoming appointments at this facility",
+    );
   });
 });

@@ -339,6 +339,7 @@ export function AppointmentQuestion({
                     <PatientUpcomingAppointments
                       patientId={patientId}
                       facilityId={facilityId}
+                      selectedSlot={selectedSlotId ? selectedSlot : undefined}
                     />
                   )}
                 </div>
