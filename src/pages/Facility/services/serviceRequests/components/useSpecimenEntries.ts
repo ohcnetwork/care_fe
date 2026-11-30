@@ -65,13 +65,33 @@ export function useSpecimenEntries(
     clearErrors(keys);
   };
 
+  // The ID a tube saves with: the typed one, else its printed label's.
+  const savedIdOf = (item: PendingSpecimen) =>
+    identifierOf(item) || item.draft?.accession_identifier || "";
+
+  // Names the other tube or specimen of these requests that has this ID.
+  const usedBy = (item: PendingSpecimen, id: string) => {
+    if (!id) return undefined;
+    const row = included.find(
+      (other) => other !== item && savedIdOf(other) === id,
+    );
+    if (row) return nameOf(row);
+    // The tubes' own drafts are left out: they save with the ID above.
+    const owner = included.find(({ request }) =>
+      request.specimens.some(
+        (specimen) =>
+          specimen.accession_identifier === id &&
+          !included.some((other) => other.draft?.id === specimen.id),
+      ),
+    );
+    return owner && nameOf(owner);
+  };
+
   // Shows why an ID can't be used, and returns whether it can.
   const checkIdentifier = (item: PendingSpecimen, id: string) => {
-    const duplicate =
-      id &&
-      included.find((other) => other !== item && identifierOf(other) === id);
-    const error = duplicate
-      ? t("specimen_id_used_for", { name: nameOf(duplicate) })
+    const owner = usedBy(item, id);
+    const error = owner
+      ? t("specimen_id_used_for", { name: owner })
       : validateEntry({ ...entryOf(item), accessionIdentifier: id }, t)
           .accessionIdentifier;
     if (error) {
@@ -112,18 +132,13 @@ export function useSpecimenEntries(
     collector: string,
   ): BatchRequestObject[] | null => {
     const found: Record<string, SpecimenEntryErrors> = {};
-    const seen = new Map<string, PendingSpecimen>();
     for (const item of items) {
       const itemErrors = validateEntry(entryOf(item), t, scanner);
-      // The ID the save sends: the typed one, else the printed label's.
-      const id = identifierOf(item) || item.draft?.accession_identifier || "";
-      const first = scanner && seen.get(id);
-      if (first) {
+      const owner = scanner && usedBy(item, savedIdOf(item));
+      if (owner) {
         itemErrors.accessionIdentifier = t("specimen_id_used_for", {
-          name: nameOf(first),
+          name: owner,
         });
-      } else if (id) {
-        seen.set(id, item);
       }
       if (Object.keys(itemErrors).length) found[item.key] = itemErrors;
     }
