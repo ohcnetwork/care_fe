@@ -116,6 +116,13 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                   </div>
                 </>
               )}
+              <DiagnosticReportAttachments
+                reportId={report.id}
+                attachments={attachments}
+                isPreliminary={isPreliminary}
+                isReadOnly={isReadOnly}
+              />
+              {/* Below the files, so Save Results comes last; files upload on their own */}
               <div className="flex flex-col-reverse justify-between gap-2 sm:flex-row sm:items-center">
                 <DiagnosticReportTimestamps report={fullReport ?? report} />
                 {isPreliminary && (
@@ -131,12 +138,6 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                   </div>
                 )}
               </div>
-              <DiagnosticReportAttachments
-                reportId={report.id}
-                attachments={attachments}
-                isPreliminary={isPreliminary}
-                isReadOnly={isReadOnly}
-              />
             </div>
           </div>
         </CollapsibleContent>
