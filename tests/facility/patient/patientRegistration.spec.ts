@@ -47,7 +47,7 @@ type PatientData = ReturnType<typeof generatePatientData>;
 
 async function startRegistration(page: Page) {
   await page
-    .getByRole("textbox", { name: /search by patient phone number/i })
+    .getByRole("combobox", { name: "Search patients", exact: true })
     .press("Shift+Enter");
 }
 

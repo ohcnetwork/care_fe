@@ -1,144 +1,115 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Tag as TagIcon } from "lucide-react";
+import { Copy, Hash, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-
-import { ChargeItemsSection } from "@/components/Billing/ChargeItems/ChargeItemsSection";
-import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
-import { TagBadges } from "@/components/Tags/TagBadges";
-
-import { ChargeItemServiceResource } from "@/types/billing/chargeItem/chargeItem";
-import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 import {
-  SERVICE_REQUEST_PRIORITY_COLORS,
-  SERVICE_REQUEST_STATUS_COLORS,
-  ServiceRequestReadSpec,
-} from "@/types/emr/serviceRequest/serviceRequest";
-import { formatName } from "@/Utils/utils";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
-import { ServiceRequestContext } from "./ServiceRequestContext";
-import { ServiceRequestRequirements } from "./ServiceRequestRequirements";
+import { LocationNode } from "@/components/Location/LocationTree";
+import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
+import TagBadge from "@/components/Tags/TagBadge";
+
+import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
+
+export function RequestIdInfo({ requestId }: { requestId: string }) {
+  const { t } = useTranslation();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(requestId);
+      toast.success(t("copied_to_clipboard"));
+    } catch {
+      toast.error(t("something_went_wrong"));
+    }
+  };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="size-5 text-soft-foreground hover:text-foreground"
+          aria-label={t("request_id")}
+        >
+          <Info className="size-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto max-w-80 space-y-1 p-3">
+        <p className="text-sm text-soft-foreground">{t("request_id")}</p>
+        <div className="flex items-center gap-1">
+          <span className="font-mono text-sm break-all text-foreground">
+            {requestId}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0 text-soft-foreground"
+            aria-label={t("copy")}
+            onClick={copy}
+          >
+            <Copy />
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 interface ServiceRequestDetailsProps {
   request: ServiceRequestReadSpec;
-  activityDefinition: ActivityDefinitionReadSpec;
   facilityId: string;
-  locationId?: string;
-  disableEdit: boolean;
 }
 
 export function ServiceRequestDetails({
   request,
-  activityDefinition,
   facilityId,
-  locationId,
-  disableEdit,
 }: ServiceRequestDetailsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const titleId = `service-request-title-${request.id}`;
+  const location = request.encounter.current_location;
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="rounded-lg border border-border bg-muted"
-    >
-      <div className="relative flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-4 h-8 w-1.5 rounded-r-sm bg-primary-500"
-        />
-        <div className="min-w-0 flex-1 sm:ml-2">
-          <h2
-            id={titleId}
-            className="text-xl font-semibold text-muted-foreground wrap-break-word"
-          >
-            {activityDefinition.title}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t("request id")}:
-            <span className="ml-1 break-all text-muted-foreground font-medium">
-              {request.id}
-            </span>
-          </p>
+    <div className="grid gap-x-6 gap-y-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+      {location && (
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-sm font-normal text-soft-foreground">
+            {t("patient_location")}
+          </h3>
+          <LocationNode location={location} isLast />
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-          {request.do_not_perform && (
-            <Badge variant="destructive">{t("do not perform")}</Badge>
-          )}
-          <Badge variant={SERVICE_REQUEST_PRIORITY_COLORS[request.priority]}>
-            {t(request.priority)}
-          </Badge>
-          <Badge variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}>
-            {t(request.status)}
-          </Badge>
+      )}
+      <div className="min-w-0 space-y-2">
+        <h3 className="text-sm font-normal text-soft-foreground">
+          {t("tags")}
+        </h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TagAssignmentSheet
+            entityType="service_request"
+            entityId={request.id}
+            facilityId={facilityId}
+            currentTags={request.tags}
+            onUpdate={() => {
+              queryClient.invalidateQueries({
+                queryKey: ["serviceRequest", facilityId, request.id],
+              });
+            }}
+            patientId={request.encounter.patient.id}
+            trigger={
+              <Button variant="outline" size="xs">
+                <Hash />
+                {request.tags.length ? t("manage_tags") : t("add_tags")}
+              </Button>
+            }
+          />
+          {request.tags.map((tag) => (
+            <TagBadge key={tag.id} tag={tag} />
+          ))}
         </div>
       </div>
-
-      <div className="mx-1.5 mb-3 rounded-lg bg-background p-4 pb-2 shadow-md">
-        <div className="grid gap-5 md:grid-cols-2 md:gap-6">
-          <div className="min-w-0 space-y-5">
-            <ServiceRequestContext
-              request={request}
-              activityDefinition={activityDefinition}
-            />
-            <ServiceRequestRequirements
-              activityDefinition={activityDefinition}
-            />
-          </div>
-          <div className="min-w-0 space-y-3 border-t border-border pt-5 text-sm md:border-t-0 md:border-l md:pt-0 md:pl-6">
-            <p className="text-muted-foreground">{t("tags")}</p>
-            <TagBadges tags={request.tags} className="pb-1" />
-            <TagAssignmentSheet
-              entityType="service_request"
-              entityId={request.id}
-              facilityId={facilityId}
-              currentTags={request.tags}
-              onUpdate={() => {
-                queryClient.invalidateQueries({
-                  queryKey: ["serviceRequest", facilityId, request.id],
-                });
-              }}
-              patientId={request.encounter.patient.id}
-              trigger={
-                <Button variant="outline" size="sm">
-                  <TagIcon className="size-4" />
-                  {t("add_tags")}
-                </Button>
-              }
-            />
-            {request.note && (
-              <dl className="pt-4">
-                <div className="space-y-1">
-                  <dt className="text-muted-foreground">{t("note")}</dt>
-                  <dd className="whitespace-pre-wrap text-foreground wrap-break-word">
-                    {request.note}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </div>
-        </div>
-        {request.created_by && (
-          <div className="mt-4 flex flex-wrap border-t border-border pt-2 text-xs text-muted-foreground">
-            <span className="min-w-0 wrap-break-word">
-              {t("created_by")}: {formatName(request.created_by)}
-            </span>
-          </div>
-        )}
-      </div>
-      <ChargeItemsSection
-        facilityId={facilityId}
-        resourceId={request.id}
-        encounterId={request.encounter.id}
-        serviceResourceType={ChargeItemServiceResource.service_request}
-        sourceUrl={`/facility/${facilityId}${locationId ? `/locations/${locationId}` : ""}/service_requests/${request.id}`}
-        patientId={request.encounter.patient.id}
-        viewOnly={disableEdit}
-        className="m-2 pt-2"
-      />
-    </section>
+    </div>
   );
 }

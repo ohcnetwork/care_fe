@@ -5,9 +5,14 @@ import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
+import { getPermissions } from "@/common/Permissions";
+import { usePermissions } from "@/context/PermissionContext";
+import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 
 import Page from "@/components/Common/Page";
@@ -21,7 +26,7 @@ import ServiceRequestTable from "@/components/ServiceRequest/ServiceRequestTable
 import useFilters from "@/hooks/useFilters";
 import { serviceRequestListSearch } from "@/lib/router/search/services";
 
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { ActivityDefinitionFilterValue } from "@/components/ui/multi-filter/activityDefinitionFilter";
 import {
@@ -40,6 +45,11 @@ import {
 } from "@/components/ui/multi-filter/utils/Utils";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { navigate } from "@/lib/router/navigate";
+import { ServiceRequestSelectionBar } from "@/pages/Facility/services/serviceRequests/components/ServiceRequestSelectionBar";
+import {
+  type ServiceRequestSelection,
+  useServiceRequestSelection,
+} from "@/pages/Facility/services/serviceRequests/components/useServiceRequestSelection";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import {
   Priority,
@@ -77,10 +87,12 @@ function ServiceRequestCard({
   request,
   facilityId,
   locationId,
+  selection,
 }: {
   request: ServiceRequestReadSpec;
   facilityId: string;
   locationId: string;
+  selection: ServiceRequestSelection;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -90,12 +102,24 @@ function ServiceRequestCard({
       <CardContent className="p-4">
         <div className="mb-2 flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex-1 min-w-0">
-            <div className="mb-2">
-              <div className="font-semibold text-gray-900">
-                {request.encounter.patient.name}
-              </div>
-              <div className="text-xs text-gray-500">
-                {request.encounter.patient.id}
+            <div className="mb-2 flex items-start gap-3">
+              {selection.enabled && selection.canSelect(request) && (
+                <Checkbox
+                  className="mt-0.5"
+                  checked={selection.isSelected(request)}
+                  onCheckedChange={(checked) =>
+                    selection.setSelected(request, checked)
+                  }
+                  aria-label={request.title}
+                />
+              )}
+              <div>
+                <div className="font-semibold text-gray-900">
+                  {request.encounter.patient.name}
+                </div>
+                <div className="text-xs text-gray-500">
+                  {request.encounter.patient.id}
+                </div>
               </div>
             </div>
             <div className="mb-2 flex items-center gap-2">
@@ -163,6 +187,12 @@ export default function ServiceRequestList({
   locationId: string;
 }) {
   const { t } = useTranslation();
+  const { facility } = useCurrentFacility();
+  const { hasPermission } = usePermissions();
+  const { canWriteSpecimen } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
     schema: serviceRequestListSearch,
     limit: 14,
@@ -334,6 +364,14 @@ export default function ServiceRequestList({
   });
 
   const serviceRequests = response?.results || [];
+  // Specimens are collected one patient at a time.
+  const selection = useServiceRequestSelection(serviceRequests, {
+    enabled:
+      canWriteSpecimen &&
+      !!qParams.patient &&
+      (!qParams.status || qParams.status === Status.active),
+    resetKey: JSON.stringify(qParams),
+  });
 
   return (
     <Page title={t("service_requests")} hideTitleOnPage>
@@ -386,8 +424,7 @@ export default function ServiceRequestList({
               onSelect={(patientId, patientName) =>
                 updateQuery({ patient: patientId, patient_name: patientName })
               }
-              placeholder={t("filter_by_identifier")}
-              className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+              className="w-full sm:w-96"
               patientId={qParams.patient}
               patientName={qParams.patient_name}
             />
@@ -407,6 +444,15 @@ export default function ServiceRequestList({
             </div>
           </div>
         </div>
+
+        {selection.enabled && serviceRequests.length > 0 && (
+          <div className="mb-4">
+            <ServiceRequestSelectionBar
+              facilityId={facilityId}
+              selection={selection}
+            />
+          </div>
+        )}
 
         {isLoading ? (
           <>
@@ -429,6 +475,7 @@ export default function ServiceRequestList({
                   request={request}
                   facilityId={facilityId}
                   locationId={locationId}
+                  selection={selection}
                 />
               ))}
             </div>
@@ -445,6 +492,7 @@ export default function ServiceRequestList({
                     patient_name: request.encounter.patient.name,
                   })
                 }
+                selection={selection}
               />
             </div>
           </>

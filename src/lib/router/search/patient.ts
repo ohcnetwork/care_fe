@@ -38,6 +38,13 @@ export const patientHomePageSearch = z.object({
   token_id: searchString(),
 });
 
+/** The admission page: the patient that the search page verified. */
+export const patientAdmissionPageSearch = patientHomePageSearch.pick({
+  phone_number: true,
+  year_of_birth: true,
+  partial_id: true,
+});
+
 /** The patient registration form: a new patient, or a patient to update. */
 export const patientRegistrationSearch = z.object({
   /** The phone number that the new patient form starts with. */

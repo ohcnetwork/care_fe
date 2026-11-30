@@ -16,12 +16,12 @@ const NEUTRAL_CHIP =
   "border-stronger-border/40 bg-muted-background text-accent-foreground dark:border-strong-border";
 
 export interface AppliedSearch {
-  name?: string;
-  visitId?: string;
+  /** A text filter of the page's own, such as the encounter list's name. */
+  text?: { field: string; value: string; removeLabel: string };
   patient?: { name?: string; scanned: boolean };
 }
 
-interface EncounterSearchChipsProps extends AppliedSearch {
+interface AppliedSearchChipsProps extends AppliedSearch {
   /**
    * `inline`: inside the search, before its icon and input. `row`: a row of
    * larger chips of its own, below the toolbar on mobile.
@@ -43,34 +43,24 @@ interface EncounterSearchChipsProps extends AppliedSearch {
  * (locked) input, each truncating down to about 4rem; the search reserves
  * room for them, so its field selector shrinks first.
  */
-export function EncounterSearchChips({
+export function AppliedSearchChips({
   layout = "inline",
-  name,
-  visitId,
+  text,
   patient,
   hideTextPrefix = false,
   highlighted,
   onRemoveText,
   onRemovePatient,
-}: EncounterSearchChipsProps) {
+}: AppliedSearchChipsProps) {
   const { t } = useTranslation();
 
-  // The list sets one text filter at a time.
-  const textFilter = name
-    ? {
-        label: hideTextPrefix
-          ? name
-          : t("encounter_search_chip_name", { value: name }),
-        removeLabel: t("encounter_search_remove_name_filter"),
-      }
-    : visitId
-      ? {
-          label: hideTextPrefix
-            ? visitId
-            : t("encounter_search_chip_visit_id", { value: visitId }),
-          removeLabel: t("encounter_search_remove_visit_id_filter"),
-        }
-      : undefined;
+  // A page sets one text filter at a time.
+  const textFilter = text && {
+    label: hideTextPrefix
+      ? text.value
+      : t("patient_search_chip_text", { field: text.field, value: text.value }),
+    removeLabel: text.removeLabel,
+  };
   // Outlines the chip a second Backspace would remove.
   const highlightClass = "rounded-md ring-2 ring-primary ring-offset-1";
 
@@ -78,12 +68,12 @@ export function EncounterSearchChips({
 
   const count = (textFilter ? 1 : 0) + (patient ? 1 : 0);
   const patientName = patient?.scanned
-    ? t("encounter_search_scanned_patient")
-    : (patient?.name ?? t("encounter_search_patient_fallback"));
+    ? t("patient_search_scanned_patient")
+    : (patient?.name ?? t("patient_search_patient_fallback"));
   // A scan doesn't verify identity: the chip says so in short, and the
   // tooltip in full.
   const unverified = patient?.scanned
-    ? t("encounter_search_scan_unverified")
+    ? t("patient_search_scan_unverified")
     : undefined;
 
   const row = layout === "row";
@@ -94,8 +84,8 @@ export function EncounterSearchChips({
 
   return (
     <ul
-      aria-label={t("encounter_search_applied")}
-      data-slot="encounter-search-chips"
+      aria-label={t("patient_search_applied")}
+      data-slot="patient-search-chips"
       data-layout={layout}
       className={cn(
         "flex items-center",
@@ -109,7 +99,7 @@ export function EncounterSearchChips({
     >
       {textFilter && (
         <li
-          data-slot="encounter-search-applied"
+          data-slot="patient-search-applied"
           title={textFilter.label}
           className={cn(
             badgeVariants({ variant: "neutral" }),
@@ -135,7 +125,7 @@ export function EncounterSearchChips({
       )}
       {patient && (
         <li
-          data-slot="encounter-search-applied"
+          data-slot="patient-search-applied"
           title={unverified ? `${patientName}. ${unverified}` : patientName}
           className={cn(
             row
@@ -166,9 +156,9 @@ export function EncounterSearchChips({
             }
             name={patientName}
             description={
-              unverified && t("encounter_search_scan_unverified_short")
+              unverified && t("patient_search_scan_unverified_short")
             }
-            removeLabel={t("encounter_search_remove_patient")}
+            removeLabel={t("patient_search_remove_patient")}
             onRemove={onRemovePatient}
           />
         </li>

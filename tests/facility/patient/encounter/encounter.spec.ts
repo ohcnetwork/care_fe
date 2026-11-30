@@ -105,7 +105,7 @@ test.describe("Create an Encounter", () => {
     // Navigate to encounter creation using phone number and year of birth
     await page.goto(`/facility/${getFacilityId()}/patients`);
     await page
-      .getByRole("textbox", { name: "Search by Patient Phone Number" })
+      .getByRole("combobox", { name: "Search patients", exact: true })
       .fill(cleanPhoneNumber || "");
 
     //select the first result - wait for table body and click the first row

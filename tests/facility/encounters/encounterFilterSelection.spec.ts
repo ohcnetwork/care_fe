@@ -896,7 +896,7 @@ for (const layout of ["desktop", "mobile"] as const) {
     // The combined search shares the line on desktop and has its own row on
     // mobile.
     const searchBox = (await page
-      .locator('[data-slot="encounter-search"]')
+      .locator('[data-slot="patient-search"]')
       .boundingBox())!;
     if (layout === "mobile") expect(searchBox.y).toBeLessThan(addBox.y);
     else expect(searchBox.y).toBeCloseTo(addBox.y, 0);
@@ -1055,13 +1055,13 @@ test("opens the filters in one bottom drawer on mobile", async ({ page }) => {
   await expect(date).toHaveText(/yesterday/i);
 });
 
-test.describe("All encounters search", () => {
+test.describe("Encounter list search", () => {
   const listUrl = (query = "") =>
     `/facility/${facility.id}/encounters/patients/all${query}`;
   const searchBox = (page: Page) =>
     page.getByRole("combobox", { name: /^search visits$/i });
   const chip = (page: Page) =>
-    page.locator('[data-slot="encounter-search-applied"]');
+    page.locator('[data-slot="patient-search-applied"]');
 
   /** Splits encounter list requests into list pages and limit=1 previews. */
   function trackEncounterRequests(page: Page) {
@@ -1088,6 +1088,181 @@ test.describe("All encounters search", () => {
         bodies.push(request.postDataJSON());
     });
     return bodies;
+  }
+
+  for (const encounterClass of ["imp", "amb"]) {
+    test(`${encounterClass} shares combined search and scopes previews and applied text to its class`, async ({
+      page,
+    }) => {
+      const requests = trackEncounterRequests(page);
+      await page.goto(
+        `/facility/${facility.id}/encounters/patients/${encounterClass}?encounter_class=vr`,
+      );
+      await expect(page).toHaveURL((url) =>
+        encounterClass === "imp"
+          ? url.searchParams.get("status") === "planned,in_progress" &&
+            !url.searchParams.has("created_date_after")
+          : url.searchParams.has("created_date_after"),
+      );
+      await expect(searchBox(page)).toBeVisible();
+      await expect(
+        page.getByPlaceholder("Search by patient name", { exact: true }),
+      ).toHaveCount(0);
+      await page.getByRole("button", { name: /^add filter$/i }).click();
+      await expect(
+        page.getByRole("option", { name: /^status/i }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("option", { name: /^encounter class$/i }),
+      ).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      for (const { field, term, option, remove } of [
+        {
+          field: "name",
+          term: "Taylor",
+          option: /name contains taylor/i,
+          remove: "Remove name filter",
+        },
+        {
+          field: "external_identifier",
+          term: "12345",
+          option: /visit id contains 12345/i,
+          remove: "Remove visit ID filter",
+        },
+      ]) {
+        const row = page.getByRole("option", { name: option });
+        await test.step(`Preview ${field} without changing the list`, async () => {
+          await searchBox(page).fill(term);
+          await expect(row).toContainText("0 visits");
+          await expect
+            .poll(() =>
+              requests.preview.some(
+                (params) =>
+                  params.get(field) === term &&
+                  params.get("encounter_class") === encounterClass &&
+                  (encounterClass === "imp"
+                    ? params.get("status") === "planned,in_progress"
+                    : params.has("created_date_after")),
+              ),
+            )
+            .toBe(true);
+          expect(
+            requests.list.some((params) => params.get(field) === term),
+          ).toBe(false);
+          expect(new URL(page.url()).searchParams.has(field)).toBe(false);
+        });
+
+        await test.step(`Apply ${field} to the class list`, async () => {
+          await row.click();
+          await expect(page).toHaveURL(
+            (url) => url.searchParams.get(field) === term,
+          );
+          await expect(chip(page)).toHaveText(term);
+          await expect(searchBox(page)).not.toBeEditable();
+          await expect
+            .poll(() =>
+              requests.list.some(
+                (params) =>
+                  params.get(field) === term &&
+                  params.get("encounter_class") === encounterClass,
+              ),
+            )
+            .toBe(true);
+        });
+
+        await test.step(`Remove the ${field} chip`, async () => {
+          await chip(page).getByRole("button", { name: remove }).click();
+          await expect(page).toHaveURL((url) => !url.searchParams.has(field));
+          await expect(searchBox(page)).toBeEditable();
+        });
+      }
+      expect(
+        [...requests.list, ...requests.preview].every(
+          (params) => params.get("encounter_class") === encounterClass,
+        ),
+      ).toBe(true);
+    });
+
+    test(`${encounterClass} shares mobile search chips, scanning and empty-state clearing`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.clock.install({ time: new Date("2026-01-03T08:00:00Z") });
+      const requests = trackEncounterRequests(page);
+      const scanned = faker.string.uuid();
+      await page.goto(
+        `/facility/${facility.id}/encounters/patients/${encounterClass}?external_identifier=12345&created_date_after=2026-01-01&created_date_before=2026-01-02`,
+      );
+      await expect(chip(page)).toHaveText("Visit ID: 12345");
+
+      await test.step("Scan a patient to replace the visit ID and dates", async () => {
+        await searchBox(page).focus();
+        // A hardware scan is one burst, regardless of delays in the test driver.
+        await page.clock.pauseAt(new Date("2026-01-03T09:00:00Z"));
+        await page.keyboard.type(scanned);
+        await page.keyboard.press("Enter");
+        await page.clock.resume();
+        await expect(page).toHaveURL(
+          (url) =>
+            url.searchParams.get("patient_filter") === scanned &&
+            !url.searchParams.has("external_identifier") &&
+            !url.searchParams.has("created_date_after") &&
+            !url.searchParams.has("created_date_before"),
+        );
+        await expect(chip(page)).toHaveCount(1);
+        await expect(
+          page.getByRole("heading", { name: "No encounters found", exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(() =>
+            requests.list.some(
+              (params) =>
+                params.get("patient_filter") === scanned &&
+                params.get("encounter_class") === encounterClass &&
+                !params.has("created_date_after"),
+            ),
+          )
+          .toBe(true);
+      });
+
+      await test.step("Remove the patient chip to restore the default dates", async () => {
+        await chip(page).getByRole("button", { name: "Remove patient" }).click();
+        await expect(page).toHaveURL(
+          (url) =>
+            !url.searchParams.has("patient_filter") &&
+            (encounterClass === "imp"
+              ? !url.searchParams.has("created_date_after")
+              : url.searchParams.has("created_date_after")),
+        );
+      });
+
+      await test.step("Apply a name search", async () => {
+        await searchBox(page).fill("Taylor");
+        await page
+          .getByRole("option", { name: /name contains taylor/i })
+          .click();
+        await expect(chip(page)).toHaveText("Name: Taylor");
+      });
+
+      await test.step("Clear filters from the empty state", async () => {
+        await page
+          .getByRole("button", { name: "Clear filters", exact: true })
+          .click();
+        await expect(page).toHaveURL(
+          (url) =>
+            !url.searchParams.has("name") &&
+            !url.searchParams.has("status") &&
+            url.pathname.endsWith(`/patients/${encounterClass}`),
+        );
+        await expect(chip(page)).toHaveCount(0);
+      });
+      expect(
+        [...requests.list, ...requests.preview].every(
+          (params) => params.get("encounter_class") === encounterClass,
+        ),
+      ).toBe(true);
+    });
   }
 
   test("previews visit filters while typing and applies one only on Enter", async ({
@@ -1151,8 +1326,9 @@ test.describe("All encounters search", () => {
       .getByRole("button", { name: "Remove name filter" })
       .click();
     await expect(page).toHaveURL((url) => !url.searchParams.has("name"));
-    // The next search is by the same field.
-    await expect(field).toHaveText(/^name$/i);
+    // A field chosen from the results isn't kept: the next search starts
+    // from Auto.
+    await expect(field).toHaveText(/^auto$/i);
     await expect(searchBox(page)).toBeEditable();
   });
 
@@ -1226,7 +1402,7 @@ test.describe("All encounters search", () => {
     await page.goto(listUrl());
     // The open dropdown hides the rest of the page from the a11y tree.
     const country = (name: string) =>
-      page.locator(`[data-slot="encounter-search"] [aria-label="${name}"]`);
+      page.locator(`[data-slot="patient-search"] [aria-label="${name}"]`);
     const india = country("Phone country: India (+91)");
     await searchBox(page).pressSequentially("Ravi", { delay: 50 });
     await expect(india).toBeHidden();
@@ -1298,7 +1474,7 @@ test.describe("All encounters search", () => {
     await searchBox(page).pressSequentially("phone:", { delay: 50 });
     // The country's calling code shows before the number, not editable.
     const callingCode = page.locator(
-      '[data-slot="encounter-search-calling-code"]',
+      '[data-slot="patient-search-calling-code"]',
     );
     await expect(callingCode).toHaveText("+91");
     await searchBox(page).pressSequentially("98a76b5", { delay: 50 });
@@ -1364,7 +1540,7 @@ test.describe("All encounters search", () => {
     // With a patient applied, the selector's place says Patient.
     const field = page.getByRole("combobox", { name: /^search field$/i });
     await expect(
-      page.locator('[data-slot="encounter-search-patient-label"]'),
+      page.locator('[data-slot="patient-search-patient-label"]'),
     ).toHaveText("Patient");
     await expect(field).toHaveCount(0);
     // Removed, the field and country that found them are back.
@@ -1474,7 +1650,7 @@ test.describe("All encounters search", () => {
     // The empty state names what is applied and clears it in one step,
     // without extra queries.
     const empty = page.locator('[data-slot="card"]', {
-      hasText: "No visits match this date range and these filters",
+      hasText: "No encounters found",
     });
     await expect(empty).toContainText("Filtered by Status, Patient");
     await expect(
@@ -1504,7 +1680,7 @@ test.describe("All encounters search", () => {
     await expect(searchBox(page)).not.toBeEditable();
     await expect(page.getByRole("button", { name: /scan/i })).toBeVisible();
     await expect(
-      page.locator('[data-slot="encounter-search-patient-label"]'),
+      page.locator('[data-slot="patient-search-patient-label"]'),
     ).toHaveText("Patient");
     await expect(
       page.getByRole("combobox", { name: /^search field$/i }),
@@ -1586,7 +1762,7 @@ test.describe("All encounters search", () => {
         !url.searchParams.get("name"),
     );
     await expect(
-      page.locator('[data-slot="encounter-search-patient-label"]'),
+      page.locator('[data-slot="patient-search-patient-label"]'),
     ).toHaveText("Patient");
   });
 
@@ -1594,11 +1770,18 @@ test.describe("All encounters search", () => {
     page,
   }) => {
     const scanned = faker.string.uuid();
+    await page.clock.install();
     await page.goto(listUrl());
     await searchBox(page).click();
-    // A handheld scanner types the whole code at once, then Enter.
-    await page.keyboard.type(scanned);
+    // Keep runner load out of the key timestamps that distinguish a scan
+    // from typing. The slow, typed Enter below still uses real time.
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    for (const key of scanned) {
+      await page.keyboard.press(key);
+      await page.clock.runFor(5);
+    }
     await page.keyboard.press("Enter");
+    await page.clock.resume();
     await expect(page).toHaveURL(
       (url) =>
         url.searchParams.get("patient_filter") === scanned &&
