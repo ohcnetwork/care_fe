@@ -6,6 +6,7 @@ import type {
 } from "@/types/scheduling/schedule";
 import type { TokenStatus } from "@/types/tokens/token/token";
 import { faker } from "@faker-js/faker";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
@@ -14,11 +15,12 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 test.describe("Encounter completion warning", () => {
   async function openEncounter(
-    page: import("@playwright/test").Page,
+    page: Page,
     appointmentStatus?: AppointmentStatus,
     includeToken = false,
-  ): Promise<import("@playwright/test").Locator> {
+  ): Promise<Locator> {
     const facilityId = getFacilityId();
+
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(facilityId);
 
@@ -122,24 +124,8 @@ test.describe("Encounter completion warning", () => {
 
     await expect(dialog).toBeVisible();
 
-    await expect(
-      dialog.getByText("This action will close the Appointment and Encounter", {
-        exact: true,
-      }),
-    ).toHaveCount(0);
-
-    await expect(
-      dialog.getByText(
-        "This action will close the Appointment, Token and Encounter",
-        { exact: true },
-      ),
-    ).toHaveCount(0);
-
-    await expect(
-      dialog.getByText("This action will close the Token and Encounter", {
-        exact: true,
-      }),
-    ).toHaveCount(0);
+    // Ensures no warning is displayed, including older warning wording.
+    await expect(dialog.getByText(/This action will close/)).toHaveCount(0);
   });
 
   test("shows the appointment warning when an active appointment is linked", async ({
@@ -163,6 +149,12 @@ test.describe("Encounter completion warning", () => {
         "This action will close the Appointment, Token and Encounter",
         { exact: true },
       ),
+    ).toHaveCount(0);
+
+    await expect(
+      dialog.getByText("This action will close the Token and Encounter", {
+        exact: true,
+      }),
     ).toHaveCount(0);
   });
 
@@ -189,6 +181,12 @@ test.describe("Encounter completion warning", () => {
         exact: true,
       }),
     ).toHaveCount(0);
+
+    await expect(
+      dialog.getByText("This action will close the Token and Encounter", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
   });
 
   test("does not show a warning when the linked appointment is already fulfilled", async ({
@@ -201,6 +199,27 @@ test.describe("Encounter completion warning", () => {
 
     await expect(dialog).toBeVisible();
 
+    // Also catches the old warning wording used in develop.
+    await expect(dialog.getByText(/This action will close/)).toHaveCount(0);
+  });
+
+  test("shows the token-only warning when the appointment is fulfilled and the token is active", async ({
+    page,
+  }) => {
+    const dialog = await openEncounter(
+      page,
+      "fulfilled" as AppointmentStatus.FULFILLED,
+      true,
+    );
+
+    await expect(dialog).toBeVisible();
+
+    await expect(
+      dialog.getByText("This action will close the Token and Encounter", {
+        exact: true,
+      }),
+    ).toBeVisible();
+
     await expect(
       dialog.getByText("This action will close the Appointment and Encounter", {
         exact: true,
@@ -212,12 +231,6 @@ test.describe("Encounter completion warning", () => {
         "This action will close the Appointment, Token and Encounter",
         { exact: true },
       ),
-    ).toHaveCount(0);
-
-    await expect(
-      dialog.getByText("This action will close the Token and Encounter", {
-        exact: true,
-      }),
     ).toHaveCount(0);
   });
 });
