@@ -101,6 +101,9 @@ test.describe("Product knowledge search by alternate name", () => {
         const results = matches ? [product] : [];
         return route.fulfill({ json: { count: results.length, results } });
       }
+      if (pathname === `/api/v1/product_knowledge/${product.slug}/`) {
+        return route.fulfill({ json: product });
+      }
       return route.fulfill({ json: { count: 0, results: [] } });
     });
   });
@@ -153,5 +156,29 @@ test.describe("Product knowledge search by alternate name", () => {
     await expect(
       page.getByRole("heading", { name: product.name }),
     ).toBeVisible();
+  });
+
+  // `ProductKnowledgeSelect` is the picker of the inventory, pharmacy and
+  // product pages. The product list uses it as a filter.
+  test("finds a product by its alternate name in the product knowledge picker", async ({
+    page,
+  }) => {
+    await page.goto(`/facility/${facilityId}/settings/product`);
+    await page
+      .getByRole("combobox")
+      .filter({ hasText: "Search Product Knowledge" })
+      .click();
+
+    const request = waitForAlternateNameSearch(page, "Crocin");
+    await page.getByPlaceholder("Search Product Knowledge").fill("Crocin");
+    await request;
+
+    const option = page
+      .getByRole("option")
+      .filter({ has: page.getByText(product.name, { exact: true }) });
+    await option.click();
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("product_knowledge_slug") === product.slug,
+    );
   });
 });
