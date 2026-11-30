@@ -43,6 +43,9 @@ import { SpecimenNameCell } from "./SpecimenNameCell";
 import { SpecimenRequirementsInfo } from "./SpecimenRequirements";
 
 /** The batch sheet's columns, shared with its column headings. */
+// As tall as one input (48px on phones, 40px from md), centring what sits beside the fields.
+const CONTROL_ROW = "flex min-h-12 items-center md:min-h-10";
+
 export const SHEET_ROW_COLUMNS =
   "md:grid-cols-[1.125rem_minmax(0,1fr)_13.75rem_10.5rem_2.5rem]";
 
@@ -160,7 +163,8 @@ export function SpecimenCollectionRow({
       id={key}
       onKeyDown={handleFormEnter}
       className={cn(
-        "grid items-center gap-x-3.5 gap-y-2",
+        // Top-aligned, so a field's error grows the row without moving the other fields
+        "grid items-start gap-x-3.5 gap-y-2",
         inSheet
           ? cn("grid-cols-[auto_minmax(0,1fr)_auto] px-4", SHEET_ROW_COLUMNS)
           : "grid-cols-[minmax(0,1fr)_auto] px-4 md:grid-cols-[minmax(0,1fr)_13.75rem_10.5rem_auto] sm:px-5",
@@ -168,29 +172,33 @@ export function SpecimenCollectionRow({
       )}
     >
       {inSheet && (
-        <Checkbox
-          checked={included}
-          onCheckedChange={onIncludedChange}
-          disabled={disabled}
-          aria-label={title}
-        />
+        <div className={CONTROL_ROW}>
+          <Checkbox
+            checked={included}
+            onCheckedChange={onIncludedChange}
+            disabled={disabled}
+            aria-label={title}
+          />
+        </div>
       )}
-      <SpecimenNameCell
-        requirement={requirement}
-        title={title}
-        badge={
-          !scanner &&
-          draft && (
-            <Badge variant="indigo" size="sm">
-              {t("draft")}
-            </Badge>
-          )
-        }
-        subtitle={subtitle}
-        info={<SpecimenRequirementsInfo requirement={requirement} />}
-        note={included && !showDetails ? summary : undefined}
-        muted={!included}
-      />
+      <div className={cn(CONTROL_ROW, "min-w-0")}>
+        <SpecimenNameCell
+          requirement={requirement}
+          title={title}
+          badge={
+            !scanner &&
+            draft && (
+              <Badge variant="indigo" size="sm">
+                {t("draft")}
+              </Badge>
+            )
+          }
+          subtitle={subtitle}
+          info={<SpecimenRequirementsInfo requirement={requirement} />}
+          note={included && !showDetails ? summary : undefined}
+          muted={!included}
+        />
+      </div>
       {included && (
         <>
           {inSheet ? (
