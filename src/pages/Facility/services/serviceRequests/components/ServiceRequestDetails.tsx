@@ -1,31 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Copy, MapPin, Plus } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Copy, Info, MapPin, Plus, Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { TagBadges } from "@/components/Tags/TagBadges";
 
-import { cn } from "@/lib/utils";
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
 import { LocationRead, LocationTypeIcons } from "@/types/location/location";
-import { formatName } from "@/Utils/utils";
-
-interface ServiceRequestDetailsProps {
-  request: ServiceRequestReadSpec;
-  facilityId: string;
-}
-
-const ROW = "grid gap-1 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3";
 
 // Outermost level first, so the ward, floor and bed read in order.
 function LocationPath({ location }: { location: LocationRead }) {
@@ -39,7 +29,11 @@ function LocationPath({ location }: { location: LocationRead }) {
     levels.unshift(level);
   }
   return (
-    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+    <ol
+      aria-label={t("patient_location")}
+      title={t("patient_location")}
+      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
+    >
       {levels.map((level, index) => {
         const Icon = LocationTypeIcons[level.form] ?? MapPin;
         const type = level.form ? t(`location_form__${level.form}`) : undefined;
@@ -77,114 +71,109 @@ function LocationPath({ location }: { location: LocationRead }) {
   );
 }
 
+export function RequestIdInfo({ requestId }: { requestId: string }) {
+  const { t } = useTranslation();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(requestId);
+      toast.success(t("copied_to_clipboard"));
+    } catch {
+      toast.error(t("something_went_wrong"));
+    }
+  };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="size-5 text-soft-foreground hover:text-foreground"
+          aria-label={t("request_id")}
+        >
+          <Info className="size-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto max-w-80 space-y-1 p-3">
+        <p className="text-sm text-soft-foreground">{t("request_id")}</p>
+        <div className="flex items-center gap-1">
+          <span className="font-mono text-sm break-all text-foreground">
+            {requestId}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0 text-soft-foreground"
+            aria-label={t("copy")}
+            onClick={copy}
+          >
+            <Copy />
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+interface ServiceRequestDetailsProps {
+  request: ServiceRequestReadSpec;
+  facilityId: string;
+}
+
 export function ServiceRequestDetails({
   request,
   facilityId,
 }: ServiceRequestDetailsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [showMore, setShowMore] = useState(false);
   const location = request.encounter.current_location;
-
-  const copyRequestId = async () => {
-    try {
-      await navigator.clipboard.writeText(request.id);
-      toast.success(t("copied_to_clipboard"));
-    } catch {
-      toast.error(t("something_went_wrong"));
-    }
-  };
+  const hasTags = request.tags.length > 0;
 
   return (
-    <div className="space-y-3 border-t border-border pt-4 text-sm">
-      <dl className="space-y-3">
-        {location && (
-          <div className={ROW}>
-            <dt className="text-soft-foreground">{t("patient_location")}</dt>
-            <dd className="min-w-0">
-              <LocationPath location={location} />
-            </dd>
-          </div>
-        )}
-        <div className={cn(ROW, "sm:items-center")}>
-          <dt className="text-soft-foreground">{t("tags")}</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-2">
-            <TagBadges tags={request.tags} />
-            <TagAssignmentSheet
-              entityType="service_request"
-              entityId={request.id}
-              facilityId={facilityId}
-              currentTags={request.tags}
-              onUpdate={() => {
-                queryClient.invalidateQueries({
-                  queryKey: ["serviceRequest", facilityId, request.id],
-                });
-              }}
-              patientId={request.encounter.patient.id}
-              trigger={
-                <Button variant="outline" size="sm">
-                  <Plus />
-                  {t("add_tags")}
-                </Button>
-              }
-            />
-          </dd>
-        </div>
-        {request.note && (
-          <div className={ROW}>
-            <dt className="text-soft-foreground">{t("note")}</dt>
-            <dd className="whitespace-pre-wrap text-foreground wrap-break-word">
-              {request.note}
-            </dd>
-          </div>
-        )}
-      </dl>
-      <Collapsible open={showMore} onOpenChange={setShowMore}>
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2.5 text-soft-foreground"
-          >
-            <ChevronDown
-              className={cn("transition-transform", showMore && "rotate-180")}
-            />
-            {t("more_details")}
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <dl className="space-y-3 pt-2">
-            {request.created_by && (
-              <div className={ROW}>
-                <dt className="text-soft-foreground">{t("created_by")}</dt>
-                <dd className="text-foreground wrap-break-word">
-                  {formatName(request.created_by)}
-                </dd>
-              </div>
-            )}
-            <div className={cn(ROW, "sm:items-center")}>
-              <dt className="text-soft-foreground">{t("request_id")}</dt>
-              <dd className="flex min-w-0 items-center gap-1">
-                <span
-                  className="truncate font-mono text-foreground"
-                  title={request.id}
-                >
-                  {request.id}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="shrink-0 text-soft-foreground"
-                  aria-label={t("copy")}
-                  onClick={copyRequestId}
-                >
-                  <Copy />
-                </Button>
-              </dd>
-            </div>
-          </dl>
-        </CollapsibleContent>
-      </Collapsible>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-sm">
+      {location && <LocationPath location={location} />}
+      <div
+        className="flex min-w-0 flex-wrap items-center gap-1.5"
+        aria-label={t("tags")}
+        role="group"
+      >
+        <Tag
+          aria-hidden="true"
+          className="size-4 shrink-0 text-soft-foreground"
+        />
+        {hasTags && <TagBadges tags={request.tags} />}
+        <TagAssignmentSheet
+          entityType="service_request"
+          entityId={request.id}
+          facilityId={facilityId}
+          currentTags={request.tags}
+          onUpdate={() => {
+            queryClient.invalidateQueries({
+              queryKey: ["serviceRequest", facilityId, request.id],
+            });
+          }}
+          patientId={request.encounter.patient.id}
+          trigger={
+            hasTags ? (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-soft-foreground"
+                aria-label={t("add_tags")}
+              >
+                <Plus />
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="xs"
+                className="-ml-1 text-soft-foreground"
+              >
+                {t("add_tags")}
+              </Button>
+            )
+          }
+        />
+      </div>
     </div>
   );
 }

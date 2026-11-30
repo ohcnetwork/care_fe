@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Hospital, Info } from "lucide-react";
+import { Hospital, Info, StickyNote } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,7 @@ import {
 import { formatName } from "@/Utils/utils";
 
 import { ServiceRequestActions } from "./ServiceRequestActions";
-import { ServiceRequestDetails } from "./ServiceRequestDetails";
+import { RequestIdInfo, ServiceRequestDetails } from "./ServiceRequestDetails";
 
 interface ServiceRequestHeaderProps {
   request: ServiceRequestReadSpec;
@@ -82,21 +82,38 @@ export function ServiceRequestHeader({
             </Badge>
             <Badge variant="outline">{t(request.intent)}</Badge>
           </div>
-          {request.requester ? (
-            <p className="text-sm text-soft-foreground">
-              {t("requested by")}{" "}
-              <span className="font-medium text-foreground">
-                {formatName(request.requester)}
-              </span>
-              {requestedOn && ` · ${requestedOn}`}
-            </p>
-          ) : (
-            requestedOn && (
-              <p className="text-sm text-soft-foreground">
-                {t("requested_on")}: {requestedOn}
-              </p>
-            )
-          )}
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-soft-foreground">
+            <span>
+              {request.requester ? (
+                <>
+                  {t("requested by")}{" "}
+                  <span className="font-medium text-foreground">
+                    {formatName(request.requester)}
+                  </span>
+                  {requestedOn && ` · ${requestedOn}`}
+                </>
+              ) : (
+                requestedOn && `${t("requested_on")} ${requestedOn}`
+              )}
+            </span>
+            {/* Shown only when someone else entered the request */}
+            {request.created_by &&
+              request.created_by.id !== request.requester?.id && (
+                <>
+                  <span aria-hidden="true" className="max-sm:hidden">
+                    ·
+                  </span>
+                  <span>
+                    {t("created by")}{" "}
+                    <span className="font-medium text-foreground">
+                      {formatName(request.created_by)}
+                    </span>
+                  </span>
+                </>
+              )}
+            <RequestIdInfo requestId={request.id} />
+          </p>
+          <ServiceRequestDetails request={request} facilityId={facilityId} />
         </div>
         <ServiceRequestActions
           request={request}
@@ -107,20 +124,36 @@ export function ServiceRequestHeader({
         />
       </div>
 
-      {request.patient_instruction && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-soft-background px-3.5 py-2.5 text-sm text-foreground">
-          <Info
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-soft-foreground"
-          />
-          <p className="min-w-0 whitespace-pre-wrap wrap-break-word">
-            <span className="font-semibold">{t("patient_instruction")}:</span>{" "}
-            {request.patient_instruction}
-          </p>
+      {(request.patient_instruction || request.note) && (
+        <div className="space-y-1.5 rounded-lg border border-border bg-soft-background px-3.5 py-2.5 text-sm text-foreground">
+          {request.patient_instruction && (
+            <p className="flex items-start gap-2.5">
+              <Info
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-soft-foreground"
+              />
+              <span className="min-w-0 whitespace-pre-wrap wrap-break-word">
+                <span className="font-semibold">
+                  {t("patient_instruction")}:
+                </span>{" "}
+                {request.patient_instruction}
+              </span>
+            </p>
+          )}
+          {request.note && (
+            <p className="flex items-start gap-2.5">
+              <StickyNote
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-soft-foreground"
+              />
+              <span className="min-w-0 whitespace-pre-wrap wrap-break-word">
+                <span className="font-semibold">{t("note")}:</span>{" "}
+                {request.note}
+              </span>
+            </p>
+          )}
         </div>
       )}
-
-      <ServiceRequestDetails request={request} facilityId={facilityId} />
 
       {/* Billing stays in the header so its actions show on load at any width */}
       <div className="border-t border-border pt-4 empty:hidden">
