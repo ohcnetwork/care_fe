@@ -15,7 +15,7 @@ import { getFacilityId } from "tests/support/facilityId";
 test.use({ storageState: "tests/.auth/user.json" });
 
 // The Reschedule Appointment sheet lists the patient's other upcoming
-// appointments at the facility, nearest first, below the slot picker.
+// appointments at the facility, latest first, below the slot picker.
 
 const SESSIONS = [
   { key: "morning", start: "01:00:00", end: "01:30:00" },
@@ -147,17 +147,22 @@ async function openRescheduleSheet(
 }
 
 const upcomingAppointments = (sheet: Locator) =>
-  sheet.getByRole("region", { name: "Upcoming Appointments" });
+  sheet.locator('[data-slot="upcoming-appointments"]');
+
+/** Each appointment is a card in the section. */
+const appointmentRows = (section: Locator) =>
+  section.locator('[data-slot="card"]');
 
 test.describe("Reschedule sheet upcoming appointments", () => {
-  test("lists the patient's other upcoming appointments, nearest first", async ({
+  test("lists the patient's other upcoming appointments, latest first", async ({
     page,
     request,
   }) => {
     const { names, slotIds } = await createSessions(request);
     const patientId = await createTestPatient("Reschedule Upcoming");
 
-    // Book out of order, so the list order comes from the start times.
+    // Book out of order, so the list order comes from the start times
+    // (the API lists the latest appointment first).
     await bookAppointment(request, slotIds.evening, patientId);
     const current = await bookAppointment(request, slotIds.midday, patientId);
     await bookAppointment(request, slotIds.morning, patientId);
@@ -177,11 +182,11 @@ test.describe("Reschedule sheet upcoming appointments", () => {
     await expect(section).toBeVisible();
 
     // The appointment being rescheduled and the cancelled one are left out.
-    const items = section.getByRole("listitem");
-    await expect(items).toHaveCount(2);
-    await expect(items.nth(0)).toContainText(names.morning);
-    await expect(items.nth(1)).toContainText(names.evening);
-    await expect(items.nth(1)).toContainText("Booked");
+    const rows = appointmentRows(section);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText(names.evening);
+    await expect(rows.nth(1)).toContainText(names.morning);
+    await expect(rows.nth(0)).toContainText("Booked");
     await expect(section).not.toContainText(names.midday);
     await expect(section).not.toContainText(names.late);
 
@@ -205,6 +210,6 @@ test.describe("Reschedule sheet upcoming appointments", () => {
         "The patient has no other upcoming appointments at this facility",
       ),
     ).toBeVisible();
-    await expect(section.getByRole("listitem")).toHaveCount(0);
+    await expect(appointmentRows(section)).toHaveCount(0);
   });
 });

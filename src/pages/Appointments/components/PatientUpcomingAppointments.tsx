@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { compareAsc, format } from "date-fns";
-import { useId } from "react";
+import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
@@ -31,15 +31,10 @@ export function PatientUpcomingAppointments({
   excludeAppointmentId,
 }: PatientUpcomingAppointmentsProps) {
   const { t } = useTranslation();
-  const headingId = useId();
   const today = dateQueryString(new Date());
 
-  const { data, isLoading, isError } = useQuery({
-    // `excludeAppointmentId` is applied below, not in the request, so the
-    // appointments of one patient share this cache entry.
+  const { data, isLoading } = useQuery({
     queryKey: ["patient-upcoming-appointments", patientId, facilityId, today],
-    // The API lists the latest appointment first, so fetch every page to have
-    // the nearest ones. The sheet shows the error itself, so skip the toast.
     queryFn: query.paginated(scheduleApi.appointments.getAppointments, {
       pathParams: { patientId },
       queryParams: {
@@ -47,59 +42,46 @@ export function PatientUpcomingAppointments({
         date_after: today,
         status: UpcomingAppointmentStatuses.join(","),
       },
-      silent: true,
     }),
   });
 
-  // Show the nearest appointment first.
-  const appointments = (data?.results ?? [])
-    .filter((appointment) => appointment.id !== excludeAppointmentId)
-    .sort((a, b) =>
-      compareAsc(a.token_slot.start_datetime, b.token_slot.start_datetime),
-    );
+  // In the order the API returns them: the latest appointment first.
+  const appointments = (data?.results ?? []).filter(
+    (appointment) => appointment.id !== excludeAppointmentId,
+  );
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
-      <h3 id={headingId} className="text-base font-semibold text-gray-950">
+    <div data-slot="upcoming-appointments" className="space-y-2">
+      <h5 className="font-semibold text-gray-900">
         {t("upcoming_appointments")}
-      </h3>
+      </h5>
       {isLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
         </div>
-      ) : isError ? (
-        <p className="text-sm text-gray-500">
-          {t("could_not_load_upcoming_appointments")}
-        </p>
       ) : appointments.length === 0 ? (
         <p className="text-sm text-gray-500">
           {t("no_other_upcoming_appointments")}
         </p>
       ) : (
-        <ul className="space-y-2">
-          {appointments.map((appointment) => (
-            <UpcomingAppointmentItem
-              key={appointment.id}
-              appointment={appointment}
-            />
-          ))}
-        </ul>
+        appointments.map((appointment) => (
+          <UpcomingAppointmentRow
+            key={appointment.id}
+            appointment={appointment}
+          />
+        ))
       )}
-    </section>
+    </div>
   );
 }
 
-function UpcomingAppointmentItem({
-  appointment,
-}: {
-  appointment: Appointment;
-}) {
+function UpcomingAppointmentRow({ appointment }: { appointment: Appointment }) {
   const { t } = useTranslation();
   const { start_datetime, end_datetime, availability } = appointment.token_slot;
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-sm font-medium text-gray-950">
           {format(start_datetime, "EEE, dd MMM yyyy")}
@@ -125,6 +107,6 @@ function UpcomingAppointmentItem({
       >
         {t(appointment.status)}
       </Badge>
-    </li>
+    </Card>
   );
 }

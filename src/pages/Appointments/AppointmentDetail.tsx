@@ -1086,7 +1086,6 @@ const AppointmentActions = ({
                       currentAppointment={appointment}
                     />
                   </div>
-                  <Separator className="my-6" />
                   <PatientUpcomingAppointments
                     patientId={appointment.patient.id}
                     facilityId={facilityId}

@@ -1132,7 +1132,6 @@
   "copy_requester_to_all": "Apply this requester to all medications",
   "copy_token_securely": "Copy and store this token securely. You won't be able to see it again.",
   "could_not_load_page": "We are facing some difficulties showing the page you were looking for. Our Engineers have been notified and we'll make sure that this is resolved on the fly!",
-  "could_not_load_upcoming_appointments": "Could not load the patient's upcoming appointments",
   "counselling": "Counselling",
   "count_days_one": "{{count}} day",
   "count_days_other": "{{count}} days",
