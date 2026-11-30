@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { trackQuestionnaireCreateRequests } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 
 // The backend's SlugType accepts 5–50 characters. Keep this contract
@@ -6,26 +7,12 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-/** Counts POST requests to the questionnaire create endpoint. */
-function trackCreateRequests(page: Page) {
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    if (
-      request.method() === "POST" &&
-      /\/api\/v1\/questionnaire\/$/.test(new URL(request.url()).pathname)
-    ) {
-      requests.push(request.url());
-    }
-  });
-  return requests;
-}
-
 test.describe("Questionnaire v2 create form validation", () => {
   test("empty and whitespace-only titles block saving with field errors", async ({
     page,
   }) => {
     const facilityId = getFacilityId();
-    const posts = trackCreateRequests(page);
+    const posts = trackQuestionnaireCreateRequests(page);
 
     await page.goto(`/facility/${facilityId}/settings/questionnaires/new`);
     for (const title of ["", "   "]) {
@@ -45,7 +32,7 @@ test.describe("Questionnaire v2 create form validation", () => {
 
   test("slug bounds and format are enforced", async ({ page }) => {
     const facilityId = getFacilityId();
-    const posts = trackCreateRequests(page);
+    const posts = trackQuestionnaireCreateRequests(page);
     const title = `QV2 Slug Rules ${Date.now()} ${"x".repeat(60)}`;
     const slugInput = page.getByRole("textbox", { name: "Slug" });
 

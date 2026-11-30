@@ -1,10 +1,14 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { atPath, expectHistoryIndex } from "tests/helper/history";
 import {
   QUESTIONNAIRE_DETAIL_URL,
   adminApiHeaders,
   apiBaseUrl,
+  isQuestionnaireCreateRequest,
+  questionnaireStatusRadio,
+  questionnaireSubjectTypeRadio,
+  trackQuestionnaireCreateRequests,
 } from "tests/helper/questionnaireV2";
 import { withSearch } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
@@ -21,22 +25,6 @@ const SUBJECT_TYPES = [
   "Device",
   "Facility",
 ];
-
-function isCreateRequest(request: Request) {
-  return (
-    request.method() === "POST" &&
-    /\/api\/v1\/questionnaire\/$/.test(new URL(request.url()).pathname)
-  );
-}
-
-/** Records every POST to the questionnaire create endpoint. */
-function trackCreateRequests(page: Page) {
-  const requests: Request[] = [];
-  page.on("request", (request) => {
-    if (isCreateRequest(request)) requests.push(request);
-  });
-  return requests;
-}
 
 async function fetchQuestionnaire(id: string) {
   const res = await fetch(`${apiBaseUrl()}/api/v1/questionnaire/${id}/`, {
@@ -55,16 +43,12 @@ async function countQuestionnairesTitled(title: string) {
   return ((await res.json()) as { count: number }).count;
 }
 
-function statusRadio(page: Page, name: string) {
-  return page
-    .getByRole("radiogroup", { name: "Status" })
-    .getByRole("radio", { name, exact: true });
-}
-
-function subjectTypeRadio(page: Page, name: string) {
-  return page
-    .getByRole("radiogroup", { name: "Subject Type" })
-    .getByRole("radio", { name, exact: true });
+/**
+ * A Questionnaire Properties sidebar entry: the `label` and the value under
+ * it. Both the create and the detail page render the sidebar.
+ */
+function propertyEntry(page: Page, label: string) {
+  return page.getByText(label, { exact: true }).locator("..");
 }
 
 /**
@@ -79,21 +63,26 @@ test.describe("Questionnaire v2 create (admin)", () => {
     await page.goto(CREATE_PATH);
 
     await test.step("Status defaults to Draft", async () => {
-      await expect(statusRadio(page, "Draft")).toBeChecked();
-      await expect(statusRadio(page, "Active")).not.toBeChecked();
-      await expect(statusRadio(page, "Retired")).not.toBeChecked();
+      await expect(questionnaireStatusRadio(page, "Draft")).toBeChecked();
+      await expect(questionnaireStatusRadio(page, "Active")).not.toBeChecked();
+      await expect(questionnaireStatusRadio(page, "Retired")).not.toBeChecked();
     });
 
     await test.step("Subject Type defaults to Patient", async () => {
-      await expect(subjectTypeRadio(page, "Patient")).toBeChecked();
+      await expect(
+        questionnaireSubjectTypeRadio(page, "Patient"),
+      ).toBeChecked();
       for (const name of SUBJECT_TYPES.slice(1)) {
-        await expect(subjectTypeRadio(page, name)).not.toBeChecked();
+        await expect(
+          questionnaireSubjectTypeRadio(page, name),
+        ).not.toBeChecked();
       }
     });
 
     await test.step("The version starts at v1", async () => {
-      await expect(page.getByText("Version", { exact: true })).toBeVisible();
-      await expect(page.getByText("v1", { exact: true })).toBeVisible();
+      await expect(
+        propertyEntry(page, "Version").getByText("v1", { exact: true }),
+      ).toBeVisible();
     });
 
     await test.step("Questions can only be added after the first save", async () => {
@@ -117,14 +106,14 @@ test.describe("Questionnaire v2 create (admin)", () => {
   test("only Title and Slug are required; Description can be left empty", async ({
     page,
   }) => {
-    const posts = trackCreateRequests(page);
+    const posts = trackQuestionnaireCreateRequests(page);
     const title = page.getByRole("textbox", { name: "Title" });
     const slug = page.getByRole("textbox", { name: "Slug" });
     const description = page.getByRole("textbox", { name: "Description" });
     const save = page.getByRole("button", { name: "Save Questionnaire" });
-    const slugLengthError = page.getByText(
-      "Must be at least 5 characters and at most 50 characters",
-    );
+    // A field's error message is part of its accessible description.
+    const slugLengthError =
+      /Must be at least 5 characters and at most 50 characters/;
 
     await page.goto(CREATE_PATH);
 
@@ -136,9 +125,9 @@ test.describe("Questionnaire v2 create (admin)", () => {
 
     await test.step("Saving an empty form flags Title and Slug only", async () => {
       await save.click();
-      await expect(page.getByText("This field is required")).toBeVisible();
-      await expect(slugLengthError).toBeVisible();
-      await expect(page.locator('[data-slot="form-message"]')).toHaveCount(2);
+      await expect(title).toHaveAccessibleDescription("This field is required");
+      await expect(slug).toHaveAccessibleDescription(slugLengthError);
+      await expect(description).toHaveAttribute("aria-invalid", "false");
       await expect(page).toHaveURL(atPath(CREATE_PATH));
       expect(posts).toHaveLength(0);
     });
@@ -148,13 +137,13 @@ test.describe("Questionnaire v2 create (admin)", () => {
 
     await test.step("A cleared slug still blocks saving", async () => {
       await title.fill(titleText);
-      await expect(page.getByText("This field is required")).toBeHidden();
+      await expect(title).toHaveAttribute("aria-invalid", "false");
       await expect(slug).not.toHaveValue("");
       generatedSlug = await slug.inputValue();
 
       await slug.clear();
       await save.click();
-      await expect(slugLengthError).toBeVisible();
+      await expect(slug).toHaveAccessibleDescription(slugLengthError);
       await expect(page).toHaveURL(atPath(CREATE_PATH));
       expect(posts).toHaveLength(0);
     });
@@ -196,7 +185,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
   test("Cancel on a filled form asks first and creates nothing", async ({
     page,
   }) => {
-    const posts = trackCreateRequests(page);
+    const posts = trackQuestionnaireCreateRequests(page);
     const titleText = `QV2 Cancel ${faker.string.alphanumeric(8)}`;
     const title = page.getByRole("textbox", { name: "Title" });
     const cancel = page.getByRole("button", { name: "Cancel", exact: true });
@@ -212,8 +201,8 @@ test.describe("Questionnaire v2 create (admin)", () => {
     await page
       .getByRole("textbox", { name: "Description" })
       .fill(faker.lorem.sentence());
-    await statusRadio(page, "Active").click();
-    await subjectTypeRadio(page, "Encounter").click();
+    await questionnaireStatusRadio(page, "Active").click();
+    await questionnaireSubjectTypeRadio(page, "Encounter").click();
 
     await test.step("Dismissing the prompt keeps the form as filled", async () => {
       let prompt = "";
@@ -227,8 +216,10 @@ test.describe("Questionnaire v2 create (admin)", () => {
         .toBe("You have unsaved changes. Leave without saving?");
       await expect(page).toHaveURL(atPath(CREATE_PATH));
       await expect(title).toHaveValue(titleText);
-      await expect(statusRadio(page, "Active")).toBeChecked();
-      await expect(subjectTypeRadio(page, "Encounter")).toBeChecked();
+      await expect(questionnaireStatusRadio(page, "Active")).toBeChecked();
+      await expect(
+        questionnaireSubjectTypeRadio(page, "Encounter"),
+      ).toBeChecked();
     });
 
     await test.step("Confirming returns to the list without saving", async () => {
@@ -253,11 +244,11 @@ test.describe("Questionnaire v2 create (admin)", () => {
     // Typed after the title: a title change regenerates the slug.
     await page.getByRole("textbox", { name: "Slug" }).fill(slug);
     await page.getByRole("textbox", { name: "Description" }).fill(description);
-    await statusRadio(page, "Active").click();
-    await subjectTypeRadio(page, "Encounter").click();
+    await questionnaireStatusRadio(page, "Active").click();
+    await questionnaireSubjectTypeRadio(page, "Encounter").click();
 
     await test.step("The create request carries the form values", async () => {
-      const request = page.waitForRequest(isCreateRequest);
+      const request = page.waitForRequest(isQuestionnaireCreateRequest);
       await page.getByRole("button", { name: "Save Questionnaire" }).click();
       expect((await request).postDataJSON()).toMatchObject({
         title,
@@ -284,10 +275,23 @@ test.describe("Questionnaire v2 create (admin)", () => {
       await expect(
         page.getByRole("textbox", { name: "Description" }),
       ).toHaveValue(description);
-      await expect(statusRadio(page, "Active")).toBeChecked();
+      await expect(questionnaireStatusRadio(page, "Active")).toBeChecked();
       // subject_type is create-only, so the detail page shows it as text.
-      await expect(page.getByText("Encounter", { exact: true })).toBeVisible();
-      await expect(page.getByText("v1", { exact: true }).first()).toBeVisible();
+      await expect(
+        propertyEntry(page, "Subject Type").getByText("Encounter", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      // The revision shows in both the header and the sidebar.
+      await expect(
+        page
+          .getByRole("heading", { level: 1, name: title })
+          .locator("..")
+          .getByText("v1", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        propertyEntry(page, "Version").getByText("v1", { exact: true }),
+      ).toBeVisible();
     });
 
     await test.step("It starts with no questions; Edit Questions adds them", async () => {
@@ -330,8 +334,10 @@ test.describe("Questionnaire v2 create (admin)", () => {
     });
 
     await test.step("The list filters don't preset the form", async () => {
-      await expect(statusRadio(page, "Draft")).toBeChecked();
-      await expect(subjectTypeRadio(page, "Patient")).toBeChecked();
+      await expect(questionnaireStatusRadio(page, "Draft")).toBeChecked();
+      await expect(
+        questionnaireSubjectTypeRadio(page, "Patient"),
+      ).toBeChecked();
     });
 
     await test.step("Cancel returns to the filtered list", async () => {
