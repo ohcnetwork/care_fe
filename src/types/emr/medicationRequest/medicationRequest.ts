@@ -433,6 +433,12 @@ export type MedicationRequestTemplateSpec = Omit<
 export interface MedicationRequestCreate extends MedicationRequest {
   create_prescription?: PrescriptionCreate;
   dirty?: boolean;
+  /**
+   * Client-only. Indexes of dosage instructions whose fixed start/end dates
+   * (`bounds_period`) were copied from a past order. Those dates override
+   * `authored_on`, so the prescriber must pick them again before saving.
+   */
+  unconfirmed_period_indexes?: number[];
 }
 
 export interface MedicationRequestRequest extends Omit<

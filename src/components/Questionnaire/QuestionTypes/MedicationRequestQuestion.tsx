@@ -150,6 +150,7 @@ export function buildMedicationForTemplate(
   delete medicationForTemplate.requested_product_internal;
   delete medicationForTemplate.id;
   delete medicationForTemplate.dispense_status;
+  delete medicationForTemplate.unconfirmed_period_indexes;
 
   return medicationForTemplate;
 }
@@ -279,6 +280,22 @@ const MEDICATION_REQUEST_FIELDS = {
   },
 } as const;
 
+/**
+ * True while a dosage instruction still holds fixed dates copied from a past
+ * order. Once the bound is gone (e.g. the frequency was changed to SOS), there
+ * is nothing left to confirm.
+ */
+function hasUnconfirmedPeriod(
+  medication: MedicationRequestCreate,
+  dosageIdx: number,
+): boolean {
+  return (
+    !!medication.unconfirmed_period_indexes?.includes(dosageIdx) &&
+    getTimingBounds(medication.dosage_instruction[dosageIdx]?.timing?.repeat)
+      ?.type === "period"
+  );
+}
+
 export function validateMedicationRequestQuestion(
   values: MedicationRequestCreate[],
   questionId: string,
@@ -329,13 +346,29 @@ export function validateMedicationRequestQuestion(
           index,
         );
 
-        return fieldErrors.map((error) =>
+        const errorsForInstruction = fieldErrors.map((error) =>
           // Duration carries a specific "why it's invalid" message; the
           // required dose/frequency fields read as a plain required error.
           error.field_key?.endsWith(".duration")
             ? error
             : { ...error, error: t("field_required") },
         );
+
+        const durationKey = `${keyPrefix}.duration`;
+        if (
+          hasUnconfirmedPeriod(value, dosageIdx) &&
+          !errorsForInstruction.some((e) => e.field_key === durationKey)
+        ) {
+          errorsForInstruction.push({
+            question_id: questionId,
+            error: t("confirm_copied_dates"),
+            type: "validation_error",
+            field_key: durationKey,
+            index,
+          });
+        }
+
+        return errorsForInstruction;
       },
     );
 
@@ -688,15 +721,31 @@ export function MedicationRequestQuestion({
     // Filter and convert MedicationStatement to MedicationRequest if needed
     const medicationRequests = selected.map((record) => {
       if ("dosage_instruction" in record) {
+        // Re-prescribing places a new order now. Drop the old order's
+        // lifecycle (status, its reason, the date it was placed) so the copy
+        // starts active and relative durations run from today.
         const {
           id: _id,
           requested_product,
+          status: _status,
+          status_reason: _statusReason,
+          authored_on: _authoredOn,
           ...request
         } = record as MedicationRequestRead;
         delete request.prescription;
 
         return {
           ...request,
+          status: "active",
+          authored_on: new Date().toISOString(),
+          // Fixed start/end dates take precedence over authored_on, so copied
+          // ones could leave the course already over. Ask for them again.
+          unconfirmed_period_indexes: request.dosage_instruction.flatMap(
+            (instruction, i) =>
+              getTimingBounds(instruction.timing?.repeat)?.type === "period"
+                ? [i]
+                : [],
+          ),
           dispense_status: undefined,
           requested_product: requested_product?.id,
           requested_product_internal: requested_product,
@@ -1543,12 +1592,16 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
   const handleUpdateDosageInstruction = (
     dosageIndex: number,
     updates: Partial<MedicationRequestDosageInstruction>,
+    medicationUpdates?: Partial<MedicationRequestCreate>,
   ) => {
     const updatedInstructions = medication.dosage_instruction.map(
       (instruction, i) =>
         i === dosageIndex ? { ...instruction, ...updates } : instruction,
     );
-    onUpdate?.({ dosage_instruction: updatedInstructions });
+    onUpdate?.({
+      dosage_instruction: updatedInstructions,
+      ...medicationUpdates,
+    });
   };
 
   const handleAddDosageInstruction = () => {
@@ -1566,6 +1619,10 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       dosage_instruction: medication.dosage_instruction.filter(
         (_, i) => i !== dosageIndex,
       ),
+      // Keep the copied-dates markers pointing at the same instructions.
+      unconfirmed_period_indexes: medication.unconfirmed_period_indexes
+        ?.filter((i) => i !== dosageIndex)
+        .map((i) => (i > dosageIndex ? i - 1 : i)),
     });
   };
 
@@ -1914,6 +1971,17 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         </Label>
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
+          const datesUnconfirmed = hasUnconfirmedPeriod(medication, dIdx);
+          // Any pick in this field is the prescriber's decision on its dates.
+          const updateDuration = (
+            updates: Partial<MedicationRequestDosageInstruction>,
+          ) =>
+            handleUpdateDosageInstruction(dIdx, updates, {
+              unconfirmed_period_indexes:
+                medication.unconfirmed_period_indexes?.filter(
+                  (i) => i !== dIdx,
+                ),
+            });
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -1923,7 +1991,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 value={getTimingBounds(di?.timing?.repeat)}
                 onChange={(bounds) => {
                   if (di?.timing) {
-                    handleUpdateDosageInstruction(dIdx, {
+                    updateDuration({
                       timing: {
                         ...di.timing,
                         repeat: {
@@ -1940,7 +2008,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                       value: "0",
                       unit: "d",
                     });
-                    handleUpdateDosageInstruction(dIdx, {
+                    updateDuration({
                       timing: {
                         ...base,
                         repeat: {
@@ -1950,7 +2018,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                       },
                     });
                   } else {
-                    handleUpdateDosageInstruction(dIdx, {
+                    updateDuration({
                       timing: {
                         repeat: {
                           frequency: 1,
@@ -1964,6 +2032,9 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 }}
                 disabled={disabled || di?.as_needed_boolean || isReadOnly}
                 hasError={hasError(fieldKey)}
+                className={cn(
+                  datesUnconfirmed && !hasError(fieldKey) && "border-amber-500",
+                )}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -1971,6 +2042,11 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 errors={errors}
                 index={index}
               />
+              {datesUnconfirmed && !hasError(fieldKey) && (
+                <div className="text-sm text-amber-700 mt-1">
+                  {t("confirm_copied_dates")}
+                </div>
+              )}
             </div>
           );
         })}

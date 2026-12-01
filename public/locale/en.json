@@ -1080,6 +1080,7 @@
   "confirm_appointment": "Confirm Appointment",
   "confirm_cancel_payment": "Confirm Cancel Payment",
   "confirm_charge_item_status_change": "Are you sure you want to change the status of '{{title}}' to '{{status}}'? This action cannot be undone.",
+  "confirm_copied_dates": "Confirm the copied dates",
   "confirm_delete": "Confirm Delete",
   "confirm_discard": "Discard draft form",
   "confirm_discard_draft_form": "Are you sure you want to discard this draft form? This action cannot be undone.",
