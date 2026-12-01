@@ -4420,6 +4420,7 @@ test("location assignment cannot start before the encounter", async ({
   await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("tab", { name: "Actions", exact: true }).click();
   await page
+    .getByRole("region", { name: "Actions", exact: true })
     .getByRole("button", { name: "Update Location", exact: true })
     .click();
   await page.getByText(ward.name, { exact: true }).click();
