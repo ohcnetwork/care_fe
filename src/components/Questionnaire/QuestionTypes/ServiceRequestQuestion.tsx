@@ -449,7 +449,10 @@ export function ServiceRequestQuestion({
   // Active orders across the patient's encounters in this facility (`show_all`),
   // so a test that is already ordered can be flagged. maxPages only bounds a
   // pathological patient (1000 orders at the 200-per-page limit).
-  const { data: pendingServiceRequests } = useQuery({
+  const {
+    data: pendingServiceRequests,
+    isLoading: isLoadingPendingServiceRequests,
+  } = useQuery({
     queryKey: ["serviceRequests", facilityId, "pending", encounterId, "all"],
     queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
       pathParams: { facilityId },
@@ -988,11 +991,16 @@ export function ServiceRequestQuestion({
         onSelectedOrganizationsChange={setSelectedOrganizations}
       />
 
-      {pendingServiceRequests && (
-        <PendingServiceRequests
-          serviceRequests={pendingServiceRequests.results}
-          currentEncounterId={encounterId}
-        />
+      {/* Holds the collapsed panel's place so the picker below doesn't jump. */}
+      {isLoadingPendingServiceRequests ? (
+        <Skeleton className="h-9.5 w-full rounded-lg" />
+      ) : (
+        pendingServiceRequests && (
+          <PendingServiceRequests
+            serviceRequests={pendingServiceRequests.results}
+            currentEncounterId={encounterId}
+          />
+        )
       )}
 
       {serviceRequests.map((serviceRequest, index) => (
