@@ -54,7 +54,7 @@ export interface NavigationLink {
    * Stable, untranslated key (e.g. `facility.billing`). Plugins hide links by
    * id through the manifest's `hiddenNavItems`.
    */
-  id?: string;
+  id: string;
   /** Start a section before this item; null starts an unlabeled section. */
   section?: string | null;
   header?: string;
@@ -167,7 +167,7 @@ function hideNavigationLinks(
 ): NavigationLink[] {
   return links.map((link) => ({
     ...link,
-    visibility: link.id && hiddenIds.has(link.id) ? false : link.visibility,
+    visibility: hiddenIds.has(link.id) ? false : link.visibility,
     children: link.children && hideNavigationLinks(link.children, hiddenIds),
   }));
 }
