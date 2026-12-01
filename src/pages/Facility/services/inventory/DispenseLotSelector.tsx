@@ -155,10 +155,11 @@ export const DispenseLotSelector = ({
             {!value ? (
               <span className="text-gray-500">{t("select_stock")}</span>
             ) : (
-              <div className="flex flex-wrap justify-between w-full">
+              <div className="flex justify-between gap-2 w-full">
+                {/* `*:truncate` also truncates FadeInText's paragraph, which keeps line breaks */}
                 <span
                   className={cn(
-                    "font-medium text-sm truncate max-w-28",
+                    "w-0 flex-1 text-left font-medium text-sm truncate *:truncate",
                     !value.item.product.batch?.lot_number && "text-gray-500",
                   )}
                   title={value.item.product.batch?.lot_number || t("unknown")}

@@ -44,7 +44,7 @@ export const BillMedicationsFooter = ({
   const exceedsLimit = dispensesCount > MAX_DISPENSES_PER_DISPENSE_ORDER;
 
   return (
-    <div className="flex flex-col gap-3 bg-white px-6 py-4 fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+    <div className="flex flex-col gap-3 bg-white px-4 md:px-6 py-4 fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
       {exceedsLimit && (
         <Alert variant="destructive">
           <AlertTriangleIcon />
@@ -61,13 +61,13 @@ export const BillMedicationsFooter = ({
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex justify-between items-center">
-        <div className="w-full max-w-2xl">
+      <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-center md:gap-6">
+        <div className="min-w-0 max-w-2xl md:flex-1">
           <div className="flex flex-col gap-0.5">
             <div className="text-gray-700">
               <span>{t("estimated_total")}</span>
             </div>
-            <div className="flex gap-2 items-center">
+            <div className="flex flex-wrap gap-x-2 items-center">
               <span className="text-xl font-semibold text-black tabular-nums">
                 <MonetaryDisplay amount={grandTotal} />
               </span>
@@ -77,7 +77,7 @@ export const BillMedicationsFooter = ({
             </div>
           </div>
         </div>
-        <div className="flex gap-6">
+        <div className="flex gap-3 md:gap-6 *:flex-1 md:*:flex-none">
           <BackButton
             variant="outline"
             size="lg"
