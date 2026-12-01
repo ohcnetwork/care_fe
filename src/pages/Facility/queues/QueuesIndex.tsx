@@ -195,10 +195,7 @@ function SubQueueCard({ subQueue }: SubQueueCardProps) {
     <Card className="hover:shadow-md transition-all bg-gray-50 duration-200 border-gray-200 shadow-none rounded-sm">
       <CardContent className="py-1 px-2">
         <div className="flex items-center justify-between gap-3">
-          <h3
-            className="min-w-0 flex-1 truncate font-medium text-base text-gray-900"
-            title={subQueue.name}
-          >
+          <h3 className="min-w-0 flex-1 wrap-break-word font-medium text-base text-gray-900">
             {subQueue.name}
           </h3>
 

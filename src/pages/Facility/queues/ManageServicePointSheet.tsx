@@ -152,10 +152,7 @@ function SubQueueCard({
       <CardContent className="py-1 px-3">
         {!editSubQueue ? (
           <div className="flex items-center justify-between gap-3">
-            <span
-              className="min-w-0 flex-1 truncate font-medium text-gray-900"
-              title={subQueue.name}
-            >
+            <span className="min-w-0 flex-1 wrap-break-word font-medium text-gray-900">
               {subQueue.name}
             </span>
             <div className="flex shrink-0 items-center gap-2">
