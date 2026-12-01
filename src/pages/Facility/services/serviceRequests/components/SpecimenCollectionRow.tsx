@@ -29,7 +29,7 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { useShortcutDisplay } from "@/context/ShortcutContext";
 
 import { SPECIMEN_DEFINITION_UNITS_CODES } from "@/types/emr/specimenDefinition/specimenDefinition";
-import dayjs from "@/Utils/dayjs";
+import { dateQueryString, formatDateTime, parseLocalDate } from "@/Utils/date";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 import {
@@ -362,13 +362,11 @@ export function SpecimenCollectionRow({
                 className={cn(JOINED_FIELD, "[&>input]:w-36")}
               >
                 <DatePicker
-                  date={
-                    collectedDate ? dayjs(collectedDate).toDate() : undefined
-                  }
+                  date={parseLocalDate(collectedDate)}
                   onChange={(date) =>
                     onChange({
                       collectedAt: date
-                        ? `${dayjs(date).format("YYYY-MM-DD")}T${collectedTime || dayjs().format("HH:mm")}`
+                        ? `${dateQueryString(date)}T${collectedTime || formatDateTime(new Date(), "HH:mm")}`
                         : "",
                     })
                   }
@@ -383,7 +381,7 @@ export function SpecimenCollectionRow({
                     // An emptied time is ignored; the tube saves with the one shown.
                     if (e.target.value) {
                       onChange({
-                        collectedAt: `${collectedDate || dayjs().format("YYYY-MM-DD")}T${e.target.value}`,
+                        collectedAt: `${collectedDate || dateQueryString(new Date())}T${e.target.value}`,
                       });
                     }
                   }}

@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 
-import dayjs from "@/Utils/dayjs";
+import { formatDateTime, parseDate } from "@/Utils/date";
 import { BatchRequestObject } from "@/Utils/request/batch";
 import { Code } from "@/types/base/code/code";
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
@@ -188,7 +188,7 @@ export function initialEntry(
       quantity?.unit ??
       requirement.type_tested?.container?.capacity?.unit ??
       null,
-    collectedAt: dayjs().format("YYYY-MM-DDTHH:mm"),
+    collectedAt: formatDateTime(new Date(), "yyyy-MM-dd'T'HH:mm"),
     method: defaults.method,
     bodySite: defaults.body_site,
     fastingStatus: null,
@@ -235,7 +235,7 @@ export function collectRequest(
   collector: string,
 ): BatchRequestObject {
   const { quantityValue: value, quantityUnit: unit } = entry;
-  const collectedAt = entry.collectedAt ? dayjs(entry.collectedAt) : null;
+  const collectedAt = entry.collectedAt ? parseDate(entry.collectedAt) : null;
   const specimen: SpecimenFromDefinitionCreate["specimen"] = {
     status: SpecimenStatus.available,
     specimen_type: requirement.type_collected,
@@ -247,7 +247,7 @@ export function collectRequest(
     collection: {
       method: entry.method ?? draft?.collection?.method ?? null,
       // An emptied time saves as now.
-      collected_date_time: (collectedAt ?? dayjs()).toISOString(),
+      collected_date_time: (collectedAt ?? new Date()).toISOString(),
       quantity: value !== null && unit ? { value: String(value), unit } : null,
       procedure: null,
       body_site: entry.bodySite,

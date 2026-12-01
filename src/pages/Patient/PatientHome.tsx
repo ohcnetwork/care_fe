@@ -27,8 +27,6 @@ import { useState } from "react";
 
 import { pharmacyDispenseServiceAtom } from "@/atoms/pharmacy";
 import { getPermissions } from "@/common/Permissions";
-// The date format of the encounter cards below.
-import { formatDateTime } from "@/common/utils";
 import { ADMISSION_ENCOUNTER_CLASSES } from "@/components/Encounter/AdmissionForm";
 import CreateEncounterForm from "@/components/Encounter/CreateEncounterForm";
 import { PatientInfoCard } from "@/components/Patient/PatientInfoCard";
@@ -48,7 +46,7 @@ import { PLUGIN_Component } from "@/PluginEngine";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import patientApi from "@/types/emr/patient/patientApi";
 import query from "@/Utils/request/query";
-import { goBack } from "@/Utils/utils";
+import { formatDateTime, goBack } from "@/Utils/utils";
 import careConfig from "@careConfig";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
@@ -251,8 +249,10 @@ export default function PatientHome() {
                               <AlertDialogDescription>
                                 {activeInpatient.period.start
                                   ? t("admission_already_admitted_since", {
+                                      // Same date format as the encounter cards below.
                                       date: formatDateTime(
                                         activeInpatient.period.start,
+                                        "MMM dd, yyyy, hh:mm a",
                                       ),
                                     })
                                   : t("admission_already_admitted_description")}
