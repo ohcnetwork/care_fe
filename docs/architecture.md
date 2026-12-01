@@ -91,6 +91,8 @@ Use `DropdownMenuTrigger` directly for a native Base UI trigger with its own sty
 
 Select, standalone Combobox, and DropdownMenu field triggers share the same field surface without sharing behavior. Autocomplete and MultiSelect use that surface on both their desktop and mobile triggers. Inside a Combobox input, the input group owns the shadow and the chevron uses the flat `addon` appearance.
 
+`SelectGroup` owns its top divider, using the shared border token. The first group omits the divider when it is the list's first child, so the popup's top edge is not doubled. Callers do not need separators between groups.
+
 Standalone text inputs and textareas default to `bg-background`. For composite inputs such as password and phone fields, the input group owns the background; keep the inner control transparent. Explicit field colors and CareUI's dark-mode tint take precedence.
 
 Use `PopoverTrigger appearance="field"` for field-like controls such as DatePicker. Plain Popover triggers remain unstyled, and custom `render` or `asChild` triggers keep their own styling.

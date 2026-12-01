@@ -1825,6 +1825,20 @@ test.describe("Encounter list search", () => {
     );
   });
 
+  test("separates search-field groups with top dividers", async ({ page }) => {
+    await page.goto(listUrl());
+    await page.getByRole("combobox", { name: /^search field$/i }).click();
+    const groups = page.locator(
+      '[data-slot="select-content"] [data-slot="select-group"]',
+    );
+    await expect(groups).toHaveCount(3);
+    await expect(groups.first()).toHaveCSS("border-top-width", "0px");
+    for (const group of (await groups.all()).slice(1)) {
+      await expect(group).toHaveCSS("border-top-width", "1px");
+      await expect(group).toHaveCSS("border-top-style", "solid");
+    }
+  });
+
   test("reaches the field selector from the keyboard and reads prefixes", async ({
     page,
   }) => {
