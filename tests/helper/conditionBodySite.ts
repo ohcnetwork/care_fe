@@ -47,6 +47,7 @@ export async function setBodySite(page: Page, scope: Locator, name: string) {
 
 /** Removes the body-site badge `name` inside `scope`. */
 export async function removeBodySite(scope: Locator, name: string) {
-  await scope.getByRole("button", { name: `Remove ${name}` }).click();
+  // The badge's close button is labelled "Remove"; a row holds one site.
+  await scope.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(scope.getByText(name, { exact: true })).toHaveCount(0);
 }

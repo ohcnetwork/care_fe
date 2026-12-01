@@ -427,18 +427,18 @@ export function DiagnosisQuestion({
       return;
     }
 
+    const draft = {
+      ...DIAGNOSIS_INITIAL_VALUE,
+      onset: { onset_datetime: dateQueryString(new Date()) },
+      code,
+    };
+    setNewDiagnosis(draft);
+
     if (isMobile) {
-      setNewDiagnosis({
-        ...DIAGNOSIS_INITIAL_VALUE,
-        code,
-      });
       setShowDiagnosisSelection(true);
     } else {
-      // Not `newDiagnosis`: it can still hold an unconfirmed mobile sheet.
-      addNewDiagnosis(code, {
-        ...DIAGNOSIS_INITIAL_VALUE,
-        onset: { onset_datetime: dateQueryString(new Date()) },
-      });
+      // Not `newDiagnosis`: until re-render it can hold an unconfirmed mobile sheet.
+      addNewDiagnosis(code, draft);
     }
   };
 

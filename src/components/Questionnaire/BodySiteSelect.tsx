@@ -1,7 +1,4 @@
-import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-
-import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
 
@@ -29,35 +26,26 @@ export function BodySiteSelect({
 
   if (isCodePresent(value)) {
     return (
-      <Badge variant="secondary" className="gap-1">
-        {value.display}
-        {!disabled && (
-          <button
-            type="button"
-            className="rounded-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary-500"
-            aria-label={`${t("remove")} ${value.display}`}
-            onClick={() => onChange(null)}
-          >
-            <X className="size-3" />
-          </button>
-        )}
+      <Badge
+        variant="secondary"
+        className={compact ? "max-w-48" : "max-w-full"}
+        title={value.display}
+        onClose={disabled ? undefined : () => onChange(null)}
+      >
+        <span className="truncate">{value.display}</span>
       </Badge>
     );
   }
 
-  return (
+  const picker = (
     <ValueSetSelect
       system={CONDITION_BODY_SITE_SYSTEM}
       placeholder={compact ? t("add_body_site") : t("select_body_site")}
       onSelect={onChange}
       disabled={disabled}
-      // Only override when compact: a className replaces the trigger's default.
-      // `w-auto!` beats the global full-width rule for comboboxes.
-      {...(compact && {
-        className: cn(
-          "w-auto! h-6 px-2 text-xs font-normal text-gray-600 border-dashed border-gray-300 shadow-none",
-        ),
-      })}
+      size={compact ? "xs" : undefined}
     />
   );
+  // Comboboxes are full width by default; a `w-fit` parent sizes this one to its label.
+  return compact ? <div className="w-fit">{picker}</div> : picker;
 }
