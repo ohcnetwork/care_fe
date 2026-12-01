@@ -31,6 +31,7 @@ import medicationAdministrationApi from "@/types/emr/medicationAdministration/me
 import {
   ACTIVE_MEDICATION_STATUSES,
   INACTIVE_MEDICATION_STATUSES,
+  MEDICATION_HISTORY_STATUSES,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
@@ -231,7 +232,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       pathParams: { patientId },
       queryParams: {
         limit: 1000,
-        status: "active,on_hold,draft,unknown,ended,completed,cancelled",
+        status: MEDICATION_HISTORY_STATUSES.join(","),
         ...(selectedProductType === ProductKnowledgeType.medication
           ? { medications_only: true }
           : { product_type: selectedProductType }),

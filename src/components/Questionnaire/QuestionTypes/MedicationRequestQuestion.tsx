@@ -80,6 +80,7 @@ import {
   DoseRange,
   getTimingBounds,
   INACTIVE_MEDICATION_STATUSES,
+  MEDICATION_HISTORY_STATUSES,
   MEDICATION_REQUEST_INTENT,
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
@@ -1060,8 +1061,7 @@ export function MedicationRequestQuestion({
                       queryParams: {
                         limit,
                         offset,
-                        status:
-                          "active,on_hold,draft,unknown,ended,completed,cancelled",
+                        status: MEDICATION_HISTORY_STATUSES.join(","),
                       },
                     })({ signal });
                     return response;
