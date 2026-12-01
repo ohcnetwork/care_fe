@@ -197,7 +197,7 @@ export const DiagnosisCard = ({
               onClick={() => setShowNote(false)}
             >
               <X />
-              <span className="underline">{t("hide_note")}</span>
+              {t("hide_note")}
             </Button>
           )}
 
