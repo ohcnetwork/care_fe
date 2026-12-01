@@ -10,6 +10,7 @@ import {
   formatSig,
 } from "@/components/Medicine/utils";
 
+import { markdownToTypst } from "@/print/markdownToTypst";
 import {
   type PrintDetailRow,
   type PrintPatientHeader,
@@ -39,7 +40,7 @@ export interface PrescriptionsPrintContent {
     progress: string | null;
     date: string;
     prescribed_by: string;
-    /** Markdown is not rendered; the text is shown as written. */
+    /** Typst markup, from `markdownToTypst`. */
     note: string | null;
     medications: {
       index: string;
@@ -137,7 +138,7 @@ export function buildPrescriptionsPrintContent({
         "DD MMM YYYY, ddd, hh:mm A",
       ),
       prescribed_by: formatName(prescription.prescribed_by),
-      note: prescription.note || null,
+      note: prescription.note ? markdownToTypst(prescription.note) : null,
       medications: (prescription.medications ?? []).map(
         (medication, medIndex) => {
           const instructions = medication.dosage_instruction;

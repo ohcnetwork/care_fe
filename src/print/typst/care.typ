@@ -200,6 +200,14 @@
   })
 }
 
+/// Shows Markdown converted by `markdownToTypst`, which escapes all user text.
+#let rich-text(markup) = {
+  show quote.where(block: true): it => block(inset: (left: px(8)), stroke: (left: px(2) + gray(300)), it.body)
+  set line(stroke: px(1) + gray(300))
+  set block(spacing: px(8))
+  fit-words(eval(markup, mode: "markup"))
+}
+
 /// Applies `fit-words` to table cells outside `auto` columns.
 #let fit-cells(columns, body) = {
   show table.cell: cell => {

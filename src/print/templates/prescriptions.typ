@@ -93,7 +93,7 @@
       text(weight: "semibold", fill: gray(950), rx.prescribed_by)
       if rx.note != none {
         linebreak()
-        text(size: text-size.xs, fill: gray(700), l.note + ": " + rx.note)
+        text(size: text-size.xs, fill: gray(700), [#l.note: #rich-text(rx.note)])
       }
     })
     if rx.medications.len() > 0 {

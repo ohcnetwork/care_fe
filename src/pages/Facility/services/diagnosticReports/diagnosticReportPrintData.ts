@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import type { TFunction } from "i18next";
 
+import { markdownToTypst } from "@/print/markdownToTypst";
 import {
   type PrintDetailRow,
   type PrintPatientHeader,
@@ -258,7 +259,7 @@ export function buildDiagnosticReportPrintContent({
         : null,
       note: report.note ? { label: t("notes"), text: report.note } : null,
       conclusion: report.conclusion
-        ? { label: t("conclusion"), text: report.conclusion }
+        ? { label: t("conclusion"), text: markdownToTypst(report.conclusion) }
         : null,
       attachments: attachmentPaths[report.id] ?? [],
     })),

@@ -42,10 +42,10 @@
   ))
 }
 
-#let labelled-text(item) = block(above: px(12), width: 100%, {
+#let labelled-text(item, rich: false) = block(above: px(12), width: 100%, {
   text(weight: "medium", fill: gray(700), item.label)
   linebreak()
-  item.text
+  if rich { rich-text(item.text) } else { item.text }
 })
 
 #for report in c.reports {
@@ -66,7 +66,7 @@
   v(px(16))
   if report.results != none { results-table(report.results) }
   if report.note != none { labelled-text(report.note) }
-  if report.conclusion != none { labelled-text(report.conclusion) }
+  if report.conclusion != none { labelled-text(report.conclusion, rich: true) }
 }
 
 #print-meta(left: c.footer.left, right: c.footer.right)
