@@ -20,6 +20,7 @@ import {
 } from "@/types/location/association";
 import { LocationRead } from "@/types/location/location";
 import { BatchRequestObject } from "@/Utils/request/batch";
+import { formatDateTime } from "@/Utils/utils";
 
 import { useLocationAssignment } from "@/components/Location/hooks/useLocationAssignment";
 import { useLocationDialogs } from "@/components/Location/hooks/useLocationDialogs";
@@ -215,14 +216,30 @@ export function LocationSheet({
     dialogs.closeDeleteDialog();
   };
 
+  const isBeforeEncounterStart = (start: Date) => {
+    if (!encounter.period.start || start >= new Date(encounter.period.start))
+      return false;
+    toast.error(
+      t("date_range_before_min", {
+        date: formatDateTime(encounter.period.start),
+      }),
+    );
+    return true;
+  };
+
   // Confirm time for new/move assignment
   const handleConfirmTime = async (
     existingLocation?: LocationAssociationRead,
   ) => {
     if (!canMutate()) return;
+    const action = assignment.sheetState.action;
+    if (
+      (action === "assign" || action === "move") &&
+      isBeforeEncounterStart(assignment.sheetState.timeConfig.start)
+    )
+      return;
     const requests: BatchRequestObject[] = [];
     const selectedBed = navigation.selectedBed;
-    const action = assignment.sheetState.action;
 
     // Handle current location for move/promote actions
     if (currentLocation && (action === "move" || action === "promote")) {
@@ -312,6 +329,8 @@ export function LocationSheet({
   // Confirm edit for existing location
   const handleConfirmEdit = async (location: LocationAssociationRead) => {
     if (!canMutate()) return;
+    if (isBeforeEncounterStart(assignment.editingState.timeConfig.start))
+      return;
     const requests: BatchRequestObject[] = [];
 
     const isUpdatingActiveLocation =

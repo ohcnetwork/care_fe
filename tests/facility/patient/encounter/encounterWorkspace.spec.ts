@@ -4368,6 +4368,70 @@ test.describe("Encounter workspace rendering", () => {
   });
 });
 
+test("location assignment cannot start before the encounter", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page, {
+    includeOverview: true,
+  });
+  const ward = {
+    id: faker.string.uuid(),
+    name: "Emergency Department",
+    status: "active",
+    operational_status: "U",
+    description: "",
+    form: "wa",
+    mode: "kind",
+    inventory_usage: "none",
+    has_children: true,
+    has_sub_locations: false,
+    has_beds: true,
+    sort_index: 0,
+    system_availability_status: "available",
+    tags: [],
+  };
+  const bed = {
+    ...ward,
+    id: faker.string.uuid(),
+    name: "TR-1",
+    form: "bd",
+    mode: "instance",
+    has_children: false,
+    has_beds: false,
+    parent: ward,
+  };
+
+  await page.route(
+    (url) =>
+      url.pathname === `/api/v1/facility/${fixture.facility.id}/location/`,
+    async (route) => {
+      const url = new URL(route.request().url());
+      const results =
+        url.searchParams.get("mode") === "instance"
+          ? [bed]
+          : url.searchParams.has("parent")
+            ? []
+            : [ward];
+      await route.fulfill({ json: { count: results.length, results } });
+    },
+  );
+
+  await page.goto(`${fixture.basePath}/updates`);
+  await page.getByRole("tab", { name: "Actions", exact: true }).click();
+  await page.getByRole("button", { name: "Assign Location" }).click();
+  await page.getByText(ward.name, { exact: true }).click();
+  await page.getByText(bed.name, { exact: true }).click();
+  await page.getByRole("button", { name: "Add reserved bed" }).click();
+
+  const startTime = page.locator('input[type="datetime-local"]');
+  await startTime.fill("2026-09-29T12:00");
+  const writeCount = fixture.writes.length;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(page.getByText(/^Date must be on or after/)).toBeVisible();
+  expect(fixture.writes).toHaveLength(writeCount);
+});
+
 test("studio response lists and location history stay read-only on closed encounters", async ({
   page,
 }) => {
