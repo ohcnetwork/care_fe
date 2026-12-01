@@ -1,9 +1,6 @@
 import { format, isBefore, isValid, parse } from "date-fns";
 
-import {
-  facilityLocalDateQueryString,
-  formatDateTimeInZone,
-} from "@/Utils/date";
+import { dateQueryStringInZone, formatDateTimeInZone } from "@/Utils/date";
 
 export function isScheduleTimeBefore(
   startTime: string | undefined,
@@ -27,7 +24,7 @@ export function isScheduleStartTimeInFutureInZone(
   const parsedStart = parse(startTime, "HH:mm", new Date(2000, 0, 1));
   if (!isValid(parsedStart)) return false;
   const selectedDay = format(date, "yyyy-MM-dd");
-  const clinicDay = facilityLocalDateQueryString(now, timeZone);
+  const clinicDay = dateQueryStringInZone(now, timeZone);
   if (selectedDay < clinicDay) return false;
   if (selectedDay > clinicDay) return true;
   const clinicTime = formatDateTimeInZone(now, timeZone, "HH:mm");

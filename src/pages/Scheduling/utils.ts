@@ -13,6 +13,7 @@ import {
 import { Time } from "@/Utils/types";
 import { formatTimeShort } from "@/Utils/utils";
 
+// Dummy day for clock-time maths. Fixed, so results never depend on today.
 const CLOCK_REFERENCE = new Date(2000, 0, 1);
 
 export const isDateInRange = (

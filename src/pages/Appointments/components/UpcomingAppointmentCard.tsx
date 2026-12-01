@@ -17,7 +17,7 @@ import {
 } from "@/types/scheduling/schedule";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
-import { facilityLocalDateQueryString } from "@/Utils/utils";
+import { dateQueryStringInZone } from "@/Utils/utils";
 import { useQuery } from "@tanstack/react-query";
 
 interface UpcomingAppointmentCardProps {
@@ -33,10 +33,7 @@ export const UpcomingAppointmentCard = ({
 }: UpcomingAppointmentCardProps) => {
   const { t } = useTranslation();
   const schedulingTimeZone = getAppointmentsSchedulingTimeZone();
-  const clinicToday = facilityLocalDateQueryString(
-    new Date(),
-    schedulingTimeZone,
-  );
+  const clinicToday = dateQueryStringInZone(new Date(), schedulingTimeZone);
 
   const { data: appointmentsData, isLoading } = useQuery({
     queryKey: [

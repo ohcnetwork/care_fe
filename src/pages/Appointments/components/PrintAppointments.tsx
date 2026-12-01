@@ -29,7 +29,7 @@ import scheduleApis from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 import query from "@/Utils/request/query";
 import {
-  facilityLocalDateQueryString,
+  dateQueryStringInZone,
   formatDateTime,
   formatDateTimeInZone,
   formatPatientAge,
@@ -77,7 +77,7 @@ export function PrintAppointments({
         date_after: qParams.date_from,
         date_before:
           qParams.date_to ??
-          facilityLocalDateQueryString(new Date(), schedulingTimeZone),
+          dateQueryStringInZone(new Date(), schedulingTimeZone),
         tags: qParams.tags,
         resource_type: resourceType,
         resource_ids: qParams.practitioners ?? resourceId,

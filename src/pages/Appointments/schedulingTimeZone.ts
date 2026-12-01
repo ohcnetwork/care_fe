@@ -1,7 +1,16 @@
 /**
- * Appointments are clinic-timezone first: Today/defaults/filter dates and card
- * times use schedulingTimeZone (default Asia/Kolkata). Plain yyyy-MM-dd still
- * goes to the API; those strings mean clinic calendar days, not viewer locale.
+ * Appointments and schedules follow one time zone for the whole deployment:
+ * the "scheduling time zone" (`appointments.schedulingTimeZone` in
+ * care.config.ts, default Asia/Kolkata). It must match the backend's
+ * TIME_ZONE, because the backend builds slots and filters days in that zone.
+ * A facility does not have its own time zone yet.
+ *
+ * Two words are used in this file:
+ * - "scheduling time zone": the zone itself (its name, its short label).
+ * - "clinic" day or time: a day or a time read in that zone, not in the
+ *   viewer's browser zone. `getClinicTodayYmd()` is today at the clinic.
+ *
+ * Days go to the API as plain yyyy-MM-dd strings that mean clinic days.
  */
 import { addDays, max, subDays } from "date-fns";
 
@@ -9,7 +18,7 @@ import careConfig from "@careConfig";
 
 import type { DateLike } from "@/Utils/date";
 import {
-  facilityLocalDateQueryString,
+  dateQueryStringInZone,
   formatDateTimeInZone,
   parseDate,
   parseLocalDate,
@@ -25,7 +34,7 @@ export function getClinicTodayYmd(
   timeZone: string = getAppointmentsSchedulingTimeZone(),
   at: Date = new Date(),
 ): string {
-  return facilityLocalDateQueryString(at, timeZone);
+  return dateQueryStringInZone(at, timeZone);
 }
 
 /** Local-midnight Date for clinic today — safe for isSameDay with calendar cells. */
@@ -41,9 +50,7 @@ export function getClinicDateFromInstant(
   date: DateLike,
   timeZone: string = getAppointmentsSchedulingTimeZone(),
 ): Date {
-  return parseLocalDate(
-    facilityLocalDateQueryString(parseDate(date), timeZone),
-  )!;
+  return parseLocalDate(dateQueryStringInZone(parseDate(date), timeZone))!;
 }
 
 /**
@@ -71,7 +78,7 @@ export function clinicCalendarYmd(
   timeZone: string = getAppointmentsSchedulingTimeZone(),
 ): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  return facilityLocalDateQueryString(value, timeZone);
+  return dateQueryStringInZone(value, timeZone);
 }
 
 /** Local-midnight label for a clinic calendar day or a stored instant. */
@@ -142,20 +149,15 @@ export function getClinicShortDateRangeOptions(
 }
 
 /** Browser IANA timezone when available (undefined in non-Intl environments). */
-export function getUserTimeZone(): string | undefined {
+function getUserTimeZone(): string | undefined {
   if (typeof Intl === "undefined") return undefined;
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** True when `tz1` and `tz2` show the same local date and time for `at`. */
-export function timeZonesMatchForInstant(
-  at: Date,
-  tz1: string,
-  tz2: string,
-): boolean {
+function timeZonesMatchForInstant(at: Date, tz1: string, tz2: string): boolean {
   return (
-    facilityLocalDateQueryString(at, tz1) ===
-      facilityLocalDateQueryString(at, tz2) &&
+    dateQueryStringInZone(at, tz1) === dateQueryStringInZone(at, tz2) &&
     formatDateTimeInZone(at, tz1, "HH:mm") ===
       formatDateTimeInZone(at, tz2, "HH:mm")
   );

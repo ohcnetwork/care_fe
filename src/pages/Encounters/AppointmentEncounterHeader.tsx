@@ -35,7 +35,7 @@ import {
 import patientApi from "@/types/emr/patient/patientApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
-import { facilityLocalDateQueryString } from "@/Utils/date";
+import { dateQueryStringInZone } from "@/Utils/date";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +65,7 @@ import { toast } from "sonner";
 const getQueueLink = (appointment: AppointmentRead): string => {
   const facilityId = appointment.facility.id;
   const resourceId = appointment.resource.id;
-  const date = facilityLocalDateQueryString(
+  const date = dateQueryStringInZone(
     appointment.token_slot.start_datetime,
     getAppointmentsSchedulingTimeZone(),
   );

@@ -7,8 +7,8 @@ import { getRouter } from "@/lib/router/routerRef";
 
 export {
   dateQueryString,
+  dateQueryStringInZone,
   dateTimeQueryString,
-  facilityLocalDateQueryString,
   formatDateTime,
   formatDateTimeInZone,
   formatPatientAge,

@@ -27,10 +27,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import {
-  facilityLocalDateQueryString,
-  formatDateTimeInZone,
-} from "@/Utils/utils";
+import { dateQueryStringInZone, formatDateTimeInZone } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
@@ -54,10 +51,7 @@ export const BookingsList = ({
 }: BookingsListProps) => {
   const { t } = useTranslation();
   const schedulingTimeZone = getAppointmentsSchedulingTimeZone();
-  const clinicToday = facilityLocalDateQueryString(
-    new Date(),
-    schedulingTimeZone,
-  );
+  const clinicToday = dateQueryStringInZone(new Date(), schedulingTimeZone);
   const appointmentSearch = appointmentQueryParams?.referralId
     ? Object.fromEntries(
         Object.entries(appointmentQueryParams).filter(

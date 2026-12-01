@@ -85,7 +85,7 @@ export const parseLocalDate = (dateYmd?: string): Date | undefined =>
   dateYmd ? parseISO(dateYmd) : undefined;
 
 /** Calendar day in `timeZone` as yyyy-MM-dd (matches backend slot day filtering). */
-export const facilityLocalDateQueryString = (
+export const dateQueryStringInZone = (
   date: DateLike,
   timeZone: string,
 ): string => {

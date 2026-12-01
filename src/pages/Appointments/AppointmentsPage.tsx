@@ -79,7 +79,7 @@ import query from "@/Utils/request/query";
 import { useView } from "@/Utils/useView";
 import {
   dateQueryString,
-  facilityLocalDateQueryString,
+  dateQueryStringInZone,
   goBack,
   parseLocalDate,
 } from "@/Utils/utils";
@@ -169,7 +169,7 @@ interface Props {
 const getDefaultDateFilter = () => {
   const defaultDays = careConfig.appointments.defaultDateFilter;
   const timeZone = getAppointmentsSchedulingTimeZone();
-  const todayYmd = facilityLocalDateQueryString(new Date(), timeZone);
+  const todayYmd = dateQueryStringInZone(new Date(), timeZone);
   const today = parseLocalDate(todayYmd)!;
 
   if (defaultDays === 0) {
@@ -447,10 +447,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                   differenceInDays(
                     parseLocalDate(
                       qParams.date_to ??
-                        facilityLocalDateQueryString(
-                          new Date(),
-                          schedulingTimeZone,
-                        ),
+                        dateQueryStringInZone(new Date(), schedulingTimeZone),
                     )!,
                     parseLocalDate(qParams.date_from)!,
                   ) >= 31
