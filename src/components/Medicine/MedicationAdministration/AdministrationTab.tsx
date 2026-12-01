@@ -233,6 +233,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       queryParams: {
         limit: 1000,
         status: MEDICATION_HISTORY_STATUSES.join(","),
+        facility: facilityId,
         ...(selectedProductType === ProductKnowledgeType.medication
           ? { medications_only: true }
           : { product_type: selectedProductType }),
