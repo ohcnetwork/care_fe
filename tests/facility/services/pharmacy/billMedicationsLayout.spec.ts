@@ -210,6 +210,14 @@ async function expectLotToFit(scope: Page | Locator, page: Page, lot: string) {
     lotText,
     scope.getByRole("button").filter({ has: page.getByTitle(lot) }),
   );
+  // Truncated to one line, not wrapped onto several
+  const lines = await lotText.evaluate((element) =>
+    Math.round(
+      element.getBoundingClientRect().height /
+        parseFloat(getComputedStyle(element).lineHeight),
+    ),
+  );
+  expect(lines).toBe(1);
 }
 
 // One unbroken lot number, as some suppliers print them
@@ -255,6 +263,8 @@ test.describe("Bill Medications layout", () => {
     await test.step("The auto-selected lot stays on one line", async () => {
       const sheet = await pickMedication(page, "Paracetamol");
       await expectLotToFit(sheet, page, longLot);
+      // The lot's quantity box sits beside it, inside the sheet
+      await expectToFitInside(sheet.getByRole("spinbutton"), sheet);
       await sheet.getByRole("button", { name: /^Add Medication/ }).click();
       await expect(sheet).toHaveCount(0);
     });
@@ -390,6 +400,13 @@ test.describe("Bill Medications layout", () => {
       const name = sheet.getByText(longName, { exact: true });
       await expect(name).toBeVisible();
       await expectToFitInside(name, sheet);
+      // The badge clips what overflows it, so the name must wrap, not overflow
+      const cutOff = await name.evaluate(
+        (element) =>
+          element.scrollWidth > element.clientWidth ||
+          element.scrollHeight > element.clientHeight,
+      );
+      expect(cutOff, "The medicine name is cut off").toBe(false);
     });
   });
 });

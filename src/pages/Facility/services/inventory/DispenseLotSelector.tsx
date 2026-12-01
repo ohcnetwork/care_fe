@@ -147,7 +147,7 @@ export const DispenseLotSelector = ({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          className="py-1 px-3 border-gray-300 shadow-none w-full font-normal"
+          className="py-1 px-3 border-gray-300 shadow-none w-full shrink font-normal"
           type="button"
           disabled={disabled}
         >

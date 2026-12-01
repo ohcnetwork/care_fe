@@ -44,62 +44,67 @@ export const BillMedicationsFooter = ({
   const exceedsLimit = dispensesCount > MAX_DISPENSES_PER_DISPENSE_ORDER;
 
   return (
-    <div className="flex flex-col gap-3 bg-white px-4 md:px-6 py-4 fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
-      {exceedsLimit && (
-        <Alert variant="destructive">
-          <AlertTriangleIcon />
-          <AlertTitle>
-            {t("bill_medications_dispense_limit_exceeded_title", {
-              count: dispensesCount,
-              max: MAX_DISPENSES_PER_DISPENSE_ORDER,
-            })}
-          </AlertTitle>
-          <AlertDescription>
-            {t("bill_medications_dispense_limit_exceeded_description", {
-              max: MAX_DISPENSES_PER_DISPENSE_ORDER,
-            })}
-          </AlertDescription>
-        </Alert>
-      )}
-      <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-center md:gap-6">
-        <div className="min-w-0 max-w-2xl md:flex-1">
-          <div className="flex flex-col gap-0.5">
-            <div className="text-gray-700">
-              <span>{t("estimated_total")}</span>
-            </div>
-            <div className="flex flex-wrap gap-x-2 items-center">
-              <span className="text-xl font-semibold text-black tabular-nums">
-                <MonetaryDisplay amount={grandTotal} />
-              </span>
-              <span className="text-base font-medium text-red-600 italic">
-                ({t("final_amount_is_calculated_after_invoice_generation")})
-              </span>
+    <>
+      <div className={exceedsLimit ? "h-88 md:h-54" : "h-48 md:h-28"} />
+      <div className="flex flex-col gap-3 bg-white px-4 md:px-6 py-4 fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+        {exceedsLimit && (
+          <Alert variant="destructive">
+            <AlertTriangleIcon />
+            <AlertTitle>
+              {t("bill_medications_dispense_limit_exceeded_title", {
+                count: dispensesCount,
+                max: MAX_DISPENSES_PER_DISPENSE_ORDER,
+              })}
+            </AlertTitle>
+            <AlertDescription>
+              {t("bill_medications_dispense_limit_exceeded_description", {
+                max: MAX_DISPENSES_PER_DISPENSE_ORDER,
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
+        <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-center md:gap-6">
+          <div className="min-w-0 max-w-2xl md:flex-1">
+            <div className="flex flex-col gap-0.5">
+              <div className="text-gray-700">
+                <span>{t("estimated_total")}</span>
+              </div>
+              <div className="flex flex-wrap gap-x-2 items-center">
+                <span className="text-xl font-semibold text-black tabular-nums">
+                  <MonetaryDisplay amount={grandTotal} />
+                </span>
+                <span className="text-base font-medium text-red-600 italic">
+                  ({t("final_amount_is_calculated_after_invoice_generation")})
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="flex gap-3 md:gap-6 *:flex-1 md:*:flex-none">
-          <BackButton
-            variant="outline"
-            size="lg"
-            disabled={isBillingMedications}
-          >
-            {t("cancel")}
-          </BackButton>
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={isBillingMedications || exceedsLimit}
-          >
-            {isBillingMedications && (
-              <Spinner className="size-4 animate-spin" />
-            )}
-            {isBillingMedications ? t("billing") : t("bill_selected")}
-            {!isBillingMedications && <ArrowRightIcon className="size-4" />}
-            <ShortcutBadge actionId="enter-action" />
-          </Button>
+          <div className="flex gap-3 md:gap-6">
+            <BackButton
+              variant="outline"
+              size="lg"
+              className="flex-1 md:flex-none"
+              disabled={isBillingMedications}
+            >
+              {t("cancel")}
+            </BackButton>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="flex-1 md:flex-none"
+              disabled={isBillingMedications || exceedsLimit}
+            >
+              {isBillingMedications && (
+                <Spinner className="size-4 animate-spin" />
+              )}
+              {isBillingMedications ? t("billing") : t("bill_selected")}
+              {!isBillingMedications && <ArrowRightIcon className="size-4" />}
+              <ShortcutBadge actionId="enter-action" />
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };
