@@ -194,8 +194,7 @@ export function buildQuestionnaireResponsePrintContent({
     title: questionnaire?.title ?? null,
     description: questionnaire?.description ?? null,
     responses: responses
-      // Structured responses have no questionnaire to print, and entries
-      // marked entered in error are void.
+      // Skip structured and entered-in-error responses.
       .filter(
         (response) =>
           !!response.questionnaire &&

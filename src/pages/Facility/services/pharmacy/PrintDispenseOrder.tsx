@@ -6,6 +6,7 @@ import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
 import {
   buildDispenseOrderPrintContent,
+  getDispenseOrderWatermark,
   getPrintableDispenses,
 } from "@/pages/Facility/services/pharmacy/dispenseOrderPrintData";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -42,7 +43,7 @@ export const PrintDispenseOrder = ({
     PaginatedResponse<MedicationDispenseRead>
   >({
     queryKey: ["medicationDispenses", dispenseOrderId, locationId],
-    // Every page: a single request stops at the server's default page size.
+    // Fetch all pages.
     queryFn: query.paginated(medicationDispenseApi.list, {
       queryParams: {
         order: dispenseOrderId,
@@ -86,6 +87,7 @@ export const PrintDispenseOrder = ({
       })}
       facility={facility}
       templateSlug={PrintTemplateType.dispense_order}
+      statusWatermark={getDispenseOrderWatermark(dispenseOrder, t)}
     />
   );
 };

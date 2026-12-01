@@ -57,17 +57,10 @@ export interface PrescriptionsPrintContent {
   footer: string;
 }
 
-/**
- * Statuses of orders and prescriptions that were never valid (cancelled, or
- * recorded by mistake). They are left off the print, as they are off the
- * medication list on screen.
- */
+/** Statuses left off the print. */
 const VOIDED_STATUSES: readonly string[] = ["cancelled", "entered_in_error"];
 
-/**
- * Drops voided prescriptions, and voided orders from each prescription, then
- * drops prescriptions with nothing left to print.
- */
+/** Removes voided prescriptions and orders, and prescriptions left empty. */
 export function getPrintablePrescriptions(
   prescriptions: PrescriptionRead[],
 ): PrescriptionRead[] {
@@ -172,8 +165,7 @@ export function buildPrescriptionsPrintContent({
             : undefined;
           return {
             index: String(medIndex + 1),
-            // Stopped, completed or held orders stay on the print, marked, so a
-            // reader cannot take them for orders to continue.
+            // Show the status of inactive orders.
             name:
               medication.status === "active"
                 ? displayMedicationName(medication)

@@ -15,7 +15,11 @@ import {
   buildPatientDetailRows,
   buildPatientHeader,
 } from "@/print/patientDetails";
-import type { DispenseOrderRead } from "@/types/emr/dispenseOrder/dispenseOrder";
+import type { StatusWatermark } from "@/print/types";
+import {
+  type DispenseOrderRead,
+  DispenseOrderStatus,
+} from "@/types/emr/dispenseOrder/dispenseOrder";
 import {
   MEDICATION_DISPENSE_CANCELLED_STATUSES,
   type MedicationDispenseRead,
@@ -26,18 +30,34 @@ import { round } from "@/Utils/decimal";
 /** Between the instructions of one dispense; box-drawing dashes aren't in the print font. */
 const INSTRUCTION_SEPARATOR = "\n–\n";
 
-/**
- * Drops dispenses that were cancelled, stopped, declined or entered in error.
- * Editing a dispense cancels it and creates a replacement, so without this an
- * edited item prints twice.
- */
+const isCancelled = (dispense: MedicationDispenseRead) =>
+  MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(dispense.status);
+
+/** Active dispenses, or all dispenses when none are active. */
 export function getPrintableDispenses(
   dispenses: MedicationDispenseRead[],
 ): MedicationDispenseRead[] {
-  return dispenses.filter(
-    (dispense) =>
-      !MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(dispense.status),
-  );
+  const active = dispenses.filter((dispense) => !isCancelled(dispense));
+  return active.length ? active : dispenses;
+}
+
+/** Watermark for abandoned, entered-in-error and draft orders. */
+export function getDispenseOrderWatermark(
+  dispenseOrder: DispenseOrderRead,
+  t: TFunction,
+): StatusWatermark | undefined {
+  switch (dispenseOrder.status) {
+    case DispenseOrderStatus.abandoned:
+    case DispenseOrderStatus.entered_in_error:
+      return {
+        text: t(`dispense_order_status__${dispenseOrder.status}`),
+        color: "red",
+      };
+    case DispenseOrderStatus.draft:
+      return { text: t("dispense_order_status__draft"), color: "gray" };
+    default:
+      return undefined;
+  }
 }
 
 export function buildDispenseOrderPrintContent({
@@ -79,7 +99,10 @@ export function buildDispenseOrderPrintContent({
       rows: dispenses.map((dispense) => {
         const instructions = dispense.dosage_instruction ?? [];
         return [
-          dispense.item.product.product_knowledge.name,
+          // Show the status of cancelled dispenses.
+          isCancelled(dispense)
+            ? `${dispense.item.product.product_knowledge.name} (${t(dispense.status)})`
+            : dispense.item.product.product_knowledge.name,
           joinInstructionTexts(
             instructions,
             formatDosage,

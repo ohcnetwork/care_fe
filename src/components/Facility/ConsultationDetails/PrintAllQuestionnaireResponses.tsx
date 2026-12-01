@@ -54,8 +54,7 @@ export function PrintAllQuestionnaireResponses({
       encounterId,
       patientId,
     ],
-    // Every page: a single request stops at the server's default page size
-    // and silently drops older entries.
+    // Fetch all pages so older entries are not dropped.
     queryFn: query.paginated(questionnaireResponseApi.list, {
       queryParams: {
         questionnaire: questionnaireId,
