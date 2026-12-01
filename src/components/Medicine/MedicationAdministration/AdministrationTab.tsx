@@ -229,6 +229,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       patientId,
       "previous_encounters",
       selectedProductType,
+      facilityId,
     ],
     queryFn: query(medicationRequestApi.list, {
       pathParams: { patientId },
