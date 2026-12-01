@@ -35,7 +35,7 @@ export interface MedicationAdministration {
   recorded?: string; // datetime
 
   encounter: string; // uuid
-  request: string; // uuid
+  request?: string | null; // uuid
 
   performer?: {
     actor: string; // uuid
@@ -59,7 +59,7 @@ export interface MedicationAdministration {
 export interface MedicationAdministrationRequest {
   id?: string;
   encounter: string;
-  request: string;
+  request?: string;
   status: MedicationAdministrationStatus;
   status_reason?: Code;
   medication?: Code;
@@ -88,7 +88,7 @@ export interface MedicationAdministrationRead {
   occurrence_period_end?: string;
   recorded?: string;
   encounter: string;
-  request: string;
+  request: string | null;
   note?: string;
   dosage?: {
     text?: string;
