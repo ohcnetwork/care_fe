@@ -207,13 +207,16 @@ test.describe("Edit a submitted questionnaire response", () => {
     ).toBeVisible();
   });
 
-  test("the response menu opens the edit", async ({ page }) => {
+  test("the response menu opens the edit, and the replaced response collapses", async ({
+    page,
+  }) => {
     const form = await createForm();
     await page.goto(`${encounterBase()}/responses`);
 
     const card = page
       .locator(`#response-${form.original.id}`)
       .filter({ hasText: form.title });
+    await expect(card.getByText("Pain score")).toBeVisible();
     await card.getByRole("button", { name: "More Actions" }).click();
     await page
       .getByRole("menuitem", { name: "Edit response", exact: true })
@@ -223,5 +226,14 @@ test.describe("Edit a submitted questionnaire response", () => {
       new RegExp(`edit_response=${form.original.id}`),
     );
     await expect(complaintInput(page)).toHaveValue("Headache");
+
+    await painInput(page).fill("4");
+    await saveButton(page).click();
+    await expectToast(page, "Response updated");
+
+    // The list was cached with the original open; once it reads as entered
+    // in error, it collapses.
+    await expect(card.getByText("Entered in Error")).toBeVisible();
+    await expect(card.getByText("Pain score")).toHaveCount(0);
   });
 });

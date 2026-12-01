@@ -764,7 +764,11 @@ export function ResponseCard({
       : item.questionnaire?.title || "";
   const isEnteredInError =
     item.status === QuestionnaireResponseStatus.EnteredInError;
-  const [isExpanded, setIsExpanded] = useState(!isEnteredInError);
+  // Follows the status until the user toggles it, so a response that is
+  // marked as entered in error while shown (an edit replaced it, or the list
+  // rendered from cache before refetching) collapses too.
+  const [toggledOpen, setToggledOpen] = useState<boolean>();
+  const isExpanded = toggledOpen ?? !isEnteredInError;
 
   return (
     <Card
@@ -776,7 +780,7 @@ export function ResponseCard({
         isEnteredInError && "opacity-70",
       )}
     >
-      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+      <Collapsible open={isExpanded} onOpenChange={setToggledOpen}>
         <CollapsibleTrigger asChild className="cursor-pointer">
           <CardHeader
             className={cn(
