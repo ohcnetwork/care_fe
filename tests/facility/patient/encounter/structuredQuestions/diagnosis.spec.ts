@@ -195,43 +195,49 @@ test.describe("Diagnosis", () => {
       savedBodySite("diagnosis", patientId, encounterId, diagnosisName);
     const diagnosisRow = page.getByRole("row", { name: diagnosisName });
 
-    await addDiagnosis(page);
-    await setBodySite(page, diagnosisRow, firstSite);
-    await submitAndExpectSuccess(page);
-    await expect.poll(bodySite).toBe(firstSite);
+    await test.step("Record a body site", async () => {
+      await addDiagnosis(page);
+      await setBodySite(page, diagnosisRow, firstSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(firstSite);
+    });
 
-    // The saved site loads back into the row and can be replaced.
-    await openForm(page);
-    await removeBodySite(diagnosisRow, firstSite);
-    await setBodySite(page, diagnosisRow, secondSite);
-    await submitAndExpectSuccess(page);
-    await expect.poll(bodySite).toBe(secondSite);
+    await test.step("Replace the saved body site", async () => {
+      await openForm(page);
+      await removeBodySite(diagnosisRow, firstSite);
+      await setBodySite(page, diagnosisRow, secondSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(secondSite);
+    });
 
-    // Removing the site clears it instead of keeping the stored value.
-    await openForm(page);
-    await removeBodySite(diagnosisRow, secondSite);
-    await submitAndExpectSuccess(page);
-    await expect.poll(bodySite).toBeNull();
+    await test.step("Clear the body site", async () => {
+      await openForm(page);
+      await removeBodySite(diagnosisRow, secondSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBeNull();
+    });
   });
 
   test("records a body site from the mobile add sheet", async ({ page }) => {
     const [site] = BODY_SITES;
     await page.setViewportSize({ width: 375, height: 812 });
 
-    await addDiagnosis(page);
-    const sheet = page.getByRole("dialog", { name: diagnosisName });
-    await setBodySite(page, sheet, site);
-    await sheet.getByRole("button", { name: "Done" }).click();
-    await submitAndExpectSuccess(page);
+    await test.step("Pick a body site in the add sheet and save", async () => {
+      await addDiagnosis(page);
+      const sheet = page.getByRole("dialog", { name: diagnosisName });
+      await setBodySite(page, sheet, site);
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await submitAndExpectSuccess(page);
+      await expect
+        .poll(() =>
+          savedBodySite("diagnosis", patientId, encounterId, diagnosisName),
+        )
+        .toBe(site);
+    });
 
-    await expect
-      .poll(() =>
-        savedBodySite("diagnosis", patientId, encounterId, diagnosisName),
-      )
-      .toBe(site);
-
-    // The collapsed card of the saved diagnosis lists its site.
-    await openForm(page);
-    await expect(page.getByText(site, { exact: true })).toBeVisible();
+    await test.step("Show the site on the saved card after reload", async () => {
+      await openForm(page);
+      await expect(page.getByText(site, { exact: true })).toBeVisible();
+    });
   });
 });
