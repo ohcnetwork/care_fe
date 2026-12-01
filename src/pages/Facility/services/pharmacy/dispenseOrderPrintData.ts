@@ -41,7 +41,6 @@ export function getPrintableDispenses(
   return active.length ? active : dispenses;
 }
 
-/** Watermark for abandoned, entered-in-error and draft orders. */
 export function getDispenseOrderWatermark(
   dispenseOrder: DispenseOrderRead,
   t: TFunction,
@@ -99,7 +98,6 @@ export function buildDispenseOrderPrintContent({
       rows: dispenses.map((dispense) => {
         const instructions = dispense.dosage_instruction ?? [];
         return [
-          // Show the status of cancelled dispenses.
           isCancelled(dispense)
             ? `${dispense.item.product.product_knowledge.name} (${t(dispense.status)})`
             : dispense.item.product.product_knowledge.name,

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import {
   buildDispenseOrderPrintContent,
   getDispenseOrderWatermark,
@@ -13,6 +14,7 @@ import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import dispenseOrderApi from "@/types/emr/dispenseOrder/dispenseOrderApi";
 import { MedicationDispenseRead } from "@/types/emr/medicationDispense/medicationDispense";
 import medicationDispenseApi from "@/types/emr/medicationDispense/medicationDispenseApi";
+
 import { PrintTemplateType } from "@/types/facility/printTemplate";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
@@ -31,7 +33,12 @@ export const PrintDispenseOrder = ({
   const { t } = useTranslation();
   const { facility } = useCurrentFacility();
 
-  const { data: dispenseOrder, isLoading: isLoadingOrder } = useQuery({
+  const {
+    data: dispenseOrder,
+    isFetching: isFetchingOrder,
+    isError: isOrderError,
+    refetch: refetchOrder,
+  } = useQuery({
     queryKey: ["dispenseOrder", facilityId, dispenseOrderId],
     queryFn: query(dispenseOrderApi.get, {
       pathParams: { facilityId, id: dispenseOrderId },
@@ -39,11 +46,13 @@ export const PrintDispenseOrder = ({
     enabled: !!dispenseOrderId,
   });
 
-  const { data: medicationDispenses, isLoading: isLoadingDispenses } = useQuery<
-    PaginatedResponse<MedicationDispenseRead>
-  >({
+  const {
+    data: medicationDispenses,
+    isFetching: isFetchingDispenses,
+    isError: isDispensesError,
+    refetch: refetchDispenses,
+  } = useQuery<PaginatedResponse<MedicationDispenseRead>>({
     queryKey: ["medicationDispenses", dispenseOrderId, locationId],
-    // Fetch all pages.
     queryFn: query.paginated(medicationDispenseApi.list, {
       queryParams: {
         order: dispenseOrderId,
@@ -53,8 +62,17 @@ export const PrintDispenseOrder = ({
     enabled: !!dispenseOrderId && !!locationId,
   });
 
-  if (isLoadingOrder || isLoadingDispenses) {
+  if (isFetchingOrder || isFetchingDispenses) {
     return <PrintLoading />;
+  }
+
+  if (isOrderError || isDispensesError) {
+    return (
+      <ClinicalListError
+        isFetching={false}
+        onRetry={() => Promise.all([refetchOrder(), refetchDispenses()])}
+      />
+    );
   }
 
   if (!dispenseOrder) {

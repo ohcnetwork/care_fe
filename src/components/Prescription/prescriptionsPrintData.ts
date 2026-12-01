@@ -57,8 +57,11 @@ export interface PrescriptionsPrintContent {
   footer: string;
 }
 
-/** Statuses left off the print. */
 const VOIDED_STATUSES: readonly string[] = ["cancelled", "entered_in_error"];
+const UNLABELLED_PRESCRIPTION_STATUSES: readonly string[] = [
+  "active",
+  "completed",
+];
 
 /** Removes voided prescriptions and orders, and prescriptions left empty. */
 export function getPrintablePrescriptions(
@@ -145,7 +148,9 @@ export function buildPrescriptionsPrintContent({
     prescriptions: prescriptions.map((prescription, index) => ({
       // The ℞ glyph is not in the print fonts.
       symbol: "Rx",
-      title: t("medicine_instructions"),
+      title: UNLABELLED_PRESCRIPTION_STATUSES.includes(prescription.status)
+        ? t("medicine_instructions")
+        : `${t("medicine_instructions")} (${t(`medication_status__${prescription.status}`)})`,
       progress:
         prescriptions.length > 1
           ? `[${t("x_of_y", { current: index + 1, total: prescriptions.length })}]`
@@ -165,7 +170,6 @@ export function buildPrescriptionsPrintContent({
             : undefined;
           return {
             index: String(medIndex + 1),
-            // Show the status of inactive orders.
             name:
               medication.status === "active"
                 ? displayMedicationName(medication)

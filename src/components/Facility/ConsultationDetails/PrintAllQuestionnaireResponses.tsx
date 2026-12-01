@@ -61,7 +61,6 @@ export function PrintAllQuestionnaireResponses({
       encounterId,
       patientId,
     ],
-    // Fetch all pages so older entries are not dropped.
     queryFn: query.paginated(questionnaireResponseApi.list, {
       queryParams: {
         questionnaire: questionnaireId,
@@ -72,7 +71,7 @@ export function PrintAllQuestionnaireResponses({
     }),
   });
 
-  if (isLoading || isLoadingEncounter || isLoadingPatient) {
+  if (isLoading || isFetching || isLoadingEncounter || isLoadingPatient) {
     return <PrintLoading />;
   }
 
