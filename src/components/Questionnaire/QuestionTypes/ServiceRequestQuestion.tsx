@@ -8,6 +8,7 @@ import { ResourceDefinitionCategoryPicker } from "@/components/Common/ResourceDe
 import UserSelector from "@/components/Common/UserSelector";
 import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageResponseTemplatesSheet";
 import { FieldError } from "@/components/Questionnaire/QuestionTypes/FieldError";
+import { PendingServiceRequests } from "@/components/Questionnaire/QuestionTypes/PendingServiceRequests";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ import {
   ServiceRequestReadSpec,
   Status,
 } from "@/types/emr/serviceRequest/serviceRequest";
+import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { QuestionValidationError } from "@/types/questionnaire/batch";
 import {
   QuestionnaireResponse,
@@ -180,6 +182,7 @@ interface ServiceRequestFormProps {
   facilityId?: string;
   requester?: UserReadMinimal;
   onRequesterChange?: (user: UserReadMinimal | undefined) => void;
+  alreadyOrdered?: boolean;
 }
 
 function ServiceRequestForm({
@@ -195,6 +198,7 @@ function ServiceRequestForm({
   facilityId = "",
   requester,
   onRequesterChange,
+  alreadyOrdered,
 }: ServiceRequestFormProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -222,7 +226,7 @@ function ServiceRequestForm({
         <div className="absolute left-0 top-4 w-1 h-4 bg-purple-500 rounded-r-full" />
         <CollapsibleTrigger className="flex flex-col gap-3 w-full items-start text-left p-2 pl-6 hover:bg-gray-50 cursor-pointer">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between w-full">
-            <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
               <p className="text-sm font-semibold text-gray-900">
                 {serviceRequest.service_request.title}
               </p>
@@ -232,6 +236,11 @@ function ServiceRequestForm({
               >
                 {t(serviceRequest.service_request.category)}
               </Badge>
+              {alreadyOrdered && (
+                <Badge variant="warning" size="sm">
+                  {t("service_request_already_ordered")}
+                </Badge>
+              )}
             </div>
             <div className="flex items-center justify-between sm:justify-end gap-3">
               {serviceRequest.service_request.requester && (
@@ -430,6 +439,27 @@ export function ServiceRequestQuestion({
 }: ServiceRequestQuestionProps) {
   const { t } = useTranslation();
   const currentUser = useAuthUser() as CurrentUserRead;
+
+  // Active orders already placed in this encounter, so the doctor can spot a
+  // test that is already ordered before ordering it again.
+  const { data: pendingServiceRequests } = useQuery({
+    queryKey: ["serviceRequests", facilityId, "pending", encounterId],
+    queryFn: query(serviceRequestApi.listServiceRequest, {
+      pathParams: { facilityId },
+      queryParams: {
+        encounter: encounterId,
+        status: Status.active,
+        do_not_perform: false,
+        limit: 50,
+      },
+      silent: true,
+    }),
+  });
+  const pendingCodes = new Set(
+    pendingServiceRequests?.results.map(
+      (sr) => `${sr.code?.system}|${sr.code?.code}`,
+    ),
+  );
   const [selectedActivityDefinition, setSelectedActivityDefinition] = useState<
     string | null
   >(null);
@@ -946,6 +976,13 @@ export function ServiceRequestQuestion({
         onSelectedOrganizationsChange={setSelectedOrganizations}
       />
 
+      {pendingServiceRequests && (
+        <PendingServiceRequests
+          serviceRequests={pendingServiceRequests.results}
+          total={pendingServiceRequests.count}
+        />
+      )}
+
       {serviceRequests.map((serviceRequest, index) => (
         <ServiceRequestForm
           key={`${serviceRequest.service_request.code.code}-${index}`}
@@ -963,6 +1000,9 @@ export function ServiceRequestQuestion({
           }
           requester={serviceRequest.service_request.requester}
           onRequesterChange={(user) => handleRequesterChange(index, user)}
+          alreadyOrdered={pendingCodes.has(
+            `${serviceRequest.service_request.code?.system}|${serviceRequest.service_request.code?.code}`,
+          )}
         />
       ))}
 
