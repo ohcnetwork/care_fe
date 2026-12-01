@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -86,6 +87,10 @@ export function LocationSheet({
     () => getCurrentLocations(encounter),
     [encounter],
   );
+
+  const encounterStart = encounter.period.start
+    ? new Date(encounter.period.start)
+    : undefined;
 
   const selectedBedLocation = navigation.selectedBed
     ? createLocationHistoryFromBed(
@@ -216,12 +221,13 @@ export function LocationSheet({
     dialogs.closeDeleteDialog();
   };
 
-  const isBeforeEncounterStart = (start: Date) => {
-    if (!encounter.period.start || start >= new Date(encounter.period.start))
+  const rejectIfBeforeEncounterStart = (start: Date) => {
+    // The picker works in whole minutes, so ignore the encounter's seconds.
+    if (!encounterStart || !dayjs(start).isBefore(encounterStart, "minute"))
       return false;
     toast.error(
       t("date_range_before_min", {
-        date: formatDateTime(encounter.period.start),
+        date: formatDateTime(encounterStart),
       }),
     );
     return true;
@@ -235,7 +241,7 @@ export function LocationSheet({
     const action = assignment.sheetState.action;
     if (
       (action === "assign" || action === "move") &&
-      isBeforeEncounterStart(assignment.sheetState.timeConfig.start)
+      rejectIfBeforeEncounterStart(assignment.sheetState.timeConfig.start)
     )
       return;
     const requests: BatchRequestObject[] = [];
@@ -329,7 +335,11 @@ export function LocationSheet({
   // Confirm edit for existing location
   const handleConfirmEdit = async (location: LocationAssociationRead) => {
     if (!canMutate()) return;
-    if (isBeforeEncounterStart(assignment.editingState.timeConfig.start))
+    // Completing a stay keeps the stored start, which the user cannot edit.
+    if (
+      assignment.sheetState.action !== "complete" &&
+      rejectIfBeforeEncounterStart(assignment.editingState.timeConfig.start)
+    )
       return;
     const requests: BatchRequestObject[] = [];
 
@@ -454,6 +464,7 @@ export function LocationSheet({
     sheetState: assignment.sheetState,
     setSheetState: assignment.setSheetState,
     isPending: mutations.isPending,
+    minStartTime: encounterStart,
     editingState: assignment.editingState,
     setEditingState: assignment.setEditingState,
     keepBedActive: assignment.keepBedActive,
