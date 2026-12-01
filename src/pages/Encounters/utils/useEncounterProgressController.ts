@@ -36,9 +36,16 @@ export function useEncounterProgressController({
         queryClient.invalidateQueries({
           queryKey: ["encounter", encounter.id],
         });
-        // Refresh the encounter lists and cards that offer this action.
+        // Refresh the encounter lists and cards that offer this action,
+        // including the bed board's tiles and booking sheet, which show the
+        // encounter embedded in a location.
         queryClient.invalidateQueries({ queryKey: ["encounters"] });
         queryClient.invalidateQueries({ queryKey: ["encounterHistory"] });
+        queryClient.invalidateQueries({ queryKey: ["locations"] });
+        queryClient.invalidateQueries({ queryKey: ["location"] });
+        queryClient.invalidateQueries({
+          queryKey: ["location-associations"],
+        });
         toast.success(t("encounter_marked_as_complete"));
       }
 
