@@ -37,7 +37,7 @@ export function getClinicTodayYmd(
   return dateQueryStringInZone(at, timeZone);
 }
 
-/** Local-midnight Date for clinic today — safe for isSameDay with calendar cells. */
+/** Today at the clinic, as a Date for calendars. */
 export function getClinicTodayDate(
   timeZone: string = getAppointmentsSchedulingTimeZone(),
   at: Date = new Date(),
@@ -45,7 +45,7 @@ export function getClinicTodayDate(
   return parseLocalDate(getClinicTodayYmd(timeZone, at))!;
 }
 
-/** Calendar chip for an instant's clinic calendar day (e.g. existing appointment slot). */
+/** The clinic day that a moment falls on, as a Date for calendars. */
 export function getClinicDateFromInstant(
   date: DateLike,
   timeZone: string = getAppointmentsSchedulingTimeZone(),

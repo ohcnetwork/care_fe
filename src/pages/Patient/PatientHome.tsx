@@ -249,7 +249,6 @@ export default function PatientHome() {
                               <AlertDialogDescription>
                                 {activeInpatient.period.start
                                   ? t("admission_already_admitted_since", {
-                                      // Same date format as the encounter cards below.
                                       date: formatDateTime(
                                         activeInpatient.period.start,
                                         "MMM dd, yyyy, hh:mm a",

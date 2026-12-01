@@ -112,7 +112,6 @@ export const useAvailabilityHeatmap = ({
 }) => {
   const { start, end } = getMonthStartAndEnd(month);
 
-  // Clinic "today" — not the viewer's locale day (Sensors / travel TZ).
   const clinicTodayYmd = getClinicTodayYmd();
   const monthStartYmd = dateQueryString(start);
   const fromDate =
