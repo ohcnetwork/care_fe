@@ -86,8 +86,8 @@ export default function EncounterInfoCard({
           </div>
         </div>
 
-        {/* The gear (Restart, for a completed encounter only) sits beside
-            the time that says it was completed. */}
+        {/* The gear (Complete for an active encounter, Restart for a
+            completed one) sits beside the encounter's time. */}
         <EncounterTimeBlock
           encounter={encounter}
           action={<EncounterActions encounter={encounter} />}
