@@ -15,7 +15,11 @@ import {
   buildPatientDetailRows,
   buildPatientHeader,
 } from "@/print/patientDetails";
-import type { DispenseOrderRead } from "@/types/emr/dispenseOrder/dispenseOrder";
+import type { StatusWatermark } from "@/print/types";
+import {
+  type DispenseOrderRead,
+  DispenseOrderStatus,
+} from "@/types/emr/dispenseOrder/dispenseOrder";
 import {
   MEDICATION_DISPENSE_CANCELLED_STATUSES,
   type MedicationDispenseRead,
@@ -25,6 +29,35 @@ import { round } from "@/Utils/decimal";
 
 /** Between the instructions of one dispense; box-drawing dashes aren't in the print font. */
 const INSTRUCTION_SEPARATOR = "\n–\n";
+
+const isCancelled = (dispense: MedicationDispenseRead) =>
+  MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(dispense.status);
+
+/** Active dispenses, or all dispenses when none are active. */
+export function getPrintableDispenses(
+  dispenses: MedicationDispenseRead[],
+): MedicationDispenseRead[] {
+  const active = dispenses.filter((dispense) => !isCancelled(dispense));
+  return active.length ? active : dispenses;
+}
+
+export function getDispenseOrderWatermark(
+  dispenseOrder: DispenseOrderRead,
+  t: TFunction,
+): StatusWatermark | undefined {
+  switch (dispenseOrder.status) {
+    case DispenseOrderStatus.abandoned:
+    case DispenseOrderStatus.entered_in_error:
+      return {
+        text: t(`dispense_order_status__${dispenseOrder.status}`),
+        color: "red",
+      };
+    case DispenseOrderStatus.draft:
+      return { text: t("dispense_order_status__draft"), color: "gray" };
+    default:
+      return undefined;
+  }
+}
 
 export function buildDispenseOrderPrintContent({
   dispenseOrder,
@@ -62,36 +95,33 @@ export function buildDispenseOrderPrintContent({
         t("expiry_date"),
         t("prepared_date"),
       ],
-      rows: dispenses
-        .filter(
-          (dispense) =>
-            !MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(dispense.status),
-        )
-        .map((dispense) => {
-          const instructions = dispense.dosage_instruction ?? [];
-          return [
-            dispense.item.product.product_knowledge.name,
-            joinInstructionTexts(
-              instructions,
-              formatDosage,
-              INSTRUCTION_SEPARATOR,
-            ),
-            joinInstructionTexts(
-              instructions,
-              formatFrequency,
-              INSTRUCTION_SEPARATOR,
-            ),
-            String(round(dispense.quantity) || "-"),
-            dispense.item.product.batch?.lot_number || "-",
-            dispense.item.product?.expiration_date
-              ? format(
-                  new Date(dispense.item.product.expiration_date),
-                  "dd/MM/yyyy",
-                )
-              : "-",
-            new Date(dispense.when_prepared).toLocaleDateString(),
-          ];
-        }),
+      rows: dispenses.map((dispense) => {
+        const instructions = dispense.dosage_instruction ?? [];
+        return [
+          isCancelled(dispense)
+            ? `${dispense.item.product.product_knowledge.name} (${t(dispense.status)})`
+            : dispense.item.product.product_knowledge.name,
+          joinInstructionTexts(
+            instructions,
+            formatDosage,
+            INSTRUCTION_SEPARATOR,
+          ),
+          joinInstructionTexts(
+            instructions,
+            formatFrequency,
+            INSTRUCTION_SEPARATOR,
+          ),
+          String(round(dispense.quantity) || "-"),
+          dispense.item.product.batch?.lot_number || "-",
+          dispense.item.product?.expiration_date
+            ? format(
+                new Date(dispense.item.product.expiration_date),
+                "dd/MM/yyyy",
+              )
+            : "-",
+          new Date(dispense.when_prepared).toLocaleDateString(),
+        ];
+      }),
     },
     footer: buildGeneratedFooter(t),
   };

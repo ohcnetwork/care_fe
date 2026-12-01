@@ -19,15 +19,6 @@ export enum PrescriptionStatus {
   cancelled = "cancelled",
 }
 
-/**
- * Prescriptions that were withdrawn. The server also has `entered_in_error`,
- * which {@link PrescriptionStatus} does not list.
- */
-export const VOIDED_PRESCRIPTION_STATUSES: readonly string[] = [
-  PrescriptionStatus.cancelled,
-  "entered_in_error",
-];
-
 export interface PrescriptionCreate extends Omit<Prescription, "id"> {
   alternate_identifier: string;
 }

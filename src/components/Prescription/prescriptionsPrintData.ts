@@ -16,10 +16,7 @@ import {
   buildPatientDetailRows,
   buildPatientHeader,
 } from "@/print/patientDetails";
-import {
-  displayMedicationName,
-  isInactiveMedicationStatus,
-} from "@/types/emr/medicationRequest/medicationRequest";
+import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import type { PrescriptionRead } from "@/types/emr/prescription/prescription";
 import { getLocationPath } from "@/types/location/utils";
@@ -60,28 +57,29 @@ export interface PrescriptionsPrintContent {
   footer: string;
 }
 
-/**
- * A printed prescription tells the reader what to take, and it has no status
- * column. It therefore lists only the medications that are still in effect:
- * the ones that were removed, stopped, cancelled or completed are left out, as
- * on the first view of the prescription on screen. A prescription with no
- * medication left is not printed.
- */
-export function printablePrescriptions(
+const VOIDED_STATUSES: readonly string[] = ["cancelled", "entered_in_error"];
+const UNLABELLED_PRESCRIPTION_STATUSES: readonly string[] = [
+  "active",
+  "completed",
+];
+
+/** Removes voided prescriptions and orders, and prescriptions left empty. */
+export function getPrintablePrescriptions(
   prescriptions: PrescriptionRead[],
 ): PrescriptionRead[] {
   return prescriptions
+    .filter((prescription) => !VOIDED_STATUSES.includes(prescription.status))
     .map((prescription) => ({
       ...prescription,
       medications: (prescription.medications ?? []).filter(
-        (medication) => !isInactiveMedicationStatus(medication.status),
+        (medication) => !VOIDED_STATUSES.includes(medication.status),
       ),
     }))
     .filter((prescription) => prescription.medications.length > 0);
 }
 
 export function buildPrescriptionsPrintContent({
-  prescriptions: allPrescriptions,
+  prescriptions,
   patient,
   qrCodePath,
   t,
@@ -91,7 +89,6 @@ export function buildPrescriptionsPrintContent({
   qrCodePath: string | null;
   t: TFunction;
 }): PrescriptionsPrintContent {
-  const prescriptions = printablePrescriptions(allPrescriptions);
   const single = prescriptions.length === 1 ? prescriptions[0] : undefined;
   const encounterStart = single?.encounter.period.start;
   const identifierRows = buildPatientDetailRows(patient, t).slice(2);
@@ -151,7 +148,9 @@ export function buildPrescriptionsPrintContent({
     prescriptions: prescriptions.map((prescription, index) => ({
       // The ℞ glyph is not in the print fonts.
       symbol: "Rx",
-      title: t("medicine_instructions"),
+      title: UNLABELLED_PRESCRIPTION_STATUSES.includes(prescription.status)
+        ? t("medicine_instructions")
+        : `${t("medicine_instructions")} (${t(`medication_status__${prescription.status}`)})`,
       progress:
         prescriptions.length > 1
           ? `[${t("x_of_y", { current: index + 1, total: prescriptions.length })}]`
@@ -162,30 +161,35 @@ export function buildPrescriptionsPrintContent({
       ),
       prescribed_by: formatName(prescription.prescribed_by),
       note: prescription.note || null,
-      medications: prescription.medications.map((medication, medIndex) => {
-        const instructions = medication.dosage_instruction;
-        const isMulti = instructions.length > 1;
-        const noteText = medication.note
-          ? `${t("note")}: ${medication.note}`
-          : undefined;
-        return {
-          index: String(medIndex + 1),
-          name: displayMedicationName(medication),
-          instructions: instructions.map((di) => ({
-            dosage: formatDosage(di) || "",
-            frequency: formatFrequency(di) || "",
-            duration: formatDuration(di) || "",
-            text: [
-              formatSig(di),
-              formatAdditionalInstructions(di),
-              !isMulti ? noteText : undefined,
-            ]
-              .filter(Boolean)
-              .join("\n\n"),
-          })),
-          note: isMulti && noteText ? noteText : null,
-        };
-      }),
+      medications: (prescription.medications ?? []).map(
+        (medication, medIndex) => {
+          const instructions = medication.dosage_instruction;
+          const isMulti = instructions.length > 1;
+          const noteText = medication.note
+            ? `${t("note")}: ${medication.note}`
+            : undefined;
+          return {
+            index: String(medIndex + 1),
+            name:
+              medication.status === "active"
+                ? displayMedicationName(medication)
+                : `${displayMedicationName(medication)} (${t(`medication_status__${medication.status}`)})`,
+            instructions: instructions.map((di) => ({
+              dosage: formatDosage(di) || "",
+              frequency: formatFrequency(di) || "",
+              duration: formatDuration(di) || "",
+              text: [
+                formatSig(di),
+                formatAdditionalInstructions(di),
+                !isMulti ? noteText : undefined,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+            })),
+            note: isMulti && noteText ? noteText : null,
+          };
+        },
+      ),
     })),
     footer: `${t("computer_generated_prescription")} | ${formatDateTime(new Date(), "MMMM D, YYYY [at] h:mm A")}`,
   };

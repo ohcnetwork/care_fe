@@ -5,11 +5,11 @@ import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
 import { buildQuestionnaireResponsePrintContent } from "@/components/Facility/ConsultationDetails/questionnaireResponsePrintData";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import patientApi from "@/types/emr/patient/patientApi";
 import { PrintTemplateType } from "@/types/facility/printTemplate";
-import { QuestionnaireResponseStatus } from "@/types/questionnaire/questionnaireResponse";
 import questionnaireResponseApi from "@/types/questionnaire/questionnaireResponseApi";
 import query from "@/Utils/request/query";
 
@@ -48,28 +48,35 @@ export function PrintAllQuestionnaireResponses({
     enabled: !(!!encounterId && !!facilityId),
   });
 
-  const { data: questionnaireResponses, isLoading } = useQuery({
+  const {
+    data: questionnaireResponses,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: [
       "questionnaire_responses",
-      "print",
       questionnaireId,
       encounterId,
       patientId,
     ],
-    // All pages: a single request returns only the newest page of entries.
     queryFn: query.paginated(questionnaireResponseApi.list, {
       queryParams: {
         questionnaire: questionnaireId,
         encounter: encounterId,
         only_unstructured: true,
-        status: QuestionnaireResponseStatus.Completed,
       },
       pathParams: { patientId },
     }),
   });
 
-  if (isLoading || isLoadingEncounter || isLoadingPatient) {
+  if (isLoading || isFetching || isLoadingEncounter || isLoadingPatient) {
     return <PrintLoading />;
+  }
+
+  if (isError) {
+    return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
   }
 
   return (

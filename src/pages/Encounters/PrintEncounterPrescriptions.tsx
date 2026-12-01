@@ -4,7 +4,6 @@ import PrintLoading from "@/CAREUI/misc/PrintLoading";
 
 import query from "@/Utils/request/query";
 import { PrintPrescriptions } from "@/components/Prescription/PrintPrescriptions";
-import { VOIDED_PRESCRIPTION_STATUSES } from "@/types/emr/prescription/prescription";
 import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 import { useTranslation } from "react-i18next";
 
@@ -21,7 +20,7 @@ export const PrintEncounterPrescriptions = ({
 }: Props) => {
   const { t } = useTranslation();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ["prescriptions-list", patientId, encounterId, facilityId],
     queryFn: query.paginated(prescriptionApi.list, {
       pathParams: { patientId },
@@ -29,13 +28,11 @@ export const PrintEncounterPrescriptions = ({
     }),
   });
 
-  if (isLoading) {
+  if (isLoading || isFetching) {
     return <PrintLoading />;
   }
 
-  const prescriptionIds = (data?.results ?? [])
-    .filter((p) => !VOIDED_PRESCRIPTION_STATUSES.includes(p.status))
-    .map((p) => p.id);
+  const prescriptionIds = data?.results?.map((p) => p.id) ?? [];
 
   if (prescriptionIds.length === 0) {
     return <div>{t("no_prescriptions_found")}</div>;

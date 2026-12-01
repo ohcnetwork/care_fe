@@ -2,7 +2,10 @@ import type { TFunction } from "i18next";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildDispenseOrderPrintContent } from "@/pages/Facility/services/pharmacy/dispenseOrderPrintData";
+import {
+  buildDispenseOrderPrintContent,
+  getPrintableDispenses,
+} from "@/pages/Facility/services/pharmacy/dispenseOrderPrintData";
 import type { DispenseOrderRead } from "@/types/emr/dispenseOrder/dispenseOrder";
 import {
   type MedicationDispenseRead,
@@ -31,26 +34,39 @@ const dispense = (name: string, status: MedicationDispenseStatus) =>
     item: { product: { product_knowledge: { name } } },
   }) as unknown as MedicationDispenseRead;
 
+const order = {
+  name: "Order",
+  location: { name: "Pharmacy" },
+} as DispenseOrderRead;
+
+const printedNames = (dispenses: MedicationDispenseRead[]) =>
+  buildDispenseOrderPrintContent({
+    dispenseOrder: order,
+    dispenses: getPrintableDispenses(dispenses),
+    patient,
+    t,
+  }).table.rows.map((row) => row[0]);
+
 test("a printed dispense order leaves out cancelled, voided, stopped and declined items", () => {
-  const content = buildDispenseOrderPrintContent({
-    dispenseOrder: {
-      name: "Order",
-      location: { name: "Pharmacy" },
-    } as DispenseOrderRead,
-    dispenses: [
+  assert.deepEqual(
+    printedNames([
       dispense("Kept", MedicationDispenseStatus.completed),
       dispense("Being prepared", MedicationDispenseStatus.preparation),
       dispense("Edited (old copy)", MedicationDispenseStatus.cancelled),
       dispense("Mistake", MedicationDispenseStatus.entered_in_error),
       dispense("Stopped", MedicationDispenseStatus.stopped),
       dispense("Declined", MedicationDispenseStatus.declined),
-    ],
-    patient,
-    t,
-  });
-
-  assert.deepEqual(
-    content.table.rows.map((row) => row[0]),
+    ]),
     ["Kept", "Being prepared"],
+  );
+});
+
+test("a dispense order with no item left prints every item with its status", () => {
+  assert.deepEqual(
+    printedNames([
+      dispense("Edited", MedicationDispenseStatus.cancelled),
+      dispense("Declined", MedicationDispenseStatus.declined),
+    ]),
+    ["Edited (cancelled)", "Declined (declined)"],
   );
 });
