@@ -7,7 +7,6 @@ import { getRouter } from "@/lib/router/routerRef";
 
 export {
   dateQueryString,
-  dateQueryStringInZone,
   dateTimeQueryString,
   formatDateTime,
   formatDateTimeInZone,

@@ -89,7 +89,7 @@ export function PendingServiceRequests({
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-4 text-soft-foreground">
                     <ClassIcon className="size-3 shrink-0" aria-hidden="true" />
                     <time dateTime={encounterStart}>
-                      {formatDateTime(encounterStart, "DD MMM YYYY")}
+                      {formatDateTime(encounterStart, "dd MMM yyyy")}
                     </time>
                     <span
                       aria-hidden="true"
