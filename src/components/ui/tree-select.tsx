@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Building,
   ChevronDown,
+  Folder,
   Search,
   Star,
   X,
@@ -53,6 +54,8 @@ export interface TreeSelectNode {
   children?: readonly TreeSelectNode[];
   /** Marks a node as expandable while its children are still being loaded. */
   hasChildren?: boolean;
+  /** False for a branch that only groups options: it expands but can't be picked. */
+  selectable?: boolean;
 }
 
 type TreeSelectPresentation = "auto" | "popover" | "drawer";
@@ -77,6 +80,14 @@ interface TreeSelectBaseProps {
   onQueryChange?: (query: string) => void;
   /** Total matches for the current search when options are searched on a server. */
   matchCount?: number;
+  /**
+   * Hides options whose name doesn't contain the search text. Turn off when
+   * `tree` already holds only the server's matches (for example, from a fuzzy
+   * search); every selectable option then counts as a match.
+   */
+  filterTree?: boolean;
+  /** Lists the selected options as cards below the field. Turn off when the page shows them elsewhere. */
+  showSelected?: boolean;
   /** Loads more options when the end of a level scrolls into view. */
   pagination?: TreeSelectPagination;
   /** Nouns used to build the field, panel, and status copy. */
@@ -206,6 +217,8 @@ function TreeSelect(props: TreeSelectProps) {
     tree,
     onQueryChange,
     matchCount,
+    filterTree = true,
+    showSelected = true,
     pagination,
     itemLabel = defaultItemLabel,
     placeholder,
@@ -267,9 +280,12 @@ function TreeSelect(props: TreeSelectProps) {
   const cardEntries = (cardSnapshot ?? selectedIds).map(toEntry);
   const term = query.trim().toLocaleLowerCase();
   const searching = term.length > 0;
-  const matches = entries.filter((entry) =>
-    entry.node.name.toLocaleLowerCase().includes(term),
-  );
+  const isSelectable = (node: TreeSelectNode) => node.selectable !== false;
+  const isMatch = (node: TreeSelectNode) =>
+    filterTree
+      ? node.name.toLocaleLowerCase().includes(term)
+      : isSelectable(node);
+  const matches = entries.filter((entry) => isMatch(entry.node));
   const included = new Set(
     matches.flatMap((entry) => [
       ...entry.ancestors.map((node) => node.id),
@@ -365,7 +381,9 @@ function TreeSelect(props: TreeSelectProps) {
   };
 
   const selectNode = (nodeId: string) => {
-    if (disabled || linkedSet.has(nodeId)) return;
+    const node = byId.get(nodeId)?.node;
+    if (disabled || linkedSet.has(nodeId) || (node && !isSelectable(node)))
+      return;
     if (props.mode === "single") {
       props.onChange(nodeId);
       setOpen(false);
@@ -446,7 +464,10 @@ function TreeSelect(props: TreeSelectProps) {
       else if (activeRow.parentKey) setActiveKey(activeRow.parentKey);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (activeRow) selectNode(activeRow.entry.node.id);
+      if (!activeRow) return;
+      if (isSelectable(activeRow.entry.node))
+        selectNode(activeRow.entry.node.id);
+      else if (activeRow.expandable) toggleExpansion(activeRow);
     } else if (event.key === "Escape") {
       event.preventDefault();
       setOpen(false);
@@ -477,8 +498,22 @@ function TreeSelect(props: TreeSelectProps) {
           entry.ancestors.some((ancestor) => ancestor.id === node.id),
         ).length;
         const controlId = `${panelId}-${row.key}-control`;
-        const contextOnly =
-          searching && !node.name.toLocaleLowerCase().includes(term);
+        const selectable = isSelectable(node);
+        const contextOnly = searching && !isMatch(node);
+        const name = (
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+            <span
+              className={cn((contextOnly || linked) && "text-soft-foreground")}
+            >
+              <MatchedName name={node.name} query={term} />
+            </span>
+            {row.key.startsWith("assigned:") && ancestors.length > 0 && (
+              <span className="text-soft-foreground text-xs">
+                {ancestors.map((ancestor) => ancestor.name).join(" / ")}
+              </span>
+            )}
+          </span>
+        );
         return (
           <li
             key={row.key}
@@ -486,8 +521,12 @@ function TreeSelect(props: TreeSelectProps) {
             role="treeitem"
             aria-level={depth}
             aria-expanded={row.expandable ? expandedRow : undefined}
-            aria-selected={props.mode === "single" ? selected : undefined}
-            aria-checked={props.mode === "multi" ? selected : undefined}
+            aria-selected={
+              selectable && props.mode === "single" ? selected : undefined
+            }
+            aria-checked={
+              selectable && props.mode === "multi" ? selected : undefined
+            }
             aria-disabled={linked || undefined}
             aria-label={node.name}
           >
@@ -505,67 +544,72 @@ function TreeSelect(props: TreeSelectProps) {
                 activeKey === row.key && "bg-muted",
               )}
             >
-              <label
-                htmlFor={controlId}
-                className={cn(
-                  "flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 sm:min-h-11",
-                  linked
-                    ? "text-soft-foreground cursor-not-allowed"
-                    : "cursor-pointer",
-                )}
-                onPointerDown={preserveSearchFocus}
-                onClick={(event) => {
-                  if (
-                    document.activeElement === searchRef.current &&
-                    !(
-                      event.target instanceof Element &&
-                      event.target.closest(
-                        '[data-slot="checkbox"],[data-slot="radio-group-item"]',
-                      )
-                    )
-                  ) {
-                    event.preventDefault();
-                    selectNode(node.id);
-                  }
-                }}
-              >
-                {props.mode === "multi" ? (
-                  <Checkbox
-                    id={controlId}
-                    checked={selected}
-                    disabled={linked || disabled}
-                    aria-label={node.name}
-                    onPointerDown={preserveSearchFocus}
-                    onCheckedChange={() => selectNode(node.id)}
-                    onFocus={() => setActiveKey(row.key)}
-                  />
-                ) : (
-                  <RadioGroupItem
-                    id={controlId}
-                    value={node.id}
-                    disabled={linked || disabled}
-                    aria-label={node.name}
-                    onClick={() => {
-                      if (selected) setOpen(false);
-                    }}
-                    onFocus={() => setActiveKey(row.key)}
-                  />
-                )}
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
-                  <span
-                    className={cn(
-                      (contextOnly || linked) && "text-soft-foreground",
-                    )}
-                  >
-                    <MatchedName name={node.name} query={term} />
-                  </span>
-                  {row.key.startsWith("assigned:") && ancestors.length > 0 && (
-                    <span className="text-soft-foreground text-xs">
-                      {ancestors.map((ancestor) => ancestor.name).join(" / ")}
-                    </span>
+              {selectable ? (
+                <label
+                  htmlFor={controlId}
+                  className={cn(
+                    "flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 sm:min-h-11",
+                    linked
+                      ? "text-soft-foreground cursor-not-allowed"
+                      : "cursor-pointer",
                   )}
-                </span>
-              </label>
+                  onPointerDown={preserveSearchFocus}
+                  onClick={(event) => {
+                    if (
+                      document.activeElement === searchRef.current &&
+                      !(
+                        event.target instanceof Element &&
+                        event.target.closest(
+                          '[data-slot="checkbox"],[data-slot="radio-group-item"]',
+                        )
+                      )
+                    ) {
+                      event.preventDefault();
+                      selectNode(node.id);
+                    }
+                  }}
+                >
+                  {props.mode === "multi" ? (
+                    <Checkbox
+                      id={controlId}
+                      checked={selected}
+                      disabled={linked || disabled}
+                      aria-label={node.name}
+                      onPointerDown={preserveSearchFocus}
+                      onCheckedChange={() => selectNode(node.id)}
+                      onFocus={() => setActiveKey(row.key)}
+                    />
+                  ) : (
+                    <RadioGroupItem
+                      id={controlId}
+                      value={node.id}
+                      disabled={linked || disabled}
+                      aria-label={node.name}
+                      onClick={() => {
+                        if (selected) setOpen(false);
+                      }}
+                      onFocus={() => setActiveKey(row.key)}
+                    />
+                  )}
+                  {name}
+                </label>
+              ) : (
+                // A grouping branch: clicking its name expands it, as its
+                // chevron button does for keyboard users.
+                <div
+                  className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 sm:min-h-11"
+                  onPointerDown={preserveSearchFocus}
+                  onClick={() => {
+                    if (row.expandable) toggleExpansion(row);
+                  }}
+                >
+                  <Folder
+                    aria-hidden="true"
+                    className="text-muted-foreground size-4 shrink-0"
+                  />
+                  {name}
+                </div>
+              )}
               {preferredSet.has(node.id) && (
                 <Badge
                   variant="primary"
@@ -633,6 +677,13 @@ function TreeSelect(props: TreeSelectProps) {
           </li>
         );
       })}
+      {rows.length === 0 &&
+        parentId !== null &&
+        !(paginated && pagination?.hasMore(parentId)) && (
+          <li role="presentation" className="text-soft-foreground p-2 text-sm">
+            {t("no_items_found")}
+          </li>
+        )}
       {paginated && pagination?.hasMore(parentId) && (
         <LoadMoreSentinel
           loading={pagination.isLoading(parentId)}
@@ -928,7 +979,7 @@ function TreeSelect(props: TreeSelectProps) {
           </Drawer>
         )}
       </div>
-      {cardEntries.length > 0 && (
+      {showSelected && cardEntries.length > 0 && (
         <div className="mt-1 flex flex-col gap-2">
           <ul aria-label={selectedHeading} className="flex flex-col gap-1.5">
             {cardEntries.map((entry) => {
@@ -1015,15 +1066,17 @@ function TreeSelect(props: TreeSelectProps) {
         }}
       >
         {props.mode === "single" && <option value="">{triggerText}</option>}
-        {entries.map((entry) => (
-          <option
-            key={entry.node.id}
-            value={entry.node.id}
-            disabled={linkedSet.has(entry.node.id)}
-          >
-            {pathText(entry)}
-          </option>
-        ))}
+        {entries
+          .filter(({ node }) => isSelectable(node))
+          .map((entry) => (
+            <option
+              key={entry.node.id}
+              value={entry.node.id}
+              disabled={linkedSet.has(entry.node.id)}
+            >
+              {pathText(entry)}
+            </option>
+          ))}
         {selectedEntries
           .filter((entry) => !byId.has(entry.node.id))
           .map((entry) => (

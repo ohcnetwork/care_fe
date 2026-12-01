@@ -1,12 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
+import { questionBlock } from "tests/helper/questionnaireV2";
 import {
   clickTabOrMenuItem,
   expectToast,
   selectComboboxOption,
 } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
-import { createServiceRequest, reportTypeCombobox } from "./serviceRequest";
+import {
+  ACTIVITY_DEFINITIONS,
+  createServiceRequest,
+  reportTypeCombobox,
+} from "./serviceRequest";
 
 test.use({
   storageState: "tests/.auth/user.json",
@@ -107,6 +115,65 @@ test.describe("Patient Service Request Tab", () => {
         .filter({ hasText: serviceRequestData.requestor! })
         .first(),
     ).toBeVisible();
+  });
+
+  test("should add several service requests from one picker", async ({
+    page,
+  }) => {
+    const [first, second, third] = ACTIVITY_DEFINITIONS;
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await expect(block).toHaveCount(1);
+
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    // Categories only group definitions, so they have no checkbox.
+    const labTests = page.getByRole("treeitem", {
+      name: "Lab Tests",
+      exact: true,
+    });
+    await expect(labTests).toBeVisible();
+    await expect(labTests.getByRole("checkbox")).toHaveCount(0);
+
+    const setTicked = async (name: string, ticked: boolean) => {
+      await search.fill(name);
+      await page
+        .getByRole("tree")
+        .getByRole("checkbox", { name, exact: true })
+        .setChecked(ticked);
+    };
+    await setTicked(first, true);
+    await setTicked(second, true);
+    await setTicked(third, true);
+    // The panel stays open while ticking, so a definition can be unticked.
+    await setTicked(second, false);
+    await page.getByRole("button", { name: /^Done\b/ }).click();
+    await expect(search).toBeHidden();
+
+    const cards = block.locator('[data-slot="collapsible"]');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.filter({ hasText: first })).toHaveCount(1);
+    await expect(cards.filter({ hasText: third })).toHaveCount(1);
+
+    await submitAndExpectSuccess(page);
+    await clickTabOrMenuItem(page, /service requests/i);
+    await expect(page).toHaveURL(/\/service_requests$/);
+    const rows = page.locator(
+      '[data-slot="table-body"] [data-slot="table-row"]',
+    );
+    await expect(rows.filter({ hasText: first })).toHaveCount(1);
+    await expect(rows.filter({ hasText: third })).toHaveCount(1);
+    await expect(rows.filter({ hasText: second })).toHaveCount(0);
   });
 
   test("ensure unit is autofilled for observations in service request", async ({
