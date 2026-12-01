@@ -27,7 +27,7 @@ import {
 
 import { formatDateTime, formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { formatCodeList } from "@/types/base/code/code";
+import { isCodePresent } from "@/types/base/code/code";
 import {
   ACTIVE_DIAGNOSIS_CLINICAL_STATUS,
   DIAGNOSIS_CLINICAL_STATUS_COLORS,
@@ -119,11 +119,11 @@ export const DiagnosisCard = ({
       <div
         className={cn("flex flex-wrap", compact ? "mt-2 gap-3" : "mt-4 gap-8")}
       >
-        {!!diagnosis.body_site?.length && (
+        {isCodePresent(diagnosis.body_site) && (
           <div>
             <div className="text-sm text-gray-600 mb-1">{t("body_site")}</div>
             <div className="text-sm text-gray-900">
-              {formatCodeList(diagnosis.body_site)}
+              {diagnosis.body_site.display}
             </div>
           </div>
         )}
@@ -254,8 +254,8 @@ export const DiagnosisTable = ({
               })
           : undefined,
         meta: [
-          !!diagnosis.body_site?.length && (
-            <span key="body_site">{formatCodeList(diagnosis.body_site)}</span>
+          isCodePresent(diagnosis.body_site) && (
+            <span key="body_site">{diagnosis.body_site.display}</span>
           ),
           hasOnset(diagnosis.onset) && (
             <OnsetMeta key="onset" onset={diagnosis.onset} />
@@ -365,9 +365,9 @@ export const DiagnosisTable = ({
                     render: () => (
                       <div>
                         {diagnosis.code.display}
-                        {!!diagnosis.body_site?.length && (
+                        {isCodePresent(diagnosis.body_site) && (
                           <div className="text-sm font-normal text-gray-600">
-                            {formatCodeList(diagnosis.body_site)}
+                            {diagnosis.body_site.display}
                           </div>
                         )}
                       </div>

@@ -47,7 +47,7 @@ import {
 } from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
-import { CodeListInput } from "@/components/Questionnaire/CodeListInput";
+import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
@@ -57,7 +57,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
-import { Code, formatCodeList } from "@/types/base/code/code";
+import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   SYMPTOM_CLINICAL_STATUS,
   SYMPTOM_CLINICAL_STATUS_COLORS,
@@ -91,7 +91,7 @@ interface SymptomQuestionProps {
 
 const SYMPTOM_INITIAL_VALUE: Omit<SymptomRequest, "encounter"> = {
   code: { code: "", display: "", system: "" },
-  body_site: [],
+  body_site: null,
   clinical_status: "active",
   verification_status: "confirmed",
   severity: "moderate",
@@ -207,7 +207,8 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
   return {
     id: symptom.id,
     code: symptom.code,
-    body_site: symptom.body_site ?? [],
+    // The API returns `{}` when no site is set; sending that back fails validation.
+    body_site: isCodePresent(symptom.body_site) ? symptom.body_site : null,
     clinical_status: symptom.clinical_status,
     verification_status: symptom.verification_status,
     severity: symptom.severity,
@@ -345,16 +346,14 @@ const SymptomRow = React.memo(function SymptomRow({
   );
 
   const handleBodySiteChange = useCallback(
-    (body_site: Code[]) => onUpdate(index, { body_site }),
+    (body_site: Code | null) => onUpdate(index, { body_site }),
     [index, onUpdate],
   );
 
   const bodySiteInput = (
-    <CodeListInput
-      system="system-body-site"
-      codes={symptom.body_site ?? []}
+    <BodySiteSelect
+      value={symptom.body_site}
       onChange={handleBodySiteChange}
-      placeholder={t("select_body_site")}
       disabled={disabled}
     />
   );
@@ -498,8 +497,8 @@ const SymptomRow = React.memo(function SymptomRow({
                   </div>
                   {!isOpen && (
                     <div className="text-sm mt-1 text-gray-600">
-                      {!!symptom.body_site?.length &&
-                        `${formatCodeList(symptom.body_site)} · `}
+                      {isCodePresent(symptom.body_site) &&
+                        `${symptom.body_site.display} · `}
                       Onset{" "}
                       {symptom.onset?.onset_datetime
                         ? format(
@@ -598,12 +597,10 @@ const SymptomRow = React.memo(function SymptomRow({
             {symptom.code.display}
           </div>
           <div className="mt-1">
-            <CodeListInput
+            <BodySiteSelect
               compact
-              system="system-body-site"
-              codes={symptom.body_site ?? []}
+              value={symptom.body_site}
               onChange={handleBodySiteChange}
-              placeholder={t("add_body_site")}
               disabled={disabled}
             />
           </div>
@@ -746,24 +743,26 @@ export function SymptomQuestion({
       return;
     }
 
-    setNewSymptom({
+    const draft = {
       ...SYMPTOM_INITIAL_VALUE,
       onset: { onset_datetime: dateQueryString(new Date()) },
       code,
-    });
+    };
+    setNewSymptom(draft);
 
     if (isMobile) {
       setShowSymptomSelection(true);
     } else {
-      addNewSymptom(code);
+      // Not `newSymptom`: until re-render it can hold an unconfirmed mobile sheet.
+      addNewSymptom(code, draft);
     }
   };
 
-  const addNewSymptom = (code: Code) => {
-    const newSymptoms = [
-      ...symptoms,
-      { ...newSymptom, code },
-    ] as SymptomRequest[];
+  const addNewSymptom = (
+    code: Code,
+    draft: Partial<SymptomRequest> = newSymptom,
+  ) => {
+    const newSymptoms = [...symptoms, { ...draft, code }] as SymptomRequest[];
 
     updateQuestionnaireResponseCB(
       [{ type: "symptom", value: newSymptoms }],
@@ -861,8 +860,8 @@ export function SymptomQuestion({
                 {
                   key: "body_site",
                   label: t("body_site"),
-                  render: (bodySite?: Code[]) =>
-                    formatCodeList(bodySite) || "-",
+                  render: (bodySite?: Code | null) =>
+                    isCodePresent(bodySite) ? bodySite.display : "-",
                 },
                 {
                   key: "clinical_status",

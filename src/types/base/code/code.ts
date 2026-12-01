@@ -51,8 +51,3 @@ export type ValueSetSystem =
 export function isCodePresent(code: Code | null | undefined): code is Code {
   return !!(code && code.system && code.code);
 }
-
-/** Joins the display names of a code list, e.g. body sites: "Left knee, Back". */
-export function formatCodeList(codes: Code[] | null | undefined): string {
-  return (codes ?? []).map((code) => code.display).join(", ");
-}

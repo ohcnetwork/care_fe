@@ -46,7 +46,7 @@ import {
 } from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
-import { CodeListInput } from "@/components/Questionnaire/CodeListInput";
+import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
@@ -57,7 +57,7 @@ import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { cn } from "@/lib/utils";
-import { Code, formatCodeList } from "@/types/base/code/code";
+import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   DIAGNOSIS_CLINICAL_STATUS,
   DIAGNOSIS_CLINICAL_STATUS_COLORS,
@@ -93,7 +93,7 @@ interface DiagnosisQuestionProps {
 
 const DIAGNOSIS_INITIAL_VALUE: Omit<DiagnosisRequest, "encounter"> = {
   code: { code: "", display: "", system: "" },
-  body_site: [],
+  body_site: null,
   clinical_status: "active",
   verification_status: "confirmed",
   severity: "moderate",
@@ -255,11 +255,9 @@ function DiagnosisDetailsForm({
       </div>
       <div className="space-y-2">
         <Label className="text-sm">{t("body_site")}</Label>
-        <CodeListInput
-          system="system-body-site"
-          codes={diagnosis.body_site ?? []}
+        <BodySiteSelect
+          value={diagnosis.body_site}
           onChange={(body_site) => onUpdate({ body_site })}
-          placeholder={t("select_body_site")}
           disabled={disabled}
         />
       </div>
@@ -313,7 +311,8 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
   return {
     id: diagnosis.id,
     code: diagnosis.code,
-    body_site: diagnosis.body_site ?? [],
+    // The API returns `{}` when no site is set; sending that back fails validation.
+    body_site: isCodePresent(diagnosis.body_site) ? diagnosis.body_site : null,
     clinical_status: diagnosis.clinical_status,
     verification_status: diagnosis.verification_status,
     severity: diagnosis.severity,
@@ -435,15 +434,22 @@ export function DiagnosisQuestion({
       });
       setShowDiagnosisSelection(true);
     } else {
-      addNewDiagnosis(code);
+      // Not `newDiagnosis`: it can still hold an unconfirmed mobile sheet.
+      addNewDiagnosis(code, {
+        ...DIAGNOSIS_INITIAL_VALUE,
+        onset: { onset_datetime: dateQueryString(new Date()) },
+      });
     }
   };
 
-  const addNewDiagnosis = (code: Code) => {
+  const addNewDiagnosis = (
+    code: Code,
+    draft: Partial<DiagnosisRequest> = newDiagnosis,
+  ) => {
     const newDiagnoses = [
       ...sortedDiagnoses,
       {
-        ...newDiagnosis,
+        ...draft,
         code,
         category: selectedCategory,
       } as DiagnosisRequest,
@@ -574,8 +580,8 @@ export function DiagnosisQuestion({
                 {
                   key: "body_site",
                   label: t("body_site"),
-                  render: (bodySite?: Code[]) =>
-                    formatCodeList(bodySite) || "-",
+                  render: (bodySite?: Code | null) =>
+                    isCodePresent(bodySite) ? bodySite.display : "-",
                 },
                 {
                   key: "clinical_status",
@@ -811,12 +817,10 @@ const DiagnosisTableRow = ({
             </div>
           </div>
           <div className="mt-1">
-            <CodeListInput
+            <BodySiteSelect
               compact
-              system="system-body-site"
-              codes={diagnosis.body_site ?? []}
+              value={diagnosis.body_site}
               onChange={(body_site) => onUpdate?.({ body_site })}
-              placeholder={t("add_body_site")}
               disabled={disabled}
             />
           </div>
@@ -1003,9 +1007,9 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
                 </div>
                 {!isOpen && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-                    {!!diagnosis.body_site?.length && (
+                    {isCodePresent(diagnosis.body_site) && (
                       <>
-                        <span>{formatCodeList(diagnosis.body_site)}</span>
+                        <span>{diagnosis.body_site.display}</span>
                         <span className="text-gray-300">|</span>
                       </>
                     )}

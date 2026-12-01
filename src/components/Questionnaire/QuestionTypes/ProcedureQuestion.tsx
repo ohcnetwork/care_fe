@@ -6,6 +6,7 @@ import {
   EllipsisVertical as DotsVerticalIcon,
   CircleMinus as MinusCircledIcon,
   Pencil as Pencil2Icon,
+  X,
 } from "lucide-react";
 import React, {
   ReactNode,
@@ -19,6 +20,7 @@ import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -52,7 +54,6 @@ import {
 } from "@/components/ui/table";
 
 import { formatProcedureOccurrence } from "@/components/Patient/procedures/utils";
-import { CodeListInput } from "@/components/Questionnaire/CodeListInput";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -222,6 +223,56 @@ function OccurrenceInput({
       blockDate={(date) => date > new Date()}
       buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
     />
+  );
+}
+
+function CodeListInput({
+  system,
+  codes,
+  onChange,
+  placeholder,
+  disabled,
+}: {
+  system: string;
+  codes: Code[];
+  onChange: (codes: Code[]) => void;
+  placeholder: string;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      {codes.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {codes.map((code) => (
+            <Badge key={code.code} variant="secondary" className="gap-1">
+              {code.display}
+              {!disabled && (
+                <button
+                  type="button"
+                  aria-label={`${t("remove")} ${code.display}`}
+                  onClick={() =>
+                    onChange(codes.filter((c) => c.code !== code.code))
+                  }
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </Badge>
+          ))}
+        </div>
+      )}
+      <ValueSetSelect
+        system={system}
+        placeholder={placeholder}
+        onSelect={(code) => {
+          if (!codes.some((c) => c.code === code.code)) {
+            onChange([...codes, code]);
+          }
+        }}
+        disabled={disabled}
+      />
+    </div>
   );
 }
 

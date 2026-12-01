@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import {
-  addBodySite,
   BODY_SITES,
   removeBodySite,
-  savedBodySites,
+  savedBodySite,
+  setBodySite,
 } from "tests/helper/conditionBodySite";
 import {
   createQuestionnaireEncounter,
@@ -149,51 +149,47 @@ test.describe("Symptom Questionnaire", () => {
     ).toBeVisible();
   });
 
-  test("records, changes and clears body sites", async ({ page }) => {
+  test("records, replaces and clears a body site", async ({ page }) => {
     const [firstSite, secondSite] = BODY_SITES;
-    const bodySites = () =>
-      savedBodySites("symptom", patientId, encounterId, symptomName);
+    const bodySite = () =>
+      savedBodySite("symptom", patientId, encounterId, symptomName);
     const symptomRow = page.getByRole("row", { name: symptomName });
 
     await selectSymptom(page, symptomName);
-    await addBodySite(page, symptomRow, firstSite);
-    await addBodySite(page, symptomRow, secondSite);
+    await setBodySite(page, symptomRow, firstSite);
     await submitAndExpectSuccess(page);
-    await expect.poll(bodySites).toEqual([firstSite, secondSite]);
+    await expect.poll(bodySite).toBe(firstSite);
 
-    // Saved sites load back into the row; removing one updates the record.
+    // The saved site loads back into the row and can be replaced.
     await openForm(page);
     await removeBodySite(symptomRow, firstSite);
+    await setBodySite(page, symptomRow, secondSite);
     await submitAndExpectSuccess(page);
-    await expect.poll(bodySites).toEqual([secondSite]);
+    await expect.poll(bodySite).toBe(secondSite);
 
-    // Removing the last site clears it instead of keeping the stored value.
+    // Removing the site clears it instead of keeping the stored value.
     await openForm(page);
     await removeBodySite(symptomRow, secondSite);
     await submitAndExpectSuccess(page);
-    await expect.poll(bodySites).toEqual([]);
+    await expect.poll(bodySite).toBeNull();
   });
 
   test("records a body site from the mobile add sheet", async ({ page }) => {
-    const [bodySite] = BODY_SITES;
+    const [site] = BODY_SITES;
     await page.setViewportSize({ width: 375, height: 812 });
 
     await selectSymptom(page, symptomName);
     const sheet = page.getByRole("dialog", { name: symptomName });
-    await addBodySite(page, sheet, bodySite);
+    await setBodySite(page, sheet, site);
     await sheet.getByRole("button", { name: "Done" }).click();
     await submitAndExpectSuccess(page);
 
     await expect
-      .poll(() =>
-        savedBodySites("symptom", patientId, encounterId, symptomName),
-      )
-      .toEqual([bodySite]);
+      .poll(() => savedBodySite("symptom", patientId, encounterId, symptomName))
+      .toBe(site);
 
     // The collapsed card of the saved symptom lists its site.
     await openForm(page);
-    await expect(
-      page.getByText(new RegExp(`^${bodySite} · Onset`)),
-    ).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${site} · Onset`))).toBeVisible();
   });
 });
