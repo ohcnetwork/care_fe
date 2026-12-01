@@ -257,6 +257,7 @@ function DiagnosisDetailsForm({
         <Label className="text-sm">{t("body_site")}</Label>
         <BodySiteSelect
           value={diagnosis.body_site}
+          clearable={!diagnosis.id}
           onChange={(body_site) => onUpdate({ body_site })}
           disabled={disabled}
         />
@@ -820,6 +821,7 @@ const DiagnosisTableRow = ({
             <BodySiteSelect
               compact
               value={diagnosis.body_site}
+              clearable={!diagnosis.id}
               onChange={(body_site) => onUpdate?.({ body_site })}
               disabled={disabled}
             />

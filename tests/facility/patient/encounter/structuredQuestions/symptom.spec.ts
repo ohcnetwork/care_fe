@@ -2,7 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import {
   BODY_SITES,
-  removeBodySite,
+  changeBodySite,
   savedBodySite,
   setBodySite,
 } from "tests/helper/conditionBodySite";
@@ -149,7 +149,7 @@ test.describe("Symptom Questionnaire", () => {
     ).toBeVisible();
   });
 
-  test("records and replaces a body site", async ({ page }) => {
+  test("records and changes a body site", async ({ page }) => {
     const [firstSite, secondSite] = BODY_SITES;
     const bodySite = () =>
       savedBodySite("symptom", patientId, encounterId, symptomName);
@@ -162,10 +162,13 @@ test.describe("Symptom Questionnaire", () => {
       await expect.poll(bodySite).toBe(firstSite);
     });
 
-    await test.step("Replace the saved body site", async () => {
+    await test.step("Change the saved body site", async () => {
       await openForm(page);
-      await removeBodySite(symptomRow, firstSite);
-      await setBodySite(page, symptomRow, secondSite);
+      // The backend can't clear a saved site, so it offers no remove button.
+      await expect(
+        symptomRow.getByRole("button", { name: "Remove", exact: true }),
+      ).toHaveCount(0);
+      await changeBodySite(page, symptomRow, firstSite, secondSite);
       await submitAndExpectSuccess(page);
       await expect.poll(bodySite).toBe(secondSite);
     });

@@ -45,9 +45,17 @@ export async function setBodySite(page: Page, scope: Locator, name: string) {
   await expect(scope.getByText(name, { exact: true })).toBeVisible();
 }
 
-/** Removes the body-site badge `name` inside `scope`. */
-export async function removeBodySite(scope: Locator, name: string) {
-  // The badge's close button is labelled "Remove"; a row holds one site.
-  await scope.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(scope.getByText(name, { exact: true })).toHaveCount(0);
+/** Changes a saved site from `from` to `to` through the picker that shows it. */
+export async function changeBodySite(
+  page: Page,
+  scope: Locator,
+  from: string,
+  to: string,
+) {
+  await scope.getByRole("combobox").filter({ hasText: from }).click();
+  await page.getByPlaceholder(/^(Add|Select) Body Site$/).fill(to);
+  await valueSetColumn(page.locator("body"), "search")
+    .getByRole("option", { name: to, exact: true })
+    .click();
+  await expect(scope.getByText(to, { exact: true })).toBeVisible();
 }

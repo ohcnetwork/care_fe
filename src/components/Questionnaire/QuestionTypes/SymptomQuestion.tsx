@@ -353,6 +353,7 @@ const SymptomRow = React.memo(function SymptomRow({
   const bodySiteInput = (
     <BodySiteSelect
       value={symptom.body_site}
+      clearable={!symptom.id}
       onChange={handleBodySiteChange}
       disabled={disabled}
     />
@@ -600,6 +601,7 @@ const SymptomRow = React.memo(function SymptomRow({
             <BodySiteSelect
               compact
               value={symptom.body_site}
+              clearable={!symptom.id}
               onChange={handleBodySiteChange}
               disabled={disabled}
             />
