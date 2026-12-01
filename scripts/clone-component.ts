@@ -27,7 +27,7 @@ import path from "node:path";
 import process from "node:process";
 import ts from "typescript";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const SRC_ROOT = path.join(ROOT, "src");
 const APPS_ROOT = path.join(ROOT, "apps");
 const CARE_CONFIG = path.join(ROOT, "care.config.ts");
