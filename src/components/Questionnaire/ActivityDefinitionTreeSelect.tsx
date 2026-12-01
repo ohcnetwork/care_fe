@@ -128,6 +128,8 @@ interface CategoryContents {
   definitions: ActivityDefinitionReadSpec[];
   definitionCount: number;
   loading: boolean;
+  /** The last load failed; the next expand or retry tries again. */
+  failed: boolean;
 }
 
 const UNLOADED: CategoryContents = {
@@ -136,6 +138,7 @@ const UNLOADED: CategoryContents = {
   definitions: [],
   definitionCount: Infinity,
   loading: false,
+  failed: false,
 };
 
 const hasMoreContents = (contents: CategoryContents = UNLOADED) =>
@@ -174,7 +177,7 @@ function useCategoryContents(facilityId: string) {
     const current = contents[slug] ?? UNLOADED;
     if (inFlight.current.has(slug) || !hasMoreContents(current)) return;
     inFlight.current.add(slug);
-    update(slug, () => ({ loading: true }));
+    update(slug, () => ({ loading: true, failed: false }));
     const moreCategories = current.categories.length < current.categoryCount;
     const moreDefinitions =
       current.definitions.length < current.definitionCount &&
@@ -239,12 +242,9 @@ function useCategoryContents(facilityId: string) {
         };
       });
     } catch {
-      // Stop paging this category so a failing request is not retried endlessly.
-      update(slug, (latest) => ({
-        categoryCount: latest.categories.length,
-        definitionCount: latest.definitions.length,
-        loading: false,
-      }));
+      // The counts stay as they were, so the category can load again. While
+      // it has failed, the tree waits for a retry instead of loading on scroll.
+      update(slug, () => ({ loading: false, failed: true }));
     } finally {
       inFlight.current.delete(slug);
     }
@@ -329,6 +329,8 @@ export default function ActivityDefinitionTreeSelect({
       parentId === null
         ? root.isFetching || root.isFetchingNextPage
         : !!contents[categorySlug(parentId)]?.loading,
+    hasFailed: (parentId) =>
+      parentId !== null && !!contents[categorySlug(parentId)]?.failed,
     loadMore: (parentId) => {
       if (parentId !== null) void load(categorySlug(parentId));
       else if (root.hasNextPage && !root.isFetchingNextPage)

@@ -176,6 +176,40 @@ test.describe("Patient Service Request Tab", () => {
     await expect(rows.filter({ hasText: second })).toHaveCount(0);
   });
 
+  test("should retry a category whose contents failed to load", async ({
+    page,
+  }) => {
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+
+    // Fail the category's definitions once, as a dropped connection would.
+    const categoryDefinitions = (url: URL) =>
+      url.pathname.endsWith("/activity_definition/") &&
+      url.searchParams.has("category");
+    await page.route(categoryDefinitions, (route) => route.abort());
+    const tree = page.getByRole("tree");
+    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
+
+    await page.unroute(categoryDefinitions);
+    await tree.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(
+      tree.getByRole("checkbox", {
+        name: ACTIVITY_DEFINITIONS[0],
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
+  });
+
   test("ensure unit is autofilled for observations in service request", async ({
     page,
   }) => {

@@ -71,6 +71,8 @@ export interface TreeSelectPagination {
   /** parentId is null for the top level. */
   hasMore: (parentId: string | null) => boolean;
   isLoading: (parentId: string | null) => boolean;
+  /** The last load of this level failed. It then shows a retry button instead of loading on scroll. */
+  hasFailed?: (parentId: string | null) => boolean;
   loadMore: (parentId: string | null) => void;
 }
 
@@ -684,13 +686,31 @@ function TreeSelect(props: TreeSelectProps) {
             {t("no_items_found")}
           </li>
         )}
-      {paginated && pagination?.hasMore(parentId) && (
-        <LoadMoreSentinel
-          loading={pagination.isLoading(parentId)}
-          empty={rows.length === 0}
-          onVisible={() => pagination.loadMore(parentId)}
-        />
-      )}
+      {paginated &&
+        pagination?.hasMore(parentId) &&
+        (pagination.hasFailed?.(parentId) ? (
+          <li
+            role="presentation"
+            className="text-soft-foreground flex items-center justify-center gap-2 p-2 text-sm"
+          >
+            {t("failed_to_load_options")}
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onPointerDown={preserveSearchFocus}
+              onClick={() => pagination.loadMore(parentId)}
+            >
+              {t("retry")}
+            </Button>
+          </li>
+        ) : (
+          <LoadMoreSentinel
+            loading={pagination.isLoading(parentId)}
+            empty={rows.length === 0}
+            onVisible={() => pagination.loadMore(parentId)}
+          />
+        ))}
     </ul>
   );
 
