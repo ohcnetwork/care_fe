@@ -42,6 +42,8 @@ export interface StudioQuestionnaire {
   description: string;
   status: string;
   subject_type: string;
+  /** The version: only a change to the questions moves it. */
+  internal_revision: number;
   questions: StudioQuestion[];
   actions: StudioAction[];
 }
