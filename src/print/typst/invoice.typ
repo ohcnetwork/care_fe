@@ -9,7 +9,7 @@
   grid(
     columns: (1fr, auto),
     column-gutter: px(16),
-    stack(
+    fit-words(stack(
       spacing: px(4),
       text(weight: "medium", fill: gray(700), l.bill_to + ":"),
       text(size: text-size.base)[
@@ -26,7 +26,7 @@
           text(fill: gray(500), l.no_address_provided)
         }
       ],
-    ),
+    )),
     if invoice.qr_code != none { image(invoice.qr_code, width: px(100)) },
   )
 }
@@ -99,7 +99,7 @@
   )
 
   let transactions-table(rows, outer) = data-table(
-    columns: (auto, 1fr, auto, auto, auto),
+    columns: (auto, 1fr, auto, 1fr, auto),
     align: (center, left, left, left, right),
     header-align: (center, left, left, left, right),
     header: ("#", l.date_and_time, l.payment_method, l.reference, l.amount),
@@ -156,7 +156,7 @@
       stroke: (top: px(1) + border-color),
       [
         #text(weight: "medium", fill: gray(950), l.payment_terms)
-        #block(above: px(4), invoice.payment_terms)
+        #block(above: px(4), fit-words(invoice.payment_terms))
       ],
     )
   }

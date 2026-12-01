@@ -2,7 +2,10 @@
 // 1 CSS px is 0.75pt, as when browsers print, so `px(14)` matches `text-sm`.
 // Data reaches templates as JSON and is inserted as plain text: never `eval` it.
 
-#let px(value) = value * 0.75pt
+// Prints use CSS sizes at 85%, on every paper size.
+#let print-scale = 0.85
+
+#let px(value) = value * 0.75pt * print-scale
 
 // The app passes the CAREUI palette through `sys.inputs.theme`; these defaults
 // apply when a template is compiled outside the app.
@@ -119,23 +122,142 @@
   }),
 )))
 
+// Split points: after `-`, `,`, `;`, `/`, `)`, `]` or `@`.
+#let _break-after = regex("[^-,;/)\\]@]*[-,;/)\\]@]?")
+
+/// Splits `word` into lines no wider than `width`.
+#let _break-word(word, width, style: (:)) = {
+  let lines = ()
+  let line = ""
+  for piece in word.matches(_break-after).map(m => m.text).filter(p => p != "") {
+    let units = if measure(text(..style, piece)).width > width { piece.clusters() } else { (piece,) }
+    for unit in units {
+      if line != "" and measure(text(..style, line + unit)).width > width {
+        lines.push(line)
+        line = unit
+      } else {
+        line += unit
+      }
+    }
+  }
+  lines.push(line)
+  lines.join(linebreak())
+}
+
+/// The plain text of `body`.
+#let _plain(body) = {
+  if type(body) == str { return body }
+  if type(body) != content { return "" }
+  if body.has("text") and type(body.text) == str { return body.text }
+  let parts = if body.has("children") { body.children } else if body.has("body") {
+    (body.body,)
+  } else if body.has("child") { (body.child,) } else { () }
+  parts.map(_plain).join(" ", default: "")
+}
+
+// Shorter words fit any column.
+#let _min-long-word = 8
+
+/// Wraps words wider than their space, like CSS `overflow-wrap: anywhere`
+/// (typst/typst#674). Skips text whose words already fit.
+#let fit-words(body) = {
+  let long = _plain(body).split(regex("\\s+")).filter(w => w.clusters().len() >= _min-long-word)
+  if long.len() == 0 { return body }
+
+  // Plain text is rebuilt directly: faster than a show rule.
+  let (style, string) = if type(body) == str { ((:), body) } else if (
+    body.func() == text and type(body.text) == str
+  ) {
+    let style = body.fields()
+    let string = style.remove("text")
+    (style, string)
+  } else { (none, none) }
+
+  layout(size => {
+    let too-wide(w) = measure(text(..style, w)).width > size.width
+    if style != none {
+      if not long.any(too-wide) { return body }
+      let pieces = string.matches(regex("\\S+|\\s+")).map(m => {
+        let w = m.text
+        if w.clusters().len() < _min-long-word or not too-wide(w) { w } else {
+          _break-word(w, size.width, style: style)
+        }
+      })
+      return text(..style, pieces.join())
+    }
+
+    if not long.any(w => measure(text(w)).width > size.width) { return body }
+    // 100 words per match avoids "maximum grouping depth exceeded".
+    show regex("\\S+(?:\\s+\\S+){0,99}"): words => context {
+      words.text.matches(regex("\\S+|\\s+")).map(m => {
+        let w = m.text
+        if w.clusters().len() < _min-long-word or measure(text(w)).width <= size.width { w } else {
+          _break-word(w, size.width)
+        }
+      }).join()
+    }
+    body
+  })
+}
+
+/// Applies `fit-words` to table cells outside `auto` columns.
+#let fit-cells(columns, body) = {
+  show table.cell: cell => {
+    let spanned = range(cell.x, cell.x + cell.colspan)
+    if spanned.all(x => columns.at(x) == auto) { return cell }
+    let fitted = fit-words(cell.body)
+    if fitted == cell.body { return cell }
+    let inset = if type(cell.inset) == dictionary { cell.inset } else { (rest: cell.inset) }
+    pad(..inset, align(cell.align, fitted))
+  }
+  body
+}
+
 /// A bordered table in the style of CAREUI's `Table`. `header` repeats on
 /// every page; `header-align` defaults to centre; `empty` is shown without rows;
-/// `outer` sets the outer border's sides and corner radius.
+/// `outer` sets the outer border's sides and corner radius. Long words wrap
+/// in `fr` columns. `sizing-rows` sizes `auto` columns when `rows` span cells.
 #let data-table(
   columns: (),
   align: (),
   header: (),
   header-align: none,
   rows: (),
+  sizing-rows: none,
   empty: none,
   outer: (stroke: (:), radius: px(6)),
-) = {
+) = layout(size => {
   let n = columns.len()
   let header-align = if header-align == none {
     range(n).map(_ => center)
   } else { header-align }
   let line = px(1) + border-color
+  // Tighter padding on pages narrower than A4 portrait.
+  let narrow = size.width < 450pt * print-scale
+  let inset = if narrow { (x: px(4), y: px(6)) } else { (x: px(8), y: px(8)) }
+  let font-size = text.size
+
+  // Shrink `auto` columns that take over 60% of the width.
+  let sizes = columns
+  let measured = if sizing-rows != none { sizing-rows } else { rows }
+  if measured.len() > 0 and measured.all(r => r.len() == n) and columns.any(c => type(c) == fraction) {
+    let content-of(c) = if type(c) == content and c.func() == table.cell { c.body } else { c }
+    let width(c) = measure(text(size: font-size, weight: "medium", content-of(c))).width
+    let longest-word(c) = if type(c) == str { calc.max(..c.split(" ").map(width)) } else { width(c) }
+    let auto-cols = range(n).filter(i => columns.at(i) == auto)
+    let fit(i) = calc.max(width(header.at(i)), ..measured.map(r => width(r.at(i)))) + 2 * inset.x
+    let least(i) = calc.max(longest-word(header.at(i)), ..measured.map(r => longest-word(r.at(i)))) + 2 * inset.x
+    let fits = auto-cols.map(fit)
+    let over = fits.sum(default: 0pt) - 0.6 * size.width
+    if over > 0pt {
+      let leasts = auto-cols.map(least)
+      let slack = fits.zip(leasts).map(((f, l)) => f - l).sum()
+      let cut = if slack == 0pt { 0 } else { calc.min(1, over / slack) }
+      for (j, i) in auto-cols.enumerate() {
+        sizes.at(i) = fits.at(j) - cut * (fits.at(j) - leasts.at(j))
+      }
+    }
+  }
 
   let body = if rows.len() == 0 and empty != none {
     (table.cell(colspan: n, align: center, text(fill: gray(500), empty)),)
@@ -150,11 +272,9 @@
     clip: true,
     {
     set text(weight: "medium", fill: gray(950))
-    // Never split a row across pages.
-    set table.cell(breakable: false)
-    table(
-      columns: columns,
-      inset: (x: px(8), y: px(8)),
+    fit-cells(columns, table(
+      columns: sizes,
+      inset: inset,
       align: (x, y) => if y == 0 { header-align.at(x) + horizon } else {
         align.at(x) + horizon
       },
@@ -165,10 +285,10 @@
       ),
       table.header(..header),
       ..body,
-    )
+    ))
     },
   )
-}
+})
 
 /// Small print at the end of a document ("Created by", "Location", ...).
 #let print-meta(left: none, right: none) = block(above: px(8), {
@@ -199,12 +319,9 @@
     columns: (label-width, auto, 1fr),
     text(fill: gray(600), row.label),
     text(fill: gray(600), ":"),
-    pad(left: px(4), text(weight: "semibold", if (
+    pad(left: px(4), fit-words(text(weight: "semibold", if (
       row.value == none or row.value == ""
-    ) { "-" } else {
-      // A zero-width space lets long ids wrap; Typst won't break a hyphen before a digit.
-      row.value.replace("-", "-\u{200B}")
-    })),
+    ) { "-" } else { row.value }))),
   )),
 )
 
@@ -315,7 +432,7 @@
 /// "Patient: name" on the left and the identifiers on the right, for the top of
 /// continuation pages. Takes `{ name, identifiers: [{ label, value }] }`.
 #let patient-running-header(patient, label) = {
-  set text(size: 8pt, fill: gray(700))
+  set text(size: 8pt * print-scale, fill: gray(700))
   grid(
     columns: (1fr, auto),
     column-gutter: px(16),
