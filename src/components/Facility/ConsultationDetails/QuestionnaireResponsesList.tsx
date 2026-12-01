@@ -30,7 +30,12 @@ import React, { useEffect, useState } from "react";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
+import {
+  editableQuestionnaireId,
+  isWithinEditWindow,
+} from "@/components/QuestionnaireV2/fill/editResponse";
 import { RegisteredGroupAnswerView } from "@/components/QuestionnaireV2/groups/RegisteredGroupAnswerView";
+import { useAuthContext } from "@/hooks/useAuthUser";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";
 import { cn } from "@/lib/utils";
@@ -55,6 +60,7 @@ import {
   ChevronDown,
   InfoIcon,
   MoreVertical,
+  Pencil,
   Printer,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -424,6 +430,33 @@ function QuestionGroup({
   );
 }
 
+/** The fill page that edits a response: the encounter's when it has one,
+ *  since a response must be edited where it was filled. */
+function editResponseHref(
+  item: QuestionnaireResponse,
+  patientId: string,
+  facilityId: string | undefined,
+  currentPath: string,
+): string | undefined {
+  const questionnaireId = editableQuestionnaireId(item);
+  if (!questionnaireId) return undefined;
+  const params = new URLSearchParams({ edit_response: item.id });
+  if (item.encounter) {
+    // Encounters are filled only within a facility.
+    if (!facilityId) return undefined;
+    const [, encounterId, page] =
+      currentPath.match(/\/encounter\/([^/]+)\/([^/?]+)/) ?? [];
+    if (encounterId === item.encounter && page) {
+      params.set("return_page", page);
+    }
+    return `/facility/${facilityId}/patient/${patientId}/encounter/${item.encounter}/questionnaire/${questionnaireId}?${params}`;
+  }
+  const base = facilityId
+    ? `/facility/${facilityId}/patient/${patientId}`
+    : `/patient/${patientId}`;
+  return `${base}/questionnaire/${questionnaireId}?${params}`;
+}
+
 function ResponseActionsMenu({
   item,
   patientId,
@@ -441,6 +474,9 @@ function ResponseActionsMenu({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  // The shared patient profile route renders this list for patient users
+  // too, who have no staff user.
+  const { user } = useAuthContext();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const fullPath = usePathname();
   const routeScope = fullPath.match(/^\/(facility|organization)\/[^/]+/)?.[0];
@@ -453,6 +489,20 @@ function ResponseActionsMenu({
   const isUnstructured = !!item.questionnaire;
   const isEnteredInError =
     item.status === QuestionnaireResponseStatus.EnteredInError;
+  // Saving an edit marks the original as entered in error, which the
+  // backend refuses once the edit window has passed.
+  const editHref =
+    isUnstructured &&
+    !readOnly &&
+    !!user &&
+    isWithinEditWindow(item.created_date, user.is_superuser)
+      ? editResponseHref(
+          item,
+          patientId,
+          facilityId ?? routeScope?.match(/^\/facility\/([^/]+)/)?.[1],
+          fullPath,
+        )
+      : undefined;
 
   const { mutate: updateStatus, isPending } = useMutation({
     mutationFn: mutate(questionnaireResponseApi.update, {
@@ -512,6 +562,14 @@ function ResponseActionsMenu({
           {isUnstructured && !readOnly && (
             <>
               <DropdownMenuSeparator />
+              {editHref && (
+                <HrefLink href={editHref}>
+                  <DropdownMenuItem>
+                    <Pencil className="size-4" />
+                    {t("edit_response")}
+                  </DropdownMenuItem>
+                </HrefLink>
+              )}
               <DropdownMenuItem
                 onSelect={() => setShowConfirmDialog(true)}
                 className="text-red-500 focus:text-red-700"

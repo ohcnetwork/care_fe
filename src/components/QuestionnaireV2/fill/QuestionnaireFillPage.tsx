@@ -1,4 +1,5 @@
 import { ArrowLeft, Plus } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ import {
 import type { SubjectType } from "@/types/questionnaire/questionnaire";
 import { encounterPageKeySchema } from "@/types/workspace/encounterWorkspace";
 
+import { parseEditedResponse } from "./editResponse";
 import { FillPageBody } from "./FillPageBody";
 import { FillShell } from "./FillShell";
 import type { FillSubject } from "./subject";
@@ -61,6 +63,7 @@ export function QuestionnaireFillPage({
       prescription,
       toDischarge,
       return_page: requestedReturnPage,
+      edit_response: editResponseParam,
     },
   ] = useQueryParams(questionnaireFillSearch);
   const patientBound = isPatientBound(subject) ? subject : undefined;
@@ -68,6 +71,10 @@ export function QuestionnaireFillPage({
   // only have local drafts, so the query param is ignored there.
   const continueDraftId = patientBound ? continueDraftParam : undefined;
   const resumeLocalDraft = resumeLocalDraftParam === "true" && !continueDraftId;
+  // Responses are read and marked through the patient-scoped API, and a
+  // server draft is a new submission, never an edit.
+  const editResponseId =
+    patientBound && !continueDraftId ? editResponseParam : undefined;
 
   const {
     questionnaire,
@@ -75,6 +82,9 @@ export function QuestionnaireFillPage({
     encounter,
     encounterId,
     serverDraft,
+    editResponse,
+    isEditResponseLoading,
+    isEditResponseError,
     isQuestionnaireLoading,
     isQuestionnaireError,
     isEncounterLoading,
@@ -87,7 +97,12 @@ export function QuestionnaireFillPage({
     contextRefreshFailed,
     isRetryingContext,
     retryContext,
-  } = useFillPageQueries({ subject, questionnaireId, continueDraftId });
+  } = useFillPageQueries({
+    subject,
+    questionnaireId,
+    continueDraftId,
+    editResponseId,
+  });
   const { scope, sessionKey, localDraft, serverDraftState } = useFillPageDrafts(
     {
       subject,
@@ -97,7 +112,15 @@ export function QuestionnaireFillPage({
       resumeLocalDraft,
       prescription,
       toDischarge,
+      editResponseId,
     },
+  );
+  const editState = useMemo(
+    () =>
+      editResponseId && editResponse && questionnaire
+        ? parseEditedResponse(editResponse, questionnaire, encounterId)
+        : undefined,
+    [editResponseId, editResponse, questionnaire, encounterId],
   );
 
   const defaultExitTarget = exitTargetOf(subject);
@@ -163,7 +186,8 @@ export function QuestionnaireFillPage({
     isQuestionnaireLoading ||
     (encounterId && isEncounterLoading) ||
     isPatientLoading ||
-    (continueDraftId && isServerDraftLoading)
+    (continueDraftId && isServerDraftLoading) ||
+    (editResponseId && isEditResponseLoading)
   ) {
     // Same fullscreen shell the loaded page uses, so the layout doesn't
     // jump shells when data lands — and the close affordance exists even
@@ -228,6 +252,33 @@ export function QuestionnaireFillPage({
   if (isServerDraftError) {
     return (
       <FillErrorPage message={t("draft_load_failed")} exitTarget={exitTarget} />
+    );
+  }
+
+  if (editResponseId && (isEditResponseError || !editState)) {
+    return (
+      <FillErrorPage
+        message={t("edit_response_load_failed")}
+        exitTarget={exitTarget}
+      />
+    );
+  }
+
+  if (editState?.kind === "not_editable") {
+    return (
+      <FillErrorPage
+        message={t("edit_response_not_editable")}
+        exitTarget={exitTarget}
+      />
+    );
+  }
+
+  if (editState?.kind === "mismatch") {
+    return (
+      <FillErrorPage
+        message={t("edit_response_mismatch")}
+        exitTarget={exitTarget}
+      />
     );
   }
 
@@ -298,10 +349,12 @@ export function QuestionnaireFillPage({
       scope={scope}
       localDraft={localDraft}
       resumeLocalDraft={resumeLocalDraft}
-      serverDraftResponses={
+      initialResponses={
         serverDraftState && !serverDraftState.mismatch
           ? serverDraftState.responses
-          : undefined
+          : editState?.kind === "ready"
+            ? editState.responses
+            : undefined
       }
       serverDraftDropped={
         serverDraftState && !serverDraftState.mismatch
@@ -310,6 +363,11 @@ export function QuestionnaireFillPage({
       }
       continueDraftId={continueDraftId}
       serverDraft={serverDraft}
+      editedResponse={
+        editResponse && editState?.kind === "ready"
+          ? { response: editResponse, skipped: editState.skipped }
+          : undefined
+      }
       exitTarget={exitTarget}
       contextRefreshFailed={contextRefreshFailed}
       isRetryingContext={isRetryingContext}

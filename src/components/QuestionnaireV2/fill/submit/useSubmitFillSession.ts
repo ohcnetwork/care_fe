@@ -27,6 +27,7 @@ import { useBatchRequest } from "@/Utils/request/batch";
 import query from "@/Utils/request/query";
 import { Type } from "@/Utils/request/types";
 
+import { editedResponseReferenceId } from "@/components/QuestionnaireV2/fill/editResponse";
 import {
   MissingEncounterError,
   StructuredBuildError,
@@ -54,6 +55,9 @@ interface UseSubmitFillSessionArgs {
   getStore: (key: string) => FormStore | undefined;
   subject: FillSubject;
   continueDraftId?: string;
+  /** The submitted response this session edits: the primary form's batch
+   *  also marks it as entered in error. */
+  editedResponseId?: string;
   /** Titles of drafted forms the session is currently carrying WITHOUT a
    *  live store — a resume whose re-fetch of an added questionnaire
    *  failed and is still retained in the draft (see
@@ -146,6 +150,7 @@ export function useSubmitFillSession({
   getStore,
   subject,
   continueDraftId,
+  editedResponseId,
   blockedFormLabels,
   onSuccess,
 }: UseSubmitFillSessionArgs) {
@@ -161,7 +166,13 @@ export function useSubmitFillSession({
     // result) is toasted by the mutation cache, like every other write.
     onSuccess: () => {
       setServerErrors([]);
-      toast.success(t("questionnaire_submitted_successfully"));
+      toast.success(
+        t(
+          editedResponseId
+            ? "questionnaire_response_updated"
+            : "questionnaire_submitted_successfully",
+        ),
+      );
       onSuccess();
     },
     onError: (error) => {
@@ -182,6 +193,21 @@ export function useSubmitFillSession({
           )
         ) {
           toast.error(t("questionnaire_actions_failed"));
+          return;
+        }
+        // The original refused to be marked as entered in error: the edit
+        // window passed, or someone corrected it first. Nothing was saved.
+        const editedReference =
+          editedResponseId && editedResponseReferenceId(editedResponseId);
+        if (
+          error.cause.results.some(
+            (result) =>
+              result.reference_id === editedReference &&
+              (result.status_code === 403 || result.status_code === 404),
+          )
+        ) {
+          setServerErrors([]);
+          toast.error(t("edit_response_rejected"));
           return;
         }
         const mapped = mapBatchErrors(
@@ -322,7 +348,7 @@ export function useSubmitFillSession({
     // never sends, so re-read the record before any domain write goes out.
     if (continueDraftId) {
       try {
-        const draft = await queryClient.fetchQuery({
+        const draft = await queryClient.query({
           queryKey: formSubmissionKeys.detail(continueDraftId),
           queryFn: query(formSubmissionApi.get, {
             pathParams: { external_id: continueDraftId },
@@ -355,6 +381,7 @@ export function useSubmitFillSession({
               subject,
               renderFailed: store.get(structuredRenderFailedAtom),
               continueDraftId: form.isPrimary ? continueDraftId : undefined,
+              editedResponseId: form.isPrimary ? editedResponseId : undefined,
             });
           }),
         )
@@ -431,6 +458,7 @@ export function useSubmitFillSession({
     getStore,
     subject,
     continueDraftId,
+    editedResponseId,
     blockedFormLabels,
     submitBatch,
     t,

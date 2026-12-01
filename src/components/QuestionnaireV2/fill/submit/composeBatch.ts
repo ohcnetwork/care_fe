@@ -20,6 +20,7 @@ import type {
 } from "@/types/questionnaire/form";
 import type { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 
+import { enteredInErrorRequest } from "@/components/QuestionnaireV2/fill/editResponse";
 import { renderFailedKey } from "@/components/QuestionnaireV2/form/engine/store";
 import { getQuestionGroup } from "@/components/QuestionnaireV2/groups/registry";
 import { incompatibleGroupQuestions } from "@/components/QuestionnaireV2/groups/schema";
@@ -118,6 +119,9 @@ export interface ComposeBatchArgs {
   renderFailed?: ReadonlySet<string>;
   /** Resuming a server draft — appends the completion PUT. */
   continueDraftId?: string;
+  /** Editing a submitted response — appends the PUT that marks it as
+   *  entered in error, so the correction replaces it atomically. */
+  editedResponseId?: string;
 }
 
 /**
@@ -136,6 +140,7 @@ export async function composeBatch({
   subject,
   renderFailed,
   continueDraftId,
+  editedResponseId,
 }: ComposeBatchArgs): Promise<StructuredBatchEntry[]> {
   // Narrowed once, up front: the structured leg and the draft PUT both
   // need the patient ids, and a closure cannot carry the narrowing.
@@ -250,6 +255,14 @@ export async function composeBatch({
       reference_id: `form_submission_${continueDraftId}`,
       body,
     });
+  }
+
+  // The patient-scoped response route is the only one that can mark it,
+  // and an empty batch must stay empty for the caller's guard.
+  if (requests.length > 0 && editedResponseId && patientBound) {
+    requests.push(
+      enteredInErrorRequest(patientBound.patientId, editedResponseId),
+    );
   }
 
   return requests;
