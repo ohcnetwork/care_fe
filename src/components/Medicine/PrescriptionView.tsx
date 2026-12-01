@@ -120,7 +120,7 @@ export default function PrescriptionView({
               variant="outline"
               disabled={!hasMedications}
               size="sm"
-              className="text-gray-950 hover:text-gray-700 h-9"
+              className="text-gray-950 hover:text-gray-700 h-9 aria-disabled:pointer-events-none aria-disabled:opacity-50"
             >
               <HrefLink
                 href={

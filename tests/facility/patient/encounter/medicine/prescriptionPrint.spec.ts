@@ -127,6 +127,7 @@ test.describe("Prescription print shortcut", () => {
       name: "Print All Prescriptions",
     });
     await expect(printAll).toHaveAttribute("aria-disabled", "true");
+    await expect(printAll).toHaveCSS("opacity", "0.5");
 
     const url = page.url();
     await page.keyboard.press("p");
