@@ -76,6 +76,24 @@ Host-to-plugin data sharing via `window` globals (set in `src/index.tsx`):
 - `window.__CORE_ENV__` — The full `careConfig` object (API URLs, feature flags, locale settings, plugin config).
 - `window.__CARE_PLUGIN_RUNTIME__` — Plugin-specific runtime metadata (`{ meta: PlugConfigMeta }`) set by `PluginEngine` after the plugin manifest loads.
 
+## Hiding core navigation items
+
+A plugin hides sidebar links by listing their ids in `hiddenNavItems`:
+
+```ts
+const manifest = {
+  plugin: "care_example_fe",
+  hiddenNavItems: ["facility.queues", "facility.billing"],
+};
+```
+
+- `NavMain` applies the list, so it works for every sidebar whose links set `NavigationLink.id`. A hidden child link (`facility.billing.invoices`) leaves its parent in place; a parent whose children are all hidden is removed.
+- A link is hidden if any enabled plugin lists it. Section labels and empty sections behave as they do for links hidden by permissions.
+- Hiding only removes the link. The page still opens by URL, and the backend still enforces permissions. To send users elsewhere, override the page component (see `docs/care-apps-plugin-overrides.md`).
+- Ids are part of the plugin contract: do not rename them.
+
+Facility sidebar ids (`src/components/ui/sidebar/facility/facility-nav.tsx`): `facility.overview`, `facility.appointments`, `facility.queues`, `facility.patients`, `facility.encounters`, `facility.locations`, `facility.services`, `facility.referrals`, `facility.resources`, `facility.users`, `facility.billing` (children `facility.billing.accounts`, `facility.billing.invoices`, `facility.billing.payments`) and `facility.settings`.
+
 ## Encounter workspace widgets
 
 Core widgets reuse the same components as the standard encounter Overview. A
