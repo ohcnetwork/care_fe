@@ -261,11 +261,7 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
       await submit.click();
       const response = await create;
       expect(response.status()).toBe(400);
-      // The page's own toast is a generic "Something went wrong...!" (see
-      // questionnaireDetailForm.spec.ts), so read the reason off the response.
-      expect(await response.text()).toContain(
-        "Questionnaire with this slug already exists.",
-      );
+      await expectToast(page, "Questionnaire with this slug already exists.");
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(sourcePath);
       expect(await countQuestionnairesWithSlug(copySlug)).toBe(1);

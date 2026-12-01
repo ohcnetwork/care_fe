@@ -239,12 +239,7 @@ test.describe("Questionnaire v2 detail form (admin)", () => {
     const response = await update;
 
     expect(response.status()).toBe(400);
-    // The page's toast reads "Something went wrong...!" for this error: the
-    // shared error handler doesn't read DRF's list-shaped error body. So
-    // the backend's message is checked on the response instead.
-    expect(await response.text()).toContain(
-      "Questionnaire with this slug already exists.",
-    );
+    await expectToast(page, "Questionnaire with this slug already exists.");
     await expect(slugBox).toHaveValue(duplicate);
     await expect(
       page.getByRole("button", { name: "Save Questionnaire" }),
