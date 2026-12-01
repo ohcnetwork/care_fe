@@ -500,6 +500,7 @@ function TreeSelect(props: TreeSelectProps) {
           entry.ancestors.some((ancestor) => ancestor.id === node.id),
         ).length;
         const controlId = `${panelId}-${row.key}-control`;
+        const toggleId = `${panelId}-${row.key}-toggle`;
         const selectable = isSelectable(node);
         const contextOnly = searching && !isMatch(node);
         const name = (
@@ -596,13 +597,22 @@ function TreeSelect(props: TreeSelectProps) {
                   {name}
                 </label>
               ) : (
-                // A grouping branch: clicking its name expands it, as its
-                // chevron button does for keyboard users.
-                <div
-                  className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 sm:min-h-11"
+                // A grouping branch: its name labels the expand button, so
+                // clicking the name expands it.
+                <label
+                  htmlFor={toggleId}
+                  className={cn(
+                    "flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 sm:min-h-11",
+                    row.expandable && "cursor-pointer",
+                  )}
                   onPointerDown={preserveSearchFocus}
-                  onClick={() => {
-                    if (row.expandable) toggleExpansion(row);
+                  onClick={(event) => {
+                    // Toggle here instead of clicking the button, which would
+                    // move focus away from the search box.
+                    if (document.activeElement === searchRef.current) {
+                      event.preventDefault();
+                      if (row.expandable) toggleExpansion(row);
+                    }
                   }}
                 >
                   <Folder
@@ -610,7 +620,7 @@ function TreeSelect(props: TreeSelectProps) {
                     className="text-muted-foreground size-4 shrink-0"
                   />
                   {name}
-                </div>
+                </label>
               )}
               {preferredSet.has(node.id) && (
                 <Badge
@@ -643,6 +653,7 @@ function TreeSelect(props: TreeSelectProps) {
               )}
               {row.expandable && (
                 <Button
+                  id={toggleId}
                   type="button"
                   variant="tertiary"
                   size="icon"

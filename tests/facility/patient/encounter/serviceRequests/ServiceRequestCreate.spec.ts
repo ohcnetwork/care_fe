@@ -144,6 +144,12 @@ test.describe("Patient Service Request Tab", () => {
     });
     await expect(labTests).toBeVisible();
     await expect(labTests.getByRole("checkbox")).toHaveCount(0);
+    // Clicking a category's name expands it and leaves focus in the search box.
+    await labTests.getByText("Lab Tests", { exact: true }).click();
+    await expect(
+      labTests.getByRole("button", { name: "Collapse Lab Tests" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(search).toBeFocused();
 
     const setTicked = async (name: string, ticked: boolean) => {
       await search.fill(name);
