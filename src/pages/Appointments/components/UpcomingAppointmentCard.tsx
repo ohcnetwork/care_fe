@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   formatSchedulingDateTime,
   getAppointmentsSchedulingTimeZone,
+  getClinicTodayYmd,
 } from "@/pages/Appointments/schedulingTimeZone";
 import {
   Appointment,
@@ -17,7 +18,6 @@ import {
 } from "@/types/scheduling/schedule";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
-import { dateQueryStringInZone } from "@/Utils/utils";
 import { useQuery } from "@tanstack/react-query";
 
 interface UpcomingAppointmentCardProps {
@@ -33,7 +33,7 @@ export const UpcomingAppointmentCard = ({
 }: UpcomingAppointmentCardProps) => {
   const { t } = useTranslation();
   const schedulingTimeZone = getAppointmentsSchedulingTimeZone();
-  const clinicToday = dateQueryStringInZone(new Date(), schedulingTimeZone);
+  const clinicToday = getClinicTodayYmd();
 
   const { data: appointmentsData, isLoading } = useQuery({
     queryKey: [

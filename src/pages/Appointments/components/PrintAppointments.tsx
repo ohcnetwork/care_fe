@@ -13,6 +13,7 @@ import { appointmentListSearch } from "@/lib/router/search/appointments";
 import {
   formatSchedulingDateTime,
   getAppointmentsSchedulingTimeZone,
+  getClinicTodayYmd,
 } from "@/pages/Appointments/schedulingTimeZone";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import type { DetailsTablePrintContent } from "@/print/detailsTable";
@@ -29,7 +30,6 @@ import scheduleApis from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 import query from "@/Utils/request/query";
 import {
-  dateQueryStringInZone,
   formatDateTime,
   formatDateTimeInZone,
   formatPatientAge,
@@ -75,9 +75,7 @@ export function PrintAppointments({
         slot: qParams.slot,
         user: qParams.practitioners ?? undefined,
         date_after: qParams.date_from,
-        date_before:
-          qParams.date_to ??
-          dateQueryStringInZone(new Date(), schedulingTimeZone),
+        date_before: qParams.date_to ?? getClinicTodayYmd(),
         tags: qParams.tags,
         resource_type: resourceType,
         resource_ids: qParams.practitioners ?? resourceId,

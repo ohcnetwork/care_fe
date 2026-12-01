@@ -77,12 +77,7 @@ import {
 import scheduleApis from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
 import { useView } from "@/Utils/useView";
-import {
-  dateQueryString,
-  dateQueryStringInZone,
-  goBack,
-  parseLocalDate,
-} from "@/Utils/utils";
+import { dateQueryString, goBack, parseLocalDate } from "@/Utils/utils";
 
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
@@ -112,6 +107,7 @@ import {
   formatSchedulingDateTime,
   getAppointmentsSchedulingTimeZone,
   getClinicShortDateRangeOptions,
+  getClinicTodayYmd,
 } from "./schedulingTimeZone";
 
 import { getAppointmentsPath } from "./utils";
@@ -168,8 +164,7 @@ interface Props {
 
 const getDefaultDateFilter = () => {
   const defaultDays = careConfig.appointments.defaultDateFilter;
-  const timeZone = getAppointmentsSchedulingTimeZone();
-  const todayYmd = dateQueryStringInZone(new Date(), timeZone);
+  const todayYmd = getClinicTodayYmd();
   const today = parseLocalDate(todayYmd)!;
 
   if (defaultDays === 0) {
@@ -445,10 +440,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                 disabled={
                   !qParams.date_from ||
                   differenceInDays(
-                    parseLocalDate(
-                      qParams.date_to ??
-                        dateQueryStringInZone(new Date(), schedulingTimeZone),
-                    )!,
+                    parseLocalDate(qParams.date_to ?? getClinicTodayYmd())!,
                     parseLocalDate(qParams.date_from)!,
                   ) >= 31
                 }
