@@ -1,8 +1,9 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import "@/lib/pdfWorker";
 import { DiagnosticReportPrintPreview } from "@/pages/Facility/services/diagnosticReports/DiagnosticReportPrintPreview";
+import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import fileApi from "@/types/files/fileApi";
 import query from "@/Utils/request/query";
@@ -10,28 +11,31 @@ import { useTranslation } from "react-i18next";
 
 export default function DiagnosticReportPrint({
   patientId,
-  diagnosticReportId,
+  diagnosticReportIds,
 }: {
   patientId: string;
-  diagnosticReportId: string;
+  diagnosticReportIds: string[];
 }) {
   const { t } = useTranslation();
 
-  const {
-    data: fullReport,
-    isFetching: isLoadingReport,
-    isError: isReportError,
-  } = useQuery({
-    queryKey: ["diagnosticReport", diagnosticReportId],
-    queryFn: query(diagnosticReportApi.retrieveDiagnosticReport, {
-      pathParams: {
-        patient_external_id: patientId,
-        external_id: diagnosticReportId,
-      },
+  const { diagnosticReports, isLoadingReports, isReportsError } = useQueries({
+    queries: diagnosticReportIds.map((diagnosticReportId) => ({
+      queryKey: ["diagnosticReport", diagnosticReportId],
+      queryFn: query(diagnosticReportApi.retrieveDiagnosticReport, {
+        pathParams: {
+          patient_external_id: patientId,
+          external_id: diagnosticReportId,
+        },
+      }),
+    })),
+    combine: (results) => ({
+      diagnosticReports: results
+        .map((result) => result.data)
+        .filter((data): data is DiagnosticReportRead => !!data),
+      isLoadingReports: results.some((result) => result.isFetching),
+      isReportsError: results.some((result) => result.isError),
     }),
   });
-
-  const diagnosticReports = fullReport ? [fullReport] : [];
 
   const { allFiles, isLoadingFiles, isFilesError } = useQueries({
     queries: diagnosticReports.map((report) => ({
@@ -55,15 +59,15 @@ export default function DiagnosticReportPrint({
     }),
   });
 
-  if (isLoadingReport) {
+  if (isLoadingReports) {
     return <PrintLoading />;
   }
 
-  if (isReportError || isFilesError) {
+  if (isReportsError || isFilesError) {
     return <div role="alert">{t("diagnostic_report_print_load_error")}</div>;
   }
 
-  if (!fullReport) {
+  if (!diagnosticReports.length) {
     return <span>{t("diagnostic_report_not_found")}</span>;
   }
 

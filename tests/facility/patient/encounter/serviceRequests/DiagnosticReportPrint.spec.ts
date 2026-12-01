@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
 import { jsPDF } from "jspdf";
+import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
 
@@ -207,6 +208,51 @@ test.describe("Diagnostic report printing", () => {
     ]) {
       expect(text).toContain(line);
     }
+  });
+
+  test("prints the reports ticked in the encounter's reports tab", async ({
+    page,
+  }) => {
+    const reports = [1, 2, 3].map(() =>
+      createReport(patientId, faker.string.uuid()),
+    );
+    const [first, skipped, last] = reports;
+    await page.route(
+      `**/api/v1/patient/${patientId}/diagnostic_report/?*`,
+      (route) =>
+        route.fulfill({ json: { count: reports.length, results: reports } }),
+    );
+    for (const report of reports) {
+      await mockReport(page, patientId, report);
+    }
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 0, results: [] } }),
+    );
+
+    await page.goto(
+      `/facility/${getFacilityId()}/patient/${patientId}/encounter/${getEncounterId()}/diagnostic_reports`,
+    );
+    // Ticked out of order; printed in list order
+    for (const report of [last, first]) {
+      await page
+        .getByRole("checkbox", {
+          name: report.service_request.title,
+          exact: true,
+        })
+        .click();
+    }
+    await page.getByRole("button", { name: "Print Selected" }).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/diagnostic_reports/${first.id},${last.id}/print$`),
+    );
+    await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+    const text = await readPrintedText(page);
+    expect(text).toContain(first.code.display);
+    expect(text).toContain(last.code.display);
+    expect(text).not.toContain(skipped.code.display);
+    // Reports of different requests aren't titled after the first one
+    expect(text.toLowerCase()).toContain("diagnostic reports");
   });
 
   test("does not print a single report when its attachment list fails", async ({

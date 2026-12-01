@@ -132,11 +132,11 @@ export function DiagnosticReportReviewContent({
           <div className="flex flex-col sm:flex-row gap-2 justify-end">
             <Button variant="outline" className="gap-2" asChild>
               <Link
-                to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+                to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
                 params={{
                   facilityId,
                   patientId,
-                  diagnosticReportId: report.id,
+                  diagnosticReportIds: report.id,
                 }}
                 className="flex items-center gap-2"
               >
