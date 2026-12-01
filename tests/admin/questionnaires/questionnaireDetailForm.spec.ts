@@ -11,7 +11,7 @@ import {
   questionnaireStatusRadio,
   saveQuestionnaireStatus,
 } from "tests/helper/questionnaireV2";
-import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expectAndDismissToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -82,7 +82,9 @@ test.describe("Questionnaire v2 detail form (admin)", () => {
         `Question ${faker.string.alphanumeric(6)}`,
       );
       await page.getByRole("button", { name: "Save Changes" }).click();
-      await expectToast(page, "Questionnaire updated successfully");
+      // The next step saves a status, which shows this same toast; the
+      // studio's must be gone first, or both would match.
+      await expectAndDismissToast(page, "Questionnaire updated successfully");
       await page.getByRole("link", { name: "Back" }).click();
       await expect(page).toHaveURL(atPath(new URL(detailUrl).pathname));
       await expect(badges).toHaveText(["Instance", "Active", "v2"]);
