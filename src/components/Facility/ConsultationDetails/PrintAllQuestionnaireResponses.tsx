@@ -5,6 +5,7 @@ import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
 import { buildQuestionnaireResponsePrintContent } from "@/components/Facility/ConsultationDetails/questionnaireResponsePrintData";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import patientApi from "@/types/emr/patient/patientApi";
@@ -47,7 +48,13 @@ export function PrintAllQuestionnaireResponses({
     enabled: !(!!encounterId && !!facilityId),
   });
 
-  const { data: questionnaireResponses, isLoading } = useQuery({
+  const {
+    data: questionnaireResponses,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: [
       "questionnaire_responses",
       questionnaireId,
@@ -67,6 +74,10 @@ export function PrintAllQuestionnaireResponses({
 
   if (isLoading || isLoadingEncounter || isLoadingPatient) {
     return <PrintLoading />;
+  }
+
+  if (isError) {
+    return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
   }
 
   return (
