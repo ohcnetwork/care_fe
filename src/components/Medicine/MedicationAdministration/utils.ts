@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import {
   MedicationAdministrationRead,
   MedicationAdministrationRequest,
+  MedicationAdministrationStatus,
 } from "@/types/emr/medicationAdministration/medicationAdministration";
 import {
   ACTIVE_MEDICATION_STATUSES,
@@ -35,6 +36,13 @@ export const STATUS_COLORS = {
   in_progress: "bg-yellow-50 text-yellow-700 border-yellow-200",
   default: "bg-red-50 text-red-700 border-red-200",
 } as const;
+
+// Doses that count as "Last administered". A dose in progress counts; a
+// refused, cancelled or voided dose does not.
+export const LAST_ADMINISTERED_STATUSES: MedicationAdministrationStatus[] = [
+  "completed",
+  "in_progress",
+];
 
 // Utility Functions
 
@@ -165,7 +173,9 @@ export function groupMedicationsByProduct(
     groupsMap.forEach((group) => {
       const requestIds = new Set(group.requests.map((r) => r.id));
       const groupAdministrations = administrations.filter(
-        (a) => a.status === "completed" && requestIds.has(a.request),
+        (a) =>
+          LAST_ADMINISTERED_STATUSES.includes(a.status) &&
+          requestIds.has(a.request),
       );
 
       if (groupAdministrations.length > 0) {

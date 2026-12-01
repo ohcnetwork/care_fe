@@ -93,7 +93,9 @@ export default function BedAvailabilityDashboard({
     queryKey: ["facility-locations-all", facilityId, qParams.refresh],
     queryFn: query.paginated(locationApi.list, {
       pathParams: { facility_id: facilityId },
-      queryParams: { form: "bd" }, // Get all beds
+      // Get all beds. Page in the backend's unique ID order: `sort_index`
+      // restarts under each parent, so paging by it can repeat or skip beds.
+      queryParams: { form: "bd", ordering: undefined },
     }),
     refetchInterval: 30000, // Refresh every 30 seconds
   });
@@ -107,7 +109,9 @@ export default function BedAvailabilityDashboard({
       };
     }
 
-    const allLocations = locations.results;
+    const allLocations = [...locations.results].sort(
+      (a, b) => a.sort_index - b.sort_index,
+    );
     const wardMap = new Map<string, WardStats>();
     let totalBeds = 0;
     let availableBeds = 0;

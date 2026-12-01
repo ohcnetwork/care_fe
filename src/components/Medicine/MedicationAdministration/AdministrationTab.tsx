@@ -46,6 +46,7 @@ import { MedicineAdminDialog } from "./MedicineAdminDialog";
 import { MedicineAdminSheet } from "./MedicineAdminSheet";
 import {
   GroupedMedication,
+  LAST_ADMINISTERED_STATUSES,
   TIME_SLOTS,
   createMedicationAdministrationRequest,
   getLatestActiveRequest,
@@ -213,7 +214,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     staleTime: 10 * 1000,
   });
 
-  const { data: administrations } = useQuery({
+  const {
+    data: administrations,
+    isLoadingError: administrationsFailed,
+    refetch: refetchAdministrations,
+  } = useQuery({
     queryKey: ["medication_administrations", patientId, encounterId],
     queryFn: query.paginated(medicationAdministrationApi.list, {
       pathParams: { patientId },
@@ -229,7 +234,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       performers: Record<string, string>;
     }>(
       (acc, admin) => {
-        if (admin.status !== "completed") return acc;
+        if (!LAST_ADMINISTERED_STATUSES.includes(admin.status)) return acc;
 
         const existingDate = acc.dates[admin.request];
         const adminDate = new Date(admin.occurrence_period_start);
@@ -508,7 +513,22 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   );
 
   let content;
-  if (!activeMedications || !stoppedMedications) {
+  // A failed dose history must not look like a history with no doses.
+  if (administrationsFailed) {
+    content = (
+      <div
+        role="alert"
+        className="min-h-[200px] flex flex-col items-center justify-center gap-3"
+      >
+        <p className="text-sm text-gray-500">
+          {t("failed_to_load_administration_history")}
+        </p>
+        <Button variant="outline" onClick={() => void refetchAdministrations()}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  } else if (!activeMedications || !stoppedMedications || !administrations) {
     content = (
       <div className="min-h-[200px] flex items-center justify-center">
         <TableSkeleton count={5} />
@@ -739,7 +759,9 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   variant="outline"
                   className="text-emerald-600 border-emerald-600 hover:bg-emerald-50"
                   onClick={() => setIsSheetOpen(true)}
-                  disabled={!activeMedications?.results?.length}
+                  disabled={
+                    !activeMedications?.results?.length || !administrations
+                  }
                 >
                   <CareIcon
                     icon={isMedication ? "l-syringe" : "l-utensils"}

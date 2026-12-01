@@ -3,6 +3,7 @@ import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
+import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -37,7 +38,10 @@ async function closeAdministerDialog(page: Page) {
 }
 
 // Saves the dose in the open Administer dialog with the given status.
-async function saveDose(page: Page, status: "Completed" | "Not Done") {
+async function saveDose(
+  page: Page,
+  status: "Completed" | "Not Done" | "In Progress",
+) {
   const dialog = page.getByRole("dialog");
   if (status !== "Completed") {
     await dialog.getByRole("combobox").filter({ hasText: "Completed" }).click();
@@ -50,7 +54,7 @@ async function saveDose(page: Page, status: "Completed" | "Not Done") {
   );
   await dialog.getByRole("button", { name: "Administer Medicine" }).click();
   expect((await saved).ok()).toBe(true);
-  await expect(page.getByText("Medicine Administration saved")).toBeVisible();
+  await expectAndDismissToast(page, "Medicine Administration saved");
   await expect(dialog).toBeHidden();
 }
 
@@ -60,7 +64,7 @@ async function getRecorder(lastAdministeredLine: Locator) {
   return text?.split(" · Recorded by ")[1];
 }
 
-test("Last administered counts only completed doses, and the chart shows every dose", async ({
+test("Last administered counts completed and in-progress doses, and the chart shows every dose", async ({
   page,
   browser,
   baseURL,
@@ -76,6 +80,7 @@ test("Last administered counts only completed doses, and the chart shows every d
   const dialogLastAdministered = page
     .getByRole("dialog")
     .getByText(/^Last administered /);
+  let nurseName: string | undefined;
 
   await test.step("Admin prescribes a pharmacy product", async () => {
     await page.goto(`${encounterUrl}/questionnaire/medication_request`);
@@ -129,7 +134,7 @@ test("Last administered counts only completed doses, and the chart shows every d
 
     await openAdministerDialog(page);
     await expect(dialogLastAdministered).toHaveText(/ · Recorded by .+$/);
-    const nurseName = await getRecorder(dialogLastAdministered);
+    nurseName = await getRecorder(dialogLastAdministered);
     await saveDose(page, "Not Done");
 
     await expect(doses).toHaveCount(3);
@@ -138,6 +143,21 @@ test("Last administered counts only completed doses, and the chart shows every d
     await openAdministerDialog(page);
     await expect(dialogLastAdministered).toBeVisible();
     expect(await getRecorder(dialogLastAdministered)).toBe(nurseName);
+    await closeAdministerDialog(page);
+  });
+
+  await test.step("A newer dose in progress counts as the last administered dose", async () => {
+    await openAdministerDialog(page);
+    await saveDose(page, "In Progress");
+    await expect(rowLastAdministered).toHaveText(/^Last administered: .+ ago$/);
+
+    // The admin recorded the dose in progress, so the dialog no longer names
+    // the nurse.
+    await openAdministerDialog(page);
+    await expect(dialogLastAdministered).toHaveText(/ · Recorded by .+$/);
+    await expect
+      .poll(() => getRecorder(dialogLastAdministered))
+      .not.toBe(nurseName);
     await closeAdministerDialog(page);
   });
 });

@@ -178,7 +178,10 @@ const paginatedQuery = <
     const items: Route["TRes"]["results"] = [];
     let hasNextPage = true;
     let page = 0;
-    let offset = 0;
+    // A caller's `offset` only sets where paging starts. Each page sends its
+    // own offset after the caller's params, so a fixed offset cannot pin every
+    // page to the same rows.
+    let offset = Number(options?.queryParams?.offset ?? 0);
     let count = 0;
 
     const pageSize =
@@ -189,8 +192,8 @@ const paginatedQuery = <
         ...options,
         queryParams: {
           limit: pageSize,
-          offset,
           ...options?.queryParams,
+          offset,
         },
       })({ signal });
 
