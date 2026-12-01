@@ -183,7 +183,8 @@ function useCategoryContents(facilityId: string) {
       current.definitions.length < current.definitionCount &&
       (current.definitionCount === Infinity || !moreCategories);
     try {
-      const [categoryPage, definitionPage] = await Promise.all([
+      // Settle both, so a page that loaded is kept when the other fails.
+      const [categoryResult, definitionResult] = await Promise.allSettled([
         moreCategories
           ? queryClient.query({
               queryKey: [
@@ -224,6 +225,10 @@ function useCategoryContents(facilityId: string) {
             })
           : undefined,
       ]);
+      const categoryPage =
+        categoryResult.status === "fulfilled" ? categoryResult.value : null;
+      const definitionPage =
+        definitionResult.status === "fulfilled" ? definitionResult.value : null;
       update(slug, (latest) => {
         const categories =
           categoryPage && appendPage(latest.categories, categoryPage);
@@ -239,12 +244,13 @@ function useCategoryContents(facilityId: string) {
             definitionCount: definitions.count,
           }),
           loading: false,
+          // A failed list keeps its count, so it loads again on retry. Until
+          // then the tree shows a retry button instead of loading on scroll.
+          failed:
+            categoryResult.status === "rejected" ||
+            definitionResult.status === "rejected",
         };
       });
-    } catch {
-      // The counts stay as they were, so the category can load again. While
-      // it has failed, the tree waits for a retry instead of loading on scroll.
-      update(slug, () => ({ loading: false, failed: true }));
     } finally {
       inFlight.current.delete(slug);
     }

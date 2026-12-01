@@ -121,65 +121,71 @@ test.describe("Patient Service Request Tab", () => {
     page,
   }) => {
     const [first, second, third] = ACTIVITY_DEFINITIONS;
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
-    );
-    await page
-      .getByRole("link", { name: "Create Service Request", exact: true })
-      .click();
     const block = questionBlock(page, "Service Request");
-    await expect(block).toHaveCount(1);
-
-    await block
-      .getByRole("button", { name: "Select activity definition" })
-      .click();
     const search = page.getByRole("combobox", {
       name: "Search activity definitions",
       exact: true,
     });
-    // Categories only group definitions, so they have no checkbox.
-    const labTests = page.getByRole("treeitem", {
-      name: "Lab Tests",
-      exact: true,
-    });
-    await expect(labTests).toBeVisible();
-    await expect(labTests.getByRole("checkbox")).toHaveCount(0);
-    // Clicking a category's name expands it and leaves focus in the search box.
-    await labTests.getByText("Lab Tests", { exact: true }).click();
-    await expect(
-      labTests.getByRole("button", { name: "Collapse Lab Tests" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    await expect(search).toBeFocused();
 
-    const setTicked = async (name: string, ticked: boolean) => {
-      await search.fill(name);
+    await test.step("Open the picker and expand a category", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+      );
       await page
-        .getByRole("tree")
-        .getByRole("checkbox", { name, exact: true })
-        .setChecked(ticked);
-    };
-    await setTicked(first, true);
-    await setTicked(second, true);
-    await setTicked(third, true);
-    // The panel stays open while ticking, so a definition can be unticked.
-    await setTicked(second, false);
-    await page.getByRole("button", { name: /^Done\b/ }).click();
-    await expect(search).toBeHidden();
+        .getByRole("link", { name: "Create Service Request", exact: true })
+        .click();
+      await expect(block).toHaveCount(1);
+      await block
+        .getByRole("button", { name: "Select activity definition" })
+        .click();
+      // Categories only group definitions, so they have no checkbox.
+      const labTests = page.getByRole("treeitem", {
+        name: "Lab Tests",
+        exact: true,
+      });
+      await expect(labTests).toBeVisible();
+      await expect(labTests.getByRole("checkbox")).toHaveCount(0);
+      // Clicking a category's name expands it and leaves focus in the search box.
+      await labTests.getByText("Lab Tests", { exact: true }).click();
+      await expect(
+        labTests.getByRole("button", { name: "Collapse Lab Tests" }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(search).toBeFocused();
+    });
 
-    const cards = block.locator('[data-slot="collapsible"]');
-    await expect(cards).toHaveCount(2);
-    await expect(cards.filter({ hasText: first })).toHaveCount(1);
-    await expect(cards.filter({ hasText: third })).toHaveCount(1);
+    await test.step("Tick three definitions and untick one", async () => {
+      const setTicked = async (name: string, ticked: boolean) => {
+        await search.fill(name);
+        await page
+          .getByRole("tree")
+          .getByRole("checkbox", { name, exact: true })
+          .setChecked(ticked);
+      };
+      await setTicked(first, true);
+      await setTicked(second, true);
+      await setTicked(third, true);
+      // The panel stays open while ticking, so a definition can be unticked.
+      await setTicked(second, false);
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(search).toBeHidden();
 
-    await submitAndExpectSuccess(page);
-    await clickTabOrMenuItem(page, /service requests/i);
-    await expect(page).toHaveURL(/\/service_requests$/);
-    const rows = page.locator(
-      '[data-slot="table-body"] [data-slot="table-row"]',
-    );
-    await expect(rows.filter({ hasText: first })).toHaveCount(1);
-    await expect(rows.filter({ hasText: third })).toHaveCount(1);
-    await expect(rows.filter({ hasText: second })).toHaveCount(0);
+      const cards = block.locator('[data-slot="collapsible"]');
+      await expect(cards).toHaveCount(2);
+      await expect(cards.filter({ hasText: first })).toHaveCount(1);
+      await expect(cards.filter({ hasText: third })).toHaveCount(1);
+    });
+
+    await test.step("Save and check the saved requests", async () => {
+      await submitAndExpectSuccess(page);
+      await clickTabOrMenuItem(page, /service requests/i);
+      await expect(page).toHaveURL(/\/service_requests$/);
+      const rows = page.locator(
+        '[data-slot="table-body"] [data-slot="table-row"]',
+      );
+      await expect(rows.filter({ hasText: first })).toHaveCount(1);
+      await expect(rows.filter({ hasText: third })).toHaveCount(1);
+      await expect(rows.filter({ hasText: second })).toHaveCount(0);
+    });
   });
 
   test("should retry a category whose contents failed to load", async ({
