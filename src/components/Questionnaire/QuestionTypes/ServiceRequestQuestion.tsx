@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -8,6 +8,7 @@ import { ResourceDefinitionCategoryPicker } from "@/components/Common/ResourceDe
 import UserSelector from "@/components/Common/UserSelector";
 import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageResponseTemplatesSheet";
 import { FieldError } from "@/components/Questionnaire/QuestionTypes/FieldError";
+import { PendingServiceRequests } from "@/components/Questionnaire/QuestionTypes/PendingServiceRequests";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Code } from "@/types/base/code/code";
 import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
 import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
@@ -47,6 +49,7 @@ import {
   ServiceRequestReadSpec,
   Status,
 } from "@/types/emr/serviceRequest/serviceRequest";
+import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { QuestionValidationError } from "@/types/questionnaire/batch";
 import {
   QuestionnaireResponse,
@@ -63,6 +66,11 @@ import { Decimal } from "decimal.js";
 
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { filterStructuredQuestionnaireSlugs } from "@/components/Questionnaire/data/StructuredFormData";
+
+// Older service requests can have no code; those must never match each other.
+function codeKey(code: Code | null | undefined) {
+  return code?.system && code.code ? `${code.system}|${code.code}` : undefined;
+}
 
 export function buildServiceRequestForTemplate(
   serviceRequest: ServiceRequestApplyActivityDefinitionSpec,
@@ -180,6 +188,7 @@ interface ServiceRequestFormProps {
   facilityId?: string;
   requester?: UserReadMinimal;
   onRequesterChange?: (user: UserReadMinimal | undefined) => void;
+  alreadyOrdered?: boolean;
 }
 
 function ServiceRequestForm({
@@ -195,6 +204,7 @@ function ServiceRequestForm({
   facilityId = "",
   requester,
   onRequesterChange,
+  alreadyOrdered,
 }: ServiceRequestFormProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -222,7 +232,7 @@ function ServiceRequestForm({
         <div className="absolute left-0 top-4 w-1 h-4 bg-purple-500 rounded-r-full" />
         <CollapsibleTrigger className="flex flex-col gap-3 w-full items-start text-left p-2 pl-6 hover:bg-gray-50 cursor-pointer">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between w-full">
-            <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
               <p className="text-sm font-semibold text-gray-900">
                 {serviceRequest.service_request.title}
               </p>
@@ -232,6 +242,11 @@ function ServiceRequestForm({
               >
                 {t(serviceRequest.service_request.category)}
               </Badge>
+              {alreadyOrdered && (
+                <Badge variant="warning" size="sm">
+                  {t("service_request_already_ordered")}
+                </Badge>
+              )}
             </div>
             <div className="flex items-center justify-between sm:justify-end gap-3">
               {serviceRequest.service_request.requester && (
@@ -430,6 +445,36 @@ export function ServiceRequestQuestion({
 }: ServiceRequestQuestionProps) {
   const { t } = useTranslation();
   const currentUser = useAuthUser() as CurrentUserRead;
+
+  // Active orders across the patient's encounters in this facility (`show_all`),
+  // so a test that is already ordered can be flagged. maxPages only bounds a
+  // pathological patient (1000 orders at the 200-per-page limit).
+  const {
+    data: pendingServiceRequests,
+    isLoading: isLoadingPendingServiceRequests,
+  } = useQuery({
+    queryKey: ["serviceRequests", facilityId, "pending", encounterId, "all"],
+    queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
+      pathParams: { facilityId },
+      queryParams: {
+        encounter: encounterId,
+        show_all: true,
+        status: Status.active,
+        do_not_perform: false,
+      },
+      maxPages: 5,
+      silent: true,
+    }),
+  });
+  const pendingCodes = useMemo(
+    () =>
+      new Set(
+        pendingServiceRequests?.results
+          .map((sr) => codeKey(sr.code))
+          .filter(Boolean),
+      ),
+    [pendingServiceRequests],
+  );
   const [selectedActivityDefinition, setSelectedActivityDefinition] = useState<
     string | null
   >(null);
@@ -946,6 +991,18 @@ export function ServiceRequestQuestion({
         onSelectedOrganizationsChange={setSelectedOrganizations}
       />
 
+      {/* Holds the collapsed panel's place so the picker below doesn't jump. */}
+      {isLoadingPendingServiceRequests ? (
+        <Skeleton className="h-9.5 w-full rounded-lg" />
+      ) : (
+        pendingServiceRequests && (
+          <PendingServiceRequests
+            serviceRequests={pendingServiceRequests.results}
+            currentEncounterId={encounterId}
+          />
+        )
+      )}
+
       {serviceRequests.map((serviceRequest, index) => (
         <ServiceRequestForm
           key={`${serviceRequest.service_request.code.code}-${index}`}
@@ -963,6 +1020,9 @@ export function ServiceRequestQuestion({
           }
           requester={serviceRequest.service_request.requester}
           onRequesterChange={(user) => handleRequesterChange(index, user)}
+          alreadyOrdered={pendingCodes.has(
+            codeKey(serviceRequest.service_request.code),
+          )}
         />
       ))}
 
