@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
 import { CircleCheck, RotateCcw, Settings } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,10 +12,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import { getPermissions } from "@/common/Permissions";
+import { usePermissions } from "@/context/PermissionContext";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
 import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
+import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
   EncounterListRead,
   EncounterRead,
@@ -43,31 +45,43 @@ export function EncounterActions({
 }: EncounterActionsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { facilityId } = useParams({ strict: false });
+  const { hasPermission } = usePermissions();
+  const { facilityId, facility } = useCurrentFacilitySilently();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isCompleteDialogOpen, setIsCompleteDialogOpen] = useState(false);
 
   const isCompleted = encounter.status === EncounterStatus.COMPLETED;
-  // As on the encounter page, only an active encounter opened from its own
-  // facility can be completed.
+  const { canWriteEncounter } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
+  // As on the encounter page, only an active encounter of the facility in
+  // view can be completed, here by a user who can write its encounters.
   const canComplete =
+    canWriteEncounter &&
     !inactiveEncounterStatus.includes(encounter.status) &&
     facilityId === encounter.facility.id;
-  const requiresDischarge = encounterRequiresDischarge(encounter);
 
   // The cards hold the list response; completing needs the full encounter
   // (its appointment and token). Load it while the menu is open so the
-  // dialog opens without a wait.
+  // dialog opens without a wait. Scoped to the facility, like the encounter
+  // page's query under the same key.
   const {
     data: fullEncounter,
     isFetching: isLoadingEncounter,
     refetch: loadEncounter,
   } = useQuery({
     queryKey: ["encounter", encounter.id],
-    queryFn: query(encounterApi.get, { pathParams: { id: encounter.id } }),
-    enabled:
-      canComplete && !requiresDischarge && (isMenuOpen || isCompleteDialogOpen),
+    queryFn: query(encounterApi.get, {
+      pathParams: { id: encounter.id },
+      queryParams: { facility: encounter.facility.id },
+    }),
+    enabled: canComplete && (isMenuOpen || isCompleteDialogOpen),
   });
+  // The loaded encounter can be newer than the card's.
+  const requiresDischarge = encounterRequiresDischarge(
+    fullEncounter ?? encounter,
+  );
 
   const { mutate: restartEncounter, isPending: isRestarting } = useMutation({
     mutationFn: mutate(encounterApi.restart, {
@@ -97,8 +111,12 @@ export function EncounterActions({
   };
 
   const handleComplete = async () => {
+    // If loading the encounter failed (the error shows as a toast), the item
+    // stays enabled, and clicking it loads the encounter again.
+    const loaded = fullEncounter ?? (await loadEncounter()).data;
+    if (!loaded) return;
     // An inpatient encounter is completed through the discharge form.
-    if (requiresDischarge) {
+    if (encounterRequiresDischarge(loaded)) {
       navigate({
         to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
         params: {
@@ -111,10 +129,7 @@ export function EncounterActions({
       });
       return;
     }
-    // If loading the encounter failed (the error shows as a toast), the item
-    // stays enabled, and clicking it loads the encounter again.
-    const loaded = fullEncounter ?? (await loadEncounter()).data;
-    if (loaded) setIsCompleteDialogOpen(true);
+    setIsCompleteDialogOpen(true);
   };
 
   // Only show actions dropdown if there are any actions available
@@ -164,9 +179,10 @@ export function EncounterActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {fullEncounter && (
+      {/* Mounted only while open: one card's dialog at a time. */}
+      {isCompleteDialogOpen && fullEncounter && (
         <MarkEncounterAsCompletedDialog
-          open={isCompleteDialogOpen}
+          open
           onOpenChange={setIsCompleteDialogOpen}
           encounter={fullEncounter}
           completeEverythingToMark={hasOpenAppointment(fullEncounter)}

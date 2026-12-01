@@ -38,14 +38,13 @@ export function useEncounterProgressController({
         });
         // Refresh the encounter lists and cards that offer this action,
         // including the bed board's tiles and booking sheet, which show the
-        // encounter embedded in a location.
+        // encounter embedded in this facility's locations.
         queryClient.invalidateQueries({ queryKey: ["encounters"] });
         queryClient.invalidateQueries({ queryKey: ["encounterHistory"] });
-        queryClient.invalidateQueries({ queryKey: ["locations"] });
-        queryClient.invalidateQueries({ queryKey: ["location"] });
-        queryClient.invalidateQueries({
-          queryKey: ["location-associations"],
-        });
+        const facilityId = encounter.facility.id;
+        for (const key of ["locations", "location", "location-associations"]) {
+          queryClient.invalidateQueries({ queryKey: [key, facilityId] });
+        }
         toast.success(t("encounter_marked_as_complete"));
       }
 
