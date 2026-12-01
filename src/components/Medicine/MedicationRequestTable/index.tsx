@@ -58,6 +58,7 @@ export default function MedicationRequestTable() {
     selectedEncounterId: encounterId,
     canWriteClinicalData: canWrite,
     canReadClinicalData: canAccess,
+    canReadPatientHistory,
     facilityId,
   } = useEncounter();
   const [selectedPrescriptionId, setSelectedPrescriptionId] = useState<
@@ -133,6 +134,7 @@ export default function MedicationRequestTable() {
             encounterId={encounterId}
             canWrite={canWrite}
             canAccess={canAccess}
+            canReadPatientHistory={canReadPatientHistory}
           />
         </TabsContent>
 

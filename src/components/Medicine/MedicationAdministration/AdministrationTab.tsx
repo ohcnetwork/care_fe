@@ -62,6 +62,8 @@ interface AdministrationTabProps {
   canAccess: boolean;
   canWrite: boolean;
   showTimeLine?: boolean;
+  // Patient-level clinical data access, needed to list prescriptions of other encounters
+  canReadPatientHistory?: boolean;
 }
 
 interface TimeSlotHeaderProps {
@@ -126,6 +128,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   canAccess,
   canWrite,
   showTimeLine = false,
+  canReadPatientHistory = false,
 }) => {
   const { t } = useTranslation();
   const subpathMatch = useRouteParams("/facility/:facilityId");
@@ -138,6 +141,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   const currentDate = new Date();
   const [endSlotDate, setEndSlotDate] = useState(currentDate);
   const [showStopped, setShowStopped] = useState(false);
+  const [includePreviousPrescriptions, setIncludePreviousPrescriptions] =
+    useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [endSlotIndex, setEndSlotIndex] = useState(
     Math.floor(currentDate.getHours() / 6),
@@ -214,6 +219,34 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     enabled: !!patientId && canAccess,
     staleTime: 10 * 1000,
   });
+
+  const { data: patientMedications } = useQuery({
+    queryKey: [
+      "medication_requests",
+      patientId,
+      "previous_encounters",
+      selectedProductType,
+    ],
+    queryFn: query(medicationRequestApi.list, {
+      pathParams: { patientId },
+      queryParams: {
+        limit: 1000,
+        status: "active,on_hold,draft,unknown,ended,completed,cancelled",
+        ...(selectedProductType === ProductKnowledgeType.medication
+          ? { medications_only: true }
+          : { product_type: selectedProductType }),
+      },
+    }),
+    enabled: !!patientId && !!encounterId && canAccess && canReadPatientHistory,
+    staleTime: 10 * 1000,
+  });
+  const previousMedications = useMemo(
+    () =>
+      patientMedications?.results?.filter(
+        (med) => med.encounter !== encounterId,
+      ) ?? [],
+    [patientMedications?.results, encounterId],
+  );
 
   const { data: administrations } = useQuery({
     queryKey: ["medication_administrations", patientId, encounterId],
@@ -407,12 +440,23 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     [],
   );
 
+  // Previous encounter prescriptions that were administered in this encounter
+  const administeredPreviousMedications = useMemo(() => {
+    const administeredRequestIds = new Set(
+      administrations?.results?.map((admin) => admin.request),
+    );
+    return previousMedications.filter((med) =>
+      administeredRequestIds.has(med.id),
+    );
+  }, [previousMedications, administrations?.results]);
+
   // Group medications by product - include all medications (active + stopped)
   // so that administrations from stopped requests are shown when the group has active requests
   const groupedMedications = useMemo(() => {
     const allMedications = [
       ...(activeMedications?.results || []),
       ...(stoppedMedications?.results || []),
+      ...administeredPreviousMedications,
     ];
 
     // Apply search filter if present
@@ -429,6 +473,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   }, [
     activeMedications?.results,
     stoppedMedications?.results,
+    administeredPreviousMedications,
     searchQuery,
     administrations?.results,
   ]);
@@ -519,7 +564,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     );
   } else if (
     !activeMedications?.results?.length &&
-    !stoppedMedications?.results?.length
+    !stoppedMedications?.results?.length &&
+    !administeredPreviousMedications.length
   ) {
     content = (
       <EmptyState
@@ -698,6 +744,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                 onValueChange={(value) => {
                   setSelectedProductType(value as AdministrableProductType);
                   setSearchQuery("");
+                  setIncludePreviousPrescriptions(false);
                 }}
               >
                 <TabsList>
@@ -742,7 +789,12 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   variant="outline"
                   className="text-emerald-600 border-emerald-600 hover:bg-emerald-50"
                   onClick={() => setIsSheetOpen(true)}
-                  disabled={!activeMedications?.results?.length}
+                  disabled={
+                    !activeMedications?.results?.length &&
+                    !(
+                      includePreviousPrescriptions && previousMedications.length
+                    )
+                  }
                 >
                   <CareIcon
                     icon={isMedication ? "l-syringe" : "l-utensils"}
@@ -792,6 +844,28 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   : ""}
               </Label>
             </div>
+            {/* Without prescriptions in this encounter, administering from
+                previous prescriptions has to be allowed explicitly */}
+            {canWrite &&
+              activeMedications &&
+              !activeMedications.results?.length &&
+              previousMedications.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="include-previous-prescriptions"
+                    checked={includePreviousPrescriptions}
+                    onCheckedChange={(checked) =>
+                      setIncludePreviousPrescriptions(checked === true)
+                    }
+                  />
+                  <Label
+                    htmlFor="include-previous-prescriptions"
+                    className="text-sm cursor-pointer text-gray-600"
+                  >
+                    {t("allow_administering_previous_prescriptions")}
+                  </Label>
+                </div>
+              )}
           </div>
         </div>
       )}
@@ -831,6 +905,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
       {encounterId && (
         <MedicineAdminSheet
+          // Start with an empty drawer when switching between medications and nutrition
+          key={selectedProductType}
           open={isSheetOpen}
           onOpenChange={(open) => {
             setIsSheetOpen(open);
@@ -842,6 +918,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             }
           }}
           medications={activeMedications?.results || []}
+          previousMedications={previousMedications}
           lastAdministeredDates={lastAdministeredDetails?.dates}
           patientId={patientId}
           encounterId={encounterId}
