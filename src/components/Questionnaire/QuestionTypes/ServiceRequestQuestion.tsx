@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -13,6 +13,7 @@ import UserSelector from "@/components/Common/UserSelector";
 import ActivityDefinitionTreeSelect from "@/components/Questionnaire/ActivityDefinitionTreeSelect";
 import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageResponseTemplatesSheet";
 import { FieldError } from "@/components/Questionnaire/QuestionTypes/FieldError";
+import { PendingServiceRequests } from "@/components/Questionnaire/QuestionTypes/PendingServiceRequests";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Code } from "@/types/base/code/code";
 import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 
@@ -51,6 +53,7 @@ import {
   ServiceRequestReadSpec,
   Status,
 } from "@/types/emr/serviceRequest/serviceRequest";
+import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { QuestionValidationError } from "@/types/questionnaire/batch";
 import {
   QuestionnaireResponse,
@@ -67,6 +70,11 @@ import { Decimal } from "decimal.js";
 
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { filterStructuredQuestionnaireSlugs } from "@/components/Questionnaire/data/StructuredFormData";
+
+// Older service requests can have no code; those must never match each other.
+function codeKey(code: Code | null | undefined) {
+  return code?.system && code.code ? `${code.system}|${code.code}` : undefined;
+}
 
 export function buildServiceRequestForTemplate(
   serviceRequest: ServiceRequestApplyActivityDefinitionSpec,
@@ -184,6 +192,7 @@ interface ServiceRequestFormProps {
   facilityId?: string;
   requester?: UserReadMinimal;
   onRequesterChange?: (user: UserReadMinimal | undefined) => void;
+  alreadyOrdered?: boolean;
 }
 
 function ServiceRequestForm({
@@ -199,6 +208,7 @@ function ServiceRequestForm({
   facilityId = "",
   requester,
   onRequesterChange,
+  alreadyOrdered,
 }: ServiceRequestFormProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -226,7 +236,7 @@ function ServiceRequestForm({
         <div className="absolute left-0 top-4 w-1 h-4 bg-purple-500 rounded-r-full" />
         <CollapsibleTrigger className="flex flex-col gap-3 w-full items-start text-left p-2 pl-6 hover:bg-gray-50 cursor-pointer">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between w-full">
-            <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
               <p className="text-sm font-semibold text-gray-900">
                 {serviceRequest.service_request.title}
               </p>
@@ -236,6 +246,11 @@ function ServiceRequestForm({
               >
                 {t(serviceRequest.service_request.category)}
               </Badge>
+              {alreadyOrdered && (
+                <Badge variant="warning" size="sm">
+                  {t("service_request_already_ordered")}
+                </Badge>
+              )}
             </div>
             <div className="flex items-center justify-between sm:justify-end gap-3">
               {serviceRequest.service_request.requester && (
@@ -434,15 +449,45 @@ export function ServiceRequestQuestion({
 }: ServiceRequestQuestionProps) {
   const { t } = useTranslation();
   const currentUser = useAuthUser() as CurrentUserRead;
+
+  // Active orders across the patient's encounters in this facility (`show_all`),
+  // so a test that is already ordered can be flagged. maxPages only bounds a
+  // pathological patient (1000 orders at the 200-per-page limit).
+  const {
+    data: pendingServiceRequests,
+    isLoading: isLoadingPendingServiceRequests,
+  } = useQuery({
+    queryKey: ["serviceRequests", facilityId, "pending", encounterId, "all"],
+    queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
+      pathParams: { facilityId },
+      queryParams: {
+        encounter: encounterId,
+        show_all: true,
+        status: Status.active,
+        do_not_perform: false,
+      },
+      maxPages: 5,
+      silent: true,
+    }),
+  });
+  const pendingCodes = useMemo(
+    () =>
+      new Set(
+        pendingServiceRequests?.results
+          .map((sr) => codeKey(sr.code))
+          .filter(Boolean),
+      ),
+    [pendingServiceRequests],
+  );
   // Definitions ticked in the picker whose service requests are not added yet.
-  const [pendingSlugs, setPendingSlugs] = useState<string[]>([]);
+  const [queuedSlugs, setQueuedSlugs] = useState<string[]>([]);
   const serviceRequests =
     (questionnaireResponse.values?.[0]
       ?.value as ServiceRequestApplyActivityDefinitionSpec[]) || [];
   const selectedSlugs = Array.from(
     new Set([
       ...serviceRequests.map((sr) => sr.activity_definition),
-      ...pendingSlugs,
+      ...queuedSlugs,
     ]),
   );
   const [activityDefinitionsMap, setActivityDefinitionsMap] = useState<
@@ -637,8 +682,8 @@ export function ServiceRequestQuestion({
 
   // The picker lists definitions without their locations, so each ticked
   // definition is fetched in full before its service request is added.
-  const pendingDefinitions = useQueries({
-    queries: pendingSlugs.map((slug) => ({
+  const queuedDefinitions = useQueries({
+    queries: queuedSlugs.map((slug) => ({
       // Keyed by facility so another facility's cached definition never seeds this request.
       queryKey: ["activity_definition", facilityId, slug],
       queryFn: query(activityDefinitionApi.retrieveActivityDefinition, {
@@ -646,15 +691,15 @@ export function ServiceRequestQuestion({
       }),
     })),
   });
-  const pendingStatuses = pendingDefinitions
+  const queuedStatuses = queuedDefinitions
     .map((result) => result.status)
     .join();
 
   // Adds every fetched definition in one update, so ticking several at once
   // never drops one; a definition that failed to load is unticked.
-  const addPendingServiceRequests = useEffectEvent(() => {
-    const settled = pendingSlugs.flatMap((slug, index) => {
-      const result = pendingDefinitions[index];
+  const addQueuedServiceRequests = useEffectEvent(() => {
+    const settled = queuedSlugs.flatMap((slug, index) => {
+      const result = queuedDefinitions[index];
       return result && result.status !== "pending"
         ? [{ slug, definition: result.data }]
         : [];
@@ -705,12 +750,12 @@ export function ServiceRequestQuestion({
       toast.error(t("failed_to_add_service_request"));
     }
     const settledSlugs = new Set(settled.map(({ slug }) => slug));
-    setPendingSlugs((prev) => prev.filter((slug) => !settledSlugs.has(slug)));
+    setQueuedSlugs((prev) => prev.filter((slug) => !settledSlugs.has(slug)));
   });
 
   useEffect(() => {
-    addPendingServiceRequests();
-  }, [pendingSlugs, pendingStatuses]);
+    addQueuedServiceRequests();
+  }, [queuedSlugs, queuedStatuses]);
 
   const handleRemoveServiceRequest = (index: number) => {
     const newServiceRequests = serviceRequests.filter(
@@ -754,7 +799,7 @@ export function ServiceRequestQuestion({
   const handleActivityDefinitionsChange = (slugs: string[]) => {
     const ticked = new Set(slugs);
     const selected = new Set(selectedSlugs);
-    setPendingSlugs((prev) => [
+    setQueuedSlugs((prev) => [
       ...prev.filter((slug) => ticked.has(slug)),
       ...slugs.filter((slug) => !selected.has(slug)),
     ]);
@@ -978,6 +1023,18 @@ export function ServiceRequestQuestion({
         onSelectedOrganizationsChange={setSelectedOrganizations}
       />
 
+      {/* Holds the collapsed panel's place so the picker below doesn't jump. */}
+      {isLoadingPendingServiceRequests ? (
+        <Skeleton className="h-9.5 w-full rounded-lg" />
+      ) : (
+        pendingServiceRequests && (
+          <PendingServiceRequests
+            serviceRequests={pendingServiceRequests.results}
+            currentEncounterId={encounterId}
+          />
+        )
+      )}
+
       {/* The picker sits above the requests it adds, so ticking one doesn't
           push the picker and its open panel down. */}
       <div className="flex flex-wrap items-center gap-2 w-full">
@@ -1061,10 +1118,13 @@ export function ServiceRequestQuestion({
           }
           requester={serviceRequest.service_request.requester}
           onRequesterChange={(user) => handleRequesterChange(index, user)}
+          alreadyOrdered={pendingCodes.has(
+            codeKey(serviceRequest.service_request.code),
+          )}
         />
       ))}
 
-      {pendingSlugs.map((slug) => (
+      {queuedSlugs.map((slug) => (
         <div
           key={slug}
           className="rounded-md border border-gray-200 p-4 space-y-4"
