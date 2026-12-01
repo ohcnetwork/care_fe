@@ -24,7 +24,7 @@
         spanned(text(fill: gray(600), weight: "regular", med.index)),
         spanned({
           text(weight: "medium", med.name)
-          if med.status != none { [ ] + status-label("(" + med.status + ")") }
+          if med.status != none { [ ] + status-label(upper("(" + med.status + ")")) }
         }),
       )
     }

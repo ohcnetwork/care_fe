@@ -1,6 +1,7 @@
 // CARE print library: shared page layout and components for Typst templates.
 // 1 CSS px is 0.75pt, as when browsers print, so `px(14)` matches `text-sm`.
 // Data reaches templates as JSON and is inserted as plain text: never `eval` it.
+// The one exception is `rich-text`, whose markup `markdownToTypst` escapes.
 
 // Prints use CSS sizes at 85%, on every paper size.
 #let print-scale = 0.85
@@ -205,6 +206,8 @@
   show quote.where(block: true): it => block(inset: (left: px(8)), stroke: (left: px(2) + gray(300)), it.body)
   set line(stroke: px(1) + gray(300))
   set block(spacing: px(8))
+  // Figtree has no `‣`, Typst's second-level marker.
+  set list(marker: ([•], [–]))
   fit-words(eval(markup, mode: "markup"))
 }
 
@@ -224,14 +227,13 @@
 /// A bordered table in the style of CAREUI's `Table`. `header` repeats on
 /// every page; `header-align` defaults to centre; `empty` is shown without rows;
 /// `outer` sets the outer border's sides and corner radius. Long words wrap
-/// in `fr` columns. `sizing-rows` sizes `auto` columns when `rows` span cells.
+/// in `fr` columns.
 #let data-table(
   columns: (),
   align: (),
   header: (),
   header-align: none,
   rows: (),
-  sizing-rows: none,
   empty: none,
   outer: (stroke: (:), radius: px(6)),
 ) = layout(size => {
@@ -241,20 +243,19 @@
   } else { header-align }
   let line = px(1) + border-color
   // Tighter padding on pages narrower than A4 portrait.
-  let narrow = size.width < 450pt * print-scale
+  let narrow = size.width < 450pt
   let inset = if narrow { (x: px(4), y: px(6)) } else { (x: px(8), y: px(8)) }
   let font-size = text.size
 
   // Shrink `auto` columns that take over 60% of the width.
   let sizes = columns
-  let measured = if sizing-rows != none { sizing-rows } else { rows }
-  if measured.len() > 0 and measured.all(r => r.len() == n) and columns.any(c => type(c) == fraction) {
+  if rows.len() > 0 and rows.all(r => r.len() == n) and columns.any(c => type(c) == fraction) {
     let content-of(c) = if type(c) == content and c.func() == table.cell { c.body } else { c }
     let width(c) = measure(text(size: font-size, weight: "medium", content-of(c))).width
     let longest-word(c) = if type(c) == str { calc.max(..c.split(" ").map(width)) } else { width(c) }
     let auto-cols = range(n).filter(i => columns.at(i) == auto)
-    let fit(i) = calc.max(width(header.at(i)), ..measured.map(r => width(r.at(i)))) + 2 * inset.x
-    let least(i) = calc.max(longest-word(header.at(i)), ..measured.map(r => longest-word(r.at(i)))) + 2 * inset.x
+    let fit(i) = calc.max(width(header.at(i)), ..rows.map(r => width(r.at(i)))) + 2 * inset.x
+    let least(i) = calc.max(longest-word(header.at(i)), ..rows.map(r => longest-word(r.at(i)))) + 2 * inset.x
     let fits = auto-cols.map(fit)
     let over = fits.sum(default: 0pt) - 0.6 * size.width
     if over > 0pt {
@@ -280,6 +281,8 @@
     clip: true,
     {
     set text(weight: "medium", fill: gray(950))
+    // Never split a row across pages.
+    set table.cell(breakable: false)
     fit-cells(columns, table(
       columns: sizes,
       inset: inset,

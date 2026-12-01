@@ -19,13 +19,13 @@
     below: px(16),
     inset: (bottom: px(8)),
     stroke: (bottom: px(1) + border-color),
-    fit-words({
-      text(size: text-size.lg, weight: "semibold", c.title)
+    {
+      text(size: text-size.lg, weight: "semibold", fit-words(c.title))
       if c.description != none and c.description != "" {
         linebreak()
-        text(fill: gray(500), c.description)
+        text(fill: gray(500), fit-words(c.description))
       }
-    }),
+    },
   )
 }
 
