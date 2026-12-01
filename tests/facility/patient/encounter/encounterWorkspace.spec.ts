@@ -4417,8 +4417,11 @@ test("location assignment cannot start before the encounter", async ({
   );
 
   await page.goto(`${fixture.basePath}/updates`);
+  await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("tab", { name: "Actions", exact: true }).click();
-  await page.getByRole("button", { name: "Assign Location" }).click();
+  await page
+    .getByRole("button", { name: "Update Location", exact: true })
+    .click();
   await page.getByText(ward.name, { exact: true }).click();
   await page.getByText(bed.name, { exact: true }).click();
   await page.getByRole("button", { name: "Add reserved bed" }).click();
