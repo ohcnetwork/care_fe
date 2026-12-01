@@ -17,6 +17,10 @@ import {
   type GroupedMedication,
   buildMedicationAdministrationPrintContent,
 } from "@/components/Medicine/MedicationAdministration/medicationAdministrationPrintData";
+import {
+  getUnprescribedProduct,
+  groupUnprescribedAdministrations,
+} from "@/components/Medicine/MedicationAdministration/utils";
 
 import useCurrentFacilitySilently from "@/pages/Facility/utils/useCurrentFacility";
 import encounterApi from "@/types/emr/encounter/encounterApi";
@@ -187,12 +191,26 @@ export const PrintMedicationAdministration = (props: {
     return weeks;
   }, [encounter]);
 
-  // Index administrations by request ID, date, and time slot
+  const unprescribedGroups = useMemo(
+    () =>
+      medicationAdministrations?.results
+        ? groupUnprescribedAdministrations(
+            medicationAdministrations.results,
+            productType,
+          )
+        : [],
+    [medicationAdministrations, productType],
+  );
+
+  // Index administrations by request ID (or by what was given when there is no
+  // prescription), date, and time slot
   const adminIndex = useMemo(() => {
     const index: AdministrationIndex = {};
 
     medicationAdministrations?.results?.forEach((admin) => {
-      const requestId = admin.request;
+      const requestId =
+        admin.request ?? getUnprescribedProduct(admin)?.productId;
+      if (!requestId) return;
       const adminDate = new Date(admin.occurrence_period_start);
       const dateKey = format(adminDate, "yyyy-MM-dd");
       const hour = adminDate.getHours();
@@ -223,7 +241,9 @@ export const PrintMedicationAdministration = (props: {
   if (requestsLoading || adminsLoading) return <PrintLoading />;
 
   const hasData =
-    groupedMedications.regular.length > 0 || groupedMedications.prn.length > 0;
+    groupedMedications.regular.length > 0 ||
+    groupedMedications.prn.length > 0 ||
+    unprescribedGroups.length > 0;
 
   if (!hasData) {
     return (
@@ -284,6 +304,7 @@ export const PrintMedicationAdministration = (props: {
           ? buildMedicationAdministrationPrintContent({
               encounter,
               groupedMedications,
+              unprescribedGroups,
               dateRanges,
               adminIndex,
               timeSlots,

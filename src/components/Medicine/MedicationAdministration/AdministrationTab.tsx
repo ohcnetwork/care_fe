@@ -44,12 +44,17 @@ import { DiscontinueConfirmDialog } from "./DiscontinueConfirmDialog";
 import { GroupedMedicationRow } from "./GroupedMedicationRow";
 import { MedicineAdminDialog } from "./MedicineAdminDialog";
 import { MedicineAdminSheet } from "./MedicineAdminSheet";
+import { UnprescribedMedicationRow } from "./UnprescribedMedicationRow";
 import {
   GroupedMedication,
   TIME_SLOTS,
+  UnprescribedMedicationGroup,
   createMedicationAdministrationRequest,
+  createRepeatAdministrationRequest,
   getLatestActiveRequest,
+  getUnprescribedProduct,
   groupMedicationsByProduct,
+  groupUnprescribedAdministrations,
   isTimeInSlot,
 } from "./utils";
 
@@ -234,6 +239,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       performers: Record<string, string>;
     }>(
       (acc, admin) => {
+        if (!admin.request) return acc;
         const existingDate = acc.dates[admin.request];
         const adminDate = new Date(admin.occurrence_period_start);
 
@@ -286,6 +292,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [administrationRequest, setAdministrationRequest] =
     useState<MedicationAdministrationRequest | null>(null);
+  // Name for the dialog when there is no prescription to take it from
+  const [unprescribedName, setUnprescribedName] = useState<string>();
 
   // State for grouped display
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -382,14 +390,15 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     [encounterId],
   );
 
+  // `medication` is null for an administration recorded without a prescription
   const handleEditAdministration = useCallback(
     (
-      medication: MedicationRequestRead,
+      medication: MedicationRequestRead | null,
       admin: MedicationAdministrationRead,
     ) => {
       setAdministrationRequest({
         id: admin.id,
-        request: admin.request,
+        ...(admin.request && { request: admin.request }),
         encounter: admin.encounter,
         note: admin.note || "",
         occurrence_period_start: admin.occurrence_period_start,
@@ -402,6 +411,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
         dosage: admin.dosage,
       });
       setSelectedMedication(medication);
+      setUnprescribedName(getUnprescribedProduct(admin)?.productName);
       setDialogOpen(true);
     },
     [],
@@ -432,6 +442,16 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     searchQuery,
     administrations?.results,
   ]);
+
+  // Administrations of this product type recorded without a prescription
+  const unprescribedGroups = useMemo(() => {
+    if (!administrationResults) return [];
+    const query = searchQuery.toLowerCase().trim();
+    return groupUnprescribedAdministrations(
+      administrationResults,
+      selectedProductType,
+    ).filter((group) => group.productName.toLowerCase().includes(query));
+  }, [administrationResults, searchQuery, selectedProductType]);
 
   // Handlers for grouped display
   const handleToggleExpand = useCallback((productId: string) => {
@@ -510,6 +530,21 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     [handleAdminister],
   );
 
+  const handleAdministerUnprescribedAgain = useCallback(
+    (group: UnprescribedMedicationGroup) => {
+      if (!encounterId) {
+        return;
+      }
+      setAdministrationRequest(
+        createRepeatAdministrationRequest(group, encounterId),
+      );
+      setSelectedMedication(null);
+      setUnprescribedName(group.productName);
+      setDialogOpen(true);
+    },
+    [encounterId],
+  );
+
   let content;
   if (!activeMedications || !stoppedMedications) {
     content = (
@@ -519,7 +554,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     );
   } else if (
     !activeMedications?.results?.length &&
-    !stoppedMedications?.results?.length
+    !stoppedMedications?.results?.length &&
+    !unprescribedGroups.length
   ) {
     content = (
       <EmptyState
@@ -535,7 +571,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     );
   } else if (
     searchQuery &&
-    !groupedMedications.some((g) => showStopped || g.hasActiveRequests)
+    !groupedMedications.some((g) => showStopped || g.hasActiveRequests) &&
+    !unprescribedGroups.length
   ) {
     content = <EmptyState searching searchQuery={searchQuery} />;
   } else {
@@ -657,6 +694,19 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                       productType={selectedProductType}
                     />
                   ))}
+
+                {unprescribedGroups.map((group) => (
+                  <UnprescribedMedicationRow
+                    key={group.productId}
+                    group={group}
+                    visibleSlots={visibleSlots}
+                    onEditAdministration={(admin) =>
+                      handleEditAdministration(null, admin)
+                    }
+                    onAdministerAgain={handleAdministerUnprescribedAgain}
+                    canWrite={canWrite}
+                  />
+                ))}
               </div>
             </div>
 
@@ -742,7 +792,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   variant="outline"
                   className="text-emerald-600 border-emerald-600 hover:bg-emerald-50"
                   onClick={() => setIsSheetOpen(true)}
-                  disabled={!activeMedications?.results?.length}
                 >
                   <CareIcon
                     icon={isMedication ? "l-syringe" : "l-utensils"}
@@ -798,7 +847,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
       <div>{content}</div>
 
-      {selectedMedication && administrationRequest && (
+      {administrationRequest && (
         <MedicineAdminDialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -806,18 +855,24 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             if (!open) {
               setAdministrationRequest(null);
               setSelectedMedication(null);
+              setUnprescribedName(undefined);
               setSelectedGroupForAdmin(null);
               queryClient.invalidateQueries({
                 queryKey: ["medication_administrations"],
               });
             }
           }}
-          medication={selectedMedication}
+          medication={selectedMedication ?? undefined}
+          productName={unprescribedName}
           lastAdministeredDate={
-            lastAdministeredDetails?.dates[selectedMedication.id]
+            selectedMedication
+              ? lastAdministeredDetails?.dates[selectedMedication.id]
+              : undefined
           }
           lastAdministeredBy={
-            lastAdministeredDetails?.performers[selectedMedication.id]
+            selectedMedication
+              ? lastAdministeredDetails?.performers[selectedMedication.id]
+              : undefined
           }
           administrationRequest={administrationRequest}
           patientId={patientId}

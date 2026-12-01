@@ -26,7 +26,10 @@ import { MedicineAdminForm } from "./MedicineAdminForm";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  medication: MedicationRequestRead;
+  /** Absent when editing an administration recorded without a prescription. */
+  medication?: MedicationRequestRead;
+  /** Name of what is given when there is no prescription */
+  productName?: string;
   lastAdministeredDate?: string;
   lastAdministeredBy?: string;
   administrationRequest: MedicationAdministrationRequest;
@@ -40,6 +43,7 @@ export const MedicineAdminDialog = ({
   open,
   onOpenChange,
   medication,
+  productName,
   lastAdministeredDate,
   lastAdministeredBy,
   administrationRequest: initialRequest,
@@ -108,9 +112,10 @@ export const MedicineAdminDialog = ({
 
         <div className="py-4">
           <MedicineAdminForm
-            key={medication.id}
+            key={medication?.id}
             formId="single"
             medication={medication}
+            productName={productName}
             lastAdministeredDate={lastAdministeredDate}
             lastAdministeredBy={lastAdministeredBy}
             administrationRequest={administrationRequest}
