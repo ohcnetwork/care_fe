@@ -16,12 +16,29 @@ import {
   buildPatientHeader,
 } from "@/print/patientDetails";
 import type { DispenseOrderRead } from "@/types/emr/dispenseOrder/dispenseOrder";
-import type { MedicationDispenseRead } from "@/types/emr/medicationDispense/medicationDispense";
+import {
+  MEDICATION_DISPENSE_CANCELLED_STATUSES,
+  type MedicationDispenseRead,
+} from "@/types/emr/medicationDispense/medicationDispense";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import { round } from "@/Utils/decimal";
 
 /** Between the instructions of one dispense; box-drawing dashes aren't in the print font. */
 const INSTRUCTION_SEPARATOR = "\n–\n";
+
+/**
+ * Drops dispenses that were cancelled, stopped, declined or entered in error.
+ * Editing a dispense cancels it and creates a replacement, so without this an
+ * edited item prints twice.
+ */
+export function getPrintableDispenses(
+  dispenses: MedicationDispenseRead[],
+): MedicationDispenseRead[] {
+  return dispenses.filter(
+    (dispense) =>
+      !MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(dispense.status),
+  );
+}
 
 export function buildDispenseOrderPrintContent({
   dispenseOrder,

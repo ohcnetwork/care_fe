@@ -4,7 +4,10 @@ import { useTranslation } from "react-i18next";
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
-import { buildDispenseOrderPrintContent } from "@/pages/Facility/services/pharmacy/dispenseOrderPrintData";
+import {
+  buildDispenseOrderPrintContent,
+  getPrintableDispenses,
+} from "@/pages/Facility/services/pharmacy/dispenseOrderPrintData";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import dispenseOrderApi from "@/types/emr/dispenseOrder/dispenseOrderApi";
 import { MedicationDispenseRead } from "@/types/emr/medicationDispense/medicationDispense";
@@ -39,7 +42,8 @@ export const PrintDispenseOrder = ({
     PaginatedResponse<MedicationDispenseRead>
   >({
     queryKey: ["medicationDispenses", dispenseOrderId, locationId],
-    queryFn: query(medicationDispenseApi.list, {
+    // Every page: a single request stops at the server's default page size.
+    queryFn: query.paginated(medicationDispenseApi.list, {
       queryParams: {
         order: dispenseOrderId,
         location: locationId,
@@ -60,7 +64,9 @@ export const PrintDispenseOrder = ({
     );
   }
 
-  if (!medicationDispenses?.results?.length) {
+  const dispenses = getPrintableDispenses(medicationDispenses?.results ?? []);
+
+  if (!dispenses.length) {
     return (
       <div className="flex h-50 items-center justify-center rounded-lg border-2 border-dashed p-4 text-gray-500 border-gray-200">
         {t("no_medication_dispenses_found")}
@@ -74,7 +80,7 @@ export const PrintDispenseOrder = ({
       title={`${t("dispense_order")} - ${dispenseOrder.patient.name}`}
       content={buildDispenseOrderPrintContent({
         dispenseOrder,
-        dispenses: medicationDispenses.results,
+        dispenses,
         patient: dispenseOrder.patient,
         t,
       })}
