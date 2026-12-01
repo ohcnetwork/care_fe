@@ -73,6 +73,7 @@ export function EncounterActions({
   const {
     data: fullEncounter,
     isFetching: isLoadingEncounter,
+    isError: loadFailed,
     refetch: loadEncounter,
   } = useQuery({
     queryKey: ["encounter", encounter.id],
@@ -115,9 +116,15 @@ export function EncounterActions({
   };
 
   const handleComplete = async () => {
-    // If loading the encounter failed (the error shows as a toast), the item
-    // stays enabled, and clicking it loads the encounter again.
-    const loaded = fullEncounter ?? (await loadEncounter()).data;
+    // Act only on a successful load. If loading failed (the error shows as a
+    // toast), the query can still hold an older copy, so the item stays
+    // enabled and clicking it loads the encounter again.
+    const loaded =
+      fullEncounter && !loadFailed
+        ? fullEncounter
+        : await loadEncounter().then((result) =>
+            result.isSuccess ? result.data : undefined,
+          );
     if (!loaded) return;
     // The card can be older than the encounter. If it is no longer active
     // (completed elsewhere), refresh the cards instead of completing it.
