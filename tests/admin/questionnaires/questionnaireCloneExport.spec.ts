@@ -6,6 +6,7 @@ import {
   apiBaseUrl,
   createQuestionnaireViaApi,
   QUESTIONNAIRE_DETAIL_URL,
+  takenSlugCreateStatus,
   trackQuestionnaireCreateRequests,
   type QuestionDefinition,
   type QuestionnaireRecord,
@@ -179,6 +180,8 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
     const submit = dialog.getByRole("button", { name: "Clone Questionnaire" });
     const slugLengthError =
       "Must be at least 5 characters and at most 50 characters";
+    const slugFormatError =
+      "Slug must only contain letters, numbers, underscores, and hyphens, and must start and end with a letter or number";
 
     await page.goto(`${LIST_PATH}/${source.id}`);
 
@@ -199,19 +202,24 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
       await expect(titleBox).toHaveAccessibleDescription(
         "This field is required",
       );
+      expect(creates).toHaveLength(0);
     });
 
     await test.step("Slug follows the slug rules", async () => {
-      await slugBox.fill("bad slug!");
-      await submit.click();
-      await expect(slugBox).toHaveAccessibleDescription(
-        "Slug must only contain letters, numbers, underscores, and hyphens, and must start and end with a letter or number",
-      );
-      await slugBox.fill("abc");
-      await expect(slugBox).toHaveAccessibleDescription(slugLengthError);
-      await slugBox.fill("a".repeat(51));
-      await expect(slugBox).toHaveAccessibleDescription(slugLengthError);
-      expect(creates).toHaveLength(0);
+      // With a valid title back, each submit can only be stopped by the slug.
+      await titleBox.fill(`${source.title} (Copy)`);
+      await expect(titleBox).toHaveAttribute("aria-invalid", "false");
+      for (const [slug, error] of [
+        ["bad slug!", slugFormatError],
+        ["abc", slugLengthError],
+        ["a".repeat(51), slugLengthError],
+      ]) {
+        await slugBox.fill(slug);
+        await submit.click();
+        await expect(slugBox).toHaveAccessibleDescription(error);
+        await expect(dialog).toBeVisible();
+        expect(creates).toHaveLength(0);
+      }
     });
 
     await test.step("Cancel creates nothing, and reopening starts over", async () => {
@@ -234,6 +242,10 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
       slug: `qv2-clone-twice-${stamp}`,
       questions: [stringQuestion("Clone note")],
     });
+    test.skip(
+      (await takenSlugCreateStatus(source.slug)) === 500,
+      "This backend predates care's taken-slug check (ENG-1250)",
+    );
     const sourcePath = `${LIST_PATH}/${source.id}`;
     const copySlug = `${source.slug}-copy`;
     const dialog = page.getByRole("dialog", { name: "Clone Questionnaire" });

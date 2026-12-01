@@ -143,26 +143,25 @@ export interface QuestionnaireRecord {
   questions: QuestionDefinition[];
 }
 
-/**
- * Creates an instance questionnaire through the API, for specs about what
- * happens to a questionnaire once it exists. Pass a unique title and slug.
- */
-export async function createQuestionnaireViaApi({
-  title,
-  slug,
-  description = "",
-  status = "draft",
-  subjectType = "encounter",
-  questions = [],
-}: {
+interface CreateQuestionnaireViaApiOptions {
   title: string;
   slug: string;
   description?: string;
   status?: "active" | "draft" | "retired";
   subjectType?: "encounter" | "patient";
   questions?: QuestionDefinition[];
-}): Promise<QuestionnaireRecord> {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/questionnaire/`, {
+}
+
+/** POSTs an instance questionnaire create. */
+function postInstanceQuestionnaire({
+  title,
+  slug,
+  description = "",
+  status = "draft",
+  subjectType = "encounter",
+  questions = [],
+}: CreateQuestionnaireViaApiOptions): Promise<Response> {
+  return fetch(`${apiBaseUrl()}/api/v1/questionnaire/`, {
     method: "POST",
     headers: adminApiHeaders(),
     body: JSON.stringify({
@@ -178,12 +177,39 @@ export async function createQuestionnaireViaApi({
       questions,
     }),
   });
+}
+
+/**
+ * Creates an instance questionnaire through the API, for specs about what
+ * happens to a questionnaire once it exists. Pass a unique title and slug.
+ */
+export async function createQuestionnaireViaApi(
+  options: CreateQuestionnaireViaApiOptions,
+): Promise<QuestionnaireRecord> {
+  const response = await postInstanceQuestionnaire(options);
   if (!response.ok) {
     throw new Error(
       `Failed to create questionnaire: ${response.status} — ${await response.text()}`,
     );
   }
   return (await response.json()) as QuestionnaireRecord;
+}
+
+/**
+ * The status the API answers a create that reuses `takenSlug`, the slug of
+ * an existing instance questionnaire. care rejects it with a 400 since
+ * ENG-1250 (ohcnetwork/care#3851). Older backends fail it with a 500 from
+ * the database constraint, and save a taken slug that differs only in case,
+ * so the taken-slug specs skip on them. Neither creates anything.
+ */
+export async function takenSlugCreateStatus(
+  takenSlug: string,
+): Promise<number> {
+  const response = await postInstanceQuestionnaire({
+    title: `Taken slug ${takenSlug}`,
+    slug: takenSlug,
+  });
+  return response.status;
 }
 
 /** Reads a questionnaire through the API. */

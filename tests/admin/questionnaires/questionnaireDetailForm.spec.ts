@@ -11,6 +11,7 @@ import {
   questionnaireIdFromUrl,
   questionnaireStatusRadio,
   saveQuestionnaireStatus,
+  takenSlugCreateStatus,
 } from "tests/helper/questionnaireV2";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
@@ -219,6 +220,10 @@ test.describe("Questionnaire v2 detail form (admin)", () => {
       title: `QV2 Taken ${stamp}`,
       slug: `qv2-taken-${stamp}`,
     });
+    test.skip(
+      (await takenSlugCreateStatus(taken.slug)) === 500,
+      "This backend predates care's taken-slug check (ENG-1250)",
+    );
     const detailUrl = await createQuestionnaire(page, {
       basePath: LIST_PATH,
       title: `QV2 Duplicate ${stamp}`,
