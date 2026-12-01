@@ -318,9 +318,6 @@ export function WorkspaceForm({
             disabled={busy}
             href={returnPath}
             back
-            onClick={(event) => {
-              if (busy) event.preventDefault();
-            }}
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             <span className="sr-only">{t("back")}</span>

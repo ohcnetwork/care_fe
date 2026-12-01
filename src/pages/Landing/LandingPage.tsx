@@ -207,7 +207,11 @@ export function LandingPage() {
                   className="w-full sm:w-3/12"
                   disabled={!selectedOrganization}
                   to="/facilities"
-                  search={{ organization: selectedOrganization?.id.toString() }}
+                  search={
+                    selectedOrganization
+                      ? { organization: selectedOrganization.id.toString() }
+                      : {}
+                  }
                 >
                   <span className="bg-linear-to-b from-white/15 to-transparent"></span>
                   {t("search_facilities")}

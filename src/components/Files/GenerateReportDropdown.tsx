@@ -117,7 +117,11 @@ export function GenerateReportDropdown({
   if (!search && (isLoading || templates.length === 1)) {
     const singleTemplateUrl = !isLoading ? templates[0]?.url : undefined;
     return (
-      <ButtonHrefLink variant="outline_primary" href={singleTemplateUrl}>
+      <ButtonHrefLink
+        variant="outline_primary"
+        disabled={!singleTemplateUrl}
+        href={singleTemplateUrl ?? ""}
+      >
         {isLoading ? (
           <Loader2 className="size-4 animate-spin" />
         ) : (

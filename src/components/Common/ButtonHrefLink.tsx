@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import { Button } from "@/components/ui/button";
 
 import {
@@ -7,33 +9,36 @@ import {
 
 import { HrefLink, type HrefLinkProps } from "@/lib/router/HrefLink";
 
-interface ButtonHrefLinkProps
-  extends Omit<HrefLinkProps, "href">, ButtonLinkStyleProps {
-  /** The URL. Without one, it renders a disabled `<button>`. */
-  href: string | undefined;
+interface ButtonHrefLinkProps extends HrefLinkProps, ButtonLinkStyleProps {
+  ref?: Ref<HTMLAnchorElement>;
 }
 
 /**
  * An `HrefLink` styled as a `Button`, for a URL that is built at runtime.
- * While `disabled`, or without an `href`, it renders a disabled `<button>`.
+ * While `disabled`, it renders a disabled `<button>` that keeps the link's
+ * `ref`, `className`, `style`, `id`, `title`, `aria-*` and `data-*` props.
  * For a known route, use `ButtonLink`.
  */
 export function ButtonHrefLink({
   variant,
   size,
   className,
+  style,
   disabled,
-  href,
+  ref,
   children,
   ...props
 }: ButtonHrefLinkProps) {
-  if (disabled || href === undefined) {
+  if (disabled) {
     return (
       <Button
         {...disabledButtonProps(props)}
+        // A ref from a trigger (`TooltipTrigger asChild`, …) gets the button.
+        ref={ref as Ref<HTMLButtonElement>}
         variant={variant}
         size={size}
         className={className}
+        style={style}
         disabled
       >
         {children}
@@ -41,8 +46,14 @@ export function ButtonHrefLink({
     );
   }
   return (
-    <Button variant={variant} size={size} className={className} asChild>
-      <HrefLink href={href} {...props}>
+    <Button
+      variant={variant}
+      size={size}
+      className={className}
+      style={style}
+      asChild
+    >
+      <HrefLink ref={ref} {...props}>
         {children}
       </HrefLink>
     </Button>
