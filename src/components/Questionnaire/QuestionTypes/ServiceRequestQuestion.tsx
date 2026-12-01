@@ -446,15 +446,16 @@ export function ServiceRequestQuestion({
   const { t } = useTranslation();
   const currentUser = useAuthUser() as CurrentUserRead;
 
-  // All active orders already placed in this encounter, so the doctor can spot
-  // a test that is already ordered before ordering it again. maxPages only
-  // bounds a pathological encounter (1000 orders at the 200-per-page limit).
+  // Active orders across the patient's encounters in this facility (`show_all`),
+  // so a test that is already ordered can be flagged. maxPages only bounds a
+  // pathological patient (1000 orders at the 200-per-page limit).
   const { data: pendingServiceRequests } = useQuery({
-    queryKey: ["serviceRequests", facilityId, "pending", encounterId],
+    queryKey: ["serviceRequests", facilityId, "pending", encounterId, "all"],
     queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
       pathParams: { facilityId },
       queryParams: {
         encounter: encounterId,
+        show_all: true,
         status: Status.active,
         do_not_perform: false,
       },
@@ -990,6 +991,7 @@ export function ServiceRequestQuestion({
       {pendingServiceRequests && (
         <PendingServiceRequests
           serviceRequests={pendingServiceRequests.results}
+          currentEncounterId={encounterId}
         />
       )}
 

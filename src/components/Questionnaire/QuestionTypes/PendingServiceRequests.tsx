@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/collapsible";
 import { EyebrowTitle, Muted } from "@/components/ui/typography";
 
-import { formatName, relativeTime } from "@/Utils/utils";
+import { formatDateTime, formatName, relativeTime } from "@/Utils/utils";
+import { ENCOUNTER_CLASS_ICONS } from "@/types/emr/encounter/encounter";
 import {
   Priority,
   SERVICE_REQUEST_PRIORITY_COLORS,
@@ -21,13 +22,15 @@ import {
 
 interface PendingServiceRequestsProps {
   serviceRequests: ServiceRequestReadSpec[];
+  currentEncounterId: string;
 }
 
 export function PendingServiceRequests({
   serviceRequests,
+  currentEncounterId,
 }: PendingServiceRequestsProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   if (!serviceRequests.length) return null;
 
@@ -55,47 +58,73 @@ export function PendingServiceRequests({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <ul className="max-h-64 divide-y divide-soft-border overflow-y-auto border-t border-soft-border">
-          {serviceRequests.map((serviceRequest) => (
-            <li
-              key={serviceRequest.id}
-              className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-            >
-              <div className="min-w-0">
-                <p
-                  className="truncate text-sm font-medium text-foreground"
-                  title={serviceRequest.title}
-                >
-                  {serviceRequest.title}
-                </p>
-                <Muted className="text-xs leading-4">
-                  {[
-                    t("ordered_time_ago", {
-                      time: relativeTime(serviceRequest.created_date),
-                    }),
-                    serviceRequest.requester &&
-                      formatName(serviceRequest.requester),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Muted>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
-                {serviceRequest.priority !== Priority.routine && (
-                  <Badge
-                    variant={
-                      SERVICE_REQUEST_PRIORITY_COLORS[serviceRequest.priority]
-                    }
-                    size="sm"
+          {serviceRequests.map((serviceRequest) => {
+            const { encounter } = serviceRequest;
+            const ClassIcon = ENCOUNTER_CLASS_ICONS[encounter.encounter_class];
+            const encounterStart =
+              encounter.period.start ?? encounter.created_date;
+            return (
+              <li
+                key={serviceRequest.id}
+                className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+              >
+                <div className="min-w-0">
+                  <p
+                    className="truncate text-sm font-medium text-foreground"
+                    title={serviceRequest.title}
                   >
-                    {t(serviceRequest.priority)}
+                    {serviceRequest.title}
+                  </p>
+                  <Muted className="text-xs leading-4">
+                    {[
+                      t("ordered_time_ago", {
+                        time: relativeTime(serviceRequest.created_date),
+                      }),
+                      serviceRequest.requester &&
+                        formatName(serviceRequest.requester),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Muted>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-4 text-soft-foreground">
+                    <ClassIcon className="size-3 shrink-0" aria-hidden="true" />
+                    <time dateTime={encounterStart}>
+                      {formatDateTime(encounterStart, "DD MMM YYYY")}
+                    </time>
+                    <span
+                      aria-hidden="true"
+                      className="text-disabled-foreground"
+                    >
+                      ·
+                    </span>
+                    <span>
+                      {t(`encounter_class__${encounter.encounter_class}`)}
+                    </span>
+                    {encounter.id === currentEncounterId && (
+                      <Badge variant="primary" size="xs" className="rounded-sm">
+                        {t("current_encounter")}
+                      </Badge>
+                    )}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1">
+                  {serviceRequest.priority !== Priority.routine && (
+                    <Badge
+                      variant={
+                        SERVICE_REQUEST_PRIORITY_COLORS[serviceRequest.priority]
+                      }
+                      size="sm"
+                    >
+                      {t(serviceRequest.priority)}
+                    </Badge>
+                  )}
+                  <Badge variant="secondary" size="sm">
+                    {t(serviceRequest.category)}
                   </Badge>
-                )}
-                <Badge variant="secondary" size="sm">
-                  {t(serviceRequest.category)}
-                </Badge>
-              </div>
-            </li>
-          ))}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </CollapsibleContent>
     </Collapsible>
