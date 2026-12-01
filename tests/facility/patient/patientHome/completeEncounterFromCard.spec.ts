@@ -58,6 +58,44 @@ test.describe("Complete an encounter from its card", () => {
     ).toHaveCount(0);
   });
 
+  test("shows the encounter completed when the list cannot refetch", async ({
+    page,
+  }) => {
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(getFacilityId());
+    await openPatientHome(page, patientId);
+
+    await page.getByRole("button", { name: "Encounter Actions" }).click();
+    await page.getByRole("menuitem", { name: "Complete Encounter" }).click();
+
+    // Enter confirms: the dialog opens on Mark as Complete, not on Cancel.
+    const confirm = page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Mark as Complete/ });
+    await expect(confirm).toBeFocused();
+
+    // A user whose access to the patient came through this encounter loses
+    // it once the encounter closes, so the list's refetch is refused.
+    await page.route(
+      (url) =>
+        url.pathname === "/api/v1/encounter/" &&
+        url.searchParams.get("patient") === patientId,
+      (route) =>
+        route.fulfill({
+          status: 403,
+          json: { detail: "User cannot access patient" },
+        }),
+    );
+    await page.keyboard.press("Enter");
+
+    await expectToast(page, "Encounter Completed");
+    await expect.poll(() => getEncounterStatus(encounterId)).toBe("completed");
+    const badge = (text: string) =>
+      page.locator('[data-slot="badge"]').filter({ hasText: text });
+    await expect(badge("Completed")).toBeVisible();
+    await expect(badge("In Progress")).toHaveCount(0);
+  });
+
   test("sends an inpatient encounter to the discharge form", async ({
     page,
   }) => {

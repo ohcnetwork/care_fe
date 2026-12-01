@@ -23,6 +23,32 @@ export const encounterRequiresDischarge = (
   encounter.status !== EncounterStatus.DISCHARGED;
 
 /**
+ * Writes a closed encounter's status and period into the cached encounter
+ * lists. Their refetch can be refused: a user whose access to the patient
+ * came through this encounter loses it once the encounter closes, and the
+ * list would keep showing it as active.
+ */
+function patchCachedEncounterLists(
+  queryClient: QueryClient,
+  closed: Pick<EncounterRead, "id" | "status" | "period">,
+) {
+  for (const key of ["encounters", "encounterHistory"]) {
+    queryClient.setQueriesData({ queryKey: [key] }, (data: unknown) => {
+      const results = (data as { results?: unknown } | undefined)?.results;
+      if (!Array.isArray(results)) return data;
+      return {
+        ...(data as object),
+        results: results.map((item: { id?: string }) =>
+          item.id === closed.id
+            ? { ...item, status: closed.status, period: closed.period }
+            : item,
+        ),
+      };
+    });
+  }
+}
+
+/**
  * Refreshes the encounter lists and cards that show an encounter's status,
  * including the bed board's tiles and booking sheet, which show the
  * encounter embedded in its facility's locations.
@@ -48,10 +74,13 @@ export function useEncounterProgressController({
 
   const { mutate: executeBatch, isPending } = useBatchRequest({
     onSuccess: ({ results }) => {
-      if (results.some((r) => r.reference_id === "encounter-closed")) {
+      const closed = results.find((r) => r.reference_id === "encounter-closed");
+      if (closed) {
         queryClient.invalidateQueries({
           queryKey: ["encounter", encounter.id],
         });
+        const data = closed.data as EncounterRead | undefined;
+        if (data?.id) patchCachedEncounterLists(queryClient, data);
         refreshEncounterViews(queryClient, encounter.facility.id);
         toast.success(t("encounter_marked_as_complete"));
       }
