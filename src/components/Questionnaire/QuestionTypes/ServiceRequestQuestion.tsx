@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -29,6 +29,7 @@ import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Code } from "@/types/base/code/code";
 import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
 import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
@@ -65,6 +66,11 @@ import { Decimal } from "decimal.js";
 
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { filterStructuredQuestionnaireSlugs } from "@/components/Questionnaire/data/StructuredFormData";
+
+// Older service requests can have no code; those must never match each other.
+function codeKey(code: Code | null | undefined) {
+  return code?.system && code.code ? `${code.system}|${code.code}` : undefined;
+}
 
 export function buildServiceRequestForTemplate(
   serviceRequest: ServiceRequestApplyActivityDefinitionSpec,
@@ -441,7 +447,8 @@ export function ServiceRequestQuestion({
   const currentUser = useAuthUser() as CurrentUserRead;
 
   // All active orders already placed in this encounter, so the doctor can spot
-  // a test that is already ordered before ordering it again.
+  // a test that is already ordered before ordering it again. maxPages only
+  // bounds a pathological encounter (1000 orders at the 200-per-page limit).
   const { data: pendingServiceRequests } = useQuery({
     queryKey: ["serviceRequests", facilityId, "pending", encounterId],
     queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
@@ -451,13 +458,18 @@ export function ServiceRequestQuestion({
         status: Status.active,
         do_not_perform: false,
       },
+      maxPages: 5,
       silent: true,
     }),
   });
-  const pendingCodes = new Set(
-    pendingServiceRequests?.results.map(
-      (sr) => `${sr.code?.system}|${sr.code?.code}`,
-    ),
+  const pendingCodes = useMemo(
+    () =>
+      new Set(
+        pendingServiceRequests?.results
+          .map((sr) => codeKey(sr.code))
+          .filter(Boolean),
+      ),
+    [pendingServiceRequests],
   );
   const [selectedActivityDefinition, setSelectedActivityDefinition] = useState<
     string | null
@@ -999,7 +1011,7 @@ export function ServiceRequestQuestion({
           requester={serviceRequest.service_request.requester}
           onRequesterChange={(user) => handleRequesterChange(index, user)}
           alreadyOrdered={pendingCodes.has(
-            `${serviceRequest.service_request.code?.system}|${serviceRequest.service_request.code?.code}`,
+            codeKey(serviceRequest.service_request.code),
           )}
         />
       ))}

@@ -61,8 +61,11 @@ export function PendingServiceRequests({
               className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">
-                  {serviceRequest.title || serviceRequest.code?.display}
+                <p
+                  className="truncate text-sm font-medium text-foreground"
+                  title={serviceRequest.title}
+                >
+                  {serviceRequest.title}
                 </p>
                 <Muted className="text-xs leading-4">
                   {[
