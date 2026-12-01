@@ -636,8 +636,13 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         {lastAdministeredDate && (
           <p className="text-sm text-gray-500">
             {t("last_administered")}{" "}
-            {formatDistanceToNow(new Date(lastAdministeredDate))} {t("ago")}{" "}
-            {lastAdministeredBy && `${t("by")} ${lastAdministeredBy}`}
+            {formatDistanceToNow(new Date(lastAdministeredDate))} {t("ago")}
+            {lastAdministeredBy && (
+              <>
+                {" · "}
+                {t("recorded_by")} {lastAdministeredBy}
+              </>
+            )}
           </p>
         )}
         <p className="text-sm text-gray-500">
@@ -645,8 +650,13 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
           {formatDistanceToNow(
             new Date(medication.authored_on || medication.created_date),
           )}{" "}
-          {t("ago")} {t("by")}{" "}
-          {formatName(medication.requester ?? medication.created_by)}
+          {t("ago")}
+          {medication.requester && (
+            <>
+              {" "}
+              {t("by")} {formatName(medication.requester)}
+            </>
+          )}
         </p>
       </div>
 
