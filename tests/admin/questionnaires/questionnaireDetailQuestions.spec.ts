@@ -206,6 +206,19 @@ test.describe("Questionnaire v2 detail questions (admin)", () => {
       ).toHaveCount(2);
     });
 
+    // The group is still the second row here, so selecting the first
+    // question can't pass for opening the group.
+    await test.step("The group's Edit opens the studio on the group", async () => {
+      await openRowMenu(page, group);
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await expect(page).toHaveURL(atPath(`${detailPath}/edit`));
+      await expect(
+        page.getByRole("textbox", { name: "Question Title" }),
+      ).toHaveValue(group);
+      await page.getByRole("link", { name: "Back" }).click();
+      await expect(page).toHaveURL(atPath(detailPath));
+    });
+
     await test.step("Moving the group up carries its sub-questions, in order", async () => {
       await openRowMenu(page, group);
       await page.getByRole("menuitem", { name: "Move Up" }).click();
@@ -218,15 +231,6 @@ test.describe("Questionnaire v2 detail questions (admin)", () => {
       expect(saved.questions[0].questions?.map(({ text }) => text)).toEqual(
         subQuestions,
       );
-    });
-
-    await test.step("The group's Edit opens the studio on the group", async () => {
-      await openRowMenu(page, group);
-      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
-      await expect(page).toHaveURL(atPath(`${detailPath}/edit`));
-      await expect(
-        page.getByRole("textbox", { name: "Question Title" }),
-      ).toHaveValue(group);
     });
   });
 

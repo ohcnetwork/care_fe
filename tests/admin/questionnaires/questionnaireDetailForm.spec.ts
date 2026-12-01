@@ -184,6 +184,9 @@ test.describe("Questionnaire v2 detail form (admin)", () => {
     });
 
     await test.step("A slug with spaces or symbols is rejected", async () => {
+      // With a valid title back, the slug is all that can stop the save.
+      await titleBox.fill(title);
+      await expect(titleBox).toHaveAttribute("aria-invalid", "false");
       await slugBox.fill("bad slug!");
       await save.click();
       await expect(slugBox).toHaveAttribute("aria-invalid", "true");
