@@ -245,6 +245,11 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
                 </Button>
                 <HrefLink
                   href={link.link}
+                  {...(new URL(link.link, window.location.origin).origin !==
+                    window.location.origin && {
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                  })}
                   className="block h-full rounded-xl ring-primary-400 ring-offset-2 transition-all duration-200 hover:ring-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
                 >
                   <Card className="h-full rounded-xl border border-border bg-muted p-1">
