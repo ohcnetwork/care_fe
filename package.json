@@ -3,6 +3,7 @@
   "version": "3.0.5",
   "description": "Care is a Digital Public Good enabling TeleICU & Decentralised Administration of Healthcare Capacity across States.",
   "private": true,
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git@github.com:ohcnetwork/care_fe.git"
