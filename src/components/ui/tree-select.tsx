@@ -71,7 +71,7 @@ export interface TreeSelectPagination {
   /** parentId is null for the top level. */
   hasMore: (parentId: string | null) => boolean;
   isLoading: (parentId: string | null) => boolean;
-  /** The last load of this level failed. It then shows a retry button instead of loading on scroll. */
+  /** The last load of this level failed. It then shows a retry button, which calls `loadMore`, instead of loading on scroll or saying the level is empty. */
   hasFailed?: (parentId: string | null) => boolean;
   loadMore: (parentId: string | null) => void;
 }
@@ -480,6 +480,27 @@ function TreeSelect(props: TreeSelectProps) {
     if (document.activeElement === searchRef.current) event.preventDefault();
   };
 
+  const loadFailed = (parentId: string | null) => (
+    <>
+      {t("failed_to_load_options")}
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        onPointerDown={preserveSearchFocus}
+        onClick={(event) => {
+          // Retrying replaces this button, so a keyboard press (detail 0)
+          // returns focus to the search box. Taps don't, so they don't open
+          // the on-screen keyboard.
+          if (event.detail === 0) searchRef.current?.focus();
+          pagination?.loadMore(parentId);
+        }}
+      >
+        {t("retry")}
+      </Button>
+    </>
+  );
+
   const renderRows = (
     rows: TreeRow[],
     depth = 1,
@@ -704,16 +725,7 @@ function TreeSelect(props: TreeSelectProps) {
             role="presentation"
             className="text-soft-foreground flex items-center justify-center gap-2 p-2 text-sm"
           >
-            {t("failed_to_load_options")}
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              onPointerDown={preserveSearchFocus}
-              onClick={() => pagination.loadMore(parentId)}
-            >
-              {t("retry")}
-            </Button>
+            {loadFailed(parentId)}
           </li>
         ) : (
           <LoadMoreSentinel
@@ -770,6 +782,10 @@ function TreeSelect(props: TreeSelectProps) {
         ) : pagination?.isLoading(null) ? (
           <div className="flex justify-center py-8">
             <Spinner />
+          </div>
+        ) : pagination?.hasFailed?.(null) ? (
+          <div className="text-soft-foreground flex items-center justify-center gap-2 px-2 py-8 text-sm">
+            {loadFailed(null)}
           </div>
         ) : (
           <p className="text-soft-foreground px-2 py-8 text-center text-sm">

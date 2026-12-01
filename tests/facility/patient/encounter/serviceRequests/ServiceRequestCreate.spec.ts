@@ -222,6 +222,47 @@ test.describe("Patient Service Request Tab", () => {
     await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
   });
 
+  test("should retry the top-level categories from the keyboard", async ({
+    page,
+  }) => {
+    // Fail the first load of the root categories, which starts as soon as
+    // the question renders.
+    const rootCategories = (url: URL) =>
+      url.pathname.endsWith("/resource_category/") &&
+      url.searchParams.get("parent") === "";
+    await page.route(rootCategories, (route) => route.abort());
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await expect(block).toHaveCount(1);
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    const failed = page.getByText("Couldn't load these options.");
+    await expect(failed).toBeVisible();
+    await expect(page.getByText("No results found")).toBeHidden();
+
+    await page.unroute(rootCategories);
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    // The button goes away while retrying, so focus returns to the search box.
+    await expect(
+      page.getByRole("combobox", {
+        name: "Search activity definitions",
+        exact: true,
+      }),
+    ).toBeFocused();
+    await expect(
+      page.getByRole("treeitem", { name: "Lab Tests", exact: true }),
+    ).toBeVisible();
+    await expect(failed).toBeHidden();
+  });
+
   test("ensure unit is autofilled for observations in service request", async ({
     page,
   }) => {

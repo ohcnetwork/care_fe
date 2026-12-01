@@ -336,9 +336,13 @@ export default function ActivityDefinitionTreeSelect({
         ? root.isFetching || root.isFetchingNextPage
         : !!contents[categorySlug(parentId)]?.loading,
     hasFailed: (parentId) =>
-      parentId !== null && !!contents[categorySlug(parentId)]?.failed,
+      parentId === null
+        ? root.isError
+        : !!contents[categorySlug(parentId)]?.failed,
     loadMore: (parentId) => {
       if (parentId !== null) void load(categorySlug(parentId));
+      // A failed first page has no next page to fetch, so load it again.
+      else if (root.isError && !root.isFetchNextPageError) void root.refetch();
       else if (root.hasNextPage && !root.isFetchingNextPage)
         void root.fetchNextPage();
     },
