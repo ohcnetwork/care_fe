@@ -3719,7 +3719,7 @@
   "pin_page_description": "Pin this page to your dashboard for quick access.",
   "pin_page_limit_reached": "You have reached the maximum of {{max}} pinned links for this facility. Please unpin an existing link before adding a new one.",
   "pin_page_shortcut": "Pin page",
-  "pin_page_title_placeholder": "Enter a custom title for the pinned link (optional)",
+  "pin_page_title_placeholder": "Enter a title for the pinned link",
   "pincode": "PIN Code",
   "pincode_must_be_6_digits": "Pincode must be 6 digits",
   "pinned_links": "Pinned Links",

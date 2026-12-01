@@ -29,7 +29,10 @@ enum ActionType {
 // Action types for preferences reducer
 type PreferencesAction =
   | { type: ActionType.ADD_CUSTOM_LINK; payload: QuickLinkCustom }
-  | { type: ActionType.REMOVE_CUSTOM_LINK; payload: string }
+  | {
+      type: ActionType.REMOVE_CUSTOM_LINK;
+      payload: { link: string; facilityId?: string };
+    }
   | { type: ActionType.UPDATE_CUSTOM_LINK; payload: QuickLinkCustom }
   | { type: ActionType.BLACKLIST_SHORTCUT; payload: string }
   | { type: ActionType.UNBLACKLIST_SHORTCUT; payload: string }
@@ -68,8 +71,12 @@ function preferencesReducer(
         ...state,
         facility_quick_links: {
           ...facilityQuickLinks,
+          // Remove only the link visible in this facility (its own or a global one).
           custom_links: facilityQuickLinks.custom_links?.filter(
-            (link) => link.link !== action.payload,
+            (link) =>
+              link.link !== action.payload.link ||
+              (!!link.facilityId &&
+                link.facilityId !== action.payload.facilityId),
           ),
         },
       };
@@ -80,7 +87,10 @@ function preferencesReducer(
         facility_quick_links: {
           ...facilityQuickLinks,
           custom_links: facilityQuickLinks.custom_links?.map((link) =>
-            link.link === action.payload.link ? action.payload : link,
+            link.link === action.payload.link &&
+            link.facilityId === action.payload.facilityId
+              ? action.payload
+              : link,
           ),
         },
       };
@@ -257,10 +267,10 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
     (linkHref: string) => {
       updatePreferences({
         type: ActionType.REMOVE_CUSTOM_LINK,
-        payload: linkHref,
+        payload: { link: linkHref, facilityId },
       });
     },
-    [updatePreferences],
+    [updatePreferences, facilityId],
   );
 
   const updateCustomLink = useCallback(
@@ -321,16 +331,13 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
     [facilityQuickLinks.blacklist],
   );
 
-  // Helper to check if a link is a custom link
+  // A facility checks the links it shows; a global link must not clash with any facility.
   const isCustomLink = useCallback(
-    (linkHref: string) => {
-      return (
-        facilityQuickLinks.custom_links?.some(
-          (link) => link.link === linkHref,
-        ) ?? false
-      );
-    },
-    [facilityQuickLinks.custom_links],
+    (linkHref: string) =>
+      (facilityId ? customLinks : (facilityQuickLinks.custom_links ?? [])).some(
+        (link) => link.link === linkHref,
+      ),
+    [facilityId, customLinks, facilityQuickLinks.custom_links],
   );
 
   return {
