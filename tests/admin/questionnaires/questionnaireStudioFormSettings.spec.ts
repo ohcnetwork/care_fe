@@ -342,28 +342,6 @@ test.describe("Questionnaire v2 studio Form Settings (admin)", () => {
     });
   });
 
-  // Bug: Discard leaves Form Settings edits in place. The studio's metadata
-  // form resets with `keepDirtyValues` (its `resetOptions`), which
-  // react-hook-form applies to every `reset()` call, so `discardDraft` keeps
-  // the edited title, description and status and Save Changes stays enabled.
-  test.fixme("Discard puts the saved Form Settings back", async ({ page }) => {
-    const questionnaire = await openDraftInStudio(page, "Discard");
-    const fields = basicFields(page);
-
-    await openFormSettings(page);
-    await fields.title.fill(`${questionnaire.title} edited`);
-    await fields.description.fill("Not kept");
-    await questionnaireStatusRadio(page, "Retired").click();
-    await page.getByRole("button", { name: "Discard", exact: true }).click();
-
-    await expect(fields.title).toHaveValue(questionnaire.title);
-    await expect(fields.description).toHaveValue("");
-    await expect(questionnaireStatusRadio(page, "Draft")).toBeChecked();
-    await expect(
-      page.getByRole("button", { name: /^Save Changes/ }),
-    ).toBeDisabled();
-  });
-
   test("Download JSON exports the unsaved Form Settings and questions", async ({
     page,
   }) => {

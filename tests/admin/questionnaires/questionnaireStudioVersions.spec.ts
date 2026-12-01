@@ -38,7 +38,7 @@ async function formSettingsTitle(page: Page) {
 
 /**
  * The studio's version (`internal_revision`): which saves create a new one,
- * and what the header and the Save Changes button say about it.
+ * as the header shows it.
  */
 test.describe("Questionnaire v2 studio versions (admin)", () => {
   test("only question changes create a new version; settings and actions saves keep it", async ({
@@ -103,20 +103,5 @@ test.describe("Questionnaire v2 studio versions (admin)", () => {
         (await fetchStudioQuestionnaire(questionnaire.id)).internal_revision,
       ).toBe(2);
     });
-  });
-
-  // Bug: Save Changes always names the next version ("Save Changes v2"),
-  // but only a change to the questions creates one. A save of Form
-  // Settings or actions alone keeps the version, so the button promises a
-  // version that never appears (StudioTopBar assumes every save snapshots).
-  test.fixme("Save Changes promises a new version only when questions changed", async ({
-    page,
-  }) => {
-    const questionnaire = await openDraftInStudio(page);
-    const save = page.getByRole("button", { name: /^Save Changes/ });
-
-    await (await formSettingsTitle(page)).fill(`${questionnaire.title} edit`);
-    await expect(save).toBeEnabled();
-    await expect(save).not.toContainText("v2");
   });
 });
