@@ -44,7 +44,6 @@ import {
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
-import { navigate } from "@/lib/router/navigate";
 import { ServiceRequestSelectionBar } from "@/pages/Facility/services/serviceRequests/components/ServiceRequestSelectionBar";
 import {
   type ServiceRequestSelection,
@@ -65,6 +64,7 @@ import locationApi from "@/types/location/locationApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
+import { Link } from "@tanstack/react-router";
 
 function EmptyState() {
   const { t } = useTranslation();
@@ -156,22 +156,18 @@ function ServiceRequestCard({
               </div>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId",
-                params: {
-                  facilityId,
-                  locationId,
-                  serviceRequestId: request.id,
-                },
-              })
-            }
-          >
-            <CareIcon icon="l-edit" />
-            {t("see_details")}
+          <Button variant="outline" size="sm" asChild>
+            <Link
+              to="/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId"
+              params={{
+                facilityId,
+                locationId,
+                serviceRequestId: request.id,
+              }}
+            >
+              <CareIcon icon="l-edit" />
+              {t("see_details")}
+            </Link>
           </Button>
         </div>
       </CardContent>

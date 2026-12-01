@@ -69,9 +69,11 @@ export function ActionConfigurationList() {
               {t("action_configurations_description")}
             </p>
           </div>
-          <Button onClick={() => navigate({ to: "/admin/actions/new" })}>
-            <Plus className="size-4" />
-            {t("action_configuration_new")}
+          <Button asChild>
+            <Link to="/admin/actions/new">
+              <Plus className="size-4" />
+              {t("action_configuration_new")}
+            </Link>
           </Button>
         </div>
 

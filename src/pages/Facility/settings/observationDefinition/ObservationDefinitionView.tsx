@@ -38,6 +38,7 @@ import {
   ObservationDefinitionStatus,
 } from "@/types/emr/observationDefinition/observationDefinition";
 import observationDefinitionApi from "@/types/emr/observationDefinition/observationDefinitionApi";
+import { Link } from "@tanstack/react-router";
 
 interface Props {
   facilityId: string;
@@ -315,17 +316,14 @@ export default function ObservationDefinitionView({
                 {t("delete")}
               </Button>
             )}
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/observation_definitions/$observationSlug/edit",
-                  params: { facilityId, observationSlug: definition.slug },
-                })
-              }
-            >
-              <CareIcon icon="l-pen" className="mr-2 size-4" />
-              {t("edit")}
+            <Button variant="outline" asChild>
+              <Link
+                to="/facility/$facilityId/settings/observation_definitions/$observationSlug/edit"
+                params={{ facilityId, observationSlug: definition.slug }}
+              >
+                <CareIcon icon="l-pen" className="mr-2 size-4" />
+                {t("edit")}
+              </Link>
             </Button>
           </div>
         </div>

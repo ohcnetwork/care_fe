@@ -7,7 +7,7 @@ import Page from "@/components/Common/Page";
 
 import PaymentsData from "./PaymentsData";
 
-import { navigate } from "@/lib/router/navigate";
+import { HrefLink } from "@/lib/router/HrefLink";
 
 function PaymentReconciliationList({
   facilityId,
@@ -40,14 +40,12 @@ function PaymentReconciliationList({
             </p>
           </div>
           {accountId && (
-            <Button
-              onClick={() =>
-                navigate({
-                  href: `/facility/${facilityId}/billing/account/${accountId}/payments/create`,
-                })
-              }
-            >
-              {t("create_payment")}
+            <Button asChild>
+              <HrefLink
+                href={`/facility/${facilityId}/billing/account/${accountId}/payments/create`}
+              >
+                {t("create_payment")}
+              </HrefLink>
             </Button>
           )}
         </div>

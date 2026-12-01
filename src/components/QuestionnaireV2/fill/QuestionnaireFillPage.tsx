@@ -22,6 +22,7 @@ import { exitTargetOf, isPatientBound } from "./subject";
 import { useFillPageDrafts } from "./useFillPageDrafts";
 import { useFillPageQueries } from "./useFillPageQueries";
 
+import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { questionnaireFillSearch } from "@/lib/router/search/questionnaire";
@@ -336,12 +337,11 @@ function FillErrorPage({
         <AlertTitle>{t("error")}</AlertTitle>
         <AlertDescription>{message}</AlertDescription>
       </Alert>
-      <Button
-        variant="outline"
-        onClick={() => navigate({ href: exitTarget, replace: true })}
-      >
-        <ArrowLeft className="size-4" />
-        {t("back")}
+      <Button variant="outline" asChild>
+        <HrefLink href={exitTarget} replace>
+          <ArrowLeft className="size-4" />
+          {t("back")}
+        </HrefLink>
       </Button>
     </div>
   );

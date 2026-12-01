@@ -871,16 +871,16 @@ export function CreateInvoicePage({
               </Button>
               {dispenseOrderId && (
                 <Button
-                  type="button"
                   variant="outline_primary"
                   disabled={!locationId}
-                  onClick={() => {
-                    if (!locationId) return;
-                    navigate({
-                      to: "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId",
-                      params: { facilityId, locationId, dispenseOrderId },
-                    });
-                  }}
+                  render={
+                    locationId ? (
+                      <Link
+                        to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+                        params={{ facilityId, locationId, dispenseOrderId }}
+                      />
+                    ) : undefined
+                  }
                 >
                   {t("dispense_now")}
                   <ShortcutBadge actionId="view-prescriptions" />

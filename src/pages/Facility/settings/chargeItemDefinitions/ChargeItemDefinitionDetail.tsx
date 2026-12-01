@@ -33,6 +33,7 @@ import {
   ChargeItemDefinitionStatus,
 } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
 import chargeItemDefinitionApi from "@/types/billing/chargeItemDefinition/chargeItemDefinitionApi";
+import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 interface ChargeItemDefinitionDetailProps {
@@ -194,16 +195,14 @@ export function ChargeItemDefinitionDetail({
                   {t("delete")}
                 </Button>
               )}
-              <Button
-                onClick={() =>
-                  navigate({
-                    to: "/facility/$facilityId/settings/charge_item_definitions/$slug/edit",
-                    params: { facilityId, slug },
-                  })
-                }
-              >
-                <CareIcon icon="l-pen" className="mr-2" />
-                {t("edit")}
+              <Button asChild>
+                <Link
+                  to="/facility/$facilityId/settings/charge_item_definitions/$slug/edit"
+                  params={{ facilityId, slug }}
+                >
+                  <CareIcon icon="l-pen" className="mr-2" />
+                  {t("edit")}
+                </Link>
               </Button>
             </div>
           </div>

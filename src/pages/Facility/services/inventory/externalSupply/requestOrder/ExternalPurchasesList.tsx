@@ -11,13 +11,13 @@ import Page from "@/components/Common/Page";
 
 import useFilters from "@/hooks/useFilters";
 
-import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { externalSupplyListSearch } from "@/lib/router/search/inventory";
 import { RequestOrderPriority } from "@/types/inventory/requestOrder/requestOrder";
 import query from "@/Utils/request/query";
 
 import { FilterSelect } from "@/components/ui/filter-select";
+import { HrefLink } from "@/lib/router/HrefLink";
 import RequestOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/RequestOrderTable";
 import requestOrderApi from "@/types/inventory/requestOrder/requestOrderApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
@@ -113,24 +113,21 @@ export function ExternalPurchasesList({
           </div>
           {isRequester && (
             <div className="flex items-center gap-2">
-              <Button
-                variant="primary"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      false,
-                      true,
-                      isRequester,
-                      "new",
-                    ),
-                  })
-                }
-              >
-                <CareIcon icon="l-plus" />
-                {t("create_order")}
-                <ShortcutBadge actionId="create-order" />
+              <Button variant="primary" asChild>
+                <HrefLink
+                  href={getInventoryBasePath(
+                    facilityId,
+                    locationId,
+                    false,
+                    true,
+                    isRequester,
+                    "new",
+                  )}
+                >
+                  <CareIcon icon="l-plus" />
+                  {t("create_order")}
+                  <ShortcutBadge actionId="create-order" />
+                </HrefLink>
               </Button>
             </div>
           )}

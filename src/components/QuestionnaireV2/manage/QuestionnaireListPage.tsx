@@ -155,9 +155,11 @@ export function QuestionnaireListPage({
               <Upload className="size-4" />
               {t("import_questionnaire")}
             </Button>
-            <Button onClick={() => navigate({ href: `${scope.basePath}/new` })}>
-              <Plus className="mr-2 size-4" />
-              {t("create_questionnaire")}
+            <Button asChild>
+              <HrefLink href={`${scope.basePath}/new`}>
+                <Plus className="mr-2 size-4" />
+                {t("create_questionnaire")}
+              </HrefLink>
             </Button>
           </div>
         )}
@@ -172,11 +174,11 @@ export function QuestionnaireListPage({
           description={t("adjust_questionnaire_filters")}
           action={
             canWriteQuestionnaire ? (
-              <Button
-                onClick={() => navigate({ href: `${scope.basePath}/new` })}
-              >
-                <Plus className="mr-2 size-4" />
-                {t("create_questionnaire")}
+              <Button asChild>
+                <HrefLink href={`${scope.basePath}/new`}>
+                  <Plus className="mr-2 size-4" />
+                  {t("create_questionnaire")}
+                </HrefLink>
               </Button>
             ) : undefined
           }

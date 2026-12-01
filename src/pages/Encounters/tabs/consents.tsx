@@ -18,13 +18,13 @@ import { consentListSearch } from "@/lib/router/search/encounter";
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
 import { EmptyState } from "@/components/ui/empty-state";
-import { navigate } from "@/lib/router/navigate";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
 import { ConsentModel } from "@/types/consent/consent";
 import consentApi from "@/types/consent/consentApi";
 
 import { useRouteParams } from "@/hooks/useRouteParams";
+import { HrefLink } from "@/lib/router/HrefLink";
 
 const CONSENTS_PER_PAGE = 12;
 
@@ -132,18 +132,18 @@ function ConsentCard({
         <Button
           variant="ghost"
           className="w-full justify-center items-center gap-2 rounded-t-none"
-          onClick={() =>
-            navigate({
-              href: buildEncounterUrl(
-                patientId,
-                `/encounter/${encounterId}/consents/${consentId}`,
-                facilityId,
-              ),
-            })
-          }
+          asChild
         >
-          <List className="size-4" />
-          {t("see_details")}
+          <HrefLink
+            href={buildEncounterUrl(
+              patientId,
+              `/encounter/${encounterId}/consents/${consentId}`,
+              facilityId,
+            )}
+          >
+            <List className="size-4" />
+            {t("see_details")}
+          </HrefLink>
         </Button>
       </CardFooter>
     </Card>

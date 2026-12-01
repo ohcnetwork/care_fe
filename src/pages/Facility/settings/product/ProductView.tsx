@@ -23,7 +23,6 @@ import query from "@/Utils/request/query";
 import { goBack } from "@/Utils/utils";
 import BackButton from "@/components/Common/BackButton";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
-import { navigate } from "@/lib/router/navigate";
 import { PRODUCT_STATUS_COLORS } from "@/types/inventory/product/product";
 import productApi from "@/types/inventory/product/productApi";
 import { PRODUCT_KNOWLEDGE_TYPE_COLORS } from "@/types/inventory/productKnowledge/productKnowledge";
@@ -101,17 +100,14 @@ export default function ProductView({ facilityId, productId }: Props) {
               </p>
             )}
           </div>
-          <Button
-            variant="outline"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/settings/product/$id/edit",
-                params: { facilityId, id: product.id },
-              })
-            }
-          >
-            <CareIcon icon="l-pen" className="mr-2 size-4" />
-            {t("edit")}
+          <Button variant="outline" asChild>
+            <Link
+              to="/facility/$facilityId/settings/product/$id/edit"
+              params={{ facilityId, id: product.id }}
+            >
+              <CareIcon icon="l-pen" className="mr-2 size-4" />
+              {t("edit")}
+            </Link>
           </Button>
         </div>
 
@@ -188,21 +184,17 @@ export default function ProductView({ facilityId, productId }: Props) {
                   </p>
                 </div>
                 {product.product_knowledge.is_instance_level === false && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      navigate({
-                        to: "/facility/$facilityId/settings/product_knowledge/$slug",
-                        params: {
-                          facilityId,
-                          slug: product.product_knowledge.slug,
-                        },
-                      })
-                    }
-                  >
-                    <CareIcon icon="l-eye" className="mr-2 size-4" />
-                    {t("view_details")}
+                  <Button variant="outline" size="sm" asChild>
+                    <Link
+                      to="/facility/$facilityId/settings/product_knowledge/$slug"
+                      params={{
+                        facilityId,
+                        slug: product.product_knowledge.slug,
+                      }}
+                    >
+                      <CareIcon icon="l-eye" className="mr-2 size-4" />
+                      {t("view_details")}
+                    </Link>
                   </Button>
                 )}
               </div>

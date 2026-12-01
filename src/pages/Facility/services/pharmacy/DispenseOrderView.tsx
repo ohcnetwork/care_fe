@@ -68,7 +68,6 @@ import {
 } from "@/types/emr/medicationDispense/medicationDispense";
 import medicationDispenseApi from "@/types/emr/medicationDispense/medicationDispenseApi";
 
-import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { dispenseOrderShowSearch } from "@/lib/router/search/pharmacy";
 import { AddDispenseMedicationRow } from "@/pages/Facility/services/pharmacy/components/AddDispenseMedicationRow";
@@ -456,17 +455,14 @@ export function DispenseOrderView({
 
         {isOrderCancelled ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print",
-                  params: { facilityId, locationId, dispenseOrderId },
-                })
-              }
-            >
-              <PrinterIcon className="size-4" />
-              {t("print")}
+            <Button variant="outline" asChild>
+              <Link
+                to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print"
+                params={{ facilityId, locationId, dispenseOrderId }}
+              >
+                <PrinterIcon className="size-4" />
+                {t("print")}
+              </Link>
             </Button>
             <Button variant="primary" asChild>
               <Link

@@ -42,7 +42,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-import { navigate } from "@/lib/router/navigate";
 import { AddMedicationReturnItemForm } from "@/pages/Facility/services/pharmacy/components/AddMedicationReturnItemForm";
 import { MedicationReturnItemsTable } from "@/pages/Facility/services/pharmacy/components/MedicationReturnItemsTable";
 import { MEDICATION_DISPENSE_CANCELLED_STATUSES } from "@/types/emr/medicationDispense/medicationDispense";
@@ -320,6 +319,21 @@ export default function MedicationReturnShow({
   const canAddSupplyDeliveries =
     deliveryOrder.status === DeliveryOrderStatus.draft;
 
+  // Filter out the return invoice itself from related invoices
+  const relatedInvoiceIds = [
+    ...new Set(
+      medicationDispenses.flatMap(
+        (item) => item.charge_item?.paid_invoice?.id ?? [],
+      ) || [],
+    ),
+  ].filter((id) => id !== deliveryOrder.patient_invoice_id);
+  const invoiceSearch: Record<string, string> = {
+    sourceUrl: basePath + "/order/" + deliveryOrderId,
+  };
+  if (relatedInvoiceIds.length > 0) {
+    invoiceSearch.relatedInvoices = relatedInvoiceIds.join(",");
+  }
+
   return (
     <Page
       title={t("medication_return")}
@@ -424,16 +438,14 @@ export default function MedicationReturnShow({
                     <Button
                       variant="link"
                       className="p-0 h-auto text-lg font-semibold"
-                      onClick={() => {
-                        const patientId = deliveryOrder.patient?.id;
-                        if (!patientId) return;
-                        navigate({
-                          to: "/patient/$id/{-$tab}",
-                          params: { id: patientId },
-                        });
-                      }}
+                      asChild
                     >
-                      {deliveryOrder.patient.name}
+                      <Link
+                        to="/patient/$id/{-$tab}"
+                        params={{ id: deliveryOrder.patient.id }}
+                      >
+                        {deliveryOrder.patient.name}
+                      </Link>
                     </Button>
                   </div>
                 </div>
@@ -482,36 +494,19 @@ export default function MedicationReturnShow({
                     <Button
                       variant="link"
                       className="p-0 h-auto text-primary-600 font-semibold"
-                      onClick={() => {
-                        const invoiceId = deliveryOrder.patient_invoice_id;
-                        if (!invoiceId) return;
-                        // Filter out the return invoice itself from related invoices
-                        const relatedInvoiceIds = [
-                          ...new Set(
-                            medicationDispenses.flatMap(
-                              (item) =>
-                                item.charge_item?.paid_invoice?.id ?? [],
-                            ) || [],
-                          ),
-                        ].filter((id) => id !== invoiceId);
-                        const search: Record<string, string> = {
-                          sourceUrl: basePath + "/order/" + deliveryOrderId,
-                        };
-                        if (relatedInvoiceIds.length > 0) {
-                          search.relatedInvoices = relatedInvoiceIds.join(",");
-                        }
-                        navigate({
-                          to: "/facility/$facilityId/billing/invoices/$invoiceId",
-                          params: {
-                            facilityId,
-                            invoiceId,
-                          },
-                          search,
-                        });
-                      }}
+                      asChild
                     >
-                      {t("view_invoice")}
-                      <ExternalLink className="ml-1 size-4" />
+                      <Link
+                        to="/facility/$facilityId/billing/invoices/$invoiceId"
+                        params={{
+                          facilityId,
+                          invoiceId: deliveryOrder.patient_invoice_id,
+                        }}
+                        search={invoiceSearch}
+                      >
+                        {t("view_invoice")}
+                        <ExternalLink className="ml-1 size-4" />
+                      </Link>
                     </Button>
                   </div>
                 </div>

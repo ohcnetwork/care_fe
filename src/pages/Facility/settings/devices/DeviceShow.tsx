@@ -257,18 +257,14 @@ export default function DeviceShow({
             subjectType="device"
             subjectId={deviceId}
           />
-          <Button
-            variant="outline"
-            className={buttonClassName}
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/settings/devices/$id/edit",
-                params: { facilityId, id: deviceId },
-              })
-            }
-          >
-            <Pencil className="size-5" />
-            {t("edit")}
+          <Button variant="outline" className={buttonClassName} asChild>
+            <Link
+              to="/facility/$facilityId/settings/devices/$id/edit"
+              params={{ facilityId, id: deviceId }}
+            >
+              <Pencil className="size-5" />
+              {t("edit")}
+            </Link>
           </Button>
         </div>
       </header>

@@ -43,7 +43,6 @@ import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { chargeItemListSearch } from "@/lib/router/search/billing";
 
 import { HrefLink } from "@/lib/router/HrefLink";
-import { navigate } from "@/lib/router/navigate";
 import {
   MonetaryComponent,
   MonetaryComponentType,
@@ -368,17 +367,17 @@ function ChargeItemsTable({
           </div>
           <Button
             variant="outline"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/billing/account/$accountId/charge_items/print",
-                params: { facilityId, accountId },
-              })
-            }
             className="w-full sm:w-auto sm:max-w-full"
+            asChild
           >
-            <PrinterIcon className="size-4 mr-2" />
-            {t("print_charge_items")}
-            <ShortcutBadge actionId="print-button" />
+            <Link
+              to="/facility/$facilityId/billing/account/$accountId/charge_items/print"
+              params={{ facilityId, accountId }}
+            >
+              <PrinterIcon className="size-4 mr-2" />
+              {t("print_charge_items")}
+              <ShortcutBadge actionId="print-button" />
+            </Link>
           </Button>
           {canAddChargeItems && (
             <>

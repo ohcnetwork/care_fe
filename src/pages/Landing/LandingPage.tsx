@@ -33,10 +33,10 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 import { LocalStorageKeys } from "@/common/constants";
 
 import query from "@/Utils/request/query";
-import { navigate } from "@/lib/router/navigate";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 import { TokenData } from "@/types/otp/otp";
+import { Link } from "@tanstack/react-router";
 
 const { customLogo, stateLogo, mainLogo } = careConfig;
 
@@ -71,13 +71,6 @@ export function LandingPage() {
       ).toLowerCase()
     : "unknown";
 
-  const handleSearch = () => {
-    navigate({
-      to: "/facilities",
-      search: { organization: selectedOrganization?.id.toString() },
-    });
-  };
-
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <main className="relative isolate flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto bg-background p-2 px-4 md:py-6">
@@ -94,9 +87,9 @@ export function LandingPage() {
                 <Button
                   variant="ghost"
                   className="text-sm font-medium hover:bg-accent px-6"
-                  onClick={() => navigate({ to: "/patient/home" })}
+                  asChild
                 >
-                  {t("home")}
+                  <Link to="/patient/home">{t("home")}</Link>
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -212,8 +205,17 @@ export function LandingPage() {
                 {/* Search Button */}
                 <Button
                   className="w-full sm:w-3/12"
-                  onClick={handleSearch}
                   disabled={!selectedOrganization}
+                  render={
+                    selectedOrganization ? (
+                      <Link
+                        to="/facilities"
+                        search={{
+                          organization: selectedOrganization.id.toString(),
+                        }}
+                      />
+                    ) : undefined
+                  }
                 >
                   <span className="bg-linear-to-b from-white/15 to-transparent"></span>
                   {t("search_facilities")}
@@ -244,11 +246,11 @@ export function LandingPage() {
                       <Button
                         variant="outline"
                         className="w-full text-xs md:text-sm border border-primary-600 text-primary-700 hover:text-primary-800 font-semibold"
-                        onClick={() =>
-                          navigate({ to: "/login", search: { mode: "staff" } })
-                        }
+                        asChild
                       >
-                        {t("staff_sign_in")}
+                        <Link to="/login" search={{ mode: "staff" }}>
+                          {t("staff_sign_in")}
+                        </Link>
                       </Button>
                       <p className="text-xs mt-2 w-full text-center">
                         {t("staff_login_description")}
@@ -266,14 +268,11 @@ export function LandingPage() {
                       <Button
                         variant="outline"
                         className="w-full text-xs md:text-sm border border-primary-600 text-primary-700 hover:text-primary-800 font-semibold"
-                        onClick={() =>
-                          navigate({
-                            to: "/login",
-                            search: { mode: "patient" },
-                          })
-                        }
+                        asChild
                       >
-                        {t("patient_sign_in")}
+                        <Link to="/login" search={{ mode: "patient" }}>
+                          {t("patient_sign_in")}
+                        </Link>
                       </Button>
                       <p className="text-xs mt-2 w-full text-center">
                         {t("patient_login_description")}

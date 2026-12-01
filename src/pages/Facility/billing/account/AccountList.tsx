@@ -56,8 +56,8 @@ import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import query from "@/Utils/request/query";
 import { dateTimeQueryString } from "@/Utils/utils";
 
-import { navigate } from "@/lib/router/navigate";
 import { isPositive, roundWhole } from "@/Utils/decimal";
+import { Link } from "@tanstack/react-router";
 import AccountSheet from "./AccountSheet";
 
 function formatDate(date?: string) {
@@ -350,15 +350,15 @@ export function AccountList({
                         variant="outline"
                         size="sm"
                         className="font-semibold"
-                        onClick={() =>
-                          navigate({
-                            to: "/facility/$facilityId/billing/account/$accountId",
-                            params: { facilityId, accountId: account.id },
-                          })
-                        }
+                        asChild
                       >
-                        <ArrowUpRightSquare strokeWidth={1.5} />
-                        {t("go_to_account")}
+                        <Link
+                          to="/facility/$facilityId/billing/account/$accountId"
+                          params={{ facilityId, accountId: account.id }}
+                        >
+                          <ArrowUpRightSquare strokeWidth={1.5} />
+                          {t("go_to_account")}
+                        </Link>
                       </Button>
                     </div>
                   </TableCell>

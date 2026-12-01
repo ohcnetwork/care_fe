@@ -38,6 +38,7 @@ import {
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
+import { HrefLink } from "@/lib/router/HrefLink";
 import AdminOrganizationView from "./AdminOrganizationView";
 import AdminOrganizationFormSheet from "./components/AdminOrganizationFormSheet";
 
@@ -248,18 +249,13 @@ export default function AdminOrganizationList({
                         <BreadcrumbLink
                           asChild
                           className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                          onClick={() =>
-                            navigate({
-                              href: `/admin/organizations/${organizationType}`,
-                            })
-                          }
                         >
-                          <Button
-                            variant="link"
-                            type="button"
-                            className="h-auto p-0"
-                          >
-                            {t("organizations")}
+                          <Button variant="link" className="h-auto p-0" asChild>
+                            <HrefLink
+                              href={`/admin/organizations/${organizationType}`}
+                            >
+                              {t("organizations")}
+                            </HrefLink>
                           </Button>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
@@ -408,14 +404,11 @@ function OrganizationDetailPanel({
               <BreadcrumbLink
                 asChild
                 className="text-sm text-gray-600 hover:text-gray-900"
-                onClick={() =>
-                  navigate({
-                    href: `/admin/organizations/${organizationType}`,
-                  })
-                }
               >
-                <Button variant="link" type="button" className="h-auto p-0">
-                  {t("organizations")}
+                <Button variant="link" className="h-auto p-0" asChild>
+                  <HrefLink href={`/admin/organizations/${organizationType}`}>
+                    {t("organizations")}
+                  </HrefLink>
                 </Button>
               </BreadcrumbLink>
             </BreadcrumbItem>

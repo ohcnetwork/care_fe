@@ -12,13 +12,13 @@ import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { formatPatientAddress } from "@/components/Patient/utils";
 import CommentSection from "@/components/Resource/ResourceCommentSection";
-import { navigate } from "@/lib/router/navigate";
 import { PatientRead } from "@/types/emr/patient/patient";
 import { FacilityRead } from "@/types/facility/facility";
 import { getResourceRequestCategoryEnum } from "@/types/resourceRequest/resourceRequest";
 import resourceRequestApi from "@/types/resourceRequest/resourceRequestApi";
 import query from "@/Utils/request/query";
 import { formatDateTime, formatName } from "@/Utils/utils";
+import { Link } from "@tanstack/react-router";
 
 function PatientCard({ patient }: { patient: PatientRead }) {
   const { t } = useTranslation();
@@ -131,30 +131,23 @@ export default function ResourceDetails({
         {/* Action Buttons */}
         <div className="flex items-center justify-between">
           <div className="flex flex-wrap gap-2 w-full">
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/resource/$id/print",
-                  params: { facilityId, id },
-                })
-              }
-              className="w-full sm:w-auto"
-            >
-              <CareIcon icon="l-file-alt" className="mr-2 size-4" />
-              {t("request_letter")}
+            <Button className="w-full sm:w-auto" asChild>
+              <Link
+                to="/facility/$facilityId/resource/$id/print"
+                params={{ facilityId, id }}
+              >
+                <CareIcon icon="l-file-alt" className="mr-2 size-4" />
+                {t("request_letter")}
+              </Link>
             </Button>
-            <Button
-              variant="outline"
-              className="w-full sm:w-auto"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/resource/$id/update",
-                  params: { facilityId, id },
-                })
-              }
-            >
-              <CareIcon icon="l-pen" className="mr-2 size-4" />
-              {t("update_status")}
+            <Button variant="outline" className="w-full sm:w-auto" asChild>
+              <Link
+                to="/facility/$facilityId/resource/$id/update"
+                params={{ facilityId, id }}
+              >
+                <CareIcon icon="l-pen" className="mr-2 size-4" />
+                {t("update_status")}
+              </Link>
             </Button>
           </div>
         </div>

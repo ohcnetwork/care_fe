@@ -12,11 +12,11 @@ import Page from "@/components/Common/Page";
 
 import useFilters from "@/hooks/useFilters";
 
-import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { externalSupplyListSearch } from "@/lib/router/search/inventory";
 import query from "@/Utils/request/query";
 
+import { HrefLink } from "@/lib/router/HrefLink";
 import DeliveryOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/DeliveryOrderTable";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
@@ -148,24 +148,21 @@ export function DeliveryOrderList({
                   locationId={locationId}
                 />
               )}
-              <Button
-                variant="primary"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      internal,
-                      false,
-                      isRequester,
-                      "new",
-                    ),
-                  })
-                }
-              >
-                <CareIcon icon="l-plus" />
-                {t("create_delivery")}
-                <ShortcutBadge actionId="create-order" />
+              <Button variant="primary" asChild>
+                <HrefLink
+                  href={getInventoryBasePath(
+                    facilityId,
+                    locationId,
+                    internal,
+                    false,
+                    isRequester,
+                    "new",
+                  )}
+                >
+                  <CareIcon icon="l-plus" />
+                  {t("create_delivery")}
+                  <ShortcutBadge actionId="create-order" />
+                </HrefLink>
               </Button>
             </div>
           )}

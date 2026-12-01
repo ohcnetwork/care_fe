@@ -7,7 +7,7 @@ import type { ValueSetRead, ValueSetScope } from "@/types/valueSet/valueSet";
 
 import { ValueSetPreview } from "./ValueSetPreview";
 
-import { navigate } from "@/lib/router/navigate";
+import { HrefLink } from "@/lib/router/HrefLink";
 
 interface ValueSetListActionsProps {
   valueset: ValueSetRead;
@@ -38,17 +38,11 @@ export function ValueSetListActions({
           }
         />
         {canWrite && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigate({
-                href: `${scope.basePath}/create?parent=${valueset.id}`,
-              })
-            }
-          >
-            <Copy className="size-4 mr-0" />
-            {t("customize")}
+          <Button variant="outline" size="sm" asChild>
+            <HrefLink href={`${scope.basePath}/create?parent=${valueset.id}`}>
+              <Copy className="size-4 mr-0" />
+              {t("customize")}
+            </HrefLink>
           </Button>
         )}
       </>
@@ -56,25 +50,20 @@ export function ValueSetListActions({
   }
   const readOnly = !canWrite;
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() =>
-        navigate({ href: `${scope.basePath}/${valueset.id}/edit` })
-      }
-      className="hover:bg-primary-50"
-    >
-      {readOnly ? (
-        <>
-          <Eye className="size-4 mr-0" />
-          {t("view")}
-        </>
-      ) : (
-        <>
-          <Pencil className="size-4 mr-0" />
-          {t("edit")}
-        </>
-      )}
+    <Button variant="outline" size="sm" asChild className="hover:bg-primary-50">
+      <HrefLink href={`${scope.basePath}/${valueset.id}/edit`}>
+        {readOnly ? (
+          <>
+            <Eye className="size-4 mr-0" />
+            {t("view")}
+          </>
+        ) : (
+          <>
+            <Pencil className="size-4 mr-0" />
+            {t("edit")}
+          </>
+        )}
+      </HrefLink>
     </Button>
   );
 }

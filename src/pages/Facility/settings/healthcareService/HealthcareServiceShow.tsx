@@ -139,15 +139,13 @@ export default function SettingsHealthcareServiceShow({
                 {t("delete")}
               </Button>
             )}
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/healthcare_services/$id/edit",
-                  params: { facilityId, id: healthcareServiceId },
-                })
-              }
-            >
-              {t("edit")}
+            <Button asChild>
+              <Link
+                to="/facility/$facilityId/settings/healthcare_services/$id/edit"
+                params={{ facilityId, id: healthcareServiceId }}
+              >
+                {t("edit")}
+              </Link>
             </Button>
           </div>
           <ConfirmActionDialog

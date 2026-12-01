@@ -30,13 +30,13 @@ import useFilters from "@/hooks/useFilters";
 import { specimenDefinitionListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
-import { navigate } from "@/lib/router/navigate";
 import {
   SPECIMEN_DEFINITION_STATUS_COLORS,
   SpecimenDefinitionRead,
   SpecimenDefinitionStatus,
 } from "@/types/emr/specimenDefinition/specimenDefinition";
 import specimenDefinitionApi from "@/types/emr/specimenDefinition/specimenDefinitionApi";
+import { Link } from "@tanstack/react-router";
 
 function SpecimenDefinitionCard({
   definition,
@@ -121,16 +121,14 @@ export function SpecimenDefinitionsList({
                 {t("manage_specimen_definitions")}
               </p>
             </div>
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/specimen_definitions/new",
-                  params: { facilityId },
-                })
-              }
-            >
-              <CareIcon icon="l-plus" className="mr-2" />
-              {t("add_definition")}
+            <Button asChild>
+              <Link
+                to="/facility/$facilityId/settings/specimen_definitions/new"
+                params={{ facilityId }}
+              >
+                <CareIcon icon="l-plus" className="mr-2" />
+                {t("add_definition")}
+              </Link>
             </Button>
           </div>
 

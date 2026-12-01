@@ -14,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { navigate } from "@/lib/router/navigate";
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
 import { BillMedicationsLoadingCard } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsLoadingCard";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -223,39 +222,33 @@ const PrescriptionCard = ({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {isActive && (
-                <DropdownMenuItem
-                  disabled={isPending}
-                  onSelect={() => {
-                    navigate({
-                      to: "/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds",
-                      params: {
-                        facilityId,
-                        locationId,
-                        patientId: encounter.patient.id,
-                        prescriptionIds: prescription.id,
-                      },
-                    });
-                  }}
-                >
-                  <FileTextIcon />
-                  {t("bill_prescription")}
+                <DropdownMenuItem disabled={isPending} asChild>
+                  <Link
+                    to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
+                    params={{
+                      facilityId,
+                      locationId,
+                      patientId: encounter.patient.id,
+                      prescriptionIds: prescription.id,
+                    }}
+                  >
+                    <FileTextIcon />
+                    {t("bill_prescription")}
+                  </Link>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem
-                disabled={isPending}
-                onSelect={() => {
-                  navigate({
-                    to: "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print",
-                    params: {
-                      facilityId: encounter.facility.id,
-                      patientId: encounter.patient.id,
-                      prescriptionId: prescription.id,
-                    },
-                  });
-                }}
-              >
-                <PrinterIcon />
-                {t("print_prescription")}
+              <DropdownMenuItem disabled={isPending} asChild>
+                <Link
+                  to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+                  params={{
+                    facilityId: encounter.facility.id,
+                    patientId: encounter.patient.id,
+                    prescriptionId: prescription.id,
+                  }}
+                >
+                  <PrinterIcon />
+                  {t("print_prescription")}
+                </Link>
               </DropdownMenuItem>
               {isActive && (
                 <DropdownMenuItem

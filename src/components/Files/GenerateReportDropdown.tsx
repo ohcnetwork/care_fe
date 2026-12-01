@@ -21,7 +21,6 @@ import {
 } from "@/components/Files/reportTemplateOptions";
 
 import { HrefLink } from "@/lib/router/HrefLink";
-import { navigate } from "@/lib/router/navigate";
 
 import { PERMISSION_LIST_TEMPLATE } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
@@ -120,8 +119,8 @@ export function GenerateReportDropdown({
       <Button
         variant="outline_primary"
         disabled={!singleTemplateUrl}
-        onClick={() =>
-          singleTemplateUrl && navigate({ href: singleTemplateUrl })
+        render={
+          singleTemplateUrl ? <HrefLink href={singleTemplateUrl} /> : undefined
         }
       >
         {isLoading ? (

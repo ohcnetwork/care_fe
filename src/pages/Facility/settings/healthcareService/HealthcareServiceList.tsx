@@ -14,9 +14,9 @@ import useFilters from "@/hooks/useFilters";
 import { healthcareServiceListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
-import { navigate } from "@/lib/router/navigate";
 import healthcareServiceApi from "@/types/healthcareService/healthcareServiceApi";
 
+import { Link } from "@tanstack/react-router";
 import { ServiceCard } from "./ServiceCard";
 
 export default function HealthcareServiceList({
@@ -56,17 +56,14 @@ export default function HealthcareServiceList({
               {t("manage_healthcare_services")}
             </p>
           </div>
-          <Button
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/settings/healthcare_services/new",
-                params: { facilityId },
-              })
-            }
-            className="w-full md:w-auto mt-2 md:mt-0"
-          >
-            <CareIcon icon="l-plus" className="mr-2" />
-            {t("add_healthcare_service")}
+          <Button asChild className="w-full md:w-auto mt-2 md:mt-0">
+            <Link
+              to="/facility/$facilityId/settings/healthcare_services/new"
+              params={{ facilityId }}
+            >
+              <CareIcon icon="l-plus" className="mr-2" />
+              {t("add_healthcare_service")}
+            </Link>
           </Button>
         </div>
         <div className=" relative w-full md:w-auto mb-6">

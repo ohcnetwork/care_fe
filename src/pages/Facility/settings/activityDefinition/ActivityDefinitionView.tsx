@@ -175,20 +175,17 @@ export default function ActivityDefinitionView({
                 {t("delete")}
               </Button>
             )}
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/activity_definitions/$activityDefinitionSlug/edit",
-                  params: {
-                    facilityId,
-                    activityDefinitionSlug: definition.slug,
-                  },
-                })
-              }
-            >
-              <CareIcon icon="l-pen" className=" size-4" />
-              {t("edit")}
+            <Button variant="outline" asChild>
+              <Link
+                to="/facility/$facilityId/settings/activity_definitions/$activityDefinitionSlug/edit"
+                params={{
+                  facilityId,
+                  activityDefinitionSlug: definition.slug,
+                }}
+              >
+                <CareIcon icon="l-pen" className=" size-4" />
+                {t("edit")}
+              </Link>
             </Button>
           </div>
         </div>

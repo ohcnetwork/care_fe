@@ -2632,7 +2632,7 @@ test.describe("Encounter workspace rendering", () => {
         .click();
       await page
         .getByRole("region", { name: "Pending ward forms", exact: true })
-        .getByRole("button", {
+        .getByRole("link", {
           name: `Continue ${fixture.questionnaire.title}`,
           exact: true,
         })
@@ -2665,7 +2665,7 @@ test.describe("Encounter workspace rendering", () => {
       await expect(
         page
           .getByRole("region", { name: "Draft Forms", exact: true })
-          .getByRole("button", {
+          .getByRole("link", {
             name: `Continue ${fixture.questionnaire.title}`,
             exact: true,
           }),
@@ -3829,7 +3829,7 @@ test.describe("Encounter workspace rendering", () => {
       page.getByRole("link", { name: "Add Allergy", exact: true }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", {
+      page.getByRole("link", {
         name: `Continue ${fixture.questionnaire.title}`,
         exact: true,
       }),

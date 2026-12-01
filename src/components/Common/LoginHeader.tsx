@@ -17,8 +17,9 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 
 import { LocalStorageKeys } from "@/common/constants";
 
-import { navigate } from "@/lib/router/navigate";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { TokenData } from "@/types/otp/otp";
+import { Link } from "@tanstack/react-router";
 
 export const LoginHeader = () => {
   const { t } = useTranslation();
@@ -40,9 +41,9 @@ export const LoginHeader = () => {
           <Button
             variant="ghost"
             className="text-sm font-medium hover:bg-gray-100 px-6"
-            onClick={() => navigate({ to: "/patient/home" })}
+            asChild
           >
-            {t("home")}
+            <Link to="/patient/home">{t("home")}</Link>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -74,16 +75,16 @@ export const LoginHeader = () => {
         <Button
           variant="ghost"
           className="text-sm font-medium hover:bg-gray-100 rounded-full px-6"
-          onClick={() =>
-            navigate({
-              href: `/login?mode=${
-                localStorage.getItem(LocalStorageKeys.loginPreference) ??
-                "patient"
-              }`,
-            })
-          }
+          asChild
         >
-          {t("sign_in")}
+          <HrefLink
+            href={`/login?mode=${
+              localStorage.getItem(LocalStorageKeys.loginPreference) ??
+              "patient"
+            }`}
+          >
+            {t("sign_in")}
+          </HrefLink>
         </Button>
       </div>
     </header>

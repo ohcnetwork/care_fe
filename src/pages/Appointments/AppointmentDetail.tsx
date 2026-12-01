@@ -117,6 +117,7 @@ import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import { ChargeItemServiceResource } from "@/types/billing/chargeItem/chargeItem";
 import { FacilityRead } from "@/types/facility/facility";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import { Link } from "@tanstack/react-router";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 import { toast } from "sonner";
 
@@ -477,19 +478,19 @@ export default function AppointmentDetail(props: Props) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        navigate({
-                          to: "/facility/$facilityId/patient/$patientId/{-$tab}",
-                          params: {
-                            facilityId: facility.id,
-                            patientId: appointment.patient.id,
-                          },
-                        })
-                      }
                       className="flex items-center gap-2"
+                      asChild
                     >
-                      <PersonIcon className="size-4" />
-                      {t("view_patient")}
+                      <Link
+                        to="/facility/$facilityId/patient/$patientId/{-$tab}"
+                        params={{
+                          facilityId: facility.id,
+                          patientId: appointment.patient.id,
+                        }}
+                      >
+                        <PersonIcon className="size-4" />
+                        {t("view_patient")}
+                      </Link>
                     </Button>
                   </div>
                 </CardContent>

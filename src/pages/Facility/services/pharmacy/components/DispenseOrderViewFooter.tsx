@@ -294,21 +294,18 @@ export function DispenseOrderViewFooter({
                 }
               />
             )}
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print",
-                  params: {
-                    facilityId,
-                    locationId,
-                    dispenseOrderId: dispenseOrder.id,
-                  },
-                })
-              }
-            >
-              <PrinterIcon className="size-4" />
-              {t("print")}
+            <Button variant="outline" asChild>
+              <Link
+                to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print"
+                params={{
+                  facilityId,
+                  locationId,
+                  dispenseOrderId: dispenseOrder.id,
+                }}
+              >
+                <PrinterIcon className="size-4" />
+                {t("print")}
+              </Link>
             </Button>
             {/* Next pharmacy actions — primary split button */}
             <ButtonGroup>

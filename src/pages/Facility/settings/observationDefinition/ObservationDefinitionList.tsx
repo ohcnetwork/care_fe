@@ -32,7 +32,6 @@ import { observationDefinitionListSearch } from "@/lib/router/search/settings";
 import query from "@/Utils/request/query";
 import { valuesOf } from "@/Utils/utils";
 
-import { navigate } from "@/lib/router/navigate";
 import {
   OBSERVATION_DEFINITION_STATUS_COLORS,
   ObservationDefinitionCategory,
@@ -40,6 +39,7 @@ import {
   type ObservationDefinitionRead,
 } from "@/types/emr/observationDefinition/observationDefinition";
 import observationDefinitionApi from "@/types/emr/observationDefinition/observationDefinitionApi";
+import { Link } from "@tanstack/react-router";
 
 function ObservationDefinitionCard({
   definition,
@@ -128,16 +128,14 @@ export default function ObservationDefinitionList({
                 {t("manage_observation_definitions")}
               </p>
             </div>
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/observation_definitions/new",
-                  params: { facilityId },
-                })
-              }
-            >
-              <CareIcon icon="l-plus" className="mr-2" />
-              {t("add_observation_definition")}
+            <Button asChild>
+              <Link
+                to="/facility/$facilityId/settings/observation_definitions/new"
+                params={{ facilityId }}
+              >
+                <CareIcon icon="l-plus" className="mr-2" />
+                {t("add_observation_definition")}
+              </Link>
             </Button>
           </div>
 

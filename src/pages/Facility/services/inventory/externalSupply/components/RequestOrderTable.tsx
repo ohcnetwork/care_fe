@@ -3,7 +3,6 @@ import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { formatDateTime, formatName } from "@/Utils/utils";
-import { navigate } from "@/lib/router/navigate";
 
 import {
   Table,
@@ -21,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {
   REQUEST_ORDER_PRIORITY_COLORS,
@@ -121,21 +121,21 @@ export default function RequestOrderTable({
               <Button
                 variant="outline"
                 className="shadow-sm font-semibold text-gray-950"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      internal,
-                      true,
-                      isRequester,
-                      `${request.id}`,
-                    ),
-                  })
-                }
+                asChild
               >
-                <Eye />
-                {t("see_details")}
+                <HrefLink
+                  href={getInventoryBasePath(
+                    facilityId,
+                    locationId,
+                    internal,
+                    true,
+                    isRequester,
+                    `${request.id}`,
+                  )}
+                >
+                  <Eye />
+                  {t("see_details")}
+                </HrefLink>
               </Button>
             </TableCell>
           </TableRow>

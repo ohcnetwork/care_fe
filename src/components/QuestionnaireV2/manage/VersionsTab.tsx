@@ -10,9 +10,9 @@ import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 import { questionnaireKeys } from "@/components/QuestionnaireV2/queryKeys";
 import { useCanWriteQuestionnaire } from "@/components/QuestionnaireV2/useCanWriteQuestionnaire";
 
-import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 
+import { HrefLink } from "@/lib/router/HrefLink";
 import {
   QUESTIONNAIRE_STATUS_COLORS,
   QuestionnaireRead,
@@ -134,17 +134,12 @@ export function VersionsTab({ scope, questionnaire }: VersionsTabProps) {
                 <div className="flex shrink-0 gap-2">
                   {/* The studio opens read-only without write permission, so
                       the entry point says so rather than promising editing. */}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      navigate({
-                        href: `${scope.basePath}/${questionnaire.id}/edit`,
-                      })
-                    }
-                  >
-                    {canWrite ? t("continue_editing") : t("open")}
+                  <Button variant="outline" size="sm" asChild>
+                    <HrefLink
+                      href={`${scope.basePath}/${questionnaire.id}/edit`}
+                    >
+                      {canWrite ? t("continue_editing") : t("open")}
+                    </HrefLink>
                   </Button>
                 </div>
               </div>
@@ -193,17 +188,12 @@ export function VersionsTab({ scope, questionnaire }: VersionsTabProps) {
                     <div className="flex shrink-0 gap-2">
                       {/* Full-page readonly viewer (QuestionnaireRevisionPage)
                           — a dialog can't fit the renderer's tree-nav layout. */}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          navigate({
-                            href: `${scope.basePath}/${questionnaire.id}/versions/${revision.id}`,
-                          })
-                        }
-                      >
-                        {t("open")}
+                      <Button variant="outline" size="sm" asChild>
+                        <HrefLink
+                          href={`${scope.basePath}/${questionnaire.id}/versions/${revision.id}`}
+                        >
+                          {t("open")}
+                        </HrefLink>
                       </Button>
                     </div>
                   </div>

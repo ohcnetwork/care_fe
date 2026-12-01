@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
-import { navigate } from "@/lib/router/navigate";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {
   DELIVERY_ORDER_STATUS_COLORS,
@@ -114,23 +114,20 @@ export default function DeliveryOrderTable({
               </div>
             </TableCell>
             <TableCell className="w-36">
-              <Button
-                variant="outline"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      internal,
-                      false,
-                      isRequester,
-                      `${delivery.id}`,
-                    ),
-                  })
-                }
-              >
-                <Eye />
-                {t("view_details")}
+              <Button variant="outline" asChild>
+                <HrefLink
+                  href={getInventoryBasePath(
+                    facilityId,
+                    locationId,
+                    internal,
+                    false,
+                    isRequester,
+                    `${delivery.id}`,
+                  )}
+                >
+                  <Eye />
+                  {t("view_details")}
+                </HrefLink>
               </Button>
             </TableCell>
           </TableRow>

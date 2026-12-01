@@ -18,6 +18,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { referralContextSearch } from "@/lib/router/search/referral";
@@ -159,9 +160,11 @@ export function ReferralResponsePage({ referralId }: { referralId: string }) {
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent className="flex-row flex-wrap justify-center">
-                  <Button variant="outline" onClick={close}>
-                    <ArrowLeft aria-hidden="true" className="size-4" />
-                    {t("referral_return_to_referral")}
+                  <Button variant="outline" asChild>
+                    <HrefLink href={detailUrl} replace>
+                      <ArrowLeft aria-hidden="true" className="size-4" />
+                      {t("referral_return_to_referral")}
+                    </HrefLink>
                   </Button>
                   {!isDenied && !isNotFound && (
                     <Button

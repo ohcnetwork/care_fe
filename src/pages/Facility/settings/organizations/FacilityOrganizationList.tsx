@@ -24,6 +24,7 @@ import {
 } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
 
+import { Link } from "@tanstack/react-router";
 import FacilityOrganizationUsers from "./FacilityOrganizationUsers";
 import FacilityOrganizationView from "./FacilityOrganizationView";
 import FacilityOrganizationNavbar from "./components/FacilityOrganizationNavbar";
@@ -173,19 +174,14 @@ export default function FacilityOrganizationList({
                         <BreadcrumbLink
                           asChild
                           className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                          onClick={() =>
-                            navigate({
-                              to: "/facility/$facilityId/settings/departments",
-                              params: { facilityId },
-                            })
-                          }
                         >
-                          <Button
-                            variant="link"
-                            type="button"
-                            className="h-auto p-0"
-                          >
-                            {t("departments")}
+                          <Button variant="link" className="h-auto p-0" asChild>
+                            <Link
+                              to="/facility/$facilityId/settings/departments"
+                              params={{ facilityId }}
+                            >
+                              {t("departments")}
+                            </Link>
                           </Button>
                         </BreadcrumbLink>
                       </BreadcrumbItem>

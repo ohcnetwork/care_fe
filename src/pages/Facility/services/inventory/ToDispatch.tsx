@@ -31,6 +31,7 @@ import {
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
 import { NavTabs } from "@/components/ui/nav-tabs";
+import { HrefLink } from "@/lib/router/HrefLink";
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
 import DeliveryOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/DeliveryOrderTable";
 import RequestOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/RequestOrderTable";
@@ -385,24 +386,21 @@ function OutgoingDeliveriesTab({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            onClick={() =>
-              navigate({
-                href: getInventoryBasePath(
-                  facilityId,
-                  locationId,
-                  internal,
-                  false,
-                  false,
-                  "new",
-                ),
-              })
-            }
-          >
-            <CareIcon icon="l-plus" />
-            {t("create_delivery")}
-            <ShortcutBadge actionId="create-order" />
+          <Button variant="primary" asChild>
+            <HrefLink
+              href={getInventoryBasePath(
+                facilityId,
+                locationId,
+                internal,
+                false,
+                false,
+                "new",
+              )}
+            >
+              <CareIcon icon="l-plus" />
+              {t("create_delivery")}
+              <ShortcutBadge actionId="create-order" />
+            </HrefLink>
           </Button>
         </div>
       </div>

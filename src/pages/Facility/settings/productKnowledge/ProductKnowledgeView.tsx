@@ -32,6 +32,7 @@ import {
   ProductName,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
+import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 interface Props {
@@ -171,17 +172,14 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                 {isDeleting ? t("deleting") : t("delete")}
               </Button>
             )}
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/product_knowledge/$slug/edit",
-                  params: { facilityId, slug: product.slug },
-                })
-              }
-            >
-              <CareIcon icon="l-pen" className="mr-2 size-4" />
-              {t("edit")}
+            <Button variant="outline" asChild>
+              <Link
+                to="/facility/$facilityId/settings/product_knowledge/$slug/edit"
+                params={{ facilityId, slug: product.slug }}
+              >
+                <CareIcon icon="l-pen" className="mr-2 size-4" />
+                {t("edit")}
+              </Link>
             </Button>
           </div>
         </div>
