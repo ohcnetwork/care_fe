@@ -22,7 +22,10 @@ interface StoredResult {
   question_id: string;
   values?: { value?: string }[];
   note?: string;
+  taken_at?: string;
 }
+
+const TAKEN_AT = "2026-11-30T08:15:00Z";
 
 interface ResponseRead {
   id: string;
@@ -70,8 +73,9 @@ async function createForm() {
         question_id: ids.complaint,
         values: [{ value: "Headache" }],
         note: "Reported over the phone",
+        taken_at: TAKEN_AT,
       },
-      { question_id: ids.pain, values: [{ value: "6" }] },
+      { question_id: ids.pain, values: [{ value: "6" }], taken_at: TAKEN_AT },
     ],
   });
   const [original] = (await responses(id)).results;
@@ -146,6 +150,12 @@ test.describe("Edit a submitted questionnaire response", () => {
       corrected.responses.find((r) => r.question_id === form.ids.complaint)
         ?.note,
     ).toBe("Reported over the phone");
+    // The corrected answers keep when they were taken, changed or not.
+    for (const result of corrected.responses) {
+      expect(new Date(result.taken_at ?? "").toISOString()).toBe(
+        new Date(TAKEN_AT).toISOString(),
+      );
+    }
   });
 
   test("does not save an edit without changes", async ({ page }) => {

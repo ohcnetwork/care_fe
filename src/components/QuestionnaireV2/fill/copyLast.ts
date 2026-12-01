@@ -136,11 +136,15 @@ export interface CopiedResponses {
  * against: one it showed but left blank is cleared, so the copy matches the
  * last form, while one added since keeps what it has. An answer that cannot
  * be copied leaves the live answer alone.
+ *
+ * `keepTakenAt` keeps when each answer was taken. An edit corrects the same
+ * answers, while Copy Last records new ones, taken now.
  */
 export function copyLastResponses(
   questions: Question[],
   stored: readonly StoredAnswer[],
   previousQuestions: Question[] = [],
+  { keepTakenAt = false }: { keepTakenAt?: boolean } = {},
 ): CopiedResponses {
   const previousTypes = new Map(
     flattenQuestions(previousQuestions).map(({ question }) => [
@@ -190,6 +194,7 @@ export function copyLastResponses(
       note,
       ...(isCode(answer.body_site) && { body_site: answer.body_site }),
       ...(isCode(answer.method) && { method: answer.method }),
+      ...(keepTakenAt && answer.taken_at && { taken_at: answer.taken_at }),
     };
   };
 

@@ -77,6 +77,7 @@ export function parseEditedResponse(
     questionnaire.questions,
     response.responses as unknown as StoredAnswer[],
     response.questionnaire.questions,
+    { keepTakenAt: true },
   );
   return { kind: "ready", responses, skipped };
 }
