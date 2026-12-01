@@ -175,11 +175,10 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       selectedProductType,
       facilityId,
     ],
-    queryFn: query(medicationRequestApi.list, {
+    queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
       queryParams: {
         encounter: encounterId,
-        limit: 1000,
         status: ACTIVE_MEDICATION_STATUSES.join(","),
         facility: facilityId,
         ...(selectedProductType === ProductKnowledgeType.medication
@@ -199,11 +198,10 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       selectedProductType,
       facilityId,
     ],
-    queryFn: query(medicationRequestApi.list, {
+    queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
       queryParams: {
         encounter: encounterId,
-        limit: 1000,
         status: INACTIVE_MEDICATION_STATUSES.join(","),
         facility: facilityId,
         ...(selectedProductType === ProductKnowledgeType.medication
