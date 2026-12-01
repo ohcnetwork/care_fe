@@ -58,7 +58,11 @@ export function EncounterActions({
   // The cards hold the list response; completing needs the full encounter
   // (its appointment and token). Load it while the menu is open so the
   // dialog opens without a wait.
-  const { data: fullEncounter } = useQuery({
+  const {
+    data: fullEncounter,
+    isFetching: isLoadingEncounter,
+    refetch: loadEncounter,
+  } = useQuery({
     queryKey: ["encounter", encounter.id],
     queryFn: query(encounterApi.get, { pathParams: { id: encounter.id } }),
     enabled:
@@ -92,7 +96,7 @@ export function EncounterActions({
     restartEncounter({});
   };
 
-  const handleComplete = () => {
+  const handleComplete = async () => {
     // An inpatient encounter is completed through the discharge form.
     if (requiresDischarge) {
       navigate({
@@ -107,7 +111,10 @@ export function EncounterActions({
       });
       return;
     }
-    setIsCompleteDialogOpen(true);
+    // If loading the encounter failed (the error shows as a toast), the item
+    // stays enabled, and clicking it loads the encounter again.
+    const loaded = fullEncounter ?? (await loadEncounter()).data;
+    if (loaded) setIsCompleteDialogOpen(true);
   };
 
   // Only show actions dropdown if there are any actions available
@@ -146,7 +153,7 @@ export function EncounterActions({
           {canComplete && (
             <DropdownMenuItem
               onClick={handleComplete}
-              disabled={!requiresDischarge && !fullEncounter}
+              disabled={!fullEncounter && isLoadingEncounter}
               className="cursor-pointer"
             >
               <CircleCheck className="mr-2 size-4" />
