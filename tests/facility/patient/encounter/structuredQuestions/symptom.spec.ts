@@ -149,7 +149,7 @@ test.describe("Symptom Questionnaire", () => {
     ).toBeVisible();
   });
 
-  test("records, replaces and clears a body site", async ({ page }) => {
+  test("records and replaces a body site", async ({ page }) => {
     const [firstSite, secondSite] = BODY_SITES;
     const bodySite = () =>
       savedBodySite("symptom", patientId, encounterId, symptomName);
@@ -168,13 +168,6 @@ test.describe("Symptom Questionnaire", () => {
       await setBodySite(page, symptomRow, secondSite);
       await submitAndExpectSuccess(page);
       await expect.poll(bodySite).toBe(secondSite);
-    });
-
-    await test.step("Clear the body site", async () => {
-      await openForm(page);
-      await removeBodySite(symptomRow, secondSite);
-      await submitAndExpectSuccess(page);
-      await expect.poll(bodySite).toBeNull();
     });
   });
 

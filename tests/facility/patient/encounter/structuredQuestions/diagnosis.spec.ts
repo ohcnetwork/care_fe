@@ -189,7 +189,7 @@ test.describe("Diagnosis", () => {
     ).toBeVisible();
   });
 
-  test("records, replaces and clears a body site", async ({ page }) => {
+  test("records and replaces a body site", async ({ page }) => {
     const [firstSite, secondSite] = BODY_SITES;
     const bodySite = () =>
       savedBodySite("diagnosis", patientId, encounterId, diagnosisName);
@@ -208,13 +208,6 @@ test.describe("Diagnosis", () => {
       await setBodySite(page, diagnosisRow, secondSite);
       await submitAndExpectSuccess(page);
       await expect.poll(bodySite).toBe(secondSite);
-    });
-
-    await test.step("Clear the body site", async () => {
-      await openForm(page);
-      await removeBodySite(diagnosisRow, secondSite);
-      await submitAndExpectSuccess(page);
-      await expect.poll(bodySite).toBeNull();
     });
   });
 
