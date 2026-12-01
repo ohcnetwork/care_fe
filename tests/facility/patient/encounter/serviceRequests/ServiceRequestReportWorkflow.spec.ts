@@ -92,6 +92,13 @@ async function mockReportWorkflow(
       date_of_birth: "1990-01-01",
       instance_identifiers: [],
     },
+    status: "in_progress",
+    encounter_class: "imp",
+    priority: "routine",
+    period: { start: "2026-09-19T09:00:00Z" },
+    facility: { id: facilityId, name: faker.company.name() },
+    status_history: { history: [] },
+    created_date: "2026-09-19T09:00:00Z",
   };
   const user = {
     username: "reviewer",
