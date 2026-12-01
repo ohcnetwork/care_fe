@@ -28,6 +28,7 @@ interface Props {
   editUrl?: string;
   currentFacilityId?: string;
   actions?: ReactNode;
+  actionsClassName?: string;
 }
 
 export default function EncounterDetailsHeader({
@@ -38,6 +39,7 @@ export default function EncounterDetailsHeader({
   editUrl,
   currentFacilityId,
   actions,
+  actionsClassName,
 }: Props) {
   const { t } = useTranslation();
   const showFacility =
@@ -195,7 +197,11 @@ export default function EncounterDetailsHeader({
               </HrefLink>
             </Button>
           )}
-          {actions && <div className="ml-auto shrink-0">{actions}</div>}
+          {actions && (
+            <div className={cn("ml-auto shrink-0", actionsClassName)}>
+              {actions}
+            </div>
+          )}
         </div>
       ) : null}
     </section>

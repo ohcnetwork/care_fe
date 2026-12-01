@@ -12,13 +12,57 @@ import scheduleApi from "@/types/scheduling/scheduleApi";
 import { TokenActiveStatuses, TokenStatus } from "@/types/tokens/token/token";
 import tokenApi from "@/types/tokens/token/tokenApi";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
-import { useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-export const encounterRequiresDischarge = (encounter: EncounterRead) =>
+export const encounterRequiresDischarge = (
+  encounter: Pick<EncounterRead, "encounter_class" | "status">,
+) =>
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
+
+/**
+ * Writes a closed encounter's status and period into the cached encounter
+ * lists. Their refetch can be refused: a user whose access to the patient
+ * came through this encounter loses it once the encounter closes, and the
+ * list would keep showing it as active.
+ */
+function patchCachedEncounterLists(
+  queryClient: QueryClient,
+  closed: Pick<EncounterRead, "id" | "status" | "period">,
+) {
+  for (const key of ["encounters", "encounterHistory"]) {
+    queryClient.setQueriesData({ queryKey: [key] }, (data: unknown) => {
+      const results = (data as { results?: unknown } | undefined)?.results;
+      if (!Array.isArray(results)) return data;
+      return {
+        ...(data as object),
+        results: results.map((item: { id?: string }) =>
+          item.id === closed.id
+            ? { ...item, status: closed.status, period: closed.period }
+            : item,
+        ),
+      };
+    });
+  }
+}
+
+/**
+ * Refreshes the encounter lists and cards that show an encounter's status,
+ * including the bed board's tiles and booking sheet, which show the
+ * encounter embedded in its facility's locations.
+ */
+export function refreshEncounterViews(
+  queryClient: QueryClient,
+  facilityId: string,
+) {
+  queryClient.invalidateQueries({ queryKey: ["encounters"] });
+  queryClient.invalidateQueries({ queryKey: ["encounterHistory"] });
+  for (const key of ["locations", "location", "location-associations"]) {
+    queryClient.invalidateQueries({ queryKey: [key, facilityId] });
+  }
+}
 
 export function useEncounterProgressController({
   encounter,
@@ -30,10 +74,14 @@ export function useEncounterProgressController({
 
   const { mutate: executeBatch, isPending } = useBatchRequest({
     onSuccess: ({ results }) => {
-      if (results.some((r) => r.reference_id === "encounter-closed")) {
+      const closed = results.find((r) => r.reference_id === "encounter-closed");
+      if (closed) {
         queryClient.invalidateQueries({
           queryKey: ["encounter", encounter.id],
         });
+        const data = closed.data as EncounterRead | undefined;
+        if (data?.id) patchCachedEncounterLists(queryClient, data);
+        refreshEncounterViews(queryClient, encounter.facility.id);
         toast.success(t("encounter_marked_as_complete"));
       }
 
