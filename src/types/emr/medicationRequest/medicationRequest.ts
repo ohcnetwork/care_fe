@@ -209,6 +209,11 @@ function periodBoundToLocalDate(iso: string, endOfDay = false): Date {
   return new Date(`${dateOnly(iso)}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
 }
 
+/** True once the last day of a fixed-dates bound is over (local calendar). */
+export function hasPeriodEnded(period: PeriodSpec, now = new Date()): boolean {
+  return !!period.end && periodBoundToLocalDate(period.end, true) < now;
+}
+
 function formatBoundDate(iso?: string): string {
   if (!iso) return "—";
   return periodBoundToLocalDate(iso).toLocaleDateString("en-US", {
