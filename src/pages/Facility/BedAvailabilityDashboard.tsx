@@ -88,6 +88,7 @@ export default function BedAvailabilityDashboard({
   const {
     data: locations,
     isLoading,
+    isLoadingError,
     refetch,
   } = useQuery({
     queryKey: ["facility-locations-all", facilityId, qParams.refresh],
@@ -207,6 +208,25 @@ export default function BedAvailabilityDashboard({
       <Page title={t("bed_availability_dashboard")} hideTitleOnPage>
         <div className="p-6">
           <CardGridSkeleton count={6} />
+        </div>
+      </Page>
+    );
+  }
+
+  // A failed fetch must not look like a facility with no beds.
+  if (isLoadingError) {
+    return (
+      <Page title={t("bed_availability_dashboard")} hideTitleOnPage>
+        <div
+          role="alert"
+          className="p-6 min-h-[200px] flex flex-col items-center justify-center gap-3"
+        >
+          <p className="text-sm text-gray-500">
+            {t("failed_to_load_locations")}
+          </p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            {t("retry")}
+          </Button>
         </div>
       </Page>
     );

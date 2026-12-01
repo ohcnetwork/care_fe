@@ -168,7 +168,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   const queryClient = useQueryClient();
 
   // Queries
-  const { data: activeMedications } = useQuery({
+  const {
+    data: activeMedications,
+    isLoadingError: activeMedicationsFailed,
+    refetch: refetchActiveMedications,
+  } = useQuery({
     queryKey: [
       "medication_requests_active",
       patientId,
@@ -191,7 +195,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     staleTime: 10 * 1000,
   });
 
-  const { data: stoppedMedications } = useQuery({
+  const {
+    data: stoppedMedications,
+    isLoadingError: stoppedMedicationsFailed,
+    refetch: refetchStoppedMedications,
+  } = useQuery({
     queryKey: [
       "medication_requests_stopped",
       patientId,
@@ -513,17 +521,28 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   );
 
   let content;
-  // A failed dose history must not look like a history with no doses.
-  if (administrationsFailed) {
+  // A failed load must not look like an empty chart, or a chart still loading.
+  if (
+    activeMedicationsFailed ||
+    stoppedMedicationsFailed ||
+    administrationsFailed
+  ) {
     content = (
       <div
         role="alert"
         className="min-h-[200px] flex flex-col items-center justify-center gap-3"
       >
         <p className="text-sm text-gray-500">
-          {t("failed_to_load_administration_history")}
+          {t("failed_to_load_administration_chart")}
         </p>
-        <Button variant="outline" onClick={() => void refetchAdministrations()}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (activeMedicationsFailed) void refetchActiveMedications();
+            if (stoppedMedicationsFailed) void refetchStoppedMedications();
+            if (administrationsFailed) void refetchAdministrations();
+          }}
+        >
           {t("retry")}
         </Button>
       </div>
