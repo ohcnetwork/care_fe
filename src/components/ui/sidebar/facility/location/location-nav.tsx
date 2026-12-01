@@ -30,22 +30,26 @@ export function LocationNav() {
     <NavMain
       links={[
         {
+          id: "location.overview",
           name: t("overview"),
           url: `${baseUrl}/overview`,
           icon: <House />,
         },
         {
+          id: "location.beds",
           section: t("patient_care"),
           name: t("beds"),
           url: `${baseUrl}/beds`,
           icon: <Bed />,
         },
         {
+          id: "location.service_requests",
           name: t("service_requests"),
           url: `${baseUrl}/service_requests`,
           icon: <FlaskConical />,
         },
         {
+          id: "location.pharmacy",
           section: t("services"),
           name: t("pharmacy"),
           url: `${baseUrl}/pharmacy`,
@@ -53,46 +57,55 @@ export function LocationNav() {
           visibility: usesInventory,
           children: [
             {
+              id: "location.pharmacy.prescription_queue",
               name: t("prescription_queue"),
               url: `${baseUrl}/medication_requests`,
             },
             {
+              id: "location.pharmacy.dispense",
               name: "℞ " + t("dispense"),
               url: `${baseUrl}/medication_dispense`,
             },
             {
+              id: "location.pharmacy.medication_return",
               name: t("medication_return"),
               url: `${baseUrl}/medication_return`,
             },
           ],
         },
         {
+          id: "location.inventory",
           name: t("inventory"),
           url: `${baseUrl}/inventory/summary`,
           icon: <Package />,
           visibility: usesInventory,
           children: [
             {
+              id: "location.inventory.items",
               name: t("items"),
               url: `${baseUrl}/inventory/summary`,
             },
             {
+              id: "location.inventory.to_receive",
               header: t("internal_transfers"),
               name: t("to_receive"),
               url: `${baseUrl}/inventory/internal/receive/`,
             },
             {
+              id: "location.inventory.to_dispatch",
               name: t("to_dispatch"),
               url: `${baseUrl}/inventory/internal/dispatch/`,
             },
             ...(isStore
               ? [
                   {
+                    id: "location.inventory.purchase_orders",
                     header: t("external_supply"),
                     name: t("purchase_orders"),
                     url: `${baseUrl}/inventory/external/orders/outgoing`,
                   },
                   {
+                    id: "location.inventory.purchase_deliveries",
                     name: t("purchase_deliveries"),
                     url: `${baseUrl}/inventory/external/deliveries/incoming`,
                   },
@@ -101,22 +114,26 @@ export function LocationNav() {
           ],
         },
         {
+          id: "location.schedule",
           section: t("scheduling"),
           name: t("schedule"),
           url: `${baseUrl}/schedule`,
           icon: <CalendarClock />,
         },
         {
+          id: "location.appointments",
           name: t("appointments"),
           url: `${baseUrl}/appointments`,
           icon: <CalendarDays />,
         },
         {
+          id: "location.queues",
           name: t("queues"),
           url: `${baseUrl}/queues`,
           icon: <Users />,
         },
         {
+          id: "location.responses",
           section: t("forms"),
           name: t("responses"),
           url: `${baseUrl}/responses`,
