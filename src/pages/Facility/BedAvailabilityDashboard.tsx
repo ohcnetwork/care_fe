@@ -91,9 +91,9 @@ export default function BedAvailabilityDashboard({
     refetch,
   } = useQuery({
     queryKey: ["facility-locations-all", facilityId, qParams.refresh],
-    queryFn: query(locationApi.list, {
+    queryFn: query.paginated(locationApi.list, {
       pathParams: { facility_id: facilityId },
-      queryParams: { limit: 1000 }, // Get all locations
+      queryParams: { form: "bd" }, // Get all beds
     }),
     refetchInterval: 30000, // Refresh every 30 seconds
   });

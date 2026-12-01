@@ -131,13 +131,15 @@ export const PractitionerSelector = ({
           return response;
         } catch (_error) {
           // Fallback to facilityOrganizationApi.listUsers if availableUsers doesn't support organization filter
-          const response = await query(facilityOrganizationApi.listUsers, {
-            pathParams: {
-              facilityId,
-              organizationId: currentOrganizationId!,
+          const response = await query.paginated(
+            facilityOrganizationApi.listUsers,
+            {
+              pathParams: {
+                facilityId,
+                organizationId: currentOrganizationId!,
+              },
             },
-            queryParams: { limit: 1000 },
-          })({ signal });
+          )({ signal });
           // Transform the response to match availableUsers format
           return {
             users: response.results.map((userRole) => userRole.user),
