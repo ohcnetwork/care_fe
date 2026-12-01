@@ -396,7 +396,7 @@ test.describe("Organization directory compatibility", () => {
     await openGovtOrgDetailByName(page, "Updated child", "govt");
     await page
       .locator('[data-slot="breadcrumb"]')
-      .getByRole("button", { name: root.name })
+      .getByRole("link", { name: root.name })
       .click();
     await expect(page).toHaveURL(parentUrl);
     await expect(govtOrgCard(page, "Updated child")).toBeVisible();
@@ -714,7 +714,7 @@ test.describe("Admin organization lists", () => {
       await expect(
         breadcrumb.getByText(childName, { exact: true }),
       ).toBeVisible();
-      const parentButton = breadcrumb.getByRole("button", {
+      const parentButton = breadcrumb.getByRole("link", {
         name: rootOrgName,
         exact: true,
       });
@@ -763,7 +763,7 @@ test.describe("Admin organization lists", () => {
       await page.reload();
       const parentButton = page
         .locator('[data-slot="breadcrumb"]')
-        .getByRole("button", { name: rootOrgName, exact: true });
+        .getByRole("link", { name: rootOrgName, exact: true });
       await expect(parentButton).toBeVisible();
       await parentButton.click();
       await expect(page).toHaveURL(parentUrl);

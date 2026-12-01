@@ -222,33 +222,43 @@ const PrescriptionCard = ({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {isActive && (
-                <DropdownMenuItem disabled={isPending} asChild>
-                  <Link
-                    to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
-                    params={{
-                      facilityId,
-                      locationId,
-                      patientId: encounter.patient.id,
-                      prescriptionIds: prescription.id,
-                    }}
-                  >
-                    <FileTextIcon />
-                    {t("bill_prescription")}
-                  </Link>
+                <DropdownMenuItem
+                  disabled={isPending}
+                  render={
+                    isPending ? undefined : (
+                      <Link
+                        to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
+                        params={{
+                          facilityId,
+                          locationId,
+                          patientId: encounter.patient.id,
+                          prescriptionIds: prescription.id,
+                        }}
+                      />
+                    )
+                  }
+                >
+                  <FileTextIcon />
+                  {t("bill_prescription")}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem disabled={isPending} asChild>
-                <Link
-                  to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
-                  params={{
-                    facilityId: encounter.facility.id,
-                    patientId: encounter.patient.id,
-                    prescriptionId: prescription.id,
-                  }}
-                >
-                  <PrinterIcon />
-                  {t("print_prescription")}
-                </Link>
+              <DropdownMenuItem
+                disabled={isPending}
+                render={
+                  isPending ? undefined : (
+                    <Link
+                      to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+                      params={{
+                        facilityId: encounter.facility.id,
+                        patientId: encounter.patient.id,
+                        prescriptionId: prescription.id,
+                      }}
+                    />
+                  )
+                }
+              >
+                <PrinterIcon />
+                {t("print_prescription")}
               </DropdownMenuItem>
               {isActive && (
                 <DropdownMenuItem

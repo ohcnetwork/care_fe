@@ -131,16 +131,6 @@ export default function FacilityOrganizationList({
     [facilityId, organizationId],
   );
 
-  const handleParentClick = useCallback(
-    (parentId: string) => {
-      navigate({
-        to: "/facility/$facilityId/settings/departments/$id/$tab",
-        params: { facilityId, id: parentId, tab: currentTab },
-      });
-    },
-    [facilityId, currentTab],
-  );
-
   const orgParents: FacilityOrganizationParent[] = [];
   let currentParent = org?.parent;
   while (currentParent) {
@@ -192,14 +182,22 @@ export default function FacilityOrganizationList({
                             <BreadcrumbLink
                               asChild
                               className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                              onClick={() => handleParentClick(parent.id)}
                             >
                               <Button
                                 variant="link"
-                                type="button"
                                 className="h-auto p-0"
+                                asChild
                               >
-                                {parent.name}
+                                <Link
+                                  to="/facility/$facilityId/settings/departments/$id/$tab"
+                                  params={{
+                                    facilityId,
+                                    id: parent.id,
+                                    tab: currentTab,
+                                  }}
+                                >
+                                  {parent.name}
+                                </Link>
                               </Button>
                             </BreadcrumbLink>
                           </BreadcrumbItem>

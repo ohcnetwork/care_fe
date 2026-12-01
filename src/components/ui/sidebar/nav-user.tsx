@@ -121,16 +121,17 @@ export function FacilityNavUser({
                   {t("profile")}
                 </HrefLink>
               </DropdownMenuItem>
-              {pluginNavItems.map((item) => (
-                <DropdownMenuItem key={item.name} asChild>
-                  <HrefLink
-                    href={`/facility/${selectedFacilityId}/users/${user.username}/${item.url}`}
-                  >
-                    {item.icon}
-                    {t(item.name)}
-                  </HrefLink>
-                </DropdownMenuItem>
-              ))}
+              {selectedFacilityId &&
+                pluginNavItems.map((item) => (
+                  <DropdownMenuItem key={item.name} asChild>
+                    <HrefLink
+                      href={`/facility/${selectedFacilityId}/users/${user.username}/${item.url}`}
+                    >
+                      {item.icon}
+                      {t(item.name)}
+                    </HrefLink>
+                  </DropdownMenuItem>
+                ))}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={signOut}>
