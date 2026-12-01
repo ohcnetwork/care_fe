@@ -1,4 +1,4 @@
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { useScheduleResourceFromPath } from "@/components/Schedule/useScheduleResource";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -345,8 +345,7 @@ function FilterControls({
                 setQueryParams(next, { replace: true });
               }
             }}
-            placeholder={t("filter_by_identifier")}
-            className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+            className="w-full sm:w-96"
             patientId={patient}
             patientName={patientName}
           />

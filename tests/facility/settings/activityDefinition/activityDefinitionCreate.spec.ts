@@ -99,7 +99,9 @@ test.describe("activity definition form", () => {
       page.getByRole("heading", { name: createdData.title }),
     ).toBeVisible();
 
-    await expect(page.getByText(createdData.status)).toBeVisible();
+    await expect(
+      page.getByText(createdData.status, { exact: true }),
+    ).toBeVisible();
 
     const overviewCard = page.locator('[data-slot="card"]').filter({
       has: page.locator('[data-slot="card-title"]', { hasText: "Overview" }),
@@ -133,7 +135,9 @@ test.describe("activity definition form", () => {
     await expect(
       page.getByRole("heading", { name: createdData.title }),
     ).toBeVisible();
-    await expect(page.getByText(createdData.status)).toBeVisible();
+    await expect(
+      page.getByText(createdData.status, { exact: true }),
+    ).toBeVisible();
 
     const overviewCard = getCardByTitle(page, "Overview");
     await expect(

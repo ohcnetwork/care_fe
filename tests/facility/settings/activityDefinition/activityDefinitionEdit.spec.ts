@@ -218,7 +218,9 @@ test.describe("activity definition edit", () => {
     await expect(
       page.getByRole("heading", { name: updatedData.title }),
     ).toBeVisible();
-    await expect(page.getByText(updatedData.status)).toBeVisible();
+    await expect(
+      page.getByText(updatedData.status, { exact: true }),
+    ).toBeVisible();
 
     const overviewCard = getCardByTitle(page, "Overview");
     await expect(

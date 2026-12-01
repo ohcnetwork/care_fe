@@ -1,7 +1,13 @@
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
-import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import {
+  ADMIN_LIST_ENCOUNTER_COUNT,
+  ADMIN_LIST_FIXTURE_COUNT,
+  ADMIN_LIST_TITLE_PREFIX,
+  adminApiHeaders,
+  apiBaseUrl,
+} from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -414,6 +420,32 @@ export async function ensureQuestionnaireE2EFixtures(): Promise<void> {
           question(slug, "q-note", "string", "Note"),
         ]),
         "facility",
+      ),
+    );
+  }
+
+  // Admin list pagination: three pages (15 + 15 + 2), and two subject types
+  // so the subject type filter paginates on its own. Not in the backend
+  // fixture script, so only this setup creates them. Every admin Draft list
+  // now carries these 32 rows: a spec that expects a small or empty draft
+  // list, or a given row on page 1, must search for its own rows first.
+  for (let index = 1; index <= ADMIN_LIST_FIXTURE_COUNT; index++) {
+    const suffix = String(index).padStart(3, "0");
+    const slug = `e2e-admin-list-${suffix}`;
+    const subjectType =
+      index <= ADMIN_LIST_ENCOUNTER_COUNT ? "encounter" : "patient";
+    await attempt(slug, () =>
+      create(
+        {
+          ...definition(
+            slug,
+            `${ADMIN_LIST_TITLE_PREFIX} ${suffix}`,
+            [question(slug, "q-note", "string", "Note")],
+            subjectType,
+          ),
+          status: "draft",
+        },
+        "instance",
       ),
     );
   }

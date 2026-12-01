@@ -270,7 +270,8 @@ export function CreateInvoicePage({
         onSuccess?.();
       } else {
         onSuccess?.();
-        navigate({ href: invoiceUrl, replace: true });
+        // A source page stays in history: the invoice's back button returns to it
+        navigate({ href: invoiceUrl, replace: !sourceUrl });
       }
     },
   });

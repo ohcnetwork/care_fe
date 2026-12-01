@@ -31,7 +31,7 @@ import {
   formatDateTime,
   parseLocalDate,
 } from "@/Utils/utils";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
@@ -267,8 +267,7 @@ export default function MedicationDispenseHistory({
                 patient_name: patientName,
               })
             }
-            placeholder={t("filter_by_identifier")}
-            className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+            className="w-full sm:w-96"
             patientId={qParams.patientId}
             patientName={qParams.patient_name}
           />

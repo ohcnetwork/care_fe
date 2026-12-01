@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Common/Table";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -68,7 +68,7 @@ export default function MedicationReturnList({
         limit: resultsPerPage,
         offset: ((qParams.page ?? 1) - 1) * resultsPerPage,
         status: currentStatus !== "all" ? currentStatus : undefined,
-        patient_isnull: false, // Medication returns always have a patient
+        patient_return: true, // Medication returns always have a patient
         patient: qParams.patient_external_id,
       },
     }),
@@ -124,8 +124,7 @@ export default function MedicationReturnList({
                   page: 1,
                 })
               }
-              placeholder={t("filter_by_identifier")}
-              className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+              className="w-full md:w-96"
               patientId={qParams.patient_external_id}
               patientName={qParams.patient_name}
             />

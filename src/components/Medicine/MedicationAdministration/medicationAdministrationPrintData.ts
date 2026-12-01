@@ -10,7 +10,10 @@ import {
 } from "@/print/patientDetails";
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type { MedicationAdministrationRead } from "@/types/emr/medicationAdministration/medicationAdministration";
-import type { MedicationRequestRead } from "@/types/emr/medicationRequest/medicationRequest";
+import {
+  type MedicationRequestRead,
+  getMedicationActiveWindow,
+} from "@/types/emr/medicationRequest/medicationRequest";
 import type { AdministrableProductType } from "@/types/inventory/productKnowledge/productKnowledge";
 import { formatPatientAge } from "@/Utils/utils";
 
@@ -53,6 +56,8 @@ export interface MedicationAdministrationPrintContent {
         orders: string | null;
         /** Administrations per day and slot, day by day. */
         counts: number[];
+        /** Administration times (`HH:mm`) per day and slot, day by day. */
+        times: string[][];
       }[];
     }[];
   }[];
@@ -81,6 +86,13 @@ export function buildMedicationAdministrationPrintContent({
   productType: AdministrableProductType;
   t: TFunction;
 }): MedicationAdministrationPrintContent {
+  const startOf = (group: GroupedMedication) =>
+    Math.min(
+      ...group.requests.map((request) =>
+        getMedicationActiveWindow(request).start.getTime(),
+      ),
+    );
+
   const buildSection = (
     title: string,
     groups: GroupedMedication[],
@@ -88,46 +100,63 @@ export function buildMedicationAdministrationPrintContent({
   ) => ({
     title,
     prn,
-    ranges: dateRanges.map((dates) => ({
-      label: `${format(dates[0], "dd MMM yyyy")} – ${format(dates[dates.length - 1], "dd MMM yyyy")}`,
-      days: dates.map((date) => ({
-        weekday: format(date, "EEE"),
-        date: format(date, "dd/MM"),
-      })),
-      rows: groups.map((group) => {
-        const instructions = group.requests[0].dosage_instruction;
-        return {
-          name: group.productName,
-          summaries: instructions
-            .map((di) =>
-              [
-                formatDosage(di),
-                di.route?.display,
-                prn ? t("as_needed") : formatFrequency(di),
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            )
-            .filter(Boolean),
-          orders:
-            group.requests.length > 1
-              ? `(${group.requests.length} ${t("orders")})`
-              : null,
-          counts: dates.flatMap((date) => {
+    ranges: dateRanges
+      .map((dates) => ({
+        label: `${format(dates[0], "dd MMM yyyy")} – ${format(dates[dates.length - 1], "dd MMM yyyy")}`,
+        days: dates.map((date) => ({
+          weekday: format(date, "EEE"),
+          date: format(date, "dd/MM"),
+        })),
+        rows: groups.flatMap((group) => {
+          const instructions = group.requests[0].dosage_instruction;
+          const administrations = dates.flatMap((date) => {
             const dateKey = format(date, "yyyy-MM-dd");
             return timeSlots.map((slot) =>
-              group.requests.reduce(
-                (total, request) =>
-                  total +
-                  (adminIndex[request.id]?.[dateKey]?.[slot.label]?.length ??
-                    0),
-                0,
+              group.requests.flatMap(
+                (request) =>
+                  adminIndex[request.id]?.[dateKey]?.[slot.label] ?? [],
               ),
             );
-          }),
-        };
-      }),
-    })),
+          });
+          // Hide the row for weeks that end before the medication started.
+          const weekEnd = new Date(dates[dates.length - 1]);
+          weekEnd.setHours(23, 59, 59, 999);
+          if (
+            startOf(group) > weekEnd.getTime() &&
+            administrations.every((admins) => admins.length === 0)
+          ) {
+            return [];
+          }
+          return [
+            {
+              name: group.productName,
+              summaries: instructions
+                .map((di) =>
+                  [
+                    formatDosage(di),
+                    di.route?.display,
+                    prn ? t("as_needed") : formatFrequency(di),
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                )
+                .filter(Boolean),
+              orders:
+                group.requests.length > 1
+                  ? `(${group.requests.length} ${t("orders")})`
+                  : null,
+              counts: administrations.map((admins) => admins.length),
+              times: administrations.map((admins) =>
+                admins
+                  .map((admin) => new Date(admin.occurrence_period_start))
+                  .sort((a, b) => a.getTime() - b.getTime())
+                  .map((date) => format(date, "HH:mm")),
+              ),
+            },
+          ];
+        }),
+      }))
+      .filter((range) => range.rows.length > 0),
   });
 
   const sections = [

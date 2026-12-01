@@ -136,6 +136,7 @@ test.describe("Queue Creation & Editing", () => {
     const dialog = page.getByRole("dialog", {
       name: /assigned service points/i,
     });
+
     await test.step("Open the dialog while service points load", async () => {
       await openOverlayFromMenu(
         page,
