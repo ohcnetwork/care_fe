@@ -334,7 +334,7 @@ export function buildInvoicePrintContent({
       { negateCreditNotes: false },
     ),
     note: invoice.note?.trim() || null,
-    payment_terms: invoice.payment_terms || null,
+    payment_terms: invoice.payment_terms?.trim() || null,
     created_by: formatName(invoice.created_by),
     location: invoice.payments?.[0]?.location?.name ?? null,
   };
