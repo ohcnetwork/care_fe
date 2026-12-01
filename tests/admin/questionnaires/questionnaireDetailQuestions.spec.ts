@@ -7,6 +7,7 @@ import {
   apiBaseUrl,
   createQuestionnaire,
   createQuestionnaireViaApi,
+  fetchQuestionnaireViaApi,
   questionnaireHeaderBadges,
   stringQuestion,
 } from "tests/helper/questionnaireV2";
@@ -158,6 +159,74 @@ test.describe("Questionnaire v2 detail questions (admin)", () => {
         await expect(panel.getByText(version, { exact: true })).toBeVisible();
       }
       await expect(panel.getByRole("button", { name: "Open" })).toHaveCount(2);
+    });
+  });
+
+  test("sub-questions can't be moved on their own; their group moves and opens in the studio as one row", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(8).toLowerCase();
+    const plain = `Plain question ${stamp}`;
+    const group = `Vitals group ${stamp}`;
+    const subQuestions = [`Pulse ${stamp}`, `Temperature ${stamp}`];
+    const questionnaire = await createQuestionnaireViaApi({
+      title: `QV2 Group Rows ${stamp}`,
+      slug: `qv2-group-rows-${stamp}`,
+      questions: [
+        stringQuestion(plain),
+        {
+          ...stringQuestion(group),
+          type: "group",
+          questions: subQuestions.map((text) => stringQuestion(text)),
+        },
+      ],
+    });
+    const detailPath = `${LIST_PATH}/${questionnaire.id}`;
+    const panel = page.getByRole("tabpanel", {
+      name: "Questions",
+      exact: true,
+    });
+    const rows = questionRows(page);
+    const groupRow = rows.filter({ hasText: group });
+    const badges = questionnaireHeaderBadges(page, questionnaire.title);
+
+    await page.goto(detailPath);
+
+    await test.step("Expanded sub-questions get no drag handle or menu of their own", async () => {
+      await groupRow
+        .getByRole("button", { name: "Toggle sub-questions" })
+        .click();
+      for (const text of subQuestions) {
+        await expect(groupRow.getByText(text, { exact: true })).toBeVisible();
+      }
+      // Only the two top-level rows are draggable and have a menu.
+      await expect(rows).toHaveCount(2);
+      await expect(
+        panel.getByRole("button", { name: "More options" }),
+      ).toHaveCount(2);
+    });
+
+    await test.step("Moving the group up carries its sub-questions, in order", async () => {
+      await openRowMenu(page, group);
+      await page.getByRole("menuitem", { name: "Move Up" }).click();
+      await expectAndDismissToast(page, "Questionnaire updated successfully");
+      await expect(rows.nth(0)).toContainText(group);
+      await expect(rows.nth(1)).toContainText(plain);
+      await expect(badges).toHaveText(["Instance", "Draft", "v2"]);
+      const saved = await fetchQuestionnaireViaApi(questionnaire.id);
+      expect(saved.questions.map(({ text }) => text)).toEqual([group, plain]);
+      expect(saved.questions[0].questions?.map(({ text }) => text)).toEqual(
+        subQuestions,
+      );
+    });
+
+    await test.step("The group's Edit opens the studio on the group", async () => {
+      await openRowMenu(page, group);
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await expect(page).toHaveURL(atPath(`${detailPath}/edit`));
+      await expect(
+        page.getByRole("textbox", { name: "Question Title" }),
+      ).toHaveValue(group);
     });
   });
 
