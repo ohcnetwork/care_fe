@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -36,9 +36,11 @@ const SKIPPED_IN_EMPTY_GROUP = "Unanswered sub-question";
 interface AnswerCase {
   type: AnswerType;
   label: string;
-  fill: (block: Locator, page: Page) => Promise<void>;
-  /** How the submitted answer reads on a response card. */
-  shown: string | RegExp;
+  /** Answers the question; a calendar pick returns the day it picked. */
+  fill: (block: Locator, page: Page) => Promise<string | void>;
+  /** How the submitted answer reads on a response card. A function gets the
+   *  day the calendar picked, as a card shows it (`dd/MM/yyyy`). */
+  shown: string | RegExp | ((pickedDay: string) => string);
 }
 
 interface Answers {
@@ -55,20 +57,29 @@ interface Answers {
   quantity: string;
 }
 
-/** Picks today in the question's calendar, then closes the calendar. */
-async function pickToday(block: Locator, page: Page): Promise<void> {
+/**
+ * Picks today in the question's calendar, then closes the calendar. Returns
+ * the picked day as a response card shows it (`dd/MM/yyyy`). The day comes
+ * from the calendar itself, so a run that crosses midnight still expects
+ * the day that was picked.
+ */
+async function pickToday(block: Locator, page: Page): Promise<string> {
   await block.getByRole("button", { name: "Pick a date", exact: true }).click();
-  await page.locator('[role="gridcell"][data-today] button').click();
+  const isoDay = await page
+    .locator('[role="gridcell"][data-today]')
+    .getAttribute("data-day");
+  if (!isoDay) throw new Error("The calendar marks no day as today");
+  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("grid")).toHaveCount(0);
   await expect(
     block.getByRole("button", { name: "Pick a date", exact: true }),
   ).toHaveCount(0);
+  return format(parseISO(isoDay), "dd/MM/yyyy");
 }
 
 /** One question of every answer type, labelled `${scope} <type>`. */
 function answerCases(scope: string, answers: Answers): AnswerCase[] {
-  const today = format(new Date(), "dd/MM/yyyy");
   return [
     {
       type: "string",
@@ -113,16 +124,17 @@ function answerCases(scope: string, answers: Answers): AnswerCase[] {
       type: "date",
       label: `${scope} date`,
       fill: pickToday,
-      shown: today,
+      shown: (pickedDay) => pickedDay,
     },
     {
       type: "dateTime",
       label: `${scope} date time`,
       fill: async (block, page) => {
-        await pickToday(block, page);
+        const pickedDay = await pickToday(block, page);
         await block.locator('input[type="time"]').fill(answers.dateTime[0]);
+        return pickedDay;
       },
-      shown: `${answers.dateTime[1]}; ${today}`,
+      shown: (pickedDay) => `${answers.dateTime[1]}; ${pickedDay}`,
     },
     {
       type: "time",
@@ -259,9 +271,14 @@ function groupSection(
  * its formatted answer, grouped answers sit under the group's heading, and
  * nothing unanswered (questions, the empty group, display text) shows.
  * Rows are table rows on the Responses tab and term/definition pairs on
- * the updates page.
+ * the updates page. `pickedDays` holds the day each calendar question was
+ * answered with, by label.
  */
-async function expectResponseCard(page: Page, card: Locator): Promise<void> {
+async function expectResponseCard(
+  page: Page,
+  card: Locator,
+  pickedDays: ReadonlyMap<string, string>,
+): Promise<void> {
   const rowLabels = (scope: Locator) =>
     scope.locator("tr > td:first-child, dl > div > dt");
   const group = groupSection(card, page, GROUP_TITLE);
@@ -276,7 +293,15 @@ async function expectResponseCard(page: Page, card: Locator): Promise<void> {
       .locator("tr, dl > div")
       .filter({ has: page.getByText(label, { exact: true }) });
     await expect(row).toHaveCount(1);
-    await expect(row.locator("td, dd").last()).toHaveText(shown);
+    if (typeof shown === "function") {
+      const pickedDay = pickedDays.get(label);
+      if (pickedDay === undefined) {
+        throw new Error(`No day was picked for "${label}"`);
+      }
+      await expect(row.locator("td, dd").last()).toHaveText(shown(pickedDay));
+    } else {
+      await expect(row.locator("td, dd").last()).toHaveText(shown);
+    }
   }
 
   for (const absent of [
@@ -312,6 +337,7 @@ test.describe("Every answer type from encounter form to response", () => {
     });
 
     const canvas = page.getByRole("region", { name: "Form canvas" });
+    const pickedDays = new Map<string, string>();
 
     await test.step("Every question renders the input of its answer type", async () => {
       await expect(
@@ -352,7 +378,8 @@ test.describe("Every answer type from encounter form to response", () => {
       for (const { label, fill } of [...TOP_LEVEL, ...GROUPED]) {
         const block = questionBlock(page, label);
         await block.scrollIntoViewIfNeeded();
-        await fill(block, page);
+        const pickedDay = await fill(block, page);
+        if (pickedDay) pickedDays.set(label, pickedDay);
       }
       await submitAndExpectSuccess(page);
       await page.waitForURL(/\/encounter\/[^/]+\/updates/);
@@ -364,7 +391,7 @@ test.describe("Every answer type from encounter form to response", () => {
         .locator('[data-slot="card"]')
         .filter({ hasText: title });
       await expect(card).toHaveCount(1);
-      await expectResponseCard(page, card);
+      await expectResponseCard(page, card, pickedDays);
     });
 
     await test.step("The encounter's Responses tab shows the same response", async () => {
@@ -379,7 +406,7 @@ test.describe("Every answer type from encounter form to response", () => {
       await expect(entries).toHaveCount(2);
       const card = entries.filter({ has: page.getByRole("table") });
       await expect(card).toHaveCount(1);
-      await expectResponseCard(page, card);
+      await expectResponseCard(page, card, pickedDays);
     });
   });
 });
