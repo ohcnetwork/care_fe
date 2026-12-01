@@ -16,7 +16,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-export const encounterRequiresDischarge = (encounter: EncounterRead) =>
+export const encounterRequiresDischarge = (
+  encounter: Pick<EncounterRead, "encounter_class" | "status">,
+) =>
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
 
@@ -34,6 +36,9 @@ export function useEncounterProgressController({
         queryClient.invalidateQueries({
           queryKey: ["encounter", encounter.id],
         });
+        // Refresh the encounter lists and cards that offer this action.
+        queryClient.invalidateQueries({ queryKey: ["encounters"] });
+        queryClient.invalidateQueries({ queryKey: ["encounterHistory"] });
         toast.success(t("encounter_marked_as_complete"));
       }
 
