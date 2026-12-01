@@ -1,5 +1,5 @@
 import { Pin } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,11 +23,26 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 interface PinPageDialogProps {
   url?: string;
+  /** Opens the dialog to add any link, instead of pinning the current page. */
+  trigger?: ReactNode;
 }
 
-function PinPageDialog({ url }: PinPageDialogProps) {
+// Accept app paths and http(s) URLs; a bare domain gets https://.
+function normalizeLink(value: string) {
+  const link = value.trim();
+  if (!link) return "";
+  return /^(\/|[a-z][a-z\d+.-]*:)/i.test(link) ? link : `https://${link}`;
+}
+
+function isValidLink(link: string) {
+  return (
+    link.startsWith("/") || (/^https?:\/\//i.test(link) && URL.canParse(link))
+  );
+}
+
+function PinPageDialog({ url, trigger }: PinPageDialogProps) {
   const { t } = useTranslation();
-  const [open, onOpenChange] = useState(false);
+  const [open, setOpen] = useState(false);
   const { facilityId } = useCurrentFacilitySilently();
   const {
     addCustomLink,
@@ -42,73 +58,92 @@ function PinPageDialog({ url }: PinPageDialogProps) {
     ? window.location.pathname + window.location.search
     : window.location.pathname;
   const currentUrl = url ? url : pathUrl;
-  const isAlreadyPinned = isCustomLink(currentUrl);
+  const isAlreadyPinned = !trigger && isCustomLink(currentUrl);
   const isLimitReached = !canAddMoreLinks && !isAlreadyPinned;
-  useShortcutSubContext("facility");
+  useShortcutSubContext(trigger ? undefined : "facility");
 
   const [title, setTitle] = useState("");
+  const [linkInput, setLinkInput] = useState("");
+  const link = normalizeLink(linkInput);
+  const isLinkValid = isValidLink(link);
+  const isDuplicate = isCustomLink(link);
+  const canPin = !!title.trim() && isLinkValid && !isDuplicate;
 
-  // Reset title when dialog opens
-  useEffect(() => {
-    if (open) {
+  // Reset fields when dialog opens
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) return;
+    setIncludeQueryParams(false);
+    if (trigger) {
+      setTitle("");
+      setLinkInput("");
+    } else {
       // Try to get a sensible default title from the page
-      const pageTitle = document.title?.replace(" | CARE", "") || "";
-      setTitle(pageTitle);
-      setIncludeQueryParams(false);
+      setTitle(document.title?.replace(" | CARE", "") || "");
+      setLinkInput(url ?? window.location.pathname);
     }
-  }, [open]);
+  };
 
   const handlePin = useCallback(() => {
-    if (!title.trim()) return;
-    onOpenChange(false);
+    if (!canPin) return;
+    setOpen(false);
     addCustomLink({
-      link: currentUrl,
+      link,
       title: title.trim(),
       facilityId,
     });
-  }, [title, currentUrl, facilityId, addCustomLink, onOpenChange]);
+  }, [canPin, title, link, facilityId, addCustomLink]);
 
   const handleUnpin = useCallback(() => {
-    onOpenChange(false);
+    setOpen(false);
     removeCustomLink(currentUrl);
-  }, [currentUrl, removeCustomLink, onOpenChange]);
+  }, [currentUrl, removeCustomLink]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && !isAlreadyPinned && title.trim()) {
+      if (e.key === "Enter" && !isAlreadyPinned && canPin) {
         e.preventDefault();
         handlePin();
       }
     },
-    [handlePin, isAlreadyPinned, title],
+    [handlePin, isAlreadyPinned, canPin],
   );
 
   return (
     <>
-      <Button
-        variant="outline"
-        onClick={() => onOpenChange(true)}
-        className="sr-only"
-        tabIndex={-1}
-        aria-label={
-          isAlreadyPinned ? t("unpin_page_shortcut") : t("pin_page_shortcut")
-        }
-      >
-        <ShortcutBadge actionId="pin-page" />
-      </Button>
+      {!trigger && (
+        <Button
+          variant="outline"
+          onClick={() => onOpenChange(true)}
+          className="sr-only"
+          tabIndex={-1}
+          aria-label={
+            isAlreadyPinned ? t("unpin_page_shortcut") : t("pin_page_shortcut")
+          }
+        >
+          <ShortcutBadge actionId="pin-page" />
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={onOpenChange}>
+        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Pin className="size-5" />
-              {isAlreadyPinned ? t("unpin_page") : t("pin_page")}
+              {trigger
+                ? t("add_link")
+                : isAlreadyPinned
+                  ? t("unpin_page")
+                  : t("pin_page")}
             </DialogTitle>
             <DialogDescription>
               {isLimitReached
                 ? t("pin_page_limit_reached", { max: maxCustomLinks })
                 : isAlreadyPinned
                   ? t("pin_page_already_pinned_description")
-                  : t("pin_page_description")}
+                  : trigger
+                    ? t("add_link_description")
+                    : t("pin_page_description")}
             </DialogDescription>
           </DialogHeader>
 
@@ -135,25 +170,45 @@ function PinPageDialog({ url }: PinPageDialogProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>{t("url")}</Label>
-                <p className="text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded-md border break-all">
-                  {currentUrl}
-                </p>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="include-query-params"
-                    checked={includeQueryParams}
-                    onCheckedChange={(checked) =>
-                      setIncludeQueryParams(checked === true)
-                    }
-                  />
-                  <Label
-                    htmlFor="include-query-params"
-                    className="text-sm font-normal cursor-pointer"
-                  >
-                    {t("include_filters")}
-                  </Label>
-                </div>
+                <Label htmlFor="pin-url">{t("url")}</Label>
+                <Input
+                  id="pin-url"
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={t("add_link_url_placeholder")}
+                  aria-invalid={!!linkInput.trim() && !isLinkValid}
+                />
+                {!!linkInput.trim() && !isLinkValid && (
+                  <p className="text-sm text-red-500">{t("invalid_url")}</p>
+                )}
+                {isLinkValid && isDuplicate && (
+                  <p className="text-sm text-red-500">
+                    {t("link_already_pinned")}
+                  </p>
+                )}
+                {!trigger && !url && (
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="include-query-params"
+                      checked={includeQueryParams}
+                      onCheckedChange={(checked) => {
+                        setIncludeQueryParams(checked === true);
+                        setLinkInput(
+                          checked === true
+                            ? window.location.pathname + window.location.search
+                            : window.location.pathname,
+                        );
+                      }}
+                    />
+                    <Label
+                      htmlFor="include-query-params"
+                      className="text-sm font-normal cursor-pointer"
+                    >
+                      {t("include_filters")}
+                    </Label>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -173,9 +228,9 @@ function PinPageDialog({ url }: PinPageDialogProps) {
             ) : (
               <Button
                 onClick={handlePin}
-                disabled={isPending || !title.trim() || isLimitReached}
+                disabled={isPending || !canPin || isLimitReached}
               >
-                {t("bookmark_page")}
+                {trigger ? t("add_link") : t("bookmark_page")}
               </Button>
             )}
           </DialogFooter>
