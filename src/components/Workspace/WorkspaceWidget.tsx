@@ -40,6 +40,7 @@ import {
 } from "@/types/workspace/encounterWorkspace";
 import { encounterSummaryConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
+import { EncounterDetectedIssuesWidget } from "@/pages/Encounters/widgets/EncounterDetectedIssuesWidget";
 import { EncounterReferralsWidget } from "@/pages/Encounters/widgets/EncounterReferralsWidget";
 import { EncounterResponsesWidget } from "@/pages/Encounters/widgets/EncounterResponsesWidget";
 import { EncounterServiceRequestsWidget } from "@/pages/Encounters/widgets/EncounterServiceRequestsWidget";
@@ -365,6 +366,15 @@ function WorkspaceWidgetContent({
         // Referral access is granted separately from clinical data access.
         return (
           <EncounterReferralsWidget
+            title={title}
+            showEmpty={showEmpty}
+            config={config}
+          />
+        );
+      case "detected_issues":
+        // Like referrals, detected issues have a permission of their own.
+        return (
+          <EncounterDetectedIssuesWidget
             title={title}
             showEmpty={showEmpty}
             config={config}

@@ -31,6 +31,7 @@ export const EncounterOverviewTab = () => {
         </div>
         {canReadClinicalData ? (
           <div className="flex flex-col gap-3">
+            <EncounterWidget type="detected_issues" />
             <EncounterWidget type="quick_actions" />
             <EncounterWidget type="favorite_forms" />
             {encounter && (

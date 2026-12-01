@@ -1,0 +1,464 @@
+import { faker } from "@faker-js/faker";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { getFacilityId } from "tests/support/facilityId";
+
+// The split view needs a wide screen; the last test covers the narrow one.
+test.use({
+  storageState: "tests/.auth/user.json",
+  viewport: { width: 1440, height: 900 },
+});
+
+async function send(
+  request: APIRequestContext,
+  method: "post" | "patch" | "put",
+  path: string,
+  data: unknown,
+) {
+  const response = await request[method](`${apiBaseUrl()}${path}`, {
+    headers: adminApiHeaders(),
+    data,
+  });
+  expect(response.ok(), (await response.text()).slice(0, 2000)).toBeTruthy();
+  return response.json();
+}
+
+interface IssueOptions {
+  category: string;
+  severity: "high" | "moderate" | "low";
+  status?: "draft" | "active";
+}
+
+// The backend API suite owns authorization and validation. These journeys
+// protect what a clinician sees and does, through real writes.
+test.describe("Encounter detected issues", () => {
+  let facilityId: string;
+  let patientId: string;
+  let encounterId: string;
+
+  const encounterUrl = (tab: string, search = "") =>
+    `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/${tab}${search}`;
+
+  const createIssue = async (
+    request: APIRequestContext,
+    { category, severity, status = "active" }: IssueOptions,
+  ): Promise<string> =>
+    (
+      await send(
+        request,
+        "post",
+        `/api/v1/patient/${patientId}/detected_issue/`,
+        {
+          category,
+          severity,
+          status,
+          encounter: encounterId,
+        },
+      )
+    ).id;
+
+  // Every test changes issues, so each gets an encounter of its own.
+  test.beforeEach(async () => {
+    facilityId = getFacilityId();
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
+  });
+
+  test("reports an issue, records what was done and resolves it", async ({
+    page,
+  }) => {
+    const mitigation = `Stopped the duplicate order ${faker.string.alphanumeric(8)}`;
+    const resolution = `Reviewed with the pharmacist ${faker.string.alphanumeric(8)}`;
+    const issues = page.getByRole("region", { name: "Issues", exact: true });
+    const detail = page.getByRole("article", {
+      name: "Duplicate therapy alert",
+      exact: true,
+    });
+
+    await page.goto(encounterUrl("detected_issues"));
+    await expect(issues.getByText("No active issues")).toBeVisible();
+
+    await test.step("Report an issue; category and severity are required", async () => {
+      await page
+        .getByRole("button", { name: "Report issue", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Report issue",
+        exact: true,
+      });
+      await dialog
+        .getByRole("button", { name: "Report issue", exact: true })
+        .click();
+      await expect(dialog.getByText("This field is required")).toHaveCount(2);
+
+      await dialog.getByRole("combobox", { name: "Category" }).click();
+      await page.getByPlaceholder("Search categories").fill("duplicate ther");
+      await page
+        .getByRole("option", { name: "Duplicate therapy alert", exact: true })
+        .click();
+      await dialog.getByRole("radio", { name: "High", exact: true }).click();
+      await dialog
+        .getByRole("button", { name: "Report issue", exact: true })
+        .click();
+      await expect(dialog).toBeHidden();
+    });
+
+    await test.step("The new issue opens beside the list of active issues", async () => {
+      await expect(detail).toBeVisible();
+      await expect(page).toHaveURL(/[?&]issue=[0-9a-f-]{36}(&|$)/);
+      await expect(page.getByRole("tab", { name: /^Active/ })).toContainText(
+        "1",
+      );
+      await expect(
+        issues.getByRole("button", { name: /Duplicate therapy alert/ }),
+      ).toHaveAttribute("aria-current", "true");
+    });
+
+    await test.step("Record a mitigation", async () => {
+      await detail
+        .getByRole("textbox", { name: "Add mitigation" })
+        .fill(mitigation);
+      await detail
+        .getByRole("button", { name: "Add mitigation", exact: true })
+        .click();
+      await expect(
+        detail
+          .getByRole("region", { name: "Mitigations", exact: true })
+          .getByText(mitigation),
+      ).toBeVisible();
+    });
+
+    await test.step("Resolving moves the issue to the history, with its note", async () => {
+      await detail
+        .getByRole("button", { name: "Mark as resolved", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Mark as resolved",
+        exact: true,
+      });
+      await dialog
+        .getByRole("textbox", { name: /What was done/ })
+        .fill(resolution);
+      await dialog
+        .getByRole("button", { name: "Mark as resolved", exact: true })
+        .click();
+      await expect(dialog).toBeHidden();
+
+      await expect(issues.getByText("No active issues")).toBeVisible();
+      await expect(detail.getByText(resolution)).toBeVisible();
+      await page.getByRole("tab", { name: /^History/ }).click();
+      await expect(page).toHaveURL(/[?&]issueView=closed(&|$)/);
+      await expect(
+        issues.getByRole("button", { name: /Duplicate therapy alert/ }),
+      ).toContainText("Resolved");
+    });
+
+    await test.step("The history survives a reload, and the issue can be reopened", async () => {
+      await page.reload();
+      await expect(page.getByRole("tab", { name: /^History/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(detail.getByText(mitigation)).toBeVisible();
+      await detail.getByRole("button", { name: "Reopen", exact: true }).click();
+      await expect(
+        detail.getByRole("button", { name: "Mark as resolved", exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("tab", { name: /^Active/ })).toContainText(
+        "1",
+      );
+    });
+  });
+
+  test("leads the overview with the open issues, most severe first", async ({
+    page,
+    request,
+  }) => {
+    const low = await createIssue(request, {
+      category: "DOSEHINDW",
+      severity: "low",
+    });
+    await createIssue(request, {
+      category: "DRG",
+      severity: "high",
+      status: "draft",
+    });
+    const moderate = await createIssue(request, {
+      category: "ALGY",
+      severity: "moderate",
+    });
+    const widget = page.getByRole("region", {
+      name: "Detected issues",
+      exact: true,
+    });
+
+    await page.goto(encounterUrl("updates"));
+    await expect(widget.getByRole("listitem")).toContainText([
+      "Drug interaction alert",
+      "Allergy alert",
+      "High dose for weight alert",
+    ]);
+
+    await test.step("Confirm a draft, then withdraw it, without leaving the overview", async () => {
+      await widget
+        .getByRole("button", { name: /Drug interaction alert/ })
+        .click();
+      const sheet = page.getByRole("dialog", {
+        name: "Detected issue",
+        exact: true,
+      });
+      const confirm = sheet.getByRole("button", {
+        name: "Confirm issue",
+        exact: true,
+      });
+      await confirm.click();
+      await expect(confirm).toBeHidden();
+
+      await sheet.getByRole("button", { name: "More Actions" }).click();
+      await page
+        .getByRole("menuitem", { name: "Mark as entered in error" })
+        .click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Mark as entered in error" })
+        .click();
+      await expect(
+        sheet.getByRole("button", { name: "Reopen", exact: true }),
+      ).toBeVisible();
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await expect(widget.getByRole("listitem")).toContainText([
+        "Allergy alert",
+        "High dose for weight alert",
+      ]);
+    });
+
+    await test.step("View all opens the detected issues tab", async () => {
+      await widget
+        .getByRole("button", { name: "View all issues", exact: true })
+        .click();
+      await expect(page).toHaveURL(
+        (url) => url.pathname === encounterUrl("detected_issues"),
+      );
+      await expect(
+        page.getByRole("region", { name: "Issues", exact: true }),
+      ).toContainText("Allergy alert");
+    });
+
+    await test.step("With nothing open, the overview has no issues card", async () => {
+      for (const issueId of [low, moderate]) {
+        await send(
+          request,
+          "patch",
+          `/api/v1/patient/${patientId}/detected_issue/${issueId}/`,
+          { status: "inactive" },
+        );
+      }
+      const listed = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/patient/${patientId}/detected_issue/`) &&
+          response.url().includes("status=active"),
+      );
+      await page.goto(encounterUrl("updates"));
+      await listed;
+      await expect(
+        page.getByRole("heading", { name: "Overview", exact: true }),
+      ).toBeVisible();
+      await expect(widget).toHaveCount(0);
+    });
+  });
+
+  test("links a record of the patient to an issue and removes the link", async ({
+    page,
+    request,
+  }) => {
+    const suffix = faker.string.alphanumeric(8).toLowerCase();
+    const formTitle = `Medication review ${suffix}`;
+    const finding = `Takes two paracetamol products ${suffix}`;
+    const questionId = faker.string.uuid();
+    const form = await send(request, "post", "/api/v1/questionnaire/", {
+      auth_context: "instance",
+      slug: `issue-record-${suffix}`,
+      title: formTitle,
+      description: "Detected issue linked record",
+      status: "active",
+      subject_type: "encounter",
+      actions: [],
+      questions: [
+        {
+          id: questionId,
+          link_id: "finding",
+          text: "Finding",
+          type: "string",
+          required: true,
+        },
+      ],
+    });
+    await send(request, "post", `/api/v1/questionnaire/${form.id}/submit/`, {
+      resource_id: encounterId,
+      encounter: encounterId,
+      patient: patientId,
+      results: [{ question_id: questionId, values: [{ value: finding }] }],
+    });
+    const issueId = await createIssue(request, {
+      category: "DUPTHPY",
+      severity: "moderate",
+    });
+
+    await page.goto(encounterUrl("detected_issues", `?issue=${issueId}`));
+    const records = page
+      .getByRole("article", { name: "Duplicate therapy alert", exact: true })
+      .getByRole("region", { name: "Linked records", exact: true });
+    await expect(
+      records.getByText("No records are linked to this issue."),
+    ).toBeVisible();
+
+    await test.step("Link the form response", async () => {
+      await records
+        .getByRole("button", { name: "Link record", exact: true })
+        .click();
+      const picker = page.getByRole("dialog", {
+        name: "Link record",
+        exact: true,
+      });
+      await picker.getByRole("combobox", { name: "Record type" }).click();
+      await page.getByRole("option", { name: "Response", exact: true }).click();
+      await picker
+        .getByRole("button", { name: `Link ${formTitle}`, exact: true })
+        .click();
+      await expect(picker).toBeHidden();
+      await expect(records.getByText(formTitle)).toBeVisible();
+    });
+
+    await test.step("Its details open in place", async () => {
+      await records
+        .getByRole("button", { name: `Details of ${formTitle}`, exact: true })
+        .click();
+      await expect(records.getByText(finding)).toBeVisible();
+    });
+
+    await test.step("A linked record cannot be linked twice", async () => {
+      await records
+        .getByRole("button", { name: "Link record", exact: true })
+        .click();
+      const picker = page.getByRole("dialog", {
+        name: "Link record",
+        exact: true,
+      });
+      await picker.getByRole("combobox", { name: "Record type" }).click();
+      await page.getByRole("option", { name: "Response", exact: true }).click();
+      await expect(
+        picker.getByRole("button", { name: `Link ${formTitle}`, exact: true }),
+      ).toBeDisabled();
+      await picker.getByRole("button", { name: "Close" }).first().click();
+      await expect(picker).toBeHidden();
+    });
+
+    await test.step("Unlink it", async () => {
+      await records
+        .getByRole("button", { name: `Unlink ${formTitle}`, exact: true })
+        .click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Unlink", exact: true })
+        .click();
+      await expect(
+        records.getByText("No records are linked to this issue."),
+      ).toBeVisible();
+    });
+  });
+
+  test("is read-only once the encounter has ended", async ({
+    page,
+    request,
+  }) => {
+    const note = `Obstetrics consulted ${faker.string.alphanumeric(8)}`;
+    const issueId = await createIssue(request, {
+      category: "PREG",
+      severity: "high",
+    });
+    await send(
+      request,
+      "post",
+      `/api/v1/patient/${patientId}/detected_issue/${issueId}/mitigations/`,
+      { note },
+    );
+    const start = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    await send(request, "put", `/api/v1/encounter/${encounterId}/`, {
+      patient: patientId,
+      facility: facilityId,
+      status: "completed",
+      encounter_class: "amb",
+      period: { start, end: new Date().toISOString() },
+      priority: "routine",
+      organizations: [],
+    });
+
+    await page.goto(encounterUrl("detected_issues"));
+    const detail = page.getByRole("article", {
+      name: "Pregnancy alert",
+      exact: true,
+    });
+    await expect(detail.getByText(note)).toBeVisible();
+    for (const name of [
+      "Report issue",
+      "Mark as resolved",
+      "Link record",
+      "Add mitigation",
+      "More Actions",
+    ]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+        0,
+      );
+    }
+
+    await page.goto(encounterUrl("updates"));
+    const widget = page.getByRole("region", {
+      name: "Detected issues",
+      exact: true,
+    });
+    await expect(widget.getByRole("listitem")).toContainText([
+      "Pregnancy alert",
+    ]);
+    await expect(
+      widget.getByRole("button", { name: "Report issue", exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test.describe("on a narrow screen", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("opens an issue in a sheet and keeps it in the URL", async ({
+      page,
+      request,
+    }) => {
+      const issueId = await createIssue(request, {
+        category: "ALGY",
+        severity: "high",
+      });
+      const sheet = page.getByRole("dialog", {
+        name: "Detected issue",
+        exact: true,
+      });
+
+      await page.goto(encounterUrl("detected_issues"));
+      const row = page
+        .getByRole("region", { name: "Issues", exact: true })
+        .getByRole("button", { name: /Allergy alert/ });
+      await expect(row).toBeVisible();
+      // No issue is opened for the reader: the sheet would cover the list.
+      await expect(sheet).toBeHidden();
+
+      await row.click();
+      await expect(
+        sheet.getByRole("article", { name: "Allergy alert", exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`[?&]issue=${issueId}(&|$)`));
+
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await expect(page).not.toHaveURL(/[?&]issue=/);
+    });
+  });
+});

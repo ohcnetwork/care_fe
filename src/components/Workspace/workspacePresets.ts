@@ -32,6 +32,7 @@ export function standardWorkspacePages(
           {
             span: 8,
             widgets: [
+              "detected_issues",
               "quick_actions",
               "favorite_forms",
               "encounter_extensions",

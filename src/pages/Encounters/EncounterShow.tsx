@@ -19,6 +19,7 @@ import {
   Monitor,
   PanelsTopLeft,
   Pill,
+  ShieldAlert,
   Syringe,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ import { cn } from "@/lib/utils";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
 import { EncounterTab } from "@/pages/Encounters/EncounterNavigation";
 import { EncounterConsentsTab } from "@/pages/Encounters/tabs/consents";
+import { EncounterDetectedIssuesTab } from "@/pages/Encounters/tabs/detected-issues";
 import { EncounterDevicesTab } from "@/pages/Encounters/tabs/devices";
 import { EncounterFilesTab } from "@/pages/Encounters/tabs/files";
 import { EncounterImmunizationsTab } from "@/pages/Encounters/tabs/immunizations";
@@ -150,6 +152,12 @@ export const EncounterShow = (props: Props) => {
       component: <EncounterOverviewTab />,
       hideTitle: true,
       shortcutId: "encounter-overview",
+    },
+    detected_issues: {
+      icon: ShieldAlert,
+      label: t("detected_issues"),
+      visible: selectedEncounterPermissions.canReadDetectedIssue,
+      component: <EncounterDetectedIssuesTab />,
     },
     responses: {
       icon: MessageCircle,
