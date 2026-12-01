@@ -221,6 +221,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     staleTime: 10 * 1000,
   });
 
+  const canListPreviousMedications =
+    !!patientId && !!encounterId && canAccess && canReadPatientHistory;
   const { data: patientMedications } = useQuery({
     queryKey: [
       "medication_requests",
@@ -239,15 +241,17 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
           : { product_type: selectedProductType }),
       },
     }),
-    enabled: !!patientId && !!encounterId && canAccess && canReadPatientHistory,
+    enabled: canListPreviousMedications,
     staleTime: 10 * 1000,
   });
   const previousMedications = useMemo(
     () =>
-      patientMedications?.results?.filter(
-        (med) => med.encounter !== encounterId,
-      ) ?? [],
-    [patientMedications?.results, encounterId],
+      canListPreviousMedications
+        ? (patientMedications?.results?.filter(
+            (med) => med.encounter !== encounterId,
+          ) ?? [])
+        : [],
+    [canListPreviousMedications, patientMedications?.results, encounterId],
   );
 
   const { data: administrations } = useQuery({
@@ -261,6 +265,16 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     }),
     enabled: !!patientId && canAccess,
   });
+
+  // Previous encounter prescriptions that were administered in this encounter
+  const administeredPreviousMedications = useMemo(() => {
+    const administeredRequestIds = new Set(
+      administrations?.results?.map((admin) => admin.request),
+    );
+    return previousMedications.filter((med) =>
+      administeredRequestIds.has(med.id),
+    );
+  }, [previousMedications, administrations?.results]);
 
   // Get last administered date and last administered by for each medication
   const lastAdministeredDetails = useMemo(() => {
@@ -297,12 +311,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
   // Calculate if we can go back further based on the earliest slot and authored date
   const canGoBack = useMemo(() => {
-    const medications = showStopped
-      ? [
-          ...(activeMedications?.results || []),
-          ...(stoppedMedications?.results || []),
-        ]
-      : activeMedications?.results || [];
+    const medications = [
+      ...(activeMedications?.results || []),
+      ...(showStopped ? stoppedMedications?.results || [] : []),
+      ...administeredPreviousMedications,
+    ];
 
     const earliestAuthoredDate = getEarliestAuthoredDate(medications);
     if (!earliestAuthoredDate || !visibleSlots.length) return true;
@@ -312,7 +325,13 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     firstSlotDate.setHours(startHour, 0, 0, 0);
 
     return firstSlotDate > earliestAuthoredDate;
-  }, [activeMedications, stoppedMedications, showStopped, visibleSlots]);
+  }, [
+    activeMedications,
+    stoppedMedications,
+    showStopped,
+    administeredPreviousMedications,
+    visibleSlots,
+  ]);
 
   // State for administration
   const [selectedMedication, setSelectedMedication] =
@@ -441,16 +460,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     },
     [],
   );
-
-  // Previous encounter prescriptions that were administered in this encounter
-  const administeredPreviousMedications = useMemo(() => {
-    const administeredRequestIds = new Set(
-      administrations?.results?.map((admin) => admin.request),
-    );
-    return previousMedications.filter((med) =>
-      administeredRequestIds.has(med.id),
-    );
-  }, [previousMedications, administrations?.results]);
 
   // Group medications by product - include all medications (active + stopped)
   // so that administrations from stopped requests are shown when the group has active requests
