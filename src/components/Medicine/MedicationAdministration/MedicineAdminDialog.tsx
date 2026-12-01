@@ -37,6 +37,8 @@ interface Props {
   otherGroupRequests?: MedicationRequestRead[];
   productType: AdministrableProductType;
   onMedicationChange?: (medication: MedicationRequestRead) => void;
+  /** When false, the dialog only shows the administration and cannot save */
+  canWrite?: boolean;
 }
 
 export const MedicineAdminDialog = ({
@@ -51,6 +53,7 @@ export const MedicineAdminDialog = ({
   otherGroupRequests,
   productType,
   onMedicationChange,
+  canWrite = true,
 }: Props) => {
   const { t } = useTranslation();
 
@@ -129,11 +132,13 @@ export const MedicineAdminDialog = ({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("cancel")}
+            {canWrite ? t("cancel") : t("close")}
           </Button>
-          <Button onClick={handleSubmit} disabled={isPending || !isFormValid}>
-            {getButtonText()}
-          </Button>
+          {canWrite && (
+            <Button onClick={handleSubmit} disabled={isPending || !isFormValid}>
+              {getButtonText()}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

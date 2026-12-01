@@ -908,11 +908,14 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
           }
           onMedicationChange={handleMedicationChangeInDialog}
           productType={selectedProductType}
+          canWrite={canWrite}
         />
       )}
 
       {encounterId && (
+        // Keyed by product type so a dismissed draft does not carry over to the other tab
         <MedicineAdminSheet
+          key={selectedProductType}
           open={isSheetOpen}
           onOpenChange={(open) => {
             setIsSheetOpen(open);
