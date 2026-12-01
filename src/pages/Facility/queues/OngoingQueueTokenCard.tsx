@@ -12,12 +12,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { CancelTokenDialog } from "@/pages/Facility/queues/CancelTokenDialog";
+import { useOpenTokenEncounter } from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { useQueueServicePoints } from "@/pages/Facility/queues/useQueueServicePoints";
 import {
   getQueueTokenStatus,
@@ -35,6 +37,7 @@ import type { TFunction } from "i18next";
 import {
   BringToFront,
   Check,
+  ChevronDown,
   CircleDot,
   ExternalLink,
   Megaphone,
@@ -356,18 +359,7 @@ function OngoingQueueTokenCardInner({
             </DropdownMenu>
           </div>
           <div className="flex w-full md:w-auto items-center flex-wrap gap-2 md:gap-3">
-            <Button variant="outline" asChild size="sm">
-              <Link
-                to="/facility/$facilityId/queue/$queueId/token/$tokenId"
-                params={{
-                  facilityId,
-                  queueId: token.queue.id,
-                  tokenId: token.id,
-                }}
-              >
-                {t("encounter")}
-              </Link>
-            </Button>
+            <TokenEncounterButton facilityId={facilityId} token={token} />
             <div className="flex gap-2 items-center justify-center p-1 bg-gray-100 border border-gray-200 rounded-lg">
               <Badge
                 variant={QUEUE_TOKEN_STATUS_COLORS[getQueueTokenStatus(token)]}
@@ -402,6 +394,110 @@ function OngoingQueueTokenCardInner({
         token={token}
       />
     </ContextMenu>
+  );
+}
+
+/**
+ * Opens the token's encounter, creating it from the schedule when it can. A
+ * token that isn't being served yet moves to in-service first: at the service
+ * point it was called to, else at the only service point on this board, else
+ * at the one picked from the menu.
+ */
+function TokenEncounterButton({
+  facilityId,
+  token,
+}: {
+  facilityId: string;
+  token: TokenRead;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { assignedServicePoints } = useQueueServicePoints();
+  const { openTokenEncounter, isPending: isOpening } =
+    useOpenTokenEncounter(facilityId);
+  const openEncounter = () =>
+    openTokenEncounter({ queueId: token.queue.id, tokenId: token.id });
+
+  const { mutate: moveToInService, isPending: isMoving } = useMutation({
+    mutationFn: mutate(tokenApi.update, {
+      pathParams: {
+        facility_id: facilityId,
+        queue_id: token.queue.id,
+        id: token.id,
+      },
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["infinite-tokens", facilityId, token.queue.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["token-queue-summary", facilityId, token.queue.id],
+      });
+    },
+    // Open the encounter even if the token couldn't be moved.
+    onSettled: openEncounter,
+  });
+  const isPending = isMoving || isOpening;
+
+  const servicePoints = token.sub_queue
+    ? [token.sub_queue]
+    : assignedServicePoints;
+  const serveAt = (subQueueId: string) =>
+    moveToInService({
+      status: TokenStatus.IN_PROGRESS,
+      note: token.note,
+      sub_queue: subQueueId,
+    });
+
+  if (
+    ![TokenStatus.CREATED, TokenStatus.UNFULFILLED].includes(token.status) ||
+    !servicePoints.length
+  ) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={isPending}
+        onClick={openEncounter}
+      >
+        {t("encounter")}
+      </Button>
+    );
+  }
+
+  if (servicePoints.length === 1) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={isPending}
+        onClick={() => serveAt(servicePoints[0].id)}
+      >
+        {t("encounter")}
+      </Button>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" disabled={isPending}>
+          {t("encounter")}
+          <ChevronDown className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>{t("service_points")}</DropdownMenuLabel>
+        {servicePoints.map((servicePoint) => (
+          <DropdownMenuItem
+            key={servicePoint.id}
+            onSelect={() => serveAt(servicePoint.id)}
+          >
+            {servicePoint.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

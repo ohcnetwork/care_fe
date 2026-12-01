@@ -24,6 +24,7 @@ import { PatientIDScanDialog } from "@/components/Scan/PatientIDScanDialog";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
+import { CallNextTokenAction } from "@/pages/Encounters/CallNextTokenAction";
 import {
   encounterRequiresDischarge,
   useEncounterProgressController,
@@ -272,6 +273,7 @@ export const AppointmentEncounterHeader = ({
                   {t("appointment")}
                 </DropdownMenuLabel>
                 {appointmentActions}
+                <CallNextTokenAction appointment={appointment} asMenuItem />
               </DropdownMenuGroup>
               {canWritePrimaryEncounter && (
                 <>
@@ -287,7 +289,11 @@ export const AppointmentEncounterHeader = ({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          encounterActions
+          <>
+            {encounterActions}
+            {/* The encounter is read-only once completed; this stays. */}
+            <CallNextTokenAction appointment={appointment} />
+          </>
         )}
       </div>
     </div>
