@@ -21,12 +21,10 @@ import {
 
 interface PendingServiceRequestsProps {
   serviceRequests: ServiceRequestReadSpec[];
-  total: number;
 }
 
 export function PendingServiceRequests({
   serviceRequests,
-  total,
 }: PendingServiceRequestsProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
@@ -45,7 +43,7 @@ export function PendingServiceRequests({
           <ClipboardList className="size-4 text-muted-foreground" />
           <EyebrowTitle>{t("pending_service_requests")}</EyebrowTitle>
           <Badge variant="secondary" size="sm" counter>
-            {total}
+            {serviceRequests.length}
           </Badge>
         </div>
         <ChevronDown
@@ -96,13 +94,6 @@ export function PendingServiceRequests({
             </li>
           ))}
         </ul>
-        {total > serviceRequests.length && (
-          <Muted className="border-t border-soft-border px-3 py-2 text-xs leading-4">
-            {t("pending_service_requests_more", {
-              count: total - serviceRequests.length,
-            })}
-          </Muted>
-        )}
       </CollapsibleContent>
     </Collapsible>
   );

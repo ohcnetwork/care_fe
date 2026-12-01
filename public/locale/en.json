@@ -3683,7 +3683,6 @@
   "pending_final_review_reports_other": "{{count}} reports are pending final review",
   "pending_from_patient": "Pending from Patient",
   "pending_service_requests": "Pending orders in this encounter",
-  "pending_service_requests_more": "{{count}} more not shown",
   "pending_specimen_collection": "Pending Specimen Collection",
   "performed_by": "Performed By",
   "performed_on": "Performed On",

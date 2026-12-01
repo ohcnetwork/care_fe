@@ -440,17 +440,16 @@ export function ServiceRequestQuestion({
   const { t } = useTranslation();
   const currentUser = useAuthUser() as CurrentUserRead;
 
-  // Active orders already placed in this encounter, so the doctor can spot a
-  // test that is already ordered before ordering it again.
+  // All active orders already placed in this encounter, so the doctor can spot
+  // a test that is already ordered before ordering it again.
   const { data: pendingServiceRequests } = useQuery({
     queryKey: ["serviceRequests", facilityId, "pending", encounterId],
-    queryFn: query(serviceRequestApi.listServiceRequest, {
+    queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
       pathParams: { facilityId },
       queryParams: {
         encounter: encounterId,
         status: Status.active,
         do_not_perform: false,
-        limit: 50,
       },
       silent: true,
     }),
@@ -979,7 +978,6 @@ export function ServiceRequestQuestion({
       {pendingServiceRequests && (
         <PendingServiceRequests
           serviceRequests={pendingServiceRequests.results}
-          total={pendingServiceRequests.count}
         />
       )}
 
