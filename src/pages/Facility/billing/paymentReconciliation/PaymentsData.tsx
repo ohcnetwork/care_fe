@@ -477,7 +477,7 @@ export default function PaymentsData({
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <div className="text-base flex items-center gap-1 underline underline-offset-2">
+                          <div className="text-base flex items-center gap-1">
                             {payment.account?.name}
                             <CareIcon
                               icon="l-external-link-alt"

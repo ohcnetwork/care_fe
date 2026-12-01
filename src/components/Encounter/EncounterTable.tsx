@@ -333,7 +333,7 @@ function EncounterTableRow({
           tabIndex={-1}
           className="absolute inset-0"
         />
-        {/* The gear (Restart, completed encounters only) and the chevron
+        {/* The gear (Complete or Restart) and the chevron
             sit above the row's link, which still takes clicks beside them. */}
         <div className="relative z-10 ml-auto flex w-fit items-center gap-0.5">
           <EncounterActions encounter={encounter} triggerSize="default" />
