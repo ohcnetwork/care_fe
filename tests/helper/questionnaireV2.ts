@@ -1,3 +1,4 @@
+import { faker } from "@faker-js/faker";
 import {
   expect,
   type Locator,
@@ -129,6 +130,16 @@ export interface QuestionDefinition {
   enable_when?: { question: string; operator: string; answer: unknown }[];
   enable_behavior?: "all" | "any";
   questions?: QuestionDefinition[];
+}
+
+/** A string question with a fresh id and link_id. */
+export function stringQuestion(text: string): QuestionDefinition {
+  return {
+    id: crypto.randomUUID(),
+    link_id: faker.string.alphanumeric(8),
+    text,
+    type: "string",
+  };
 }
 
 /** The questionnaire fields the specs read back from the API. */

@@ -180,12 +180,14 @@ test.describe("Questionnaire v2 detail form (admin)", () => {
       await expect(titleBox).toHaveAccessibleDescription(
         "This field is required",
       );
+      expect(updates).toHaveLength(0);
     });
 
     await test.step("A slug with spaces or symbols is rejected", async () => {
       await slugBox.fill("bad slug!");
       await save.click();
       await expect(slugBox).toHaveAttribute("aria-invalid", "true");
+      expect(updates).toHaveLength(0);
     });
 
     await test.step("A slug shorter than 5 characters is rejected", async () => {

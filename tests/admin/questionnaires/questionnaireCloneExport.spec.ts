@@ -4,6 +4,7 @@ import fs from "fs";
 import {
   createQuestionnaireViaApi,
   QUESTIONNAIRE_DETAIL_URL,
+  stringQuestion,
   trackQuestionnaireCreateRequests,
   type QuestionDefinition,
   type QuestionnaireRecord,
@@ -13,16 +14,6 @@ import { expectToast } from "tests/helper/ui";
 test.use({ storageState: "tests/.auth/user.json" });
 
 const LIST_PATH = "/admin/questionnaires";
-
-/** A string question with a fresh id. */
-function stringQuestion(text: string): QuestionDefinition {
-  return {
-    id: crypto.randomUUID(),
-    link_id: faker.string.alphanumeric(8),
-    text,
-    type: "string",
-  };
-}
 
 /** Questions covering what an export must carry: a required answer, a
  *  condition on another question, choices and a group. */
@@ -232,14 +223,11 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
       questions: roundTripQuestions(),
     });
     const sourcePath = `${LIST_PATH}/${source.id}`;
-    let exported = {} as Awaited<ReturnType<typeof downloadDefinition>>;
-    let imported = {} as QuestionnaireRecord;
-    let cloned = {} as QuestionnaireRecord;
 
-    await test.step("Download the source's JSON", async () => {
+    const exported = await test.step("Download the source's JSON", async () => {
       await page.goto(sourcePath);
-      exported = await downloadDefinition(page);
-      expect(exported.definition).toMatchObject({
+      const download = await downloadDefinition(page);
+      expect(download.definition).toMatchObject({
         id: source.id,
         title: source.title,
         slug: source.slug,
@@ -247,29 +235,37 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
         status: "active",
         subject_type: "encounter",
       });
-      expect(comparableQuestions(exported.definition.questions)).toEqual(
+      expect(comparableQuestions(download.definition.questions)).toEqual(
         comparableQuestions(source.questions),
       );
+      return download;
     });
 
-    await test.step("Import the file from the list as a new questionnaire", async () => {
-      await page.goto(LIST_PATH);
-      await page.getByRole("button", { name: "Import Questionnaire" }).click();
-      const dialog = page.getByRole("dialog", { name: "Import Questionnaire" });
-      await dialog.locator('input[type="file"]').setInputFiles(exported.file);
-      await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue(
-        source.title,
-      );
-      const slugBox = dialog.getByRole("textbox", { name: "Slug" });
-      await expect(slugBox).toHaveValue(source.slug);
-      await slugBox.fill(`${source.slug}-imported`);
-      await dialog.getByRole("button", { name: "Import", exact: true }).click();
-      await expectToast(page, "Questionnaire Imported Successfully");
-      await waitForOtherDetailPage(page, LIST_PATH);
-      imported = (await downloadDefinition(page)).definition;
-    });
+    const imported =
+      await test.step("Import the file from the list as a new questionnaire", async () => {
+        await page.goto(LIST_PATH);
+        await page
+          .getByRole("button", { name: "Import Questionnaire" })
+          .click();
+        const dialog = page.getByRole("dialog", {
+          name: "Import Questionnaire",
+        });
+        await dialog.locator('input[type="file"]').setInputFiles(exported.file);
+        await expect(
+          dialog.getByRole("textbox", { name: "Title" }),
+        ).toHaveValue(source.title);
+        const slugBox = dialog.getByRole("textbox", { name: "Slug" });
+        await expect(slugBox).toHaveValue(source.slug);
+        await slugBox.fill(`${source.slug}-imported`);
+        await dialog
+          .getByRole("button", { name: "Import", exact: true })
+          .click();
+        await expectToast(page, "Questionnaire Imported Successfully");
+        await waitForOtherDetailPage(page, LIST_PATH);
+        return (await downloadDefinition(page)).definition;
+      });
 
-    await test.step("Clone the source", async () => {
+    const cloned = await test.step("Clone the source", async () => {
       await page.goto(sourcePath);
       await page.getByRole("button", { name: "Clone Questionnaire" }).click();
       await page
@@ -278,7 +274,7 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
         .click();
       await expectToast(page, "Questionnaire cloned successfully");
       await waitForOtherDetailPage(page, sourcePath);
-      cloned = (await downloadDefinition(page)).definition;
+      return (await downloadDefinition(page)).definition;
     });
 
     const sourceKeys = questionKeys(exported.definition.questions);

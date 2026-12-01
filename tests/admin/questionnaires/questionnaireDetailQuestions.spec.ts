@@ -8,7 +8,7 @@ import {
   createQuestionnaire,
   createQuestionnaireViaApi,
   questionnaireHeaderBadges,
-  type QuestionDefinition,
+  stringQuestion,
 } from "tests/helper/questionnaireV2";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
@@ -29,15 +29,6 @@ async function openRowMenu(page: Page, text: string) {
     .filter({ hasText: text })
     .getByRole("button", { name: "More options" })
     .click();
-}
-
-function stringQuestion(text: string): QuestionDefinition {
-  return {
-    id: crypto.randomUUID(),
-    link_id: faker.string.alphanumeric(8),
-    text,
-    type: "string",
-  };
 }
 
 /** An instance draft with two string questions, opened on its detail page. */

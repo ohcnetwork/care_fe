@@ -1,11 +1,5 @@
 import { faker } from "@faker-js/faker";
-import {
-  type Browser,
-  type BrowserContext,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   adminApiHeaders,
@@ -18,14 +12,12 @@ import {
   saveQuestionnaireStatus,
 } from "tests/helper/questionnaireV2";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
-import { DEFAULT_DISPOSABLE_USER_PASSWORD } from "tests/helper/user";
+import { DEFAULT_DISPOSABLE_USER_PASSWORD, signIn } from "tests/helper/user";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
 const LIST_PATH = "/admin/questionnaires";
-
-type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const method = body === undefined ? "GET" : "POST";
@@ -93,29 +85,6 @@ async function createOrganizationUser(
     role: await roleId("Member", "ROLE_ORG"),
   });
   return { username, password: DEFAULT_DISPOSABLE_USER_PASSWORD };
-}
-
-/** Signs in through the login page and returns the signed-in storage state. */
-async function signIn(
-  browser: Browser,
-  { username, password }: { username: string; password: string },
-): Promise<StorageState> {
-  const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-  });
-  const page = await context.newPage();
-  await page.goto("/login");
-  await page.getByRole("textbox", { name: /username/i }).fill(username);
-  await page.getByLabel(/^password$/i).fill(password);
-  await page.getByRole("button", { name: /^sign in$/i }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: /^Good (Morning|Afternoon|Evening), .+/,
-    }),
-  ).toBeVisible();
-  const state = await context.storageState();
-  await context.close();
-  return state;
 }
 
 /** Whether the encounter's Forms picker offers the questionnaire `title`. */
@@ -212,71 +181,73 @@ test.describe("Questionnaire v2 detail changes in encounters", () => {
     let wardPage = page;
     let clinicPage = page;
 
-    await test.step("Two users, each in one role organization", async () => {
-      const [ward, clinic] = await Promise.all(
-        [wardName, clinicName].map((name) =>
-          api<{ id: string }>("/api/v1/organization/", {
-            name,
-            org_type: "role",
-            active: true,
-            description: "Questionnaire access fixture",
-          }),
-        ),
-      );
-      const states = await Promise.all(
-        [
-          [ward.id, "ward"],
-          [clinic.id, "clinic"],
-        ].map(async ([organizationId, label]) =>
-          signIn(
-            browser,
-            await createOrganizationUser(facilityId, organizationId, label),
+    try {
+      await test.step("Two users, each in one role organization", async () => {
+        const [ward, clinic] = await Promise.all(
+          [wardName, clinicName].map((name) =>
+            api<{ id: string }>("/api/v1/organization/", {
+              name,
+              org_type: "role",
+              active: true,
+              description: "Questionnaire access fixture",
+            }),
           ),
-        ),
-      );
-      for (const storageState of states) {
-        contexts.push(await browser.newContext({ storageState }));
-      }
-      [wardPage, clinicPage] = await Promise.all(
-        contexts.map((context) => context.newPage()),
-      );
-    });
-
-    await test.step("Share an active encounter form with the ward", async () => {
-      await createQuestionnaire(page, {
-        basePath: LIST_PATH,
-        title,
-        status: "Active",
-        subjectType: "Encounter",
+        );
+        const states = await Promise.all(
+          [
+            [ward.id, "ward"],
+            [clinic.id, "clinic"],
+          ].map(async ([organizationId, label]) =>
+            signIn(
+              browser,
+              await createOrganizationUser(facilityId, organizationId, label),
+            ),
+          ),
+        );
+        for (const storageState of states) {
+          contexts.push(await browser.newContext({ storageState }));
+        }
+        [wardPage, clinicPage] = await Promise.all(
+          contexts.map((context) => context.newPage()),
+        );
       });
-      await addOrganization(page, wardName);
-      await page.getByRole("button", { name: "Save Questionnaire" }).click();
-      await expectAndDismissToast(page, "Questionnaire updated successfully");
-      await expect(organizationChip(page, wardName)).toBeVisible();
-    });
 
-    await test.step("Only the ward user is offered it", async () => {
-      await expectFormOffered(wardPage, encounterUrl, title, true);
-      await expectFormOffered(clinicPage, encounterUrl, title, false);
-    });
+      await test.step("Share an active encounter form with the ward", async () => {
+        await createQuestionnaire(page, {
+          basePath: LIST_PATH,
+          title,
+          status: "Active",
+          subjectType: "Encounter",
+        });
+        await addOrganization(page, wardName);
+        await page.getByRole("button", { name: "Save Questionnaire" }).click();
+        await expectAndDismissToast(page, "Questionnaire updated successfully");
+        await expect(organizationChip(page, wardName)).toBeVisible();
+      });
 
-    await test.step("Move it from the ward to the clinic", async () => {
-      await organizationChip(page, wardName)
-        .getByRole("button", { name: "Remove organization" })
-        .click();
-      await addOrganization(page, clinicName);
-      await page.getByRole("button", { name: "Save Questionnaire" }).click();
-      await expectAndDismissToast(page, "Questionnaire updated successfully");
-      await expect(organizationChip(page, wardName)).toBeHidden();
-      await expect(organizationChip(page, clinicName)).toBeVisible();
-    });
+      await test.step("Only the ward user is offered it", async () => {
+        await expectFormOffered(wardPage, encounterUrl, title, true);
+        await expectFormOffered(clinicPage, encounterUrl, title, false);
+      });
 
-    await test.step("Now only the clinic user is offered it", async () => {
-      await expectFormOffered(wardPage, encounterUrl, title, false);
-      await expectFormOffered(clinicPage, encounterUrl, title, true);
-    });
+      await test.step("Move it from the ward to the clinic", async () => {
+        await organizationChip(page, wardName)
+          .getByRole("button", { name: "Remove organization" })
+          .click();
+        await addOrganization(page, clinicName);
+        await page.getByRole("button", { name: "Save Questionnaire" }).click();
+        await expectAndDismissToast(page, "Questionnaire updated successfully");
+        await expect(organizationChip(page, wardName)).toBeHidden();
+        await expect(organizationChip(page, clinicName)).toBeVisible();
+      });
 
-    for (const context of contexts) await context.close();
+      await test.step("Now only the clinic user is offered it", async () => {
+        await expectFormOffered(wardPage, encounterUrl, title, false);
+        await expectFormOffered(clinicPage, encounterUrl, title, true);
+      });
+    } finally {
+      for (const context of contexts) await context.close();
+    }
   });
 
   test("a response keeps the question wording of the version it was filled on", async ({
