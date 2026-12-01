@@ -17,7 +17,10 @@ import { usePermissions } from "@/context/PermissionContext";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
-import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
+import {
+  encounterRequiresDischarge,
+  refreshEncounterViews,
+} from "@/pages/Encounters/utils/useEncounterProgressController";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
   EncounterListRead,
@@ -64,8 +67,9 @@ export function EncounterActions({
 
   // The cards hold the list response; completing needs the full encounter
   // (its appointment and token). Load it while the menu is open so the
-  // dialog opens without a wait. Scoped to the facility, like the encounter
-  // page's query under the same key.
+  // dialog opens without a wait, and so a click uses the encounter as it is
+  // now. Scoped to the facility, like the encounter page's query under the
+  // same key.
   const {
     data: fullEncounter,
     isFetching: isLoadingEncounter,
@@ -115,6 +119,12 @@ export function EncounterActions({
     // stays enabled, and clicking it loads the encounter again.
     const loaded = fullEncounter ?? (await loadEncounter()).data;
     if (!loaded) return;
+    // The card can be older than the encounter. If it is no longer active
+    // (completed elsewhere), refresh the cards instead of completing it.
+    if (inactiveEncounterStatus.includes(loaded.status)) {
+      refreshEncounterViews(queryClient, encounter.facility.id);
+      return;
+    }
     // An inpatient encounter is completed through the discharge form.
     if (encounterRequiresDischarge(loaded)) {
       navigate({
@@ -168,7 +178,7 @@ export function EncounterActions({
           {canComplete && (
             <DropdownMenuItem
               onClick={handleComplete}
-              disabled={!fullEncounter && isLoadingEncounter}
+              disabled={isLoadingEncounter}
               className="cursor-pointer"
             >
               <CircleCheck className="mr-2 size-4" />

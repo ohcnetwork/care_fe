@@ -12,7 +12,7 @@ import scheduleApi from "@/types/scheduling/scheduleApi";
 import { TokenActiveStatuses, TokenStatus } from "@/types/tokens/token/token";
 import tokenApi from "@/types/tokens/token/tokenApi";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
-import { useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -21,6 +21,22 @@ export const encounterRequiresDischarge = (
 ) =>
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
+
+/**
+ * Refreshes the encounter lists and cards that show an encounter's status,
+ * including the bed board's tiles and booking sheet, which show the
+ * encounter embedded in its facility's locations.
+ */
+export function refreshEncounterViews(
+  queryClient: QueryClient,
+  facilityId: string,
+) {
+  queryClient.invalidateQueries({ queryKey: ["encounters"] });
+  queryClient.invalidateQueries({ queryKey: ["encounterHistory"] });
+  for (const key of ["locations", "location", "location-associations"]) {
+    queryClient.invalidateQueries({ queryKey: [key, facilityId] });
+  }
+}
 
 export function useEncounterProgressController({
   encounter,
@@ -36,15 +52,7 @@ export function useEncounterProgressController({
         queryClient.invalidateQueries({
           queryKey: ["encounter", encounter.id],
         });
-        // Refresh the encounter lists and cards that offer this action,
-        // including the bed board's tiles and booking sheet, which show the
-        // encounter embedded in this facility's locations.
-        queryClient.invalidateQueries({ queryKey: ["encounters"] });
-        queryClient.invalidateQueries({ queryKey: ["encounterHistory"] });
-        const facilityId = encounter.facility.id;
-        for (const key of ["locations", "location", "location-associations"]) {
-          queryClient.invalidateQueries({ queryKey: [key, facilityId] });
-        }
+        refreshEncounterViews(queryClient, encounter.facility.id);
         toast.success(t("encounter_marked_as_complete"));
       }
 
