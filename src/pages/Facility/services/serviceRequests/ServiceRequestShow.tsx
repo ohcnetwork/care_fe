@@ -1,29 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import query from "@/Utils/request/query";
-import { getPermissions } from "@/common/Permissions";
 import BackButton from "@/components/Common/BackButton";
-import { viewEncounterParams } from "@/components/Encounter/EncounterCardParts";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
-import { usePermissions } from "@/context/PermissionContext";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { cn } from "@/lib/utils";
-import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
-import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import { Classification } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { EDITABLE_SERVICE_REQUEST_STATUSES } from "@/types/emr/serviceRequest/serviceRequest";
 import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { ServiceRequestCompletion } from "./components/ServiceRequestCompletion";
+import { ServiceRequestEncounter } from "./components/ServiceRequestEncounter";
 import { ServiceRequestHeader } from "./components/ServiceRequestHeader";
 import {
   SECTION_HIGHLIGHT_CLASS,
@@ -54,12 +48,6 @@ export default function ServiceRequestShow({
   locationId,
 }: ServiceRequestShowProps) {
   const { t } = useTranslation();
-  const { facility } = useCurrentFacility();
-  const { hasPermission } = usePermissions();
-  const { canReadEncounter } = getPermissions(
-    hasPermission,
-    facility?.permissions ?? [],
-  );
   const isMobile = useBreakpoints({ default: true, sm: false });
   const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
   // Set only by a tab click; scrolling never highlights, and it fades after a moment
@@ -239,32 +227,9 @@ export default function ServiceRequestShow({
                 className="w-full min-w-0 sm:w-auto sm:flex-1"
               />
             </div>
-            <EncounterDetailsHeader
+            <ServiceRequestEncounter
               encounter={request.encounter}
-              isLoading={false}
-              isHistorical={false}
-              currentFacilityId={facilityId}
-              actions={
-                canReadEncounter && (
-                  <Button
-                    variant="outline"
-                    className="w-full sm:w-auto"
-                    asChild
-                  >
-                    <Link
-                      to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
-                      params={viewEncounterParams(
-                        request.encounter,
-                        facilityId,
-                      )}
-                    >
-                      {t("view_encounter")}
-                      <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                )
-              }
-              actionsClassName="w-full sm:w-auto"
+              facilityId={facilityId}
             />
           </div>
 
