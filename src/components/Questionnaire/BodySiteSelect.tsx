@@ -34,6 +34,7 @@ export function BodySiteSelect({
         {!disabled && (
           <button
             type="button"
+            className="rounded-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary-500"
             aria-label={`${t("remove")} ${value.display}`}
             onClick={() => onChange(null)}
           >
