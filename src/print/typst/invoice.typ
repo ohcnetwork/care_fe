@@ -32,7 +32,7 @@
 }
 
 /// One invoice: title, optionally who it is billed to, items, totals,
-/// payments, credit notes and terms.
+/// payments, credit notes, notes and terms.
 #let invoice-body(invoice, bill-to: true) = {
   let l = invoice.labels
 
@@ -148,16 +148,24 @@
     dashed-rule()
   }
 
-  if invoice.payment_terms != none {
+  let remarks = (
+    (l.notes, invoice.note),
+    (l.payment_terms, invoice.payment_terms),
+  ).filter(((_, value)) => value != none)
+
+  if remarks.len() > 0 {
     block(
       above: px(24),
       width: 100%,
       inset: (top: px(16)),
       stroke: (top: px(1) + border-color),
-      [
-        #text(weight: "medium", fill: gray(950), l.payment_terms)
-        #block(above: px(4), fit-words(invoice.payment_terms))
-      ],
+      stack(
+        spacing: px(16),
+        ..remarks.map(((label, value)) => [
+          #text(weight: "medium", fill: gray(950), label)
+          #block(above: px(4), fit-words(value))
+        ]),
+      ),
     )
   }
 
