@@ -78,18 +78,18 @@ test.beforeEach(async ({ page }) => {
 test("filtering the board by a patient again shows only their bookings", async ({
   page,
 }) => {
-  const bookingCards = page
-    .getByRole("link")
-    .filter({ has: page.getByRole("heading", { level: 3 }) });
-  const otherPatientCards = bookingCards.filter({
-    hasNotText: fullPatient.name,
-  });
+  // The patient name of each booking listed on the board.
+  const listedPatients = page
+    .getByRole("listitem")
+    .getByRole("heading", { level: 3 });
 
   const filterByPatient = async () => {
     await pickPatientByPhone(page);
     await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
-    await expect(otherPatientCards).toHaveCount(0);
-    await expect(bookingCards).toHaveCount(patientBookings.length);
+    // Exactly the patient's bookings: a booking of any other patient fails.
+    await expect(listedPatients).toHaveText(
+      patientBookings.map(({ patient }) => patient.name),
+    );
   };
 
   await test.step("Load two pages of booked appointments", async () => {
@@ -101,10 +101,10 @@ test("filtering the board by a patient again shows only their bookings", async (
       );
     });
     await page.goto(`/facility/${searchFacility.id}/appointments`);
-    await bookingCards.last().scrollIntoViewIfNeeded();
+    await listedPatients.last().scrollIntoViewIfNeeded();
     await nextPage;
     await expect(
-      bookingCards.filter({ hasText: lastBooking.patient.name }),
+      listedPatients.filter({ hasText: lastBooking.patient.name }),
     ).toBeVisible();
   });
 
@@ -115,7 +115,7 @@ test("filtering the board by a patient again shows only their bookings", async (
       .getByRole("button", { name: "Remove patient" })
       .click();
     await expect(
-      bookingCards.filter({ hasText: lastBooking.patient.name }),
+      listedPatients.filter({ hasText: lastBooking.patient.name }),
     ).toBeVisible();
   });
 
