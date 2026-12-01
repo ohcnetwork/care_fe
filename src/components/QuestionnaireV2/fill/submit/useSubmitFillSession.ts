@@ -29,6 +29,8 @@ import { Type } from "@/Utils/request/types";
 
 import { editedResponseReferenceId } from "@/components/QuestionnaireV2/fill/editResponse";
 import {
+  EditNotSavedError,
+  type EditedResponseBatch,
   MissingEncounterError,
   StructuredBuildError,
   composeBatch,
@@ -57,7 +59,7 @@ interface UseSubmitFillSessionArgs {
   continueDraftId?: string;
   /** The submitted response this session edits: the primary form's batch
    *  also marks it as entered in error. */
-  editedResponseId?: string;
+  edit?: EditedResponseBatch;
   /** Titles of drafted forms the session is currently carrying WITHOUT a
    *  live store — a resume whose re-fetch of an added questionnaire
    *  failed and is still retained in the draft (see
@@ -150,11 +152,12 @@ export function useSubmitFillSession({
   getStore,
   subject,
   continueDraftId,
-  editedResponseId,
+  edit,
   blockedFormLabels,
   onSuccess,
 }: UseSubmitFillSessionArgs) {
   const { t } = useTranslation();
+  const editedResponseId = edit?.responseId;
   const queryClient = useQueryClient();
   const [serverErrors, setServerErrors] = useState<ServerValidationError[]>([]);
 
@@ -381,12 +384,17 @@ export function useSubmitFillSession({
               subject,
               renderFailed: store.get(structuredRenderFailedAtom),
               continueDraftId: form.isPrimary ? continueDraftId : undefined,
-              editedResponseId: form.isPrimary ? editedResponseId : undefined,
+              edit: form.isPrimary ? edit : undefined,
             });
           }),
         )
       ).flat();
     } catch (error) {
+      if (error instanceof EditNotSavedError) {
+        if (error.reason === "unchanged") toast.info(t("no_changes_to_save"));
+        else toast.error(t("edit_response_empty"));
+        return;
+      }
       // An encounter-subject questionnaire is being filled from the patient
       // route — a mount the fill page admits, but one the backend's submit
       // endpoint cannot serve (it demands an encounter). Blocked here, with
@@ -458,7 +466,7 @@ export function useSubmitFillSession({
     getStore,
     subject,
     continueDraftId,
-    editedResponseId,
+    edit,
     blockedFormLabels,
     submitBatch,
     t,

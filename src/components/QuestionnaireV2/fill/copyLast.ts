@@ -186,7 +186,10 @@ export function copyLastResponses(
     const storedCount = (answer.values ?? []).filter(
       (entry) => (entry.value != null && entry.value !== "") || entry.coding,
     ).length;
-    if (kept.length < storedCount) skipped++;
+    // A question that stopped repeating keeps one answer of several.
+    if (kept.length < storedCount || (!question.repeats && kept.length > 1)) {
+      skipped++;
+    }
     if (storedCount > 0 && kept.length === 0) return undefined;
     return {
       ...emptyResponse(question),

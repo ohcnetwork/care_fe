@@ -43,7 +43,7 @@ async function api<T>(path: string, method = "GET", body?: unknown) {
   return (await res.json()) as T;
 }
 
-async function createForm() {
+async function createForm({ withNote = true } = {}) {
   const ids = { complaint: crypto.randomUUID(), pain: crypto.randomUUID() };
   const title = `Edit response ${crypto.randomUUID().slice(0, 8)}`;
   const { id } = await api<{ id: string }>("/api/v1/questionnaire/", "POST", {
@@ -72,7 +72,7 @@ async function createForm() {
       {
         question_id: ids.complaint,
         values: [{ value: "Headache" }],
-        note: "Reported over the phone",
+        ...(withNote && { note: "Reported over the phone" }),
         taken_at: TAKEN_AT,
       },
       { question_id: ids.pain, values: [{ value: "6" }], taken_at: TAKEN_AT },
@@ -167,6 +167,34 @@ test.describe("Edit a submitted questionnaire response", () => {
 
     await expectToast(page, "No changes to save");
     expect((await responses(form.id)).count).toBe(1);
+  });
+
+  test("does not save answers changed and then put back", async ({ page }) => {
+    const form = await createForm();
+    await page.goto(editUrl(form.id, form.original.id));
+    await expect(painInput(page)).toHaveValue("6");
+
+    await painInput(page).fill("3");
+    await painInput(page).fill("6");
+    await saveButton(page).click();
+
+    await expectToast(page, "No changes to save");
+    expect((await responses(form.id)).count).toBe(1);
+  });
+
+  test("refuses an edit that clears every answer", async ({ page }) => {
+    const form = await createForm({ withNote: false });
+    await page.goto(editUrl(form.id, form.original.id));
+    await expect(complaintInput(page)).toHaveValue("Headache");
+
+    await complaintInput(page).fill("");
+    await painInput(page).fill("");
+    await saveButton(page).click();
+
+    await expectToast(page, /must keep at least one answer/);
+    // The original was not voided on its own.
+    const { results } = await responses(form.id);
+    expect(results.map((r) => r.status)).toEqual(["completed"]);
   });
 
   test("saves nothing when the original can no longer be replaced", async ({

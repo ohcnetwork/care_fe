@@ -203,13 +203,22 @@ export function FillPageBody({
     [retainedSnapshots],
   );
 
+  const editedResponseId = editedResponse?.response.id;
+  const edit = useMemo(
+    () =>
+      editedResponseId && initialResponses
+        ? { responseId: editedResponseId, baseline: initialResponses }
+        : undefined,
+    [editedResponseId, initialResponses],
+  );
+
   const { submit, isPending, serverErrors } = useSubmitFillSession({
     scrollContainer: scrollHost,
     forms,
     getStore,
     subject,
     continueDraftId,
-    editedResponseId: editedResponse?.response.id,
+    edit,
     blockedFormLabels,
     onSuccess: () => {
       // Order matters: finishDraft flushes the pristine state before the

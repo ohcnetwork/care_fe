@@ -1650,6 +1650,7 @@
   "edit_queue_description": "Update the queue name and settings",
   "edit_queue_name": "Edit queue name",
   "edit_response": "Edit response",
+  "edit_response_empty": "An edit must keep at least one answer. To remove this response, mark it as entered in error.",
   "edit_response_load_failed": "Could not load the response to edit.",
   "edit_response_mismatch": "This response belongs to a different form or encounter.",
   "edit_response_not_editable": "This response can't be edited. It has already been corrected or marked as entered in error.",

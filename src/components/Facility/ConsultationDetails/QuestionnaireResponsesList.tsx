@@ -478,6 +478,7 @@ function ResponseActionsMenu({
   // too, who have no staff user.
   const { user } = useAuthContext();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const fullPath = usePathname();
   const routeScope = fullPath.match(/^\/(facility|organization)\/[^/]+/)?.[0];
   const scope = facilityId ? `/facility/${facilityId}` : routeScope;
@@ -490,8 +491,10 @@ function ResponseActionsMenu({
   const isEnteredInError =
     item.status === QuestionnaireResponseStatus.EnteredInError;
   // Saving an edit marks the original as entered in error, which the
-  // backend refuses once the edit window has passed.
+  // backend refuses once the edit window has passed. Checked as the menu
+  // opens: the window can pass while the list stays on screen.
   const editHref =
+    menuOpen &&
     isUnstructured &&
     !readOnly &&
     !!user &&
@@ -523,7 +526,7 @@ function ResponseActionsMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
