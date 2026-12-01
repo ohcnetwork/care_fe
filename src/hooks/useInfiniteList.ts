@@ -17,13 +17,26 @@ type ItemOf<TPage extends PaginatedResponse<unknown>> =
 /**
  * Merges the pages of an infinite query into one {@link PaginatedResponse}.
  * The `count` comes from the latest page.
+ *
+ * An item that a later page repeats (same `id`) is kept once. Offset pages
+ * of a list ordered by a non-unique field can overlap, and a list keyed by
+ * `id` must not render the same item twice.
  */
 export function flattenPages<TPage extends PaginatedResponse<unknown>>(
   data: InfiniteData<TPage, number>,
 ): PaginatedResponse<ItemOf<TPage>> {
+  const ids = new Set<unknown>();
   return {
     count: data.pages.at(-1)?.count ?? 0,
-    results: data.pages.flatMap((page) => page.results),
+    results: data.pages.flatMap((page) =>
+      page.results.filter((item) => {
+        const id = (item as { id?: unknown } | null)?.id;
+        if (id == null) return true;
+        if (ids.has(id)) return false;
+        ids.add(id);
+        return true;
+      }),
+    ),
   };
 }
 
