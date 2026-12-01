@@ -232,6 +232,20 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     enabled: !!patientId && canAccess,
   });
 
+  const administrationResults = administrations?.results;
+
+  // Administrations of this product type recorded without a prescription
+  const allUnprescribedGroups = useMemo(
+    () =>
+      administrationResults
+        ? groupUnprescribedAdministrations(
+            administrationResults,
+            selectedProductType,
+          )
+        : [],
+    [administrationResults, selectedProductType],
+  );
+
   // Get last administered date and last administered by for each medication
   const lastAdministeredDetails = useMemo(() => {
     return administrations?.results?.reduce<{
@@ -278,12 +292,28 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     const earliestAuthoredDate = getEarliestAuthoredDate(medications);
     if (!earliestAuthoredDate || !visibleSlots.length) return true;
 
+    // A medicine given without a prescription can predate the first prescription
+    const earliestDate = Math.min(
+      earliestAuthoredDate.getTime(),
+      ...allUnprescribedGroups.flatMap((group) =>
+        group.administrations.map((admin) =>
+          new Date(admin.occurrence_period_start).getTime(),
+        ),
+      ),
+    );
+
     const firstSlotDate = new Date(visibleSlots[0].date);
     const [startHour] = visibleSlots[0].start.split(":").map(Number);
     firstSlotDate.setHours(startHour, 0, 0, 0);
 
-    return firstSlotDate > earliestAuthoredDate;
-  }, [activeMedications, stoppedMedications, showStopped, visibleSlots]);
+    return firstSlotDate.getTime() > earliestDate;
+  }, [
+    activeMedications,
+    stoppedMedications,
+    showStopped,
+    visibleSlots,
+    allUnprescribedGroups,
+  ]);
 
   // State for administration
   const [selectedMedication, setSelectedMedication] =
@@ -307,7 +337,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     useState<GroupedMedication | null>(null);
 
   // Calculate last modified date
-  const administrationResults = administrations?.results;
   const lastModifiedDate = useMemo(() => {
     if (!administrationResults?.length) return null;
 
@@ -443,15 +472,12 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     administrations?.results,
   ]);
 
-  // Administrations of this product type recorded without a prescription
   const unprescribedGroups = useMemo(() => {
-    if (!administrationResults) return [];
     const query = searchQuery.toLowerCase().trim();
-    return groupUnprescribedAdministrations(
-      administrationResults,
-      selectedProductType,
-    ).filter((group) => group.productName.toLowerCase().includes(query));
-  }, [administrationResults, searchQuery, selectedProductType]);
+    return allUnprescribedGroups.filter((group) =>
+      group.productName.toLowerCase().includes(query),
+    );
+  }, [allUnprescribedGroups, searchQuery]);
 
   // Handlers for grouped display
   const handleToggleExpand = useCallback((productId: string) => {
@@ -555,7 +581,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   } else if (
     !activeMedications?.results?.length &&
     !stoppedMedications?.results?.length &&
-    !unprescribedGroups.length
+    !allUnprescribedGroups.length
   ) {
     content = (
       <EmptyState
@@ -808,7 +834,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                     variant="outline"
                     disabled={
                       !activeMedications?.results?.length &&
-                      !stoppedMedications?.results?.length
+                      !stoppedMedications?.results?.length &&
+                      !allUnprescribedGroups.length
                     }
                     size="sm"
                     className="h-9"

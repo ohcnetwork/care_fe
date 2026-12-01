@@ -363,7 +363,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   const isDoseMissing =
     !medication &&
     !administrationRequest.id &&
-    !administrationRequest.dosage?.dose?.value;
+    !(Number(administrationRequest.dosage?.dose?.value) > 0);
 
   // Validate and notify parent whenever times change
   useEffect(() => {

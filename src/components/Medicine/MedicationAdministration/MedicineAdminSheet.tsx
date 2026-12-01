@@ -231,12 +231,13 @@ export function MedicineAdminSheet({
       const latestRequest = getLatestActiveRequest(selectedGroup);
       if (latestRequest) {
         setSelectedMedicines(new Set([latestRequest.id]));
-        setAdministrationRequests({
+        setAdministrationRequests((prev) => ({
+          ...prev,
           [latestRequest.id]: createMedicationAdministrationRequest(
             latestRequest,
             encounterId,
           ),
-        });
+        }));
       }
     }
   }, [open, selectedGroup, encounterId]);
