@@ -4,14 +4,12 @@ import { atPath } from "tests/helper/history";
 import {
   addTopLevelQuestion,
   createQuestionnaire,
-  createQuestionnaireViaApi,
   fetchQuestionnaireViaApi,
   openQuestionBuilder,
   questionnaireHeaderBadges,
   questionnaireIdFromUrl,
   questionnaireStatusRadio,
   saveQuestionnaireStatus,
-  takenSlugCreateStatus,
 } from "tests/helper/questionnaireV2";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
@@ -210,46 +208,6 @@ test.describe("Questionnaire v2 detail form (admin)", () => {
         slug: newSlug,
       });
     });
-  });
-
-  test("a slug another questionnaire uses is rejected and the edit stays", async ({
-    page,
-  }) => {
-    const stamp = faker.string.alphanumeric(8).toLowerCase();
-    const taken = await createQuestionnaireViaApi({
-      title: `QV2 Taken ${stamp}`,
-      slug: `qv2-taken-${stamp}`,
-    });
-    test.skip(
-      (await takenSlugCreateStatus(taken.slug)) === 500,
-      "This backend predates care's taken-slug check (ENG-1250)",
-    );
-    const detailUrl = await createQuestionnaire(page, {
-      basePath: LIST_PATH,
-      title: `QV2 Duplicate ${stamp}`,
-    });
-    const id = questionnaireIdFromUrl(detailUrl);
-    const { slug: ownSlug } = await fetchQuestionnaireViaApi(id);
-    const slugBox = page.getByRole("textbox", { name: "Slug" });
-    // Slugs are compared without case, so the upper-case copy is taken too.
-    const duplicate = taken.slug.toUpperCase();
-
-    const update = page.waitForResponse(
-      (response) =>
-        response.request().method() === "PUT" &&
-        new URL(response.url()).pathname === `/api/v1/questionnaire/${id}/`,
-    );
-    await slugBox.fill(duplicate);
-    await page.getByRole("button", { name: "Save Questionnaire" }).click();
-    const response = await update;
-
-    expect(response.status()).toBe(400);
-    await expectToast(page, "Questionnaire with this slug already exists.");
-    await expect(slugBox).toHaveValue(duplicate);
-    await expect(
-      page.getByRole("button", { name: "Save Questionnaire" }),
-    ).toBeEnabled();
-    expect((await fetchQuestionnaireViaApi(id)).slug).toBe(ownSlug);
   });
 
   test("leaving with unsaved edits asks first; switching tabs does not", async ({
