@@ -162,3 +162,36 @@ export async function pickPatientByPhone(page: Page) {
   await search.pressSequentially("9876543210", { delay: 50 });
   await page.getByRole("option", { name: fullPatient.name }).click();
 }
+
+/**
+ * Stops the page clock a second ahead of the page's time. On a running clock
+ * that second can pass before `pauseAt` arrives, and it then throws "Cannot
+ * fast-forward to the past". The failed call has already stopped the clock,
+ * so a second try from a fresh reading always succeeds.
+ */
+async function pauseClock(page: Page) {
+  for (let attempt = 0; ; attempt++) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(new Date(now + 1000));
+      return;
+    } catch (error) {
+      const past = String(error).includes("Cannot fast-forward to the past");
+      if (!past || attempt > 0) throw error;
+    }
+  }
+}
+
+/**
+ * Types `code`, then Enter, into the focused field the way a handheld scanner
+ * does: in one burst. The patient search tells a scan from typing by the
+ * gaps between key events (`useScannerBurst`, 100 ms), and a busy CI runner
+ * can stretch those gaps until the scan reads as typing. The page clock,
+ * which also drives `event.timeStamp`, stands still while the keys go in.
+ */
+export async function scanCode(page: Page, code: string) {
+  await pauseClock(page);
+  await page.keyboard.type(code);
+  await page.keyboard.press("Enter");
+  await page.clock.resume();
+}

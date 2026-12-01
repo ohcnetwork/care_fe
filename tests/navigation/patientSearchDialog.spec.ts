@@ -7,6 +7,7 @@ import {
   mockPatientSearchApis,
   partialPatient,
   phoneConfig,
+  scanCode,
   searchFacility,
   unknownPhone,
   verifiedPatient,
@@ -133,9 +134,7 @@ test("confirms a partial record's year of birth before opening it", async ({
 test("a handheld scan opens the scanned patient's page", async ({ page }) => {
   await openSearch(page);
   const scanned = faker.string.uuid();
-  // A scanner types the whole code at once, then Enter.
-  await page.keyboard.type(scanned);
-  await page.keyboard.press("Enter");
+  await scanCode(page, scanned);
   await expect(page).toHaveURL(`${facilityPath}/patient/${scanned}`);
   await expect(searchDialog(page)).toBeHidden();
 });
