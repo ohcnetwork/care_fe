@@ -100,8 +100,8 @@ interface LeftPanelProps {
   onReportClick: (report: DiagnosticReportRead) => void;
   onActivityDefinitionChange: (activityDefinition: string | undefined) => void;
   scrollRef: (node?: Element | null) => void;
-  printIds: string[];
-  onPrintIdsChange: (ids: string[]) => void;
+  printIds: Set<string>;
+  onPrintIdsChange: (ids: Set<string>) => void;
   onPrint: () => void;
 }
 
@@ -124,8 +124,8 @@ function LeftPanel({
   const [searchQuery, setSearchQuery] = useState("");
   const selectAllId = useId();
   const allTicked =
-    reports.length > 0 && reports.every(({ id }) => printIds.includes(id));
-  const someTicked = reports.some(({ id }) => printIds.includes(id));
+    reports.length > 0 && reports.every(({ id }) => printIds.has(id));
+  const someTicked = reports.some(({ id }) => printIds.has(id));
 
   const { data: activityDefinitionsData, isLoading: isSearching } = useQuery({
     queryKey: ["activityDefinitions", facilityId, searchQuery],
@@ -172,7 +172,9 @@ function LeftPanel({
               checked={allTicked}
               indeterminate={someTicked && !allTicked}
               onCheckedChange={(checked) =>
-                onPrintIdsChange(checked ? reports.map(({ id }) => id) : [])
+                onPrintIdsChange(
+                  new Set(checked ? reports.map(({ id }) => id) : []),
+                )
               }
             />
             <label
@@ -197,14 +199,13 @@ function LeftPanel({
             {reports.map((report) => (
               <li key={report.id} className="flex items-center gap-2">
                 <Checkbox
-                  checked={printIds.includes(report.id)}
-                  onCheckedChange={(checked) =>
-                    onPrintIdsChange(
-                      checked
-                        ? [...printIds, report.id]
-                        : printIds.filter((id) => id !== report.id),
-                    )
-                  }
+                  checked={printIds.has(report.id)}
+                  onCheckedChange={(checked) => {
+                    const next = new Set(printIds);
+                    if (checked) next.add(report.id);
+                    else next.delete(report.id);
+                    onPrintIdsChange(next);
+                  }}
                   aria-label={
                     report.service_request?.title ||
                     t("diagnostic_report", { count: 1 })
@@ -252,7 +253,7 @@ export const DiagnosticReportsTab = ({
   const { reportId, activityDefinition } = qParams;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [printIds, setPrintIds] = useState<string[]>([]);
+  const [printIds, setPrintIds] = useState(new Set<string>());
   const isMobile = useBreakpoints({ default: true, md: false });
 
   const {
@@ -286,7 +287,7 @@ export const DiagnosticReportsTab = ({
   const handlePrint = () => {
     // In list order, and only the reports the filter shows
     const ids = reports
-      .filter(({ id }) => printIds.includes(id))
+      .filter(({ id }) => printIds.has(id))
       .map(({ id }) => id);
     const href = buildEncounterUrl(
       patientId,
@@ -308,7 +309,7 @@ export const DiagnosticReportsTab = ({
   const handleActivityDefinitionChange = (
     newActivityDefinition: string | undefined,
   ) => {
-    setPrintIds([]);
+    setPrintIds(new Set());
     if (newActivityDefinition) {
       setQueryParams({ ...qParams, activityDefinition: newActivityDefinition });
     } else {

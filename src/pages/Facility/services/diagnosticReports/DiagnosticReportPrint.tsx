@@ -32,7 +32,7 @@ export default function DiagnosticReportPrint({
       diagnosticReports: results
         .map((result) => result.data)
         .filter((data): data is DiagnosticReportRead => !!data),
-      isLoadingReports: results.some((result) => result.isFetching),
+      isLoadingReports: results.some((result) => result.isPending),
       isReportsError: results.some((result) => result.isError),
     }),
   });
@@ -54,7 +54,7 @@ export default function DiagnosticReportPrint({
           file,
         })),
       ),
-      isLoadingFiles: results.some((result) => result.isFetching),
+      isLoadingFiles: results.some((result) => result.isPending),
       isFilesError: results.some((result) => result.isError),
     }),
   });

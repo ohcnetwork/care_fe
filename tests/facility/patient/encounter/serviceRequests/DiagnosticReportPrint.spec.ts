@@ -250,6 +250,9 @@ test.describe("Diagnostic report printing", () => {
     const text = await readPrintedText(page);
     expect(text).toContain(first.code.display);
     expect(text).toContain(last.code.display);
+    expect(text.indexOf(first.code.display)).toBeLessThan(
+      text.indexOf(last.code.display),
+    );
     expect(text).not.toContain(skipped.code.display);
     // Reports of different requests aren't titled after the first one
     expect(text.toLowerCase()).toContain("diagnostic reports");
