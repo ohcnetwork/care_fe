@@ -34,10 +34,16 @@ function normalizeLink(value: string) {
   return /^(\/|[a-z][a-z\d+.-]*:)/i.test(link) ? link : `https://${link}`;
 }
 
+// Not URL.canParse: Safari 16 and Chrome < 120 lack it.
 function isValidLink(link: string) {
-  return (
-    link.startsWith("/") || (/^https?:\/\//i.test(link) && URL.canParse(link))
-  );
+  if (link.startsWith("/")) return true;
+  if (!/^https?:\/\//i.test(link)) return false;
+  try {
+    new URL(link);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function PinPageDialog({ url, trigger }: PinPageDialogProps) {
