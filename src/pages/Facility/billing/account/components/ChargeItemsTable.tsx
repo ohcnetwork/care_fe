@@ -61,6 +61,7 @@ import { formatDateTime, formatName } from "@/Utils/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { EditInvoiceDialog } from "@/components/Billing/Invoice/EditInvoiceDialog";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -365,20 +366,16 @@ function ChargeItemsTable({
               }
             />
           </div>
-          <Button
+          <ButtonLink
             variant="outline"
             className="w-full sm:w-auto sm:max-w-full"
-            asChild
+            to="/facility/$facilityId/billing/account/$accountId/charge_items/print"
+            params={{ facilityId, accountId }}
           >
-            <Link
-              to="/facility/$facilityId/billing/account/$accountId/charge_items/print"
-              params={{ facilityId, accountId }}
-            >
-              <PrinterIcon className="size-4 mr-2" />
-              {t("print_charge_items")}
-              <ShortcutBadge actionId="print-button" />
-            </Link>
-          </Button>
+            <PrinterIcon className="size-4 mr-2" />
+            {t("print_charge_items")}
+            <ShortcutBadge actionId="print-button" />
+          </ButtonLink>
           {canAddChargeItems && (
             <>
               <Button

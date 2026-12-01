@@ -17,9 +17,9 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 
 import { LocalStorageKeys } from "@/common/constants";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { TokenData } from "@/types/otp/otp";
-import { Link } from "@tanstack/react-router";
 
 export const LoginHeader = () => {
   const { t } = useTranslation();
@@ -38,13 +38,13 @@ export const LoginHeader = () => {
     return (
       <header className="w-full">
         <div className="flex justify-end items-center gap-2">
-          <Button
+          <ButtonLink
             variant="ghost"
             className="text-sm font-medium hover:bg-gray-100 px-6"
-            asChild
+            to="/patient/home"
           >
-            <Link to="/patient/home">{t("home")}</Link>
-          </Button>
+            {t("home")}
+          </ButtonLink>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -72,20 +72,15 @@ export const LoginHeader = () => {
   return (
     <header className="w-full">
       <div className="flex justify-end items-center">
-        <Button
+        <ButtonHrefLink
           variant="ghost"
           className="text-sm font-medium hover:bg-gray-100 rounded-full px-6"
-          asChild
+          href={`/login?mode=${
+            localStorage.getItem(LocalStorageKeys.loginPreference) ?? "patient"
+          }`}
         >
-          <HrefLink
-            href={`/login?mode=${
-              localStorage.getItem(LocalStorageKeys.loginPreference) ??
-              "patient"
-            }`}
-          >
-            {t("sign_in")}
-          </HrefLink>
-        </Button>
+          {t("sign_in")}
+        </ButtonHrefLink>
       </div>
     </header>
   );

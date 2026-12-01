@@ -33,10 +33,10 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 import { LocalStorageKeys } from "@/common/constants";
 
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 import { TokenData } from "@/types/otp/otp";
-import { Link } from "@tanstack/react-router";
 
 const { customLogo, stateLogo, mainLogo } = careConfig;
 
@@ -84,13 +84,13 @@ export function LandingPage() {
           {isLoggedIn && (
             <header className="w-full">
               <div className="flex justify-end items-center gap-2">
-                <Button
+                <ButtonLink
                   variant="ghost"
                   className="text-sm font-medium hover:bg-accent px-6"
-                  asChild
+                  to="/patient/home"
                 >
-                  <Link to="/patient/home">{t("home")}</Link>
-                </Button>
+                  {t("home")}
+                </ButtonLink>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon">
@@ -203,23 +203,15 @@ export function LandingPage() {
                   </Combobox>
                 </div>
                 {/* Search Button */}
-                <Button
+                <ButtonLink
                   className="w-full sm:w-3/12"
                   disabled={!selectedOrganization}
-                  render={
-                    selectedOrganization ? (
-                      <Link
-                        to="/facilities"
-                        search={{
-                          organization: selectedOrganization.id.toString(),
-                        }}
-                      />
-                    ) : undefined
-                  }
+                  to="/facilities"
+                  search={{ organization: selectedOrganization?.id.toString() }}
                 >
                   <span className="bg-linear-to-b from-white/15 to-transparent"></span>
                   {t("search_facilities")}
-                </Button>
+                </ButtonLink>
               </div>
             </div>
 
@@ -243,15 +235,14 @@ export function LandingPage() {
                       />
                     </div>
                     <div className="flex flex-col items-center">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         className="w-full text-xs md:text-sm border border-primary-600 text-primary-700 hover:text-primary-800 font-semibold"
-                        asChild
+                        to="/login"
+                        search={{ mode: "staff" }}
                       >
-                        <Link to="/login" search={{ mode: "staff" }}>
-                          {t("staff_sign_in")}
-                        </Link>
-                      </Button>
+                        {t("staff_sign_in")}
+                      </ButtonLink>
                       <p className="text-xs mt-2 w-full text-center">
                         {t("staff_login_description")}
                       </p>
@@ -265,15 +256,14 @@ export function LandingPage() {
                       />
                     </div>
                     <div className="flex flex-col items-center">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         className="w-full text-xs md:text-sm border border-primary-600 text-primary-700 hover:text-primary-800 font-semibold"
-                        asChild
+                        to="/login"
+                        search={{ mode: "patient" }}
                       >
-                        <Link to="/login" search={{ mode: "patient" }}>
-                          {t("patient_sign_in")}
-                        </Link>
-                      </Button>
+                        {t("patient_sign_in")}
+                      </ButtonLink>
                       <p className="text-xs mt-2 w-full text-center">
                         {t("patient_login_description")}
                       </p>

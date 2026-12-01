@@ -14,13 +14,12 @@ import {
 } from "@/components/Common/Table";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {
   REQUEST_ORDER_PRIORITY_COLORS,
@@ -118,25 +117,21 @@ export default function RequestOrderTable({
               </div>
             </TableCell>
             <TableCell>
-              <Button
+              <ButtonHrefLink
                 variant="outline"
                 className="shadow-sm font-semibold text-gray-950"
-                asChild
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  internal,
+                  true,
+                  isRequester,
+                  `${request.id}`,
+                )}
               >
-                <HrefLink
-                  href={getInventoryBasePath(
-                    facilityId,
-                    locationId,
-                    internal,
-                    true,
-                    isRequester,
-                    `${request.id}`,
-                  )}
-                >
-                  <Eye />
-                  {t("see_details")}
-                </HrefLink>
-              </Button>
+                <Eye />
+                {t("see_details")}
+              </ButtonHrefLink>
             </TableCell>
           </TableRow>
         ))}

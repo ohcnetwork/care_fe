@@ -19,6 +19,7 @@ import { formatName, isUserOnline } from "@/Utils/utils";
 import { UserRead, UserReadMinimal } from "@/types/user/user";
 import { Bot } from "lucide-react";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { useRouteParams } from "@/hooks/useRouteParams";
 
 interface UserCardProps {
@@ -258,20 +259,16 @@ const UserListRow = ({ user }: { user: UserReadMinimal }) => {
         {user.phone_number ? formatPhoneNumberIntl(user.phone_number) : "-"}
       </td>
       <td className="px-4 py-4">
-        <Button
-          asChild
+        <ButtonLink
           id={`see-details-${user.username}`}
           variant="outline"
           size="sm"
+          to="/facility/$facilityId/users/$username"
+          params={{ facilityId, username: user.username }}
         >
-          <Link
-            to="/facility/$facilityId/users/$username"
-            params={{ facilityId, username: user.username }}
-          >
-            <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
-            <span>{t("see_details")}</span>
-          </Link>
-        </Button>
+          <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
+          <span>{t("see_details")}</span>
+        </ButtonLink>
       </td>
     </tr>
   );

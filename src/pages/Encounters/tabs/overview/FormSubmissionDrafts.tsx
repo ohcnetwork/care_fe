@@ -21,7 +21,7 @@ import useAuthUser from "@/hooks/useAuthUser";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import type { FormSubmissionRead } from "@/types/questionnaire/formSubmission";
 import formSubmissionApi from "@/types/questionnaire/formSubmissionApi";
 
@@ -227,20 +227,20 @@ export function FormSubmissionDrafts({
               >
                 {formatDateTime(row.savedAt, "DD MMM, hh:mm A")}
               </time>
-              <Button
+              <ButtonHrefLink
                 variant="ghost"
                 size="sm"
                 className="shrink-0 gap-1 px-2 text-primary-800"
                 aria-label={t("continue_draft_named", { title: row.title })}
                 title={t("continue_draft_named", { title: row.title })}
                 disabled={isDiscarding}
-                render={isDiscarding ? undefined : <HrefLink href={row.url} />}
+                href={row.url}
               >
                 <span className="hidden @sm/draft-forms:inline">
                   {t("continue")}
                 </span>
                 <ArrowUpRight className="size-4" aria-hidden />
-              </Button>
+              </ButtonHrefLink>
               <Button
                 type="button"
                 variant="ghost"

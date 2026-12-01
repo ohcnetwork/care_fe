@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -12,6 +11,7 @@ import mutate from "@/Utils/request/mutate";
 import reportApi from "@/types/emr/report/reportApi";
 import { TemplateBaseRead } from "@/types/emr/template/template";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { toast } from "sonner";
 
 interface TemplateCardProps {
@@ -82,15 +82,16 @@ export default function TemplateCard({
         </div>
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           {canWriteTemplate && (
-            <Button variant="outline" size="sm" className="w-full" asChild>
-              <Link
-                to="/facility/$facilityId/template/builder/$slug"
-                params={{ facilityId, slug: template.slug }}
-              >
-                <CareIcon icon="l-pen" className="mr-1" />
-                <span>{t("edit")}</span>
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              size="sm"
+              className="w-full"
+              to="/facility/$facilityId/template/builder/$slug"
+              params={{ facilityId, slug: template.slug }}
+            >
+              <CareIcon icon="l-pen" className="mr-1" />
+              <span>{t("edit")}</span>
+            </ButtonLink>
           )}
           {canGenerate && associatingId && (
             <Button

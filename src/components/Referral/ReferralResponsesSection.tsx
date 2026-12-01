@@ -1,11 +1,10 @@
 import { MessageSquare, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
 import { ReferralRetrieve } from "@/types/emr/referral/referral";
 import { formatDateTime, formatName } from "@/Utils/utils";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ReferralFormResponseCard } from "./ReferralFormResponseCard";
 import { ReferralSharedRecords } from "./ReferralSharedRecords";
 
@@ -59,16 +58,14 @@ export function ReferralResponsesSection({
           )}
         </div>
         {canWrite && (
-          <Button asChild>
-            <HrefLink href={responseUrl}>
-              {latestResponse ? (
-                <Plus aria-hidden="true" className="size-4" />
-              ) : (
-                <MessageSquare aria-hidden="true" className="size-4" />
-              )}
-              {t(latestResponse ? "referral_add_response" : "referral_respond")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink href={responseUrl}>
+            {latestResponse ? (
+              <Plus aria-hidden="true" className="size-4" />
+            ) : (
+              <MessageSquare aria-hidden="true" className="size-4" />
+            )}
+            {t(latestResponse ? "referral_add_response" : "referral_respond")}
+          </ButtonHrefLink>
         )}
       </header>
       <div className="space-y-5 border-t border-border p-4 empty:hidden sm:p-5">

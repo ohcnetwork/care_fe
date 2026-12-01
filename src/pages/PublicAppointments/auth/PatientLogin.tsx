@@ -31,7 +31,7 @@ import CircularProgress from "@/components/Common/CircularProgress";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { LoginByOtpResponse, TokenData } from "@/types/otp/otp";
 import otpApi from "@/types/otp/otpApi";
@@ -241,19 +241,19 @@ export default function PatientLogin({
 
   return (
     <div className="container max-w-3xl mx-auto p-10">
-      <Button variant="outline" className="border border-secondary-400" asChild>
-        <HrefLink
-          href={
-            page === "send"
-              ? `/facility/${facilityId}`
-              : `/facility/${facilityId}/appointments/${staffId}/otp/send`
-          }
-          back={page === "send"}
-        >
-          <CareIcon icon="l-arrow-left" className="size-4 mr-1" />
-          <span className="text-sm underline">{t("back")}</span>
-        </HrefLink>
-      </Button>
+      <ButtonHrefLink
+        variant="outline"
+        className="border border-secondary-400"
+        href={
+          page === "send"
+            ? `/facility/${facilityId}`
+            : `/facility/${facilityId}/appointments/${staffId}/otp/send`
+        }
+        back={page === "send"}
+      >
+        <CareIcon icon="l-arrow-left" className="size-4 mr-1" />
+        <span className="text-sm underline">{t("back")}</span>
+      </ButtonHrefLink>
       {page === "send" ? renderPhoneNumberForm() : renderVerifyForm()}
     </div>
   );

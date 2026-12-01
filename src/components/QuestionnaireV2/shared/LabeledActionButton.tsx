@@ -1,5 +1,5 @@
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { Button } from "@/components/ui/button";
-import { HrefLink } from "@/lib/router/HrefLink";
 
 interface LabeledActionButtonProps {
   label: string;
@@ -21,9 +21,9 @@ export function LabeledActionButton({
     <div className="space-y-1.5">
       <p className="text-xs text-gray-500">{label}</p>
       {href ? (
-        <Button variant="outline" asChild>
-          <HrefLink href={href}>{children}</HrefLink>
-        </Button>
+        <ButtonHrefLink variant="outline" href={href}>
+          {children}
+        </ButtonHrefLink>
       ) : (
         <Button
           type="button"

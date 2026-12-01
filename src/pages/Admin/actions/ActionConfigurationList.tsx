@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -26,6 +25,7 @@ import { isSupportedActionConfigurationContext } from "@/types/actions/actionCon
 import actionConfigurationApi from "@/types/actions/actionConfigurationApi";
 import query from "@/Utils/request/query";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { actionContextLabel } from "./labels";
 import { actionConfigurationKeys } from "./queryKeys";
 
@@ -69,12 +69,10 @@ export function ActionConfigurationList() {
               {t("action_configurations_description")}
             </p>
           </div>
-          <Button asChild>
-            <Link to="/admin/actions/new">
-              <Plus className="size-4" />
-              {t("action_configuration_new")}
-            </Link>
-          </Button>
+          <ButtonLink to="/admin/actions/new">
+            <Plus className="size-4" />
+            {t("action_configuration_new")}
+          </ButtonLink>
         </div>
 
         {isLoading ? (

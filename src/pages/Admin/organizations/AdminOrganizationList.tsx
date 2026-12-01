@@ -38,7 +38,7 @@ import {
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import AdminOrganizationView from "./AdminOrganizationView";
 import AdminOrganizationFormSheet from "./components/AdminOrganizationFormSheet";
 
@@ -239,13 +239,13 @@ export default function AdminOrganizationList({
                           asChild
                           className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
                         >
-                          <Button variant="link" className="h-auto p-0" asChild>
-                            <HrefLink
-                              href={`/admin/organizations/${organizationType}`}
-                            >
-                              {t("organizations")}
-                            </HrefLink>
-                          </Button>
+                          <ButtonHrefLink
+                            variant="link"
+                            className="h-auto p-0"
+                            href={`/admin/organizations/${organizationType}`}
+                          >
+                            {t("organizations")}
+                          </ButtonHrefLink>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
                       <BreadcrumbSeparator />
@@ -256,17 +256,13 @@ export default function AdminOrganizationList({
                               asChild
                               className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
                             >
-                              <Button
+                              <ButtonHrefLink
                                 variant="link"
                                 className="h-auto p-0"
-                                asChild
+                                href={`/admin/organizations/${organizationType}/${parent.id}`}
                               >
-                                <HrefLink
-                                  href={`/admin/organizations/${organizationType}/${parent.id}`}
-                                >
-                                  {parent.name}
-                                </HrefLink>
-                              </Button>
+                                {parent.name}
+                              </ButtonHrefLink>
                             </BreadcrumbLink>
                           </BreadcrumbItem>
                           <BreadcrumbSeparator />
@@ -395,11 +391,13 @@ function OrganizationDetailPanel({
                 asChild
                 className="text-sm text-gray-600 hover:text-gray-900"
               >
-                <Button variant="link" className="h-auto p-0" asChild>
-                  <HrefLink href={`/admin/organizations/${organizationType}`}>
-                    {t("organizations")}
-                  </HrefLink>
-                </Button>
+                <ButtonHrefLink
+                  variant="link"
+                  className="h-auto p-0"
+                  href={`/admin/organizations/${organizationType}`}
+                >
+                  {t("organizations")}
+                </ButtonHrefLink>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
@@ -410,13 +408,13 @@ function OrganizationDetailPanel({
                     asChild
                     className="text-sm text-gray-600 hover:text-gray-900"
                   >
-                    <Button variant="link" className="h-auto p-0" asChild>
-                      <HrefLink
-                        href={`/admin/organizations/${organizationType}/${parent.id}`}
-                      >
-                        {parent.name}
-                      </HrefLink>
-                    </Button>
+                    <ButtonHrefLink
+                      variant="link"
+                      className="h-auto p-0"
+                      href={`/admin/organizations/${organizationType}/${parent.id}`}
+                    >
+                      {parent.name}
+                    </ButtonHrefLink>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />

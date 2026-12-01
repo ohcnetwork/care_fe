@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { PLUGIN_Component } from "@/PluginEngine";
 
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { OrgSelect } from "@/components/Common/OrgSelect";
@@ -16,7 +15,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { externalSupplyListSearch } from "@/lib/router/search/inventory";
 import query from "@/Utils/request/query";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import DeliveryOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/DeliveryOrderTable";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
@@ -148,22 +147,21 @@ export function DeliveryOrderList({
                   locationId={locationId}
                 />
               )}
-              <Button variant="primary" asChild>
-                <HrefLink
-                  href={getInventoryBasePath(
-                    facilityId,
-                    locationId,
-                    internal,
-                    false,
-                    isRequester,
-                    "new",
-                  )}
-                >
-                  <CareIcon icon="l-plus" />
-                  {t("create_delivery")}
-                  <ShortcutBadge actionId="create-order" />
-                </HrefLink>
-              </Button>
+              <ButtonHrefLink
+                variant="primary"
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  internal,
+                  false,
+                  isRequester,
+                  "new",
+                )}
+              >
+                <CareIcon icon="l-plus" />
+                {t("create_delivery")}
+                <ShortcutBadge actionId="create-order" />
+              </ButtonHrefLink>
             </div>
           )}
         </div>

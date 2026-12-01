@@ -4,18 +4,17 @@ import { PatientAge } from "@/components/Patient/PatientAge";
 import { PatientTagsDisplay } from "@/components/Patient/PatientTagsDisplay";
 import { formatPatientAddress } from "@/components/Patient/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   getPatientIdentifiers,
   PatientListRead,
   PatientRead,
   PublicPatientRead,
 } from "@/types/emr/patient/patient";
-import { Link } from "@tanstack/react-router";
 import { Phone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { usePathname } from "@/lib/router/location";
 
 export const PatientInfoHoverCard = ({
@@ -61,32 +60,32 @@ export const PatientInfoHoverCard = ({
       </div>
       <div className="flex items-center gap-2">
         {!isPatientHomePage && facilityId && (
-          <Button variant="outline" className="text-gray-950" asChild>
-            <Link
-              to="/facility/$facilityId/patients/home"
-              params={{ facilityId }}
-              search={{
-                phone_number: patient.phone_number,
-                year_of_birth: patient.year_of_birth?.toString() ?? "",
-                partial_id: patient.id.slice(0, 5),
-              }}
-            >
-              {t("patient_home")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="outline"
+            className="text-gray-950"
+            to="/facility/$facilityId/patients/home"
+            params={{ facilityId }}
+            search={{
+              phone_number: patient.phone_number,
+              year_of_birth: patient.year_of_birth?.toString() ?? "",
+              partial_id: patient.id.slice(0, 5),
+            }}
+          >
+            {t("patient_home")}
+          </ButtonLink>
         )}
 
-        <Button variant="outline" className="text-gray-950" asChild>
-          <HrefLink
-            href={
-              facilityId
-                ? `/facility/${facilityId}/patient/${patient.id}`
-                : `/patient/${patient.id}`
-            }
-          >
-            {t("view_profile")}
-          </HrefLink>
-        </Button>
+        <ButtonHrefLink
+          variant="outline"
+          className="text-gray-950"
+          href={
+            facilityId
+              ? `/facility/${facilityId}/patient/${patient.id}`
+              : `/patient/${patient.id}`
+          }
+        >
+          {t("view_profile")}
+        </ButtonHrefLink>
       </div>
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 border-t border-gray-200 pt-4">

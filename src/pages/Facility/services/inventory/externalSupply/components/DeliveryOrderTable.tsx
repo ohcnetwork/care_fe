@@ -10,13 +10,12 @@ import {
   TableRow,
 } from "@/components/Common/Table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {
   DELIVERY_ORDER_STATUS_COLORS,
@@ -114,21 +113,20 @@ export default function DeliveryOrderTable({
               </div>
             </TableCell>
             <TableCell className="w-36">
-              <Button variant="outline" asChild>
-                <HrefLink
-                  href={getInventoryBasePath(
-                    facilityId,
-                    locationId,
-                    internal,
-                    false,
-                    isRequester,
-                    `${delivery.id}`,
-                  )}
-                >
-                  <Eye />
-                  {t("view_details")}
-                </HrefLink>
-              </Button>
+              <ButtonHrefLink
+                variant="outline"
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  internal,
+                  false,
+                  isRequester,
+                  `${delivery.id}`,
+                )}
+              >
+                <Eye />
+                {t("view_details")}
+              </ButtonHrefLink>
             </TableCell>
           </TableRow>
         ))}

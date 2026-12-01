@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
 import {
@@ -200,18 +201,19 @@ const PrescriptionCard = ({
           )}
 
           {/* Print button */}
-          <Button variant="outline" size="icon" aria-label={t("print")} asChild>
-            <Link
-              to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
-              params={{
-                facilityId: encounter.facility.id,
-                patientId: encounter.patient.id,
-                prescriptionId: prescription.id,
-              }}
-            >
-              <PrinterIcon />
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="outline"
+            size="icon"
+            aria-label={t("print")}
+            to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+            params={{
+              facilityId: encounter.facility.id,
+              patientId: encounter.patient.id,
+              prescriptionId: prescription.id,
+            }}
+          >
+            <PrinterIcon />
+          </ButtonLink>
 
           {/* Actions dropdown */}
           <DropdownMenu>

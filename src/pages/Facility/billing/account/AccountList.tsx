@@ -56,8 +56,8 @@ import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import query from "@/Utils/request/query";
 import { dateTimeQueryString } from "@/Utils/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { isPositive, roundWhole } from "@/Utils/decimal";
-import { Link } from "@tanstack/react-router";
 import AccountSheet from "./AccountSheet";
 
 function formatDate(date?: string) {
@@ -346,20 +346,16 @@ export function AccountList({
                   </TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-col sm:flex-row gap-1 sm:gap-2">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         size="sm"
                         className="font-semibold"
-                        asChild
+                        to="/facility/$facilityId/billing/account/$accountId"
+                        params={{ facilityId, accountId: account.id }}
                       >
-                        <Link
-                          to="/facility/$facilityId/billing/account/$accountId"
-                          params={{ facilityId, accountId: account.id }}
-                        >
-                          <ArrowUpRightSquare strokeWidth={1.5} />
-                          {t("go_to_account")}
-                        </Link>
-                      </Button>
+                        <ArrowUpRightSquare strokeWidth={1.5} />
+                        {t("go_to_account")}
+                      </ButtonLink>
                     </div>
                   </TableCell>
                 </TableRow>

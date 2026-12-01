@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,7 +23,7 @@ import {
 } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
 
-import { Link } from "@tanstack/react-router";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import FacilityOrganizationUsers from "./FacilityOrganizationUsers";
 import FacilityOrganizationView from "./FacilityOrganizationView";
 import FacilityOrganizationNavbar from "./components/FacilityOrganizationNavbar";
@@ -165,14 +164,14 @@ export default function FacilityOrganizationList({
                           asChild
                           className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
                         >
-                          <Button variant="link" className="h-auto p-0" asChild>
-                            <Link
-                              to="/facility/$facilityId/settings/departments"
-                              params={{ facilityId }}
-                            >
-                              {t("departments")}
-                            </Link>
-                          </Button>
+                          <ButtonLink
+                            variant="link"
+                            className="h-auto p-0"
+                            to="/facility/$facilityId/settings/departments"
+                            params={{ facilityId }}
+                          >
+                            {t("departments")}
+                          </ButtonLink>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
                       <BreadcrumbSeparator />
@@ -183,22 +182,18 @@ export default function FacilityOrganizationList({
                               asChild
                               className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
                             >
-                              <Button
+                              <ButtonLink
                                 variant="link"
                                 className="h-auto p-0"
-                                asChild
+                                to="/facility/$facilityId/settings/departments/$id/$tab"
+                                params={{
+                                  facilityId,
+                                  id: parent.id,
+                                  tab: currentTab,
+                                }}
                               >
-                                <Link
-                                  to="/facility/$facilityId/settings/departments/$id/$tab"
-                                  params={{
-                                    facilityId,
-                                    id: parent.id,
-                                    tab: currentTab,
-                                  }}
-                                >
-                                  {parent.name}
-                                </Link>
-                              </Button>
+                                {parent.name}
+                              </ButtonLink>
                             </BreadcrumbLink>
                           </BreadcrumbItem>
                           <BreadcrumbSeparator />

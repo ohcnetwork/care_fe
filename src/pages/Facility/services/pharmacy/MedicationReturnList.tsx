@@ -14,7 +14,6 @@ import {
 } from "@/components/Common/Table";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -24,6 +23,7 @@ import { medicationReturnListSearch } from "@/lib/router/search/pharmacy";
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { CreateMedicationReturnSheet } from "@/pages/Facility/services/pharmacy/CreateMedicationReturnSheet";
 import {
   DELIVERY_ORDER_STATUS_COLORS,
@@ -31,7 +31,6 @@ import {
   DeliveryOrderStatus,
 } from "@/types/inventory/deliveryOrder/deliveryOrder";
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
-import { Link } from "@tanstack/react-router";
 
 interface Props {
   facilityId: string;
@@ -205,19 +204,19 @@ function MedicationReturnTable({
               </Badge>
             </TableCell>
             <TableCell>
-              <Button variant="outline" size="sm" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId"
-                  params={{
-                    facilityId,
-                    locationId,
-                    deliveryOrderId: delivery.id,
-                  }}
-                >
-                  <Eye className="mr-1 size-4" />
-                  {t("view")}
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="outline"
+                size="sm"
+                to="/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId"
+                params={{
+                  facilityId,
+                  locationId,
+                  deliveryOrderId: delivery.id,
+                }}
+              >
+                <Eye className="mr-1 size-4" />
+                {t("view")}
+              </ButtonLink>
             </TableCell>
           </TableRow>
         ))}

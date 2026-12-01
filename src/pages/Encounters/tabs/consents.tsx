@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
@@ -23,8 +22,8 @@ import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
 import { ConsentModel } from "@/types/consent/consent";
 import consentApi from "@/types/consent/consentApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useRouteParams } from "@/hooks/useRouteParams";
-import { HrefLink } from "@/lib/router/HrefLink";
 
 const CONSENTS_PER_PAGE = 12;
 
@@ -129,22 +128,18 @@ function ConsentCard({
       </CardContent>
 
       <CardFooter className="p-0 border-t">
-        <Button
+        <ButtonHrefLink
           variant="ghost"
           className="w-full justify-center items-center gap-2 rounded-t-none"
-          asChild
+          href={buildEncounterUrl(
+            patientId,
+            `/encounter/${encounterId}/consents/${consentId}`,
+            facilityId,
+          )}
         >
-          <HrefLink
-            href={buildEncounterUrl(
-              patientId,
-              `/encounter/${encounterId}/consents/${consentId}`,
-              facilityId,
-            )}
-          >
-            <List className="size-4" />
-            {t("see_details")}
-          </HrefLink>
-        </Button>
+          <List className="size-4" />
+          {t("see_details")}
+        </ButtonHrefLink>
       </CardFooter>
     </Card>
   );

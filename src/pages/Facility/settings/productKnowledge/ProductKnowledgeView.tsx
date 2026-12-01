@@ -24,6 +24,7 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
@@ -32,7 +33,6 @@ import {
   ProductName,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
-import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 interface Props {
@@ -172,15 +172,14 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                 {isDeleting ? t("deleting") : t("delete")}
               </Button>
             )}
-            <Button variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/settings/product_knowledge/$slug/edit"
-                params={{ facilityId, slug: product.slug }}
-              >
-                <CareIcon icon="l-pen" className="mr-2 size-4" />
-                {t("edit")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/settings/product_knowledge/$slug/edit"
+              params={{ facilityId, slug: product.slug }}
+            >
+              <CareIcon icon="l-pen" className="mr-2 size-4" />
+              {t("edit")}
+            </ButtonLink>
           </div>
         </div>
 

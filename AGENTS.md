@@ -135,6 +135,7 @@ File name rules:
 | Link to a known page                                               | `<Link to="/facility/$facilityId/overview" params={{ facilityId }}>` from `@tanstack/react-router`      |
 | Navigate in an event handler or a callback                         | `navigate({ to, params, search, replace })` from `@/lib/router/navigate`                                |
 | Link or navigate to a URL built at runtime (from the API, a param) | `<HrefLink href={url}>` from `@/lib/router/HrefLink`, or `navigate({ href: url })`                      |
+| Link that looks like a button                                      | `<ButtonLink variant to params>` (`@/components/Common/ButtonLink`), or `<ButtonHrefLink href>`         |
 | Redirect while the component renders                               | `<Navigate to="…" params={…} replace />` from `@tanstack/react-router`                                  |
 | Read path params in a shared component                             | `useParams({ strict: false })`, or `useRouteParams("/facility/:facilityId")` (`@/hooks/useRouteParams`) |
 | Read or write the query string                                     | `useQueryParams()` from `@/lib/router/queryParams`. For list filters and pages, `useFilters`            |

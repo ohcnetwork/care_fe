@@ -4,7 +4,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { CircleCheck, Plus, Search, ShoppingBag, Store } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +11,7 @@ import { toast } from "sonner";
 
 import careConfig from "@careConfig";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -328,12 +328,15 @@ export function PlugConfigList() {
               </TabsTrigger>
             )}
           </TabsList>
-          <Button size="sm" variant="outline" asChild>
-            <Link to="/admin/apps/$slug" params={{ slug: "new" }}>
-              <Plus className="mr-1 size-4" />
-              {t("manual_setup")}
-            </Link>
-          </Button>
+          <ButtonLink
+            size="sm"
+            variant="outline"
+            to="/admin/apps/$slug"
+            params={{ slug: "new" }}
+          >
+            <Plus className="mr-1 size-4" />
+            {t("manual_setup")}
+          </ButtonLink>
         </div>
 
         <TabsContent value="installed">
@@ -371,17 +374,16 @@ export function PlugConfigList() {
                       </Badge>
                     }
                     actions={
-                      <Button className="w-full" asChild>
-                        <Link
-                          to="/admin/apps/$slug"
-                          params={{ slug: config.slug }}
-                          search={matchingApp ? { appId: matchingApp.id } : {}}
-                        >
-                          {config.isReadOnly
-                            ? t("view_config")
-                            : t("edit_config")}
-                        </Link>
-                      </Button>
+                      <ButtonLink
+                        className="w-full"
+                        to="/admin/apps/$slug"
+                        params={{ slug: config.slug }}
+                        search={matchingApp ? { appId: matchingApp.id } : {}}
+                      >
+                        {config.isReadOnly
+                          ? t("view_config")
+                          : t("edit_config")}
+                      </ButtonLink>
                     }
                   />
                 );
@@ -469,32 +471,27 @@ export function PlugConfigList() {
                         }
                         actions={
                           installedConfig ? (
-                            <Button className="w-full" asChild>
-                              <Link
-                                to="/admin/apps/$slug"
-                                params={{ slug: app.id }}
-                                search={{ appId: app.id }}
-                              >
-                                {installedConfig.isReadOnly
-                                  ? t("view_config")
-                                  : t("edit_config")}
-                              </Link>
-                            </Button>
+                            <ButtonLink
+                              className="w-full"
+                              to="/admin/apps/$slug"
+                              params={{ slug: app.id }}
+                              search={{ appId: app.id }}
+                            >
+                              {installedConfig.isReadOnly
+                                ? t("view_config")
+                                : t("edit_config")}
+                            </ButtonLink>
                           ) : (
                             <div className="flex gap-2">
-                              <Button
+                              <ButtonLink
                                 variant="outline"
                                 className="flex-1"
-                                asChild
+                                to="/admin/apps/$slug"
+                                params={{ slug: "new" }}
+                                search={{ appId: app.id }}
                               >
-                                <Link
-                                  to="/admin/apps/$slug"
-                                  params={{ slug: "new" }}
-                                  search={{ appId: app.id }}
-                                >
-                                  {t("configure")}
-                                </Link>
-                              </Button>
+                                {t("configure")}
+                              </ButtonLink>
                               <Button
                                 className="flex-1"
                                 disabled={isInstallingThis}

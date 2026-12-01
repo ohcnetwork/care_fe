@@ -11,9 +11,8 @@ import {
 import ChargeItemPriceDisplay from "@/components/Billing/ChargeItem/ChargeItemPriceDisplay";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import { Button } from "@/components/ui/button";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
-import { HrefLink } from "@/lib/router/HrefLink";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
   CHARGE_ITEM_STATUS_COLORS,
@@ -68,12 +67,10 @@ export function ChargeItemCard({ chargeItem, sourceUrl }: ChargeItemCardProps) {
           )}
         </div>
         {invoiceUrl ? (
-          <Button variant="outline" asChild>
-            <HrefLink href={invoiceUrl}>
-              {t("invoice")}
-              <CareIcon icon="l-external-link-alt" className="size-6" />
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink variant="outline" href={invoiceUrl}>
+            {t("invoice")}
+            <CareIcon icon="l-external-link-alt" className="size-6" />
+          </ButtonHrefLink>
         ) : (
           <Badge variant={CHARGE_ITEM_STATUS_COLORS[chargeItem.status]}>
             {t(chargeItem.status)}

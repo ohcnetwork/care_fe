@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
+import { useSearch } from "@tanstack/react-router";
 import {
   ChevronLeft,
   EllipsisVertical,
@@ -42,6 +42,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { AddMedicationReturnItemForm } from "@/pages/Facility/services/pharmacy/components/AddMedicationReturnItemForm";
 import { MedicationReturnItemsTable } from "@/pages/Facility/services/pharmacy/components/MedicationReturnItemsTable";
 import { MEDICATION_DISPENSE_CANCELLED_STATUSES } from "@/types/emr/medicationDispense/medicationDispense";
@@ -365,14 +366,13 @@ export default function MedicationReturnShow({
           </div>
           <div className="flex items-center justify-end gap-2">
             {deliveryOrder.status === DeliveryOrderStatus.completed && (
-              <Button variant="outline" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId/print"
-                  params={{ facilityId, locationId, deliveryOrderId }}
-                >
-                  <Printer className="size-4" /> {t("print")}
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="outline"
+                to="/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId/print"
+                params={{ facilityId, locationId, deliveryOrderId }}
+              >
+                <Printer className="size-4" /> {t("print")}
+              </ButtonLink>
             )}
 
             {deliveryOrder.status === DeliveryOrderStatus.draft && (
@@ -435,18 +435,14 @@ export default function MedicationReturnShow({
                     {t("patient")}
                   </label>
                   <div className="text-lg font-semibold text-gray-950">
-                    <Button
+                    <ButtonLink
                       variant="link"
                       className="p-0 h-auto text-lg font-semibold"
-                      asChild
+                      to="/patient/$id/{-$tab}"
+                      params={{ id: deliveryOrder.patient.id }}
                     >
-                      <Link
-                        to="/patient/$id/{-$tab}"
-                        params={{ id: deliveryOrder.patient.id }}
-                      >
-                        {deliveryOrder.patient.name}
-                      </Link>
-                    </Button>
+                      {deliveryOrder.patient.name}
+                    </ButtonLink>
                   </div>
                 </div>
               )}
@@ -491,23 +487,19 @@ export default function MedicationReturnShow({
                     {t("invoice")}
                   </label>
                   <div>
-                    <Button
+                    <ButtonLink
                       variant="link"
                       className="p-0 h-auto text-primary-600 font-semibold"
-                      asChild
+                      to="/facility/$facilityId/billing/invoices/$invoiceId"
+                      params={{
+                        facilityId,
+                        invoiceId: deliveryOrder.patient_invoice_id,
+                      }}
+                      search={invoiceSearch}
                     >
-                      <Link
-                        to="/facility/$facilityId/billing/invoices/$invoiceId"
-                        params={{
-                          facilityId,
-                          invoiceId: deliveryOrder.patient_invoice_id,
-                        }}
-                        search={invoiceSearch}
-                      >
-                        {t("view_invoice")}
-                        <ExternalLink className="ml-1 size-4" />
-                      </Link>
-                    </Button>
+                      {t("view_invoice")}
+                      <ExternalLink className="ml-1 size-4" />
+                    </ButtonLink>
                   </div>
                 </div>
               )}

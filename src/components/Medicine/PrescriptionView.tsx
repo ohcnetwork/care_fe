@@ -9,6 +9,7 @@ import { MedicationsTable } from "@/components/Medicine/MedicationsTable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { Markdown } from "@/components/ui/markdown";
 import { HrefLink } from "@/lib/router/HrefLink";
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
@@ -86,32 +87,28 @@ export default function PrescriptionView({
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {canWrite && (
-            <Button
-              asChild
+            <ButtonHrefLink
               variant="outline"
               size="sm"
               className="text-gray-950 hover:text-gray-700 h-9"
+              href={
+                prescriptionId
+                  ? `questionnaire/medication_request?prescription=${prescriptionId}`
+                  : `questionnaire/medication_request`
+              }
             >
-              <HrefLink
-                href={
-                  prescriptionId
-                    ? `questionnaire/medication_request?prescription=${prescriptionId}`
-                    : `questionnaire/medication_request`
-                }
-              >
-                {prescriptionId ? (
-                  <>
-                    <PencilIcon className="mr-2 size-4" />
-                    {t("edit")}
-                  </>
-                ) : (
-                  <>
-                    <PlusIcon className="mr-2 size-4" />
-                    {t("create")}
-                  </>
-                )}
-              </HrefLink>
-            </Button>
+              {prescriptionId ? (
+                <>
+                  <PencilIcon className="mr-2 size-4" />
+                  {t("edit")}
+                </>
+              ) : (
+                <>
+                  <PlusIcon className="mr-2 size-4" />
+                  {t("create")}
+                </>
+              )}
+            </ButtonHrefLink>
           )}
           {!!facilityId && prescription && prescriptionId && (
             <Button

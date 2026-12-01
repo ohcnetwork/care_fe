@@ -11,10 +11,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/pages/Encounters/EncounterProperties";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   ENCOUNTER_PRIORITY_COLORS,
   EncounterRead,
@@ -175,25 +175,21 @@ export default function EncounterDetailsHeader({
             </Badge>
           </div>
           {editUrl && (
-            <Button
+            <ButtonHrefLink
               variant="outline"
               size="sm"
               className="ml-auto h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
-              asChild
+              href={editUrl}
+              aria-label={t("edit_encounter")}
+              data-shortcut-id="update-encounter"
             >
-              <HrefLink
-                href={editUrl}
-                aria-label={t("edit_encounter")}
-                data-shortcut-id="update-encounter"
-              >
-                <SquarePen
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={1.75}
-                />
-                {t("edit")}
-              </HrefLink>
-            </Button>
+              <SquarePen
+                aria-hidden="true"
+                className="size-4"
+                strokeWidth={1.75}
+              />
+              {t("edit")}
+            </ButtonHrefLink>
           )}
           {actions && <div className="ml-auto shrink-0">{actions}</div>}
         </div>

@@ -25,6 +25,7 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { goBack } from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
 import { Code } from "@/types/base/code/code";
 import { ConditionOperationSummary } from "@/types/base/condition/condition";
@@ -38,7 +39,6 @@ import {
   ObservationDefinitionStatus,
 } from "@/types/emr/observationDefinition/observationDefinition";
 import observationDefinitionApi from "@/types/emr/observationDefinition/observationDefinitionApi";
-import { Link } from "@tanstack/react-router";
 
 interface Props {
   facilityId: string;
@@ -316,15 +316,14 @@ export default function ObservationDefinitionView({
                 {t("delete")}
               </Button>
             )}
-            <Button variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/settings/observation_definitions/$observationSlug/edit"
-                params={{ facilityId, observationSlug: definition.slug }}
-              >
-                <CareIcon icon="l-pen" className="mr-2 size-4" />
-                {t("edit")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/settings/observation_definitions/$observationSlug/edit"
+              params={{ facilityId, observationSlug: definition.slug }}
+            >
+              <CareIcon icon="l-pen" className="mr-2 size-4" />
+              {t("edit")}
+            </ButtonLink>
           </div>
         </div>
 

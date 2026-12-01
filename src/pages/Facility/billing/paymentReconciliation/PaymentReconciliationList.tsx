@@ -1,13 +1,11 @@
 import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
-
 import Page from "@/components/Common/Page";
 
 import PaymentsData from "./PaymentsData";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 
 function PaymentReconciliationList({
   facilityId,
@@ -40,13 +38,11 @@ function PaymentReconciliationList({
             </p>
           </div>
           {accountId && (
-            <Button asChild>
-              <HrefLink
-                href={`/facility/${facilityId}/billing/account/${accountId}/payments/create`}
-              >
-                {t("create_payment")}
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink
+              href={`/facility/${facilityId}/billing/account/${accountId}/payments/create`}
+            >
+              {t("create_payment")}
+            </ButtonHrefLink>
           )}
         </div>
         <PaymentsData facilityId={facilityId} accountId={effectiveAccountId} />

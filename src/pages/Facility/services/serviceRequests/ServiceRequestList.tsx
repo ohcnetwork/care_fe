@@ -26,6 +26,7 @@ import ServiceRequestTable from "@/components/ServiceRequest/ServiceRequestTable
 import useFilters from "@/hooks/useFilters";
 import { serviceRequestListSearch } from "@/lib/router/search/services";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { ActivityDefinitionFilterValue } from "@/components/ui/multi-filter/activityDefinitionFilter";
@@ -64,7 +65,6 @@ import locationApi from "@/types/location/locationApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
-import { Link } from "@tanstack/react-router";
 
 function EmptyState() {
   const { t } = useTranslation();
@@ -156,19 +156,19 @@ function ServiceRequestCard({
               </div>
             </div>
           </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link
-              to="/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId"
-              params={{
-                facilityId,
-                locationId,
-                serviceRequestId: request.id,
-              }}
-            >
-              <CareIcon icon="l-edit" />
-              {t("see_details")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="outline"
+            size="sm"
+            to="/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId"
+            params={{
+              facilityId,
+              locationId,
+              serviceRequestId: request.id,
+            }}
+          >
+            <CareIcon icon="l-edit" />
+            {t("see_details")}
+          </ButtonLink>
         </div>
       </CardContent>
     </Card>

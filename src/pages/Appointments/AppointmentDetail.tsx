@@ -86,6 +86,7 @@ import { getPermissions } from "@/common/Permissions";
 import { ChargeItemsSection } from "@/components/Billing/ChargeItems/ChargeItemsSection";
 import { Avatar } from "@/components/Common/Avatar";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
@@ -117,7 +118,6 @@ import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import { ChargeItemServiceResource } from "@/types/billing/chargeItem/chargeItem";
 import { FacilityRead } from "@/types/facility/facility";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
-import { Link } from "@tanstack/react-router";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 import { toast } from "sonner";
 
@@ -475,23 +475,19 @@ export default function AppointmentDetail(props: Props) {
                       <EyeIcon className="size-4" />
                       {t("view_encounter")}
                     </Button>
-                    <Button
+                    <ButtonLink
                       variant="outline"
                       size="sm"
                       className="flex items-center gap-2"
-                      asChild
+                      to="/facility/$facilityId/patient/$patientId/{-$tab}"
+                      params={{
+                        facilityId: facility.id,
+                        patientId: appointment.patient.id,
+                      }}
                     >
-                      <Link
-                        to="/facility/$facilityId/patient/$patientId/{-$tab}"
-                        params={{
-                          facilityId: facility.id,
-                          patientId: appointment.patient.id,
-                        }}
-                      >
-                        <PersonIcon className="size-4" />
-                        {t("view_patient")}
-                      </Link>
-                    </Button>
+                      <PersonIcon className="size-4" />
+                      {t("view_patient")}
+                    </ButtonLink>
                   </div>
                 </CardContent>
               </Card>

@@ -30,7 +30,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { ChargeItemRead } from "@/types/billing/chargeItem/chargeItem";
 import {
   INVOICE_STATUS_COLORS,
@@ -61,6 +60,8 @@ import AddChargeItemSheet from "@/components/Billing/Invoice/AddChargeItemSheet"
 import { EditInvoiceDetailsDialog } from "@/components/Billing/Invoice/EditInvoiceDetailsDialog";
 import { EditInvoiceDialog } from "@/components/Billing/Invoice/EditInvoiceDialog";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { DisablingCover } from "@/components/Common/DisablingCover";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { formatPatientAddress } from "@/components/Patient/utils";
@@ -349,15 +350,14 @@ function InvoiceShow({
         <div className="text-center">
           <h2 className="text-2xl font-bold">{t("invoice_not_found")}</h2>
           <p className="mt-2 text-gray-600">{t("invoice_may_not_exist")}</p>
-          <Button asChild className="mt-4">
-            <HrefLink
-              href={`/facility/${facilityId}/billing/invoices`}
-              back
-              data-shortcut-id="go-back"
-            >
-              {t("back_to_invoices")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            className="mt-4"
+            href={`/facility/${facilityId}/billing/invoices`}
+            back
+            data-shortcut-id="go-back"
+          >
+            {t("back_to_invoices")}
+          </ButtonHrefLink>
         </div>
       </div>
     );
@@ -1251,40 +1251,32 @@ function InvoiceShow({
                                     </div>
 
                                     <div className="flex gap-2">
-                                      <Button
+                                      <ButtonLink
                                         variant="outline"
                                         size="sm"
                                         className="text-gray-800 font-semibold text-xs p-2"
-                                        asChild
+                                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                                        params={{
+                                          facilityId,
+                                          paymentReconciliationId: payment.id,
+                                        }}
                                       >
-                                        <Link
-                                          to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
-                                          params={{
-                                            facilityId,
-                                            paymentReconciliationId: payment.id,
-                                          }}
-                                        >
-                                          <EyeIcon className="size-3" />
-                                          {t("view")}
-                                        </Link>
-                                      </Button>
-                                      <Button
+                                        <EyeIcon className="size-3" />
+                                        {t("view")}
+                                      </ButtonLink>
+                                      <ButtonLink
                                         variant="outline"
                                         size="sm"
                                         className="text-gray-800 font-semibold text-xs p-2"
-                                        asChild
+                                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+                                        params={{
+                                          facilityId,
+                                          paymentReconciliationId: payment.id,
+                                        }}
                                       >
-                                        <Link
-                                          to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
-                                          params={{
-                                            facilityId,
-                                            paymentReconciliationId: payment.id,
-                                          }}
-                                        >
-                                          <PrinterIcon className="size-3" />
-                                          {t("print")}
-                                        </Link>
-                                      </Button>
+                                        <PrinterIcon className="size-3" />
+                                        {t("print")}
+                                      </ButtonLink>
                                     </div>
                                   </div>
                                 </TableCell>
@@ -1403,42 +1395,32 @@ function InvoiceShow({
                                   </div>
 
                                   <div className="flex gap-2">
-                                    <Button
+                                    <ButtonLink
                                       variant="outline"
                                       size="sm"
                                       className="text-gray-800 font-semibold text-xs p-2"
-                                      asChild
+                                      to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                                      params={{
+                                        facilityId,
+                                        paymentReconciliationId: creditNote.id,
+                                      }}
                                     >
-                                      <Link
-                                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
-                                        params={{
-                                          facilityId,
-                                          paymentReconciliationId:
-                                            creditNote.id,
-                                        }}
-                                      >
-                                        <EyeIcon className="size-3" />
-                                        {t("view")}
-                                      </Link>
-                                    </Button>
-                                    <Button
+                                      <EyeIcon className="size-3" />
+                                      {t("view")}
+                                    </ButtonLink>
+                                    <ButtonLink
                                       variant="outline"
                                       size="sm"
                                       className="text-gray-800 font-semibold text-xs p-2"
-                                      asChild
+                                      to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+                                      params={{
+                                        facilityId,
+                                        paymentReconciliationId: creditNote.id,
+                                      }}
                                     >
-                                      <Link
-                                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
-                                        params={{
-                                          facilityId,
-                                          paymentReconciliationId:
-                                            creditNote.id,
-                                        }}
-                                      >
-                                        <PrinterIcon className="size-3" />
-                                        {t("print")}
-                                      </Link>
-                                    </Button>
+                                      <PrinterIcon className="size-3" />
+                                      {t("print")}
+                                    </ButtonLink>
                                   </div>
                                 </div>
                               </TableCell>

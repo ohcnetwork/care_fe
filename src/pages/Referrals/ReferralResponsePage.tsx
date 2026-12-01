@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, LockKeyhole } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import Page from "@/components/Common/Page";
 import { FillShell } from "@/components/QuestionnaireV2/fill/FillShell";
 import { getReferralDetailUrl } from "@/components/Referral/referralNavigation";
@@ -18,7 +19,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { referralContextSearch } from "@/lib/router/search/referral";
@@ -160,12 +160,10 @@ export function ReferralResponsePage({ referralId }: { referralId: string }) {
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent className="flex-row flex-wrap justify-center">
-                  <Button variant="outline" asChild>
-                    <HrefLink href={detailUrl} replace>
-                      <ArrowLeft aria-hidden="true" className="size-4" />
-                      {t("referral_return_to_referral")}
-                    </HrefLink>
-                  </Button>
+                  <ButtonHrefLink variant="outline" href={detailUrl} replace>
+                    <ArrowLeft aria-hidden="true" className="size-4" />
+                    {t("referral_return_to_referral")}
+                  </ButtonHrefLink>
                   {!isDenied && !isNotFound && (
                     <Button
                       variant="outline"

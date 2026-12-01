@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ClipboardListIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { FilterTabs } from "@/components/ui/filter-tabs";
@@ -29,6 +27,7 @@ import useFilters from "@/hooks/useFilters";
 import { encounterServiceRequestListSearch } from "@/lib/router/search/encounter";
 
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { ServiceRequestSelectionBar } from "@/pages/Facility/services/serviceRequests/components/ServiceRequestSelectionBar";
 import { useServiceRequestSelection } from "@/pages/Facility/services/serviceRequests/components/useServiceRequestSelection";
@@ -149,24 +148,20 @@ export const EncounterServiceRequestTab = () => {
           </div>
 
           {encounter && facilityId && canWriteClinicalData && (
-            <Button
+            <ButtonLink
               variant="secondary"
-              asChild
               className="w-full @min-[30rem]:ms-auto @min-[30rem]:w-auto @min-[30rem]:shrink-0"
+              to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId"
+              params={{
+                facilityId,
+                patientId,
+                encounterId,
+                questionnaireId: "service_request",
+              }}
             >
-              <Link
-                to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId"
-                params={{
-                  facilityId,
-                  patientId,
-                  encounterId,
-                  questionnaireId: "service_request",
-                }}
-              >
-                <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                {t("create_service_request")}
-              </Link>
-            </Button>
+              <PlusIcon data-icon="inline-start" aria-hidden="true" />
+              {t("create_service_request")}
+            </ButtonLink>
           )}
         </FrameHeader>
 
