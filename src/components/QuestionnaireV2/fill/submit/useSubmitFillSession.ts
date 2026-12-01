@@ -172,7 +172,7 @@ export function useSubmitFillSession({
       toast.success(
         t(
           editedResponseId
-            ? "questionnaire_response_updated"
+            ? "questionnaire_response_amended"
             : "questionnaire_submitted_successfully",
         ),
       );
@@ -210,7 +210,7 @@ export function useSubmitFillSession({
           )
         ) {
           setServerErrors([]);
-          toast.error(t("edit_response_rejected"));
+          toast.error(t("amend_response_rejected"));
           return;
         }
         const mapped = mapBatchErrors(
@@ -392,7 +392,7 @@ export function useSubmitFillSession({
     } catch (error) {
       if (error instanceof EditNotSavedError) {
         if (error.reason === "unchanged") toast.info(t("no_changes_to_save"));
-        else toast.error(t("edit_response_empty"));
+        else toast.error(t("amend_response_empty"));
         return;
       }
       // An encounter-subject questionnaire is being filled from the patient

@@ -45,7 +45,7 @@ async function api<T>(path: string, method = "GET", body?: unknown) {
 
 async function createForm({ withNote = true } = {}) {
   const ids = { complaint: crypto.randomUUID(), pain: crypto.randomUUID() };
-  const title = `Edit response ${crypto.randomUUID().slice(0, 8)}`;
+  const title = `Amend test ${crypto.randomUUID().slice(0, 8)}`;
   const { id } = await api<{ id: string }>("/api/v1/questionnaire/", "POST", {
     title,
     slug: `edit-response-${crypto.randomUUID().slice(0, 8)}`,
@@ -111,14 +111,14 @@ const painInput = (page: Page) =>
 const saveButton = (page: Page) =>
   page.getByRole("button", { name: "Save Changes" });
 
-test.describe("Edit a submitted questionnaire response", () => {
+test.describe("Amend a submitted questionnaire response", () => {
   test("opens with the answers, and saving replaces the original", async ({
     page,
   }) => {
     const form = await createForm();
     await page.goto(editUrl(form.id, form.original.id));
 
-    await expect(page.getByText("Editing a submitted response")).toBeVisible();
+    await expect(page.getByText("Amending a submitted response")).toBeVisible();
     await expect(complaintInput(page)).toHaveValue("Headache");
     await expect(painInput(page)).toHaveValue("6");
     // The form already holds the answers, and holds one response only.
@@ -132,7 +132,7 @@ test.describe("Edit a submitted questionnaire response", () => {
     await painInput(page).fill("3");
     await saveButton(page).click();
 
-    await expectToast(page, "Response updated");
+    await expectToast(page, "Response amended");
     await expect.poll(async () => (await responses(form.id)).count).toBe(2);
     const [corrected, original] = (await responses(form.id)).results;
     expect(original.id).toBe(form.original.id);
@@ -158,7 +158,7 @@ test.describe("Edit a submitted questionnaire response", () => {
     }
   });
 
-  test("does not save an edit without changes", async ({ page }) => {
+  test("does not save an amendment without changes", async ({ page }) => {
     const form = await createForm();
     await page.goto(editUrl(form.id, form.original.id));
     await expect(complaintInput(page)).toHaveValue("Headache");
@@ -182,7 +182,7 @@ test.describe("Edit a submitted questionnaire response", () => {
     expect((await responses(form.id)).count).toBe(1);
   });
 
-  test("refuses an edit that clears every answer", async ({ page }) => {
+  test("refuses an amendment that clears every answer", async ({ page }) => {
     const form = await createForm({ withNote: false });
     await page.goto(editUrl(form.id, form.original.id));
     await expect(complaintInput(page)).toHaveValue("Headache");
@@ -220,7 +220,9 @@ test.describe("Edit a submitted questionnaire response", () => {
 
     await page.goto(editUrl(form.id, form.original.id));
 
-    await expect(page.getByText(/This response can't be edited/)).toBeVisible();
+    await expect(
+      page.getByText(/This response can't be amended/),
+    ).toBeVisible();
     await expect(saveButton(page)).toHaveCount(0);
   });
 
@@ -235,7 +237,7 @@ test.describe("Edit a submitted questionnaire response", () => {
     ).toBeVisible();
   });
 
-  test("the response menu opens the edit, and the replaced response collapses", async ({
+  test("the response menu opens the amendment, and the replaced response collapses", async ({
     page,
   }) => {
     const form = await createForm();
@@ -247,7 +249,7 @@ test.describe("Edit a submitted questionnaire response", () => {
     await expect(card.getByText("Pain score")).toBeVisible();
     await card.getByRole("button", { name: "More Actions" }).click();
     await page
-      .getByRole("menuitem", { name: "Edit response", exact: true })
+      .getByRole("menuitem", { name: "Amend response", exact: true })
       .click();
 
     await expect(page).toHaveURL(
@@ -257,7 +259,7 @@ test.describe("Edit a submitted questionnaire response", () => {
 
     await painInput(page).fill("4");
     await saveButton(page).click();
-    await expectToast(page, "Response updated");
+    await expectToast(page, "Response amended");
 
     // The list was cached with the original open; once it reads as entered
     // in error, it collapses.

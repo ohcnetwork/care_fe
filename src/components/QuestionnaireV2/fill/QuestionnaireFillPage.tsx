@@ -258,7 +258,7 @@ export function QuestionnaireFillPage({
   if (editResponseId && (isEditResponseError || !editState)) {
     return (
       <FillErrorPage
-        message={t("edit_response_load_failed")}
+        message={t("amend_response_load_failed")}
         exitTarget={exitTarget}
       />
     );
@@ -267,7 +267,7 @@ export function QuestionnaireFillPage({
   if (editState?.kind === "not_editable") {
     return (
       <FillErrorPage
-        message={t("edit_response_not_editable")}
+        message={t("amend_response_not_allowed")}
         exitTarget={exitTarget}
       />
     );
@@ -276,7 +276,7 @@ export function QuestionnaireFillPage({
   if (editState?.kind === "mismatch") {
     return (
       <FillErrorPage
-        message={t("edit_response_mismatch")}
+        message={t("amend_response_mismatch")}
         exitTarget={exitTarget}
       />
     );

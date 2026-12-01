@@ -569,7 +569,7 @@ function ResponseActionsMenu({
                 <HrefLink href={editHref}>
                   <DropdownMenuItem>
                     <Pencil className="size-4" />
-                    {t("edit_response")}
+                    {t("amend_response")}
                   </DropdownMenuItem>
                 </HrefLink>
               )}

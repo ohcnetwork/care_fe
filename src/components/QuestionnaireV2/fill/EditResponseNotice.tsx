@@ -18,15 +18,17 @@ export function EditResponseNotice({
   return (
     <Alert variant="info" className="mx-auto mb-4 w-full max-w-3xl">
       <PencilLine />
-      <AlertTitle>{t("editing_questionnaire_response")}</AlertTitle>
+      <AlertTitle>{t("amending_questionnaire_response")}</AlertTitle>
       <AlertDescription>
         <p>
-          {t("editing_questionnaire_response_description", {
+          {t("amending_questionnaire_response_description", {
             name: formatName(response.created_by),
             date: formatDateTime(response.created_date),
           })}
         </p>
-        {skipped > 0 && <p>{t("edit_response_skipped", { count: skipped })}</p>}
+        {skipped > 0 && (
+          <p>{t("amend_response_skipped", { count: skipped })}</p>
+        )}
       </AlertDescription>
     </Alert>
   );
