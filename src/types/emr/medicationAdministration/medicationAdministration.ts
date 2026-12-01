@@ -20,42 +20,6 @@ export const MEDICATION_ADMINISTRATION_STATUS = [
 export type MedicationAdministrationStatus =
   (typeof MEDICATION_ADMINISTRATION_STATUS)[number];
 
-/**
- * Records in which the patient received none of the dose: refused or withheld,
- * recorded by mistake, or cancelled before it started.
- */
-const NOT_GIVEN_STATUSES: readonly MedicationAdministrationStatus[] = [
-  "not_done",
-  "entered_in_error",
-  "cancelled",
-];
-
-export function isMedicationGiven(
-  administration: Pick<MedicationAdministration, "status">,
-): boolean {
-  return !NOT_GIVEN_STATUSES.includes(administration.status);
-}
-
-/** The newest record of a dose that the patient received, if there is one. */
-export function latestGivenAdministration<
-  T extends Pick<
-    MedicationAdministration,
-    "status" | "occurrence_period_start"
-  >,
->(administrations: T[]): T | undefined {
-  return administrations
-    .filter(isMedicationGiven)
-    .reduce<T | undefined>(
-      (latest, current) =>
-        !latest ||
-        new Date(current.occurrence_period_start) >
-          new Date(latest.occurrence_period_start)
-          ? current
-          : latest,
-      undefined,
-    );
-}
-
 export interface MedicationAdministration {
   readonly id?: string;
   status: MedicationAdministrationStatus;
