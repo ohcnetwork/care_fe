@@ -156,6 +156,19 @@ export function buildMedicationForTemplate(
 }
 
 /**
+ * Indexes of the dosage instructions with fixed start/end dates. Such dates
+ * take precedence over `authored_on`, so when they come from a past order or a
+ * template they may already be over: the prescriber must confirm them.
+ */
+function getPeriodBoundIndexes(
+  instructions: MedicationRequestDosageInstruction[],
+): number[] {
+  return instructions.flatMap((instruction, i) =>
+    getTimingBounds(instruction.timing?.repeat)?.type === "period" ? [i] : [],
+  );
+}
+
+/**
  * Fetches product knowledge by slug and builds a medication request.
  * Accepts template medication specs and returns a full MedicationRequestCreate.
  */
@@ -189,15 +202,17 @@ async function fetchProductAndBuildMedication(
 
   // Use product knowledge ID (UUID) for the actual medication request
   const productId = productKnowledge?.id;
+  const dosageInstruction = med.dosage_instruction ?? [
+    { as_needed_boolean: false },
+  ];
 
   return {
     ...med,
     id: undefined,
     dispense_status: undefined,
     do_not_perform: med.do_not_perform ?? false,
-    dosage_instruction: med.dosage_instruction ?? [
-      { as_needed_boolean: false },
-    ],
+    dosage_instruction: dosageInstruction,
+    unconfirmed_period_indexes: getPeriodBoundIndexes(dosageInstruction),
     authored_on: new Date().toISOString(),
     requester: currentUser,
     requested_product: productId,
@@ -738,13 +753,8 @@ export function MedicationRequestQuestion({
           ...request,
           status: "active",
           authored_on: new Date().toISOString(),
-          // Fixed start/end dates take precedence over authored_on, so copied
-          // ones could leave the course already over. Ask for them again.
-          unconfirmed_period_indexes: request.dosage_instruction.flatMap(
-            (instruction, i) =>
-              getTimingBounds(instruction.timing?.repeat)?.type === "period"
-                ? [i]
-                : [],
+          unconfirmed_period_indexes: getPeriodBoundIndexes(
+            request.dosage_instruction,
           ),
           dispense_status: undefined,
           requested_product: requested_product?.id,
@@ -1972,6 +1982,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
           const datesUnconfirmed = hasUnconfirmedPeriod(medication, dIdx);
+          const bounds = getTimingBounds(di?.timing?.repeat);
           // Any pick in this field is the prescriber's decision on its dates.
           const updateDuration = (
             updates: Partial<MedicationRequestDosageInstruction>,
@@ -1988,15 +1999,19 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 <div className="border-t border-dashed border-gray-300 my-1" />
               )}
               <DurationInput
-                value={getTimingBounds(di?.timing?.repeat)}
-                onChange={(bounds) => {
-                  if (di?.timing) {
+                value={bounds}
+                onChange={(next) => {
+                  if (di?.as_needed_boolean && !next) {
+                    // An as-needed order without a course has no schedule;
+                    // a repeat without a bound would be rejected on save.
+                    updateDuration({ timing: undefined });
+                  } else if (di?.timing) {
                     updateDuration({
                       timing: {
                         ...di.timing,
                         repeat: {
                           ...di.timing.repeat,
-                          ...timingBoundsToRepeat(bounds),
+                          ...timingBoundsToRepeat(next),
                         },
                       },
                     });
@@ -2013,7 +2028,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                         ...base,
                         repeat: {
                           ...base.repeat,
-                          ...timingBoundsToRepeat(bounds),
+                          ...timingBoundsToRepeat(next),
                         },
                       },
                     });
@@ -2024,13 +2039,17 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                           frequency: 1,
                           period: "1",
                           period_unit: "d",
-                          ...timingBoundsToRepeat(bounds),
+                          ...timingBoundsToRepeat(next),
                         },
                       },
                     });
                   }
                 }}
-                disabled={disabled || di?.as_needed_boolean || isReadOnly}
+                // As-needed orders have no schedule, unless one already has a
+                // course (e.g. copied fixed dates): keep that editable.
+                disabled={
+                  disabled || isReadOnly || (di?.as_needed_boolean && !bounds)
+                }
                 hasError={hasError(fieldKey)}
                 className={cn(
                   datesUnconfirmed && !hasError(fieldKey) && "border-amber-500",
