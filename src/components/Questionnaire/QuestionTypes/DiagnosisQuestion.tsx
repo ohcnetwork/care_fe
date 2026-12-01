@@ -47,6 +47,7 @@ import {
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
+import { BodySiteInput } from "@/components/Questionnaire/QuestionTypes/BodySiteInput";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -285,6 +286,11 @@ function DiagnosisDetailsForm({
           disabled={disabled}
         />
       </div>
+      <BodySiteInput
+        value={diagnosis.body_site}
+        onChange={(body_site) => onUpdate({ body_site })}
+        disabled={disabled}
+      />
       <div className="space-y-2">
         <Label className="text-sm">{t("notes")}</Label>
         <DiagnosisNotesInput
@@ -301,6 +307,7 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
   return {
     id: diagnosis.id,
     code: diagnosis.code,
+    body_site: diagnosis.body_site,
     clinical_status: diagnosis.clinical_status,
     verification_status: diagnosis.verification_status,
     severity: diagnosis.severity,
@@ -791,6 +798,11 @@ const DiagnosisTableRow = ({
               {t(`Diagnosis_${diagnosis.category}__title`)}
             </div>
           </div>
+          <BodySiteInput
+            value={diagnosis.body_site}
+            onChange={(body_site) => onUpdate?.({ body_site })}
+            disabled={disabled}
+          />
         </TableCell>
         <TableCell className="py-1">
           <CombinedDatePicker
@@ -987,6 +999,12 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
                     <span>{t(diagnosis.clinical_status)}</span>
                     <span className="text-gray-300">|</span>
                     <span>{t(diagnosis.verification_status)}</span>
+                    {diagnosis.body_site?.display && (
+                      <>
+                        <span className="text-gray-300">|</span>
+                        <span>{diagnosis.body_site.display}</span>
+                      </>
+                    )}
                     {diagnosis.severity && (
                       <>
                         <span className="text-gray-300">|</span>

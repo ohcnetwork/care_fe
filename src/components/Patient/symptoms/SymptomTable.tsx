@@ -55,6 +55,11 @@ const SymptomCard = ({
       <div className="flex justify-between items-center flex-wrap gap-3">
         <div className="flex-1 font-semibold text-gray-900 break-words">
           {symptom.code.display}
+          {symptom.body_site && (
+            <div className="text-sm font-normal text-gray-600">
+              {symptom.body_site.display || symptom.body_site.code}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -197,6 +202,11 @@ export const SymptomTable = ({
               })
           : undefined,
         meta: [
+          symptom.body_site && (
+            <span key="body-site">
+              {symptom.body_site.display || symptom.body_site.code}
+            </span>
+          ),
           hasOnset(symptom.onset) && (
             <OnsetMeta key="onset" onset={symptom.onset} />
           ),
@@ -299,7 +309,17 @@ export const SymptomTable = ({
                     key: "display",
                     className:
                       "bg-gray-100 break-words whitespace-normal text-base font-semibold text-gray-900 rounded-l",
-                    render: () => symptom.code.display,
+                    render: () => (
+                      <>
+                        {symptom.code.display || symptom.code.code}
+                        {symptom.body_site && (
+                          <div className="text-sm font-normal text-gray-600">
+                            {symptom.body_site.display ||
+                              symptom.body_site.code}
+                          </div>
+                        )}
+                      </>
+                    ),
                   },
                   {
                     key: "status",

@@ -937,6 +937,7 @@
   "class": "Class",
   "classification": "Classification",
   "clear": "Clear",
+  "clear_body_site": "Clear body site",
   "clear_all": "Clear all",
   "clear_all_filters": "Clear all filters",
   "clear_author_role_filter": "Clear author role filter",

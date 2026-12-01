@@ -48,6 +48,7 @@ import {
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
+import { BodySiteInput } from "@/components/Questionnaire/QuestionTypes/BodySiteInput";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -205,6 +206,7 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
   return {
     id: symptom.id,
     code: symptom.code,
+    body_site: symptom.body_site,
     clinical_status: symptom.clinical_status,
     verification_status: symptom.verification_status,
     severity: symptom.severity,
@@ -393,6 +395,11 @@ const SymptomRow = React.memo(function SymptomRow({
             isExistingRecord={!!symptom.id}
           />
         </div>
+        <BodySiteInput
+          value={symptom.body_site}
+          onChange={(body_site) => onUpdate(index, { body_site })}
+          disabled={disabled}
+        />
         <div>
           <div className="text-sm font-medium text-gray-700 mb-1">
             {t("note")}
@@ -485,6 +492,8 @@ const SymptomRow = React.memo(function SymptomRow({
                       {t(symptom.clinical_status)}
                       {" · "}
                       {t(symptom.severity)} {t("severity")}
+                      {symptom.body_site?.display &&
+                        ` · ${symptom.body_site.display}`}
                     </div>
                   )}
                 </div>
@@ -539,6 +548,11 @@ const SymptomRow = React.memo(function SymptomRow({
                     isExistingRecord={!!symptom.id}
                   />
                 </div>
+                <BodySiteInput
+                  value={symptom.body_site}
+                  onChange={(body_site) => onUpdate(index, { body_site })}
+                  disabled={disabled}
+                />
                 <div>
                   <div className="block text-sm font-medium  mb-1">
                     {t("note")}
@@ -565,6 +579,11 @@ const SymptomRow = React.memo(function SymptomRow({
           <div className="truncate max-w-[300px]" title={symptom.code.display}>
             {symptom.code.display}
           </div>
+          <BodySiteInput
+            value={symptom.body_site}
+            onChange={(body_site) => onUpdate(index, { body_site })}
+            disabled={disabled}
+          />
         </TableCell>
         <TableCell>
           <CombinedDatePicker
