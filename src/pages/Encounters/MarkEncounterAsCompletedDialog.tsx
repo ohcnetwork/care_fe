@@ -72,7 +72,7 @@ export function MarkEncounterAsCompletedDialog({
             }}
           >
             {t("mark_as_complete")}
-            <ShortcutBadge actionId="enter-action" />
+            <ShortcutBadge actionId="submit-action" />
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
