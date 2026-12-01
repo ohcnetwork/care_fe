@@ -70,14 +70,20 @@
 
 #print-meta(left: c.footer.left, right: c.footer.right)
 
+// Each attachment page names its report, since they all follow the last report
 #for report in c.reports {
   for path in report.attachments {
     pagebreak()
-    block(width: 100%, height: 100%, align(center + horizon, image(
-      path,
-      width: 100%,
-      height: 100%,
-      fit: "contain",
-    )))
+    block(width: 100%, height: 100%, grid(
+      rows: (auto, 1fr),
+      row-gutter: px(8),
+      text(weight: "medium", fill: gray(700), report.title),
+      align(center + horizon, image(
+        path,
+        width: 100%,
+        height: 100%,
+        fit: "contain",
+      )),
+    ))
   }
 }

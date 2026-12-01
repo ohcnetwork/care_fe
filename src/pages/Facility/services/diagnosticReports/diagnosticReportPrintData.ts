@@ -14,7 +14,10 @@ import type {
   Interpretation,
   QualifiedRange,
 } from "@/types/base/qualifiedRange/qualifiedRange";
-import type { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
+import {
+  type DiagnosticReportRead,
+  DiagnosticReportStatus,
+} from "@/types/emr/diagnosticReport/diagnosticReport";
 import {
   type ObservationRead,
   type ObservationReferenceRange,
@@ -249,6 +252,10 @@ export function buildDiagnosticReportPrintContent({
     reports: diagnosticReports.map((report) => ({
       title: report.code?.display ?? report.service_request?.title ?? "",
       rows: [
+        // A result still awaiting approval must not pass for a final one
+        ...(report.status !== DiagnosticReportStatus.final
+          ? [{ label: t("status"), value: t(report.status) }]
+          : []),
         { label: t("category"), value: report.category?.display || "-" },
         {
           label: t("report_date"),
