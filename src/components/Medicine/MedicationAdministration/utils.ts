@@ -164,8 +164,8 @@ export function groupMedicationsByProduct(
   if (administrations?.length) {
     groupsMap.forEach((group) => {
       const requestIds = new Set(group.requests.map((r) => r.id));
-      const groupAdministrations = administrations.filter((a) =>
-        requestIds.has(a.request),
+      const groupAdministrations = administrations.filter(
+        (a) => a.status === "completed" && requestIds.has(a.request),
       );
 
       if (groupAdministrations.length > 0) {

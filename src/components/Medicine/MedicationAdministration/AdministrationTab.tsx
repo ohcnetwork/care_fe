@@ -217,12 +217,9 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
   const { data: administrations } = useQuery({
     queryKey: ["medication_administrations", patientId, encounterId],
-    queryFn: query(medicationAdministrationApi.list, {
+    queryFn: query.paginated(medicationAdministrationApi.list, {
       pathParams: { patientId },
-      queryParams: {
-        encounter: encounterId,
-        limit: 1000, // Increased to fetch more historical administrations
-      },
+      queryParams: { encounter: encounterId },
     }),
     enabled: !!patientId && canAccess,
   });
@@ -234,6 +231,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       performers: Record<string, string>;
     }>(
       (acc, admin) => {
+        if (admin.status !== "completed") return acc;
+
         const existingDate = acc.dates[admin.request];
         const adminDate = new Date(admin.occurrence_period_start);
 
