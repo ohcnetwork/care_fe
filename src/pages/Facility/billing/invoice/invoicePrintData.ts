@@ -88,6 +88,7 @@ export interface InvoicePrintContent {
   };
   payments: TransactionsContent | null;
   credit_notes: TransactionsContent | null;
+  note: string | null;
   payment_terms: string | null;
   created_by: string;
   location: string | null;
@@ -227,6 +228,7 @@ export function buildInvoicePrintContent({
       total_received: t("total_received"),
       credit_notes_title: t("credit_notes_issued_against_this_invoice"),
       total_credit_notes: t("total_credit_notes"),
+      notes: t("notes"),
       payment_terms: t("payment_terms"),
       created_by: t("created_by"),
       location: t("location"),
@@ -331,6 +333,7 @@ export function buildInvoicePrintContent({
       invoice.total_credit_notes,
       { negateCreditNotes: false },
     ),
+    note: invoice.note?.trim() || null,
     payment_terms: invoice.payment_terms || null,
     created_by: formatName(invoice.created_by),
     location: invoice.payments?.[0]?.location?.name ?? null,
