@@ -688,15 +688,25 @@ export function MedicationRequestQuestion({
     // Filter and convert MedicationStatement to MedicationRequest if needed
     const medicationRequests = selected.map((record) => {
       if ("dosage_instruction" in record) {
+        // The copy is a new order: only what was prescribed is carried over,
+        // not the old order's status, dates or audit fields.
         const {
           id: _id,
           requested_product,
+          prescription: _prescription,
+          status_reason: _statusReason,
+          created_date: _createdDate,
+          modified_date: _modifiedDate,
+          created_by: _createdBy,
+          updated_by: _updatedBy,
+          inventory_items_internal: _inventoryItems,
           ...request
         } = record as MedicationRequestRead;
-        delete request.prescription;
 
         return {
           ...request,
+          status: "active",
+          authored_on: new Date().toISOString(),
           dispense_status: undefined,
           requested_product: requested_product?.id,
           requested_product_internal: requested_product,

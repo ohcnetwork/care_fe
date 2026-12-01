@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 
 import {
+  latestGivenAdministration,
   MedicationAdministrationRead,
   MedicationAdministrationRequest,
 } from "@/types/emr/medicationAdministration/medicationAdministration";
@@ -168,15 +169,10 @@ export function groupMedicationsByProduct(
         requestIds.has(a.request),
       );
 
-      if (groupAdministrations.length > 0) {
-        const latestAdmin = groupAdministrations.reduce((latest, current) => {
-          return new Date(current.occurrence_period_start) >
-            new Date(latest.occurrence_period_start)
-            ? current
-            : latest;
-        });
-        group.lastAdministeredTime = latestAdmin.occurrence_period_start;
-      }
+      group.lastAdministeredTime =
+        latestGivenAdministration(
+          groupAdministrations,
+        )?.occurrence_period_start;
     });
   }
 

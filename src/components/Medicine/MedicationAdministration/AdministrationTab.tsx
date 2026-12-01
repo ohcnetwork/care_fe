@@ -24,6 +24,7 @@ import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
+  isMedicationGiven,
   MedicationAdministrationRead,
   MedicationAdministrationRequest,
 } from "@/types/emr/medicationAdministration/medicationAdministration";
@@ -45,12 +46,12 @@ import { GroupedMedicationRow } from "./GroupedMedicationRow";
 import { MedicineAdminDialog } from "./MedicineAdminDialog";
 import { MedicineAdminSheet } from "./MedicineAdminSheet";
 import {
-  GroupedMedication,
-  TIME_SLOTS,
   createMedicationAdministrationRequest,
   getLatestActiveRequest,
+  GroupedMedication,
   groupMedicationsByProduct,
   isTimeInSlot,
+  TIME_SLOTS,
 } from "./utils";
 
 import { useRouteParams } from "@/hooks/useRouteParams";
@@ -234,6 +235,9 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       performers: Record<string, string>;
     }>(
       (acc, admin) => {
+        // A refused, cancelled or mistaken record is not a dose given.
+        if (!isMedicationGiven(admin)) return acc;
+
         const existingDate = acc.dates[admin.request];
         const adminDate = new Date(admin.occurrence_period_start);
 

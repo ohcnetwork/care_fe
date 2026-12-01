@@ -9,6 +9,7 @@ import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFac
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import patientApi from "@/types/emr/patient/patientApi";
 import { PrintTemplateType } from "@/types/facility/printTemplate";
+import { QuestionnaireResponseStatus } from "@/types/questionnaire/questionnaireResponse";
 import questionnaireResponseApi from "@/types/questionnaire/questionnaireResponseApi";
 import query from "@/Utils/request/query";
 
@@ -50,15 +51,18 @@ export function PrintAllQuestionnaireResponses({
   const { data: questionnaireResponses, isLoading } = useQuery({
     queryKey: [
       "questionnaire_responses",
+      "print",
       questionnaireId,
       encounterId,
       patientId,
     ],
-    queryFn: query(questionnaireResponseApi.list, {
+    // All pages: a single request returns only the newest page of entries.
+    queryFn: query.paginated(questionnaireResponseApi.list, {
       queryParams: {
         questionnaire: questionnaireId,
         encounter: encounterId,
         only_unstructured: true,
+        status: QuestionnaireResponseStatus.Completed,
       },
       pathParams: { patientId },
     }),

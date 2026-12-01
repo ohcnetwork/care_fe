@@ -7,11 +7,10 @@ import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 import { buildDispenseOrderPrintContent } from "@/pages/Facility/services/pharmacy/dispenseOrderPrintData";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import dispenseOrderApi from "@/types/emr/dispenseOrder/dispenseOrderApi";
-import { MedicationDispenseRead } from "@/types/emr/medicationDispense/medicationDispense";
+import { MEDICATION_DISPENSE_CANCELLED_STATUSES } from "@/types/emr/medicationDispense/medicationDispense";
 import medicationDispenseApi from "@/types/emr/medicationDispense/medicationDispenseApi";
 import { PrintTemplateType } from "@/types/facility/printTemplate";
 import query from "@/Utils/request/query";
-import { PaginatedResponse } from "@/Utils/request/types";
 
 interface PrintDispenseOrderProps {
   facilityId: string;
@@ -35,18 +34,21 @@ export const PrintDispenseOrder = ({
     enabled: !!dispenseOrderId,
   });
 
-  const { data: medicationDispenses, isLoading: isLoadingDispenses } = useQuery<
-    PaginatedResponse<MedicationDispenseRead>
-  >({
-    queryKey: ["medicationDispenses", dispenseOrderId, locationId],
-    queryFn: query(medicationDispenseApi.list, {
-      queryParams: {
-        order: dispenseOrderId,
-        location: locationId,
-      },
-    }),
-    enabled: !!dispenseOrderId && !!locationId,
-  });
+  const { data: medicationDispenses, isLoading: isLoadingDispenses } = useQuery(
+    {
+      queryKey: ["medicationDispenses", "print", dispenseOrderId, locationId],
+      // All pages, without the cancelled items: editing an item cancels it and
+      // creates its replacement.
+      queryFn: query.paginated(medicationDispenseApi.list, {
+        queryParams: {
+          order: dispenseOrderId,
+          location: locationId,
+          exclude_status: MEDICATION_DISPENSE_CANCELLED_STATUSES.join(","),
+        },
+      }),
+      enabled: !!dispenseOrderId && !!locationId,
+    },
+  );
 
   if (isLoadingOrder || isLoadingDispenses) {
     return <PrintLoading />;

@@ -16,7 +16,10 @@ import {
   buildPatientHeader,
 } from "@/print/patientDetails";
 import type { DispenseOrderRead } from "@/types/emr/dispenseOrder/dispenseOrder";
-import type { MedicationDispenseRead } from "@/types/emr/medicationDispense/medicationDispense";
+import {
+  MEDICATION_DISPENSE_CANCELLED_STATUSES,
+  type MedicationDispenseRead,
+} from "@/types/emr/medicationDispense/medicationDispense";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import { round } from "@/Utils/decimal";
 
@@ -59,31 +62,36 @@ export function buildDispenseOrderPrintContent({
         t("expiry_date"),
         t("prepared_date"),
       ],
-      rows: dispenses.map((dispense) => {
-        const instructions = dispense.dosage_instruction ?? [];
-        return [
-          dispense.item.product.product_knowledge.name,
-          joinInstructionTexts(
-            instructions,
-            formatDosage,
-            INSTRUCTION_SEPARATOR,
-          ),
-          joinInstructionTexts(
-            instructions,
-            formatFrequency,
-            INSTRUCTION_SEPARATOR,
-          ),
-          String(round(dispense.quantity) || "-"),
-          dispense.item.product.batch?.lot_number || "-",
-          dispense.item.product?.expiration_date
-            ? format(
-                new Date(dispense.item.product.expiration_date),
-                "dd/MM/yyyy",
-              )
-            : "-",
-          new Date(dispense.when_prepared).toLocaleDateString(),
-        ];
-      }),
+      rows: dispenses
+        .filter(
+          (dispense) =>
+            !MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(dispense.status),
+        )
+        .map((dispense) => {
+          const instructions = dispense.dosage_instruction ?? [];
+          return [
+            dispense.item.product.product_knowledge.name,
+            joinInstructionTexts(
+              instructions,
+              formatDosage,
+              INSTRUCTION_SEPARATOR,
+            ),
+            joinInstructionTexts(
+              instructions,
+              formatFrequency,
+              INSTRUCTION_SEPARATOR,
+            ),
+            String(round(dispense.quantity) || "-"),
+            dispense.item.product.batch?.lot_number || "-",
+            dispense.item.product?.expiration_date
+              ? format(
+                  new Date(dispense.item.product.expiration_date),
+                  "dd/MM/yyyy",
+                )
+              : "-",
+            new Date(dispense.when_prepared).toLocaleDateString(),
+          ];
+        }),
     },
     footer: buildGeneratedFooter(t),
   };

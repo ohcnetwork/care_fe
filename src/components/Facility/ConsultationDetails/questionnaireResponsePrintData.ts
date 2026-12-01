@@ -12,7 +12,10 @@ import {
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import type { Question } from "@/types/questionnaire/question";
-import type { QuestionnaireResponse } from "@/types/questionnaire/questionnaireResponse";
+import {
+  type QuestionnaireResponse,
+  QuestionnaireResponseStatus,
+} from "@/types/questionnaire/questionnaireResponse";
 import { formatDateTime, formatName, formatPatientAge } from "@/Utils/utils";
 
 type Responses = QuestionnaireResponse["responses"];
@@ -191,8 +194,13 @@ export function buildQuestionnaireResponsePrintContent({
     title: questionnaire?.title ?? null,
     description: questionnaire?.description ?? null,
     responses: responses
-      // Structured responses have no questionnaire to print.
-      .filter((response) => !!response.questionnaire)
+      // Structured responses have no questionnaire to print. The print has no
+      // status column, so entries marked "entered in error" are left out.
+      .filter(
+        (response) =>
+          !!response.questionnaire &&
+          response.status !== QuestionnaireResponseStatus.EnteredInError,
+      )
       .map((response) => ({
         created: `${t("created_by")}: ${formatName(response.created_by)}`,
         date: formatDateTime(response.created_date),

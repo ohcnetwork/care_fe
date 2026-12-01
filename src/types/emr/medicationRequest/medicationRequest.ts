@@ -89,6 +89,14 @@ export const INACTIVE_MEDICATION_STATUSES = [
   "entered_in_error",
 ] as const;
 
+export function isInactiveMedicationStatus(
+  status: MedicationRequestStatus | undefined,
+): boolean {
+  return (INACTIVE_MEDICATION_STATUSES as readonly string[]).includes(
+    status ?? "",
+  );
+}
+
 export const MEDICATION_REQUEST_STATUS = [
   ...ACTIVE_MEDICATION_STATUSES,
   ...INACTIVE_MEDICATION_STATUSES,
