@@ -1,6 +1,15 @@
 import { faker } from "@faker-js/faker";
 import { type Page, expect, test } from "@playwright/test";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import {
+  addBodySite,
+  BODY_SITES,
+  removeBodySite,
+  savedBodySites,
+} from "tests/helper/conditionBodySite";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
 import { valueSetColumn } from "tests/helper/ui";
 import { firstValueSetDisplay } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
@@ -9,6 +18,8 @@ import { getFacilityId } from "tests/support/facilityId";
 test.use({ storageState: "tests/.auth/user.json" });
 let diagnosisName: string;
 let questionnaireUrl: string;
+let patientId: string;
+let encounterId: string;
 let status: string;
 let verification: string;
 let severity: string;
@@ -32,6 +43,20 @@ const DIAGNOSIS_VERIFICATION_STATUS = [
 
 const DIAGNOSIS_SEVERITY = ["Mild", "Moderate", "Severe"];
 
+async function openForm(page: Page) {
+  // The form seeds its rows from this encounter's saved diagnoses; wait for
+  // that list so every test edits a fully loaded form.
+  const savedDiagnoses = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === `/api/v1/patient/${patientId}/diagnosis/` &&
+      url.searchParams.get("encounter") === encounterId
+    );
+  });
+  await page.goto(questionnaireUrl);
+  await savedDiagnoses;
+}
+
 async function addDiagnosis(page: Page, severity?: string) {
   await page
     .getByRole("combobox")
@@ -54,8 +79,8 @@ async function addDiagnosis(page: Page, severity?: string) {
 test.describe("Diagnosis", () => {
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
-    const { patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId);
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
     diagnosisName = await firstValueSetDisplay(
       "system-condition-code",
       facilityId,
@@ -66,17 +91,7 @@ test.describe("Diagnosis", () => {
     severity = faker.helpers.arrayElement(DIAGNOSIS_SEVERITY);
 
     questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/diagnosis`;
-    // The form seeds its rows from this encounter's saved diagnoses; wait for
-    // that list so every test edits a fully loaded form.
-    const savedDiagnoses = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return (
-        url.pathname === `/api/v1/patient/${patientId}/diagnosis/` &&
-        url.searchParams.get("encounter") === encounterId
-      );
-    });
-    await page.goto(questionnaireUrl);
-    await savedDiagnoses;
+    await openForm(page);
   });
 
   test("should add diagnosis with all fields and verify it appears in diagnosis history", async ({
@@ -172,5 +187,51 @@ test.describe("Diagnosis", () => {
     await expect(
       historyRow.getByText("Confirmed", { exact: true }),
     ).toBeVisible();
+  });
+
+  test("records, changes and clears body sites", async ({ page }) => {
+    const [firstSite, secondSite] = BODY_SITES;
+    const bodySites = () =>
+      savedBodySites("diagnosis", patientId, encounterId, diagnosisName);
+    const diagnosisRow = page.getByRole("row", { name: diagnosisName });
+
+    await addDiagnosis(page);
+    await addBodySite(page, diagnosisRow, firstSite);
+    await addBodySite(page, diagnosisRow, secondSite);
+    await submitAndExpectSuccess(page);
+    await expect.poll(bodySites).toEqual([firstSite, secondSite]);
+
+    // Saved sites load back into the row; removing one updates the record.
+    await openForm(page);
+    await removeBodySite(diagnosisRow, firstSite);
+    await submitAndExpectSuccess(page);
+    await expect.poll(bodySites).toEqual([secondSite]);
+
+    // Removing the last site clears it instead of keeping the stored value.
+    await openForm(page);
+    await removeBodySite(diagnosisRow, secondSite);
+    await submitAndExpectSuccess(page);
+    await expect.poll(bodySites).toEqual([]);
+  });
+
+  test("records a body site from the mobile add sheet", async ({ page }) => {
+    const [bodySite] = BODY_SITES;
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    await addDiagnosis(page);
+    const sheet = page.getByRole("dialog", { name: diagnosisName });
+    await addBodySite(page, sheet, bodySite);
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await submitAndExpectSuccess(page);
+
+    await expect
+      .poll(() =>
+        savedBodySites("diagnosis", patientId, encounterId, diagnosisName),
+      )
+      .toEqual([bodySite]);
+
+    // The collapsed card of the saved diagnosis lists its site.
+    await openForm(page);
+    await expect(page.getByText(bodySite, { exact: true })).toBeVisible();
   });
 });
