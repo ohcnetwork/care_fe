@@ -27,6 +27,7 @@ import {
 
 import { formatDateTime, formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
+import { formatCodeList } from "@/types/base/code/code";
 import {
   ACTIVE_DIAGNOSIS_CLINICAL_STATUS,
   DIAGNOSIS_CLINICAL_STATUS_COLORS,
@@ -118,6 +119,14 @@ export const DiagnosisCard = ({
       <div
         className={cn("flex flex-wrap", compact ? "mt-2 gap-3" : "mt-4 gap-8")}
       >
+        {!!diagnosis.body_site?.length && (
+          <div>
+            <div className="text-sm text-gray-600 mb-1">{t("body_site")}</div>
+            <div className="text-sm text-gray-900">
+              {formatCodeList(diagnosis.body_site)}
+            </div>
+          </div>
+        )}
         <div>
           <div className="text-sm text-gray-600 mb-1">{t("verification")}</div>
           <Badge
@@ -245,6 +254,9 @@ export const DiagnosisTable = ({
               })
           : undefined,
         meta: [
+          !!diagnosis.body_site?.length && (
+            <span key="body_site">{formatCodeList(diagnosis.body_site)}</span>
+          ),
           hasOnset(diagnosis.onset) && (
             <OnsetMeta key="onset" onset={diagnosis.onset} />
           ),
@@ -350,7 +362,16 @@ export const DiagnosisTable = ({
                     key: "display",
                     className:
                       "bg-gray-100 break-words whitespace-normal text-base font-semibold text-gray-900 rounded-l",
-                    render: () => diagnosis.code.display,
+                    render: () => (
+                      <div>
+                        {diagnosis.code.display}
+                        {!!diagnosis.body_site?.length && (
+                          <div className="text-sm font-normal text-gray-600">
+                            {formatCodeList(diagnosis.body_site)}
+                          </div>
+                        )}
+                      </div>
+                    ),
                   },
                   {
                     key: "status",

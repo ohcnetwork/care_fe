@@ -27,6 +27,7 @@ const clinicalRecordSchema = z
   .object({
     id: z.string().min(1).optional(),
     code: clinicalCodeSchema,
+    body_site: z.array(clinicalCodeSchema).optional(),
     clinical_status: z.enum(DIAGNOSIS_CLINICAL_STATUS),
     verification_status: z.enum(DIAGNOSIS_VERIFICATION_STATUS),
     severity: z.enum(DIAGNOSIS_SEVERITY).nullable(),

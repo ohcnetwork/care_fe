@@ -50,6 +50,8 @@ export type Onset = {
 export interface Diagnosis {
   id: string;
   code: Code;
+  /** Older backends omit this; rows saved before it existed return []. */
+  body_site?: Code[];
   clinical_status: DiagnosisClinicalStatus;
   verification_status: DiagnosisVerificationStatus;
   severity: DiagnosisSeverity | null;
@@ -71,6 +73,7 @@ export interface DiagnosisRequest {
   clinical_status: DiagnosisClinicalStatus;
   verification_status: DiagnosisVerificationStatus;
   code: Code;
+  body_site?: Code[];
   severity: DiagnosisSeverity | null;
   onset?: Onset;
   recorded_date?: string;

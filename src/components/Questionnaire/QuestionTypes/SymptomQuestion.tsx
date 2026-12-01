@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
+import { CodeListInput } from "@/components/Questionnaire/CodeListInput";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
@@ -56,7 +57,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
-import { Code } from "@/types/base/code/code";
+import { Code, formatCodeList } from "@/types/base/code/code";
 import {
   SYMPTOM_CLINICAL_STATUS,
   SYMPTOM_CLINICAL_STATUS_COLORS,
@@ -90,6 +91,7 @@ interface SymptomQuestionProps {
 
 const SYMPTOM_INITIAL_VALUE: Omit<SymptomRequest, "encounter"> = {
   code: { code: "", display: "", system: "" },
+  body_site: [],
   clinical_status: "active",
   verification_status: "confirmed",
   severity: "moderate",
@@ -205,6 +207,7 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
   return {
     id: symptom.id,
     code: symptom.code,
+    body_site: symptom.body_site ?? [],
     clinical_status: symptom.clinical_status,
     verification_status: symptom.verification_status,
     severity: symptom.severity,
@@ -341,6 +344,21 @@ const SymptomRow = React.memo(function SymptomRow({
     [index, onUpdate],
   );
 
+  const handleBodySiteChange = useCallback(
+    (body_site: Code[]) => onUpdate(index, { body_site }),
+    [index, onUpdate],
+  );
+
+  const bodySiteInput = (
+    <CodeListInput
+      system="system-body-site"
+      codes={symptom.body_site ?? []}
+      onChange={handleBodySiteChange}
+      placeholder={t("select_body_site")}
+      disabled={disabled}
+    />
+  );
+
   const handleRemove = useCallback(() => onRemove(index), [index, onRemove]);
 
   if (isSymptomInSheet) {
@@ -361,6 +379,12 @@ const SymptomRow = React.memo(function SymptomRow({
             blockDate={(date) => date > new Date()}
             buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
           />
+        </div>
+        <div>
+          <div className="text-sm font-medium text-gray-700 mb-1">
+            {t("body_site")}
+          </div>
+          {bodySiteInput}
         </div>
         <div>
           <div className="text-sm font-medium text-gray-700 mb-1">
@@ -474,6 +498,8 @@ const SymptomRow = React.memo(function SymptomRow({
                   </div>
                   {!isOpen && (
                     <div className="text-sm mt-1 text-gray-600">
+                      {!!symptom.body_site?.length &&
+                        `${formatCodeList(symptom.body_site)} · `}
                       Onset{" "}
                       {symptom.onset?.onset_datetime
                         ? format(
@@ -507,6 +533,12 @@ const SymptomRow = React.memo(function SymptomRow({
                     blockDate={(date) => date > new Date()}
                     buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
                   />
+                </div>
+                <div>
+                  <div className="block text-sm font-medium mb-1">
+                    {t("body_site")}
+                  </div>
+                  {bodySiteInput}
                 </div>
                 <div>
                   <div className="block text-sm font-medium mb-1">
@@ -565,6 +597,16 @@ const SymptomRow = React.memo(function SymptomRow({
           <div className="truncate max-w-[300px]" title={symptom.code.display}>
             {symptom.code.display}
           </div>
+          <div className="mt-1">
+            <CodeListInput
+              compact
+              system="system-body-site"
+              codes={symptom.body_site ?? []}
+              onChange={handleBodySiteChange}
+              placeholder={t("add_body_site")}
+              disabled={disabled}
+            />
+          </div>
         </TableCell>
         <TableCell>
           <CombinedDatePicker
@@ -614,7 +656,7 @@ const SymptomRow = React.memo(function SymptomRow({
       </TableRow>
       {showNotes && (
         <TableRow>
-          <TableCell colSpan={5} className="px-3 pb-3">
+          <TableCell colSpan={6} className="px-3 pb-3">
             <NotesInput
               note={symptom.note}
               onChange={handleNotesChange}
@@ -815,6 +857,12 @@ export function SymptomQuestion({
                   key: "code",
                   label: t("symptom"),
                   render: (code: Code) => code?.display || "",
+                },
+                {
+                  key: "body_site",
+                  label: t("body_site"),
+                  render: (bodySite?: Code[]) =>
+                    formatCodeList(bodySite) || "-",
                 },
                 {
                   key: "clinical_status",
