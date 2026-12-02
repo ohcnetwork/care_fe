@@ -128,6 +128,7 @@ export default function MedicationRequestTable() {
 
         <TabsContent value="dispense_history">
           <EncounterDispenseHistory
+            key={encounterId}
             patientId={patientId}
             encounterId={encounterId}
             facilityId={facilityId}

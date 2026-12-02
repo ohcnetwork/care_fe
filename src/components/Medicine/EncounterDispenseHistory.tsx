@@ -91,9 +91,14 @@ export default function EncounterDispenseHistory({
   }, [data, searchQuery]);
 
   const hasDispenses = (data?.results.length ?? 0) > 0;
+  // The list can get shorter (a refetch): stay on a page that exists.
+  const currentPage = Math.min(
+    page,
+    Math.max(1, Math.ceil(groups.length / ORDERS_PER_PAGE)),
+  );
   const visibleGroups = groups.slice(
-    (page - 1) * ORDERS_PER_PAGE,
-    page * ORDERS_PER_PAGE,
+    (currentPage - 1) * ORDERS_PER_PAGE,
+    currentPage * ORDERS_PER_PAGE,
   );
 
   return (
@@ -172,7 +177,7 @@ export default function EncounterDispenseHistory({
                         <hr className="h-5 w-px bg-gray-300" />
                         <span className="text-sm">
                           <span className="font-medium text-gray-950">
-                            {t("dispensed_by")}:{" "}
+                            {t("created_by")}:{" "}
                           </span>
                           <span className="text-gray-700">
                             {formatName(order.created_by)}
@@ -209,7 +214,7 @@ export default function EncounterDispenseHistory({
       {groups.length > ORDERS_PER_PAGE && (
         <Pagination
           data={{ totalCount: groups.length }}
-          cPage={page}
+          cPage={currentPage}
           defaultPerPage={ORDERS_PER_PAGE}
           onChange={setPage}
         />
