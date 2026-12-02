@@ -8,15 +8,6 @@
 import { clientsClaim } from "workbox-core";
 import { precacheAndRoute } from "workbox-precaching";
 
-import {
-  NOTIFICATION_CLICK_CACHE,
-  NOTIFICATION_CLICK_CREATED_HEADER,
-  NOTIFICATION_CLICK_HASH_KEY,
-  NOTIFICATION_CLICK_MESSAGE,
-  NOTIFICATION_CLICK_TTL_MS,
-  notificationClickCacheKey,
-} from "./lib/notificationClick";
-
 declare const self: ServiceWorkerGlobalScope;
 
 precacheAndRoute(self.__WB_MANIFEST);
@@ -30,14 +21,6 @@ self.addEventListener("message", (event) => {
     self.skipWaiting();
   }
 });
-
-// Different events for one resource (low stock, near expiry) must not replace
-// each other, while a repeated event still collapses into one notification.
-function notificationTag(data: Record<string, unknown>) {
-  if (data.external_id) return data.external_id as string;
-  if (!data.resource_id) return undefined;
-  return [data.event_type, data.resource_id].filter(Boolean).join(":");
-}
 
 // Any other custom service worker logic can go here.
 self.addEventListener("push", (event) => {
@@ -74,96 +57,43 @@ self.addEventListener("push", (event) => {
         body,
         icon: "/images/icons/pwa-192x192.png",
         badge: "/images/icons/pwa-192x192.png",
-        tag: notificationTag(data),
+        tag: (data.external_id as string) || undefined,
         data,
       }),
     );
   }
 });
 
-// Notification click event listener
+/**
+ * The page a clicked notification opens. A same-origin `url` in the payload
+ * wins. Otherwise the notifications plugin's `/notifications/<external_id>`
+ * route loads the notification and redirects to its page.
+ */
+function notificationClickUrl(data: Record<string, unknown>) {
+  if (typeof data.url === "string") {
+    try {
+      const url = new URL(data.url, self.location.origin);
+      if (url.origin === self.location.origin) {
+        return url.pathname + url.search + url.hash;
+      }
+    } catch {
+      // Ignore an invalid url and fall through.
+    }
+  }
+  if (typeof data.external_id === "string" && data.external_id) {
+    return `/notifications/${encodeURIComponent(data.external_id)}`;
+  }
+  return "/";
+}
+
+// Open the target in a new tab, so an open page (for example an unsaved form)
+// keeps its state.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const data = (e.notification.data as Record<string, unknown>) || {};
-
   e.waitUntil(
     self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then(async (clientsArr) => {
-        const sameOriginClients = clientsArr.filter((client) => {
-          try {
-            return new URL(client.url).origin === self.location.origin;
-          } catch (err) {
-            console.warn(
-              "Failed to parse client URL for same-origin check",
-              err,
-            );
-            return false;
-          }
-        });
-        const existingClient =
-          sameOriginClients.find((client) => client.focused) ??
-          sameOriginClients.find(
-            (client) => client.visibilityState === "visible",
-          ) ??
-          sameOriginClients[0];
-
-        // Message instead of navigating, so the open page keeps its state
-        // (for example an unsaved form). The app decides where to go.
-        if (existingClient) {
-          let delivered = false;
-          try {
-            existingClient.postMessage({
-              type: NOTIFICATION_CLICK_MESSAGE,
-              data,
-            });
-            delivered = true;
-            await existingClient.focus();
-          } catch (err) {
-            // After delivery the tab already handles the click, so a second
-            // window would duplicate it.
-            console.warn("Failed to message or focus existing client", err);
-          }
-          if (delivered) return;
-        }
-
-        // A new window cannot receive messages before it loads, so keep the
-        // payload in Cache Storage and pass only an opaque id in the hash.
-        let targetUrl = "/";
-        try {
-          const clickId = crypto.randomUUID();
-          const cache = await caches.open(NOTIFICATION_CLICK_CACHE);
-          // Drop only abandoned entries; a recent one may belong to a click
-          // whose window is still opening.
-          const now = Date.now();
-          await Promise.all(
-            (await cache.keys()).map(async (request) => {
-              const createdAt = Number(
-                (await cache.match(request))?.headers.get(
-                  NOTIFICATION_CLICK_CREATED_HEADER,
-                ),
-              );
-              if (!(now - createdAt < NOTIFICATION_CLICK_TTL_MS)) {
-                await cache.delete(request);
-              }
-            }),
-          );
-          await cache.put(
-            notificationClickCacheKey(clickId),
-            new Response(JSON.stringify(data), {
-              headers: { [NOTIFICATION_CLICK_CREATED_HEADER]: String(now) },
-            }),
-          );
-          targetUrl = `/#${NOTIFICATION_CLICK_HASH_KEY}=${clickId}`;
-        } catch (err) {
-          console.warn("Failed to stash notification click data", err);
-        }
-
-        const windowClient = await self.clients.openWindow(targetUrl);
-        await windowClient?.focus();
-      })
-      .catch((err) => {
-        console.warn("Failed to handle notification click", err);
-      }),
+      .openWindow(notificationClickUrl(data))
+      .catch((err) => console.warn("Failed to open notification", err)),
   );
 });
