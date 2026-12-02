@@ -154,7 +154,7 @@ TypeScript checks `to`, `params` and `search` against the route tree, so `tsc` f
 
 ### Debug
 
-- The dev server shows the TanStack Router devtools (a button at the bottom right of the page).
+- The dev server shows the TanStack Router devtools (a button at the bottom right of the page) when `REACT_ENABLED_DEV_TOOLS` includes `tanstack-router` (add `tanstack-query` for the TanStack Query devtools).
 - In the browser console, `__TSR_ROUTER__.state.matches.map((m) => m.routeId)` shows the routes that match the current URL.
 
 ## Git Workflow
