@@ -302,6 +302,20 @@ test("a picked partial-search identifier searches after three letters", async ({
       searchDialog(page).getByRole("option", { name: rohit.name }),
     ).toBeVisible();
   });
+
+  // The floor holds on the way down too: no one- or two-letter query.
+  await test.step("Deleting below three letters ends the lookup", async () => {
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+    await expect(searchBox(page)).toHaveValue("ro");
+    await expect(
+      searchDialog(page).getByRole("option", { name: /^patient name ro$/i }),
+    ).toBeVisible();
+    await expect(
+      searchDialog(page).getByRole("option", { name: rohit.name }),
+    ).toBeHidden();
+    expect(lookups.map((lookup) => lookup.value)).not.toContain("ro");
+    expect(lookups.every((lookup) => lookup.value.length >= 3)).toBe(true);
+  });
 });
 
 test("a long search stays inside the dialog", async ({ page }) => {

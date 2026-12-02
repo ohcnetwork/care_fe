@@ -38,16 +38,20 @@ export const isPhoneConfig = (config: PatientIdentifierConfig) =>
 /** Typed text this long is searched as you type in a partial-search field. */
 export const PARTIAL_SEARCH_MIN_LENGTH = 3;
 
+/** The facility lets this config match each typed word anywhere in the value. */
+export const isPartialSearchConfig = (config: PatientIdentifierConfig) =>
+  !!config.config.retrieve_config?.retrieve_partial_search;
+
 /**
- * Whether a picked field searches as you type: the facility lets this config
- * match each typed word anywhere in the value (a name), so a few letters are
- * worth looking up without a confirming click.
+ * Whether a picked field searches as you type: a partial-search config (a
+ * name) with a few letters typed is worth looking up without a confirming
+ * click. Below the floor it is not, also when deleting back into a lookup.
  */
 export const searchesAsYouType = (
   config: PatientIdentifierConfig,
   text: string,
 ) =>
-  !!config.config.retrieve_config?.retrieve_partial_search &&
+  isPartialSearchConfig(config) &&
   text.trim().length >= PARTIAL_SEARCH_MIN_LENGTH;
 
 /**

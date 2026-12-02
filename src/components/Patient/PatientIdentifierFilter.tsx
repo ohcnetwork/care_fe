@@ -83,6 +83,7 @@ import {
   IdentifierCheck,
   identifierField,
   isNumericText,
+  isPartialSearchConfig,
   isPhoneConfig,
   isPhoneTooLong,
   parseFieldPrefix,
@@ -711,8 +712,15 @@ export function PatientIdentifierFilter({
     setPending(null);
     // In a lookup, more typing searches the same identifier again, while the
     // text still fits it.
+    // A partial-search field keeps its floor on the way down too: fewer
+    // letters fall through to lookupIfReady, which ends the lookup.
     const again =
-      lookup && nextField !== "auto" && !prefixed && next.trim()
+      lookup &&
+      nextField !== "auto" &&
+      !prefixed &&
+      next.trim() &&
+      (!isPartialSearchConfig(lookup.config) ||
+        searchesAsYouType(lookup.config, next))
         ? {
             config: lookup.config,
             check: checkIdentifier(lookup.config, next, country),
@@ -761,7 +769,7 @@ export function PatientIdentifierFilter({
     placeholder = fieldText.placeholder;
   } else if (fieldConfig && isPhoneConfig(fieldConfig)) {
     placeholder = t("patient_search_placeholder_phone");
-  } else if (fieldConfig?.config.retrieve_config?.retrieve_partial_search) {
+  } else if (fieldConfig && isPartialSearchConfig(fieldConfig)) {
     placeholder = t("patient_search_placeholder_partial", {
       count: PARTIAL_SEARCH_MIN_LENGTH,
     });
