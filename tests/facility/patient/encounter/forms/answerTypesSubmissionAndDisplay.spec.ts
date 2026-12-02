@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { format, parseISO } from "date-fns";
 import {
   createQuestionnaireEncounter,
+  pickToday,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import {
@@ -55,27 +55,6 @@ interface Answers {
   time: string;
   choice: string;
   quantity: string;
-}
-
-/**
- * Picks today in the question's calendar, then closes the calendar. Returns
- * the picked day as a response card shows it (`dd/MM/yyyy`). The day comes
- * from the calendar itself, so a run that crosses midnight still expects
- * the day that was picked.
- */
-async function pickToday(block: Locator, page: Page): Promise<string> {
-  await block.getByRole("button", { name: "Pick a date", exact: true }).click();
-  const isoDay = await page
-    .locator('[role="gridcell"][data-today]')
-    .getAttribute("data-day");
-  if (!isoDay) throw new Error("The calendar marks no day as today");
-  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("grid")).toHaveCount(0);
-  await expect(
-    block.getByRole("button", { name: "Pick a date", exact: true }),
-  ).toHaveCount(0);
-  return format(parseISO(isoDay), "dd/MM/yyyy");
 }
 
 /** One question of every answer type, labelled `${scope} <type>`. */
