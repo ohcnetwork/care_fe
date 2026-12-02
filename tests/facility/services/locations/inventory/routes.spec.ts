@@ -35,6 +35,7 @@ test("opens Inventory and Pharmacy only when the location uses inventory", async
   const unavailable = toaster.getByText(
     "Inventory and pharmacy aren't available here",
   );
+  const quickLinks = page.getByRole("region", { name: "Quick links" });
 
   await test.step("Sends Inventory and Pharmacy to the overview when usage is None", async () => {
     for (const path of [
@@ -50,13 +51,17 @@ test("opens Inventory and Pharmacy only when the location uses inventory", async
       await expect(page, path).toHaveURL(overview);
       await expect(unavailable, path).toBeVisible();
     }
-    await expect(heading("Quick links")).toBeVisible();
+    await expect(quickLinks).toBeVisible();
     await expect(heading("Pharmacy")).toHaveCount(0);
-    await expect(heading("Inventory")).toHaveCount(0);
+    await expect(
+      quickLinks.getByRole("link", { name: "Items", exact: true }),
+    ).toHaveCount(0);
   });
 
   await test.step("Keeps To Receive open when usage is None", async () => {
-    await page.goto(`${basePath}/inventory/internal/receive`);
+    await quickLinks
+      .getByRole("link", { name: "To Receive", exact: true })
+      .click();
     await expect(heading("To Receive")).toBeVisible();
     await expect(unavailable).toHaveCount(0);
     await expect(

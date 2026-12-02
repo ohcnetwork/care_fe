@@ -60,15 +60,18 @@ function RouteComponent() {
   ).toLowerCase();
 
   // External supply is only for Store locations, and Inventory and Pharmacy
-  // only for locations that use inventory
+  // only for locations that use inventory. A location that failed to load
+  // blocks nothing, so its pages show their own errors
+  const isExternal = path.startsWith("/inventory/external");
+  const needsLocation = isExternal || needsInventory(path);
   const usage = location?.inventory_usage ?? "none";
-  const unavailable =
-    path.startsWith("/inventory/external") && usage !== "store"
+  const blocked = !location
+    ? null
+    : isExternal && usage !== "store"
       ? "external"
       : needsInventory(path) && usage === "none"
         ? "inventory"
         : null;
-  const blocked = !isLoading && unavailable;
 
   useEffect(() => {
     if (!blocked) return;
@@ -76,7 +79,7 @@ function RouteComponent() {
     toast.info(t(title), { id: title, description: t(description) });
   }, [blocked, t]);
 
-  if (needsInventory(path) && isLoading) return <Loading />;
+  if (needsLocation && isLoading) return <Loading />;
 
   // Switching location keeps the page, so this is often a location without
   // it; land on the location's overview instead

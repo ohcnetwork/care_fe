@@ -64,7 +64,7 @@ export function LocationOverview({
     {
       title: t("pharmacy"),
       icon: Pill,
-      // Pharmacy and Inventory are only for locations that use inventory
+      // Pharmacy is only for locations that use inventory
       hidden: !usesInventory,
       links: [
         { label: t("prescription_queue"), path: "/medication_requests" },
@@ -75,7 +75,7 @@ export function LocationOverview({
     {
       title: t("inventory"),
       icon: Package,
-      hidden: !usesInventory,
+      // Without inventory, only To Receive stays, for transfers already sent
       links: [
         { label: t("items"), path: "/inventory/summary" },
         { label: t("to_receive"), path: "/inventory/internal/receive/" },
@@ -93,7 +93,9 @@ export function LocationOverview({
               },
             ]
           : []),
-      ],
+      ].filter(
+        ({ path }) => usesInventory || path === "/inventory/internal/receive/",
+      ),
     },
     {
       title: t("scheduling"),
