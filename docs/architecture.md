@@ -93,6 +93,8 @@ Select, standalone Combobox, and DropdownMenu field triggers share the same fiel
 
 `SelectGroup` owns its top divider, using the shared border token. The first group omits the divider when it is the list's first child, so the popup's top edge is not doubled. Callers do not need separators between groups.
 
+`ComboboxGroup` follows the same divider pattern, including patient-search action groups. Patient-search rows compose the default ghost Button size, growing for multiline content; search addons use the standard input-group button size rather than custom heights.
+
 Standalone text inputs and textareas default to `bg-background`. For composite inputs such as password and phone fields, the input group owns the background; keep the inner control transparent. Explicit field colors and CareUI's dark-mode tint take precedence.
 
 Use `PopoverTrigger appearance="field"` for field-like controls such as DatePicker. Plain Popover triggers remain unstyled, and custom `render` or `asChild` triggers keep their own styling.
