@@ -100,6 +100,10 @@ export const EncounterShow = (props: Props) => {
   const pluginTabs = useCareAppTabs<PluginEncounterTabProps>("encounterTabs");
 
   const canAccess = canReadClinicalData || canReadSelectedEncounter;
+  // The API returns an empty object when there is no appointment.
+  const appointment = primaryEncounter?.appointment?.id
+    ? primaryEncounter.appointment
+    : undefined;
   useEffect(() => {
     if (!isPrimaryEncounterLoading && !isPatientLoading && !canAccess) {
       toast.error(t("permission_denied_encounter"));
@@ -338,11 +342,10 @@ export const EncounterShow = (props: Props) => {
               className="order-2 min-w-0 flex-row flex-wrap items-baseline gap-x-2 gap-y-1 @min-[28rem]/encounter-header:order-3 @min-[28rem]/encounter-header:col-span-2 [&>span]:shrink-0 [&>span]:text-xs [&>span]:font-normal [&>span]:text-gray-500 [&>div]:min-w-0 [&>div]:flex-1 [&>div]:gap-1.5 [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:wrap-anywhere"
             />
           </Card>
-          {/* The API returns an empty object when there is no appointment. */}
-          {primaryEncounter.appointment?.id && (
+          {(appointment || canWritePrimaryEncounter) && (
             <AppointmentEncounterHeader
               canWritePrimaryEncounter={canWritePrimaryEncounter}
-              appointment={primaryEncounter.appointment}
+              appointment={appointment}
               encounter={primaryEncounter}
             />
           )}
