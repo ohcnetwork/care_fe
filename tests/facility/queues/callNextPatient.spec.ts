@@ -382,6 +382,54 @@ test.describe("Queue board encounter button", () => {
     });
   }
 
+  test("only opens the encounter without token write permission", async ({
+    page,
+  }) => {
+    const waitingToken = makeToken(6);
+    const patient = waitingToken.patient as ReturnType<typeof makePatient>;
+    const encounter = makeEncounter(
+      patient,
+      makeAppointment(patient, waitingToken),
+      "in_progress",
+    );
+    const updates: unknown[] = [];
+
+    await mockApi(page, {
+      ...queueBoardHandlers([roomOne]),
+      "GET /api/v1/users/getcurrentuser/": () => ({
+        ...user,
+        is_superuser: false,
+      }),
+      [`GET ${tokenPath()}`]: (_, url) =>
+        url.searchParams.get("sub_queue_is_null") === "true"
+          ? { count: 1, results: [waitingToken] }
+          : { count: 0, results: [] },
+      [`PUT ${tokenPath(waitingToken.id as string)}`]: (request) => {
+        updates.push(request.postDataJSON());
+        return { ...waitingToken, ...request.postDataJSON() };
+      },
+      [`GET ${tokenPath(waitingToken.id as string)}`]: tokenHandler(
+        waitingToken,
+        { encounterId: encounter.id },
+      ),
+      [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
+      [`GET /api/v1/patient/${patient.id}/`]: () => patient,
+    });
+
+    await page.goto(queueBoardUrl);
+    const encounterOpened = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname ===
+        `/api/v1/encounter/${encounter.id}/`,
+    );
+    await tokenCard(page, patient.name)
+      .getByRole("button", { name: "Encounter" })
+      .click();
+
+    await encounterOpened;
+    expect(updates).toEqual([]);
+  });
+
   /** A token being served at Room 1 whose appointment has no encounter yet. */
   async function mockServingToken(
     page: Page,

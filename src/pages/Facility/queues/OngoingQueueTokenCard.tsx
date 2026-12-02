@@ -1,3 +1,4 @@
+import { getPermissions } from "@/common/Permissions";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,10 +18,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
 import { CancelTokenDialog } from "@/pages/Facility/queues/CancelTokenDialog";
 import { useOpenTokenEncounter } from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { useQueueServicePoints } from "@/pages/Facility/queues/useQueueServicePoints";
+import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
   getQueueTokenStatus,
   QUEUE_TOKEN_STATUS_COLORS,
@@ -412,6 +415,12 @@ function TokenEncounterButton({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { facility } = useCurrentFacility();
+  const { hasPermission } = usePermissions();
+  const { canWriteToken } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
   const { assignedServicePoints } = useQueueServicePoints();
   const { openTokenEncounter, isPending: isOpening } =
     useOpenTokenEncounter(facilityId);
@@ -458,7 +467,9 @@ function TokenEncounterButton({
     });
   };
 
+  // Without token write permission, it only opens the encounter.
   if (
+    !canWriteToken ||
     ![TokenStatus.CREATED, TokenStatus.UNFULFILLED].includes(token.status) ||
     !servicePoints.length
   ) {
