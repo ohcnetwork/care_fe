@@ -4,9 +4,11 @@ import {
   createStudioQuestionnaire,
   fetchStudioQuestionnaire,
   openQuestionnaireStudio,
+  pickAnswerType,
   saveStudioChanges,
   studioOutline,
   studioQuestion,
+  studioTypePicker,
   trackQuestionnaireUpdates,
   type StudioQuestion,
 } from "tests/helper/questionnaireStudio";
@@ -168,10 +170,6 @@ function inspectorTypeBadge(page: Page): Locator {
   return inspector(page).locator('[data-slot="badge"]').first();
 }
 
-function typePicker(page: Page): Locator {
-  return page.getByRole("combobox", { name: "Question Type", exact: true });
-}
-
 function behaviourToggle(
   page: Page,
   name: "Required" | "Repeatable" | "Read only",
@@ -179,19 +177,23 @@ function behaviourToggle(
   return inspector(page).getByRole("checkbox", { name, exact: true });
 }
 
-/** Picks a type (and sub-type) for the selected question by its picker rows. */
-async function pickAnswerType(
-  page: Page,
-  pick: TypeStep["pick"],
-  picker: string,
-): Promise<void> {
-  await typePicker(page).click();
-  for (const value of pick) {
-    await page
-      .locator(`[data-slot="command-item"][data-value="${value}"]`)
-      .click();
-  }
-  await expect(typePicker(page)).toContainText(picker);
+/** The Slot chart fixture plugin's group type, its row in the type picker. */
+const SLOT_CHART = "care_test_plugin.slot_chart";
+
+/**
+ * A row of the inspector's Sub-Questions list: the smallest block holding
+ * both the sub-question's select checkbox and its badges.
+ */
+function subQuestionRow(page: Page, text: string): Locator {
+  const holdsCheckboxAndBadges = (candidates: Locator) =>
+    candidates
+      .filter({
+        has: page.getByRole("checkbox", { name: text, exact: true }),
+      })
+      .filter({ has: page.locator('[data-slot="badge"]') });
+  return holdsCheckboxAndBadges(inspector(page).locator("div")).filter({
+    hasNot: holdsCheckboxAndBadges(page.locator("div")),
+  });
 }
 
 /** Asserts which type-specific fields the inspector shows, and no others. */
@@ -458,14 +460,7 @@ test.describe("Questionnaire v2 studio answer type switching (admin)", () => {
     });
 
     await test.step("Switch to the Slot chart group", async () => {
-      await typePicker(page).click();
-      await page
-        .locator('[data-slot="command-item"][data-value="group"]')
-        .click();
-      await page
-        .getByRole("option", { name: "Slot chart", exact: true })
-        .click();
-      await expect(typePicker(page)).toContainText("Slot chart");
+      await pickAnswerType(page, ["group", SLOT_CHART], "Slot chart");
     });
 
     await test.step("The group's own settings replace the type fields; a repeating group keeps Required", async () => {
@@ -515,11 +510,9 @@ test.describe("Questionnaire v2 studio answer type switching (admin)", () => {
       questions: [pulse],
     });
     const questionnaire = await openQuestionsInStudio(page, [vitals]);
-    // A sub-question row: its select checkbox, title and badges.
-    const pulseRowBadges = inspector(page)
-      .getByRole("checkbox", { name: pulse.text, exact: true })
-      .locator("xpath=..")
-      .locator('[data-slot="badge"]');
+    const pulseRowBadges = subQuestionRow(page, pulse.text).locator(
+      '[data-slot="badge"]',
+    );
 
     await test.step("The group lists the sub-question as a String", async () => {
       await selectInOutline(page, vitals.text);
@@ -605,45 +598,30 @@ test.describe("Questionnaire v2 studio answer type switching (admin)", () => {
     const slots = studioQuestion(`Slots ${stamp}`);
     await openQuestionsInStudio(page, [exam, slots]);
 
-    /** Picks a registered group from the Group row's sub-list. */
-    async function pickSlotChart(): Promise<void> {
-      await typePicker(page).click();
-      await page
-        .locator('[data-slot="command-item"][data-value="group"]')
-        .click();
-      await page
-        .getByRole("option", { name: "Slot chart", exact: true })
-        .click();
-    }
-
     await test.step("A Simple Group with a sub-question stays a Simple Group", async () => {
       await selectInOutline(page, exam.text);
-      await pickSlotChart();
+      await pickAnswerType(page, ["group", SLOT_CHART]);
       await expectToast(
         page,
         "Choose an empty group before selecting a registered group",
       );
-      await expect(typePicker(page)).toContainText("Simple Group");
+      await expect(studioTypePicker(page)).toContainText("Simple Group");
       await expect(inspectorTypeBadge(page)).toHaveText("Group");
     });
 
     await test.step("A question can become the Slot chart, which brings its own sub-questions", async () => {
       await selectInOutline(page, slots.text);
-      await pickSlotChart();
-      await expect(typePicker(page)).toContainText("Slot chart");
+      await pickAnswerType(page, ["group", SLOT_CHART], "Slot chart");
       await expect(inspectorTypeBadge(page)).toHaveText("Slot chart");
     });
 
     await test.step("The Slot chart can't then become a String", async () => {
-      await typePicker(page).click();
-      await page
-        .locator('[data-slot="command-item"][data-value="string"]')
-        .click();
+      await pickAnswerType(page, ["string"]);
       await expectToast(
         page,
         "Remove sub-questions before changing this question's type",
       );
-      await expect(typePicker(page)).toContainText("Slot chart");
+      await expect(studioTypePicker(page)).toContainText("Slot chart");
       await expect(inspectorTypeBadge(page)).toHaveText("Slot chart");
     });
   });

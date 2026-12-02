@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
+import { format, parseISO } from "date-fns";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { questionBlock } from "tests/helper/questionnaireV2";
@@ -60,6 +61,32 @@ export async function clearStringField(page: Page, labelText: string) {
   const block = questionBlock(page, labelText);
   await block.scrollIntoViewIfNeeded();
   await block.getByRole("textbox").clear();
+}
+
+/**
+ * Picks today in the block's first empty date picker (a repeating question
+ * can have several), then closes the calendar. Returns the picked day as a
+ * response card shows it (`dd/MM/yyyy`). The day is read from the calendar
+ * and clicked by that day, so a run that crosses midnight still picks and
+ * reports one consistent day.
+ */
+export async function pickToday(block: Locator, page: Page): Promise<string> {
+  const emptyPickers = block.getByRole("button", {
+    name: "Pick a date",
+    exact: true,
+  });
+  await expect(emptyPickers.first()).toBeVisible();
+  const before = await emptyPickers.count();
+  await emptyPickers.first().click();
+  const isoDay = await page
+    .locator('[role="gridcell"][data-today]')
+    .getAttribute("data-day");
+  if (!isoDay) throw new Error("The calendar marks no day as today");
+  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  await expect(emptyPickers).toHaveCount(before - 1);
+  return format(parseISO(isoDay), "dd/MM/yyyy");
 }
 
 /**

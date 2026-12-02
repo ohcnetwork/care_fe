@@ -1,10 +1,15 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fillDraftCount } from "tests/helper/fillDrafts";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import {
+  createQuestionnaireEncounter,
+  pickToday,
+} from "tests/helper/questionnaire";
+import { expectAnswerInput } from "tests/helper/questionnaireAnswerTypes";
 import {
   createStudioQuestionnaire,
   openQuestionnaireStudio,
+  pickAnswerType,
   saveStudioChanges,
   studioOutline,
   studioQuestion,
@@ -36,27 +41,25 @@ function formQuestion(
   return { ...studioQuestion(text, type), ...extra };
 }
 
+/** A quantity's units: the 3-unit `e2e-dose-units` set, milligram by default. */
+const QUANTITY_EXTRA: Partial<FormQuestion> = {
+  answer_value_set: { slug: "e2e-dose-units" },
+  unit: {
+    system: "http://unitsofmeasure.org",
+    code: "mg",
+    display: "milligram",
+  },
+};
+const DOSE_UNIT_COUNT = 3;
+
 /** One answer input kind on the encounter form. */
 interface InputKind {
   type: string;
   extra?: Partial<FormQuestion>;
-  /** Every control that takes this kind's answer. */
+  /** Every control that takes this kind's answer, and how many there are. */
   controls: (block: Locator) => Locator;
-  answer: (block: Locator, page: Page) => Promise<void>;
-}
-
-/** Picks today in the block's first empty date picker. */
-async function pickToday(block: Locator, page: Page): Promise<void> {
-  const emptyPickers = block.getByRole("button", {
-    name: "Pick a date",
-    exact: true,
-  });
-  const before = await emptyPickers.count();
-  await emptyPickers.first().click();
-  await page.locator('[role="gridcell"][data-today] button').click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("grid")).toHaveCount(0);
-  await expect(emptyPickers).toHaveCount(before - 1);
+  controlCount: number;
+  answer: (block: Locator, page: Page) => Promise<unknown>;
 }
 
 /** Every input kind other than the String the other tests use. */
@@ -64,6 +67,7 @@ const INPUT_KINDS: InputKind[] = [
   {
     type: "boolean",
     controls: (block) => block.getByRole("radio"),
+    controlCount: 2,
     answer: (block) =>
       block.getByRole("radio", { name: "Yes", exact: true }).click(),
   },
@@ -71,6 +75,7 @@ const INPUT_KINDS: InputKind[] = [
     type: "choice",
     extra: { answer_option: [{ value: "Mild" }, { value: "Severe" }] },
     controls: (block) => block.getByRole("radio"),
+    controlCount: 2,
     answer: (block) =>
       block.getByRole("radio", { name: "Mild", exact: true }).click(),
   },
@@ -78,6 +83,7 @@ const INPUT_KINDS: InputKind[] = [
     type: "date",
     controls: (block) =>
       block.getByRole("button", { name: "Pick a date", exact: true }),
+    controlCount: 1,
     answer: pickToday,
   },
   {
@@ -86,6 +92,7 @@ const INPUT_KINDS: InputKind[] = [
       block
         .getByRole("button", { name: "Pick a date", exact: true })
         .or(block.locator('input[type="time"]')),
+    controlCount: 2,
     answer: async (block, page) => {
       await pickToday(block, page);
       await block.locator('input[type="time"]').fill("09:30");
@@ -94,40 +101,40 @@ const INPUT_KINDS: InputKind[] = [
   {
     type: "time",
     controls: (block) => block.locator('input[type="time"]'),
+    controlCount: 1,
     answer: (block) => block.locator('input[type="time"]').fill("14:15"),
   },
   {
     type: "integer",
     controls: (block) => block.getByRole("spinbutton"),
+    controlCount: 1,
     answer: (block) => block.getByRole("spinbutton").fill("42"),
   },
   {
     type: "decimal",
     controls: (block) => block.getByRole("spinbutton"),
+    controlCount: 1,
     answer: (block) => block.getByRole("spinbutton").fill("37.5"),
   },
   {
     type: "quantity",
-    extra: {
-      answer_value_set: { slug: "e2e-dose-units" },
-      unit: {
-        system: "http://unitsofmeasure.org",
-        code: "mg",
-        display: "milligram",
-      },
-    },
+    extra: QUANTITY_EXTRA,
+    // The amount, plus one chip per unit of the value set.
     controls: (block) =>
       block.getByRole("spinbutton").or(block.getByRole("radio")),
+    controlCount: 1 + DOSE_UNIT_COUNT,
     answer: (block) => block.getByRole("spinbutton").fill("250"),
   },
   {
     type: "text",
     controls: (block) => block.getByRole("textbox"),
+    controlCount: 1,
     answer: (block) => block.getByRole("textbox").fill("Started yesterday"),
   },
   {
     type: "url",
     controls: (block) => block.getByRole("textbox"),
+    controlCount: 1,
     answer: (block) =>
       block.getByRole("textbox").fill("https://example.org/report"),
   },
@@ -141,9 +148,12 @@ function inputKindQuestions(stamp: string) {
   }));
 }
 
-async function expectAllDisabled(controls: Locator): Promise<void> {
-  const count = await controls.count();
-  expect(count).toBeGreaterThan(0);
+/** Waits for all `count` controls to render, then checks each is disabled. */
+async function expectAllDisabled(
+  controls: Locator,
+  count: number,
+): Promise<void> {
+  await expect(controls).toHaveCount(count);
   for (let index = 0; index < count; index++) {
     await expect(controls.nth(index)).toBeDisabled();
   }
@@ -243,19 +253,6 @@ async function setBehaviourOnEach(
     await setBehaviour(page, name, true);
   }
   await saveStudioChanges(page);
-}
-
-/** Picks the selected question's type by its row in the type picker. */
-async function pickType(page: Page, type: string, name: string) {
-  const typePicker = page.getByRole("combobox", {
-    name: "Question Type",
-    exact: true,
-  });
-  await typePicker.click();
-  await page
-    .locator(`[data-slot="command-item"][data-value="${type}"]`)
-    .click();
-  await expect(typePicker).toContainText(name);
 }
 
 async function openEncounterForm(
@@ -458,13 +455,13 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
 
     await test.step("Encounter: the saved Choice question offers its options", async () => {
       await openEncounterForm(page, form.fillPath, target);
-      await expect(targetBlock.getByRole("radio")).toHaveCount(2);
+      await expectAnswerInput(targetBlock, "choice", { optionCount: 2 });
       await expect(targetBlock.getByText(helper)).toBeVisible();
     });
 
     await test.step("Studio: change it to Integer with a unit and save", async () => {
       await editInStudio(page, form.id, target);
-      await pickType(page, "integer", "Integer");
+      await pickAnswerType(page, ["integer"], "Integer");
       const unit = page.getByRole("combobox", { name: "Unit", exact: true });
       await selectFromValueSet(page, unit, { search: "milligram" });
       await expect(unit).toContainText("milligram");
@@ -473,9 +470,10 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
 
     await test.step("Encounter: a number input with the unit replaces the options", async () => {
       await openEncounterForm(page, form.fillPath, target);
-      await expect(targetBlock.getByRole("spinbutton")).toHaveCount(1);
-      await expect(targetBlock.getByRole("radio")).toHaveCount(0);
+      // The unit only exists in the new version, so the absence checks in
+      // expectAnswerInput can't pass on the old Choice input.
       await expect(targetBlock.getByText("(mg)")).toBeVisible();
+      await expectAnswerInput(targetBlock, "integer");
       await expect(targetBlock.getByText(helper)).toBeVisible();
       await targetBlock.getByRole("spinbutton").fill("7");
       await submitEncounterForm(page);
@@ -485,15 +483,15 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
 
     await test.step("Studio: change it to String and save", async () => {
       await editInStudio(page, form.id, target);
-      await pickType(page, "string", "String");
+      await pickAnswerType(page, ["string"], "String");
       await saveStudioChanges(page);
     });
 
     await test.step("Encounter: a text input without the unit replaces the number", async () => {
       await openEncounterForm(page, form.fillPath, target);
-      await expect(targetBlock.getByRole("textbox")).toHaveCount(1);
-      await expect(targetBlock.getByRole("spinbutton")).toHaveCount(0);
-      await expect(targetBlock.getByRole("radio")).toHaveCount(0);
+      // expectAnswerInput checks the new text box first, then that no number
+      // input or option is left.
+      await expectAnswerInput(targetBlock, "string");
       await expect(targetBlock.getByText("(mg)")).toHaveCount(0);
       await expect(targetBlock.getByText(helper)).toBeVisible();
       await targetBlock.getByRole("textbox").fill("Dull ache");
@@ -573,6 +571,7 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
       for (const { kind, question } of kinds) {
         await expectAllDisabled(
           kind.controls(questionBlock(page, question.text)),
+          kind.controlCount,
         );
       }
     });
@@ -594,15 +593,12 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
   }) => {
     test.slow();
     const stamp = faker.string.alphanumeric(6);
-    const quantityExtra = INPUT_KINDS.find(
-      ({ type }) => type === "quantity",
-    )?.extra;
     const symptoms = formQuestion(`Symptoms ${stamp}`, "choice", {
       answer_option: [{ value: "Fever" }, { value: "Cough" }],
     });
     const episodes = formQuestion(`Episodes ${stamp}`, "integer");
     const doseTimes = formQuestion(`Dose times ${stamp}`, "time");
-    const doses = formQuestion(`Doses ${stamp}`, "quantity", quantityExtra);
+    const doses = formQuestion(`Doses ${stamp}`, "quantity", QUANTITY_EXTRA);
     const visits = formQuestion(`Visit dates ${stamp}`, "date");
     const questions = [symptoms, episodes, doseTimes, doses, visits];
     const form = await setUpForm(questions);
@@ -627,6 +623,7 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
     await test.step("Encounter: Choice options become checkboxes, so both can be picked", async () => {
       await openEncounterForm(page, form.fillPath, symptoms);
       const block = questionBlock(page, symptoms.text);
+      await expect(block.getByRole("checkbox")).toHaveCount(2);
       await expect(block.getByRole("radio")).toHaveCount(0);
       await expect(
         block.getByRole("button", { name: "Add Another", exact: true }),
@@ -685,12 +682,12 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
     await test.step("Studio: tick the flag first, then change the type, and save", async () => {
       await editInStudio(page, form.id, rate);
       await setBehaviour(page, "Required", true);
-      await pickType(page, "integer", "Integer");
+      await pickAnswerType(page, ["integer"], "Integer");
       await studioOutline(page)
         .getByRole("button", { name: consent.text, exact: true })
         .click();
       await setBehaviour(page, "Read only", true);
-      await pickType(page, "choice", "Choice");
+      await pickAnswerType(page, ["choice"], "Choice");
       const options = page.getByPlaceholder("Option Value");
       for (const [index, value] of ["Given", "Refused"].entries()) {
         await page.getByRole("button", { name: "Add Option" }).click();
@@ -701,11 +698,9 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
 
     await test.step("Encounter: the new Choice input is locked and the new Integer one is required", async () => {
       await openEncounterForm(page, form.fillPath, rate);
-      await expect(
-        questionBlock(page, consent.text).getByRole("radio"),
-      ).toHaveCount(2);
       await expectAllDisabled(
         questionBlock(page, consent.text).getByRole("radio"),
+        2,
       );
       await questionBlock(page, note.text)
         .getByRole("textbox")
@@ -757,11 +752,11 @@ test.describe("Questionnaire v2 question changes in encounters", () => {
 
     await test.step("Studio: change Pain level to Integer and Side to String, and save", async () => {
       await editInStudio(page, form.id, pain);
-      await pickType(page, "integer", "Integer");
+      await pickAnswerType(page, ["integer"], "Integer");
       await studioOutline(page)
         .getByRole("button", { name: side.text, exact: true })
         .click();
-      await pickType(page, "string", "String");
+      await pickAnswerType(page, ["string"], "String");
       await saveStudioChanges(page);
     });
 
