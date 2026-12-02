@@ -1,4 +1,5 @@
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   EllipsisVertical,
   EyeIcon,
@@ -21,13 +22,16 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import Pagination from "@/components/Common/Pagination";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
+import { LinkedIssueAlerts } from "@/components/DetectedIssue/LinkedIssueAlerts";
+import { LinkedIssueDialogs } from "@/components/DetectedIssue/LinkedIssueDialogs";
+import { useLinkedIssues } from "@/components/DetectedIssue/useLinkedIssues";
 
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { HrefLink } from "@/lib/router/HrefLink";
-import { navigate } from "@/lib/router/navigate";
 import PrescriptionsPreviewTable from "@/pages/Facility/services/pharmacy/components/PrescriptionsPreviewTable";
 import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
@@ -133,6 +137,14 @@ export default function EncounterPrescriptions({
     combine: (results) => results.map((result) => result.data),
   });
 
+  // The detected issues that link the orders on screen show as alerts on them.
+  const linkedIssues = useLinkedIssues({
+    resourceType: "medication_request",
+    resourceIds: visiblePrescriptions.flatMap((prescription) =>
+      (prescription?.medications ?? []).map(({ id }) => id),
+    ),
+  });
+
   const hasPrescriptions = (data?.count ?? 0) > 0;
 
   return (
@@ -165,12 +177,10 @@ export default function EncounterPrescriptions({
             </Button>
           )}
           {canWrite && (
-            <Button asChild>
-              <HrefLink href="questionnaire/medication_request">
-                <PlusIcon className="size-4" />
-                {t("create")}
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink href="questionnaire/medication_request">
+              <PlusIcon className="size-4" />
+              {t("create")}
+            </ButtonHrefLink>
           )}
         </div>
       </div>
@@ -207,17 +217,23 @@ export default function EncounterPrescriptions({
           hideLocation
           hideDispense
           hideEnteredInError
+          renderMedicationNote={(medication) => (
+            <LinkedIssueAlerts
+              issues={linkedIssues.issuesByRecord[medication.id]}
+              onOpen={linkedIssues.openIssue}
+            />
+          )}
           renderActions={(prescription, enteredInError) => (
             <>
               {canWrite && (
-                <Button variant="outline" size="sm" asChild>
-                  <HrefLink
-                    href={`questionnaire/medication_request?prescription=${prescription.id}`}
-                  >
-                    <PencilIcon className="size-4" />
-                    {t("edit")}
-                  </HrefLink>
-                </Button>
+                <ButtonHrefLink
+                  variant="outline"
+                  size="sm"
+                  href={`questionnaire/medication_request?prescription=${prescription.id}`}
+                >
+                  <PencilIcon className="size-4" />
+                  {t("edit")}
+                </ButtonHrefLink>
               )}
               {(!!facilityId || enteredInError.count > 0) && (
                 <DropdownMenu>
@@ -233,15 +249,15 @@ export default function EncounterPrescriptions({
                   <DropdownMenuContent align="end">
                     {!!facilityId && (
                       <DropdownMenuItem
-                        onSelect={() =>
-                          navigate({
-                            to: "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print",
-                            params: {
+                        render={
+                          <Link
+                            to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+                            params={{
                               facilityId,
                               patientId,
                               prescriptionId: prescription.id,
-                            },
-                          })
+                            }}
+                          />
                         }
                       >
                         <PrinterIcon />
@@ -278,6 +294,7 @@ export default function EncounterPrescriptions({
           onChange={setPage}
         />
       )}
+      {linkedIssues.dialogs && <LinkedIssueDialogs {...linkedIssues.dialogs} />}
     </div>
   );
 }

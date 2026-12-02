@@ -101,7 +101,7 @@ test.describe("Public booking search params", () => {
     await expect(page.getByText("Select/Register Patient")).toBeVisible();
     await expect(page).toHaveURL(`${booking}/patient-select?${search}`);
 
-    await page.getByRole("button", { name: "Add New Patient" }).click();
+    await page.getByRole("link", { name: "Add New Patient" }).click();
 
     await expect(page).toHaveURL(`${booking}/patient-registration?${search}`);
   });

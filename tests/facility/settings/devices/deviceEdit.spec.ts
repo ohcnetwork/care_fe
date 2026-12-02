@@ -33,10 +33,12 @@ test.describe("Facility Device Edit", () => {
     await page.getByRole("link", { name: deviceName }).click();
 
     // Wait for device details page to load by checking for Edit button
-    await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Edit", exact: true }),
+    ).toBeVisible();
 
     // Click Edit button
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
 
     // Generate new random data for all editable fields
     const newDeviceName = faker.commerce.productName();
@@ -168,10 +170,12 @@ test.describe("Facility Device Edit", () => {
     await page.getByRole("link", { name: deviceName }).click();
 
     // Wait for device details page to load by checking for Edit button
-    await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Edit", exact: true }),
+    ).toBeVisible();
 
     // Click Edit button
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
 
     // Update only a few fields
     const newUserFriendlyName = faker.word.words(2);
@@ -208,7 +212,9 @@ test.describe("Facility Device Edit", () => {
     await page.getByRole("link", { name: deviceName }).click();
 
     // Wait for device details page to load by checking for Edit button
-    await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Edit", exact: true }),
+    ).toBeVisible();
 
     // Get original registered name value
     const originalDeviceName = await page
@@ -216,7 +222,7 @@ test.describe("Facility Device Edit", () => {
       .textContent();
 
     // Click Edit button
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
 
     // Make some changes
     const newDeviceName = faker.commerce.productName();

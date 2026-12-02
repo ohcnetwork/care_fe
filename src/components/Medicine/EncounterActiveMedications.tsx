@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Pill, PrinterIcon } from "lucide-react";
+import { Pill, PrinterIcon, ShieldAlert } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
@@ -23,12 +24,15 @@ import {
 } from "@/components/ui/table";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
+import { LinkedIssueAlerts } from "@/components/DetectedIssue/LinkedIssueAlerts";
+import { LinkedIssueDialogs } from "@/components/DetectedIssue/LinkedIssueDialogs";
+import { useLinkedIssues } from "@/components/DetectedIssue/useLinkedIssues";
 import { MedicationDosageSummary } from "@/components/Medicine/MedicationDosageSummary";
 import { MedicationStatusMenu } from "@/components/Medicine/MedicationStatusMenu";
 
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   displayMedicationName,
   MEDICATION_REQUEST_STATUS_COLORS,
@@ -91,6 +95,13 @@ export default function EncounterActiveMedications({
     }),
   });
 
+  // The detected issues that link these orders show as alerts on them.
+  const linkedIssues = useLinkedIssues({
+    resourceType: "medication_request",
+    resourceIds: (data?.results ?? []).map(({ id }) => id),
+  });
+  const hasActions = canWrite || !!linkedIssues.reportIssue;
+
   const searchQuery = search.trim().toLowerCase();
   const medications = (data?.results ?? []).filter(
     (medication) =>
@@ -120,12 +131,14 @@ export default function EncounterActiveMedications({
           facilityId={facilityId}
         />
         {!!facilityId && (
-          <Button variant="outline" asChild className="ml-auto">
-            <HrefLink href={`../${encounterId}/prescriptions/print`}>
-              <PrinterIcon className="size-4" />
-              {t("print")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            variant="outline"
+            className="ml-auto"
+            href={`../${encounterId}/prescriptions/print`}
+          >
+            <PrinterIcon className="size-4" />
+            {t("print")}
+          </ButtonHrefLink>
         )}
       </div>
 
@@ -164,7 +177,7 @@ export default function EncounterActiveMedications({
                 {t("instructions")}
               </TableHead>
               <TableHead className="text-gray-700">{t("prescribed")}</TableHead>
-              {canWrite && (
+              {hasActions && (
                 <TableHead className="w-0">
                   <span className="sr-only">{t("actions")}</span>
                 </TableHead>
@@ -195,6 +208,10 @@ export default function EncounterActiveMedications({
                           {t(medication.status)}
                         </Badge>
                       )}
+                      <LinkedIssueAlerts
+                        issues={linkedIssues.issuesByRecord[medication.id]}
+                        onOpen={linkedIssues.openIssue}
+                      />
                     </div>
                   </TableCell>
                   <TableCell
@@ -215,12 +232,28 @@ export default function EncounterActiveMedications({
                       )}
                     </div>
                   </TableCell>
-                  {canWrite && (
+                  {hasActions && (
                     <TableCell>
+                      {/* Without clinical write access the menu only reports. */}
                       <MedicationStatusMenu
                         patientId={patientId}
-                        medications={[medication]}
-                      />
+                        medications={canWrite ? [medication] : []}
+                      >
+                        {linkedIssues.reportIssue && !enteredInError && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              linkedIssues.reportIssue?.({
+                                resource_type: "medication_request",
+                                resource_id: medication.id,
+                                title: displayMedicationName(medication),
+                              })
+                            }
+                          >
+                            <ShieldAlert />
+                            {t("detected_issue_report")}
+                          </DropdownMenuItem>
+                        )}
+                      </MedicationStatusMenu>
                     </TableCell>
                   )}
                 </TableRow>
@@ -229,6 +262,7 @@ export default function EncounterActiveMedications({
           </TableBody>
         </Table>
       )}
+      {linkedIssues.dialogs && <LinkedIssueDialogs {...linkedIssues.dialogs} />}
     </div>
   );
 }

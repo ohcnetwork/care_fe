@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { SubstitutionSheet } from "@/components/Medication/SubstitutionSheet";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
@@ -361,21 +362,20 @@ const PrescriptionSummary = ({
             </FormItem>
           )}
         />
-        <Button variant="outline" asChild>
-          <Link
-            to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
-            params={{
-              facilityId: encounter.facility.id,
-              patientId: encounter.patient.id,
-              prescriptionId: prescription.id,
-            }}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <PrinterIcon />
-            {t("print")}
-          </Link>
-        </Button>
+        <ButtonLink
+          variant="outline"
+          to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+          params={{
+            facilityId: encounter.facility.id,
+            patientId: encounter.patient.id,
+            prescriptionId: prescription.id,
+          }}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <PrinterIcon />
+          {t("print")}
+        </ButtonLink>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon">
@@ -668,7 +668,7 @@ const MedicineLineItem = ({
                 lots.map((lot, index) => (
                   <div
                     key={`${name}.lots.${index}`}
-                    className="w-full flex-1 flex flex-col justify-center px-3 py-2"
+                    className="w-full min-w-66 flex-1 flex flex-col justify-center px-3 py-2"
                   >
                     <DispenseLotSelector
                       value={lot}
@@ -688,7 +688,7 @@ const MedicineLineItem = ({
                   </div>
                 ))}
               {lots.length === 0 && (
-                <div className="w-full flex-1 flex flex-col justify-center px-3 py-2">
+                <div className="w-full min-w-66 flex-1 flex flex-col justify-center px-3 py-2">
                   {effectiveProductKnowledge ? (
                     <DispenseLotSelector
                       selected={lots}

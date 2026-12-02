@@ -21,6 +21,7 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { goBack } from "@/Utils/utils";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { getCurrencySymbol } from "@/components/ui/monetary-display";
 import { navigate } from "@/lib/router/navigate";
 import { ConditionOperationSummary } from "@/types/base/condition/condition";
@@ -194,17 +195,13 @@ export function ChargeItemDefinitionDetail({
                   {t("delete")}
                 </Button>
               )}
-              <Button
-                onClick={() =>
-                  navigate({
-                    to: "/facility/$facilityId/settings/charge_item_definitions/$slug/edit",
-                    params: { facilityId, slug },
-                  })
-                }
+              <ButtonLink
+                to="/facility/$facilityId/settings/charge_item_definitions/$slug/edit"
+                params={{ facilityId, slug }}
               >
                 <CareIcon icon="l-pen" className="mr-2" />
                 {t("edit")}
-              </Button>
+              </ButtonLink>
             </div>
           </div>
 

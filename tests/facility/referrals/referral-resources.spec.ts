@@ -124,7 +124,7 @@ test.describe("Referral shared records", () => {
       .getByRole("region", { name: "Response records", exact: true });
     await page
       .getByRole("region", { name: "Responses", exact: true })
-      .getByRole("button", { name: "Respond", exact: true })
+      .getByRole("link", { name: "Respond", exact: true })
       .click();
     await expect(page).toHaveURL(
       (url) => url.pathname === `${fixture.path}/respond`,
@@ -396,7 +396,7 @@ test.describe("Referral shared records", () => {
     const detailUrl = page.url();
     await page
       .getByRole("region", { name: "Responses", exact: true })
-      .getByRole("button", { name: "Respond", exact: true })
+      .getByRole("link", { name: "Respond", exact: true })
       .click();
     await expect(page).toHaveURL(
       (url) => url.pathname === `${fixture.path}/respond`,
@@ -490,7 +490,7 @@ test.describe("Referral shared records", () => {
       .getByRole("region", { name: "Response records", exact: true });
     await page
       .getByRole("region", { name: "Responses", exact: true })
-      .getByRole("button", { name: "Respond", exact: true })
+      .getByRole("link", { name: "Respond", exact: true })
       .click();
     await expect(page).toHaveURL(
       (url) => url.pathname === `${fixture.path}/respond`,
