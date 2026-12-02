@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Blocks,
   ChartLine,
-  CheckCircle,
   Eye,
   File,
   FileCheck,
@@ -37,6 +36,7 @@ import { useCareAppTabs } from "@/hooks/useCareApps";
 import { cn } from "@/lib/utils";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
 import { EncounterTab } from "@/pages/Encounters/EncounterNavigation";
+import { EncounterProgressAction } from "@/pages/Encounters/EncounterProgressAction";
 import { EncounterConsentsTab } from "@/pages/Encounters/tabs/consents";
 import { EncounterDetectedIssuesTab } from "@/pages/Encounters/tabs/detected-issues";
 import { EncounterDevicesTab } from "@/pages/Encounters/tabs/devices";
@@ -48,7 +48,6 @@ import { EncounterOverviewTab } from "@/pages/Encounters/tabs/overview";
 import { EncounterPlotsTab } from "@/pages/Encounters/tabs/plots";
 import { EncounterResponsesTab } from "@/pages/Encounters/tabs/responses";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
-import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { EncounterWorkspaceContent } from "@/pages/Encounters/workspace/EncounterWorkspaceContent";
 import { EncounterWorkspaceSwitcher } from "@/pages/Encounters/workspace/EncounterWorkspaceSwitcher";
 import { PLUGIN_Component } from "@/PluginEngine";
@@ -369,17 +368,7 @@ export const EncounterShow = (props: Props) => {
             !primaryEncounter.appointment?.id &&
             canWritePrimaryEncounter &&
             !inactiveEncounterStatus.includes(primaryEncounter.status) && (
-              <Button
-                variant="outline_primary"
-                size="sm"
-                className="h-8 rounded-lg px-3 shadow-none"
-                onClick={() => markAsCompleted(true)}
-              >
-                <CheckCircle aria-hidden="true" />
-                {encounterRequiresDischarge(primaryEncounter)
-                  ? t("mark_for_discharge")
-                  : t("complete")}
-              </Button>
+              <EncounterProgressAction encounter={primaryEncounter} />
             )
           }
           editUrl={
