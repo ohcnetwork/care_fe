@@ -1,15 +1,19 @@
-import { AuthorRoleFilter } from "@/components/Facility/ConsultationDetails/AuthorRoleFilter";
 import QuestionnaireResponsesList, {
   ResponseCard,
 } from "@/components/Facility/ConsultationDetails/QuestionnaireResponsesList";
-import { QuestionnaireSearch } from "@/components/Questionnaire/QuestionnaireSearch";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/drawer";
-import { DateFilterButton } from "@/components/ui/multi-filter/dateFilter";
-import { dateFilter } from "@/components/ui/multi-filter/filterConfigs";
+import {
+  dateFilter,
+  organizationFilter,
+  questionnaireFilter,
+} from "@/components/ui/multi-filter/filterConfigs";
+import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
+import useMultiFilterState from "@/components/ui/multi-filter/utils/useMultiFilterState";
 import {
   FilterDateRange,
+  QuestionnaireFilterValue,
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -20,29 +24,27 @@ import {
 } from "@/hooks/useScopedQueryParams";
 import { responseListSearch } from "@/lib/router/search/encounter";
 import { cn } from "@/lib/utils";
+import { Organization } from "@/types/organization/organization";
+import organizationApi from "@/types/organization/organizationApi";
 import { QuestionnaireResponse } from "@/types/questionnaire/questionnaireResponse";
+import query from "@/Utils/request/query";
 import {
   dateQueryString,
   formatDateTime,
   formatName,
   parseLocalDate,
 } from "@/Utils/utils";
-import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Menu } from "lucide-react";
+import { ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface LeftCardProps {
   response: QuestionnaireResponse;
   isActive: boolean;
   onClick: () => void;
-  showTitle?: boolean;
 }
-function LeftCard({
-  response,
-  isActive,
-  onClick,
-  showTitle = true,
-}: LeftCardProps) {
+function LeftCard({ response, isActive, onClick }: LeftCardProps) {
   const { t } = useTranslation();
   return (
     <Card
@@ -54,11 +56,9 @@ function LeftCard({
     >
       <div className="flex items-center justify-between">
         <div>
-          {showTitle && (
-            <div className="mt-1 font-medium pb-1">
-              {response.questionnaire?.title}
-            </div>
-          )}
+          <div className="mt-1 font-medium pb-1">
+            {response.questionnaire?.title}
+          </div>
           <div className="font-medium text-xs">
             {formatDateTime(response.created_date)}
           </div>
@@ -80,17 +80,12 @@ interface LeftPanelProps {
   patientId: string;
   canAccess: boolean;
   responseId?: string;
-  questionnaireTitle: string;
   questionnaireSlug?: string;
   authorRoleId?: string;
-  onAuthorRoleChange: (roleId?: string) => void;
   createdDateAfter?: string;
   createdDateBefore?: string;
-  onDateChange: (range: FilterDateRange) => void;
-  handleQuestionnaireChange: (
-    questionnaireSlug?: string,
-    questionnaireTitle?: string,
-  ) => void;
+  /** The form, author role and date filters. */
+  filters: ReactNode;
   onResponseClick: (response: QuestionnaireResponse) => void;
 }
 
@@ -99,91 +94,16 @@ function LeftPanel({
   patientId,
   canAccess,
   responseId,
-  questionnaireTitle,
   questionnaireSlug,
   authorRoleId,
-  onAuthorRoleChange,
   createdDateAfter,
   createdDateBefore,
-  onDateChange,
-  handleQuestionnaireChange,
+  filters,
   onResponseClick,
 }: LeftPanelProps) {
-  const { t } = useTranslation();
-
   return (
     <>
-      <div className="relative w-full pb-2">
-        <QuestionnaireSearch
-          placeholder={
-            questionnaireSlug ? questionnaireTitle : t("select_forms")
-          }
-          subjectType="encounter"
-          onSelect={(q) => {
-            handleQuestionnaireChange(q.slug, q.title);
-          }}
-          trigger={
-            <Button
-              variant="outline"
-              role="combobox"
-              className="w-full border shadow-xs border-primary-600 justify-between h-auto min-h-[2.5rem] py-2"
-            >
-              <div className="flex justify-start items-center gap-2 text-primary-800 flex-1">
-                <span className="text-left whitespace-normal break-words">
-                  {questionnaireSlug ? questionnaireTitle : t("select_forms")}
-                </span>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0 ml-2">
-                {questionnaireSlug && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleQuestionnaireChange();
-                    }}
-                    className="h-5 w-5 p-0 hover:bg-gray-100"
-                  >
-                    <X className="size-4" />
-                  </Button>
-                )}
-                {!questionnaireSlug && (
-                  <ChevronDown className="size-4 flex-shrink-0" />
-                )}
-              </div>
-            </Button>
-          }
-        />
-      </div>
-      <AuthorRoleFilter
-        value={authorRoleId}
-        onChange={onAuthorRoleChange}
-        disabled={!canAccess}
-      />
-      <div className="space-y-1.5">
-        <DateFilterButton
-          filter={dateFilter("created_date", t("date"), longDateRangeOptions)}
-          selected={{
-            from: parseLocalDate(createdDateAfter),
-            to: parseLocalDate(createdDateBefore),
-          }}
-          onFilterChange={(_, value) =>
-            onDateChange(Array.isArray(value) ? {} : (value as FilterDateRange))
-          }
-          className="w-full max-w-none justify-start"
-        />
-        {(createdDateAfter || createdDateBefore) && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-auto px-0 py-1 text-xs"
-            onClick={() => onDateChange({})}
-          >
-            {t("clear_date_filter")}
-          </Button>
-        )}
-      </div>
+      {filters}
       <div className="flex-1 overflow-y-auto">
         <QuestionnaireResponsesList
           encounterId={encounterId}
@@ -198,7 +118,6 @@ function LeftPanel({
               response={response}
               isActive={responseId === response.id}
               onClick={() => onResponseClick(response)}
-              showTitle={!questionnaireSlug}
             />
           )}
         />
@@ -253,26 +172,40 @@ export const EncounterResponsesTab = ({
     if (isMobile) setIsDrawerOpen(false);
   };
 
-  const handleQuestionnaireChange = (
-    questionnaireSlug?: string,
-    questionnaireTitle?: string,
-  ) => {
-    if (questionnaireSlug && questionnaireTitle) {
-      setQueryParams({ ...qParams, questionnaireSlug, questionnaireTitle });
-    } else {
-      const {
-        questionnaireSlug: _questionnaireSlug,
-        questionnaireTitle: _questionnaireTitle,
-        ...rest
-      } = qParams;
-      setQueryParams(rest);
-    }
-  };
+  // The URL keeps only the role's id; the filter shows its name.
+  const { data: roleOrganization } = useQuery({
+    queryKey: ["organizations", "role", role, "selected"],
+    queryFn: query(organizationApi.get, {
+      pathParams: { id: role! },
+      // A stale id (e.g. from a shared URL) leaves the filter empty.
+      silent: true,
+    }),
+    enabled: !!role,
+  });
 
   // A filter change also clears the selected response.
-  const handleFilterChange = (filters: Record<string, string | undefined>) => {
-    const { responseId: _responseId, ...rest } = qParams;
-    setQueryParams({ ...rest, ...filters });
+  const onFilterUpdate = (filterQuery: Record<string, unknown>) => {
+    const { responseId: _responseId, ...next } = qParams;
+    for (const [key, value] of Object.entries(filterQuery)) {
+      switch (key) {
+        case "questionnaire": {
+          const questionnaire = value as QuestionnaireFilterValue | null;
+          next.questionnaireSlug = questionnaire?.slug;
+          next.questionnaireTitle = questionnaire?.title;
+          break;
+        }
+        case "role":
+          next.role = (value as Organization | null)?.id;
+          break;
+        case "created_date": {
+          const range = value as FilterDateRange | null;
+          next.created_date_after = range?.from && dateQueryString(range.from);
+          next.created_date_before = range?.to && dateQueryString(range.to);
+          break;
+        }
+      }
+    }
+    setQueryParams(next);
     if (!scoped)
       window.history.replaceState(
         window.history.state,
@@ -281,14 +214,56 @@ export const EncounterResponsesTab = ({
       );
   };
 
-  const handleAuthorRoleChange = (roleId?: string) =>
-    handleFilterChange({ role: roleId });
+  const {
+    selectedFilters,
+    handleFilterChange,
+    handleOperationChange,
+    handleClearAll,
+    handleClearFilter,
+  } = useMultiFilterState(
+    [
+      questionnaireFilter("questionnaire", t("form"), "encounter"),
+      organizationFilter("role", t("author_role"), "role"),
+      dateFilter("created_date", t("date"), longDateRangeOptions),
+    ],
+    onFilterUpdate,
+    {
+      questionnaire: questionnaireSlug
+        ? [
+            {
+              slug: questionnaireSlug,
+              title: questionnaireTitle || questionnaireSlug,
+            },
+          ]
+        : undefined,
+      role:
+        role &&
+        roleOrganization?.id === role &&
+        roleOrganization.org_type === "role"
+          ? [roleOrganization]
+          : undefined,
+      created_date:
+        created_date_after || created_date_before
+          ? {
+              from: parseLocalDate(created_date_after),
+              to: parseLocalDate(created_date_before),
+            }
+          : undefined,
+    },
+  );
 
-  const handleDateChange = ({ from, to }: FilterDateRange) =>
-    handleFilterChange({
-      created_date_after: from && dateQueryString(from),
-      created_date_before: to && dateQueryString(to),
-    });
+  const filters = (
+    <MultiFilter
+      compact
+      className="w-full"
+      selectedFilters={selectedFilters}
+      onFilterChange={handleFilterChange}
+      onOperationChange={handleOperationChange}
+      onClearAll={handleClearAll}
+      onClearFilter={handleClearFilter}
+      disabled={!canAccess}
+    />
+  );
 
   return (
     <div className="flex flex-col md:flex-row h-full">
@@ -300,12 +275,9 @@ export const EncounterResponsesTab = ({
           responseId={responseId}
           questionnaireSlug={questionnaireSlug}
           authorRoleId={role}
-          onAuthorRoleChange={handleAuthorRoleChange}
           createdDateAfter={created_date_after}
           createdDateBefore={created_date_before}
-          onDateChange={handleDateChange}
-          questionnaireTitle={questionnaireTitle || ""}
-          handleQuestionnaireChange={handleQuestionnaireChange}
+          filters={filters}
           onResponseClick={handleResponseClick}
         />
       </div>
@@ -324,7 +296,7 @@ export const EncounterResponsesTab = ({
               className="p-1.5"
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
-              <div className="flex min-h-0 flex-1 flex-col pt-3 pb-[env(safe-area-inset-bottom)]">
+              <div className="flex min-h-0 flex-1 flex-col gap-3 pt-3 pb-[env(safe-area-inset-bottom)]">
                 <LeftPanel
                   encounterId={encounterId}
                   patientId={patientId}
@@ -332,12 +304,9 @@ export const EncounterResponsesTab = ({
                   responseId={responseId}
                   questionnaireSlug={questionnaireSlug}
                   authorRoleId={role}
-                  onAuthorRoleChange={handleAuthorRoleChange}
                   createdDateAfter={created_date_after}
                   createdDateBefore={created_date_before}
-                  onDateChange={handleDateChange}
-                  questionnaireTitle={questionnaireTitle || ""}
-                  handleQuestionnaireChange={handleQuestionnaireChange}
+                  filters={filters}
                   onResponseClick={handleResponseClick}
                 />
               </div>
@@ -385,7 +354,6 @@ export const EncounterResponsesTab = ({
                         encounterId={encounterId}
                         readOnly={readOnly}
                         embedded={embedded}
-                        showTitle={!questionnaireSlug}
                         onTitleClick={() => {
                           setQueryParams({
                             ...qParams,
