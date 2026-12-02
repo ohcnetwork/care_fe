@@ -32,9 +32,6 @@ async function markEncounterAsComplete(page: Page) {
 
   const dialog = page.getByRole("alertdialog", { name: "Mark as Complete" });
   await expect(dialog).toBeVisible();
-  await expect(
-    page.getByText("This action will close Appointment, Token and Encounter"),
-  ).toBeVisible();
 
   await dialog.getByRole("button", { name: /^Mark as Complete/ }).click();
   await expect(

@@ -20,6 +20,25 @@ export const encounterRequiresDischarge = (encounter: EncounterRead) =>
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
 
+export const getAppointmentToClose = (encounter: EncounterRead) => {
+  const appointment = encounter.appointment;
+
+  if (
+    appointment?.id &&
+    !AppointmentFinalStatuses.includes(appointment.status)
+  ) {
+    return appointment;
+  }
+};
+
+export const getTokenToClose = (encounter: EncounterRead) => {
+  const token = encounter.appointment?.token;
+
+  if (token?.id && TokenActiveStatuses.includes(token.status)) {
+    return token;
+  }
+};
+
 export function useEncounterProgressController({
   encounter,
 }: {
@@ -27,16 +46,6 @@ export function useEncounterProgressController({
 }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const appointment = encounter.appointment;
-
-  const willCloseAppointment = Boolean(
-    appointment?.id && !AppointmentFinalStatuses.includes(appointment.status),
-  );
-
-  const willCloseToken = Boolean(
-    appointment?.token?.id &&
-    TokenActiveStatuses.includes(appointment.token.status),
-  );
 
   const { mutate: executeBatch, isPending } = useBatchRequest({
     onSuccess: ({ results }) => {
@@ -75,7 +84,9 @@ export function useEncounterProgressController({
   };
 
   const addAppointmentCloseRequestsToBatch = () => {
-    if (willCloseAppointment && appointment) {
+    const appointment = getAppointmentToClose(encounter);
+
+    if (appointment) {
       return {
         api: scheduleApi.appointments.update,
         referenceId: "appointment-closed",
@@ -92,19 +103,21 @@ export function useEncounterProgressController({
   };
 
   const addTokenCloseRequestToBatch = () => {
-    if (willCloseToken && appointment?.token) {
+    const token = getTokenToClose(encounter);
+
+    if (token) {
       return {
         api: tokenApi.update,
         referenceId: "token-closed",
         pathParams: {
           facility_id: encounter.facility.id,
-          queue_id: appointment.token.queue.id,
-          id: appointment.token.id,
+          queue_id: token.queue.id,
+          id: token.id,
         },
         body: {
-          ...appointment.token,
-          note: appointment.token.note,
-          sub_queue: appointment.token.sub_queue?.id || null,
+          ...token,
+          note: token.note,
+          sub_queue: token.sub_queue?.id || null,
           status: TokenStatus.FULFILLED,
         },
       };
@@ -181,7 +194,5 @@ export function useEncounterProgressController({
     completeAppointment,
     completeEncounter,
     isPending,
-    willCloseAppointment,
-    willCloseToken,
   };
 }

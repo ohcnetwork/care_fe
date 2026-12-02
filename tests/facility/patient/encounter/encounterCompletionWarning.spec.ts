@@ -18,11 +18,22 @@ test.describe("Encounter completion warning", () => {
     page: Page,
     appointmentStatus?: AppointmentStatus,
     includeToken = false,
-  ): Promise<Locator> {
+  ): Promise<{
+    dialog: Locator;
+    facilityId: string;
+    encounterId: string;
+    appointmentId?: string;
+    tokenId?: string;
+    queueId?: string;
+  }> {
     const facilityId = getFacilityId();
 
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(facilityId);
+
+    const appointmentId = appointmentStatus ? faker.string.uuid() : undefined;
+    const tokenId = includeToken ? faker.string.uuid() : undefined;
+    const queueId = includeToken ? faker.string.uuid() : undefined;
 
     if (appointmentStatus) {
       await page.route(
@@ -37,7 +48,7 @@ test.describe("Encounter completion warning", () => {
           const encounter: EncounterRead = await response.json();
 
           const appointment: AppointmentRead = {
-            id: faker.string.uuid(),
+            id: appointmentId!,
             facility: encounter.facility,
             patient: encounter.patient,
             resource_type:
@@ -70,7 +81,7 @@ test.describe("Encounter completion warning", () => {
             },
             token: includeToken
               ? {
-                  id: faker.string.uuid(),
+                  id: tokenId!,
                   number: 7,
                   note: "Completion warning token fixture",
                   status: "IN_PROGRESS" as TokenStatus,
@@ -83,7 +94,7 @@ test.describe("Encounter completion warning", () => {
                       "practitioner" as SchedulableResourceType.Practitioner,
                   },
                   queue: {
-                    id: faker.string.uuid(),
+                    id: queueId!,
                     name: "Test queue",
                     date: "2026-09-27",
                     is_primary: true,
@@ -112,15 +123,22 @@ test.describe("Encounter completion warning", () => {
       .getByRole("button", { name: "Mark as Completed" })
       .evaluate((element: HTMLButtonElement) => element.click());
 
-    return page.getByRole("alertdialog", {
-      name: "Mark as Complete",
-    });
+    return {
+      dialog: page.getByRole("alertdialog", {
+        name: "Mark as Complete",
+      }),
+      facilityId,
+      encounterId,
+      appointmentId,
+      tokenId,
+      queueId,
+    };
   }
 
   test("does not show a warning when the encounter has no appointment", async ({
     page,
   }) => {
-    const dialog = await openEncounter(page);
+    const { dialog } = await openEncounter(page);
 
     await expect(dialog).toBeVisible();
 
@@ -131,7 +149,7 @@ test.describe("Encounter completion warning", () => {
   test("shows the appointment warning when an active appointment is linked", async ({
     page,
   }) => {
-    const dialog = await openEncounter(
+    const { dialog } = await openEncounter(
       page,
       "in_consultation" as AppointmentStatus.IN_CONSULTATION,
     );
@@ -146,7 +164,7 @@ test.describe("Encounter completion warning", () => {
 
     await expect(
       dialog.getByText(
-        "This action will close the Appointment, Token and Encounter",
+        "This action will close Appointment, Token and Encounter",
         { exact: true },
       ),
     ).toHaveCount(0);
@@ -158,20 +176,21 @@ test.describe("Encounter completion warning", () => {
     ).toHaveCount(0);
   });
 
-  test("shows the combined warning when an active appointment and token are linked", async ({
+  test("shows the combined warning and sends all close requests when an active appointment and token are linked", async ({
     page,
   }) => {
-    const dialog = await openEncounter(
-      page,
-      "in_consultation" as AppointmentStatus.IN_CONSULTATION,
-      true,
-    );
+    const { dialog, facilityId, encounterId, appointmentId, tokenId, queueId } =
+      await openEncounter(
+        page,
+        "in_consultation" as AppointmentStatus.IN_CONSULTATION,
+        true,
+      );
 
     await expect(dialog).toBeVisible();
 
     await expect(
       dialog.getByText(
-        "This action will close the Appointment, Token and Encounter",
+        "This action will close Appointment, Token and Encounter",
         { exact: true },
       ),
     ).toBeVisible();
@@ -187,12 +206,75 @@ test.describe("Encounter completion warning", () => {
         exact: true,
       }),
     ).toHaveCount(0);
+
+    type CapturedBatchRequest = {
+      url: string;
+      method: string;
+      reference_id: string;
+      body: { status: string };
+    };
+
+    await page.route("**/api/v1/batch_requests/", async (route) => {
+      const { requests } = route.request().postDataJSON() as {
+        requests: CapturedBatchRequest[];
+      };
+
+      await route.fulfill({
+        json: {
+          results: requests.map(({ reference_id }) => ({
+            reference_id,
+            status_code: 200,
+            data: {},
+          })),
+        },
+      });
+    });
+
+    const batchRequestPromise = page.waitForRequest(
+      "**/api/v1/batch_requests/",
+    );
+
+    await dialog.getByRole("button", { name: /Mark as Complete/ }).click();
+
+    const batchRequest = await batchRequestPromise;
+    expect(batchRequest.method()).toBe("POST");
+    expect(new URL(batchRequest.url()).pathname).toBe(
+      "/api/v1/batch_requests/",
+    );
+    const { requests } = batchRequest.postDataJSON() as {
+      requests: CapturedBatchRequest[];
+    };
+
+    expect(requests).toHaveLength(3);
+
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          url: `/api/v1/encounter/${encounterId}/`,
+          method: "PUT",
+          reference_id: "encounter-closed",
+          body: expect.objectContaining({ status: "completed" }),
+        }),
+        expect.objectContaining({
+          url: `/api/v1/facility/${facilityId}/appointments/${appointmentId}/`,
+          method: "PUT",
+          reference_id: "appointment-closed",
+          body: expect.objectContaining({ status: "fulfilled" }),
+        }),
+        expect.objectContaining({
+          url: `/api/v1/facility/${facilityId}/token/queue/${queueId}/token/${tokenId}/`,
+          method: "PUT",
+          reference_id: "token-closed",
+          body: expect.objectContaining({ status: "FULFILLED" }),
+        }),
+      ]),
+    );
   });
 
   test("does not show a warning when the linked appointment is already fulfilled", async ({
     page,
   }) => {
-    const dialog = await openEncounter(
+    const { dialog } = await openEncounter(
       page,
       "fulfilled" as AppointmentStatus.FULFILLED,
     );
@@ -206,7 +288,7 @@ test.describe("Encounter completion warning", () => {
   test("shows the token-only warning when the appointment is fulfilled and the token is active", async ({
     page,
   }) => {
-    const dialog = await openEncounter(
+    const { dialog } = await openEncounter(
       page,
       "fulfilled" as AppointmentStatus.FULFILLED,
       true,
@@ -228,7 +310,7 @@ test.describe("Encounter completion warning", () => {
 
     await expect(
       dialog.getByText(
-        "This action will close the Appointment, Token and Encounter",
+        "This action will close Appointment, Token and Encounter",
         { exact: true },
       ),
     ).toHaveCount(0);

@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import {
-  encounterRequiresDischarge,
+  getAppointmentToClose,
+  getTokenToClose,
   useEncounterProgressController,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { PLUGIN_Component } from "@/PluginEngine";
@@ -30,28 +31,24 @@ export function MarkEncounterAsCompletedDialog({
   completeEverythingToMark?: boolean;
 } & React.ComponentProps<typeof AlertDialog>) {
   const { t } = useTranslation();
-  const {
-    completeEncounter,
-    completeEverything,
-    willCloseAppointment,
-    willCloseToken,
-  } = useEncounterProgressController({
-    encounter: encounter,
-  });
+  const { completeEncounter, completeEverything } =
+    useEncounterProgressController({
+      encounter,
+    });
 
   if (!encounter) return null;
 
-  const shouldShowCompletionWarning =
-    completeEverythingToMark &&
-    Boolean(encounter.appointment?.id || encounter.appointment?.token?.id) &&
-    !encounterRequiresDischarge(encounter) &&
-    (willCloseAppointment || willCloseToken);
+  const closesAppointment = !!getAppointmentToClose(encounter);
+  const closesToken = !!getTokenToClose(encounter);
 
-  const completionWarningKey = willCloseAppointment
-    ? willCloseToken
-      ? "appointment_and_token_will_be_closed_warning"
-      : "appointment_will_be_closed_warning"
-    : "token_will_be_closed_warning";
+  const closeWarning =
+    closesAppointment && closesToken
+      ? t("mark_everything_as_complete_description")
+      : closesAppointment
+        ? t("appointment_will_be_closed_warning")
+        : closesToken
+          ? t("token_will_be_closed_warning")
+          : null;
 
   return (
     <AlertDialog {...props}>
@@ -60,11 +57,11 @@ export function MarkEncounterAsCompletedDialog({
           <AlertDialogTitle>{t("mark_as_complete")}</AlertDialogTitle>
           <AlertDialogDescription className="flex flex-col gap-1">
             <span>{t("mark_encounter_as_complete_confirmation")}</span>
-            {shouldShowCompletionWarning && (
-              <div className="bg-yellow-50 flex gap-2 items-center justify-start rounded-md p-1">
+            {completeEverythingToMark && closeWarning && (
+              <div className="bg-yellow-50 flex gap-1 items-center justify-start rounded-md p-1">
                 <AlertTriangleIcon className="text-yellow-500 size-4" />
                 <span className="block text-sm text-yellow-900">
-                  {t(completionWarningKey)}
+                  {closeWarning}
                 </span>
               </div>
             )}
