@@ -131,13 +131,13 @@
 // A no-break space joins its words: it keeps a dose's number with its unit.
 #let _word-or-space = regex("[\\S\\x{A0}]+|[\\s--\\x{A0}]+")
 
-#let _break-word(word, width) = {
+#let _break-word(word, width, style: (:)) = {
   let lines = ()
   let line = ""
   for piece in word.matches(_break-after).map(m => m.text).filter(p => p != "") {
-    let units = if measure(text(piece)).width > width { piece.clusters() } else { (piece,) }
+    let units = if measure(text(..style, piece)).width > width { piece.clusters() } else { (piece,) }
     for unit in units {
-      if line != "" and measure(text(line + unit)).width > width {
+      if line != "" and measure(text(..style, line + unit)).width > width {
         lines.push(line)
         line = unit
       } else {
@@ -149,24 +149,64 @@
   lines.join(linebreak())
 }
 
+#let _plain(body) = {
+  if type(body) == str { return body }
+  if type(body) != content { return "" }
+  if body.has("text") and type(body.text) == str { return body.text }
+  let parts = if body.has("children") { body.children } else if body.has("body") {
+    (body.body,)
+  } else if body.has("child") { (body.child,) } else { () }
+  parts.map(_plain).join(" ", default: "")
+}
+
+// Shorter words fit every column we print. The narrowest, the A5
+// prescription's Duration, has about 40pt for 9pt text, and 7 average Figtree
+// letters take about 33pt.
+#let _min-long-word = 8
+
 /// Breaks words wider than their cell, like CSS `overflow-wrap: anywhere`
 /// (Typst can't: typst/typst#674). Uses line breaks, not zero-width spaces,
 /// which PDF viewers drop characters next to when copying. Matches up to 100
 /// words at a time: past ~500 show-rule matches in one paragraph, Typst fails
 /// with "maximum grouping depth exceeded".
-#let fit-words(body) = layout(size => {
-  show regex("\\S+(?:\\s+\\S+){0,99}"): words => context {
-    words.text.matches(_word-or-space).map(m => {
-      let t = m.text
-      if t.trim() == "" or measure(text(t)).width <= size.width { t } else {
-        t.split("\u{a0}").map(w => {
-          if measure(text(w)).width <= size.width { w } else { _break-word(w, size.width) }
-        }).join(" ")
-      }
-    }).join()
+///
+/// Only words of `_min-long-word` or more characters are measured, and text
+/// without one is returned as is: measuring every word made large tables
+/// several times slower and kept their layouts in Typst's cache, about 1 GB
+/// per 1,000 rows.
+#let fit-words(body) = {
+  let long = _plain(body).split(regex("[\\s--\\x{A0}]+")).filter(w => w.clusters().len() >= _min-long-word)
+  if long.len() == 0 { return body }
+
+  // Plain text is rebuilt directly: a show rule costs more.
+  let (style, string) = if type(body) == str { ((:), body) } else if (
+    body.func() == text and type(body.text) == str
+  ) {
+    let style = body.fields()
+    let string = style.remove("text")
+    (style, string)
+  } else { (none, none) }
+
+  let fit(t, width, style: (:)) = {
+    if t.trim() == "" or t.clusters().len() < _min-long-word or measure(text(..style, t)).width <= width {
+      return t
+    }
+    t.split("\u{a0}").map(w => {
+      if measure(text(..style, w)).width <= width { w } else { _break-word(w, width, style: style) }
+    }).join(" ")
   }
-  body
-})
+
+  layout(size => {
+    if style != none {
+      if long.all(w => measure(text(..style, w)).width <= size.width) { return body }
+      return text(..style, string.matches(_word-or-space).map(m => fit(m.text, size.width, style: style)).join())
+    }
+    show regex("\\S+(?:\\s+\\S+){0,99}"): words => context {
+      words.text.matches(_word-or-space).map(m => fit(m.text, size.width)).join()
+    }
+    body
+  })
+}
 
 // A task list's checkbox, drawn: Figtree has no ☐ or ☑.
 #let _checkbox(checked) = box(
@@ -247,8 +287,10 @@
   show table.cell: cell => {
     let spanned = range(cell.x, cell.x + cell.colspan)
     if spanned.all(x => columns.at(x) == auto) { return cell }
+    let fitted = fit-words(cell.body)
+    if fitted == cell.body { return cell }
     let inset = if type(cell.inset) == dictionary { cell.inset } else { (rest: cell.inset) }
-    pad(..inset, align(cell.align, fit-words(cell.body)))
+    pad(..inset, align(cell.align, fitted))
   }
   body
 }
