@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pill, Utensils } from "lucide-react";
+import { FileTextIcon, SyringeIcon, UtensilsIcon } from "lucide-react";
 import React, { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -19,7 +19,6 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { MedicationRequestEmptyState as EmptyState } from "@/components/Medicine/MedicationRequestTable";
 
-import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
@@ -39,8 +38,6 @@ import {
   ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DiscontinueConfirmDialog } from "./DiscontinueConfirmDialog";
 import { GroupedMedicationRow } from "./GroupedMedicationRow";
 import { MedicineAdminDialog } from "./MedicineAdminDialog";
 import { MedicineAdminSheet } from "./MedicineAdminSheet";
@@ -63,6 +60,8 @@ interface AdministrationTabProps {
   canAccess: boolean;
   canWrite: boolean;
   showTimeLine?: boolean;
+  /** The kind of product to administer. Medications, unless set. */
+  productType?: AdministrableProductType;
 }
 
 interface TimeSlotHeaderProps {
@@ -127,13 +126,12 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   canAccess,
   canWrite,
   showTimeLine = false,
+  productType: selectedProductType = ProductKnowledgeType.medication,
 }) => {
   const { t } = useTranslation();
   const subpathMatch = useRouteParams("/facility/:facilityId");
   const facilityIdExists = !!subpathMatch?.facilityId;
   const { facilityId } = useCurrentFacilitySilently();
-  const [selectedProductType, setSelectedProductType] =
-    useState<AdministrableProductType>(ProductKnowledgeType.medication);
   const isMedication = selectedProductType === ProductKnowledgeType.medication;
 
   const currentDate = new Date();
@@ -299,12 +297,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
   // State for grouped display
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-  const [discontinueDialogOpen, setDiscontinueDialogOpen] = useState(false);
-  const [itemToDiscontinue, setItemToDiscontinue] = useState<{
-    type: "single" | "group";
-    medication?: MedicationRequestRead;
-    group?: GroupedMedication;
-  } | null>(null);
   const [selectedGroupForAdmin, setSelectedGroupForAdmin] =
     useState<GroupedMedication | null>(null);
 
@@ -321,22 +313,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
     return new Date(sortedAdmins[0].occurrence_period_start);
   }, [administrationResults]);
-
-  // Mutations
-  const { mutate: discontinueMedication } = useMutation({
-    mutationFn: mutate(medicationRequestApi.upsert, {
-      pathParams: { patientId },
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["medication_requests_active"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["medication_requests_stopped"],
-      });
-      queryClient.invalidateQueries({ queryKey: ["medication_requests"] });
-    },
-  });
 
   // Handlers
   const handlePreviousSlot = useCallback(() => {
@@ -455,59 +431,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       return next;
     });
   }, []);
-
-  const handleDiscontinueClick = useCallback(
-    (medication: MedicationRequestRead) => {
-      setItemToDiscontinue({ type: "single", medication });
-      setDiscontinueDialogOpen(true);
-    },
-    [],
-  );
-
-  const handleDiscontinueGroupClick = useCallback(
-    (group: GroupedMedication) => {
-      setItemToDiscontinue({ type: "group", group });
-      setDiscontinueDialogOpen(true);
-    },
-    [],
-  );
-
-  const handleConfirmDiscontinue = useCallback(() => {
-    if (!itemToDiscontinue) return;
-
-    if (itemToDiscontinue.type === "group" && itemToDiscontinue.group) {
-      // Discontinue all active medications in the group
-      const activeRequests = itemToDiscontinue.group.requests.filter((r) =>
-        ACTIVE_MEDICATION_STATUSES.includes(
-          r.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
-        ),
-      );
-
-      discontinueMedication({
-        datapoints: activeRequests.map((medication) => ({
-          ...medication,
-          status: "ended" as const,
-          encounter: encounterId,
-        })),
-      });
-    } else if (
-      itemToDiscontinue.type === "single" &&
-      itemToDiscontinue.medication
-    ) {
-      discontinueMedication({
-        datapoints: [
-          {
-            ...itemToDiscontinue.medication,
-            status: "ended" as const,
-            encounter: encounterId,
-          },
-        ],
-      });
-    }
-
-    setDiscontinueDialogOpen(false);
-    setItemToDiscontinue(null);
-  }, [discontinueMedication, encounterId, itemToDiscontinue]);
 
   const handleAdministerGroup = useCallback(
     (group: GroupedMedication) => {
@@ -687,8 +610,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                       onAdminister={handleAdminister}
                       onAdministerGroup={handleAdministerGroup}
                       onEditAdministration={handleEditAdministration}
-                      onDiscontinue={handleDiscontinueClick}
-                      onDiscontinueGroup={handleDiscontinueGroupClick}
+                      patientId={patientId}
                       canWrite={canWrite}
                       productType={selectedProductType}
                     />
@@ -726,88 +648,54 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     <div className="flex flex-col gap-4 mx-2">
       {!showTimeLine && (
         <div className="flex flex-col gap-3">
-          {/* Search and Actions Row */}
-          <div className="flex justify-between items-center gap-3 flex-wrap">
-            <div className="flex flex-wrap flex-1 gap-2">
-              <Tabs
-                value={selectedProductType}
-                onValueChange={(value) => {
-                  setSelectedProductType(value as AdministrableProductType);
-                  setSearchQuery("");
-                }}
-              >
-                <TabsList>
-                  <TabsTrigger value={ProductKnowledgeType.medication}>
-                    <Pill className="size-4" />
-                    {t("medications")}
-                  </TabsTrigger>
-                  <TabsTrigger value={ProductKnowledgeType.nutritional_product}>
-                    <Utensils className="size-4" />
-                    {t("nutrition")}
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-              <div className="flex items-center gap-2 flex-1 min-w-[200px] max-w-sm bg-white border rounded-lg px-3 py-1.5">
-                <CareIcon icon="l-search" className="text-lg text-gray-400" />
-                <Input
-                  placeholder={
-                    isMedication
-                      ? t("search_medication")
-                      : t("search_nutritional_product")
-                  }
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="flex-1 shadow-none border-0 bg-transparent text-sm outline-none focus-visible:ring-0 py-0! placeholder:text-gray-400 h-6 px-0"
-                />
-                {searchQuery && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("clear_search")}
-                    className="h-6 w-6 p-0 text-gray-400 hover:text-gray-600"
-                    onClick={() => setSearchQuery("")}
-                  >
-                    <CareIcon icon="l-times" className="text-base" />
-                  </Button>
-                )}
-              </div>
+          {/* One wrapping row: search on the left, actions on the right. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-64">
+              <Input
+                placeholder={
+                  isMedication
+                    ? t("search_medication")
+                    : t("search_nutritional_product")
+                }
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {facilityIdExists && (
+                <Button
+                  asChild
+                  variant="outline"
+                  disabled={
+                    !activeMedications?.results?.length &&
+                    !stoppedMedications?.results?.length
+                  }
+                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                >
+                  <HrefLink
+                    href={`../${encounterId}/type/${selectedProductType}/administrations/print`}
+                  >
+                    <FileTextIcon className="size-4" />
+                    {isMedication
+                      ? t("view_drug_chart")
+                      : t("view_intake_chart")}
+                  </HrefLink>
+                </Button>
+              )}
               {canWrite && (
                 <Button
-                  variant="outline"
-                  className="text-emerald-600 border-emerald-600 hover:bg-emerald-50"
                   onClick={() => setIsSheetOpen(true)}
                   disabled={
                     !activeMedications?.results?.length || !administrations
                   }
                 >
-                  <CareIcon
-                    icon={isMedication ? "l-syringe" : "l-utensils"}
-                    className="mr-2 size-4"
-                  />
+                  {isMedication ? (
+                    <SyringeIcon className="size-4" />
+                  ) : (
+                    <UtensilsIcon className="size-4" />
+                  )}
                   {isMedication ? t("administer_medicine") : t("record_intake")}
                 </Button>
-              )}
-              {facilityIdExists && (
-                <HrefLink
-                  href={`../${encounterId}/type/${selectedProductType}/administrations/print`}
-                >
-                  <Button
-                    variant="outline"
-                    disabled={
-                      !activeMedications?.results?.length &&
-                      !stoppedMedications?.results?.length
-                    }
-                    size="sm"
-                    className="h-9"
-                  >
-                    <CareIcon icon="l-file-medical-alt" className="mr-2" />
-                    {isMedication
-                      ? t("view_drug_chart")
-                      : t("view_intake_chart")}
-                  </Button>
-                </HrefLink>
               )}
             </div>
           </div>
@@ -887,15 +775,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
           productType={selectedProductType}
         />
       )}
-
-      <DiscontinueConfirmDialog
-        open={discontinueDialogOpen}
-        onOpenChange={setDiscontinueDialogOpen}
-        medication={itemToDiscontinue?.medication}
-        group={itemToDiscontinue?.group}
-        onConfirm={handleConfirmDiscontinue}
-        productType={selectedProductType}
-      />
     </div>
   );
 };
