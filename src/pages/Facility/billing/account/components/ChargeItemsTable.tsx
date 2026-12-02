@@ -239,7 +239,9 @@ function ChargeItemsTable({
         status: qParams.status,
         service_resource: qParams.service_resource,
         created_by: qParams.created_by,
-        ordering: qParams.ordering,
+        // Many charge items share a title. `created_date` breaks the tie so that
+        // limit-offset pages don't overlap or skip charge items.
+        ordering: qParams.ordering && `${qParams.ordering},created_date`,
         title: qParams.title,
         ...getDateQueryParams(),
       },
