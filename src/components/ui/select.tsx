@@ -70,7 +70,10 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
       data-slot="select-group"
-      className={cn("scroll-my-1 p-1", className)}
+      className={cn(
+        "scroll-my-1 border-border border-t p-1 first:border-t-0",
+        className,
+      )}
       {...props}
     />
   );
@@ -185,7 +188,10 @@ function SelectLabel({
   return (
     <SelectPrimitive.GroupLabel
       data-slot="select-label"
-      className={cn("text-muted-foreground px-2 py-1.5 text-xs", className)}
+      className={cn(
+        "text-soft-foreground px-2 pt-1.5 pb-0.5 text-xs",
+        className,
+      )}
       {...props}
     />
   );

@@ -17,6 +17,7 @@ import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticR
 import { EDITABLE_SERVICE_REQUEST_STATUSES } from "@/types/emr/serviceRequest/serviceRequest";
 import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { ServiceRequestCompletion } from "./components/ServiceRequestCompletion";
+import { ServiceRequestEncounter } from "./components/ServiceRequestEncounter";
 import { ServiceRequestHeader } from "./components/ServiceRequestHeader";
 import {
   SECTION_HIGHLIGHT_CLASS,
@@ -212,17 +213,23 @@ export default function ServiceRequestShow({
         )}
       >
         <div className="space-y-6">
-          {/* Phones give Back its own row so the patient details keep the width */}
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
-            <BackButton variant="outline">
-              <ArrowLeft />
-              {t("back")}
-            </BackButton>
-            <PatientHeader
-              patient={request.encounter.patient}
+          <div className="space-y-3">
+            {/* Phones give Back its own row so the patient details keep the width */}
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <BackButton variant="outline">
+                <ArrowLeft />
+                {t("back")}
+              </BackButton>
+              <PatientHeader
+                patient={request.encounter.patient}
+                facilityId={facilityId}
+                variant="encounter"
+                className="w-full min-w-0 sm:w-auto sm:flex-1"
+              />
+            </div>
+            <ServiceRequestEncounter
+              encounter={request.encounter}
               facilityId={facilityId}
-              variant="encounter"
-              className="w-full min-w-0 sm:w-auto sm:flex-1"
             />
           </div>
 
