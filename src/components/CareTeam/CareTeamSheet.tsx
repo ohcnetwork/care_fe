@@ -262,6 +262,7 @@ export function CareTeamSheet({
                                   <Button
                                     variant="ghost"
                                     size="icon"
+                                    aria-label={t("more_options")}
                                     disabled={isPending}
                                     className="cursor-pointer"
                                   >
@@ -294,6 +295,7 @@ export function CareTeamSheet({
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                aria-label={t("remove")}
                                 onClick={() =>
                                   confirmRemoveMember(member.member)
                                 }
