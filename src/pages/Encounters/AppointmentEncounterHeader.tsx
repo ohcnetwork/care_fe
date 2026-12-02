@@ -181,7 +181,9 @@ export const AppointmentEncounterHeader = ({
   canWritePrimaryEncounter: boolean;
 }) => {
   const { t } = useTranslation();
-  const isCompact = useBreakpoints({ default: true, md: false });
+  // Without appointment actions, the encounter actions fit inline on mobile.
+  const isCompact =
+    useBreakpoints({ default: true, md: false }) && !!appointment;
   const queryClient = useQueryClient();
 
   const { completeEverything, completeAppointment, isPending } =
