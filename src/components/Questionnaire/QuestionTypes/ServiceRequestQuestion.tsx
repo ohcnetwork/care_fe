@@ -1040,6 +1040,8 @@ export function ServiceRequestQuestion({
       <div className="flex flex-wrap items-center gap-2 w-full">
         <div className="flex-1 min-w-[200px]">
           <ActivityDefinitionTreeSelect
+            // Loaded categories belong to one facility, so start over for another.
+            key={facilityId}
             facilityId={facilityId}
             value={selectedSlugs}
             onChange={handleActivityDefinitionsChange}

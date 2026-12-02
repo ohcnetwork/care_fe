@@ -618,8 +618,10 @@ function TreeSelect(props: TreeSelectProps) {
                   {name}
                 </label>
               ) : (
-                // A grouping branch: its name labels the expand button, so
-                // clicking the name expands it.
+                // A grouping branch: its name labels the expand button (a
+                // button is labelable), so clicking the name clicks the
+                // button. The button's aria-label still names it for
+                // assistive technology, as "Expand <name>".
                 <label
                   htmlFor={toggleId}
                   className={cn(
