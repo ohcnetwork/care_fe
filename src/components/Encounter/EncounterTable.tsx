@@ -336,8 +336,12 @@ function LocationLabel({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* Above the row's link, so the tooltip opens on hover. */}
-        <span className="relative z-10 block w-fit max-w-full truncate text-sm">
+        {/* Above the row's link, so the tooltip opens on hover, and
+            focusable, so it opens from the keyboard too (as on the card). */}
+        <span
+          tabIndex={0}
+          className="relative z-10 block w-fit max-w-full truncate rounded-sm text-sm outline-0 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           {label}
         </span>
       </TooltipTrigger>
