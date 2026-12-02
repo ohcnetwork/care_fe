@@ -66,8 +66,9 @@ export function CallNextTokenAction({
     appointment.facility.id,
   );
   // `isPending` reaches the next render a tick late; without this a fast
-  // double click would serve two patients.
-  const callingRef = useRef(false);
+  // double click would serve two patients. It holds the appointment served
+  // from, as the action can stay mounted on the next patient's encounter.
+  const callingRef = useRef<string>(undefined);
 
   const { token } = appointment;
   const facilityId = appointment.facility.id;
@@ -122,11 +123,13 @@ export function CallNextTokenAction({
       servicePoint && preferredCategories[servicePoint.id],
     ],
     queryFn: async ({ signal }) => {
+      // Any service point can be picked: count every token yet to be served.
+      if (!servicePoint) return (await listNextTokens({}, signal)).count;
       const [called, waiting] = await Promise.all([
-        servicePoint && listNextTokens({ sub_queue: servicePoint.id }, signal),
-        listNextTokens(waitingParams(servicePoint?.id), signal),
+        listNextTokens({ sub_queue: servicePoint.id }, signal),
+        listNextTokens(waitingParams(servicePoint.id), signal),
       ]);
-      return (called?.count ?? 0) + waiting.count;
+      return called.count + waiting.count;
     },
     enabled: enabled && servicePoints.length > 0,
     refetchInterval: careConfig.appointmentAndQueueRefreshInterval,
@@ -149,7 +152,7 @@ export function CallNextTokenAction({
     onSuccess: (next, servicePoint) => {
       queryClient.invalidateQueries({ queryKey: ["tokens", queueId] });
       if (!next) {
-        callingRef.current = false;
+        callingRef.current = undefined;
         toast.info(t("no_patient_is_waiting"));
         return;
       }
@@ -162,13 +165,13 @@ export function CallNextTokenAction({
       openTokenEncounter({ queueId, tokenId: next.id });
     },
     onError: () => {
-      callingRef.current = false;
+      callingRef.current = undefined;
     },
   });
 
   const callNext = (servicePoint: TokenSubQueueRead) => {
-    if (callingRef.current) return;
-    callingRef.current = true;
+    if (callingRef.current === appointment.id) return;
+    callingRef.current = appointment.id;
     serveNext(servicePoint);
   };
 

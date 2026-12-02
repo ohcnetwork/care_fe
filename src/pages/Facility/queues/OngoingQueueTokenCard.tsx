@@ -433,9 +433,8 @@ function TokenEncounterButton({
       queryClient.invalidateQueries({
         queryKey: ["token-queue-summary", facilityId, token.queue.id],
       });
+      openEncounter();
     },
-    // Open the encounter even if the token couldn't be moved.
-    onSettled: openEncounter,
   });
   const isPending = isMoving || isOpening;
 
