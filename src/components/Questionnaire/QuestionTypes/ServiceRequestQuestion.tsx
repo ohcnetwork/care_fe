@@ -5,7 +5,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -15,6 +22,7 @@ import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageRespo
 import { FieldError } from "@/components/Questionnaire/QuestionTypes/FieldError";
 import { PendingServiceRequests } from "@/components/Questionnaire/QuestionTypes/PendingServiceRequests";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import { usePendingAnswer } from "@/components/QuestionnaireV2/form/pendingAnswers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -481,6 +489,7 @@ export function ServiceRequestQuestion({
   );
   // Definitions ticked in the picker whose service requests are not added yet.
   const [queuedSlugs, setQueuedSlugs] = useState<string[]>([]);
+  usePendingAnswer(queuedSlugs.length > 0);
   const serviceRequests =
     (questionnaireResponse.values?.[0]
       ?.value as ServiceRequestApplyActivityDefinitionSpec[]) || [];
@@ -490,32 +499,34 @@ export function ServiceRequestQuestion({
       ...queuedSlugs,
     ]),
   );
-  // The latest requests, including a write that hasn't rendered yet. Handlers
-  // build on it, so one that runs before the next render (or after an await)
-  // never drops another write. It is null once the question unmounts, so a
-  // late undo does nothing.
-  const latestServiceRequests = useRef<
-    ServiceRequestApplyActivityDefinitionSpec[] | null
-  >(serviceRequests);
-  useEffect(() => {
-    latestServiceRequests.current = serviceRequests;
+  // Removing an earlier repeat row changes this row's response callback.
+  // An outstanding Undo or template load needs both its current rows and writer.
+  const latestResponse = useRef<{
+    requests: ServiceRequestApplyActivityDefinitionSpec[];
+    write: (value: ServiceRequestApplyActivityDefinitionSpec[]) => void;
+  } | null>(null);
+  useLayoutEffect(() => {
+    latestResponse.current = {
+      requests: serviceRequests,
+      write: (value) =>
+        updateQuestionnaireResponseCB(
+          [{ type: "service_request", value }],
+          questionnaireResponse.question_id,
+        ),
+    };
+    return () => {
+      latestResponse.current = null;
+    };
   });
-  useEffect(
-    () => () => {
-      latestServiceRequests.current = null;
-    },
-    [],
-  );
   const currentServiceRequests = () =>
-    latestServiceRequests.current ?? serviceRequests;
+    latestResponse.current?.requests ?? serviceRequests;
   const writeServiceRequests = (
     value: ServiceRequestApplyActivityDefinitionSpec[],
   ) => {
-    latestServiceRequests.current = value;
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value }],
-      questionnaireResponse.question_id,
-    );
+    const response = latestResponse.current;
+    if (!response) return;
+    response.requests = value;
+    response.write(value);
   };
   const [activityDefinitionsMap, setActivityDefinitionsMap] = useState<
     Record<string, ActivityDefinitionReadSpec>
@@ -733,6 +744,10 @@ export function ServiceRequestQuestion({
       definition && !added.has(definition.slug) ? [definition] : [],
     );
     if (definitions.length > 0) {
+      setActivityDefinitionsMap((previous) => ({
+        ...previous,
+        ...Object.fromEntries(definitions.map((def) => [def.slug, def])),
+      }));
       writeServiceRequests([
         ...current,
         ...definitions.map(
@@ -834,7 +849,7 @@ export function ServiceRequestQuestion({
         action: {
           label: t("undo"),
           onClick: () => {
-            const latest = latestServiceRequests.current;
+            const latest = latestResponse.current?.requests;
             if (!latest) return;
             const present = new Set(latest.map((sr) => sr.activity_definition));
             const restored = removed.filter(

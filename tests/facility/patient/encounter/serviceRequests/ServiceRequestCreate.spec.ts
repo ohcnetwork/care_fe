@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -32,6 +32,20 @@ test.use({
 let facilityId: string;
 let patientId: string;
 let encounterId: string;
+
+async function holdRequests(page: Page, matches: (url: URL) => boolean) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let count = 0;
+  await page.route(matches, async (route) => {
+    count++;
+    await gate;
+    await route.continue();
+  });
+  return { count: () => count, release };
+}
 
 test.beforeEach(async () => {
   facilityId = getFacilityId();
@@ -162,6 +176,23 @@ test.describe("Patient Service Request Tab", () => {
           .setChecked(ticked);
       };
       await setTicked(first, true);
+      const nextSearch = await holdRequests(
+        page,
+        (url) =>
+          url.pathname.endsWith("/activity_definition/") &&
+          url.searchParams.get("title") === second,
+      );
+      try {
+        await search.fill(second);
+        await expect.poll(nextSearch.count).toBe(1);
+        await expect(
+          page
+            .getByRole("tree")
+            .getByRole("checkbox", { name: first, exact: true }),
+        ).toBeHidden();
+      } finally {
+        nextSearch.release();
+      }
       await setTicked(second, true);
       await setTicked(third, true);
       // The panel stays open while ticking, so a definition can be unticked.
@@ -186,6 +217,61 @@ test.describe("Patient Service Request Tab", () => {
       await expect(rows.filter({ hasText: third })).toHaveCount(1);
       await expect(rows.filter({ hasText: second })).toHaveCount(0);
     });
+  });
+
+  test("should wait for a checked definition before saving orders", async ({
+    page,
+  }) => {
+    const [first, second] = ACTIVITY_DEFINITIONS;
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    const tree = page.getByRole("tree");
+    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    await tree.getByRole("checkbox", { name: first, exact: true }).check();
+    const cards = block.locator('[data-slot="collapsible"]');
+    await expect(cards.filter({ hasText: first })).toBeVisible();
+
+    const details = await holdRequests(page, (url) =>
+      /\/activity_definition\/[^/]+\/$/.test(url.pathname),
+    );
+    const save = page.getByRole("button", {
+      name: "Save Changes",
+      exact: true,
+    });
+    const minimize = page.getByRole("button", {
+      name: "Minimize",
+      exact: true,
+    });
+    try {
+      await tree.getByRole("checkbox", { name: second, exact: true }).check();
+      await expect.poll(details.count).toBe(1);
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(save).toBeDisabled();
+      await expect(minimize).toBeDisabled();
+      await page.keyboard.press("Shift+Enter");
+    } finally {
+      details.release();
+    }
+
+    await expect(cards.filter({ hasText: second })).toBeVisible();
+    await expect(save).toBeEnabled();
+    await expect(minimize).toBeEnabled();
+    await submitAndExpectSuccess(page);
+    await clickTabOrMenuItem(page, /service requests/i);
+    const rows = page.locator(
+      '[data-slot="table-body"] [data-slot="table-row"]',
+    );
+    await expect(rows.filter({ hasText: first })).toHaveCount(1);
+    await expect(rows.filter({ hasText: second })).toHaveCount(1);
+    expect(details.count()).toBe(1);
   });
 
   test("should undo unticking a definition", async ({ page }) => {
@@ -235,6 +321,86 @@ test.describe("Patient Service Request Tab", () => {
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText(first);
     await expect(cards.nth(1)).toContainText(second);
+  });
+
+  test("Undo restores the same repeat row after an earlier row is removed", async ({
+    page,
+  }) => {
+    const questionnaireId = crypto.randomUUID();
+    await page.route(`**/api/v1/questionnaire/${questionnaireId}/`, (route) =>
+      route.fulfill({
+        json: {
+          id: questionnaireId,
+          version: "1",
+          slug: "repeat-orders",
+          title: "Repeat orders",
+          status: "active",
+          subject_type: "encounter",
+          questions: [
+            {
+              id: "order-group",
+              link_id: "order-group",
+              text: "Orders",
+              type: "group",
+              repeats: true,
+              questions: [
+                {
+                  id: "tests",
+                  link_id: "tests",
+                  text: "Tests",
+                  type: "structured",
+                  structured_type: "service_request",
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaireId}`,
+    );
+    const addRow = page.getByRole("button", {
+      name: "Add Another",
+      exact: true,
+    });
+    await addRow.click();
+    await addRow.click();
+    await addRow.click();
+    const rows = page.locator("[data-group-row]");
+    const select = { name: "Select activity definition", exact: true };
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+    });
+    const [first, second] = ACTIVITY_DEFINITIONS;
+    for (const [index, definition] of [first, second].entries()) {
+      const row = rows.nth(index + 1);
+      await row.getByRole("button", select).click();
+      await search.fill(definition);
+      await page
+        .getByRole("checkbox", { name: definition, exact: true })
+        .check();
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(search).toBeHidden();
+      await expect(row.locator('[data-slot="collapsible"]')).toContainText(
+        definition,
+      );
+    }
+
+    await rows.nth(1).getByRole("button", select).click();
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
+    await search.press("Escape");
+    await page
+      .getByRole("button", { name: "Remove Orders (1)", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(
+      rows.first().locator('[data-slot="collapsible"]'),
+    ).toContainText(first);
+    await expect(
+      rows.last().locator('[data-slot="collapsible"]'),
+    ).toContainText(second);
   });
 
   test("should retry a category whose contents failed to load", async ({
@@ -296,7 +462,17 @@ test.describe("Patient Service Request Tab", () => {
     const rootCategories = (url: URL) =>
       url.pathname.endsWith("/resource_category/") &&
       url.searchParams.get("parent") === "";
-    await page.route(rootCategories, (route) => route.abort());
+    let retryReady = false;
+    await page.route(rootCategories, (route) =>
+      retryReady
+        ? route.fulfill({
+            json: {
+              count: 1,
+              results: [{ slug: "imaging", title: "Imaging" }],
+            },
+          })
+        : route.abort(),
+    );
     await page.goto(
       `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
     );
@@ -330,14 +506,14 @@ test.describe("Patient Service Request Tab", () => {
     ).toBeVisible();
     await expect(failed).toBeVisible();
 
-    await page.unroute(rootCategories);
+    retryReady = true;
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     await retry.focus();
     await page.keyboard.press("Enter");
     // The button goes away while retrying, so focus returns to the search box.
     await expect(search).toBeFocused();
     await expect(
-      page.getByRole("treeitem", { name: "Lab Tests", exact: true }),
+      page.getByRole("treeitem", { name: "Imaging", exact: true }),
     ).toBeVisible();
     await expect(failed).toBeHidden();
   });

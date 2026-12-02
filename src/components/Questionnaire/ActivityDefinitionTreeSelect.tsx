@@ -1,8 +1,4 @@
-import {
-  keepPreviousData,
-  useQueries,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -292,7 +288,6 @@ export default function ActivityDefinitionTreeSelect({
       queryParams: { title: search, status: Status.active },
     }),
     enabled: !!search,
-    placeholderData: keepPreviousData,
   });
   const { contents, load } = useCategoryContents(facilityId);
   const loaded = Object.values(contents);
