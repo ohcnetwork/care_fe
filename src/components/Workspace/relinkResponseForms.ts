@@ -84,10 +84,12 @@ export async function relinkResponseForms(
             silent: true,
           });
         } catch (error) {
-          // Only a 404 means the form is not here; without access (403) the
-          // responses are still listed by id.
-          if (!(error instanceof HTTPError)) throw error;
-          if (error.status === 404) missing.add(id);
+          // A 404 means the form is not here; without access (403) the
+          // responses are still listed by id. Any other failure stops the save.
+          if (error instanceof HTTPError && error.status === 404)
+            missing.add(id);
+          else if (!(error instanceof HTTPError && error.status === 403))
+            throw error;
         }
       },
     ),
