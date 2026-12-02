@@ -100,7 +100,9 @@ export default function PrescriptionsPreviewTable({
       )}
     >
       {prescriptions.map((prescription, index) => (
-        <React.Fragment key={index}>
+        // Keyed by the prescription, so a card keeps its own state when a
+        // search or a page change moves it.
+        <React.Fragment key={prescription?.id ?? `loading-${index}`}>
           {index !== 0 && <div className="col-span-full h-8 bg-gray-50" />}
           <PrescriptionCard
             prescription={prescription}

@@ -79,7 +79,7 @@ export default function EncounterActiveMedications({
   );
 
   // An encounter has few medications: load them all, then filter here.
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["medication_requests", patientId, encounterId, "all"],
     queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
@@ -131,6 +131,17 @@ export default function EncounterActiveMedications({
 
       {isLoading ? (
         <TableSkeleton count={5} />
+      ) : isError ? (
+        // A failed load must not read as "no medications".
+        <EmptyState
+          icon={<Pill className="text-primary size-6" />}
+          title={t("could_not_load_medications")}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("try_again")}
+            </Button>
+          }
+        />
       ) : medications.length === 0 ? (
         <EmptyState
           icon={<Pill className="text-primary size-6" />}

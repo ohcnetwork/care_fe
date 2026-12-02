@@ -30,6 +30,7 @@ import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import PrescriptionsPreviewTable from "@/pages/Facility/services/pharmacy/components/PrescriptionsPreviewTable";
 import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
+import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
 import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 
 /**
@@ -71,10 +72,52 @@ export default function EncounterPrescriptions({
     placeholderData: keepPreviousData,
   });
 
-  const prescriptionIds = (data?.results ?? []).map(({ id }) => id);
+  const searchQuery = search.trim().toLowerCase();
+
+  // A search looks through the whole encounter, not only the page on screen:
+  // it reads all the medications of the encounter and keeps the prescriptions
+  // with a match. Medications entered in error are hidden, so they do not
+  // count.
+  const { data: encounterMedications, isLoading: isSearching } = useQuery({
+    queryKey: ["medication_requests", patientId, encounterId, "all"],
+    queryFn: query.paginated(medicationRequestApi.list, {
+      pathParams: { patientId },
+      queryParams: {
+        encounter: encounterId,
+        facility: facilityId,
+        medications_only: true,
+      },
+    }),
+    enabled: !!searchQuery,
+  });
+
+  const matchingIds = [
+    ...new Set(
+      (encounterMedications?.results ?? [])
+        .filter(
+          (medication) =>
+            medication.status !== "entered_in_error" &&
+            displayMedicationName(medication)
+              .toLowerCase()
+              .includes(searchQuery),
+        )
+        .sort((a, b) => b.authored_on.localeCompare(a.authored_on))
+        .flatMap((medication) =>
+          medication.prescription ? [medication.prescription.id] : [],
+        ),
+    ),
+  ];
+
+  const totalCount = searchQuery ? matchingIds.length : (data?.count ?? 0);
+  const prescriptionIds = searchQuery
+    ? matchingIds.slice(
+        (page - 1) * PRESCRIPTIONS_PER_PAGE,
+        page * PRESCRIPTIONS_PER_PAGE,
+      )
+    : (data?.results ?? []).map(({ id }) => id);
 
   // The list does not include the medications, so each prescription loads its own.
-  const prescriptions = useQueries({
+  const visiblePrescriptions = useQueries({
     queries: prescriptionIds.map((id) => ({
       queryKey: ["prescription", patientId, id],
       queryFn: query(prescriptionApi.get, {
@@ -87,27 +130,16 @@ export default function EncounterPrescriptions({
 
   const hasPrescriptions = (data?.count ?? 0) > 0;
 
-  // While searching, show only the prescriptions with a matching medication.
-  const searchQuery = search.trim().toLowerCase();
-  const visiblePrescriptions = searchQuery
-    ? prescriptions.filter(
-        (prescription) =>
-          !prescription ||
-          prescription.medications.some((medication) =>
-            displayMedicationName(medication)
-              .toLowerCase()
-              .includes(searchQuery),
-          ),
-      )
-    : prescriptions;
-
   return (
     <div className="flex flex-col gap-3 p-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="w-full sm:w-64">
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder={t("search_medications")}
             disabled={!hasPrescriptions}
           />
@@ -138,7 +170,7 @@ export default function EncounterPrescriptions({
         </div>
       </div>
 
-      {isLoading ? (
+      {isLoading || (!!searchQuery && isSearching) ? (
         <CardListSkeleton count={3} />
       ) : !hasPrescriptions ? (
         <EmptyState
@@ -222,9 +254,9 @@ export default function EncounterPrescriptions({
         />
       )}
 
-      {(data?.count ?? 0) > PRESCRIPTIONS_PER_PAGE && (
+      {totalCount > PRESCRIPTIONS_PER_PAGE && (
         <Pagination
-          data={{ totalCount: data?.count ?? 0 }}
+          data={{ totalCount }}
           cPage={page}
           defaultPerPage={PRESCRIPTIONS_PER_PAGE}
           onChange={setPage}

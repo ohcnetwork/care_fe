@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 import Autocomplete from "@/components/ui/autocomplete";
 
-import { getFrequencyOptions } from "@/components/Medicine/DosageFrequencyInput";
+import { getFrequencyOptions } from "@/components/Medicine/frequencyOptions";
 
 interface DosageTextInputProps {
   value: string;
@@ -48,7 +48,12 @@ export function DosageTextInput({
       options={options}
       value={value}
       onChange={onChange}
-      onSearch={setSearchQuery}
+      onSearch={(text) => {
+        setSearchQuery(text);
+        // Typed text is kept as it is typed: it does not need to be picked
+        // from the list.
+        if (text.trim()) onChange(text.trim());
+      }}
       placeholder={t("frequency_placeholder")}
       inputPlaceholder={t("dosage_input_placeholder")}
       disabled={disabled}

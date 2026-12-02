@@ -1188,6 +1188,8 @@
   "copy_link": "Copy link",
   "copy_requester_to_all": "Apply this requester to all medications",
   "copy_token_securely": "Copy and store this token securely. You won't be able to see it again.",
+  "could_not_load_medication_statements": "Could not load the medication statements",
+  "could_not_load_medications": "Could not load the medications",
   "could_not_load_page": "We are facing some difficulties showing the page you were looking for. Our Engineers have been notified and we'll make sure that this is resolved on the fly!",
   "counselling": "Counselling",
   "count_days_one": "{{count}} day",

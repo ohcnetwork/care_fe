@@ -1,6 +1,6 @@
 import { Avatar } from "@/components/Common/Avatar";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { endOfDay, format } from "date-fns";
 import { t } from "i18next";
 import {
   ChevronsDownUp,
@@ -801,6 +801,9 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
   const desktopLayout = useBreakpoints({ lg: true, default: false });
   const isReadOnly = !!medication.id;
   const { hasError } = useFieldError(questionId, errors, index);
+  // Kept for the life of the row: a new bound on each render would reset an
+  // open date picker.
+  const [today] = useState(() => endOfDay(new Date()));
 
   return (
     <div
@@ -950,7 +953,7 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
             variant="popover"
             allowOpenEnded
             className="w-full"
-            maxDate={new Date()}
+            maxDate={today}
             aria-invalid={hasError(MEDICATION_STATEMENT_FIELDS.PERIOD.key)}
             value={{
               from: medication.effective_period?.start

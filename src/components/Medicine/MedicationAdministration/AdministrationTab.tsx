@@ -314,6 +314,15 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     return new Date(sortedAdmins[0].occurrence_period_start);
   }, [administrationResults]);
 
+  // An order on hold is still listed, but it is not given until resumed.
+  const administrableMedications = useMemo(
+    () =>
+      (activeMedications?.results ?? []).filter(
+        (medication) => medication.status !== "on_hold",
+      ),
+    [activeMedications],
+  );
+
   // Handlers
   const handlePreviousSlot = useCallback(() => {
     if (!canGoBack) return;
@@ -686,7 +695,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                 <Button
                   onClick={() => setIsSheetOpen(true)}
                   disabled={
-                    !activeMedications?.results?.length || !administrations
+                    !administrableMedications.length || !administrations
                   }
                 >
                   {isMedication ? (
@@ -767,7 +776,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
               });
             }
           }}
-          medications={activeMedications?.results || []}
+          medications={administrableMedications}
           lastAdministeredDates={lastAdministeredDetails?.dates}
           patientId={patientId}
           encounterId={encounterId}

@@ -73,7 +73,7 @@ export default function EncounterMedicationStatements({
   );
 
   // A patient has few statements: load them all, then filter here.
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["medication_statements", patientId, "all"],
     queryFn: query.paginated(medicationStatementApi.list, {
       pathParams: { patientId },
@@ -102,6 +102,23 @@ export default function EncounterMedicationStatements({
     return (
       <div className="p-2">
         <TableSkeleton count={5} />
+      </div>
+    );
+  }
+
+  if (isError) {
+    // A failed load must not read as "no statements".
+    return (
+      <div className="p-2">
+        <EmptyState
+          icon={<ClipboardList className="text-primary size-6" />}
+          title={t("could_not_load_medication_statements")}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("try_again")}
+            </Button>
+          }
+        />
       </div>
     );
   }
