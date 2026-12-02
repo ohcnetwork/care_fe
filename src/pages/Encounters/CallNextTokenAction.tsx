@@ -23,7 +23,10 @@ import { usePermissions } from "@/context/PermissionContext";
 import { useOpenTokenEncounter } from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { preferredServicePointCategoryAtom } from "@/pages/Facility/queues/usePreferredServicePointCategory";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { AppointmentRead } from "@/types/scheduling/schedule";
+import {
+  AppointmentFinalStatuses,
+  AppointmentRead,
+} from "@/types/scheduling/schedule";
 import {
   renderTokenNumber,
   TokenActiveStatuses,
@@ -74,10 +77,14 @@ export function CallNextTokenAction({
   const { token } = appointment;
   const facilityId = appointment.facility.id;
   const queueId = token?.queue.id ?? "";
+  // The token is done: served, or out of the queue (cancelled, entered in
+  // error) with its appointment closed.
   const enabled =
     !!token &&
     canWriteToken &&
-    !TokenActiveStatuses.includes(token.status) &&
+    (token.status === TokenStatus.FULFILLED ||
+      (!TokenActiveStatuses.includes(token.status) &&
+        AppointmentFinalStatuses.includes(appointment.status))) &&
     token.queue.date === dateQueryString(new Date());
 
   const { data: subQueues } = useQuery({

@@ -291,30 +291,35 @@ test.describe("Serve next patient from the encounter", () => {
     });
   }
 
-  test("hides while the token is still being served", async ({ page }) => {
-    const patient = makePatient("Current Patient");
-    const encounter = makeEncounter(
-      patient,
-      makeAppointment(
+  // While the appointment is open, only a served token counts as done.
+  for (const status of ["IN_PROGRESS", "CANCELLED"]) {
+    test(`hides while the appointment is open and its token is ${status}`, async ({
+      page,
+    }) => {
+      const patient = makePatient("Current Patient");
+      const encounter = makeEncounter(
         patient,
-        makeToken(4, { status: "IN_PROGRESS", sub_queue: roomOne, patient }),
-      ),
-      "in_progress",
-    );
-    await mockApi(page, {
-      [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
-      [`GET /api/v1/patient/${patient.id}/`]: () => patient,
-    });
+        makeAppointment(
+          patient,
+          makeToken(4, { status, sub_queue: roomOne, patient }),
+        ),
+        "in_progress",
+      );
+      await mockApi(page, {
+        [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
+        [`GET /api/v1/patient/${patient.id}/`]: () => patient,
+      });
 
-    await page.goto(
-      `/facility/${facilityId}/patient/${patient.id}/encounter/${encounter.id}/updates`,
-    );
-    const bar = page.locator('[data-cy="encounter-appointment-bar"]');
-    await expect(bar.getByRole("button", { name: "Complete" })).toBeVisible();
-    await expect(
-      bar.getByRole("button", { name: /Serve Next Patient/ }),
-    ).toHaveCount(0);
-  });
+      await page.goto(
+        `/facility/${facilityId}/patient/${patient.id}/encounter/${encounter.id}/updates`,
+      );
+      const bar = page.locator('[data-cy="encounter-appointment-bar"]');
+      await expect(bar.getByRole("button", { name: "Complete" })).toBeVisible();
+      await expect(
+        bar.getByRole("button", { name: /Serve Next Patient/ }),
+      ).toHaveCount(0);
+    });
+  }
 });
 
 test.describe("Queue board encounter button", () => {
