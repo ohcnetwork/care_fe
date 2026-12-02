@@ -20,7 +20,11 @@ import type {
 } from "@/types/questionnaire/form";
 import type { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 
-import { renderFailedKey } from "@/components/QuestionnaireV2/form/engine/store";
+import { enteredInErrorRequest } from "@/components/QuestionnaireV2/fill/editResponse";
+import {
+  initializeResponses,
+  renderFailedKey,
+} from "@/components/QuestionnaireV2/form/engine/store";
 import { getQuestionGroup } from "@/components/QuestionnaireV2/groups/registry";
 import { incompatibleGroupQuestions } from "@/components/QuestionnaireV2/groups/schema";
 import { serializeQuestionResults } from "./serializeQuestionResults";
@@ -62,6 +66,30 @@ export class MissingEncounterError extends Error {
     this.name = "MissingEncounterError";
     this.questionnaireTitle = questionnaireTitle;
   }
+}
+
+/**
+ * An edit that would not replace the response with a corrected one: its
+ * answers are what the form opened with, or none are left. Removing a
+ * response is marking it as entered in error, not an edit.
+ */
+export class EditNotSavedError extends Error {
+  readonly reason: "unchanged" | "empty";
+
+  constructor(reason: "unchanged" | "empty") {
+    super(`edited response not saved: ${reason}`);
+    this.name = "EditNotSavedError";
+    this.reason = reason;
+  }
+}
+
+/** Editing a submitted response: the batch submits the corrected answers
+ *  and marks the original as entered in error, so they replace it
+ *  atomically. */
+export interface EditedResponseBatch {
+  responseId: string;
+  /** The answers the form opened with. */
+  baseline: Record<string, QuestionnaireResponse>;
 }
 
 /**
@@ -118,6 +146,9 @@ export interface ComposeBatchArgs {
   renderFailed?: ReadonlySet<string>;
   /** Resuming a server draft — appends the completion PUT. */
   continueDraftId?: string;
+  /** Editing a submitted response — appends the PUT that marks it as
+   *  entered in error. */
+  edit?: EditedResponseBatch;
 }
 
 /**
@@ -136,6 +167,7 @@ export async function composeBatch({
   subject,
   renderFailed,
   continueDraftId,
+  edit,
 }: ComposeBatchArgs): Promise<StructuredBatchEntry[]> {
   // Narrowed once, up front: the structured leg and the draft PUT both
   // need the patient ids, and a closure cannot carry the narrowing.
@@ -204,6 +236,24 @@ export async function composeBatch({
     requests.push(...entries);
   }
 
+  if (edit) {
+    // Without answers there is no replacement, and the batch would void the
+    // original alone.
+    if (results.length === 0) throw new EditNotSavedError("empty");
+    // Answers changed and then put back: saving would only replace the
+    // original with a copy.
+    const baseline = serializeQuestionResults(questionnaire.questions, {
+      ...initializeResponses(questionnaire.questions),
+      ...edit.baseline,
+    });
+    if (
+      requests.length === 0 &&
+      JSON.stringify(results) === JSON.stringify(baseline)
+    ) {
+      throw new EditNotSavedError("unchanged");
+    }
+  }
+
   if (results.length > 0) {
     // Endpoint and body come from the questionnaire's subject_type, not the
     // mount — see `planPlainSubmit`. `continueDraftId` links the submission
@@ -250,6 +300,14 @@ export async function composeBatch({
       reference_id: `form_submission_${continueDraftId}`,
       body,
     });
+  }
+
+  // The patient-scoped response route is the only one that can mark it.
+  // The replacement's POST is in the batch: an edit without answers threw.
+  if (edit && patientBound) {
+    requests.push(
+      enteredInErrorRequest(patientBound.patientId, edit.responseId),
+    );
   }
 
   return requests;

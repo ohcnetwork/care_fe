@@ -91,6 +91,10 @@ Use `DropdownMenuTrigger` directly for a native Base UI trigger with its own sty
 
 Select, standalone Combobox, and DropdownMenu field triggers share the same field surface without sharing behavior. Autocomplete and MultiSelect use that surface on both their desktop and mobile triggers. Inside a Combobox input, the input group owns the shadow and the chevron uses the flat `addon` appearance.
 
+`SelectGroup` owns its top divider, using the shared border token. The first group omits the divider when it is the list's first child, so the popup's top edge is not doubled. Callers do not need separators between groups.
+
+`ComboboxGroup` follows the same divider pattern, including patient-search action groups. Patient-search rows compose the default ghost Button size, growing for multiline content; search addons use the standard input-group button size rather than custom heights.
+
 Standalone text inputs and textareas default to `bg-background`. For composite inputs such as password and phone fields, the input group owns the background; keep the inner control transparent. Explicit field colors and CareUI's dark-mode tint take precedence.
 
 Use `PopoverTrigger appearance="field"` for field-like controls such as DatePicker. Plain Popover triggers remain unstyled, and custom `render` or `asChild` triggers keep their own styling.
@@ -115,6 +119,8 @@ The range fields compose `SegmentedDateInput` with CARE's `InputGroup`, input an
 
 Preserve layout compatibility when importing updates: responsive control defaults use local CSS variables so caller height and padding classes still win; cards leave spacing to their sections; wrapped badges and command rows grow with their content. Tabs read their own orientation rather than an ancestor group, so nested horizontal filters work inside vertical encounter navigation. Ghost buttons keep undecorated labels; the link variant retains link styling. When a page wants an underlined text action, add `underline underline-offset-4` to that button locally rather than changing the shared variant.
 
+Bottom drawers retain Base UI's keyboard inset for positioning. An opaque, noninteractive continuation of the popup background extends below the panel through keyboard space and Safari's browser chrome, including when the layout viewport itself shrinks. Keep this paint outside the panel's layout so search and filter drawers share the fix without changing their height, scrolling, focus, or swipe behavior.
+
 Button icons use a local size scale: 16px for `default`, legacy `md`, `sm`, `icon`, and `icon-sm`; 14px for `xs` and `icon-xs`; 20px for `lg`, `xl`, and `icon-lg`; and 24px for `icon-xl`. Default and standard icon buttons retain the icon's own stroke width rather than forcing 1.75. Explicit icon `size-*` classes still override the defaults. Preserve button heights and touch targets when adjusting icon sizing.
 
 Compact radio cards (`RadioGroup` → `FieldLabel` → horizontal `Field`) match the default button's minimum height and horizontal padding. The card can grow for wrapped text; the radio indicator keeps its own size. Cards with a `FieldDescription` keep their content-driven spacing. A checked card uses the radio's `primary` token: `border-primary` with a `bg-primary/5` tint (`bg-primary/10` in dark mode), so the card and its indicator share one selection colour.
@@ -128,6 +134,8 @@ CareUI composites also supply Combobox, Filters, Pagination, Kbd, Spinner, and E
 Facility general settings compose CareUI cards, buttons, and badges with semantic theme tokens. Only the General page is constrained to `max-w-5xl`. Empty and uploaded covers share a compact banner height; uploaded images fill it with `object-cover` while the upload cropper remains 16:9. Facility details and forms sit side by side on desktop and stack on mobile; quick links remain available below forms. Cover and description editing require facility-update permission. Deletion remains restricted to superusers and sits in a collapsed accordion directly below facility details on desktop, and last on mobile.
 
 The imported Filters component exposes custom-renderer open state so clinical pickers open after adding a filter, plus per-field clear permissions and layout classes. Its select fields use single selection and multiselect fields use multiple selection. Preserve these adaptations when refreshing registry source. Questionnaire ChoiceChipGroup similarly supplies one shared RadioGroup for keyboard navigation while retaining optional-answer clearing.
+
+The imported TreeSelect has CARE options for trees whose branches only group options, or whose options come from a server search. A node with `selectable: false` expands but has no checkbox or radio, and its name labels its expand button. `filterTree={false}` shows the tree as given rather than filtering it by name again, for fuzzy server results. `showSelected={false}` hides the selected-option cards when the page lists the selection itself. `pagination.hasFailed` shows a retry button in place of a level's load-on-scroll row or empty message, and an opened branch with no options says so. The service request activity definition picker (`ActivityDefinitionTreeSelect`) uses all of these. Preserve them when refreshing registry source.
 
 Tags and Encounter Status use the [default CareUI checkbox](https://careui.ohc.network/#checkbox) (20px). The row is the only interactive target: a `menuitemcheckbox` for tags, or a listbox option with `aria-selected` for statuses. Encounter Status sets `optionSize: "default"` so the add menu and the existing filter's value picker use the same checkbox and row sizing. Other option filters retain their compact layout.
 
