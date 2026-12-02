@@ -203,13 +203,19 @@ export function FillPageBody({
     [retainedSnapshots],
   );
 
+  // The baseline is what the primary form was seeded with. Like its
+  // questionnaire, the seed is fixed for the session, while a refetch can
+  // re-derive `initialResponses` from a newer revision.
   const editedResponseId = editedResponse?.response.id;
+  const seededResponses = forms.find(
+    (form) => form.isPrimary,
+  )?.initialResponses;
   const edit = useMemo(
     () =>
-      editedResponseId && initialResponses
-        ? { responseId: editedResponseId, baseline: initialResponses }
+      editedResponseId && seededResponses
+        ? { responseId: editedResponseId, baseline: seededResponses }
         : undefined,
-    [editedResponseId, initialResponses],
+    [editedResponseId, seededResponses],
   );
 
   const { submit, isPending, serverErrors } = useSubmitFillSession({
