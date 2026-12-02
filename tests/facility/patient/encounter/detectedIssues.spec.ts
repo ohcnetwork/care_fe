@@ -171,7 +171,7 @@ test.describe("Encounter detected issues", () => {
     });
   });
 
-  test("leads the overview with the open issues, most severe first", async ({
+  test("lists the open issues on the overview, most severe first", async ({
     page,
     request,
   }) => {

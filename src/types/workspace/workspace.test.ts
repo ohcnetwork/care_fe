@@ -85,8 +85,9 @@ test("version 2 presets are valid and preserve deferred system pages", () => {
       column.widgets.map((widget) => widget.type),
     );
     assert.equal(types[types.indexOf("draft_forms") + 1], "referrals");
-    // Open safety issues lead the overview, ahead of the action strip.
-    assert.equal(types[0], "detected_issues");
+    // Open safety issues sit right below the action strips.
+    assert.equal(types[0], "quick_actions");
+    assert.equal(types[types.indexOf("favorite_forms") + 1], "detected_issues");
   }
   for (const key of [
     "notes",
