@@ -273,11 +273,17 @@ export function ProductKnowledgeListContent({
           {/* Tags Filter */}
           <MultiFilterStyleTagSelector
             selected={selectedTags}
-            onChange={(tags) =>
+            onChange={(tags) => {
+              // Keep selected tags whose details have not loaded yet.
+              const pendingIds = tagIds.filter(
+                (id) => !selectedTags.some((tag) => tag.id === id),
+              );
               updateQuery({
-                tags: tags.map((tag) => tag.id).join(",") || undefined,
-              })
-            }
+                tags:
+                  [...pendingIds, ...tags.map((tag) => tag.id)].join(",") ||
+                  undefined,
+              });
+            }}
             resource={TagResource.PRODUCT_KNOWLEDGE}
             facilityId={facilityId}
             align="end"
