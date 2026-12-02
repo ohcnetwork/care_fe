@@ -157,10 +157,8 @@ function getLinksForFacility(
   links: QuickLinkCustom[] | undefined,
   facilityId?: string,
 ): QuickLinkCustom[] {
-  return (
-    links?.filter((link) => !!facilityId && link.facilityId === facilityId) ??
-    []
-  );
+  if (!facilityId) return [];
+  return links?.filter((link) => link.facilityId === facilityId) ?? [];
 }
 
 interface UserPreferencesContext {
@@ -310,7 +308,7 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
   // Resets the custom links for the current facility. Other facilities' links remain unchanged.
   const resetCustomLinks = useCallback(() => {
     const filteredCustomLinks = facilityQuickLinks.custom_links?.filter(
-      (link) => !!link.facilityId && link.facilityId !== facilityId,
+      (link) => link.facilityId !== facilityId,
     );
     updatePreferences({
       type: ActionType.SET_CUSTOM_LINKS,
