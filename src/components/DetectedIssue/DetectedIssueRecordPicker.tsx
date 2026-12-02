@@ -49,6 +49,7 @@ export interface DetectedIssuePickedRecord extends Pick<
 
 // Only these lists can be narrowed to one encounter by the server.
 const ENCOUNTER_SCOPED_TYPES: readonly DetectedIssueLinkableResourceType[] = [
+  "medication_request",
   "condition",
   "diagnostic_report",
   "questionnaire_response",
@@ -79,7 +80,9 @@ export function DetectedIssueRecordPicker({
 }: DetectedIssueRecordPickerProps) {
   const { t } = useTranslation();
   const [resourceType, setResourceType] =
-    useState<DetectedIssueLinkableResourceType>("allergy_intolerance");
+    useState<DetectedIssueLinkableResourceType>(
+      DETECTED_ISSUE_LINKABLE_RESOURCE_TYPES[0],
+    );
   const [scope, setScope] = useState<"encounter" | "patient">("encounter");
   const [offset, setOffset] = useState(0);
   const encounterScoped = ENCOUNTER_SCOPED_TYPES.includes(resourceType);

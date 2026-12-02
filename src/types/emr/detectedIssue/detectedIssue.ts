@@ -126,11 +126,13 @@ export type DetectedIssueResourceType = ReferralResourceType;
 export type ResolvedDetectedIssueResource = ResolvedReferralResource;
 
 /**
- * The record types the link picker offers. Records that need a parent
+ * The record types the link picker offers, the most likely first: most issue
+ * categories are about medication orders. Records that need a parent
  * (specimens, files) or another facility's data stay out of the first version;
  * the detail view still renders them when another system links them.
  */
 export const DETECTED_ISSUE_LINKABLE_RESOURCE_TYPES = [
+  "medication_request",
   "allergy_intolerance",
   "condition",
   "observation",

@@ -369,6 +369,77 @@ test.describe("Encounter detected issues", () => {
     });
   });
 
+  test("links a medication order to an issue", async ({ page, request }) => {
+    const products = await request.get(
+      `${apiBaseUrl()}/api/v1/product_knowledge/?product_type=medication&limit=1`,
+      { headers: adminApiHeaders() },
+    );
+    const [product] = (await products.json()).results as {
+      id: string;
+      name: string;
+    }[];
+    expect(product, "A fixture medication product").toBeTruthy();
+    const note = `After food ${faker.string.alphanumeric(8).toLowerCase()}`;
+    await send(
+      request,
+      "post",
+      `/api/v1/patient/${patientId}/medication/request/upsert/`,
+      {
+        datapoints: [
+          {
+            status: "active",
+            intent: "order",
+            category: "inpatient",
+            priority: "routine",
+            do_not_perform: false,
+            requested_product: product.id,
+            encounter: encounterId,
+            authored_on: new Date().toISOString(),
+            create_prescription: {
+              alternate_identifier: faker.string.alphanumeric(12),
+            },
+            note,
+            dosage_instruction: [{ as_needed_boolean: false }],
+          },
+        ],
+      },
+    );
+    const issueId = await createIssue(request, {
+      category: "DUPTHPY",
+      severity: "moderate",
+    });
+
+    await page.goto(encounterUrl("detected_issues", `?issue=${issueId}`));
+    const records = page
+      .getByRole("article", { name: "Duplicate therapy alert", exact: true })
+      .getByRole("region", { name: "Linked records", exact: true });
+    await records
+      .getByRole("button", { name: "Link record", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", {
+      name: "Link record",
+      exact: true,
+    });
+    // Medication orders are what most issues are about: the picker opens on
+    // them, with the orders of this encounter.
+    await expect(
+      picker.getByRole("combobox", { name: "Record type" }),
+    ).toHaveText("Medication request");
+    await picker
+      .getByRole("button", { name: `Link ${product.name}`, exact: true })
+      .click();
+    await expect(picker).toBeHidden();
+
+    await expect(records.getByText(product.name)).toBeVisible();
+    await records
+      .getByRole("button", {
+        name: `Details of ${product.name}`,
+        exact: true,
+      })
+      .click();
+    await expect(records.getByText(note)).toBeVisible();
+  });
+
   test("is read-only once the encounter has ended", async ({
     page,
     request,
