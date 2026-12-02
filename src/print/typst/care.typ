@@ -152,6 +152,7 @@
 #let _plain(body) = {
   if type(body) == str { return body }
   if type(body) != content { return "" }
+  if body.func() == linebreak { return "\n" }
   if body.has("text") and type(body.text) == str { return body.text }
   let parts = if body.has("children") { body.children } else if body.has("body") {
     (body.body,)
@@ -293,7 +294,7 @@
     let fitted = fit-words(cell.body)
     if fitted == cell.body { return cell }
     let inset = if type(cell.inset) == dictionary { cell.inset } else { (rest: cell.inset) }
-    pad(..inset, align(cell.align, fitted))
+    pad(..inset, if cell.align == auto { fitted } else { align(cell.align, fitted) })
   }
   body
 }
@@ -302,8 +303,9 @@
 /// every page; `header-align` defaults to centre; `empty` is shown without rows;
 /// `outer` sets the outer border's sides and corner radius. Put free text in
 /// `fr` columns: if the `auto` ones would take over 60% of the width, their
-/// headers wrap, then their values, down to the longest word. Rows continue on
-/// the next page: a row kept whole loses what runs past the page.
+/// headers wrap, then their values, down to the longest word. A row stays on
+/// one page unless it's taller than a page: kept whole, it would lose what runs
+/// past the page.
 #let data-table(
   columns: (),
   align: (),
@@ -322,9 +324,16 @@
   let inset = if narrow { (x: px(4), y: px(6)) } else { (x: px(8), y: px(8)) }
   let font-size = if narrow { text-size.xs } else { text.size }
 
+  let content-of(c) = if type(c) == content and c.func() == table.cell { c.body } else { c }
+  // Measured rows must use the table's own text settings.
+  let styled(body) = {
+    set text(weight: "medium", fill: gray(950))
+    set text(size: font-size) if narrow
+    body
+  }
+
   let sizes = columns
   if rows.len() > 0 and rows.all(r => r.len() == n) and columns.any(c => type(c) == fraction) {
-    let content-of(c) = if type(c) == content and c.func() == table.cell { c.body } else { c }
     let width(c) = measure(text(size: font-size, weight: "medium", content-of(c))).width
     let longest-word(h) = if type(h) == str { calc.max(..h.split(" ").map(width)) } else { width(h) }
     let fit = range(n).map(i => if columns.at(i) != auto { none } else {
@@ -349,10 +358,30 @@
     }
   }
 
+  let alone(..cells) = styled(fit-cells(columns, table(columns: sizes, inset: inset, ..cells)))
+  // A cell needs about 37 lines to fill an A5 page: at least 185 characters at
+  // 5 a line in the narrowest column. Rows with no cell over 150 (a line break
+  // counts as 5), and no more than 8 rows, are never measured.
+  let long(cells) = cells.len() > 8 * n or cells.any(c => {
+    let plain = if type(c) == str { c } else { _plain(content-of(c)) }
+    plain.len() + 5 * plain.matches("\n").len() > 150
+  })
+  let breakable(c) = if type(c) == content and c.func() == table.cell {
+    let fields = c.fields()
+    let body = fields.remove("body")
+    let _ = fields.remove("breakable", default: none)
+    table.cell(..fields, breakable: true, body)
+  } else { table.cell(breakable: true, c) }
+
   let body = if rows.len() == 0 and empty != none {
     (table.cell(colspan: n, align: center, text(fill: gray(500), empty)),)
   } else {
-    rows.flatten()
+    let room = size.height - measure(alone(table.header(..header)), width: size.width).height
+    rows.map(row => {
+      let cells = if type(row) == array { row } else { (row,) }
+      let too-tall = long(cells) and measure(alone(..cells), width: size.width).height > room
+      if too-tall { cells.map(breakable) } else { cells }
+    }).flatten()
   }
 
   block(
@@ -360,9 +389,8 @@
     stroke: outer.at("stroke", default: px(1) + gray(300)),
     radius: outer.at("radius", default: px(6)),
     clip: true,
-    {
-    set text(weight: "medium", fill: gray(950))
-    set text(size: font-size) if narrow
+    styled({
+    set table.cell(breakable: false)
     fit-cells(columns, table(
       columns: sizes,
       inset: inset,
@@ -377,7 +405,7 @@
       table.header(..header),
       ..body,
     ))
-    },
+    }),
   )
 })
 
