@@ -415,7 +415,7 @@ function TokenEncounterButton({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { facility } = useCurrentFacility();
+  const { facility, isFacilityLoading } = useCurrentFacility();
   const { hasPermission } = usePermissions();
   const { canWriteToken } = getPermissions(
     hasPermission,
@@ -452,7 +452,8 @@ function TokenEncounterButton({
       movingRef.current = false;
     },
   });
-  const isPending = isMoving || isOpening;
+  // Until the facility loads, the permission (and so the button) is unknown.
+  const isPending = isMoving || isOpening || isFacilityLoading;
 
   const servicePoints = token.sub_queue
     ? [token.sub_queue]
