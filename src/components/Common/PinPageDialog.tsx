@@ -1,5 +1,5 @@
 import { Pin } from "lucide-react";
-import { ReactNode, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +22,6 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 interface PinPageDialogProps {
   url?: string;
-  trigger?: ReactNode;
 }
 
 function normalizeLink(value: string) {
@@ -43,7 +41,7 @@ function isValidLink(link: string) {
   }
 }
 
-function PinPageDialog({ url, trigger }: PinPageDialogProps) {
+function PinPageDialog({ url }: PinPageDialogProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { facilityId } = useCurrentFacilitySilently();
@@ -61,10 +59,9 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
     ? window.location.pathname + window.location.search
     : window.location.pathname;
   const currentUrl = url ? url : pathUrl;
-  const isAddMode = !!trigger;
-  const isAlreadyPinned = !isAddMode && isCustomLink(currentUrl);
+  const isAlreadyPinned = isCustomLink(currentUrl);
   const isLimitReached = !canAddMoreLinks && !isAlreadyPinned;
-  useShortcutSubContext(isAddMode ? undefined : "facility");
+  useShortcutSubContext("facility");
 
   const [title, setTitle] = useState("");
   const [linkInput, setLinkInput] = useState("");
@@ -77,14 +74,9 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
     setOpen(next);
     if (!next) return;
     setIncludeQueryParams(false);
-    if (isAddMode) {
-      setTitle("");
-      setLinkInput("");
-    } else {
-      // Try to get a sensible default title from the page
-      setTitle(document.title?.replace(" | CARE", "") || "");
-      setLinkInput(url ?? window.location.pathname);
-    }
+    // Try to get a sensible default title from the page
+    setTitle(document.title?.replace(" | CARE", "") || "");
+    setLinkInput(url ?? window.location.pathname);
   };
 
   const handlePin = useCallback(() => {
@@ -114,39 +106,30 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
 
   return (
     <>
-      {!isAddMode && (
-        <Button
-          variant="outline"
-          onClick={() => onOpenChange(true)}
-          className="sr-only"
-          tabIndex={-1}
-          aria-label={
-            isAlreadyPinned ? t("unpin_page_shortcut") : t("pin_page_shortcut")
-          }
-        >
-          <ShortcutBadge actionId="pin-page" />
-        </Button>
-      )}
+      <Button
+        variant="outline"
+        onClick={() => onOpenChange(true)}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={
+          isAlreadyPinned ? t("unpin_page_shortcut") : t("pin_page_shortcut")
+        }
+      >
+        <ShortcutBadge actionId="pin-page" />
+      </Button>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Pin className="size-5" />
-              {isAddMode
-                ? t("add_link")
-                : isAlreadyPinned
-                  ? t("unpin_page")
-                  : t("pin_page")}
+              {isAlreadyPinned ? t("unpin_page") : t("pin_page")}
             </DialogTitle>
             <DialogDescription>
               {isLimitReached
                 ? t("pin_page_limit_reached", { max: maxCustomLinks })
                 : isAlreadyPinned
                   ? t("pin_page_already_pinned_description")
-                  : isAddMode
-                    ? t("add_link_description")
-                    : t("pin_page_description")}
+                  : t("pin_page_description")}
             </DialogDescription>
           </DialogHeader>
 
@@ -190,7 +173,7 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
                     {t("link_already_pinned")}
                   </p>
                 )}
-                {!isAddMode && !url && (
+                {!url && (
                   <div className="flex items-center space-x-2">
                     <Checkbox
                       id="include-query-params"
@@ -233,7 +216,7 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
                 onClick={handlePin}
                 disabled={isPending || !canPin || isLimitReached}
               >
-                {isAddMode ? t("add_link") : t("bookmark_page")}
+                {t("bookmark_page")}
               </Button>
             )}
           </DialogFooter>
