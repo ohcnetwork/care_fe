@@ -42,7 +42,6 @@ import { HrefLink } from "@/lib/router/HrefLink";
 import facilityApi from "@/types/facility/facilityApi";
 import careConfig from "@careConfig";
 
-// Stored links are free-form, so a malformed one must not break the page.
 function isExternalLink(href: string) {
   try {
     return (

@@ -153,7 +153,6 @@ function getFacilityQuickLinks(
   );
 }
 
-// Links belong to one facility. Older links without a facilityId are no longer shown.
 function getLinksForFacility(
   links: QuickLinkCustom[] | undefined,
   facilityId?: string,

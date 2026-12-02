@@ -23,11 +23,9 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 interface PinPageDialogProps {
   url?: string;
-  /** Opens the dialog to add any link, instead of pinning the current page. */
   trigger?: ReactNode;
 }
 
-// Accept app paths and http(s) URLs; anything else (example.com, host:port) gets https://.
 function normalizeLink(value: string) {
   const link = value.trim();
   if (!link) return "";
@@ -63,7 +61,6 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
     ? window.location.pathname + window.location.search
     : window.location.pathname;
   const currentUrl = url ? url : pathUrl;
-  // With a trigger, the dialog adds any link instead of pinning the current page.
   const isAddMode = !!trigger;
   const isAlreadyPinned = !isAddMode && isCustomLink(currentUrl);
   const isLimitReached = !canAddMoreLinks && !isAlreadyPinned;
@@ -76,7 +73,6 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
   const isDuplicate = isCustomLink(link);
   const canPin = !!facilityId && !!title.trim() && isLinkValid && !isDuplicate;
 
-  // Reset fields when dialog opens
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
