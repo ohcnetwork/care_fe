@@ -304,8 +304,6 @@
   "add_items_to_dispense_now_no_invoice": "Add items to dispense now. No invoice will be created.",
   "add_items_to_get_started": "Add items to get started",
   "add_items_to_return": "Add items to be returned",
-  "add_link": "Add Link",
-  "add_link_description": "Pin any page or external website to your dashboard for quick access.",
   "add_link_url_placeholder": "/facility/... or https://example.com",
   "add_location": "Add Location",
   "add_location_description": "Create a Location such as Rooms/Beds",
