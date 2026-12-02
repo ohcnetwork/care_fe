@@ -1520,7 +1520,7 @@
   "detected_issue_list_access_denied": "You do not have access to detected issues",
   "detected_issue_list_access_denied_description": "Your permissions do not allow you to view the detected issues of this encounter. Contact your facility administrator if you need access.",
   "detected_issue_list_load_failed": "Could not load detected issues",
-  "detected_issue_list_truncated": "Showing the latest {{limit}} issues of each status.",
+  "detected_issue_list_truncated": "Showing the latest {{limit}} issues.",
   "detected_issue_list_unavailable": "Detected issues are not available",
   "detected_issue_list_unavailable_description": "This server does not support detected issues yet.",
   "detected_issue_load_failed": "Could not load this issue",
