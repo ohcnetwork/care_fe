@@ -90,6 +90,8 @@ export function CareTeamSheet({
     isPending,
     variables,
   } = useMutation({
+    // Each save replaces the whole team, so saves must run in order.
+    scope: { id: `care-team-${encounter.id}` },
     mutationFn: mutate(careTeamApi.setCareTeam, {
       pathParams: { encounterId: encounter.id },
     }),
