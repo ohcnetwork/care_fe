@@ -2,12 +2,19 @@ import { TriangleAlert } from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatDateTime } from "@/Utils/utils";
+import { formatDateTime, formatName } from "@/Utils/utils";
+import {
+  formatAdditionalInstructions,
+  formatDosage,
+  formatDuration,
+  formatFrequency,
+} from "@/components/Medicine/utils";
 import { DiagnosisCard } from "@/components/Patient/diagnosis/DiagnosisTable";
 import { Badge } from "@/components/ui/badge";
 import { DiagnosticReportSummary } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportSummary";
 import { SpecimenDetails } from "@/pages/Facility/services/serviceRequests/components/SpecimenDetails";
 import { Code } from "@/types/base/code/code";
+import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
 import { ResolvedReferralResource } from "@/types/emr/referral/referralResource";
 import { QuestionnaireResponse } from "@/types/questionnaire/form";
 
@@ -40,6 +47,8 @@ export function referralResourceTitle(data: ResolvedReferralResource): string {
     case "service_request":
     case "referral":
       return data.resource.title;
+    case "medication_request":
+      return displayMedicationName(data.resource);
     case "specimen":
       return (
         displayCode(data.resource.specimen_type) ||
@@ -78,7 +87,11 @@ export function ReferralResourceContent({
   const rows: [string, ReactNode, boolean][] = [];
   const add = (key: string, value: ReactNode) => {
     if (value !== undefined && value !== null && value !== "")
-      rows.push([t(key), value, ["note", "patient_instruction"].includes(key)]);
+      rows.push([
+        t(key),
+        value,
+        ["note", "patient_instruction", "dosage_instructions"].includes(key),
+      ]);
   };
   const status = (value?: string | null) =>
     value ? t(value, { defaultValue: value.replaceAll("_", " ") }) : "";
@@ -171,6 +184,36 @@ export function ReferralResourceContent({
       add("note", record.note);
       break;
     }
+    case "medication_request": {
+      const record = data.resource;
+      add("status", status(record.status));
+      add("priority", status(record.priority));
+      add("prescribed_on", date(record.authored_on));
+      add("prescribed_by", record.requester && formatName(record.requester));
+      // One line for each instruction: a tapered order has more than one.
+      add(
+        "dosage_instructions",
+        record.dosage_instruction
+          .map((instruction) =>
+            [
+              formatDosage(instruction),
+              formatFrequency(instruction),
+              formatDuration(instruction),
+              // As plain values: formatSig joins them with English words.
+              instruction.route?.display,
+              instruction.method?.display,
+              instruction.site?.display,
+              formatAdditionalInstructions(instruction),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          )
+          .filter(Boolean)
+          .join("\n"),
+      );
+      add("note", record.note);
+      break;
+    }
     case "specimen": {
       return (
         <SpecimenDetails specimen={data.resource} className={embeddedCard} />
@@ -214,7 +257,8 @@ export function ReferralResourceContent({
   }
   return (
     <div className="space-y-4">
-      {data.resource_type === "service_request" &&
+      {(data.resource_type === "service_request" ||
+        data.resource_type === "medication_request") &&
         data.resource.do_not_perform && (
           <Badge variant="destructive" size="lg" role="alert">
             <TriangleAlert aria-hidden="true" />

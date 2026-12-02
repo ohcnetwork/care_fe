@@ -282,7 +282,7 @@ import { Route as AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdOngoingRo
 import { Route as AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdIndexRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.appointments.$appointmentId.index";
 import { Route as AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.appointments.$appointmentId.print";
 import { Route as AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdIndexRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.diagnostic_reports.$diagnosticReportId.index";
-import { Route as AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.diagnostic_reports.$diagnosticReportId.print";
+import { Route as AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.diagnostic_reports.$diagnosticReportIds.print";
 import { Route as AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.encounter.$encounterId.$tab";
 import { Route as AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.prescription.$prescriptionId.print";
 import { Route as AppFacilityFacilityIdPatientPatientIdQuestionnaireQuestionnaireIdIndexRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.questionnaire.$questionnaireId.index";
@@ -304,7 +304,7 @@ import { Route as AppFacilityFacilityIdSettingsProduct_knowledgeCategoriesCatego
 import { Route as AppFacilityFacilityIdSettingsProduct_knowledgeCategoriesCategorySlugNewRouteImport } from "./routes/_app/facility.$facilityId.settings/product_knowledge.categories.$categorySlug.new";
 import { Route as AppFacilityFacilityIdSettingsQuestionnairesIdVersionsRevisionIdRouteImport } from "./routes/_app/facility.$facilityId.settings/questionnaires.$id.versions.$revisionId";
 import { Route as AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdIndexRouteImport } from "./routes/_app/organization.$organizationId.patient.$patientId.diagnostic_reports.$diagnosticReportId.index";
-import { Route as AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRouteImport } from "./routes/_app/organization.$organizationId.patient.$patientId.diagnostic_reports.$diagnosticReportId.print";
+import { Route as AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRouteImport } from "./routes/_app/organization.$organizationId.patient.$patientId.diagnostic_reports.$diagnosticReportIds.print";
 import { Route as AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRouteImport } from "./routes/_app/organization.$organizationId.patient.$patientId.encounter.$encounterId.$tab";
 import { Route as AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRouteImport } from "./routes/_app/organization.$organizationId.patient.$patientId.questionnaire_response.$questionnaireResponseId.print";
 import { Route as AppPatientPatientIdHistoryQuestionnaireQuestionnaireIdResponsesPrintRouteImport } from "./routes/_app/patient.$patientId.history.questionnaire.$questionnaireId.responses.print";
@@ -2050,11 +2050,11 @@ const AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdI
       getParentRoute: () => AppRoute,
     } as any,
   );
-const AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute =
-  AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRouteImport.update(
+const AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute =
+  AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRouteImport.update(
     {
-      id: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print",
-      path: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print",
+      id: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print",
+      path: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print",
       getParentRoute: () => AppRoute,
     } as any,
   );
@@ -2224,11 +2224,11 @@ const AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticR
       getParentRoute: () => AppRoute,
     } as any,
   );
-const AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute =
-  AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRouteImport.update(
+const AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute =
+  AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRouteImport.update(
     {
-      id: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print",
-      path: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print",
+      id: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print",
+      path: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print",
       getParentRoute: () => AppRoute,
     } as any,
   );
@@ -2940,7 +2940,7 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/locations/$locationId/queues/$queueId/completed": typeof AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdCompletedRoute;
   "/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing": typeof AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdOngoingRoute;
   "/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print": typeof AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute;
-  "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab": typeof AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute;
   "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print": typeof AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRoute;
   "/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print": typeof AppFacilityFacilityIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
@@ -2954,7 +2954,7 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId": typeof AppFacilityFacilityIdSettingsDevicesIdQuestionnaireQuestionnaireIdRoute;
   "/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new": typeof AppFacilityFacilityIdSettingsProduct_knowledgeCategoriesCategorySlugNewRoute;
   "/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId": typeof AppFacilityFacilityIdSettingsQuestionnairesIdVersionsRevisionIdRoute;
-  "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   "/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab": typeof AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute;
   "/organization/$organizationId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print": typeof AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
   "/patient/$patientId/history/questionnaire/$questionnaireId/responses/print": typeof AppPatientPatientIdHistoryQuestionnaireQuestionnaireIdResponsesPrintRoute;
@@ -3267,7 +3267,7 @@ export interface FileRoutesByTo {
   "/facility/$facilityId/locations/$locationId/queues/$queueId/completed": typeof AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdCompletedRoute;
   "/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing": typeof AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdOngoingRoute;
   "/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print": typeof AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute;
-  "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab": typeof AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute;
   "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print": typeof AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRoute;
   "/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print": typeof AppFacilityFacilityIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
@@ -3281,7 +3281,7 @@ export interface FileRoutesByTo {
   "/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId": typeof AppFacilityFacilityIdSettingsDevicesIdQuestionnaireQuestionnaireIdRoute;
   "/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new": typeof AppFacilityFacilityIdSettingsProduct_knowledgeCategoriesCategorySlugNewRoute;
   "/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId": typeof AppFacilityFacilityIdSettingsQuestionnairesIdVersionsRevisionIdRoute;
-  "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   "/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab": typeof AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute;
   "/organization/$organizationId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print": typeof AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
   "/patient/$patientId/history/questionnaire/$questionnaireId/responses/print": typeof AppPatientPatientIdHistoryQuestionnaireQuestionnaireIdResponsesPrintRoute;
@@ -3621,7 +3621,7 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/locations/$locationId/queues/$queueId/completed": typeof AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdCompletedRoute;
   "/_app/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing": typeof AppFacilityFacilityIdLocationsLocationIdQueuesQueueIdOngoingRoute;
   "/_app/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print": typeof AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute;
-  "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   "/_app/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab": typeof AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute;
   "/_app/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print": typeof AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRoute;
   "/_app/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print": typeof AppFacilityFacilityIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
@@ -3635,7 +3635,7 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId": typeof AppFacilityFacilityIdSettingsDevicesIdQuestionnaireQuestionnaireIdRoute;
   "/_app/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new": typeof AppFacilityFacilityIdSettingsProduct_knowledgeCategoriesCategorySlugNewRoute;
   "/_app/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId": typeof AppFacilityFacilityIdSettingsQuestionnairesIdVersionsRevisionIdRoute;
-  "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   "/_app/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab": typeof AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute;
   "/_app/organization/$organizationId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print": typeof AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
   "/_app/patient/$patientId/history/questionnaire/$questionnaireId/responses/print": typeof AppPatientPatientIdHistoryQuestionnaireQuestionnaireIdResponsesPrintRoute;
@@ -3973,7 +3973,7 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/locations/$locationId/queues/$queueId/completed"
     | "/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing"
     | "/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print"
-    | "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+    | "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
     | "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
     | "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
     | "/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print"
@@ -3987,7 +3987,7 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId"
     | "/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new"
     | "/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId"
-    | "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+    | "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
     | "/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab"
     | "/organization/$organizationId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print"
     | "/patient/$patientId/history/questionnaire/$questionnaireId/responses/print"
@@ -4300,7 +4300,7 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/locations/$locationId/queues/$queueId/completed"
     | "/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing"
     | "/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print"
-    | "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+    | "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
     | "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
     | "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
     | "/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print"
@@ -4314,7 +4314,7 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId"
     | "/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new"
     | "/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId"
-    | "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+    | "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
     | "/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab"
     | "/organization/$organizationId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print"
     | "/patient/$patientId/history/questionnaire/$questionnaireId/responses/print"
@@ -4653,7 +4653,7 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/locations/$locationId/queues/$queueId/completed"
     | "/_app/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing"
     | "/_app/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print"
-    | "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+    | "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
     | "/_app/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
     | "/_app/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
     | "/_app/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print"
@@ -4667,7 +4667,7 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId"
     | "/_app/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new"
     | "/_app/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId"
-    | "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+    | "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
     | "/_app/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab"
     | "/_app/organization/$organizationId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print"
     | "/_app/patient/$patientId/history/questionnaire/$questionnaireId/responses/print"
@@ -6663,11 +6663,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdIndexRouteImport;
       parentRoute: typeof AppRoute;
     };
-    "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": {
-      id: "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print";
-      path: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print";
-      fullPath: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print";
-      preLoaderRoute: typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRouteImport;
+    "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": {
+      id: "/_app/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print";
+      path: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print";
+      fullPath: "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print";
+      preLoaderRoute: typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRouteImport;
       parentRoute: typeof AppRoute;
     };
     "/_app/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab": {
@@ -6817,11 +6817,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdIndexRouteImport;
       parentRoute: typeof AppRoute;
     };
-    "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print": {
-      id: "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print";
-      path: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print";
-      fullPath: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print";
-      preLoaderRoute: typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRouteImport;
+    "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print": {
+      id: "/_app/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print";
+      path: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print";
+      fullPath: "/organization/$organizationId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print";
+      preLoaderRoute: typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRouteImport;
       parentRoute: typeof AppRoute;
     };
     "/_app/organization/$organizationId/patient/$patientId/encounter/$encounterId/$tab": {
@@ -8176,14 +8176,14 @@ interface AppRouteChildren {
   AppFacilityFacilityIdBillingAccountAccountIdInvoicesCreateRoute: typeof AppFacilityFacilityIdBillingAccountAccountIdInvoicesCreateRoute;
   AppFacilityFacilityIdBillingAccountAccountIdReportReportIdRoute: typeof AppFacilityFacilityIdBillingAccountAccountIdReportReportIdRoute;
   AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute: typeof AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute;
-  AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute: typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute: typeof AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute: typeof AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute;
   AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRoute: typeof AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRoute;
   AppFacilityFacilityIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute: typeof AppFacilityFacilityIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
   AppFacilityFacilityIdPatientPatientIdReportTemplateTemplateSlugRoute: typeof AppFacilityFacilityIdPatientPatientIdReportTemplateTemplateSlugRoute;
   AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdCompletedRoute: typeof AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdCompletedRoute;
   AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdOngoingRoute: typeof AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdOngoingRoute;
-  AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute: typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute;
+  AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute: typeof AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute;
   AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute: typeof AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute;
   AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute: typeof AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute;
   AppPatientPatientIdHistoryQuestionnaireQuestionnaireIdResponsesPrintRoute: typeof AppPatientPatientIdHistoryQuestionnaireQuestionnaireIdResponsesPrintRoute;
@@ -8356,8 +8356,8 @@ const AppRouteChildren: AppRouteChildren = {
     AppFacilityFacilityIdBillingAccountAccountIdReportReportIdRoute,
   AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute:
     AppFacilityFacilityIdPatientPatientIdAppointmentsAppointmentIdPrintRoute,
-  AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute:
-    AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute,
+  AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute:
+    AppFacilityFacilityIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute,
   AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute:
     AppFacilityFacilityIdPatientPatientIdEncounterEncounterIdTabRoute,
   AppFacilityFacilityIdPatientPatientIdPrescriptionPrescriptionIdPrintRoute:
@@ -8370,8 +8370,8 @@ const AppRouteChildren: AppRouteChildren = {
     AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdCompletedRoute,
   AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdOngoingRoute:
     AppFacilityFacilityIdPractitionerPractitionerIdQueuesQueueIdOngoingRoute,
-  AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute:
-    AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdPrintRoute,
+  AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute:
+    AppOrganizationOrganizationIdPatientPatientIdDiagnostic_reportsDiagnosticReportIdsPrintRoute,
   AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute:
     AppOrganizationOrganizationIdPatientPatientIdEncounterEncounterIdTabRoute,
   AppOrganizationOrganizationIdPatientPatientIdQuestionnaire_responseQuestionnaireResponseIdPrintRoute:

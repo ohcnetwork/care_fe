@@ -85,8 +85,17 @@ test("version 2 presets are valid and preserve deferred system pages", () => {
       column.widgets.map((widget) => widget.type),
     );
     assert.equal(types[types.indexOf("draft_forms") + 1], "referrals");
+    // Open safety issues sit right below the action strips.
+    assert.equal(types[0], "quick_actions");
+    assert.equal(types[types.indexOf("favorite_forms") + 1], "detected_issues");
   }
-  for (const key of ["notes", "devices", "immunizations", "files"]) {
+  for (const key of [
+    "notes",
+    "devices",
+    "immunizations",
+    "files",
+    "detected_issues",
+  ]) {
     assert.equal(
       template.pages.find((page) => page.key === key)?.kind,
       "system",
@@ -268,6 +277,19 @@ test("quick actions hide on closed encounters, including referral creation", () 
   assert.equal(
     getWidgetAvailability(
       { type: "referrals" },
+      { ...closed, canReadClinicalData: false, canReadSelectedEncounter: true },
+    ).state,
+    "visible",
+  );
+  // Detected issues stay readable after the encounter ends, and have a
+  // permission of their own that the widget checks.
+  assert.equal(
+    getWidgetAvailability({ type: "detected_issues" }, closed).state,
+    "visible",
+  );
+  assert.equal(
+    getWidgetAvailability(
+      { type: "detected_issues" },
       { ...closed, canReadClinicalData: false, canReadSelectedEncounter: true },
     ).state,
     "visible",

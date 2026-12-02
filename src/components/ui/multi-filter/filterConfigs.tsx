@@ -4,6 +4,16 @@ import {
   EncounterPriority,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
+import {
+  MEDICATION_REQUEST_STATUS,
+  MEDICATION_REQUEST_STATUS_COLORS,
+  MedicationRequestStatus,
+} from "@/types/emr/medicationRequest/medicationRequest";
+import {
+  MEDICATION_STATEMENT_STATUS,
+  MEDICATION_STATEMENT_STATUS_STYLES,
+  MedicationStatementStatus,
+} from "@/types/emr/medicationStatement";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
@@ -765,6 +775,87 @@ export const productExpirationDateFilter = (
         : getDateOperations(selected),
   );
 };
+
+export const medicationRequestStatusFilter = (
+  key: string = "status",
+  mode: FilterMode = "single",
+  customOperations?: Operation[],
+  // "unknown" is left out: nothing in the app sets it.
+  statuses: MedicationRequestStatus[] = MEDICATION_REQUEST_STATUS.filter(
+    (status) => status !== "unknown",
+  ),
+) =>
+  createFilterConfig(
+    key,
+    t("status"),
+    "command",
+    statuses.map((value) => ({
+      value: value,
+      label: t(value),
+      color: getVariantColorClasses(MEDICATION_REQUEST_STATUS_COLORS[value]),
+    })),
+    {
+      renderSelected: (selected: FilterValues) => {
+        const selectedStatus = selected as string[];
+        if (typeof selectedStatus[0] === "string") {
+          const option = selectedStatus[0];
+          return (
+            <GenericSelectedBadge
+              selectedValue={option}
+              selectedLength={selectedStatus.length}
+              variant={
+                MEDICATION_REQUEST_STATUS_COLORS[
+                  option as MedicationRequestStatus
+                ]
+              }
+            />
+          );
+        }
+        return <></>;
+      },
+      getOperations: () => customOperations || [{ label: "is" }],
+      mode,
+      icon: <CircleDashed className="size-4" />,
+      showColorIndicators: true,
+    },
+  );
+
+export const medicationStatementStatusFilter = (
+  key: string = "status",
+  mode: FilterMode = "single",
+  customOperations?: Operation[],
+  statuses: readonly MedicationStatementStatus[] = MEDICATION_STATEMENT_STATUS,
+) =>
+  createFilterConfig(
+    key,
+    t("status"),
+    "command",
+    statuses.map((value) => ({
+      value: value,
+      label: t(`medication_status__${value}`),
+      color: getVariantColorClasses(MEDICATION_STATEMENT_STATUS_STYLES[value]),
+    })),
+    {
+      renderSelected: (selected: FilterValues) => {
+        const selectedStatus = selected as string[];
+        if (typeof selectedStatus[0] === "string") {
+          const option = selectedStatus[0] as MedicationStatementStatus;
+          return (
+            <GenericSelectedBadge
+              selectedValue={`medication_status__${option}`}
+              selectedLength={selectedStatus.length}
+              variant={MEDICATION_STATEMENT_STATUS_STYLES[option]}
+            />
+          );
+        }
+        return <></>;
+      },
+      getOperations: () => customOperations || [{ label: "is" }],
+      mode,
+      icon: <CircleDashed className="size-4" />,
+      showColorIndicators: true,
+    },
+  );
 
 export const dispenseStatusFilter = (
   key: string = "dispense_status",
