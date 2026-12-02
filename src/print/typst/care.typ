@@ -1,7 +1,6 @@
 // CARE print library: shared page layout and components for Typst templates.
 // 1 CSS px is 0.75pt, as when browsers print, so `px(14)` matches `text-sm`.
 // Data reaches templates as JSON and is inserted as plain text: never `eval` it.
-// The one exception is `rich-text`, whose markup `markdownToTypst` escapes.
 
 // Prints use CSS sizes at 85%, on every paper size.
 #let print-scale = 0.85
@@ -201,14 +200,35 @@
   })
 }
 
-/// Shows Markdown converted by `markdownToTypst`, which escapes all user text.
-#let rich-text(markup) = {
+#let _rich-node(node) = if type(node) == str { node } else {
+  let body = [#for child in node.at("c", default: ()) { _rich-node(child) }]
+  let t = node.t
+  if t == "strong" { strong(body) }
+  else if t == "emph" { emph(body) }
+  else if t == "strike" { strike(body) }
+  else if t == "mark" { highlight(body) }
+  else if t == "u" { underline(body) }
+  else if t == "link" { if node.href == "" { body } else { link(node.href, body) } }
+  else if t == "h" { text(size: node.size * 1em, weight: "semibold", body) }
+  else if t == "quote" { quote(block: true, body) }
+  else if t == "list" { list(..node.c.map(_rich-node)) }
+  else if t == "enum" { enum(start: node.start, ..node.c.map(_rich-node)) }
+  else if t == "item" { body }
+  else if t == "code" { raw(node.text, block: node.block) }
+  else if t == "br" { linebreak() }
+  else if t == "parbreak" { parbreak() }
+  else if t == "hr" { line(length: 100%) }
+}
+
+/// Shows rich text from `markdownToRichText`. User text arrives in strings,
+/// so it is always shown as plain text.
+#let rich-text(nodes) = {
   show quote.where(block: true): it => block(inset: (left: px(8)), stroke: (left: px(2) + gray(300)), it.body)
   set line(stroke: px(1) + gray(300))
   set block(spacing: px(8))
   // Figtree has no `‣`, Typst's second-level marker.
   set list(marker: ([•], [–]))
-  fit-words(eval(markup, mode: "markup"))
+  fit-words([#for node in nodes { _rich-node(node) }])
 }
 
 /// Applies `fit-words` to table cells outside `auto` columns.

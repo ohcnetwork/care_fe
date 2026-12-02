@@ -10,13 +10,13 @@ import {
   formatSig,
 } from "@/components/Medicine/utils";
 
-import { markdownToTypst } from "@/print/markdownToTypst";
 import {
   type PrintDetailRow,
   type PrintPatientHeader,
   buildPatientDetailRows,
   buildPatientHeader,
 } from "@/print/patientDetails";
+import { type PrintRichText, markdownToRichText } from "@/print/richText";
 import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import type { PrescriptionRead } from "@/types/emr/prescription/prescription";
@@ -41,8 +41,7 @@ export interface PrescriptionsPrintContent {
     progress: string | null;
     date: string;
     prescribed_by: string;
-    /** Typst markup, from `markdownToTypst`. */
-    note: string | null;
+    note: PrintRichText | null;
     medications: {
       index: string;
       name: string;
@@ -164,7 +163,7 @@ export function buildPrescriptionsPrintContent({
         "DD MMM YYYY, ddd, hh:mm A",
       ),
       prescribed_by: formatName(prescription.prescribed_by),
-      note: prescription.note ? markdownToTypst(prescription.note) : null,
+      note: prescription.note ? markdownToRichText(prescription.note) : null,
       medications: (prescription.medications ?? []).map(
         (medication, medIndex) => {
           const instructions = medication.dosage_instruction;
