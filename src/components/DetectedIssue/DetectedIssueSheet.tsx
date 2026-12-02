@@ -13,6 +13,8 @@ import { DetectedIssueDetail } from "@/components/DetectedIssue/DetectedIssueDet
 
 interface DetectedIssueSheetProps {
   patientId: string;
+  /** The encounter on screen. An issue of another encounter closes the sheet. */
+  encounterId: string;
   /** The issue on show; the sheet is closed without one. */
   issueId?: string;
   /** The encounter's facility, for the record picker. */
@@ -24,6 +26,7 @@ interface DetectedIssueSheetProps {
 /** One issue in a side sheet, for screens with no room for a detail pane. */
 export function DetectedIssueSheet({
   patientId,
+  encounterId,
   issueId,
   facilityId,
   canWrite,
@@ -49,9 +52,11 @@ export function DetectedIssueSheet({
             <DetectedIssueDetail
               key={issueId}
               patientId={patientId}
+              encounterId={encounterId}
               issueId={issueId}
               facilityId={facilityId}
               canWrite={canWrite}
+              onOtherEncounter={onClose}
             />
           )}
         </SheetBody>

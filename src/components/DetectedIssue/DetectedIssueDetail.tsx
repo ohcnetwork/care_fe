@@ -8,19 +8,10 @@ import {
   Pencil,
   RotateCcw,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -39,6 +30,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { DetectedIssueFormDialog } from "@/components/DetectedIssue/DetectedIssueFormDialog";
 import { DetectedIssueLinkedRecords } from "@/components/DetectedIssue/DetectedIssueLinkedRecords";
 import { DetectedIssueMitigations } from "@/components/DetectedIssue/DetectedIssueMitigations";
@@ -69,20 +61,31 @@ const STATUS_TOASTS: Partial<Record<DetectedIssueStatus, string>> = {
   entered_in_error: "detected_issue_marked_entered_in_error",
 };
 
+/** Why an issue cannot be shown; each has a title and a description. */
+type DetailProblem =
+  "access_denied" | "not_found" | "other_encounter" | "load_failed";
+
 interface DetectedIssueDetailProps {
   patientId: string;
+  /** The encounter on screen. An issue of another encounter is not shown. */
+  encounterId: string;
   issueId: string;
   /** The encounter's facility, for the record picker. */
   facilityId: string;
+  /** Whether the user may change the issues of the encounter on screen. */
   canWrite: boolean;
+  /** The issue belongs to another encounter: drop it from the selection. */
+  onOtherEncounter?: () => void;
 }
 
 /** Everything about one issue: what it is, its records, and what was done. */
 export function DetectedIssueDetail({
   patientId,
+  encounterId,
   issueId,
   facilityId,
   canWrite,
+  onOtherEncounter,
 }: DetectedIssueDetailProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -115,6 +118,15 @@ export function DetectedIssueDetail({
     },
   });
 
+  // The URL can carry an issue of another encounter of the patient: the
+  // encounter history selector keeps the query string. Such an issue never
+  // shows here, where the actions follow the encounter on screen.
+  const otherEncounter = !!issue && issue.encounter !== encounterId;
+  const reportOtherEncounter = useEffectEvent(() => onOtherEncounter?.());
+  useEffect(() => {
+    if (otherEncounter) reportOtherEncounter();
+  }, [otherEncounter]);
+
   if (isLoading) {
     return (
       <div className="space-y-4" role="status" aria-label={t("loading")}>
@@ -126,36 +138,27 @@ export function DetectedIssueDetail({
     );
   }
 
-  if (error || !issue) {
+  if (error || !issue || otherEncounter) {
     const status = error instanceof HTTPError ? error.status : undefined;
-    const denied = status === 403;
-    const missing = status === 404;
+    const problem: DetailProblem = otherEncounter
+      ? "other_encounter"
+      : status === 403
+        ? "access_denied"
+        : status === 404
+          ? "not_found"
+          : "load_failed";
     return (
       <Empty className="p-6" role="alert">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            {denied ? <LockKeyhole /> : <AlertCircle />}
+            {problem === "access_denied" ? <LockKeyhole /> : <AlertCircle />}
           </EmptyMedia>
-          <EmptyTitle>
-            {t(
-              denied
-                ? "detected_issue_access_denied"
-                : missing
-                  ? "detected_issue_not_found"
-                  : "detected_issue_load_failed",
-            )}
-          </EmptyTitle>
+          <EmptyTitle>{t(`detected_issue_${problem}`)}</EmptyTitle>
           <EmptyDescription>
-            {t(
-              denied
-                ? "detected_issue_access_denied_description"
-                : missing
-                  ? "detected_issue_not_found_description"
-                  : "detected_issue_load_failed_description",
-            )}
+            {t(`detected_issue_${problem}_description`)}
           </EmptyDescription>
         </EmptyHeader>
-        {!denied && !missing && (
+        {problem === "load_failed" && (
           <EmptyContent>
             <Button
               variant="outline"
@@ -298,36 +301,18 @@ export function DetectedIssueDetail({
           onClose={() => setDialog(undefined)}
         />
       )}
-      <AlertDialog
+      <ConfirmActionDialog
         open={dialog === "entered_in_error"}
         onOpenChange={(open) => {
-          if (!open && !setStatus.isPending) setDialog(undefined);
+          if (!open) setDialog(undefined);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("detected_issue_mark_entered_in_error")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("detected_issue_mark_entered_in_error_description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={setStatus.isPending}>
-              {t("cancel")}
-            </AlertDialogCancel>
-            {/* A plain button: the dialog stays open until the server confirms. */}
-            <Button
-              variant="destructive"
-              disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate({ status: "entered_in_error" })}
-            >
-              {t("detected_issue_mark_entered_in_error")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("detected_issue_mark_entered_in_error")}
+        description={t("detected_issue_mark_entered_in_error_description")}
+        confirmText={t("detected_issue_mark_entered_in_error")}
+        variant="destructive"
+        disabled={setStatus.isPending}
+        onConfirm={() => setStatus.mutate({ status: "entered_in_error" })}
+      />
     </article>
   );
 }

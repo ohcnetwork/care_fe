@@ -4,15 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +13,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import {
   detectedIssueKeys,
   invalidateDetectedIssues,
@@ -188,7 +180,6 @@ export function DetectedIssueLinkedRecords({
     onSuccess: () => {
       void invalidateDetectedIssues(queryClient, issue.patient);
       toast.success(t("detected_issue_record_link_removed"));
-      setUnlinking(undefined);
     },
   });
 
@@ -251,38 +242,20 @@ export function DetectedIssueLinkedRecords({
           }}
         />
       )}
-      <AlertDialog
+      <ConfirmActionDialog
         open={!!unlinking}
         onOpenChange={(open) => {
-          if (!open && !unlink.isPending) setUnlinking(undefined);
+          if (!open) setUnlinking(undefined);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("detected_issue_unlink_record")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("detected_issue_unlink_record_description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={unlink.isPending}>
-              {t("cancel")}
-            </AlertDialogCancel>
-            {/* A plain button: the dialog stays open until the server confirms. */}
-            <Button
-              variant="destructive"
-              disabled={unlink.isPending}
-              onClick={() => {
-                if (unlinking) unlink.mutate(unlinking.id);
-              }}
-            >
-              {t("detected_issue_unlink")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("detected_issue_unlink_record")}
+        description={t("detected_issue_unlink_record_description")}
+        confirmText={t("detected_issue_unlink")}
+        variant="destructive"
+        disabled={unlink.isPending}
+        onConfirm={() => {
+          if (unlinking) unlink.mutate(unlinking.id);
+        }}
+      />
     </section>
   );
 }

@@ -6,15 +6,6 @@ import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -22,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 
 import { Avatar } from "@/components/Common/Avatar";
+import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { invalidateDetectedIssues } from "@/components/DetectedIssue/detectedIssueQueries";
 
 import {
@@ -71,7 +63,6 @@ export function DetectedIssueMitigations({
     onSuccess: () => {
       void invalidateDetectedIssues(queryClient, issue.patient);
       toast.success(t("detected_issue_mitigation_withdrawn"));
-      setWithdrawing(undefined);
     },
   });
 
@@ -182,38 +173,20 @@ export function DetectedIssueMitigations({
           </div>
         </form>
       )}
-      <AlertDialog
+      <ConfirmActionDialog
         open={!!withdrawing}
         onOpenChange={(open) => {
-          if (!open && !withdraw.isPending) setWithdrawing(undefined);
+          if (!open) setWithdrawing(undefined);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("detected_issue_withdraw_mitigation")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("detected_issue_withdraw_mitigation_description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={withdraw.isPending}>
-              {t("cancel")}
-            </AlertDialogCancel>
-            {/* A plain button: the dialog stays open until the server confirms. */}
-            <Button
-              variant="destructive"
-              disabled={withdraw.isPending}
-              onClick={() => {
-                if (withdrawing) withdraw.mutate(withdrawing.id);
-              }}
-            >
-              {t("detected_issue_mark_entered_in_error")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("detected_issue_withdraw_mitigation")}
+        description={t("detected_issue_withdraw_mitigation_description")}
+        confirmText={t("detected_issue_mark_entered_in_error")}
+        variant="destructive"
+        disabled={withdraw.isPending}
+        onConfirm={() => {
+          if (withdrawing) withdraw.mutate(withdrawing.id);
+        }}
+      />
     </section>
   );
 }

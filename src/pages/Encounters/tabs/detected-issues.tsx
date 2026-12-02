@@ -256,9 +256,11 @@ export function EncounterDetectedIssuesTab() {
               <DetectedIssueDetail
                 key={selectedId}
                 patientId={patientId}
+                encounterId={encounter.id}
                 issueId={selectedId}
                 facilityId={facilityId}
                 canWrite={canWrite}
+                onOtherEncounter={() => select(null, true)}
               />
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">
@@ -272,6 +274,7 @@ export function EncounterDetectedIssuesTab() {
       {!splitView && (
         <DetectedIssueSheet
           patientId={patientId}
+          encounterId={encounter.id}
           issueId={selectedId}
           facilityId={facilityId}
           canWrite={canWrite}

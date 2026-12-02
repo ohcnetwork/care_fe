@@ -107,6 +107,7 @@ export function EncounterDetectedIssuesWidget({
     <>
       <DetectedIssueSheet
         patientId={patientId}
+        encounterId={encounter.id}
         issueId={openIssueId}
         facilityId={encounter.facility.id}
         canWrite={canWrite}

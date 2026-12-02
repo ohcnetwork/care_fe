@@ -361,7 +361,7 @@ test.describe("Encounter detected issues", () => {
         .click();
       await page
         .getByRole("alertdialog")
-        .getByRole("button", { name: "Unlink", exact: true })
+        .getByRole("button", { name: "Unlink" })
         .click();
       await expect(
         records.getByText("No records are linked to this issue."),
@@ -424,6 +424,53 @@ test.describe("Encounter detected issues", () => {
     await expect(
       widget.getByRole("button", { name: "Report issue", exact: true }),
     ).toHaveCount(0);
+  });
+
+  test("does not show an issue of another encounter of the patient", async ({
+    page,
+    request,
+  }) => {
+    const issueId = await createIssue(request, {
+      category: "ALGY",
+      severity: "high",
+    });
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const past = await send(request, "post", "/api/v1/encounter/", {
+      patient: patientId,
+      facility: facilityId,
+      status: "completed",
+      encounter_class: "amb",
+      period: { start: yesterday, end: yesterday },
+      priority: "routine",
+      organizations: [],
+    });
+
+    // The encounter history selector keeps the query string, so the issue of
+    // the current encounter is still in the URL when a past one is selected.
+    await page.goto(
+      encounterUrl(
+        "detected_issues",
+        `?selectedEncounter=${past.id}&issue=${issueId}`,
+      ),
+    );
+    await expect(
+      page
+        .getByRole("region", { name: "Issues", exact: true })
+        .getByText("No active issues"),
+    ).toBeVisible();
+    await expect(page).not.toHaveURL(/[?&]issue=/);
+    await expect(
+      page.getByText("Select an issue to see its details."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("article", { name: "Allergy alert", exact: true }),
+    ).toHaveCount(0);
+
+    // The issue is still there on its own encounter.
+    await page.goto(encounterUrl("detected_issues", `?issue=${issueId}`));
+    await expect(
+      page.getByRole("article", { name: "Allergy alert", exact: true }),
+    ).toBeVisible();
   });
 
   test.describe("on a narrow screen", () => {

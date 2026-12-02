@@ -3,10 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import {
-  DETECTED_ISSUE_SEVERITY_STYLES,
-  DetectedIssueSeverityBadge,
-} from "@/components/DetectedIssue/DetectedIssueSeverityBadge";
+import { DETECTED_ISSUE_SEVERITY_STYLES } from "@/components/DetectedIssue/detectedIssueSeverity";
+import { DetectedIssueSeverityBadge } from "@/components/DetectedIssue/DetectedIssueSeverityBadge";
 import { DetectedIssueStatusBadge } from "@/components/DetectedIssue/DetectedIssueStatusBadge";
 
 import { DetectedIssueRead } from "@/types/emr/detectedIssue/detectedIssue";

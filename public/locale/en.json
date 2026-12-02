@@ -1521,6 +1521,8 @@
   "detected_issue_none_open_description": "Issues raised by clinicians or connected systems stay here until they are resolved.",
   "detected_issue_not_found": "This issue is no longer available",
   "detected_issue_not_found_description": "It may have been removed. Choose another issue from the list.",
+  "detected_issue_other_encounter": "This issue belongs to another encounter",
+  "detected_issue_other_encounter_description": "Choose an issue of this encounter from the list.",
   "detected_issue_raised": "Raised",
   "detected_issue_raised_by": "Raised by {{name}}",
   "detected_issue_record_details": "Details of {{name}}",
