@@ -269,6 +269,43 @@ test("details-table: rejects widths that don't match the header", async () => {
   );
 });
 
+test("details-table: prints without table.widths, as plugins may send", async () => {
+  const pdf = await compile(
+    "details-table",
+    detailsTable({
+      header: ["Item", "Quantity"],
+      rows: [["Paracetamol", "1.00"]],
+    }),
+  );
+
+  assertReadable(pdf);
+  assert.ok(pdf.text.includes("Paracetamol"), "the row is missing");
+});
+
+test("details-table: a row stays on one page unless it is taller than a page", async () => {
+  const rows = Array.from({ length: 60 }, (_, i) => [
+    [1, 2, 3, 4].map((line) => `Item R${i + 1}L${line}`).join("\n"),
+    "1.00",
+    "Normal",
+  ]);
+  const pdf = await compile(
+    "details-table",
+    detailsTable({
+      header: ["Item", "Quantity", "Condition"],
+      widths: [1, null, null],
+      rows,
+    }),
+  );
+
+  for (let row = 1; row <= 60; row++) {
+    assert.equal(
+      pageWithToken(pdf, `R${row}L1`),
+      pageWithToken(pdf, `R${row}L4`),
+      `row ${row} split across pages`,
+    );
+  }
+});
+
 test("header: the hospital name is smaller on A5, but not beside a wide logo on A4", async () => {
   const nameSize = async (paper: TypstPaper) => {
     const layout = layoutFor(paper);
@@ -294,9 +331,11 @@ const medication = ({
   name = "Paracetamol 500 mg oral tablet",
   dosage = "1 tablets",
   note = null as string | null,
+  status = null as string | null,
 } = {}) => ({
   index,
   name,
+  status,
   instructions: [
     {
       dosage,
@@ -339,6 +378,7 @@ function prescriptionsContent(
       {
         symbol: "Rx",
         title: "Medicine instructions",
+        status: null,
         progress: null,
         date: "20 Nov 2026",
         prescribed_by: "Dr. Test",
@@ -355,6 +395,7 @@ test("prescriptions: a long medicine name or frequency keeps every column", asyn
     {
       index: "1",
       name: LONG_NAME,
+      status: null,
       instructions: [
         {
           dosage: "1 microgram",
@@ -374,6 +415,7 @@ test("prescriptions: a long medicine name or frequency keeps every column", asyn
     {
       index: "2",
       name: JOINED_NAME,
+      status: null,
       instructions: [
         {
           dosage: "1 tablets",
@@ -396,6 +438,59 @@ test("prescriptions: a long medicine name or frequency keeps every column", asyn
   );
   for (const value of [LONG_WORD, "RESISTANT),DOMPERIDONE"]) {
     assert.ok(pdf.text.includes(value), `"${value}" lost characters`);
+  }
+  // Wrapped lines join without a space in the PDF text.
+  const squash = (value: string) => value.replace(/\s/g, "");
+  for (const value of [
+    "1 microgram",
+    LONG_FREQUENCY,
+    "4 days",
+    "Take after food with water.",
+    "2 tablets",
+    "3 days",
+    "Then reduce the dose.",
+    "1-1-1 (Thrice a day)",
+    "5 days",
+  ]) {
+    assert.ok(
+      squash(pdf.text).includes(squash(value)),
+      `"${value}" is missing`,
+    );
+  }
+});
+
+test("prescriptions: a status prints as an upper-case label", async () => {
+  const content = prescriptionsContent([medication({ status: "Stopped" })]);
+  content.prescriptions[0].status = "On hold";
+  const { text } = await compile("prescriptions", content);
+
+  for (const label of ["(ON HOLD)", "(STOPPED)"]) {
+    assert.ok(text.includes(label), `"${label}" is missing`);
+  }
+});
+
+test("prescriptions: a medicine and its note stay on one page", async () => {
+  const content = prescriptionsContent();
+  content.prescriptions = Array.from({ length: 26 }, (_, p) => ({
+    ...content.prescriptions[0],
+    medications: [1, 2, 3].map((m) =>
+      medication({
+        index: String(m),
+        name: `Medicine S${p}x${m}`,
+        note: `Note: stop if it upsets the stomach and review after a week E${p}x${m}`,
+      }),
+    ),
+  }));
+  const pdf = await compile("prescriptions", content);
+
+  for (let p = 0; p < 26; p++) {
+    for (let m = 1; m <= 3; m++) {
+      assert.equal(
+        pageWithToken(pdf, `S${p}x${m}`),
+        pageWithToken(pdf, `E${p}x${m}`),
+        `prescription ${p + 1}, medicine ${m} split across pages`,
+      );
+    }
   }
 });
 
@@ -473,6 +568,17 @@ test("prescriptions: on A5 the details wrap into one column, like the HTML print
     "on A4, the details lost their second column",
   );
 });
+
+function pageWithToken(
+  pdf: Awaited<ReturnType<typeof readPdf>>,
+  token: string,
+) {
+  const pattern = new RegExp(`(^|[^A-Za-z0-9])${token}([^A-Za-z0-9]|$)`);
+  const index = pdf.pages.findIndex((page) =>
+    page.boxes.some((box) => pattern.test(box.text)),
+  );
+  return index === -1 ? null : index + 1;
+}
 
 function pageWith(pdf: Awaited<ReturnType<typeof readPdf>>, text: string) {
   const index = pdf.pages.findIndex((page) =>
