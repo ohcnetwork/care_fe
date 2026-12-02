@@ -200,11 +200,27 @@ export function ProductKnowledgeListContent({
   const selectedTags = tagQueries
     .map((tagQuery) => tagQuery.data)
     .filter((tag): tag is TagConfig => !!tag);
-  // Tags whose details are still loading. A tag whose lookup failed is not
-  // kept, so the next selection change removes it from the filter.
+  // Tags whose details are still loading stay in the filter.
   const loadingTagIds = tagIds.filter(
     (_, index) => tagQueries[index]?.isPending,
   );
+  const failedTagKey = tagIds
+    .filter((_, index) => tagQueries[index]?.isError)
+    .join(",");
+
+  // A tag whose lookup failed cannot be shown or deselected in the selector,
+  // so remove it from the filter.
+  useEffect(() => {
+    if (!failedTagKey) return;
+    const failedIds = failedTagKey.split(",");
+    updateQuery({
+      tags:
+        (qParams.tags ?? "")
+          .split(",")
+          .filter((id) => id && !failedIds.includes(id))
+          .join(",") || undefined,
+    });
+  }, [failedTagKey, qParams.tags, updateQuery]);
 
   // Fetch product knowledge for current category
   const { data: productsResponse, isLoading: isLoadingProducts } = useQuery({

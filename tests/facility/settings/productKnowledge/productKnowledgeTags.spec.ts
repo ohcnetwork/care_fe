@@ -84,4 +84,23 @@ test.describe("Product Knowledge Tags", () => {
       await expect(page.getByRole("table").getByText(name)).toBeVisible();
     });
   });
+
+  test("Removes a tag that does not exist from the list filter", async ({
+    page,
+  }) => {
+    await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
+    await page.getByRole("heading", { name: "Medications" }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Search products" }),
+    ).toBeVisible();
+
+    const url = new URL(page.url());
+    url.searchParams.set("tags", faker.string.uuid());
+    await page.goto(url.toString());
+
+    await expect(page).not.toHaveURL(/tags=/);
+    await expect(
+      page.getByRole("textbox", { name: "Search products" }),
+    ).toBeVisible();
+  });
 });
