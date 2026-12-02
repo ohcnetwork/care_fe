@@ -19,6 +19,7 @@ import { DetectedIssueFormDialog } from "@/components/DetectedIssue/DetectedIssu
 import { useDetectedIssueList } from "@/components/DetectedIssue/detectedIssueQueries";
 import { DetectedIssueRow } from "@/components/DetectedIssue/DetectedIssueRow";
 import { DetectedIssueSheet } from "@/components/DetectedIssue/DetectedIssueSheet";
+import { useWriteState } from "@/components/DetectedIssue/useWriteState";
 
 import { navigate } from "@/lib/router/navigate";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
@@ -51,7 +52,6 @@ export function EncounterDetectedIssuesWidget({
     patientId,
   } = useEncounter();
   const [openIssueId, setOpenIssueId] = useState<string>();
-  const [reporting, setReporting] = useState(false);
   const { defaults, list, workspace } = useEncounterWorkspaces(
     selectedEncounter?.encounter_class,
   );
@@ -77,6 +77,7 @@ export function EncounterDetectedIssuesWidget({
     encounter,
     selectedEncounterPermissions,
   );
+  const [reporting, setReporting] = useWriteState(canWrite, false);
   const parsedConfig = detectedIssuesConfigSchema.safeParse(config);
   const issues = useDetectedIssueList({
     patientId,
@@ -243,7 +244,7 @@ export function EncounterDetectedIssuesWidget({
         canWrite={canWrite}
         onClose={() => setOpenIssueId(undefined)}
       />
-      {reporting && canWrite && (
+      {reporting && (
         <DetectedIssueFormDialog
           patientId={patientId}
           encounterId={encounter.id}

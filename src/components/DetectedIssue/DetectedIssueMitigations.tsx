@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar } from "@/components/Common/Avatar";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { invalidateDetectedIssues } from "@/components/DetectedIssue/detectedIssueQueries";
+import { useWriteState } from "@/components/DetectedIssue/useWriteState";
 
 import {
   DetectedIssueMitigation,
@@ -38,7 +39,9 @@ export function DetectedIssueMitigations({
   const noteId = useId();
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
-  const [withdrawing, setWithdrawing] = useState<DetectedIssueMitigation>();
+  const [withdrawing, setWithdrawing] = useWriteState<
+    DetectedIssueMitigation | undefined
+  >(canWrite, undefined);
   const pathParams = { patientId: issue.patient, issueId: issue.id };
   const mitigations = [...issue.mitigation].sort((a, b) =>
     a.created_date.localeCompare(b.created_date),
@@ -174,7 +177,7 @@ export function DetectedIssueMitigations({
         </form>
       )}
       <ConfirmActionDialog
-        open={canWrite && !!withdrawing}
+        open={!!withdrawing}
         onOpenChange={(open) => {
           if (!open) setWithdrawing(undefined);
         }}

@@ -440,6 +440,32 @@ test.describe("Encounter detected issues", () => {
     await expect(records.getByText(note)).toBeVisible();
   });
 
+  test("leaves resolving and entered in error to the actions that ask first", async ({
+    page,
+    request,
+  }) => {
+    const issueId = await createIssue(request, {
+      category: "DOSEH",
+      severity: "low",
+    });
+
+    await page.goto(encounterUrl("detected_issues", `?issue=${issueId}`));
+    const detail = page.getByRole("article", {
+      name: "High dose alert",
+      exact: true,
+    });
+    await detail.getByRole("button", { name: "More Actions" }).click();
+    await page.getByRole("menuitem", { name: "Edit issue" }).click();
+    const form = page.getByRole("dialog", { name: "Edit issue", exact: true });
+    await form.getByRole("combobox", { name: "Status" }).click();
+
+    await expect(page.getByRole("option")).toHaveText([
+      "Draft",
+      "Active",
+      "Not done",
+    ]);
+  });
+
   test("is read-only once the encounter has ended", async ({
     page,
     request,

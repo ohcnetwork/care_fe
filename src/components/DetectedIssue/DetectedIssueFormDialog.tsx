@@ -108,6 +108,17 @@ export function DetectedIssueFormDialog({
     },
   });
 
+  // To resolve an issue or to mark it as entered in error, the issue's header
+  // has actions that ask first. The form offers these two statuses only when
+  // the issue has one of them, so that it shows the status the issue has.
+  const statusOptions = issue
+    ? DETECTED_ISSUE_STATUSES.filter(
+        (status) =>
+          status === issue.status ||
+          (status !== "inactive" && status !== "entered_in_error"),
+      )
+    : DETECTED_ISSUE_OPEN_STATUSES;
+
   const categoryOptions = useMemo(
     () =>
       DETECTED_ISSUE_CATEGORIES.map((category) => ({
@@ -234,10 +245,7 @@ export function DetectedIssueFormDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {(issue
-                        ? DETECTED_ISSUE_STATUSES
-                        : DETECTED_ISSUE_OPEN_STATUSES
-                      ).map((status) => (
+                      {statusOptions.map((status) => (
                         <SelectItem key={status} value={status}>
                           {t(`detected_issue_status__${status}`)}
                         </SelectItem>

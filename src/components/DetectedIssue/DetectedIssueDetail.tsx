@@ -8,7 +8,7 @@ import {
   Pencil,
   RotateCcw,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -41,6 +41,7 @@ import {
 import { DetectedIssueResolveDialog } from "@/components/DetectedIssue/DetectedIssueResolveDialog";
 import { DetectedIssueSeverityBadge } from "@/components/DetectedIssue/DetectedIssueSeverityBadge";
 import { DetectedIssueStatusBadge } from "@/components/DetectedIssue/DetectedIssueStatusBadge";
+import { useWriteState } from "@/components/DetectedIssue/useWriteState";
 
 import {
   DetectedIssueRetrieve,
@@ -89,7 +90,10 @@ export function DetectedIssueDetail({
 }: DetectedIssueDetailProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [dialog, setDialog] = useState<DetailDialog>();
+  const [dialog, setDialog] = useWriteState<DetailDialog | undefined>(
+    canWrite,
+    undefined,
+  );
   const pathParams = { patientId, issueId };
 
   const {
@@ -287,13 +291,13 @@ export function DetectedIssueDetail({
       <DetectedIssueMitigations issue={issue} canWrite={canWrite} />
 
       {/* A dialog left open closes once write access is gone. */}
-      {canWrite && dialog === "resolve" && (
+      {dialog === "resolve" && (
         <DetectedIssueResolveDialog
           issue={issue}
           onClose={() => setDialog(undefined)}
         />
       )}
-      {canWrite && dialog === "edit" && (
+      {dialog === "edit" && (
         <DetectedIssueFormDialog
           patientId={patientId}
           encounterId={issue.encounter}
@@ -303,7 +307,7 @@ export function DetectedIssueDetail({
         />
       )}
       <ConfirmActionDialog
-        open={canWrite && dialog === "entered_in_error"}
+        open={dialog === "entered_in_error"}
         onOpenChange={(open) => {
           if (!open) setDialog(undefined);
         }}

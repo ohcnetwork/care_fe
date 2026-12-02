@@ -1,5 +1,5 @@
 import { AlertCircle, LockKeyhole, Plus, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,7 @@ import {
 } from "@/components/DetectedIssue/detectedIssueQueries";
 import { DetectedIssueRow } from "@/components/DetectedIssue/DetectedIssueRow";
 import { DetectedIssueSheet } from "@/components/DetectedIssue/DetectedIssueSheet";
+import { useWriteState } from "@/components/DetectedIssue/useWriteState";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { useQueryParams } from "@/lib/router/queryParams";
@@ -51,7 +52,6 @@ export function EncounterDetectedIssuesTab() {
     patientId,
   } = useEncounter();
   const [params, setParams] = useQueryParams(detectedIssueListSearch);
-  const [reporting, setReporting] = useState(false);
   const splitView = useBreakpoints({ default: false, xl: true });
 
   const encounter =
@@ -64,11 +64,16 @@ export function EncounterDetectedIssuesTab() {
     encounter,
     selectedEncounterPermissions,
   );
+  const [reporting, setReporting] = useWriteState(canWrite, false);
   const scope = {
     patientId,
     encounterId: selectedEncounterId,
     enabled: canRead,
   };
+  // Both lists load at once, although one shows. The History count is the
+  // only sign here that the encounter had issues that are now closed, and an
+  // action in the detail moves an issue from one list to the other while it
+  // stays on screen: both counts must be right at that moment.
   const lists: Record<
     DetectedIssueView,
     ReturnType<typeof useDetectedIssueList>
@@ -281,7 +286,7 @@ export function EncounterDetectedIssuesTab() {
           onClose={() => select(null, true)}
         />
       )}
-      {reporting && canWrite && (
+      {reporting && (
         <DetectedIssueFormDialog
           patientId={patientId}
           encounterId={encounter.id}

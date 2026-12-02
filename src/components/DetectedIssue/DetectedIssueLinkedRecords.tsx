@@ -1,6 +1,5 @@
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ExternalLink, Link2, Unlink } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -19,6 +18,7 @@ import {
   invalidateDetectedIssues,
 } from "@/components/DetectedIssue/detectedIssueQueries";
 import { DetectedIssueRecordPicker } from "@/components/DetectedIssue/DetectedIssueRecordPicker";
+import { useWriteState } from "@/components/DetectedIssue/useWriteState";
 import {
   ReferralResourceContent,
   referralResourceTitle,
@@ -146,8 +146,10 @@ export function DetectedIssueLinkedRecords({
 }: DetectedIssueLinkedRecordsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [picking, setPicking] = useState(false);
-  const [unlinking, setUnlinking] = useState<DetectedIssueResource>();
+  const [picking, setPicking] = useWriteState(canWrite, false);
+  const [unlinking, setUnlinking] = useWriteState<
+    DetectedIssueResource | undefined
+  >(canWrite, undefined);
   const pathParams = { patientId: issue.patient, issueId: issue.id };
 
   const resolved = useQueries({
@@ -229,7 +231,7 @@ export function DetectedIssueLinkedRecords({
           ))}
         </ul>
       )}
-      {canWrite && picking && (
+      {picking && (
         <DetectedIssueRecordPicker
           patientId={issue.patient}
           encounterId={issue.encounter}
@@ -243,7 +245,7 @@ export function DetectedIssueLinkedRecords({
         />
       )}
       <ConfirmActionDialog
-        open={canWrite && !!unlinking}
+        open={!!unlinking}
         onOpenChange={(open) => {
           if (!open) setUnlinking(undefined);
         }}
