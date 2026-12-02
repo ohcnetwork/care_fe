@@ -42,6 +42,17 @@ import { HrefLink } from "@/lib/router/HrefLink";
 import facilityApi from "@/types/facility/facilityApi";
 import careConfig from "@careConfig";
 
+// Stored links are free-form, so a malformed one must not break the page.
+function isExternalLink(href: string) {
+  try {
+    return (
+      new URL(href, window.location.origin).origin !== window.location.origin
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface FacilityOverviewProps {
   facilityId: string;
 }
@@ -245,8 +256,7 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
                 </Button>
                 <HrefLink
                   href={link.link}
-                  {...(new URL(link.link, window.location.origin).origin !==
-                    window.location.origin && {
+                  {...(isExternalLink(link.link) && {
                     target: "_blank",
                     rel: "noopener noreferrer",
                   })}

@@ -27,20 +27,19 @@ interface PinPageDialogProps {
   trigger?: ReactNode;
 }
 
-// Accept app paths and http(s) URLs; a bare domain gets https://.
+// Accept app paths and http(s) URLs; anything else (example.com, host:port) gets https://.
 function normalizeLink(value: string) {
   const link = value.trim();
   if (!link) return "";
-  return /^(\/|[a-z][a-z\d+.-]*:)/i.test(link) ? link : `https://${link}`;
+  return /^(\/|https?:\/\/)/i.test(link) ? link : `https://${link}`;
 }
 
 // Not URL.canParse: Safari 16 and Chrome < 120 lack it.
 function isValidLink(link: string) {
-  if (link.startsWith("/")) return true;
-  if (!/^https?:\/\//i.test(link)) return false;
+  if (!link) return false;
   try {
-    new URL(link);
-    return true;
+    const { protocol } = new URL(link, window.location.origin);
+    return protocol === "http:" || protocol === "https:";
   } catch {
     return false;
   }
@@ -64,23 +63,25 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
     ? window.location.pathname + window.location.search
     : window.location.pathname;
   const currentUrl = url ? url : pathUrl;
-  const isAlreadyPinned = !trigger && isCustomLink(currentUrl);
+  // With a trigger, the dialog adds any link instead of pinning the current page.
+  const isAddMode = !!trigger;
+  const isAlreadyPinned = !isAddMode && isCustomLink(currentUrl);
   const isLimitReached = !canAddMoreLinks && !isAlreadyPinned;
-  useShortcutSubContext(trigger ? undefined : "facility");
+  useShortcutSubContext(isAddMode ? undefined : "facility");
 
   const [title, setTitle] = useState("");
   const [linkInput, setLinkInput] = useState("");
   const link = normalizeLink(linkInput);
   const isLinkValid = isValidLink(link);
   const isDuplicate = isCustomLink(link);
-  const canPin = !!title.trim() && isLinkValid && !isDuplicate;
+  const canPin = !!facilityId && !!title.trim() && isLinkValid && !isDuplicate;
 
   // Reset fields when dialog opens
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
     setIncludeQueryParams(false);
-    if (trigger) {
+    if (isAddMode) {
       setTitle("");
       setLinkInput("");
     } else {
@@ -107,17 +108,17 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && !isAlreadyPinned && canPin) {
+      if (e.key === "Enter" && !isAlreadyPinned && canPin && !isPending) {
         e.preventDefault();
         handlePin();
       }
     },
-    [handlePin, isAlreadyPinned, canPin],
+    [handlePin, isAlreadyPinned, canPin, isPending],
   );
 
   return (
     <>
-      {!trigger && (
+      {!isAddMode && (
         <Button
           variant="outline"
           onClick={() => onOpenChange(true)}
@@ -136,7 +137,7 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Pin className="size-5" />
-              {trigger
+              {isAddMode
                 ? t("add_link")
                 : isAlreadyPinned
                   ? t("unpin_page")
@@ -147,7 +148,7 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
                 ? t("pin_page_limit_reached", { max: maxCustomLinks })
                 : isAlreadyPinned
                   ? t("pin_page_already_pinned_description")
-                  : trigger
+                  : isAddMode
                     ? t("add_link_description")
                     : t("pin_page_description")}
             </DialogDescription>
@@ -193,7 +194,7 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
                     {t("link_already_pinned")}
                   </p>
                 )}
-                {!trigger && !url && (
+                {!isAddMode && !url && (
                   <div className="flex items-center space-x-2">
                     <Checkbox
                       id="include-query-params"
@@ -236,7 +237,7 @@ function PinPageDialog({ url, trigger }: PinPageDialogProps) {
                 onClick={handlePin}
                 disabled={isPending || !canPin || isLimitReached}
               >
-                {trigger ? t("add_link") : t("bookmark_page")}
+                {isAddMode ? t("add_link") : t("bookmark_page")}
               </Button>
             )}
           </DialogFooter>

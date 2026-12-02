@@ -71,12 +71,10 @@ function preferencesReducer(
         ...state,
         facility_quick_links: {
           ...facilityQuickLinks,
-          // Remove only the link visible in this facility (its own or a global one).
           custom_links: facilityQuickLinks.custom_links?.filter(
             (link) =>
               link.link !== action.payload.link ||
-              (!!link.facilityId &&
-                link.facilityId !== action.payload.facilityId),
+              link.facilityId !== action.payload.facilityId,
           ),
         },
       };
@@ -155,15 +153,14 @@ function getFacilityQuickLinks(
   );
 }
 
-// Links without a facilityId are admin/global links and are shown for every facility.
+// Links belong to one facility. Older links without a facilityId are no longer shown.
 function getLinksForFacility(
   links: QuickLinkCustom[] | undefined,
   facilityId?: string,
 ): QuickLinkCustom[] {
   return (
-    links?.filter(
-      (link) => !link.facilityId || link.facilityId === facilityId,
-    ) ?? []
+    links?.filter((link) => !!facilityId && link.facilityId === facilityId) ??
+    []
   );
 }
 
@@ -331,13 +328,9 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
     [facilityQuickLinks.blacklist],
   );
 
-  // A facility checks the links it shows; a global link must not clash with any facility.
   const isCustomLink = useCallback(
-    (linkHref: string) =>
-      (facilityId ? customLinks : (facilityQuickLinks.custom_links ?? [])).some(
-        (link) => link.link === linkHref,
-      ),
-    [facilityId, customLinks, facilityQuickLinks.custom_links],
+    (linkHref: string) => customLinks.some((link) => link.link === linkHref),
+    [customLinks],
   );
 
   return {
