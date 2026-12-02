@@ -116,7 +116,7 @@ export default function OrganizationLayout({
       ? `/responsibilities`
       : `/organization`;
 
-  const navItems: NavigationLink[] = [
+  const navItems: Omit<NavigationLink, "id">[] = [
     {
       url: `${baseUrl}/${id}`,
       name: t("organizations"),

@@ -57,6 +57,27 @@ export interface PrescriptionsPrintContent {
   footer: string;
 }
 
+const VOIDED_STATUSES: readonly string[] = ["cancelled", "entered_in_error"];
+const UNLABELLED_PRESCRIPTION_STATUSES: readonly string[] = [
+  "active",
+  "completed",
+];
+
+/** Removes voided prescriptions and orders, and prescriptions left empty. */
+export function getPrintablePrescriptions(
+  prescriptions: PrescriptionRead[],
+): PrescriptionRead[] {
+  return prescriptions
+    .filter((prescription) => !VOIDED_STATUSES.includes(prescription.status))
+    .map((prescription) => ({
+      ...prescription,
+      medications: (prescription.medications ?? []).filter(
+        (medication) => !VOIDED_STATUSES.includes(medication.status),
+      ),
+    }))
+    .filter((prescription) => prescription.medications.length > 0);
+}
+
 export function buildPrescriptionsPrintContent({
   prescriptions,
   patient,
@@ -127,7 +148,9 @@ export function buildPrescriptionsPrintContent({
     prescriptions: prescriptions.map((prescription, index) => ({
       // The ℞ glyph is not in the print fonts.
       symbol: "Rx",
-      title: t("medicine_instructions"),
+      title: UNLABELLED_PRESCRIPTION_STATUSES.includes(prescription.status)
+        ? t("medicine_instructions")
+        : `${t("medicine_instructions")} (${t(`medication_status__${prescription.status}`)})`,
       progress:
         prescriptions.length > 1
           ? `[${t("x_of_y", { current: index + 1, total: prescriptions.length })}]`
@@ -147,7 +170,10 @@ export function buildPrescriptionsPrintContent({
             : undefined;
           return {
             index: String(medIndex + 1),
-            name: displayMedicationName(medication),
+            name:
+              medication.status === "active"
+                ? displayMedicationName(medication)
+                : `${displayMedicationName(medication)} (${t(`medication_status__${medication.status}`)})`,
             instructions: instructions.map((di) => ({
               dosage: formatDosage(di) || "",
               frequency: formatFrequency(di) || "",

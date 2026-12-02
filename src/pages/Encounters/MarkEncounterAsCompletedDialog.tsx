@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -31,6 +31,8 @@ export function MarkEncounterAsCompletedDialog({
   completeEverythingToMark?: boolean;
 } & React.ComponentProps<typeof AlertDialog>) {
   const { t } = useTranslation();
+  // Open on Mark as Complete, so Enter (the hint on the button) confirms.
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const { completeEncounter, completeEverything } =
     useEncounterProgressController({
       encounter,
@@ -52,7 +54,7 @@ export function MarkEncounterAsCompletedDialog({
 
   return (
     <AlertDialog {...props}>
-      <AlertDialogContent>
+      <AlertDialogContent initialFocus={confirmRef}>
         <AlertDialogHeader className="pb-0 md:pb-0">
           <AlertDialogTitle>{t("mark_as_complete")}</AlertDialogTitle>
           <AlertDialogDescription className="flex flex-col gap-1">
@@ -78,6 +80,7 @@ export function MarkEncounterAsCompletedDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
+            ref={confirmRef}
             variant="primary"
             onClick={() => {
               if (completeEverythingToMark) {
@@ -88,7 +91,7 @@ export function MarkEncounterAsCompletedDialog({
             }}
           >
             {t("mark_as_complete")}
-            <ShortcutBadge actionId="enter-action" />
+            <ShortcutBadge actionId="submit-action" />
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

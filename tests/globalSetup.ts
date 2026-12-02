@@ -25,7 +25,10 @@ function restoreDatabase() {
 
   const snapshotFile =
     process.env.PLAYWRIGHT_DB_SNAPSHOT || "/tmp/care_playwright_snapshot.dump";
-  const scriptPath = path.resolve(__dirname, "../scripts/playwright-db.sh");
+  const scriptPath = path.resolve(
+    import.meta.dirname,
+    "../scripts/playwright-db.sh",
+  );
 
   if (!fs.existsSync(snapshotFile)) {
     console.log(
@@ -67,7 +70,7 @@ function restoreDatabase() {
  * fails every permission spec while the admin ones keep passing.
  */
 async function refreshTokens() {
-  const authDir = path.join(__dirname, ".auth");
+  const authDir = path.join(import.meta.dirname, ".auth");
   if (!fs.existsSync(authDir)) {
     console.log("⚠️ Auth directory not found, skipping token refresh");
     return;

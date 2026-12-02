@@ -44,6 +44,7 @@ export function LocationAssignmentView({
   const {
     sheetState,
     isPending,
+    minStartTime,
     editingState,
     setEditingState,
     onMove,
@@ -91,6 +92,7 @@ export function LocationAssignmentView({
     editingState,
     setEditingState,
     isPending,
+    minStartTime,
     onMove,
     onComplete,
     onUpdateTime,

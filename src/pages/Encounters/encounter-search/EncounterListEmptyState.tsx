@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 interface EncounterListEmptyStateProps {
+  hasDateRange: boolean;
   /** Names of the applied filters and searches, in display order. */
   applied: string[];
   /** Clears every applied filter and search at once. */
@@ -21,6 +22,7 @@ interface EncounterListEmptyStateProps {
  * applied filters only, without extra queries.
  */
 export function EncounterListEmptyState({
+  hasDateRange,
   applied,
   onClearFilters,
   onShowAnyDate,
@@ -33,9 +35,11 @@ export function EncounterListEmptyState({
         <CareIcon icon="l-folder-open" className="size-6 text-primary" />
       </div>
       <h3 className="text-lg font-semibold">
-        {filtered
-          ? t("encounter_list_empty_filters")
-          : t("encounter_list_empty_dates")}
+        {!hasDateRange
+          ? t("no_encounters_found")
+          : filtered
+            ? t("encounter_list_empty_filters")
+            : t("encounter_list_empty_dates")}
       </h3>
       {filtered && (
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">

@@ -16,23 +16,27 @@ export function ServiceNav() {
     <NavMain
       links={[
         {
+          id: "service.locations",
           section: t("services"),
           name: t("locations"),
           url: `${baseUrl}/locations`,
           icon: <MapPin />,
         },
         {
+          id: "service.schedule",
           section: t("scheduling"),
           name: t("schedule"),
           url: `${baseUrl}/schedule`,
           icon: <CalendarClock />,
         },
         {
+          id: "service.appointments",
           name: t("appointments"),
           url: `${baseUrl}/appointments`,
           icon: <CalendarDays />,
         },
         {
+          id: "service.queues",
           name: t("queues"),
           url: `${baseUrl}/queues`,
           icon: <Users />,

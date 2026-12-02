@@ -533,12 +533,12 @@ export default function AppointmentDetail(props: Props) {
                           redirectQueryParams={referralEncounterParams}
                           defaultOpen={from_queue === true}
                           defaultStatus={EncounterStatus.IN_PROGRESS}
+                          disabled={referralContextLoading}
                           trigger={
                             <QuickAction
                               icon={<PlusSquare className="text-primary-500" />}
                               title={t("start_consultation")}
                               actionId="start-consultation"
-                              disabled={referralContextLoading}
                             />
                           }
                           onSuccess={() => {

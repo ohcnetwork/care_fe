@@ -10,6 +10,7 @@ export function AppointmentInput(props: StructuredInputProps) {
     <AppointmentQuestion
       question={props.question}
       facilityId={props.facilityId}
+      patientId={props.patientId}
       questionnaireResponse={props.response}
       updateQuestionnaireResponseCB={updateResponse}
       disabled={props.disabled}

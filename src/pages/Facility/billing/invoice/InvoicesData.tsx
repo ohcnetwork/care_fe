@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Common/Table";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 
 import useFilters from "@/hooks/useFilters";
 
@@ -172,8 +172,7 @@ export default function InvoicesData({
               }
               patientId={qParams.patient}
               patientName={qParams.patient_name}
-              placeholder={t("filter_by_patient")}
-              className="w-full sm:w-auto sm:max-w-xs h-9 rounded-md"
+              className="w-full sm:w-96"
             />
           </div>
         )}
@@ -258,7 +257,7 @@ export default function InvoicesData({
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <div className="text-base flex items-center gap-1 underline underline-offset-2">
+                          <div className="text-base flex items-center gap-1">
                             {invoice.account?.name}
                             <CareIcon
                               icon="l-external-link-alt"
