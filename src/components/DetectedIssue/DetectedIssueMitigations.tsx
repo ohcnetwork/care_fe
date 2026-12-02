@@ -174,7 +174,7 @@ export function DetectedIssueMitigations({
         </form>
       )}
       <ConfirmActionDialog
-        open={!!withdrawing}
+        open={canWrite && !!withdrawing}
         onOpenChange={(open) => {
           if (!open) setWithdrawing(undefined);
         }}

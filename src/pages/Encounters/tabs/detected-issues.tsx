@@ -281,7 +281,7 @@ export function EncounterDetectedIssuesTab() {
           onClose={() => select(null, true)}
         />
       )}
-      {reporting && (
+      {reporting && canWrite && (
         <DetectedIssueFormDialog
           patientId={patientId}
           encounterId={encounter.id}

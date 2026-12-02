@@ -103,8 +103,138 @@ export function EncounterDetectedIssuesWidget({
     );
   }
 
-  const dialogs = (
+  // Most encounters have no open issue. Until one shows up, the card takes
+  // no room, so the page does not jump for the common case.
+  const showCard = showEmpty || issues.isError || issues.issues.length > 0;
+  const limit = parsedConfig.data.limit ?? 5;
+  const visible = issues.issues.slice(0, limit);
+  const hasHighSeverity = issues.issues.some(
+    (issue) => issue.severity === "high",
+  );
+
+  // The sheet and the form keep their place in the tree whether the card
+  // shows or not: resolving the last open issue must not remount the sheet
+  // it was resolved in, nor drop a report that is being written.
+  return (
     <>
+      {showCard && (
+        <section
+          className="min-w-0"
+          aria-label={heading}
+          data-cy="detected-issues-widget"
+        >
+          <Frame
+            spacing="sm"
+            className={
+              hasHighSeverity
+                ? "min-w-0 border-red-300 bg-red-50/60 dark:border-red-400/40 dark:bg-red-400/10"
+                : "min-w-0"
+            }
+          >
+            <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <ShieldAlert
+                  aria-hidden="true"
+                  className={
+                    hasHighSeverity
+                      ? "size-4 shrink-0 text-red-700 dark:text-red-300"
+                      : "size-4 shrink-0 text-muted-foreground"
+                  }
+                />
+                <FrameTitle>{heading}</FrameTitle>
+                {!issues.isLoading && !issues.isError && (
+                  <Badge
+                    variant={hasHighSeverity ? "destructive" : "neutral"}
+                    size="xs"
+                    counter
+                  >
+                    {issues.count}
+                  </Badge>
+                )}
+              </div>
+              {canWrite && (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setReporting(true)}
+                >
+                  <Plus aria-hidden="true" />
+                  {t("detected_issue_report")}
+                </Button>
+              )}
+            </FrameHeader>
+            <FramePanel className="min-w-0 overflow-hidden p-0">
+              {issues.isLoading ? (
+                <div
+                  className="space-y-3 p-4"
+                  role="status"
+                  aria-label={t("loading")}
+                >
+                  <Skeleton className="h-12 w-full bg-muted" />
+                  <Skeleton className="h-12 w-full bg-muted" />
+                </div>
+              ) : issues.isError ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 p-4"
+                >
+                  <p className="text-sm text-muted-foreground">
+                    {t("detected_issue_list_load_failed")}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={issues.isFetching}
+                    onClick={issues.refetch}
+                  >
+                    {t("retry")}
+                  </Button>
+                </div>
+              ) : visible.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">
+                  {t("detected_issue_none_open")}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {visible.map((issue) => (
+                    <li key={issue.id}>
+                      <DetectedIssueRow
+                        issue={issue}
+                        onSelect={() => setOpenIssueId(issue.id)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FramePanel>
+            {canViewAll && (
+              <FrameFooter>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full"
+                  onClick={() =>
+                    navigate({
+                      // Relative: the detected issues tab of the encounter on screen.
+                      href:
+                        selectedEncounterId !== primaryEncounterId
+                          ? `detected_issues?${new URLSearchParams({ selectedEncounter: selectedEncounterId })}`
+                          : "detected_issues",
+                    })
+                  }
+                >
+                  {issues.count > visible.length
+                    ? t("detected_issue_view_all_count", {
+                        total: issues.count,
+                      })
+                    : t("detected_issue_view_all")}
+                  <ArrowUpRight className="size-4" />
+                </Button>
+              </FrameFooter>
+            )}
+          </Frame>
+        </section>
+      )}
       <DetectedIssueSheet
         patientId={patientId}
         encounterId={encounter.id}
@@ -113,7 +243,7 @@ export function EncounterDetectedIssuesWidget({
         canWrite={canWrite}
         onClose={() => setOpenIssueId(undefined)}
       />
-      {reporting && (
+      {reporting && canWrite && (
         <DetectedIssueFormDialog
           patientId={patientId}
           encounterId={encounter.id}
@@ -123,135 +253,5 @@ export function EncounterDetectedIssuesWidget({
         />
       )}
     </>
-  );
-
-  // Most encounters have no open issue. Until one shows up, the card takes
-  // no room, so the page does not jump for the common case. A sheet that is
-  // open stays open when its issue is the last one to be resolved.
-  if (!showEmpty && !issues.isError && issues.issues.length === 0)
-    return openIssueId ? dialogs : null;
-
-  const limit = parsedConfig.data.limit ?? 5;
-  const visible = issues.issues.slice(0, limit);
-  const hasHighSeverity = issues.issues.some(
-    (issue) => issue.severity === "high",
-  );
-
-  return (
-    <section
-      className="min-w-0"
-      aria-label={heading}
-      data-cy="detected-issues-widget"
-    >
-      <Frame
-        spacing="sm"
-        className={
-          hasHighSeverity
-            ? "min-w-0 border-red-300 bg-red-50/60 dark:border-red-400/40 dark:bg-red-400/10"
-            : "min-w-0"
-        }
-      >
-        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <ShieldAlert
-              aria-hidden="true"
-              className={
-                hasHighSeverity
-                  ? "size-4 shrink-0 text-red-700 dark:text-red-300"
-                  : "size-4 shrink-0 text-muted-foreground"
-              }
-            />
-            <FrameTitle>{heading}</FrameTitle>
-            {!issues.isLoading && !issues.isError && (
-              <Badge
-                variant={hasHighSeverity ? "destructive" : "neutral"}
-                size="xs"
-                counter
-              >
-                {issues.count}
-              </Badge>
-            )}
-          </div>
-          {canWrite && (
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => setReporting(true)}
-            >
-              <Plus aria-hidden="true" />
-              {t("detected_issue_report")}
-            </Button>
-          )}
-        </FrameHeader>
-        <FramePanel className="min-w-0 overflow-hidden p-0">
-          {issues.isLoading ? (
-            <div
-              className="space-y-3 p-4"
-              role="status"
-              aria-label={t("loading")}
-            >
-              <Skeleton className="h-12 w-full bg-muted" />
-              <Skeleton className="h-12 w-full bg-muted" />
-            </div>
-          ) : issues.isError ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 p-4"
-            >
-              <p className="text-sm text-muted-foreground">
-                {t("detected_issue_list_load_failed")}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={issues.isFetching}
-                onClick={issues.refetch}
-              >
-                {t("retry")}
-              </Button>
-            </div>
-          ) : visible.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              {t("detected_issue_none_open")}
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {visible.map((issue) => (
-                <li key={issue.id}>
-                  <DetectedIssueRow
-                    issue={issue}
-                    onSelect={() => setOpenIssueId(issue.id)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </FramePanel>
-        {canViewAll && (
-          <FrameFooter>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() =>
-                navigate({
-                  // Relative: the detected issues tab of the encounter on screen.
-                  href:
-                    selectedEncounterId !== primaryEncounterId
-                      ? `detected_issues?${new URLSearchParams({ selectedEncounter: selectedEncounterId })}`
-                      : "detected_issues",
-                })
-              }
-            >
-              {issues.count > visible.length
-                ? t("detected_issue_view_all_count", { total: issues.count })
-                : t("detected_issue_view_all")}
-              <ArrowUpRight className="size-4" />
-            </Button>
-          </FrameFooter>
-        )}
-      </Frame>
-      {dialogs}
-    </section>
   );
 }

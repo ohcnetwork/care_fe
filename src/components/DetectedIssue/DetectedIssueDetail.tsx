@@ -286,13 +286,14 @@ export function DetectedIssueDetail({
       <Separator />
       <DetectedIssueMitigations issue={issue} canWrite={canWrite} />
 
-      {dialog === "resolve" && (
+      {/* A dialog left open closes once write access is gone. */}
+      {canWrite && dialog === "resolve" && (
         <DetectedIssueResolveDialog
           issue={issue}
           onClose={() => setDialog(undefined)}
         />
       )}
-      {dialog === "edit" && (
+      {canWrite && dialog === "edit" && (
         <DetectedIssueFormDialog
           patientId={patientId}
           encounterId={issue.encounter}
@@ -302,7 +303,7 @@ export function DetectedIssueDetail({
         />
       )}
       <ConfirmActionDialog
-        open={dialog === "entered_in_error"}
+        open={canWrite && dialog === "entered_in_error"}
         onOpenChange={(open) => {
           if (!open) setDialog(undefined);
         }}

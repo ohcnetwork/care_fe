@@ -229,7 +229,7 @@ export function DetectedIssueLinkedRecords({
           ))}
         </ul>
       )}
-      {picking && (
+      {canWrite && picking && (
         <DetectedIssueRecordPicker
           patientId={issue.patient}
           encounterId={issue.encounter}
@@ -243,7 +243,7 @@ export function DetectedIssueLinkedRecords({
         />
       )}
       <ConfirmActionDialog
-        open={!!unlinking}
+        open={canWrite && !!unlinking}
         onOpenChange={(open) => {
           if (!open) setUnlinking(undefined);
         }}

@@ -67,7 +67,10 @@ function sortIssues(issues: DetectedIssueRead[], view: DetectedIssueView) {
 
 export interface DetectedIssueListState {
   issues: DetectedIssueRead[];
-  /** Every issue in the view, including those past the first page. */
+  /**
+   * Every issue in the view, including those past the first page. Zero when
+   * a request failed: a total of the statuses that did load would mislead.
+   */
   count: number;
   isLoading: boolean;
   isFetching: boolean;
@@ -121,10 +124,9 @@ export function useDetectedIssueList({
               results.flatMap((result) => result.data?.results ?? []),
               view,
             ),
-        count: results.reduce(
-          (sum, result) => sum + (result.data?.count ?? 0),
-          0,
-        ),
+        count: isError
+          ? 0
+          : results.reduce((sum, result) => sum + (result.data?.count ?? 0), 0),
         isLoading: results.some((result) => result.isLoading),
         isFetching: results.some((result) => result.isFetching),
         isError,
