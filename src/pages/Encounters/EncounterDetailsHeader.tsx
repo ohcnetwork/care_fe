@@ -176,27 +176,31 @@ export default function EncounterDetailsHeader({
               {t(`encounter_priority__${encounter.priority}`)}
             </Badge>
           </div>
-          {editUrl && (
-            <ButtonHrefLink
-              variant="outline"
-              size="sm"
-              className="ml-auto h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
-              href={editUrl}
-              aria-label={t("edit_encounter")}
-              data-shortcut-id="update-encounter"
-            >
-              <SquarePen
-                aria-hidden="true"
-                className="size-4"
-                strokeWidth={1.75}
-              />
-              {t("edit")}
-            </ButtonHrefLink>
-          )}
-          {actions && (
-            <div className={cn("ml-auto shrink-0", actionsClassName)}>
+          {editUrl ? (
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <ButtonHrefLink
+                variant="outline"
+                size="sm"
+                className="h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
+                href={editUrl}
+                aria-label={t("edit_encounter")}
+                data-shortcut-id="update-encounter"
+              >
+                <SquarePen
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.75}
+                />
+                {t("edit")}
+              </ButtonHrefLink>
               {actions}
             </div>
+          ) : (
+            actions && (
+              <div className={cn("ml-auto shrink-0", actionsClassName)}>
+                {actions}
+              </div>
+            )
           )}
         </div>
       ) : null}

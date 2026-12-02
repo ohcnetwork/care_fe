@@ -30,7 +30,7 @@ import {
 import countryLabels from "react-phone-number-input/locale/en.json";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Combobox,
   ComboboxCollection,
@@ -46,7 +46,6 @@ import {
   CommandGroup,
   CommandItem,
   CommandList,
-  CommandShortcut,
 } from "@/components/ui/command";
 import {
   Drawer,
@@ -60,6 +59,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
 import { CountrySelect } from "@/components/ui/phone-input";
 import {
   Select,
@@ -866,9 +866,7 @@ export function PatientIdentifierFilter({
         <>
           <span className="min-w-0 flex-1 truncate">{row.action.label}</span>
           {row.action.shortcut && (
-            <CommandShortcut className="ml-2 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-xs tracking-normal text-gray-500 shadow-xs">
-              {row.action.shortcut}
-            </CommandShortcut>
+            <Kbd className="ml-2">{row.action.shortcut}</Kbd>
           )}
         </>
       );
@@ -920,7 +918,7 @@ export function PatientIdentifierFilter({
       {lookup && (
         <div className="flex items-center gap-1 border-b p-1">
           <InputGroupButton
-            size="icon-xs"
+            size="icon-sm"
             aria-label={t("back")}
             onClick={() => {
               setLookup(null);
@@ -975,7 +973,6 @@ export function PatientIdentifierFilter({
               {t("patient_search_lookup_failed")}
               <Button
                 variant="outline"
-                size="xs"
                 onClick={() => {
                   patientLookup.refetch();
                   inputRef.current?.focus();
@@ -1006,7 +1003,12 @@ export function PatientIdentifierFilter({
                         row.kind === "identifier" &&
                         row.check.status !== "complete"
                       }
-                      className="min-h-11 pr-2 md:min-h-9"
+                      className={buttonVariants({
+                        variant: "ghost",
+                        size: "default",
+                        className:
+                          "h-auto min-h-(--button-height) justify-start whitespace-normal px-2 font-normal tracking-normal",
+                      })}
                     >
                       {renderRow(row)}
                     </ComboboxItem>
@@ -1131,7 +1133,6 @@ export function PatientIdentifierFilter({
                   >
                     <DrawerTrigger asChild>
                       <InputGroupButton
-                        size="xs"
                         aria-label={t("patient_search_field_label")}
                         className="max-w-56 min-w-0 shrink gap-1 font-medium text-foreground"
                       >
@@ -1196,7 +1197,6 @@ export function PatientIdentifierFilter({
                       aria-label={t("patient_search_field_label")}
                       render={
                         <InputGroupButton
-                          size="xs"
                           // Buttons don't shrink by default; this one truncates.
                           className="max-w-56 min-w-0 shrink gap-1 font-medium text-foreground"
                         />
@@ -1244,7 +1244,7 @@ export function PatientIdentifierFilter({
                       code: getCountryCallingCode(shownCountry),
                     })}
                     pickedFocus={inputRef}
-                    className="h-10 border-r-0 not-in-data-[slot=button-group]:rounded-md! rounded-md! focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9"
+                    className="border-r-0 not-in-data-[slot=button-group]:rounded-md! rounded-md! focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     onChange={(next) => {
                       if (locked) clearApplied();
                       setCountry(next);
@@ -1410,7 +1410,7 @@ export function PatientIdentifierFilter({
           {(draft || locked) && (
             <InputGroupAddon align="inline-end" className="shrink-0">
               <InputGroupButton
-                size="icon-xs"
+                size="icon-sm"
                 aria-label={t("patient_search_clear")}
                 onClick={() => {
                   if (locked) {
@@ -1429,14 +1429,20 @@ export function PatientIdentifierFilter({
               scan replaces it. */}
           <Separator orientation="vertical" className="order-last bg-input" />
           <InputGroupAddon align="inline-end" className="shrink-0">
+            {/* The icon sits in a square box, so the button stays square
+                wherever the label is hidden, whatever the breakpoint. */}
             <InputGroupButton
-              size="xs"
               aria-label={t("scan_patient_qr")}
               data-shortcut-id="scan-patient"
               onClick={() => setScanOpen(true)}
+              className="gap-0 px-0"
             >
-              <QrCode />
-              <span className={scanLabelClassName}>{t("scan")}</span>
+              <span className="flex size-(--input-group-button-size) shrink-0 items-center justify-center">
+                <QrCode className="size-4.5" />
+              </span>
+              <span className={cn("-ms-1 pe-3", scanLabelClassName)}>
+                {t("scan")}
+              </span>
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>

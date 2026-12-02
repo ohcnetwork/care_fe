@@ -92,6 +92,10 @@ Use `DropdownMenuTrigger` directly for a native Base UI trigger with its own sty
 
 Select, standalone Combobox, and DropdownMenu field triggers share the same field surface without sharing behavior. Autocomplete and MultiSelect use that surface on both their desktop and mobile triggers. Inside a Combobox input, the input group owns the shadow and the chevron uses the flat `addon` appearance.
 
+`SelectGroup` owns its top divider, using the shared border token. The first group omits the divider when it is the list's first child, so the popup's top edge is not doubled. Callers do not need separators between groups.
+
+`ComboboxGroup` follows the same divider pattern, including patient-search action groups. Patient-search rows compose the default ghost Button size, growing for multiline content; search addons use the standard input-group button size rather than custom heights.
+
 Standalone text inputs and textareas default to `bg-background`. For composite inputs such as password and phone fields, the input group owns the background; keep the inner control transparent. Explicit field colors and CareUI's dark-mode tint take precedence.
 
 Use `PopoverTrigger appearance="field"` for field-like controls such as DatePicker. Plain Popover triggers remain unstyled, and custom `render` or `asChild` triggers keep their own styling.
@@ -115,6 +119,8 @@ Use the arrows to move one month at a time, or open the month/year heading to br
 The range fields compose `SegmentedDateInput` with CARE's `InputGroup`, input and clear button rather than copying their sizing, borders or shadows. They sit side by side on desktop when the panel has room and stack on mobile or in narrow containers so full-size date text fits; the shared range calendar is the only calendar picker. Left/Right selects DD, MM or YYYY; Up/Down steps that segment (month/year changes clamp to valid month ends), and typing replaces a selected segment. T commits today immediately; Escape clears only the focused field and is consumed before the containing popup can dismiss. Escape elsewhere still dismisses the relevant popup. Range header, month selectors and navigation buttons use standard default/icon sizes; the month/year caption uses `ghost` and a short month name so it fits beside Today, and only the month part may ellipsize, never the year.
 
 Preserve layout compatibility when importing updates: responsive control defaults use local CSS variables so caller height and padding classes still win; cards leave spacing to their sections; wrapped badges and command rows grow with their content. Tabs read their own orientation rather than an ancestor group, so nested horizontal filters work inside vertical encounter navigation. Ghost buttons keep undecorated labels; the link variant retains link styling. When a page wants an underlined text action, add `underline underline-offset-4` to that button locally rather than changing the shared variant.
+
+Bottom drawers retain Base UI's keyboard inset for positioning. An opaque, noninteractive continuation of the popup background extends below the panel through keyboard space and Safari's browser chrome, including when the layout viewport itself shrinks. Keep this paint outside the panel's layout so search and filter drawers share the fix without changing their height, scrolling, focus, or swipe behavior.
 
 Button icons use a local size scale: 16px for `default`, legacy `md`, `sm`, `icon`, and `icon-sm`; 14px for `xs` and `icon-xs`; 20px for `lg`, `xl`, and `icon-lg`; and 24px for `icon-xl`. Default and standard icon buttons retain the icon's own stroke width rather than forcing 1.75. Explicit icon `size-*` classes still override the defaults. Preserve button heights and touch targets when adjusting icon sizing.
 
