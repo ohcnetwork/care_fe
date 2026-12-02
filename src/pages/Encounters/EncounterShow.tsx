@@ -329,10 +329,14 @@ export const EncounterShow = (props: Props) => {
             />
           </Card>
           {/* The API returns an empty object when there is no appointment. */}
-          {primaryEncounter.appointment?.id && (
+          {(primaryEncounter.appointment?.id || canWritePrimaryEncounter) && (
             <AppointmentEncounterHeader
               canWritePrimaryEncounter={canWritePrimaryEncounter}
-              appointment={primaryEncounter.appointment}
+              appointment={
+                primaryEncounter.appointment?.id
+                  ? primaryEncounter.appointment
+                  : undefined
+              }
               encounter={primaryEncounter}
             />
           )}

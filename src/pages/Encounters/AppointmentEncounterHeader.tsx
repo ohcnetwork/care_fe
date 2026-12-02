@@ -176,7 +176,7 @@ export const AppointmentEncounterHeader = ({
   encounter,
   canWritePrimaryEncounter,
 }: {
-  appointment: AppointmentRead;
+  appointment?: AppointmentRead;
   encounter: EncounterRead;
   canWritePrimaryEncounter: boolean;
 }) => {
@@ -207,7 +207,7 @@ export const AppointmentEncounterHeader = ({
     });
   };
 
-  const appointmentActions = (
+  const appointmentActions = appointment && (
     <TokenActions
       patientId={encounter.patient.id}
       facilityId={encounter.facility.id}
@@ -234,19 +234,21 @@ export const AppointmentEncounterHeader = ({
       className="mx-2 rounded-b-xl border border-t-0 border-gray-200 bg-gray-100 p-1 sm:mx-4"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-gray-200 bg-white px-2 py-1">
-        <div
-          role="group"
-          aria-label={t("appointment")}
-          className="flex min-w-0 flex-wrap items-center gap-y-1 divide-x divide-gray-300"
-        >
-          <div className="flex items-center pr-1.5">
-            <PatientScanButton
-              facilityId={encounter.facility.id}
-              appointment={appointment}
-            />
+        {appointment && (
+          <div
+            role="group"
+            aria-label={t("appointment")}
+            className="flex min-w-0 flex-wrap items-center gap-y-1 divide-x divide-gray-300"
+          >
+            <div className="flex items-center pr-1.5">
+              <PatientScanButton
+                facilityId={encounter.facility.id}
+                appointment={appointment}
+              />
+            </div>
+            {!isCompact && appointmentActions}
           </div>
-          {!isCompact && appointmentActions}
-        </div>
+        )}
         {isCompact ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -267,15 +269,17 @@ export const AppointmentEncounterHeader = ({
               aria-label={t("encounter_actions")}
               className="w-72 max-w-[calc(100vw-2rem)] p-1"
             >
-              <DropdownMenuGroup aria-label={t("appointment")}>
-                <DropdownMenuLabel className="px-3 text-xs font-medium text-gray-500">
-                  {t("appointment")}
-                </DropdownMenuLabel>
-                {appointmentActions}
-              </DropdownMenuGroup>
+              {appointment && (
+                <DropdownMenuGroup aria-label={t("appointment")}>
+                  <DropdownMenuLabel className="px-3 text-xs font-medium text-gray-500">
+                    {t("appointment")}
+                  </DropdownMenuLabel>
+                  {appointmentActions}
+                </DropdownMenuGroup>
+              )}
               {canWritePrimaryEncounter && (
                 <>
-                  <DropdownMenuSeparator />
+                  {appointment && <DropdownMenuSeparator />}
                   <DropdownMenuGroup aria-label={t("encounter_actions")}>
                     <DropdownMenuLabel className="px-3 text-xs font-medium text-gray-500">
                       {t("encounter")}
@@ -314,6 +318,10 @@ const AppointmentEncounterHeaderActions = ({
   const canStart =
     encounter.status === EncounterStatus.PLANNED ||
     encounter.status === EncounterStatus.ON_HOLD;
+  // The API returns an empty object when there is no appointment.
+  const canCloseAppointment =
+    !!encounter.appointment?.id &&
+    encounter.appointment.status !== AppointmentStatus.FULFILLED;
 
   if (asMenuItems) {
     return canStart ? (
@@ -348,7 +356,7 @@ const AppointmentEncounterHeaderActions = ({
           </div>
         </DropdownMenuItem>
         {encounter.status !== EncounterStatus.COMPLETED &&
-          encounter.appointment?.status !== AppointmentStatus.FULFILLED && (
+          canCloseAppointment && (
             <DropdownMenuItem
               className="min-h-11 items-start gap-2 px-3 py-2"
               onSelect={onCloseAppointment}
@@ -435,8 +443,7 @@ const AppointmentEncounterHeaderActions = ({
               className="max-w-[calc(100vw-2rem)]"
               align="end"
             >
-              {encounter.appointment?.status !==
-                AppointmentStatus.FULFILLED && (
+              {canCloseAppointment && (
                 <DropdownMenuItem
                   className="p-2.5"
                   onClick={onCloseAppointment}
