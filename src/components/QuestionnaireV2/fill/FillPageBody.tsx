@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { QuestionnaireSearch } from "@/components/Questionnaire/QuestionnaireSearch";
+import { PendingAnswerContext } from "@/components/QuestionnaireV2/form/pendingAnswers";
 import { formSubmissionKeys } from "@/components/QuestionnaireV2/queryKeys";
 
 import { PLUGIN_Component } from "@/PluginEngine";
@@ -115,6 +116,12 @@ export function FillPageBody({
   const [showCloseConfirmation, setShowCloseConfirmation] = useState(false);
   const storesRef = useRef(new Map<string, FormStore>());
   const [storesVersion, setStoresVersion] = useState(0);
+  const [pendingAnswerCount, setPendingAnswerCount] = useState(0);
+  const registerPendingAnswer = useCallback(() => {
+    setPendingAnswerCount((count) => count + 1);
+    return () => setPendingAnswerCount((count) => count - 1);
+  }, []);
+  const hasPendingAnswers = pendingAnswerCount > 0;
   const handleStore = useCallback((key: string, store: FormStore | null) => {
     if (store) storesRef.current.set(key, store);
     else storesRef.current.delete(key);
@@ -278,12 +285,18 @@ export function FillPageBody({
   // cannot be discarded with a payload that did not contain them.
   const frozen =
     isPending || serverDraftSave.isSavingDraft || discardServerDraft.isPending;
+  const saveDisabled = frozen || hasPendingAnswers || contextRefreshFailed;
 
   // A detected local draft stays untouched until Resume or Discard; a
   // successful submit would delete it unreviewed, so Save waits too.
   const restoredDraftPending = !!autosave.restoredDraft;
   const saveChanges = useCallback(() => {
     if (frozen || contextRefreshFailed) return;
+    // The shortcut still fires while Save is disabled, so say why it waits.
+    if (hasPendingAnswers) {
+      toast.error(t("wait_for_pending_answers"));
+      return;
+    }
     if (restoredDraftPending) {
       toast.error(t("resolve_draft_before_saving"));
       return;
@@ -297,6 +310,7 @@ export function FillPageBody({
   }, [
     frozen,
     contextRefreshFailed,
+    hasPendingAnswers,
     restoredDraftPending,
     editedResponse,
     autosave.dirty,
@@ -358,14 +372,14 @@ export function FillPageBody({
   };
   const requestClose = () => {
     if (frozen) return;
-    if (autosave.dirty || localDraft || serverDraft) {
+    if (autosave.dirty || hasPendingAnswers || localDraft || serverDraft) {
       setShowCloseConfirmation(true);
     } else {
       closeSession();
     }
   };
   const minimizeSession = () => {
-    if (frozen) return;
+    if (frozen || hasPendingAnswers) return;
     if (continueDraftId) {
       if (!contextRefreshFailed) serverDraftSave.saveDraft();
     } else if (autosave.minimizeDraft()) {
@@ -374,7 +388,7 @@ export function FillPageBody({
   };
 
   useNavigationBlocker(
-    autosave.dirty && !import.meta.env.DEV,
+    (autosave.dirty || hasPendingAnswers) && !import.meta.env.DEV,
     t("unsaved_changes"),
   );
 
@@ -420,9 +434,9 @@ export function FillPageBody({
           variant="outline"
           size="sm"
           onClick={() => {
-            if (!contextRefreshFailed) serverDraftSave.saveDraft();
+            if (!saveDisabled) serverDraftSave.saveDraft();
           }}
-          disabled={frozen || contextRefreshFailed}
+          disabled={saveDisabled}
         >
           {serverDraftSave.isSavingDraft && (
             <Spinner className="size-4 animate-spin" />
@@ -435,7 +449,7 @@ export function FillPageBody({
         size="sm"
         onClick={saveChanges}
         aria-keyshortcuts="Shift+Enter"
-        disabled={frozen || contextRefreshFailed}
+        disabled={saveDisabled}
         className="border border-primary-900/80 bg-linear-to-b from-primary-700 to-primary-800 text-white shadow-sm hover:from-primary-800 hover:to-primary-900"
       >
         {isPending ? (
@@ -463,8 +477,9 @@ export function FillPageBody({
       onMinimize={minimizeSession}
       exitDisabled={frozen}
       minimizeDisabled={
-        !!continueDraftId &&
-        (!serverDraftSave.canSaveDraft || contextRefreshFailed)
+        hasPendingAnswers ||
+        (!!continueDraftId &&
+          (!serverDraftSave.canSaveDraft || contextRefreshFailed))
       }
     >
       <div className="flex min-h-0 flex-1 flex-col bg-white">
@@ -515,27 +530,29 @@ export function FillPageBody({
                 />
               )}
               <ServerErrorsPanel errors={serverErrors} />
-              {forms.map((form) => (
-                <FillFormSection
-                  key={form.key}
-                  form={form}
-                  subject={rendererSubject}
-                  outlineHost={outlineHost}
-                  railHost={railHost}
-                  outlineLabel={
-                    forms.length > 1 ? form.questionnaire.title : undefined
-                  }
-                  onStore={handleStore}
-                  onRemove={forms.length > 1 ? removeForm : undefined}
-                  headerActions={
-                    // The form already holds the answers being edited.
-                    editedResponse ? undefined : (
-                      <CopyLastButton subject={subject} />
-                    )
-                  }
-                  frozen={frozen}
-                />
-              ))}
+              <PendingAnswerContext value={registerPendingAnswer}>
+                {forms.map((form) => (
+                  <FillFormSection
+                    key={form.key}
+                    form={form}
+                    subject={rendererSubject}
+                    outlineHost={outlineHost}
+                    railHost={railHost}
+                    outlineLabel={
+                      forms.length > 1 ? form.questionnaire.title : undefined
+                    }
+                    onStore={handleStore}
+                    onRemove={forms.length > 1 ? removeForm : undefined}
+                    headerActions={
+                      // The form already holds the answers being edited.
+                      editedResponse ? undefined : (
+                        <CopyLastButton subject={subject} />
+                      )
+                    }
+                    frozen={frozen}
+                  />
+                ))}
+              </PendingAnswerContext>
               {/* A resumed SERVER draft is one questionnaire's
                     submission by construction — no adding to it. Nor is
                     an edit of one submitted response. */}
