@@ -1985,7 +1985,7 @@ test.describe("Encounter workspace rendering", () => {
       page.getByRole("heading", { name: "Medications", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("No Active Medication Recorded", { exact: true }),
+      page.getByText("No prescriptions", { exact: true }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Back to current encounter", exact: true })
