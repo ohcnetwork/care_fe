@@ -97,22 +97,18 @@ test.describe("Create Patient Prescription", () => {
             resp.status() === 200,
         ),
       ]);
-      // Click "All Prescriptions" sidebar card to see all medicines
-      await page
-        .locator("[data-slot='card']")
-        .filter({ hasText: "View all medications" })
-        .click();
-      const table = page.getByRole("table");
-      await expect(table).toBeVisible();
-      const medicationRow = table
-        .getByRole("row")
-        .filter({ has: page.getByText(notes, { exact: true }) });
-      await expect(medicationRow).toHaveCount(1);
-      await expect(medicationRow).toBeVisible();
-      await expect(medicationRow).toContainText(medicineName);
-      await expect(medicationRow).toContainText(frequency.display);
-      await expect(medicationRow).toContainText(selectedInstruction);
-      const dosageCell = medicationRow.getByRole("cell").nth(1);
+      const prescriptions = page.getByRole("tabpanel", {
+        name: "Prescriptions",
+      });
+      await expect(prescriptions).toContainText(medicineName);
+      // The cell with the dose, schedule, instructions and note of the medication
+      const dosageCell = prescriptions
+        .getByText(notes, { exact: true })
+        .locator("..");
+      await expect(dosageCell).toHaveCount(1);
+      await expect(dosageCell).toBeVisible();
+      await expect(dosageCell).toContainText(frequency.display);
+      await expect(dosageCell).toContainText(selectedInstruction);
       await expect(dosageCell).toHaveText(new RegExp(`^${dosage} `));
       // Non-unit dosages (value !== 1) are visually highlighted
       const highlightedDosage = dosageCell.locator(".bg-yellow-100");
@@ -192,22 +188,18 @@ test.describe("Create Patient Prescription", () => {
             resp.status() === 200,
         ),
       ]);
-      // Click "All Prescriptions" sidebar card to see all medicines
-      await page
-        .locator("[data-slot='card']")
-        .filter({ hasText: "View all medications" })
-        .click();
-      const table = page.getByRole("table");
-      await expect(table).toBeVisible();
-      const medicationRow = table
-        .getByRole("row")
-        .filter({ has: page.getByText(notes, { exact: true }) });
-      await expect(medicationRow).toHaveCount(1);
-      await expect(medicationRow).toBeVisible();
-      await expect(medicationRow).toContainText(medicineName);
-      await expect(medicationRow).toContainText(frequency.display);
-      await expect(medicationRow).toContainText(selectedInstruction);
-      const dosageCell = medicationRow.getByRole("cell").nth(1);
+      const prescriptions = page.getByRole("tabpanel", {
+        name: "Prescriptions",
+      });
+      await expect(prescriptions).toContainText(medicineName);
+      // The cell with the dose, schedule, instructions and note of the medication
+      const dosageCell = prescriptions
+        .getByText(notes, { exact: true })
+        .locator("..");
+      await expect(dosageCell).toHaveCount(1);
+      await expect(dosageCell).toBeVisible();
+      await expect(dosageCell).toContainText(frequency.display);
+      await expect(dosageCell).toContainText(selectedInstruction);
       await expect(dosageCell).toHaveText(new RegExp(`^${dosage} `));
       // Unit dosages (value === 1) are NOT visually highlighted
       await expect(dosageCell.locator(".bg-yellow-100")).toHaveCount(0);
