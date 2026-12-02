@@ -205,7 +205,6 @@ function buildResults(observations: ObservationRead[], t: TFunction) {
   };
 }
 
-/** The title of the service request that all the reports belong to, if any. */
 export function sharedServiceRequestTitle(
   diagnosticReports: DiagnosticReportRead[],
 ) {
@@ -252,7 +251,6 @@ export function buildDiagnosticReportPrintContent({
     reports: diagnosticReports.map((report) => ({
       title: report.code?.display ?? report.service_request?.title ?? "",
       rows: [
-        // A result still awaiting approval must not pass for a final one
         ...(report.status !== DiagnosticReportStatus.final
           ? [{ label: t("status"), value: t(report.status) }]
           : []),

@@ -100,7 +100,6 @@ interface LeftPanelProps {
   onReportClick: (report: DiagnosticReportRead) => void;
   onActivityDefinitionChange: (activityDefinition: string | undefined) => void;
   scrollRef: (node?: Element | null) => void;
-  /** Ticks for printing several reports; left out where they can't be printed together. */
   selection?: PrintSelection;
 }
 
@@ -112,7 +111,7 @@ interface PrintSelection {
   onPrint: () => void;
 }
 
-// Keeps the print URL well within the server's request-line limit
+// Keeps the print URL within server length limits
 const MAX_PRINT_REPORTS = 50;
 
 function LeftPanel({
@@ -279,7 +278,7 @@ export const DiagnosticReportsTab = ({
     filter: activityDefinition,
     ids: new Set<string>(),
   });
-  // Cleared, not just hidden, when the filter changes, including on Back
+  // Reset on any filter change, including Back
   if (ticks.filter !== activityDefinition) {
     setTicks({ filter: activityDefinition, ids: new Set() });
   }
@@ -311,7 +310,7 @@ export const DiagnosticReportsTab = ({
   });
 
   const listReports = (data = reportsData) => {
-    // Offset pages can repeat a report when one is added while scrolling
+    // Offset pages repeat a report added mid-scroll
     const unique = new Map(
       (data?.results ?? []).map((report) => [report.id, report]),
     );
@@ -341,7 +340,7 @@ export const DiagnosticReportsTab = ({
   };
 
   const handlePrint = () => {
-    // In list order, and only the reports the filter shows
+    // List order, not tick order
     const ids = reports
       .filter(({ id }) => printIds.has(id))
       .map(({ id }) => id);
@@ -354,7 +353,7 @@ export const DiagnosticReportsTab = ({
     });
   };
 
-  // Only an encounter's reports share one facility's letterhead and identifiers
+  // Only an encounter's reports share one facility's letterhead
   const selection: PrintSelection | undefined = encounterId
     ? {
         ids: printIds,

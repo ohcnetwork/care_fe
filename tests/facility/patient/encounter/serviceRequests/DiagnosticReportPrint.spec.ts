@@ -232,7 +232,6 @@ test.describe("Diagnostic report printing", () => {
     for (const report of reports) {
       await mockReport(page, patientId, report);
     }
-    // Only the first ticked report has a scan
     const fileId = faker.string.uuid();
     const scanUrl = `/print-test-${fileId}.pdf`;
     const scan = new jsPDF();
@@ -296,10 +295,10 @@ test.describe("Diagnostic report printing", () => {
       text.indexOf(last.code.display),
     );
     expect(text).not.toContain(skipped.code.display);
-    // Reports of different requests aren't titled after the first one
+    // Mixed requests get the generic heading
     expect(text.toLowerCase()).toContain("diagnostic reports");
     expect(text).toContain("Preliminary");
-    // The scan comes after both reports, captioned with its own report
+    // Last page is the scan, captioned with its report
     const scanPage = pages.at(-1);
     expect(pages.length).toBeGreaterThan(1);
     expect(scanPage).toContain(first.code.display);

@@ -70,7 +70,7 @@
 
 #print-meta(left: c.footer.left, right: c.footer.right)
 
-// Each attachment page names its report, since they all follow the last report
+// Attachments follow all reports, so each page names its report
 #for report in c.reports {
   for path in report.attachments {
     pagebreak()
