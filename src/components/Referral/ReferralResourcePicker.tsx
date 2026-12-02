@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAuthContext } from "@/hooks/useAuthUser";
+import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
 import { EncounterRead } from "@/types/emr/encounter/encounter";
 import { ReferralRetrieve } from "@/types/emr/referral/referral";
 import {
@@ -111,16 +111,17 @@ export function ReferralResourcePicker({
 }: ReferralResourcePickerProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { sourceFacilityId } = useReferralPermissions(referral);
-  // Service requests list only through an encounter the user can read, at
-  // that encounter's facility.
-  const serviceRequestContext = receivingEncounter
-    ? {
-        encounterId: receivingEncounter.id,
-        facilityId: receivingEncounter.facility.id,
-      }
-    : referral.encounter && sourceFacilityId
-      ? { encounterId: referral.encounter, facilityId: sourceFacilityId }
+  const user = useAuthUser();
+  const { sourceEncounter } = useReferralPermissions(referral);
+  // Listing needs a role on the visit, not just read access, and uses its facility.
+  const anchorEncounter = receivingEncounter ?? sourceEncounter;
+  const serviceRequestContext =
+    anchorEncounter &&
+    (user.is_superuser || anchorEncounter.permissions.length > 0)
+      ? {
+          encounterId: anchorEncounter.id,
+          facilityId: anchorEncounter.facility.id,
+        }
       : undefined;
   const [resourceType, setResourceType] =
     useState<ReferralResourceType>("diagnostic_report");
