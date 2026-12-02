@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MoreVertical, UserRound, X } from "lucide-react";
+import { MoreVertical, Plus, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,13 +22,12 @@ import {
 
 import { Avatar } from "@/components/Common/Avatar";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
-import UserSelector from "@/components/Common/UserSelector";
-import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import { AdmissionCareTeamPicker } from "@/components/Encounter/AdmissionCareTeamPicker";
 
 import mutate from "@/Utils/request/mutate";
 import { formatName } from "@/Utils/utils";
-import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 import { Code } from "@/types/base/code/code";
+import { toCareTeamMembers } from "@/types/careTeam/careTeam";
 import careTeamApi from "@/types/careTeam/careTeamApi";
 import { EncounterRead } from "@/types/emr/encounter/encounter";
 import { UserReadMinimal } from "@/types/user/user";
@@ -62,11 +61,7 @@ export function CareTeamSheet({
   const { t } = useTranslation();
   const [open, _setOpen] = useState(false);
   const queryClient = useQueryClient();
-  const [selectedUser, setSelectedUser] = useState<
-    UserReadMinimal | undefined
-  >();
-  const [selectedOrganization, setSelectedOrganization] = useState<string>("");
-  const [selectedRole, setSelectedRole] = useState<Code | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<
     UserReadMinimal | undefined
   >();
@@ -85,48 +80,34 @@ export function CareTeamSheet({
   // Reset state when sheet is closed
   useEffect(() => {
     if (!open) {
-      setSelectedUser(undefined);
-      setSelectedRole(null);
+      setIsAdding(false);
       setMemberToRemove(undefined);
     }
   }, [open]);
 
-  const { mutate: saveCareTeam, isPending } = useMutation({
+  const {
+    mutate: saveCareTeam,
+    isPending,
+    variables,
+  } = useMutation({
     mutationFn: mutate(careTeamApi.setCareTeam, {
       pathParams: { encounterId: encounter.id },
     }),
-    onSuccess: () => {
+    // Pending until the refetch lands, so quick picks build on each other.
+    onSuccess: () =>
       queryClient.invalidateQueries({
         queryKey: ["encounter", encounter.id],
-      });
-    },
+      }),
   });
+  const members =
+    isPending && variables
+      ? variables.members
+      : toCareTeamMembers(encounter.care_team);
 
-  const handleAddMember = () => {
-    if (!selectedUser || !selectedRole) return;
-
-    // Check if user is already in the team
-    if (
-      encounter.care_team.some((member) => member.member.id === selectedUser.id)
-    ) {
-      toast.error(t("member_already_added"));
-      return;
-    }
-
-    const newMembers = [
-      ...encounter.care_team.map((member) => ({
-        user_id: member.member.id,
-        role: member.role,
-      })),
-      {
-        user_id: selectedUser.id,
-        role: selectedRole,
-      },
-    ];
-
+  const handleAddMember = (member: UserReadMinimal, role: Code) => {
     saveCareTeam(
       {
-        members: newMembers,
+        members: [...members, { user_id: member.id, role }],
       },
       {
         onSuccess: () => {
@@ -134,14 +115,6 @@ export function CareTeamSheet({
         },
       },
     );
-
-    setSelectedUser(undefined);
-    setSelectedRole(null);
-  };
-
-  const handleOrganizationChange = (value: string[] | null) => {
-    setSelectedOrganization(value ? value[0] : "");
-    setSelectedUser(undefined);
   };
 
   const confirmRemoveMember = (member: UserReadMinimal) => {
@@ -213,151 +186,128 @@ export function CareTeamSheet({
         </SheetHeader>
 
         <SheetBody>
-          <div className="space-y-6">
-            <FacilityOrganizationTreeSelect
-              singleSelection={true}
-              value={selectedOrganization ? [selectedOrganization] : []}
-              onChange={handleOrganizationChange}
-              facilityId={encounter.facility.id}
-            />
-            <div className="flex flex-col gap-3">
-              {canWrite && (
-                <div className="flex flex-col gap-4">
-                  {selectedOrganization && (
-                    <div className="flex flex-col">
-                      <UserSelector
-                        selected={selectedUser}
-                        onChange={setSelectedUser}
-                        placeholder={t("select_member")}
-                        facilityId={encounter.facility.id}
-                        organizationId={selectedOrganization}
-                      />
-                    </div>
-                  )}
-                  <ValueSetSelect
-                    system="system-practitioner-role-code"
-                    value={selectedRole}
-                    onSelect={setSelectedRole}
-                    placeholder={t("select_role")}
-                  />
-                  <Button
-                    size="icon"
-                    onClick={handleAddMember}
-                    disabled={!selectedUser || !selectedRole || isPending}
-                    className="w-full md:w-auto px-2 cursor-pointer"
-                  >
-                    {t("add")}
+          <div className="flex flex-col gap-3">
+            {canWrite && (
+              <AdmissionCareTeamPicker
+                facilityId={encounter.facility.id}
+                departments={encounter.organizations}
+                departmentsHeading={t("departments")}
+                memberIds={members.map(({ user_id }) => user_id)}
+                open={isAdding}
+                onOpenChange={setIsAdding}
+                onPick={handleAddMember}
+                trigger={
+                  <Button variant="outline">
+                    <Plus />
+                    {t("admission_add_care_team_member")}
                   </Button>
-                </div>
-              )}
+                }
+              />
+            )}
 
-              <div className="space-y-2">
-                {encounter.care_team.length === 0 ? (
-                  <CareTeamEmptyState />
-                ) : (
-                  encounter.care_team.map((member, index) => (
-                    <div
-                      key={member.member.id}
-                      className="flex flex-col gap-2 rounded-lg border p-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Avatar
-                            name={formatName(member.member, true)}
-                            imageUrl={member.member?.profile_picture_url}
-                            className="size-8"
-                          />
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">
-                                {formatName(member.member)}
-                              </p>
-                              {index === 0 && (
-                                <Badge
-                                  variant="primary"
-                                  className="font-normal"
-                                >
-                                  {t("primary")}
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-gray-500">
-                              {member.role.display}
+            <div className="space-y-2">
+              {encounter.care_team.length === 0 ? (
+                <CareTeamEmptyState />
+              ) : (
+                encounter.care_team.map((member, index) => (
+                  <div
+                    key={member.member.id}
+                    className="flex flex-col gap-2 rounded-lg border p-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Avatar
+                          name={formatName(member.member, true)}
+                          imageUrl={member.member?.profile_picture_url}
+                          className="size-8"
+                        />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium">
+                              {formatName(member.member)}
                             </p>
+                            {index === 0 && (
+                              <Badge variant="primary" className="font-normal">
+                                {t("primary")}
+                              </Badge>
+                            )}
                           </div>
+                          <p className="text-sm text-gray-500">
+                            {member.role.display}
+                          </p>
                         </div>
+                      </div>
 
-                        <div className="flex items-center gap-1 flex-col-reverse md:flex-row">
-                          <div className="hidden md:block">
-                            {canWrite && index !== 0 && (
+                      <div className="flex items-center gap-1 flex-col-reverse md:flex-row">
+                        <div className="hidden md:block">
+                          {canWrite && index !== 0 && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleMakePrimary(index)}
+                              disabled={isPending}
+                              className="cursor-pointer"
+                            >
+                              {t("mark_as_primary")}
+                            </Button>
+                          )}
+                        </div>
+                        {canWrite && (
+                          <>
+                            <div className="md:hidden">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={isPending}
+                                    className="cursor-pointer"
+                                  >
+                                    <MoreVertical className="size-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {index !== 0 && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleMakePrimary(index)}
+                                      disabled={isPending}
+                                    >
+                                      {t("mark_as_primary")}
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      confirmRemoveMember(member.member)
+                                    }
+                                    disabled={isPending}
+                                    className="text-destructive"
+                                  >
+                                    {t("remove")}
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+
+                            <div className="hidden md:block">
                               <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleMakePrimary(index)}
+                                variant="ghost"
+                                size="icon"
+                                onClick={() =>
+                                  confirmRemoveMember(member.member)
+                                }
                                 disabled={isPending}
                                 className="cursor-pointer"
                               >
-                                {t("mark_as_primary")}
+                                <X className="size-4" />
                               </Button>
-                            )}
-                          </div>
-                          {canWrite && (
-                            <>
-                              <div className="md:hidden">
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      disabled={isPending}
-                                      className="cursor-pointer"
-                                    >
-                                      <MoreVertical className="size-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                    {index !== 0 && (
-                                      <DropdownMenuItem
-                                        onClick={() => handleMakePrimary(index)}
-                                        disabled={isPending}
-                                      >
-                                        {t("mark_as_primary")}
-                                      </DropdownMenuItem>
-                                    )}
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        confirmRemoveMember(member.member)
-                                      }
-                                      disabled={isPending}
-                                      className="text-destructive"
-                                    >
-                                      {t("remove")}
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </div>
-
-                              <div className="hidden md:block">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() =>
-                                    confirmRemoveMember(member.member)
-                                  }
-                                  disabled={isPending}
-                                  className="cursor-pointer"
-                                >
-                                  <X className="size-4" />
-                                </Button>
-                              </div>
-                            </>
-                          )}
-                        </div>
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </SheetBody>

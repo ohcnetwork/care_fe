@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Check, ChevronRight, Star } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,8 @@ interface Props {
   facilityId: string;
   /** The admission's departments, offered before anything is typed. */
   departments: FacilityOrganizationRead[];
+  /** Heading for `departments`; defaults to the admission's wording. */
+  departmentsHeading?: string;
   /** Members already on the team, marked in the staff list. */
   memberIds: string[];
   /** Opens at the role step for this member, to change their role. */
@@ -67,6 +70,7 @@ interface Props {
 export function AdmissionCareTeamPicker({
   facilityId,
   departments,
+  departmentsHeading,
   memberIds,
   editing,
   open,
@@ -81,6 +85,14 @@ export function AdmissionCareTeamPicker({
   const [roleSearch, setRoleSearch] = useState("");
   // The department opened from the results; without one, all staff.
   const [department, setDepartment] = useState<FacilityOrganizationRead>();
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Removing the focused element makes Base UI focus the popup, so render
+  // the next step now and focus its search box before that happens.
+  const goToStep = (update: () => void) => {
+    flushSync(update);
+    searchRef.current?.focus();
+  };
 
   const changeOpen = (next: boolean) => {
     // Each opening starts afresh: at the role when editing, else the staff.
@@ -97,7 +109,11 @@ export function AdmissionCareTeamPicker({
     queryKey: ["users", facilityId, "admission-care-team", staffSearch],
     queryFn: query.debounced(facilityApi.getUsers, {
       pathParams: { facilityId },
-      queryParams: { search_text: staffSearch, limit: 30 },
+      queryParams: {
+        search_text: staffSearch,
+        limit: 30,
+        is_service_account: false,
+      },
     }),
     enabled: open && !person && !department,
   });
@@ -111,7 +127,11 @@ export function AdmissionCareTeamPicker({
     ],
     queryFn: query.debounced(facilityOrganizationApi.listUsers, {
       pathParams: { facilityId, organizationId: department?.id ?? "" },
-      queryParams: { search_text: staffSearch, limit: 30 },
+      queryParams: {
+        search_text: staffSearch,
+        limit: 30,
+        is_service_account: false,
+      },
     }),
     enabled: open && !person && !!department,
   });
@@ -162,19 +182,22 @@ export function AdmissionCareTeamPicker({
       onOpenChange(false);
     } else {
       // Ready for the next member.
-      setPerson(undefined);
-      setStaffSearch("");
-      setRoleSearch("");
+      goToStep(() => {
+        setPerson(undefined);
+        setStaffSearch("");
+        setRoleSearch("");
+      });
     }
   };
 
   const openDepartment = (next: FacilityOrganizationRead | undefined) => {
-    setDepartment(next);
-    setStaffSearch("");
+    goToStep(() => {
+      setDepartment(next);
+      setStaffSearch("");
+    });
   };
 
-  // Each step (and each opened department) remounts its search box, which
-  // takes focus on mount, so keyboard users stay in the picker.
+  // Each step (and each opened department) remounts its search box.
   const staffStep = (
     <Command
       key={`staff-${department?.id ?? "all"}`}
@@ -199,6 +222,7 @@ export function AdmissionCareTeamPicker({
         </div>
       )}
       <CommandInput
+        ref={searchRef}
         value={staffSearch}
         onValueChange={setStaffSearch}
         placeholder={
@@ -219,7 +243,8 @@ export function AdmissionCareTeamPicker({
             heading={
               staffSearch.trim()
                 ? t("departments")
-                : t("admission_departments_of_admission")
+                : (departmentsHeading ??
+                  t("admission_departments_of_admission"))
             }
           >
             {shownDepartments.map((organization) => (
@@ -253,7 +278,7 @@ export function AdmissionCareTeamPicker({
                 key={user.id}
                 value={user.id}
                 disabled={isMember}
-                onSelect={() => setPerson(user)}
+                onSelect={() => goToStep(() => setPerson(user))}
                 className="gap-2"
               >
                 <Avatar
@@ -292,7 +317,7 @@ export function AdmissionCareTeamPicker({
             variant="ghost"
             size="icon-xs"
             aria-label={t("back")}
-            onClick={() => setPerson(undefined)}
+            onClick={() => goToStep(() => setPerson(undefined))}
           >
             <ArrowLeft />
           </Button>
@@ -307,6 +332,7 @@ export function AdmissionCareTeamPicker({
         </p>
       </div>
       <CommandInput
+        ref={searchRef}
         value={roleSearch}
         onValueChange={setRoleSearch}
         placeholder={t("select_role")}
