@@ -5,7 +5,10 @@ import {
   DETECTED_ISSUE_OPEN_STATUSES,
   DETECTED_ISSUE_SEVERITIES,
   DetectedIssueRead,
+  DetectedIssueResourceType,
+  DetectedIssueRetrieve,
   DetectedIssueStatus,
+  isOpenDetectedIssue,
 } from "@/types/emr/detectedIssue/detectedIssue";
 import detectedIssueApi from "@/types/emr/detectedIssue/detectedIssueApi";
 import query from "@/Utils/request/query";
@@ -16,6 +19,9 @@ import { HTTPError } from "@/Utils/request/types";
  * per status. A page this large holds every open issue of a real encounter.
  */
 export const DETECTED_ISSUE_PAGE_SIZE = 100;
+
+/** The lookup of issues by linked record takes this many record ids. */
+const DETECTED_ISSUE_LOOKUP_SIZE = 100;
 
 export type DetectedIssueView = "open" | "closed";
 
@@ -40,6 +46,20 @@ export const detectedIssueKeys = {
       "resource",
       resourceId,
     ] as const,
+  byResources: (
+    patientId: string,
+    encounterId: string,
+    resourceType: DetectedIssueResourceType,
+    resourceIds: readonly string[],
+  ) =>
+    [
+      "detected-issues",
+      patientId,
+      "by-resources",
+      encounterId,
+      resourceType,
+      resourceIds,
+    ] as const,
 };
 
 /** Lists and open details of a patient share one prefix; refresh them together. */
@@ -53,7 +73,10 @@ export function invalidateDetectedIssues(
 }
 
 /** Open issues lead with the most severe; history leads with the latest change. */
-function sortIssues(issues: DetectedIssueRead[], view: DetectedIssueView) {
+function sortIssues<T extends DetectedIssueRead>(
+  issues: T[],
+  view: DetectedIssueView,
+) {
   return [...issues].sort((a, b) => {
     if (view === "closed")
       return b.modified_date.localeCompare(a.modified_date);
@@ -134,6 +157,70 @@ export function useDetectedIssueList({
         isUnavailable: failedWith(404),
         refetch: () => results.forEach((result) => void result.refetch()),
       };
+    },
+  });
+}
+
+/** The open issues that link each record, most severe first. */
+export type OpenIssuesByRecord = Readonly<
+  Record<string, DetectedIssueRetrieve[]>
+>;
+
+/**
+ * The open issues of an encounter that link the given records, for a list
+ * that shows an alert on each record. A record with no open issue has no
+ * entry. When the lookup fails or the server has no such endpoint, no record
+ * has an entry: the list shows without alerts.
+ */
+export function useOpenIssuesByRecord({
+  patientId,
+  encounterId,
+  resourceType,
+  resourceIds,
+  enabled = true,
+}: {
+  patientId: string;
+  encounterId: string;
+  resourceType: DetectedIssueResourceType;
+  resourceIds: readonly string[];
+  enabled?: boolean;
+}): OpenIssuesByRecord {
+  // Sorted and without repeats, so that the same records give the same query.
+  const ids = [...new Set(resourceIds)].sort();
+  const chunks: string[][] = [];
+  for (let start = 0; start < ids.length; start += DETECTED_ISSUE_LOOKUP_SIZE)
+    chunks.push(ids.slice(start, start + DETECTED_ISSUE_LOOKUP_SIZE));
+
+  return useQueries({
+    queries: chunks.map((chunk) => ({
+      queryKey: detectedIssueKeys.byResources(
+        patientId,
+        encounterId,
+        resourceType,
+        chunk,
+      ),
+      queryFn: query(detectedIssueApi.byResources, {
+        pathParams: { patientId },
+        body: {
+          encounter: encounterId,
+          resource_type: resourceType,
+          resource_ids: chunk,
+        },
+        silent: true,
+      }),
+      enabled,
+      retry: false,
+    })),
+    combine: (results) => {
+      const byRecord: Record<string, DetectedIssueRetrieve[]> = {};
+      const open = results
+        .flatMap((result) => result.data?.results ?? [])
+        .filter((issue) => isOpenDetectedIssue(issue.status));
+      for (const issue of sortIssues(open, "open"))
+        for (const resource of issue.resources)
+          if (resource.resource_type === resourceType)
+            (byRecord[resource.resource_id] ??= []).push(issue);
+      return byRecord;
     },
   });
 }

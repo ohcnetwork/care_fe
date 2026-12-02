@@ -8,6 +8,7 @@ import {
   DetectedIssueRead,
   DetectedIssueResource,
   DetectedIssueResourceCreate,
+  DetectedIssueResourceLookup,
   DetectedIssueRetrieve,
   DetectedIssueUpdate,
   ResolvedDetectedIssueResource,
@@ -36,6 +37,16 @@ export default {
     method: HttpMethod.PATCH,
     TBody: Type<DetectedIssueUpdate>(),
     TRes: Type<DetectedIssueRetrieve>(),
+  },
+  /**
+   * The issues of an encounter that link any of up to 100 records of one
+   * type, in every status. A read, although the ids travel in the body.
+   */
+  byResources: {
+    path: "/api/v1/patient/{patientId}/detected_issue/by_resources/",
+    method: HttpMethod.POST,
+    TBody: Type<DetectedIssueResourceLookup>(),
+    TRes: Type<{ results: DetectedIssueRetrieve[] }>(),
   },
 } as const;
 

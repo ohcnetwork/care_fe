@@ -28,6 +28,8 @@ interface IssueOptions {
   category: string;
   severity: "high" | "moderate" | "low";
   status?: "draft" | "active";
+  /** The records the issue is about. */
+  resources?: { resource_type: string; resource_id: string }[];
 }
 
 // The backend API suite owns authorization and validation. These journeys
@@ -42,7 +44,7 @@ test.describe("Encounter detected issues", () => {
 
   const createIssue = async (
     request: APIRequestContext,
-    { category, severity, status = "active" }: IssueOptions,
+    { category, severity, status = "active", resources }: IssueOptions,
   ): Promise<string> =>
     (
       await send(
@@ -54,9 +56,51 @@ test.describe("Encounter detected issues", () => {
           severity,
           status,
           encounter: encounterId,
+          resources,
         },
       )
     ).id;
+
+  /** Orders a fixture medication product on the encounter. */
+  const prescribe = async (
+    request: APIRequestContext,
+    note?: string,
+  ): Promise<{ id: string; name: string }> => {
+    const products = await request.get(
+      `${apiBaseUrl()}/api/v1/product_knowledge/?product_type=medication&limit=1`,
+      { headers: adminApiHeaders() },
+    );
+    const [product] = (await products.json()).results as {
+      id: string;
+      name: string;
+    }[];
+    expect(product, "A fixture medication product").toBeTruthy();
+    const [order] = await send(
+      request,
+      "post",
+      `/api/v1/patient/${patientId}/medication/request/upsert/`,
+      {
+        datapoints: [
+          {
+            status: "active",
+            intent: "order",
+            category: "inpatient",
+            priority: "routine",
+            do_not_perform: false,
+            requested_product: product.id,
+            encounter: encounterId,
+            authored_on: new Date().toISOString(),
+            create_prescription: {
+              alternate_identifier: faker.string.alphanumeric(12),
+            },
+            note,
+            dosage_instruction: [{ as_needed_boolean: false }],
+          },
+        ],
+      },
+    );
+    return { id: order.id, name: product.name };
+  };
 
   // Every test changes issues, so each gets an encounter of its own.
   test.beforeEach(async () => {
@@ -370,40 +414,8 @@ test.describe("Encounter detected issues", () => {
   });
 
   test("links a medication order to an issue", async ({ page, request }) => {
-    const products = await request.get(
-      `${apiBaseUrl()}/api/v1/product_knowledge/?product_type=medication&limit=1`,
-      { headers: adminApiHeaders() },
-    );
-    const [product] = (await products.json()).results as {
-      id: string;
-      name: string;
-    }[];
-    expect(product, "A fixture medication product").toBeTruthy();
     const note = `After food ${faker.string.alphanumeric(8).toLowerCase()}`;
-    await send(
-      request,
-      "post",
-      `/api/v1/patient/${patientId}/medication/request/upsert/`,
-      {
-        datapoints: [
-          {
-            status: "active",
-            intent: "order",
-            category: "inpatient",
-            priority: "routine",
-            do_not_perform: false,
-            requested_product: product.id,
-            encounter: encounterId,
-            authored_on: new Date().toISOString(),
-            create_prescription: {
-              alternate_identifier: faker.string.alphanumeric(12),
-            },
-            note,
-            dosage_instruction: [{ as_needed_boolean: false }],
-          },
-        ],
-      },
-    );
+    const product = await prescribe(request, note);
     const issueId = await createIssue(request, {
       category: "DUPTHPY",
       severity: "moderate",
@@ -438,6 +450,94 @@ test.describe("Encounter detected issues", () => {
       })
       .click();
     await expect(records.getByText(note)).toBeVisible();
+  });
+
+  test("shows the issues of a medication order on the order, and reports one from it", async ({
+    page,
+    request,
+  }) => {
+    const order = await prescribe(request);
+    await createIssue(request, {
+      category: "DUPTHPY",
+      severity: "moderate",
+      resources: [
+        { resource_type: "medication_request", resource_id: order.id },
+      ],
+    });
+    const sheet = page.getByRole("dialog", {
+      name: "Detected issue",
+      exact: true,
+    });
+    const row = page.getByRole("row").filter({ hasText: order.name });
+
+    await page.goto(encounterUrl("medicines"));
+
+    await test.step("The prescription shows the alert, which opens the issue", async () => {
+      await page
+        .getByRole("list", { name: "Detected issues", exact: true })
+        .getByRole("button", { name: /^Duplicate therapy alert/ })
+        .click();
+      await expect(
+        sheet.getByRole("article", {
+          name: "Duplicate therapy alert",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        sheet
+          .getByRole("region", { name: "Linked records", exact: true })
+          .getByText(order.name),
+      ).toBeVisible();
+      await sheet.getByRole("button", { name: "Close" }).first().click();
+      await expect(sheet).toBeHidden();
+    });
+
+    await test.step("Report an issue from the order in the Active list", async () => {
+      await page.getByRole("tab", { name: "Active", exact: true }).click();
+      await expect(
+        row.getByRole("button", { name: /^Duplicate therapy alert/ }),
+      ).toBeVisible();
+      await row.getByRole("button", { name: "More Actions" }).click();
+      await page
+        .getByRole("menuitem", { name: "Report issue", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Report issue",
+        exact: true,
+      });
+      // The order is linked from the start.
+      await expect(
+        dialog
+          .getByRole("region", { name: "Linked records", exact: true })
+          .getByText(order.name),
+      ).toBeVisible();
+      await dialog.getByRole("combobox", { name: "Category" }).click();
+      await page.getByPlaceholder("Search categories").fill("drug interaction");
+      await page
+        .getByRole("option", { name: "Drug interaction alert", exact: true })
+        .click();
+      await dialog.getByRole("radio", { name: "High", exact: true }).click();
+      await dialog
+        .getByRole("button", { name: "Report issue", exact: true })
+        .click();
+      await expect(dialog).toBeHidden();
+    });
+
+    await test.step("The new issue opens; the order shows both, most severe first", async () => {
+      await expect(
+        sheet.getByRole("article", {
+          name: "Drug interaction alert",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await sheet.getByRole("button", { name: "Close" }).first().click();
+      await expect(sheet).toBeHidden();
+      await expect(
+        row
+          .getByRole("list", { name: "Detected issues", exact: true })
+          .getByRole("button"),
+      ).toHaveText([/^Drug interaction alert/, /^Duplicate therapy alert/]);
+    });
   });
 
   test("leaves resolving and entered in error to the actions that ask first", async ({

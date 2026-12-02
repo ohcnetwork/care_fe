@@ -121,9 +121,18 @@ export const DETECTED_ISSUE_CATEGORIES = [
 ] as const;
 export type DetectedIssueCategory = (typeof DETECTED_ISSUE_CATEGORIES)[number];
 
-/** Detected issues link the same clinical records as referrals. */
-export type DetectedIssueResourceType = ReferralResourceType;
-export type ResolvedDetectedIssueResource = ResolvedReferralResource;
+/**
+ * Detected issues link clinical records through the registry of referrals.
+ * Appointments and other referrals are not records of an issue.
+ */
+export type DetectedIssueResourceType = Exclude<
+  ReferralResourceType,
+  "appointment" | "referral"
+>;
+export type ResolvedDetectedIssueResource = Extract<
+  ResolvedReferralResource,
+  { resource_type: DetectedIssueResourceType }
+>;
 
 /**
  * The record types the link picker offers, the most likely first: most issue
@@ -208,6 +217,14 @@ export interface DetectedIssueCreate {
   severity: DetectedIssueSeverity;
   encounter: string;
   resources?: DetectedIssueResourceCreate[];
+}
+
+/** Asks for the issues of an encounter that link any of the given records. */
+export interface DetectedIssueResourceLookup {
+  encounter: string;
+  resource_type: DetectedIssueResourceType;
+  /** 1 to 100 record ids. */
+  resource_ids: string[];
 }
 
 export type DetectedIssueUpdate = Partial<

@@ -68,6 +68,8 @@ interface DetectedIssueFormDialogProps {
   facilityId: string;
   /** The issue to edit. Without it, the dialog reports a new issue. */
   issue?: DetectedIssueRetrieve;
+  /** Records a new issue is about, linked from the start. */
+  initialRecords?: DetectedIssuePickedRecord[];
   onClose: () => void;
   onSaved?: (issue: DetectedIssueRetrieve) => void;
 }
@@ -78,12 +80,14 @@ export function DetectedIssueFormDialog({
   encounterId,
   facilityId,
   issue,
+  initialRecords = [],
   onClose,
   onSaved,
 }: DetectedIssueFormDialogProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [records, setRecords] = useState<DetectedIssuePickedRecord[]>([]);
+  const [records, setRecords] =
+    useState<DetectedIssuePickedRecord[]>(initialRecords);
   const [picking, setPicking] = useState(false);
 
   const formSchema = useMemo(
