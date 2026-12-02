@@ -71,6 +71,20 @@ export async function clearStringField(page: Page, labelText: string) {
  * reports one consistent day.
  */
 export async function pickToday(block: Locator, page: Page): Promise<string> {
+  return (await pickCalendarDay(block, page, "today")).shown;
+}
+
+/**
+ * Like `pickToday`, but `"other"` picks a different day of the same month
+ * (the 1st, or the 2nd when today is the 1st), so two answers can differ.
+ * Returns the day as submitted (`yyyy-MM-dd`) and as a response card
+ * shows it (`dd/MM/yyyy`).
+ */
+export async function pickCalendarDay(
+  block: Locator,
+  page: Page,
+  day: "today" | "other",
+): Promise<{ iso: string; shown: string }> {
   const emptyPickers = block.getByRole("button", {
     name: "Pick a date",
     exact: true,
@@ -78,15 +92,18 @@ export async function pickToday(block: Locator, page: Page): Promise<string> {
   await expect(emptyPickers.first()).toBeVisible();
   const before = await emptyPickers.count();
   await emptyPickers.first().click();
-  const isoDay = await page
+  const today = await page
     .locator('[role="gridcell"][data-today]')
     .getAttribute("data-day");
-  if (!isoDay) throw new Error("The calendar marks no day as today");
-  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
+  if (!today) throw new Error("The calendar marks no day as today");
+  const month = today.slice(0, 8);
+  const iso =
+    day === "today" ? today : `${month}${today.endsWith("-01") ? "02" : "01"}`;
+  await page.locator(`[role="gridcell"][data-day="${iso}"] button`).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("grid")).toHaveCount(0);
   await expect(emptyPickers).toHaveCount(before - 1);
-  return format(parseISO(isoDay), "dd/MM/yyyy");
+  return { iso, shown: format(parseISO(iso), "dd/MM/yyyy") };
 }
 
 /**
