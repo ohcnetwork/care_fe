@@ -176,8 +176,12 @@ export interface PatientIdentifierLookup {
   config: PatientIdentifierConfig;
   value: string;
   display: string;
-  /** Searched again as more is typed: waits for a pause in typing. */
-  retyped?: boolean;
+  /**
+   * Waits for a pause in typing before searching: more was typed into a
+   * lookup, or the field searches as you type. A page that owns the lookup
+   * (`lookupControl`) debounces its own query regardless.
+   */
+  debounce?: boolean;
 }
 
 interface PatientIdentifierFilterProps {
@@ -414,7 +418,7 @@ export function PatientIdentifierFilter({
   };
   const patientLookup = useQuery({
     queryKey: ["patient-search-lookup", ownLookup?.config.id, ownLookup?.value],
-    queryFn: ownLookup?.retyped
+    queryFn: ownLookup?.debounce
       ? query.debounced(patientApi.search, {
           ...lookupBody,
           debounceInterval: 300,
@@ -444,7 +448,7 @@ export function PatientIdentifierFilter({
     nextField: SearchField,
     text: string,
     nextCountry: Country,
-    retyped = false,
+    debounce = false,
   ) => {
     const value = text.trim();
     if (!value) return false;
@@ -469,7 +473,7 @@ export function PatientIdentifierFilter({
       config,
       value: check.value,
       display: check.display,
-      retyped: retyped || !!asYouType,
+      debounce: debounce || !!asYouType,
     });
     return true;
   };
@@ -731,7 +735,7 @@ export function PatientIdentifierFilter({
         config: again.config,
         value: again.check.value,
         display: again.check.display,
-        retyped: true,
+        debounce: true,
       });
     } else if (!lookupIfReady(nextField, next, country, !!lookup))
       setLookup(null);
