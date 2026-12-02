@@ -189,7 +189,7 @@ test.describe("Patient Service Request Tab", () => {
   });
 
   test("should undo unticking a definition", async ({ page }) => {
-    const [definition] = ACTIVITY_DEFINITIONS;
+    const [first, second] = ACTIVITY_DEFINITIONS;
     await page.goto(
       `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
     );
@@ -202,34 +202,33 @@ test.describe("Patient Service Request Tab", () => {
       name: "Search activity definitions",
       exact: true,
     });
-    const setTicked = async (ticked: boolean) => {
-      await block
-        .getByRole("button", { name: "Select activity definition" })
-        .click();
-      await search.fill(definition);
+    const setTicked = async (name: string, ticked: boolean) => {
+      await search.fill(name);
       await page
         .getByRole("tree")
-        .getByRole("checkbox", { name: definition, exact: true })
+        .getByRole("checkbox", { name, exact: true })
         .setChecked(ticked);
-      // With nothing selected, the footer offers Close instead of Done.
-      await page
-        .getByRole("dialog")
-        .filter({ has: search })
-        .getByRole("button", { name: ticked ? "Done" : "Close", exact: true })
-        .click();
     };
 
-    await setTicked(true);
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    await setTicked(first, true);
+    await setTicked(second, true);
+    await expect(cards).toHaveCount(2);
+    await setTicked(first, false);
+    await page.getByRole("button", { name: /^Done\b/ }).click();
     await expect(cards).toHaveCount(1);
-    await setTicked(false);
-    await expect(cards).toHaveCount(0);
 
-    // Unticking drops the card's details, so the toast offers to restore it.
+    // Unticking drops the card's details, so the toast offers to restore it,
+    // back in its place.
     const toast = page
       .locator("li[data-sonner-toast]")
-      .filter({ hasText: `Removed ${definition}` });
+      .filter({ hasText: `Removed ${first}` });
     await toast.getByRole("button", { name: "Undo", exact: true }).click();
-    await expect(cards.filter({ hasText: definition })).toHaveCount(1);
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText(first);
+    await expect(cards.nth(1)).toContainText(second);
   });
 
   test("should retry a category whose contents failed to load", async ({

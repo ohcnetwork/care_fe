@@ -490,11 +490,13 @@ export function ServiceRequestQuestion({
       ...queuedSlugs,
     ]),
   );
-  // The current requests, for an undo that runs after later edits. It is
-  // null once the question unmounts, so a late undo does nothing.
+  // The latest requests, including a write that hasn't rendered yet. Handlers
+  // build on it, so one that runs before the next render (or after an await)
+  // never drops another write. It is null once the question unmounts, so a
+  // late undo does nothing.
   const latestServiceRequests = useRef<
     ServiceRequestApplyActivityDefinitionSpec[] | null
-  >(null);
+  >(serviceRequests);
   useEffect(() => {
     latestServiceRequests.current = serviceRequests;
   });
@@ -504,6 +506,17 @@ export function ServiceRequestQuestion({
     },
     [],
   );
+  const currentServiceRequests = () =>
+    latestServiceRequests.current ?? serviceRequests;
+  const writeServiceRequests = (
+    value: ServiceRequestApplyActivityDefinitionSpec[],
+  ) => {
+    latestServiceRequests.current = value;
+    updateQuestionnaireResponseCB(
+      [{ type: "service_request", value }],
+      questionnaireResponse.question_id,
+    );
+  };
   const [activityDefinitionsMap, setActivityDefinitionsMap] = useState<
     Record<string, ActivityDefinitionReadSpec>
   >({});
@@ -665,32 +678,26 @@ export function ServiceRequestQuestion({
   };
 
   const handleApplyRequesterToAll = (user: UserReadMinimal | undefined) => {
-    const newServiceRequests = serviceRequests.map((sr) => ({
-      ...sr,
-      service_request: {
-        ...sr.service_request,
-        requester: user || currentUser,
-      },
-    }));
-
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
+    writeServiceRequests(
+      currentServiceRequests().map((sr) => ({
+        ...sr,
+        service_request: {
+          ...sr.service_request,
+          requester: user || currentUser,
+        },
+      })),
     );
   };
 
   const handleClearAllRequesters = () => {
-    const newServiceRequests = serviceRequests.map((sr) => ({
-      ...sr,
-      service_request: {
-        ...sr.service_request,
-        requester: currentUser,
-      },
-    }));
-
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
+    writeServiceRequests(
+      currentServiceRequests().map((sr) => ({
+        ...sr,
+        service_request: {
+          ...sr.service_request,
+          requester: currentUser,
+        },
+      })),
     );
   };
 
@@ -720,45 +727,37 @@ export function ServiceRequestQuestion({
     });
     if (settled.length === 0) return;
 
-    const added = new Set(serviceRequests.map((sr) => sr.activity_definition));
+    const current = currentServiceRequests();
+    const added = new Set(current.map((sr) => sr.activity_definition));
     const definitions = settled.flatMap(({ definition }) =>
       definition && !added.has(definition.slug) ? [definition] : [],
     );
     if (definitions.length > 0) {
-      updateQuestionnaireResponseCB(
-        [
-          {
-            type: "service_request",
-            value: [
-              ...serviceRequests,
-              ...definitions.map(
-                (definition): ServiceRequestApplyActivityDefinitionSpec => ({
-                  service_request: {
-                    title: definition.title,
-                    status: Status.active,
-                    intent: Intent.order,
-                    priority: Priority.routine,
-                    category: definition.classification,
-                    do_not_perform: false,
-                    note: null,
-                    code: definition.code,
-                    body_site: definition.body_site,
-                    occurance: null,
-                    patient_instruction: null,
-                    requester: currentUser,
-                    locations:
-                      definition.locations?.map((location) => location.id) ||
-                      [],
-                  },
-                  activity_definition: definition.slug,
-                  encounter: encounterId,
-                }),
-              ),
-            ],
-          },
-        ],
-        questionnaireResponse.question_id,
-      );
+      writeServiceRequests([
+        ...current,
+        ...definitions.map(
+          (definition): ServiceRequestApplyActivityDefinitionSpec => ({
+            service_request: {
+              title: definition.title,
+              status: Status.active,
+              intent: Intent.order,
+              priority: Priority.routine,
+              category: definition.classification,
+              do_not_perform: false,
+              note: null,
+              code: definition.code,
+              body_site: definition.body_site,
+              occurance: null,
+              patient_instruction: null,
+              requester: currentUser,
+              locations:
+                definition.locations?.map((location) => location.id) || [],
+            },
+            activity_definition: definition.slug,
+            encounter: encounterId,
+          }),
+        ),
+      ]);
     }
     if (settled.some(({ definition }) => !definition)) {
       toast.error(t("failed_to_add_service_request"));
@@ -771,14 +770,12 @@ export function ServiceRequestQuestion({
     addQueuedServiceRequests();
   }, [queuedSlugs, queuedStatuses]);
 
+  // Cards pass the index they rendered at. The latest list can differ from
+  // that render, so the card's request is found by identity, not position.
   const handleRemoveServiceRequest = (index: number) => {
-    const newServiceRequests = serviceRequests.filter(
-      (_, i: number) => i !== index,
-    );
-
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
+    const target = serviceRequests[index];
+    writeServiceRequests(
+      currentServiceRequests().filter((sr) => sr !== target),
     );
   };
 
@@ -786,9 +783,10 @@ export function ServiceRequestQuestion({
     index: number,
     updates: Partial<ServiceRequestReadSpec>,
   ) => {
-    const newServiceRequests = serviceRequests.map(
-      (sr: ServiceRequestApplyActivityDefinitionSpec, i: number) => {
-        if (i !== index) return sr;
+    const target = serviceRequests[index];
+    const newServiceRequests = currentServiceRequests().map(
+      (sr: ServiceRequestApplyActivityDefinitionSpec) => {
+        if (sr !== target) return sr;
 
         const { locations: _locations, ...otherUpdates } = updates;
 
@@ -802,10 +800,7 @@ export function ServiceRequestQuestion({
       },
     );
 
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
-    );
+    writeServiceRequests(newServiceRequests);
   };
 
   // Ticking a definition adds its service request; unticking removes every
@@ -817,41 +812,37 @@ export function ServiceRequestQuestion({
       ...prev.filter((slug) => ticked.has(slug)),
       ...slugs.filter((slug) => !selected.has(slug)),
     ]);
-    const kept = serviceRequests.filter((sr) =>
-      ticked.has(sr.activity_definition),
-    );
-    const removed = serviceRequests.filter(
-      (sr) => !ticked.has(sr.activity_definition),
+    const current = currentServiceRequests();
+    const kept = current.filter((sr) => ticked.has(sr.activity_definition));
+    const removed = current.flatMap((sr, index) =>
+      ticked.has(sr.activity_definition) ? [] : [{ sr, index }],
     );
     if (removed.length === 0) return;
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: kept }],
-      questionnaireResponse.question_id,
-    );
+    writeServiceRequests(kept);
     // Unticking is one click and drops the card's details, so offer undo.
     toast(
       removed.length === 1
         ? t("service_request_removed", {
-            name: removed[0].service_request.title,
+            name: removed[0].sr.service_request.title,
           })
         : t("service_requests_removed", { count: removed.length }),
       {
         action: {
           label: t("undo"),
           onClick: () => {
-            const current = latestServiceRequests.current;
-            if (!current) return;
-            const present = new Set(
-              current.map((sr) => sr.activity_definition),
-            );
+            const latest = latestServiceRequests.current;
+            if (!latest) return;
+            const present = new Set(latest.map((sr) => sr.activity_definition));
             const restored = removed.filter(
-              (sr) => !present.has(sr.activity_definition),
+              ({ sr }) => !present.has(sr.activity_definition),
             );
             if (restored.length === 0) return;
-            updateQuestionnaireResponseCB(
-              [{ type: "service_request", value: [...current, ...restored] }],
-              questionnaireResponse.question_id,
-            );
+            // Put each card back where it was, in the order it was removed.
+            const next = [...latest];
+            for (const { sr, index } of restored) {
+              next.splice(Math.min(index, next.length), 0, sr);
+            }
+            writeServiceRequests(next);
           },
         },
         duration: 10_000,
@@ -909,12 +900,7 @@ export function ServiceRequestQuestion({
         encounter: encounterId,
       };
 
-      const newServiceRequests = [...serviceRequests, newServiceRequest];
-
-      updateQuestionnaireResponseCB(
-        [{ type: "service_request", value: newServiceRequests }],
-        questionnaireResponse.question_id,
-      );
+      writeServiceRequests([...currentServiceRequests(), newServiceRequest]);
     } catch {
       toast.error(t("failed_to_add_service_request"));
     }
@@ -1006,12 +992,10 @@ export function ServiceRequestQuestion({
         throw new Error("Failed to apply template - no valid service requests");
       }
 
-      const newServiceRequests = [...serviceRequests, ...validServiceRequests];
-
-      updateQuestionnaireResponseCB(
-        [{ type: "service_request", value: newServiceRequests }],
-        questionnaireResponse.question_id,
-      );
+      writeServiceRequests([
+        ...currentServiceRequests(),
+        ...validServiceRequests,
+      ]);
 
       // Show warning if some service requests failed
       if (validServiceRequests.length < templateServiceRequests.length) {
@@ -1093,32 +1077,6 @@ export function ServiceRequestQuestion({
             disabled={disabled}
           />
         </div>
-        {serviceRequests.length > 1 && (
-          <div className="flex items-center gap-2 border border-gray-400 rounded-md">
-            <span className="text-xs font-medium text-gray-800 whitespace-nowrap pl-3">
-              {t("requester")}:
-            </span>
-            <UserSelector
-              selected={undefined}
-              onChange={handleApplyRequesterToAll}
-              facilityId={facilityId}
-              trigger={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-3 text-xs"
-                  disabled={disabled}
-                >
-                  {t("apply_to_all")}
-                  <ChevronDown className="size-3" />
-                </Button>
-              }
-              contentAlign="center"
-              contentClassName="w-80"
-              onClear={handleClearAllRequesters}
-            />
-          </div>
-        )}
         {questionnaireSlug && (
           <ManageResponseTemplatesSheet
             questionnaireSlug={questionnaireSlug}
@@ -1147,6 +1105,35 @@ export function ServiceRequestQuestion({
           />
         )}
       </div>
+
+      {/* Its own row, so it doesn't narrow the picker (and its open panel)
+          once a second request is added. */}
+      {serviceRequests.length > 1 && (
+        <div className="flex w-fit items-center gap-2 border border-gray-400 rounded-md">
+          <span className="text-xs font-medium text-gray-800 whitespace-nowrap pl-3">
+            {t("requester")}:
+          </span>
+          <UserSelector
+            selected={undefined}
+            onChange={handleApplyRequesterToAll}
+            facilityId={facilityId}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-3 text-xs"
+                disabled={disabled}
+              >
+                {t("apply_to_all")}
+                <ChevronDown className="size-3" />
+              </Button>
+            }
+            contentAlign="center"
+            contentClassName="w-80"
+            onClear={handleClearAllRequesters}
+          />
+        </div>
+      )}
 
       {serviceRequests.map((serviceRequest, index) => (
         <ServiceRequestForm
