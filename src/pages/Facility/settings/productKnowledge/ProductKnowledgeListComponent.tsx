@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { Hash } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -19,6 +21,8 @@ import {
 } from "@/components/ui/table";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
+import { MultiFilterStyleTagSelector } from "@/components/Tags/MultiFilterStyleTagSelector";
+import { TagBadges } from "@/components/Tags/TagBadges";
 
 import { ActionButtons } from "@/pages/Facility/settings/ActionButtons";
 
@@ -26,6 +30,8 @@ import useFilters from "@/hooks/useFilters";
 import { productKnowledgeListSearch } from "@/lib/router/search/settings";
 
 import { navigate } from "@/lib/router/navigate";
+import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
+import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import {
   PRODUCT_KNOWLEDGE_STATUS_COLORS,
   PRODUCT_KNOWLEDGE_TYPE_COLORS,
@@ -85,6 +91,7 @@ function ProductKnowledgeCard({
                   {product.code.system} | {product.code.code}
                 </p>
               )}
+              <TagBadges tags={product.tags ?? []} size="xs" className="mt-2" />
             </div>
           </div>
           <div className="flex flex-wrap gap-2 ml-auto shrink-0">
@@ -153,6 +160,9 @@ function ProductKnowledgeTableRow({
           {t(product.status)}
         </Badge>
       </TableCell>
+      <TableCell className="whitespace-normal">
+        <TagBadges tags={product.tags ?? []} size="xs" />
+      </TableCell>
       <TableCell>
         <div className="flex gap-2">
           <ProductKnowledgeActionButtons
@@ -185,6 +195,11 @@ export function ProductKnowledgeListContent({
     },
   });
 
+  const tagIds = qParams.tags?.split(",") ?? [];
+  const selectedTags = useTagConfigs({ ids: tagIds, facilityId })
+    .map((tagQuery) => tagQuery.data)
+    .filter((tag): tag is TagConfig => !!tag);
+
   // Fetch product knowledge for current category
   const { data: productsResponse, isLoading: isLoadingProducts } = useQuery({
     queryKey: ["productKnowledge", facilityId, categorySlug, qParams],
@@ -197,6 +212,7 @@ export function ProductKnowledgeListContent({
         alternate_names: qParams.search,
         product_type: qParams.product_type,
         status: qParams.status,
+        tags: qParams.tags,
       },
     }),
   });
@@ -253,6 +269,30 @@ export function ProductKnowledgeListContent({
             onClear={() => updateQuery({ product_type: undefined })}
             className="w-full sm:w-auto"
           />
+
+          {/* Tags Filter */}
+          <MultiFilterStyleTagSelector
+            selected={selectedTags}
+            onChange={(tags) =>
+              updateQuery({
+                tags: tags.map((tag) => tag.id).join(",") || undefined,
+              })
+            }
+            resource={TagResource.PRODUCT_KNOWLEDGE}
+            facilityId={facilityId}
+            align="end"
+            trigger={
+              <Button variant="outline" className="w-full sm:w-auto">
+                <Hash className="size-4" />
+                {t("tags_proper")}
+                {tagIds.length > 0 && (
+                  <Badge variant="secondary" size="xs" counter>
+                    {tagIds.length}
+                  </Badge>
+                )}
+              </Button>
+            }
+          />
         </div>
       </div>
 
@@ -288,6 +328,9 @@ export function ProductKnowledgeListContent({
                       {t("product_type")}
                     </TableHead>
                     <TableHead className="w-[15%]">{t("status")}</TableHead>
+                    <TableHead className="w-[20%]">
+                      {t("tags_proper")}
+                    </TableHead>
                     <TableHead className="w-[5%]">{t("actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
