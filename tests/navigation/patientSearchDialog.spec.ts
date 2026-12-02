@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 
+import { expectDrawerBottomCoverage } from "tests/helper/drawer";
 import {
   abhaConfig,
   fullPatient,
@@ -362,6 +363,35 @@ test("opens as a drawer on mobile and finds a patient", async ({ page }) => {
     .getByRole("option", { name: fullPatient.name })
     .click();
   await expectPatientHome(page, fullPatient);
+});
+
+test("keeps the mobile search drawer opaque below browser chrome and the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSearch(page);
+  const drawer = searchDialog(page);
+
+  for (const { height, inset } of [
+    { height: 844, inset: 0 },
+    { height: 744, inset: 0 },
+    { height: 744, inset: 300 },
+    { height: 420, inset: 0 },
+    { height: 844, inset: 0 },
+  ]) {
+    await page.setViewportSize({ width: 390, height });
+    await expectDrawerBottomCoverage(drawer, inset, 120);
+    await expect(searchBox(page)).toBeInViewport();
+    await expect(searchBox(page)).toBeFocused();
+  }
+
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await expectDrawerBottomCoverage(drawer, 300, 120);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await headerSearch(page).click();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("Escape");
 });
 
 test("outside a facility, the search lists page actions only", async ({
