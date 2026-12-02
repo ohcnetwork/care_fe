@@ -209,7 +209,7 @@
   else if t == "mark" { highlight(body) }
   else if t == "u" { underline(body) }
   else if t == "link" { if node.href == "" { body } else { link(node.href, body) } }
-  else if t == "h" { text(size: node.size * 1em, weight: "semibold", body) }
+  else if t == "h" { text(size: node.size * 1em, weight: "semibold", fit-words(body)) }
   else if t == "quote" { quote(block: true, body) }
   else if t == "list" { list(..node.c.map(_rich-node)) }
   else if t == "enum" { enum(start: node.start, ..node.c.map(_rich-node)) }

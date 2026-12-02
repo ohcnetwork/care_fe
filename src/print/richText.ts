@@ -103,8 +103,11 @@ export function markdownToRichText(markdown: string): PrintRichText {
     } else if (type === "hr") {
       add({ t: "hr" });
       add({ t: "parbreak" });
+    } else if (type === "tr_open") {
+      add("| ");
     } else if (type === "td_close" || type === "th_close") {
-      add(" ");
+      // Empty cells keep their place, as in the Markdown.
+      add(" | ");
     } else if (type === "tr_close") {
       add({ t: "br" });
     } else if (content === "<u>") {
