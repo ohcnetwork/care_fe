@@ -350,14 +350,19 @@ test.describe("Queue board encounter button", () => {
       });
 
       await page.goto(queueBoardUrl);
-      await tokenCard(page, patient.name)
-        .getByRole("button", { name: "Encounter" })
-        .click();
+      const encounterButton = tokenCard(page, patient.name).getByRole(
+        "button",
+        { name: "Encounter" },
+      );
       const servicePoint = servicePoints.at(-1)!;
       if (servicePoints.length > 1) {
+        await encounterButton.click();
         await page
           .getByRole("menuitem", { name: servicePoint.name, exact: true })
           .click();
+      } else {
+        // A double click moves the token once.
+        await encounterButton.dblclick();
       }
 
       await expect(page).toHaveURL(

@@ -47,7 +47,7 @@ import {
   RotateCcw,
   TicketCheck,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
@@ -417,6 +417,10 @@ function TokenEncounterButton({
     useOpenTokenEncounter(facilityId);
   const openEncounter = () =>
     openTokenEncounter({ queueId: token.queue.id, tokenId: token.id });
+  // `isPending` reaches the next render a tick late; without this a fast
+  // double click would move the token twice. Once moved, the token is in
+  // service and this button only opens the encounter, so it resets on error.
+  const movingRef = useRef(false);
 
   const { mutate: moveToInService, isPending: isMoving } = useMutation({
     mutationFn: mutate(tokenApi.update, {
@@ -435,18 +439,24 @@ function TokenEncounterButton({
       });
       openEncounter();
     },
+    onError: () => {
+      movingRef.current = false;
+    },
   });
   const isPending = isMoving || isOpening;
 
   const servicePoints = token.sub_queue
     ? [token.sub_queue]
     : assignedServicePoints;
-  const serveAt = (subQueueId: string) =>
+  const serveAt = (subQueueId: string) => {
+    if (movingRef.current) return;
+    movingRef.current = true;
     moveToInService({
       status: TokenStatus.IN_PROGRESS,
       note: token.note,
       sub_queue: subQueueId,
     });
+  };
 
   if (
     ![TokenStatus.CREATED, TokenStatus.UNFULFILLED].includes(token.status) ||
