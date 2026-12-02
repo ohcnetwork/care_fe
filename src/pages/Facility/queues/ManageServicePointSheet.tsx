@@ -151,15 +151,11 @@ function SubQueueCard({
     >
       <CardContent className="py-1 px-3">
         {!editSubQueue ? (
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 flex-1">
-              <div className="flex-1 min-w-0">
-                <span className="font-medium text-gray-900 truncate">
-                  {subQueue.name}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0 flex-1 wrap-break-word font-medium text-gray-900">
+              {subQueue.name}
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
               <Badge
                 variant={
                   subQueue.status === TokenSubQueueStatus.ACTIVE

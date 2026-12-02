@@ -86,10 +86,12 @@ function DispenseItemsTable({
   dispenses,
   edit,
   orderClosed,
+  readOnly,
 }: {
   dispenses: MedicationDispenseRead[];
   edit?: DispenseEditContext;
   orderClosed?: boolean;
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -214,11 +216,25 @@ function DispenseItemsTable({
             </div>
 
             {/* Status */}
-            <div className="bg-white flex flex-col justify-center py-2 px-3 col-start-4 xl:min-w-48">
-              <DispenseStatusSelect
-                dispense={dispense}
-                disabled={orderClosed}
-              />
+            <div
+              className={cn(
+                "bg-white flex flex-col justify-center py-2 px-3 col-start-4",
+                !readOnly && "xl:min-w-48",
+              )}
+            >
+              {readOnly ? (
+                <Badge
+                  variant={MEDICATION_DISPENSE_STATUS_COLORS[dispense.status]}
+                  className="self-start"
+                >
+                  {t(dispense.status)}
+                </Badge>
+              ) : (
+                <DispenseStatusSelect
+                  dispense={dispense}
+                  disabled={orderClosed}
+                />
+              )}
             </div>
 
             {/* Actions */}
@@ -297,11 +313,14 @@ export function DispenseItemsTableCard({
   edit,
   isFetching,
   orderClosed,
+  readOnly,
 }: {
   dispenses: MedicationDispenseRead[];
   edit?: DispenseEditContext;
   isFetching?: boolean;
   orderClosed?: boolean;
+  /** Shows the status as a badge, with no control to change it. */
+  readOnly?: boolean;
 }) {
   return (
     <div
@@ -309,7 +328,9 @@ export function DispenseItemsTableCard({
         "bg-gray-200 border border-gray-200 rounded-md overflow-hidden grid gap-px",
         edit
           ? "grid-cols-[1fr_1fr_auto_minmax(10rem,auto)_auto]"
-          : "grid-cols-[1fr_1fr_auto_minmax(10rem,auto)]",
+          : readOnly
+            ? "grid-cols-[1fr_1fr_auto_auto]"
+            : "grid-cols-[1fr_1fr_auto_minmax(10rem,auto)]",
         isFetching && "animate-pulse opacity-20 pointer-events-none",
       )}
     >
@@ -317,6 +338,7 @@ export function DispenseItemsTableCard({
         dispenses={dispenses}
         edit={edit}
         orderClosed={orderClosed}
+        readOnly={readOnly}
       />
     </div>
   );

@@ -15,7 +15,10 @@ import type {
   Interpretation,
   QualifiedRange,
 } from "@/types/base/qualifiedRange/qualifiedRange";
-import type { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
+import {
+  type DiagnosticReportRead,
+  DiagnosticReportStatus,
+} from "@/types/emr/diagnosticReport/diagnosticReport";
 import {
   type ObservationRead,
   type ObservationReferenceRange,
@@ -203,6 +206,17 @@ function buildResults(observations: ObservationRead[], t: TFunction) {
   };
 }
 
+export function sharedServiceRequestTitle(
+  diagnosticReports: DiagnosticReportRead[],
+) {
+  const titles = new Set(
+    diagnosticReports.map((report) => report.service_request?.title),
+  );
+  return titles.size === 1
+    ? diagnosticReports[0].service_request?.title
+    : undefined;
+}
+
 export function buildDiagnosticReportPrintContent({
   diagnosticReports,
   attachmentPaths,
@@ -220,7 +234,8 @@ export function buildDiagnosticReportPrintContent({
 
   return {
     heading:
-      first.service_request?.title || t("diagnostic_report", { count: 1 }),
+      sharedServiceRequestTitle(diagnosticReports) ||
+      t("diagnostic_report", { count: diagnosticReports.length }),
     patient: patientHeader,
     patient_label: t("patient"),
     patient_rows: [
@@ -237,6 +252,9 @@ export function buildDiagnosticReportPrintContent({
     reports: diagnosticReports.map((report) => ({
       title: report.code?.display ?? report.service_request?.title ?? "",
       rows: [
+        ...(report.status !== DiagnosticReportStatus.final
+          ? [{ label: t("status"), value: t(report.status) }]
+          : []),
         { label: t("category"), value: report.category?.display || "-" },
         {
           label: t("report_date"),
