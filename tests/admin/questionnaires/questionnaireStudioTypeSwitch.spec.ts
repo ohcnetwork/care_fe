@@ -585,7 +585,11 @@ test.describe("Questionnaire v2 studio answer type switching (admin)", () => {
       expect(updates).toHaveLength(1);
       const { questions } = await fetchStudioQuestionnaire(questionnaire.id);
       expect(questions[1].enable_when).toEqual([
-        expect.objectContaining({ question: "fever", operator: "equals" }),
+        expect.objectContaining({
+          question: "fever",
+          operator: "equals",
+          answer: true,
+        }),
       ]);
     });
   });
