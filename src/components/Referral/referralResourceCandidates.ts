@@ -174,11 +174,18 @@ export async function loadReferralCandidates({
         }),
       );
     case "service_request":
+      // The list needs an encounter the user can read; show_all widens it to
+      // the patient's requests at that encounter's facility.
       return page(
         await callApi(serviceRequestApi.listServiceRequest, {
           ...opts,
           pathParams: { facilityId },
-          queryParams: { ...opts.queryParams, patient: patientId },
+          queryParams: {
+            ...opts.queryParams,
+            encounter: encounterId,
+            show_all: true,
+            patient: patientId,
+          },
         }),
         (item) => ({
           id: item.id,
