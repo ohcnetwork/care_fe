@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Blocks,
   ChartLine,
+  CheckCircle,
   Eye,
   File,
   FileCheck,
@@ -47,10 +48,14 @@ import { EncounterOverviewTab } from "@/pages/Encounters/tabs/overview";
 import { EncounterPlotsTab } from "@/pages/Encounters/tabs/plots";
 import { EncounterResponsesTab } from "@/pages/Encounters/tabs/responses";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
+import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { EncounterWorkspaceContent } from "@/pages/Encounters/workspace/EncounterWorkspaceContent";
 import { EncounterWorkspaceSwitcher } from "@/pages/Encounters/workspace/EncounterWorkspaceSwitcher";
 import { PLUGIN_Component } from "@/PluginEngine";
-import { EncounterRead } from "@/types/emr/encounter/encounter";
+import {
+  EncounterRead,
+  inactiveEncounterStatus,
+} from "@/types/emr/encounter/encounter";
 import { PatientRead } from "@/types/emr/patient/patient";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { navigateBackFrom } from "@/Utils/navigationTrail";
@@ -100,10 +105,6 @@ export const EncounterShow = (props: Props) => {
   const pluginTabs = useCareAppTabs<PluginEncounterTabProps>("encounterTabs");
 
   const canAccess = canReadClinicalData || canReadSelectedEncounter;
-  // The API returns an empty object when there is no appointment.
-  const appointment = primaryEncounter?.appointment?.id
-    ? primaryEncounter.appointment
-    : undefined;
   useEffect(() => {
     if (!isPrimaryEncounterLoading && !isPatientLoading && !canAccess) {
       toast.error(t("permission_denied_encounter"));
@@ -342,10 +343,11 @@ export const EncounterShow = (props: Props) => {
               className="order-2 min-w-0 flex-row flex-wrap items-baseline gap-x-2 gap-y-1 @min-[28rem]/encounter-header:order-3 @min-[28rem]/encounter-header:col-span-2 [&>span]:shrink-0 [&>span]:text-xs [&>span]:font-normal [&>span]:text-gray-500 [&>div]:min-w-0 [&>div]:flex-1 [&>div]:gap-1.5 [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:wrap-anywhere"
             />
           </Card>
-          {(appointment || canWritePrimaryEncounter) && (
+          {/* The API returns an empty object when there is no appointment. */}
+          {primaryEncounter.appointment?.id && (
             <AppointmentEncounterHeader
               canWritePrimaryEncounter={canWritePrimaryEncounter}
-              appointment={appointment}
+              appointment={primaryEncounter.appointment}
               encounter={primaryEncounter}
             />
           )}
@@ -362,6 +364,24 @@ export const EncounterShow = (props: Props) => {
           isLoading={isSelectedEncounterLoading}
           isHistorical={selectedEncounterId !== primaryEncounterId}
           onReturnToCurrent={() => setSelectedEncounter(null)}
+          actions={
+            selectedEncounterId === primaryEncounterId &&
+            !primaryEncounter.appointment?.id &&
+            canWritePrimaryEncounter &&
+            !inactiveEncounterStatus.includes(primaryEncounter.status) && (
+              <Button
+                variant="outline_primary"
+                size="sm"
+                className="h-8 rounded-lg px-3 shadow-none"
+                onClick={() => markAsCompleted(true)}
+              >
+                <CheckCircle aria-hidden="true" />
+                {encounterRequiresDischarge(primaryEncounter)
+                  ? t("mark_for_discharge")
+                  : t("complete")}
+              </Button>
+            )
+          }
           editUrl={
             canWriteSelectedEncounter && facilityId
               ? appendReferralNativeContext(
