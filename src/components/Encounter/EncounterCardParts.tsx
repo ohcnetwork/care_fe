@@ -1,21 +1,80 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ReactNode, useSyncExternalStore } from "react";
+import { ComponentProps, ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
+import { Indicator, type IndicatorTone } from "@/components/ui/indicator";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { cn } from "@/lib/utils";
 
 import { PatientAge } from "@/components/Patient/PatientAge";
+import TagBadge from "@/components/Tags/TagBadge";
 import {
+  ENCOUNTER_PRIORITY_COLORS,
   ENCOUNTER_STATUS_COLORS,
+  EncounterClass,
   EncounterListRead,
   EncounterRead,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
+import { getTagHierarchyDisplay } from "@/types/emr/tagConfig/tagConfig";
 import dayjs from "@/Utils/dayjs";
 
 type Encounter = EncounterListRead | EncounterRead;
+
+const VISIBLE_TAGS = 2;
+
+/**
+ * The first tags as outline TagBadges, then a "+N more" badge whose tooltip
+ * lists the rest. Renders nothing when the encounter has no tags.
+ */
+export function EncounterTags({
+  encounter,
+  className,
+}: {
+  encounter: Encounter;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const tags = encounter.tags ?? [];
+  if (!tags.length) return null;
+  const hidden = tags.slice(VISIBLE_TAGS);
+
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1", className)}>
+      {tags.slice(0, VISIBLE_TAGS).map((tag) => (
+        <TagBadge
+          key={tag.id}
+          tag={tag}
+          hierarchyDisplay
+          variant="outline"
+          className="text-xs"
+        />
+      ))}
+      {hidden.length > 0 && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="neutral" size="md" tabIndex={0}>
+              +{hidden.length} {t("more")}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <ul className="flex flex-col gap-0.5 capitalize">
+              {hidden.map((tag) => (
+                <li key={tag.id}>{getTagHierarchyDisplay(tag)}</li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
 
 // ─── Shared minute ticker ────────────────────────────────────────────────────
 // One interval for every mounted card and row, started with the first
@@ -47,7 +106,7 @@ export function useMinuteTick() {
 }
 
 // ─── Time wording ────────────────────────────────────────────────────────────
-export interface EncounterTimeInfo {
+interface EncounterTimeInfo {
   /** "Running for", "Scheduled for", "Completed · lasted 4h 25m", … */
   label: string;
   /** "2h 09m", "Today, 2:00 PM", or the not-started text. */
@@ -56,8 +115,6 @@ export interface EncounterTimeInfo {
   context?: string;
   /** The value reads as cancelled: struck through and muted. */
   struck: boolean;
-  /** The encounter is running now: show the pulsing dot. */
-  live: boolean;
 }
 
 /** "2h 09m" under a day, "3d 4h" from a day on, "45m" under an hour. */
@@ -97,7 +154,7 @@ const CANCELLED_STATUSES: EncounterStatus[] = [
  * Words the period for the status, from `period` alone. Ticks once a minute
  * so a running duration stays current.
  */
-export function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
+function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
   const { t } = useTranslation();
   useMinuteTick();
   const { status, period } = encounter;
@@ -118,7 +175,6 @@ export function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
         ? t("encounter_time_ended", { time: end.fromNow() })
         : undefined,
       struck: false,
-      live: false,
     };
   }
   if (CANCELLED_STATUSES.includes(status)) {
@@ -126,7 +182,6 @@ export function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
       label: t("encounter_time_was_scheduled_for"),
       value: start ? formatWhen(start, t) : t("not_started"),
       struck: !!start,
-      live: false,
     };
   }
   if (status === EncounterStatus.PLANNED) {
@@ -135,7 +190,6 @@ export function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
       value: start ? formatWhen(start, t) : t("not_started"),
       context: start ? start.fromNow() : undefined,
       struck: false,
-      live: false,
     };
   }
   if (
@@ -151,89 +205,140 @@ export function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
         ? t("encounter_time_since", { time: formatWhen(start, t) })
         : undefined,
       struck: false,
-      live: !!start && status === EncounterStatus.IN_PROGRESS,
     };
   }
   return {
     label: t("start_date"),
     value: start ? formatWhen(start, t) : t("not_started"),
     struck: false,
-    live: false,
   };
 }
 
-/** A small pulsing dot for a running encounter. */
-export function LiveDot() {
-  return (
-    <span aria-hidden="true" className="relative inline-flex size-1.5 shrink-0">
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60 motion-reduce:hidden" />
-      <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
-    </span>
-  );
-}
-
-/**
- * The card's time block: a label line, then the value and its context.
- * `action` sits at its right end, such as the encounter's gear menu.
- */
-export function EncounterTimeBlock({
+export function EncounterTimeLine({
   encounter,
   action,
 }: {
   encounter: Encounter;
   action?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const time = useEncounterTime(encounter);
-  return (
-    <div
-      data-slot="encounter-time"
-      className="flex items-center gap-2 rounded-lg bg-soft-background px-3 py-2"
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <span className="truncate">{time.label}</span>
-        </div>
-        <div className="flex min-w-0 items-baseline gap-1.5">
-          {time.live && <LiveDot />}
-          <span
-            className={cn(
-              "shrink-0 text-sm font-medium tabular-nums",
-              time.struck && "text-muted-foreground line-through",
-            )}
-          >
-            {time.value}
-          </span>
-          {time.context && (
-            <span className="truncate text-xs text-muted-foreground">
-              {time.context}
-            </span>
-          )}
-        </div>
-      </div>
-      {action}
-    </div>
-  );
-}
+  const { status, period } = encounter;
+  const start = period.start ? dayjs(period.start) : null;
+  const end = period.end ? dayjs(period.end) : null;
 
-/** The table's When cell: the value above its context, same wording. */
-export function EncounterTimeCell({ encounter }: { encounter: Encounter }) {
-  const time = useEncounterTime(encounter);
-  return (
-    <div className="flex min-w-0 flex-col" title={time.label}>
-      <span className="flex items-center gap-1.5">
-        {time.live && <LiveDot />}
+  let content: ReactNode;
+  if (ENDED_STATUSES.includes(status) && start && end) {
+    content = (
+      <>
+        <span className="font-semibold tabular-nums">
+          {t("encounter_time_lasted", {
+            duration: formatEncounterDuration(end.diff(start)),
+          })}
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground">
+          {" · "}
+        </span>
+        <span className="text-muted-foreground">
+          {t("encounter_time_discharged_at", { time: formatWhen(end, t) })}
+        </span>
+      </>
+    );
+  } else if (
+    start &&
+    (status === EncounterStatus.IN_PROGRESS ||
+      status === EncounterStatus.ON_HOLD)
+  ) {
+    content = (
+      <>
+        <span className="font-semibold tabular-nums">{time.value}</span>{" "}
+        <span className="text-muted-foreground">{time.context}</span>
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <span className="text-muted-foreground">{time.label}</span>{" "}
         <span
           className={cn(
-            "truncate font-medium tabular-nums",
+            "font-semibold tabular-nums",
             time.struck && "text-muted-foreground line-through",
           )}
         >
           {time.value}
         </span>
+        {time.context && (
+          <span className="text-muted-foreground"> {time.context}</span>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div data-slot="encounter-time" className="flex items-center gap-2">
+      <p className="min-w-0 flex-1 truncate text-sm">{content}</p>
+      {action}
+    </div>
+  );
+}
+
+/** The day of a date: "today", "tomorrow", "yesterday" or "Mon 23 Nov". */
+function formatDay(date: dayjs.Dayjs, t: (key: string) => string) {
+  const now = dayjs();
+  if (date.isSame(now, "day")) return t("today");
+  if (date.isSame(now.add(1, "day"), "day")) return t("tomorrow");
+  if (date.isSame(now.subtract(1, "day"), "day")) return t("yesterday");
+  return date.format(date.isSame(now, "year") ? "ddd D MMM" : "D MMM YYYY");
+}
+
+/**
+ * The table's When cell: a semibold value above a muted context.
+ * - Running: "8d 17h" / "since Mon 23 Nov, 7:05 PM"
+ * - Planned: "Starts 2:30 PM" / "today"
+ * - Ended: "Lasted 4d 3h" / "discharged Mon 30 Nov, 11:20 AM"
+ * - Cancelled: the struck-through start / "Was scheduled for"
+ */
+export function EncounterWhenCell({ encounter }: { encounter: Encounter }) {
+  const { t } = useTranslation();
+  const time = useEncounterTime(encounter);
+  const { status, period } = encounter;
+  const start = period.start ? dayjs(period.start) : null;
+  const end = period.end ? dayjs(period.end) : null;
+
+  let value: ReactNode = time.value;
+  let context: ReactNode = time.context ?? time.label;
+  if (ENDED_STATUSES.includes(status) && end) {
+    value = start
+      ? t("encounter_time_lasted", {
+          duration: formatEncounterDuration(end.diff(start)),
+        })
+      : t(`encounter_status__${status}`);
+    context = t("encounter_time_discharged_at", { time: formatWhen(end, t) });
+  } else if (status === EncounterStatus.PLANNED && start) {
+    value = t("encounter_time_starts", { time: start.format("h:mm A") });
+    context = formatDay(start, t);
+  } else if (CANCELLED_STATUSES.includes(status)) {
+    context = time.label;
+  } else if (!start) {
+    context = undefined;
+  }
+
+  return (
+    <div data-slot="encounter-time" className="flex min-w-0 flex-col">
+      <span
+        className={cn(
+          "truncate text-sm font-semibold tabular-nums",
+          !start && "font-normal text-muted-foreground",
+          time.struck && "font-normal text-muted-foreground line-through",
+        )}
+      >
+        {value}
       </span>
-      <span className="truncate text-xs text-muted-foreground">
-        {time.context ?? time.label}
-      </span>
+      {context && (
+        <span className="truncate text-xs text-muted-foreground">
+          {context}
+        </span>
+      )}
     </div>
   );
 }
@@ -243,10 +348,13 @@ export function EncounterTimeCell({ encounter }: { encounter: Encounter }) {
 export function EncounterStatusBadge({
   status,
   size = "md",
+  variant,
   className,
 }: {
   status: EncounterStatus;
   size?: "sm" | "md";
+  /** Overrides the status's own color. */
+  variant?: ComponentProps<typeof Badge>["variant"];
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -258,15 +366,18 @@ export function EncounterStatusBadge({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15 }}
-        className="inline-flex"
+        className="inline-flex max-w-full"
       >
         <Badge
-          variant={ENCOUNTER_STATUS_COLORS[status]}
+          variant={variant ?? ENCOUNTER_STATUS_COLORS[status]}
           size={size}
           dot
-          className={className}
+          className={cn("max-w-full", className)}
+          title={t(`encounter_status__${status}`)}
         >
-          {t(`encounter_status__${status}`)}
+          <span className="min-w-0 truncate">
+            {t(`encounter_status__${status}`)}
+          </span>
         </Badge>
       </motion.span>
     </AnimatePresence>
@@ -274,37 +385,70 @@ export function EncounterStatusBadge({
 }
 
 // ─── Patient meta ────────────────────────────────────────────────────────────
-/** "12 y · Female · b. 2014": age (with its tooltip), gender, birth year. */
-export function PatientMeta({
-  patient,
+const ENCOUNTER_CLASS_TONES = {
+  imp: "indigo",
+  emer: "destructive",
+  amb: "green",
+  obsenc: "neutral",
+  vr: "neutral",
+  hh: "teal",
+} as const satisfies Record<EncounterClass, IndicatorTone>;
+
+/**
+ * "44y · Male · ● Inpatient", then the priority when it isn't routine:
+ * age (with its tooltip), gender, and the class with its colored dot.
+ */
+export function EncounterPatientMeta({
+  encounter,
+  indicatorSize = "xs",
   className,
 }: {
-  patient: Encounter["patient"];
+  encounter: Encounter;
+  indicatorSize?: "xs" | "sm";
   className?: string;
 }) {
   const { t } = useTranslation();
-  const birthYear = patient.date_of_birth
-    ? dayjs(patient.date_of_birth).year()
-    : null;
+  const { patient, priority } = encounter;
   return (
-    <p
-      className={cn(
-        "flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground",
-        className,
-      )}
-    >
-      <PatientAge patient={patient} abbreviated />
-      <span aria-hidden="true">·</span>
-      <span className="truncate">{t(`GENDER__${patient.gender}`)}</span>
-      {birthYear && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span className="shrink-0">
-            {t("encounter_meta_born", { year: birthYear })}
+    <div className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      <p className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
+        {patient.date_of_birth || !patient.year_of_birth ? (
+          <PatientAge patient={patient} abbreviated />
+        ) : (
+          // Only the birth year is known; show the age without the year.
+          <span>
+            {t("age_years_short", {
+              count: dayjs(
+                ("deceased_datetime" in patient && patient.deceased_datetime) ||
+                  undefined,
+              ).diff(dayjs(new Date(patient.year_of_birth, 0, 1)), "years"),
+            })}
           </span>
-        </>
+        )}
+        <span aria-hidden="true">·</span>
+        <span className="truncate">{t(`GENDER__${patient.gender}`)}</span>
+        <span aria-hidden="true">·</span>
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <Indicator
+            variant="filled"
+            size={indicatorSize}
+            tone={ENCOUNTER_CLASS_TONES[encounter.encounter_class]}
+          />
+          <span className="truncate">
+            {t(`encounter_class__${encounter.encounter_class}`)}
+          </span>
+        </span>
+      </p>
+      {priority !== "routine" && (
+        <Badge
+          variant={ENCOUNTER_PRIORITY_COLORS[priority]}
+          size="sm"
+          className="shrink-0"
+        >
+          {t(`encounter_priority__${priority}`)}
+        </Badge>
       )}
-    </p>
+    </div>
   );
 }
 
