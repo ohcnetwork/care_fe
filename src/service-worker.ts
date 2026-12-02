@@ -41,27 +41,32 @@ self.addEventListener("push", (event) => {
     data = fallbackData;
   }
 
-  if (["PUSH_MESSAGE", "MESSAGE"].includes(data?.type as string)) {
-    event.waitUntil(
-      self.clients
-        .matchAll({ type: "window", includeUncontrolled: true })
-        .then((clients) => {
-          clients.forEach((client) => client.postMessage(data));
-        }),
-    );
-  } else {
-    const title = (data.title as string) || fallbackTitle;
-    const body = (data.body as string) || (data.message as string) || "";
-    event.waitUntil(
-      self.registration.showNotification(title, {
-        body,
-        icon: "/images/icons/pwa-192x192.png",
-        badge: "/images/icons/pwa-192x192.png",
-        tag: (data.external_id as string) || undefined,
-        data,
-      }),
-    );
+  const title = (data.title as string) || fallbackTitle;
+  const body = (data.body as string) || (data.message as string) || "";
+  const showNotification = () =>
+    self.registration.showNotification(title, {
+      body,
+      icon: "/images/icons/pwa-192x192.png",
+      badge: "/images/icons/pwa-192x192.png",
+      tag: (data.external_id as string) || undefined,
+      data,
+    });
+
+  if (!["PUSH_MESSAGE", "MESSAGE"].includes(data.type as string)) {
+    event.waitUntil(showNotification());
+    return;
   }
+
+  // In-app messages go to the open windows. With no window open, show a
+  // notification instead, so the push is not lost.
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        if (clients.length === 0) return showNotification();
+        clients.forEach((client) => client.postMessage(data));
+      }),
+  );
 });
 
 /**
@@ -94,6 +99,10 @@ self.addEventListener("notificationclick", (e) => {
   e.waitUntil(
     self.clients
       .openWindow(notificationClickUrl(data))
+      .then((windowClient) => {
+        // openWindow resolves to null, when the browser does not open the window.
+        if (!windowClient) console.warn("The notification window did not open");
+      })
       .catch((err) => console.warn("Failed to open notification", err)),
   );
 });
