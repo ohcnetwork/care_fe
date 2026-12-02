@@ -3023,6 +3023,7 @@
   "mark_as_deceased": "Mark as deceased",
   "mark_as_draft": "Mark as Draft",
   "mark_as_entered_in_error": "Mark as entered in error",
+  "mark_as_entered_in_error_confirm_title": "Mark this order as entered in error?",
   "mark_as_entered_in_error_confirmation": "Are you sure you want to mark the token {{tokenNumber}} for {{patientName}} as entered in error? This action cannot be undone.",
   "mark_as_entered_in_error_warning": "Mark as Entered in Error with Active Payments",
   "mark_as_error": "Mark as error",

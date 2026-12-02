@@ -242,7 +242,11 @@ export function PendingServiceRequests({
       <ConfirmActionDialog
         open={!!cancelTarget}
         onOpenChange={(isOpen) => !isOpen && setCancelTarget(null)}
-        title={t("cancel_order_confirm_title")}
+        title={t(
+          cancelTarget?.status === Status.entered_in_error
+            ? "mark_as_entered_in_error_confirm_title"
+            : "cancel_order_confirm_title",
+        )}
         description={t(
           cancelTarget?.status === Status.entered_in_error
             ? "cancel_order_entered_in_error_description"
