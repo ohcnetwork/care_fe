@@ -11,6 +11,7 @@
 )
 
 #let plain(body) = text(weight: "regular", body)
+#let status-label(status) = text(weight: "bold", fill: palette("red", 700), upper("(" + status + ")"))
 
 // A medication spans one row per instruction, plus one for a shared note.
 #let medication-cells(med) = {
@@ -21,7 +22,10 @@
     if i == 0 {
       cells += (
         spanned(text(fill: gray(600), weight: "regular", med.index)),
-        spanned(text(weight: "medium", med.name)),
+        spanned({
+          text(weight: "medium", med.name)
+          if med.status != none { [ ] + status-label(med.status) }
+        }),
       )
     }
     cells += (
@@ -86,6 +90,10 @@
       text(size: text-size.base, weight: "medium", fill: gray(950), rx.symbol)
       h(px(8))
       text(weight: "semibold", fill: gray(950), upper(rx.title))
+      if rx.status != none {
+        h(px(8))
+        status-label(rx.status)
+      }
       if rx.progress != none {
         h(px(8))
         text(weight: "medium", fill: gray(700), rx.progress)

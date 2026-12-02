@@ -38,6 +38,7 @@ export interface PrescriptionsPrintContent {
   prescriptions: {
     symbol: string;
     title: string;
+    status: string | null;
     progress: string | null;
     date: string;
     prescribed_by: string;
@@ -45,6 +46,7 @@ export interface PrescriptionsPrintContent {
     medications: {
       index: string;
       name: string;
+      status: string | null;
       instructions: {
         dosage: string;
         frequency: string;
@@ -149,9 +151,10 @@ export function buildPrescriptionsPrintContent({
     prescriptions: prescriptions.map((prescription, index) => ({
       // The ℞ glyph is not in the print fonts.
       symbol: "Rx",
-      title: UNLABELLED_PRESCRIPTION_STATUSES.includes(prescription.status)
-        ? t("medicine_instructions")
-        : `${t("medicine_instructions")} (${t(`medication_status__${prescription.status}`)})`,
+      title: t("medicine_instructions"),
+      status: UNLABELLED_PRESCRIPTION_STATUSES.includes(prescription.status)
+        ? null
+        : t(`medication_status__${prescription.status}`),
       progress:
         prescriptions.length > 1
           ? `[${t("x_of_y", { current: index + 1, total: prescriptions.length })}]`
@@ -171,10 +174,11 @@ export function buildPrescriptionsPrintContent({
             : undefined;
           return {
             index: String(medIndex + 1),
-            name:
+            name: displayMedicationName(medication),
+            status:
               medication.status === "active"
-                ? displayMedicationName(medication)
-                : `${displayMedicationName(medication)} (${t(`medication_status__${medication.status}`)})`,
+                ? null
+                : t(`medication_status__${medication.status}`),
             instructions: instructions.map((di) => ({
               dosage: formatDosage(di) || "",
               frequency: formatFrequency(di) || "",
