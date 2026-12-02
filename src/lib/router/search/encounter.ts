@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   paginationSearch,
+  searchDate,
   searchEnum,
   searchString,
 } from "@/lib/router/search/fields";
@@ -80,6 +81,8 @@ export const responseListSearch = z.object({
   responseId: searchString(),
   /** The id of an author role. */
   role: searchString(),
+  created_date_after: searchDate(),
+  created_date_before: searchDate(),
 });
 
 /** The detected issues tab of an encounter. */

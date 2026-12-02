@@ -6,6 +6,12 @@ import { QuestionnaireSearch } from "@/components/Questionnaire/QuestionnaireSea
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/drawer";
+import { DateFilterButton } from "@/components/ui/multi-filter/dateFilter";
+import { dateFilter } from "@/components/ui/multi-filter/filterConfigs";
+import {
+  FilterDateRange,
+  longDateRangeOptions,
+} from "@/components/ui/multi-filter/utils/Utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import {
@@ -15,7 +21,12 @@ import {
 import { responseListSearch } from "@/lib/router/search/encounter";
 import { cn } from "@/lib/utils";
 import { QuestionnaireResponse } from "@/types/questionnaire/questionnaireResponse";
-import { formatDateTime, formatName } from "@/Utils/utils";
+import {
+  dateQueryString,
+  formatDateTime,
+  formatName,
+  parseLocalDate,
+} from "@/Utils/utils";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -73,6 +84,9 @@ interface LeftPanelProps {
   questionnaireSlug?: string;
   authorRoleId?: string;
   onAuthorRoleChange: (roleId?: string) => void;
+  createdDateAfter?: string;
+  createdDateBefore?: string;
+  onDateChange: (range: FilterDateRange) => void;
   handleQuestionnaireChange: (
     questionnaireSlug?: string,
     questionnaireTitle?: string,
@@ -89,6 +103,9 @@ function LeftPanel({
   questionnaireSlug,
   authorRoleId,
   onAuthorRoleChange,
+  createdDateAfter,
+  createdDateBefore,
+  onDateChange,
   handleQuestionnaireChange,
   onResponseClick,
 }: LeftPanelProps) {
@@ -143,6 +160,30 @@ function LeftPanel({
         onChange={onAuthorRoleChange}
         disabled={!canAccess}
       />
+      <div className="space-y-1.5">
+        <DateFilterButton
+          filter={dateFilter("created_date", t("date"), longDateRangeOptions)}
+          selected={{
+            from: parseLocalDate(createdDateAfter),
+            to: parseLocalDate(createdDateBefore),
+          }}
+          onFilterChange={(_, value) =>
+            onDateChange(Array.isArray(value) ? {} : (value as FilterDateRange))
+          }
+          className="w-full max-w-none justify-start"
+        />
+        {(createdDateAfter || createdDateBefore) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto px-0 py-1 text-xs"
+            onClick={() => onDateChange({})}
+          >
+            {t("clear_date_filter")}
+          </Button>
+        )}
+      </div>
       <div className="flex-1 overflow-y-auto">
         <QuestionnaireResponsesList
           encounterId={encounterId}
@@ -150,6 +191,8 @@ function LeftPanel({
           canAccess={canAccess}
           questionnaireSlug={questionnaireSlug}
           authorRoleId={authorRoleId}
+          createdDateAfter={createdDateAfter}
+          createdDateBefore={createdDateBefore}
           renderItem={(response: QuestionnaireResponse) => (
             <LeftCard
               response={response}
@@ -184,7 +227,14 @@ export const EncounterResponsesTab = ({
   const id = useId();
   const [qParams, setQueryParams] = useScopedQueryParams(responseListSearch);
 
-  const { questionnaireSlug, questionnaireTitle, responseId, role } = qParams;
+  const {
+    questionnaireSlug,
+    questionnaireTitle,
+    responseId,
+    role,
+    created_date_after,
+    created_date_before,
+  } = qParams;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const isMobile = useBreakpoints({ default: true, md: false });
@@ -219,9 +269,10 @@ export const EncounterResponsesTab = ({
     }
   };
 
-  const handleAuthorRoleChange = (roleId?: string) => {
-    const { responseId: _responseId, role: _role, ...rest } = qParams;
-    setQueryParams(roleId ? { ...rest, role: roleId } : rest);
+  // A filter change also clears the selected response.
+  const handleFilterChange = (filters: Record<string, string | undefined>) => {
+    const { responseId: _responseId, ...rest } = qParams;
+    setQueryParams({ ...rest, ...filters });
     if (!scoped)
       window.history.replaceState(
         window.history.state,
@@ -229,6 +280,15 @@ export const EncounterResponsesTab = ({
         window.location.href.split("#")[0],
       );
   };
+
+  const handleAuthorRoleChange = (roleId?: string) =>
+    handleFilterChange({ role: roleId });
+
+  const handleDateChange = ({ from, to }: FilterDateRange) =>
+    handleFilterChange({
+      created_date_after: from && dateQueryString(from),
+      created_date_before: to && dateQueryString(to),
+    });
 
   return (
     <div className="flex flex-col md:flex-row h-full">
@@ -241,6 +301,9 @@ export const EncounterResponsesTab = ({
           questionnaireSlug={questionnaireSlug}
           authorRoleId={role}
           onAuthorRoleChange={handleAuthorRoleChange}
+          createdDateAfter={created_date_after}
+          createdDateBefore={created_date_before}
+          onDateChange={handleDateChange}
           questionnaireTitle={questionnaireTitle || ""}
           handleQuestionnaireChange={handleQuestionnaireChange}
           onResponseClick={handleResponseClick}
@@ -270,6 +333,9 @@ export const EncounterResponsesTab = ({
                   questionnaireSlug={questionnaireSlug}
                   authorRoleId={role}
                   onAuthorRoleChange={handleAuthorRoleChange}
+                  createdDateAfter={created_date_after}
+                  createdDateBefore={created_date_before}
+                  onDateChange={handleDateChange}
                   questionnaireTitle={questionnaireTitle || ""}
                   handleQuestionnaireChange={handleQuestionnaireChange}
                   onResponseClick={handleResponseClick}
@@ -281,7 +347,12 @@ export const EncounterResponsesTab = ({
       )}
       <div className="flex-1 h-full overflow-y-auto">
         <ScrollArea
-          key={`${questionnaireSlug ?? ""}:${role ?? ""}`}
+          key={[
+            questionnaireSlug,
+            role,
+            created_date_after,
+            created_date_before,
+          ].join(":")}
           className="h-full"
         >
           <div className="space-y-4 p-3 overflow-anchor-auto">
@@ -293,6 +364,8 @@ export const EncounterResponsesTab = ({
               readOnly={readOnly}
               questionnaireSlug={questionnaireSlug}
               authorRoleId={role}
+              createdDateAfter={created_date_after}
+              createdDateBefore={created_date_before}
               renderItem={(response: QuestionnaireResponse) => {
                 return (
                   <div

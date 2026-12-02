@@ -24,7 +24,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime, formatName, properCase } from "@/Utils/utils";
+import {
+  dateTimeQueryString,
+  formatDateTime,
+  formatName,
+  parseLocalDate,
+  properCase,
+} from "@/Utils/utils";
 import React, { useEffect, useState } from "react";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
@@ -76,6 +82,10 @@ interface Props {
   authorRoleId?: string;
   /** Only show responses submitted by this user. */
   createdBy?: string;
+  /** Only show responses created from this local `yyyy-MM-dd` day. */
+  createdDateAfter?: string;
+  /** Only show responses created up to the end of this local `yyyy-MM-dd` day. */
+  createdDateBefore?: string;
   /** Maximum total responses to show, newest first. Omit for infinite scrolling. */
   limit?: number;
   renderItem?: (response: QuestionnaireResponse) => React.ReactNode;
@@ -814,6 +824,8 @@ export default function QuestionnaireResponsesList({
   questionnaireSlug,
   authorRoleId,
   createdBy,
+  createdDateAfter,
+  createdDateBefore,
   limit,
   renderItem,
   subjectType = "encounter",
@@ -839,6 +851,8 @@ export default function QuestionnaireResponsesList({
       encounterId,
       authorRoleId,
       createdBy,
+      createdDateAfter,
+      createdDateBefore,
       { onlyUnstructured, subjectType, isPrintPreview, limit },
     ],
     queryFn: async ({ pageParam = 0, signal }) => {
@@ -855,6 +869,12 @@ export default function QuestionnaireResponsesList({
           encounter: encounterId,
           role: authorRoleId,
           created_by: createdBy,
+          created_date_after:
+            createdDateAfter &&
+            dateTimeQueryString(parseLocalDate(createdDateAfter)),
+          created_date_before:
+            createdDateBefore &&
+            dateTimeQueryString(parseLocalDate(createdDateBefore), true),
           // The backend treats presence of this parameter as true.
           only_unstructured: onlyUnstructured ? true : undefined,
           subject_type: subjectType,
