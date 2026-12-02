@@ -9,6 +9,7 @@ import { MAX_DISPENSES_PER_DISPENSE_ORDER } from "@/types/emr/dispenseOrder/disp
 import { add } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { AlertTriangleIcon, ArrowRightIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface Props {
@@ -43,10 +44,27 @@ export const BillMedicationsFooter = ({
   );
   const exceedsLimit = dispensesCount > MAX_DISPENSES_PER_DISPENSE_ORDER;
 
+  // The footer is fixed, so the page keeps a space of the same height below
+  // the bill. The height changes with the alert, the screen and the language.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
+  useEffect(() => {
+    const footer = footerRef.current;
+    if (!footer) return;
+    const observer = new ResizeObserver(() =>
+      setFooterHeight(footer.offsetHeight),
+    );
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
-      <div className={exceedsLimit ? "h-88 md:h-54" : "h-48 md:h-28"} />
-      <div className="flex flex-col gap-3 bg-white px-4 md:px-6 py-4 fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+      <div className="mt-4" style={{ height: footerHeight }} />
+      <div
+        ref={footerRef}
+        className="flex flex-col gap-3 bg-white px-4 md:px-6 py-4 fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]"
+      >
         {exceedsLimit && (
           <Alert variant="destructive">
             <AlertTriangleIcon />
@@ -69,7 +87,7 @@ export const BillMedicationsFooter = ({
               <div className="text-gray-700">
                 <span>{t("estimated_total")}</span>
               </div>
-              <div className="flex flex-wrap gap-x-2 items-center">
+              <div className="flex flex-wrap gap-x-2 gap-y-1 items-center">
                 <span className="text-xl font-semibold text-black tabular-nums">
                   <MonetaryDisplay amount={grandTotal} />
                 </span>

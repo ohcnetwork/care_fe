@@ -364,6 +364,35 @@ test.describe("Bill Medications layout", () => {
     });
   });
 
+  test.describe("on a small phone", () => {
+    test.use({ viewport: { width: 320, height: 568 } });
+
+    test("the lot's quantity box keeps its width in Add Medication", async ({
+      page,
+      request,
+    }) => {
+      const longLot = longLotNumber();
+      const bill = await setUpBill(page, request);
+
+      await test.step("Give the pharmacy's stock a long lot number", async () => {
+        await useLotNumber(page, bill.pharmacyId, longLot);
+        await bill.openDispense();
+      });
+
+      await test.step("The lot picker gives way to the quantity box", async () => {
+        const sheet = await pickMedication(page, "Paracetamol");
+        const quantity = sheet.getByRole("spinbutton");
+        // The lots are at the end of the sheet, below what a phone shows
+        await quantity.scrollIntoViewIfNeeded();
+        await expectLotToFit(sheet, page, longLot);
+        await expectToFitInside(quantity, sheet);
+        // It used to be squeezed too narrow to show the quantity
+        const quantityBox = await quantity.boundingBox();
+        expect(quantityBox!.width).toBeGreaterThanOrEqual(96);
+      });
+    });
+  });
+
   test("the substitution sheet wraps a long medicine name", async ({
     page,
     request,
