@@ -40,7 +40,7 @@ import useFilters from "@/hooks/useFilters";
 import { prescriptionQueueSearch } from "@/lib/router/search/pharmacy";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import {
   dateFilter,
@@ -298,8 +298,7 @@ export default function PrescriptionQueue({
               patient_name: patientName,
             })
           }
-          placeholder={t("or_search_by_id")}
-          className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+          className="w-full sm:w-96"
           patientId={qParams.patient_external_id}
           patientName={qParams.patient_name}
         />

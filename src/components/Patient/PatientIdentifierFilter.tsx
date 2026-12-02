@@ -1,628 +1,1468 @@
+import { Combobox as ComboboxPrimitive } from "@base-ui/react";
+import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useQuery } from "@tanstack/react-query";
-import { QrCode, Search, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAtom } from "jotai";
+import {
+  ArrowLeft,
+  ChevronDown,
+  QrCode,
+  Search,
+  User,
+  UserPlus,
+  X,
+} from "lucide-react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { isValidPhoneNumber } from "react-phone-number-input";
+import {
+  Country,
+  getCountries,
+  getCountryCallingCode,
+  parsePhoneNumber,
+} from "react-phone-number-input";
+import countryLabels from "react-phone-number-input/locale/en.json";
 import { toast } from "sonner";
 
-import { cn } from "@/lib/utils";
-
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxItem,
+  ComboboxLabel,
+  ComboboxList,
+} from "@/components/ui/combobox";
 import {
   Command,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
+  CommandShortcut,
 } from "@/components/ui/command";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Drawer,
   DrawerContent,
-  DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { Input } from "@/components/ui/input";
-import { PhoneInput } from "@/components/ui/phone-input";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { CountrySelect } from "@/components/ui/phone-input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
-  SelectTrigger,
+  SelectLabel,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
-import useBreakpoints from "@/hooks/useBreakpoints";
+import { cn } from "@/lib/utils";
 
-import PatientIDScanDialog from "@/components/Scan/PatientIDScanDialog";
-import { Card } from "@/components/ui/card";
-import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+import { patientSearchPreferenceAtom } from "@/atoms/patientSearchAtom";
+import { AppliedSearchChips } from "@/components/Patient/patient-identifier-filter/AppliedSearchChips";
 import {
-  getPartialId,
-  PartialPatientModel,
-  PatientListRead,
-  PatientRead,
-} from "@/types/emr/patient/patient";
+  checkIdentifier,
+  configOfField,
+  IdentifierCheck,
+  identifierField,
+  isNumericText,
+  isPhoneConfig,
+  isPhoneTooLong,
+  parseFieldPrefix,
+  sanitizePhoneInput,
+  scannedPatientId,
+  SearchField,
+} from "@/components/Patient/patient-identifier-filter/identifierFields";
+import { PatientBirthYearCheck } from "@/components/Patient/patient-identifier-filter/PatientBirthYearCheck";
+import { useScannerBurst } from "@/components/Patient/patient-identifier-filter/useScannerBurst";
+import PatientIDScanDialog from "@/components/Scan/PatientIDScanDialog";
+
+import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+import { PartialPatientModel, PatientRead } from "@/types/emr/patient/patient";
 import patientApi from "@/types/emr/patient/patientApi";
+import { PatientIdentifierConfig } from "@/types/patient/patientIdentifierConfig/patientIdentifierConfig";
 import query from "@/Utils/request/query";
-import careConfig from "@careConfig";
 
-const IDENTIFIER_CONFIG_STORAGE_KEY = "patient_identifier_filter_search_type";
+const countryOptions = getCountries()
+  .map((country) => ({ value: country, label: countryLabels[country] }))
+  .sort((a, b) => a.label.localeCompare(b.label));
 
-interface Props {
-  onSelect: (patientId: string | undefined, patientName?: string) => void;
-  placeholder?: string;
-  className?: string;
-  size?: "sm" | "default";
+/** A text filter a page offers beside the patient lookup, such as a visit's name. */
+export interface PatientFilterTextField {
+  /** Its key in the field selector, and its typed prefix (`name:`). */
+  value: string;
+  label: string;
+  placeholder: string;
+  /** The row that applies it, e.g. "Name contains **term**". */
+  row: (term: string) => ReactNode;
+  /** Shown at the end of its row, e.g. a count of matches. */
+  preview?: (term: string) => ReactNode;
+  removeLabel: string;
+  /** Numbers are more often this field (a visit ID): it leads for them. */
+  numeric?: boolean;
+}
+
+export interface PatientFilterTextSearch {
+  fields: PatientFilterTextField[];
+  /** Heads the rows, e.g. "Filter visits". */
+  groupLabel: string;
+  /** Heads the fields in the selector, e.g. "Filter visits by". */
+  selectorLabel: string;
+  /** What the URL applies: one text filter at a time. */
+  applied?: { field: string; value?: string };
+  onApply: (field: string, value: string) => void;
+  onRemove: () => void;
+  /** Removes the text and the patient in one URL update. */
+  onClearAll: () => void;
+}
+
+/** A row listed after the patients in an inline search, such as a page action. */
+export interface PatientFilterAction {
+  key: string;
+  label: string;
+  shortcut?: string;
+  onSelect: () => void;
+}
+
+export interface PatientFilterActionGroup {
+  key: string;
+  label: string;
+  items: PatientFilterAction[];
+}
+
+type Row =
+  | { kind: "text"; key: string; field: PatientFilterTextField; term: string }
+  | {
+      kind: "identifier";
+      key: string;
+      config: PatientIdentifierConfig;
+      check: IdentifierCheck;
+    }
+  | {
+      kind: "patient";
+      key: string;
+      patient: PatientRead | PartialPatientModel;
+    }
+  | { kind: "action"; key: string; action: PatientFilterAction }
+  | { kind: "add"; key: string };
+
+interface RowGroup {
+  value: string;
+  label: string;
+  items: Row[];
+}
+
+export interface PatientIdentifierLookup {
+  config: PatientIdentifierConfig;
+  value: string;
+  display: string;
+  /** Searched again as more is typed: waits for a pause in typing. */
+  retyped?: boolean;
+}
+
+interface PatientIdentifierFilterProps {
+  /** A page with its own results table owns the active lookup and its request. */
+  lookupControl?: {
+    value: PatientIdentifierLookup | null;
+    onChange: (lookup: PatientIdentifierLookup | null) => void;
+    renderRegistrationLink?: (phoneNumber?: string) => ReactNode;
+  };
+  autoFocus?: boolean;
+  /** The applied patient, from the URL: a chip before the input. */
   patientId?: string;
   patientName?: string;
-  align?: "start" | "center" | "end";
-  hideScanButton?: boolean;
-  open?: boolean;
+  /**
+   * A patient chosen (with their record when looked up), or `undefined` once
+   * removed. A scan gives only the id, named "Scanned Patient": a page that
+   * loads the record first returns a promise, rejected if the load fails.
+   */
+  onSelect: (
+    patientId: string | undefined,
+    patientName?: string,
+    patient?: PatientRead,
+  ) => void | Promise<void>;
+  /** Text filters of the page's own, offered beside the patient lookup. */
+  textSearch?: PatientFilterTextSearch;
+  /**
+   * Lists the results in place, always open, for a search that is the whole
+   * of a dialog. Its `actions` follow the patients.
+   */
+  inline?: boolean;
+  actions?: PatientFilterActionGroup[];
+  /** Inline, Escape closes the search's dialog: the list itself stays open. */
+  onDismiss?: () => void;
+  /**
+   * Offers "Add new patient" as the last row, after any results. Only where
+   * the page asks for it. Gets the complete phone number typed or looked up,
+   * in E.164, for the new patient's form to start with.
+   */
+  onAddPatient?: (phoneNumber?: string) => void;
+  /** The input's name; "Search patients" by default. */
+  label?: string;
+  /** The placeholder in Auto. */
+  placeholder?: string;
+  /** What Auto searches, for screen readers. */
+  description?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  className?: string;
+  /** Classes of the Scan button's label: hidden on narrow screens by default. */
+  scanLabelClassName?: string;
 }
 
-interface IdentifierConfig {
-  id: string;
-  config: {
-    display: string;
-    system: string;
-  };
-}
-
-interface PatientSearchSelectorProps {
-  allIdentifierConfigs: IdentifierConfig[];
-  searchType: string;
-  setSearchType: (value: string) => void;
-  searchTerm: string;
-  setSearchTerm: (value: string) => void;
-  isPhoneNumberConfig: boolean;
-  selectedConfig: IdentifierConfig | undefined;
-  handlePatientSelect: (patient: PatientRead | PartialPatientModel) => void;
-  patientList?: { results: (PatientRead | PartialPatientModel)[] };
-  isPatientFetching: boolean;
-}
-
-function PatientSearchSelector({
-  allIdentifierConfigs,
-  searchType,
-  setSearchType,
-  searchTerm,
-  setSearchTerm,
-  isPhoneNumberConfig,
-  selectedConfig,
-  handlePatientSelect,
-  patientList,
-  isPatientFetching,
-}: PatientSearchSelectorProps) {
-  const { t } = useTranslation();
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Auto-focus input when search type changes
+/**
+ * Whether `text` fits whole in the input, at the input's font and padding,
+ * as the wrapper around it resizes. Measures nothing while `text` is null.
+ */
+function useTextFits(
+  wrapperRef: RefObject<HTMLElement | null>,
+  inputRef: RefObject<HTMLInputElement | null>,
+  text: string | null,
+) {
+  const [fits, setFits] = useState(true);
   useEffect(() => {
-    if (searchType) {
-      // Small delay to ensure the input is rendered after type change
-      const timer = setTimeout(() => {
-        inputRef.current?.focus();
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [searchType]);
-
-  const searchStateMessage = (() => {
-    if (!searchType) {
-      return t("select_search_type");
-    }
-
-    if (!searchTerm) {
-      return t("start_typing_to_search");
-    }
-
-    if (isPhoneNumberConfig && !isValidPhoneNumber(searchTerm)) {
-      return t("enter_valid_phone_number_to_search");
-    }
-
-    if (isPatientFetching) {
-      return `${t("searching_term", { term: searchTerm })}...`;
-    }
-
-    if (!patientList?.results.length) {
-      return t("no_matches_found");
-    }
-
-    return null;
-  })();
-
-  return (
-    <Command shouldFilter={false} className="border-none">
-      <div className="flex min-h-0 flex-1 flex-col">
-        {allIdentifierConfigs.length > 2 ? (
-          <div className="p-2">
-            <label className="text-xs text-gray-600 mb-1.5 ml-1 block">
-              {t("search_by")}
-            </label>
-            <Select value={searchType} onValueChange={setSearchType}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {allIdentifierConfigs.map((config) => (
-                  <SelectItem key={config.id} value={config.id}>
-                    {config.config.display}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : allIdentifierConfigs.length >= 2 ? (
-          <Tabs
-            value={searchType}
-            onValueChange={(value) => {
-              setSearchType(value);
-              setSearchTerm("");
-            }}
-            className="w-full p-2"
-          >
-            <TabsList className="w-full">
-              {allIdentifierConfigs.map((config) => (
-                <TabsTrigger
-                  key={config.id}
-                  value={config.id}
-                  className="min-w-0 flex-1"
-                >
-                  <span className="truncate">{config.config.display}</span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        ) : allIdentifierConfigs.length === 1 ? (
-          <div className="p-2">
-            <span className="text-sm text-gray-900">
-              {allIdentifierConfigs[0].config.display}
-            </span>
-          </div>
-        ) : null}
-
-        <div className="relative border-b border-gray-100 shadow-xs">
-          {isPhoneNumberConfig ? (
-            <div className="p-2 pt-0">
-              <PhoneInput
-                ref={inputRef}
-                data-autofocus
-                placeholder={selectedConfig?.config.display || t("search")}
-                value={searchTerm}
-                onChange={(value) => setSearchTerm(value || "")}
-              />
-            </div>
-          ) : (
-            <CommandInput
-              ref={inputRef}
-              placeholder={selectedConfig?.config.display || t("search")}
-              aria-label={selectedConfig?.config.display || t("search")}
-              value={searchTerm}
-              onValueChange={setSearchTerm}
-              wrapperClassName="p-2 pt-0 md:pt-0"
-              className="pr-8 text-base sm:text-sm"
-            />
-          )}
-          {searchTerm && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-4 top-1/2 size-6 -translate-y-1/2 text-gray-400 hover:bg-transparent"
-              onClick={() => setSearchTerm("")}
-              aria-label="Clear search input"
-            >
-              <X className="size-4" />
-            </Button>
-          )}
-        </div>
-
-        {searchStateMessage ? (
-          <Card className="flex items-center justify-center border m-2 bg-gray-50 rounded-sm shadow-none">
-            <div className="text-sm text-gray-950 text-center p-5">
-              {searchStateMessage}
-            </div>
-          </Card>
-        ) : (
-          <>
-            <div className="p-2 text-xs text-gray-700">
-              <Trans
-                i18nKey="found_patient_with_this"
-                values={{
-                  count: patientList?.results.length || 0,
-                  identifier: isPhoneNumberConfig
-                    ? t("phone_number").toLowerCase()
-                    : t("identifier").toLowerCase(),
-                }}
-                components={{
-                  strong: <span className="font-medium" />,
-                }}
-              />
-            </div>
-            <CommandList className="scrollbar-gutter-auto sm:max-h-[calc(50vh-12rem)]">
-              <CommandGroup className="p-0">
-                {patientList?.results.map((patient) => (
-                  <CommandItem
-                    key={patient.id}
-                    value={patient.id}
-                    onSelect={() => handlePatientSelect(patient)}
-                    className="px-4 py-2.5 cursor-pointer hover:bg-gray-50 aria-selected:bg-gray-50"
-                  >
-                    <span className="text-sm text-gray-900">
-                      {patient.name}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </>
-        )}
-      </div>
-    </Command>
-  );
+    const wrapper = wrapperRef.current;
+    const input = inputRef.current;
+    const context = document.createElement("canvas").getContext("2d");
+    if (!text || !wrapper || !input || !context) return;
+    // A ResizeObserver calls back once on observe, then on each resize.
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(input);
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      // The input, not its wrapper: the input can be narrower.
+      const room =
+        input.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      setFits(context.measureText(text).width <= room);
+    });
+    observer.observe(wrapper);
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, [wrapperRef, inputRef, text]);
+  return fits;
 }
 
-export default function PatientIdentifierFilter({
-  onSelect,
-  placeholder,
-  className,
+/**
+ * One input that looks up a patient by any of the facility's identifiers
+ * (Auto detects which), by a picked identifier, or by a scan. The input holds
+ * only the draft; the page reads what the URL applies, shown as a chip before
+ * the input. A page may add text filters of its own (the encounter list's
+ * visit name and ID), and a dialog may list it `inline` with other actions.
+ */
+export function PatientIdentifierFilter({
+  lookupControl,
+  autoFocus,
   patientId,
   patientName,
-  align = "start",
-  hideScanButton = false,
-  size = "sm",
-  open: externalOpen = false,
-}: Props) {
+  onSelect,
+  textSearch,
+  inline = false,
+  actions,
+  onDismiss,
+  onAddPatient,
+  label,
+  placeholder: autoPlaceholder,
+  description,
+  inputRef: givenInputRef,
+  className,
+  scanLabelClassName = "hidden md:inline",
+}: PatientIdentifierFilterProps) {
   const { t } = useTranslation();
-  const { facility, facilityId } = useCurrentFacility();
-  const [open, setOpen] = useState(externalOpen);
-  const [selectedPatient, setSelectedPatient] = useState<
-    PatientListRead | PartialPatientModel | null
-  >(null);
-  const [pendingPatient, setPendingPatient] = useState<
-    PatientListRead | PartialPatientModel | null
-  >(null);
-  const [searchType, setSearchType] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [yearOfBirth, setYearOfBirth] = useState("");
-  const [verificationOpen, setVerificationOpen] = useState(false);
-  const isMobile = useBreakpoints({ default: true, sm: false });
-  const [scanDialogOpen, setScanDialogOpen] = useState(false);
+  const { facility } = useCurrentFacility();
+  // The field picked (from the selector, or by a typed prefix) and the phone
+  // country stay for the next search. One this search moved to on its way,
+  // an identifier row chosen from the results, holds only until it ends.
+  const [preference, setPreference] = useAtom(patientSearchPreferenceAtom);
+  const [searchField, setSearchField] = useState<SearchField | null>(() =>
+    lookupControl?.value ? identifierField(lookupControl.value.config) : null,
+  );
+  const { country } = preference;
+  const setField = (next: SearchField) =>
+    setPreference((prev) => ({ ...prev, field: next }));
+  const setCountry = (next: Country) =>
+    setPreference((prev) => ({ ...prev, country: next }));
+  const [draft, setDraft] = useState(lookupControl?.value?.value ?? "");
+  const [open, setOpen] = useState(false);
+  const [ownLookup, setOwnLookup] = useState<PatientIdentifierLookup | null>(
+    null,
+  );
+  const lookup = lookupControl ? lookupControl.value : ownLookup;
+  const setLookup = lookupControl?.onChange ?? setOwnLookup;
+  const [pending, setPending] = useState<PartialPatientModel | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const keepOpen = useRef(false);
+  const fieldPicked = useRef(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = givenInputRef ?? ownInputRef;
+  const inputWrapperRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
+  const descriptionId = useId();
+  const scanner = useScannerBurst();
 
-  useEffect(() => {
-    setOpen(externalOpen);
-  }, [externalOpen]);
-
-  // Enable external scanner detection when not in a dialog
-  useBarcodeScanner({
-    onScan: (scannedPatientId: string) => {
-      if (!open && !verificationOpen && !scanDialogOpen) {
-        let extractedId = scannedPatientId;
-
-        try {
-          const parsed = JSON.parse(scannedPatientId);
-          if (parsed.uuid && typeof parsed.uuid === "string") {
-            extractedId = parsed.uuid;
-          }
-        } catch {
-          extractedId = scannedPatientId;
-        }
-
-        handleScanSuccess(extractedId);
-        toast.info(t("patient_details_scanned_successfully"));
+  const configs = useMemo(
+    () => [
+      ...(facility?.patient_instance_identifier_configs ?? []),
+      ...(facility?.patient_facility_identifier_configs ?? []),
+    ],
+    [facility],
+  );
+  const textFields = textSearch?.fields ?? [];
+  const textFieldOf = (key: SearchField) =>
+    textFields.find((textField) => textField.value === key);
+  const appliedText = textSearch?.applied?.value
+    ? {
+        field: textSearch.applied.field,
+        value: textSearch.applied.value,
       }
+    : undefined;
+  const scanned = patientName === t("scanned_patient");
+  // A single text chip says its own field (the URL has, say, `name`), so the
+  // selector shows that while it is applied, even from a link. A patient's
+  // field isn't in the URL: the selector keeps the one last used.
+  const appliedTextField: SearchField | null =
+    !patientId && appliedText && textFieldOf(appliedText.field)
+      ? appliedText.field
+      : null;
+  // A stored field this page doesn't offer (an identifier the facility no
+  // longer has, or another page's text field) falls back to Auto, without
+  // forgetting it while the facility's configs are still loading.
+  const storedFieldOffered =
+    preference.field === "auto" ||
+    !!configOfField(preference.field, configs) ||
+    !!textFieldOf(preference.field);
+  const field: SearchField =
+    appliedTextField ??
+    searchField ??
+    (storedFieldOffered ? preference.field : "auto");
+  const fieldConfig = configOfField(field, configs);
+  const fieldText = textFieldOf(field);
+  const fieldLabel =
+    fieldText?.label ??
+    fieldConfig?.config.display ??
+    t("patient_search_field_auto");
+
+  const term = draft.trim();
+  // The phone field, or Auto with a number typed, shows the country of the
+  // number; a number with its own `+` code shows that code's country.
+  const showCountry = fieldConfig
+    ? isPhoneConfig(fieldConfig)
+    : field === "auto" && configs.some(isPhoneConfig) && isNumericText(term);
+  const shownCountry =
+    (term.startsWith("+") && parsePhoneNumber(term)?.country) || country;
+  // One search applies at a time: with any chip applied, the search stays off
+  // until the chip is removed.
+  const locked = !!(patientId || appliedText);
+  // The picked phone field shows the country's calling code before the
+  // number, fixed, so only the national number is typed. A number typed with
+  // its own `+` code shows none; nor does Auto, where digits may be another
+  // identifier.
+  const callingCodePrefix =
+    !locked &&
+    !!fieldConfig &&
+    isPhoneConfig(fieldConfig) &&
+    !term.startsWith("+")
+      ? `+${getCountryCallingCode(country)}`
+      : null;
+  // A chip applied from outside (the URL) while a draft was typed: the draft
+  // and its lookup go, rather than return once the chip is removed.
+  const [wasLocked, setWasLocked] = useState(locked);
+  if (locked !== wasLocked) {
+    setWasLocked(locked);
+    if (locked) {
+      setDraft("");
+      setOpen(false);
+      setOwnLookup(null);
+      setPending(null);
+      setSearchField(null);
+    }
+  }
+  const popupOpen = open && (!!term || !!lookup) && !(lookupControl && lookup);
+  // A number too long for its country can't become valid by typing more.
+  const phoneTooLong =
+    !!fieldConfig &&
+    isPhoneConfig(fieldConfig) &&
+    isPhoneTooLong(term, shownCountry);
+
+  // The results table runs its own query when it controls the lookup.
+  const lookupBody = {
+    body: {
+      config: ownLookup?.config.id,
+      value: ownLookup?.value,
+      page_size: 20,
     },
-    enabled: !open && !verificationOpen && !scanDialogOpen,
+  };
+  const patientLookup = useQuery({
+    queryKey: ["patient-search-lookup", ownLookup?.config.id, ownLookup?.value],
+    queryFn: ownLookup?.retyped
+      ? query.debounced(patientApi.search, {
+          ...lookupBody,
+          debounceInterval: 300,
+        })
+      : query(patientApi.search, lookupBody),
+    enabled: !!ownLookup,
+  });
+
+  // A picked field and country are kept: only the draft, and the field it
+  // moved to, are cleared.
+  const reset = () => {
+    setDraft("");
+    setOpen(false);
+    setLookup(null);
+    setPending(null);
+    setSearchField(null);
+    scanner.reset();
+  };
+
+  // A value that is plainly a complete identifier (a valid phone number in the
+  // country shown, or a regex match) is looked up at once, with the patients
+  // under it listed directly: no row to confirm. A picked field already says
+  // what the text is. Auto does the same when exactly one identifier
+  // recognises it; if several do, it is ambiguous and the rows stay. Back
+  // returns to the rows when the guess was wrong.
+  const lookupIfReady = (
+    nextField: SearchField,
+    text: string,
+    nextCountry: Country,
+    retyped = false,
+  ) => {
+    const value = text.trim();
+    if (!value) return false;
+    const picked = configOfField(nextField, configs);
+    const candidates = picked ? [picked] : nextField === "auto" ? configs : [];
+    const ready = candidates
+      .map((config) => ({
+        config,
+        check: checkIdentifier(config, value, nextCountry),
+      }))
+      .filter(({ check }) => check.detected && check.status === "complete");
+    if (ready.length !== 1) return false;
+    const [{ config, check }] = ready;
+    setPending(null);
+    setLookup({ config, value: check.value, display: check.display, retyped });
+    return true;
+  };
+
+  const selectLookedUp = (patient: PatientRead) => {
+    onSelect(patient.id, patient.name, patient);
+  };
+
+  // Said once the page has taken the patient: a form may load their record
+  // first, and a failed load shows its error instead.
+  const applyScan = (scannedId: string) => {
+    Promise.resolve(onSelect(scannedId, t("scanned_patient"))).then(
+      () => toast.info(t("patient_details_scanned_successfully")),
+      () => undefined,
+    );
+    reset();
+  };
+
+  // A scanner used with nothing focused keeps today's behaviour.
+  useBarcodeScanner({
+    onScan: (code) => {
+      // Only the search on top takes a scan: one under an open dialog or
+      // sheet (a form's own patient picker, say) leaves it to that.
+      const overlay = [
+        ...document.querySelectorAll(
+          "[role='dialog'][data-open], [role='dialog'][data-state='open']",
+        ),
+      ].at(-1);
+      if (overlay && !overlay.contains(anchorRef.current)) return;
+      applyScan(scannedPatientId(code) ?? code);
+    },
+    // On with a chip applied too: a scan replaces it. Off while the list
+    // shows (always, inline): the input reads the scanner then.
+    enabled: !inline && !popupOpen && !scanOpen,
     preventDefault: false,
     maxLength: 500,
     timeout: 500,
   });
 
-  // Set initial patient ID and name if provided
-  useEffect(() => {
-    if (patientId && !selectedPatient) {
-      setSelectedPatient({ id: patientId, name: patientName } as PatientRead);
-    } else if (!patientId) {
-      setSelectedPatient(null);
+  // An inline search lists the actions whose words match what is typed,
+  // after the patients.
+  const matchingActions = (): RowGroup[] => {
+    if (!inline || !actions) return [];
+    const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+    return actions
+      .map((group) => ({
+        value: `actions:${group.key}`,
+        label: group.label,
+        items: group.items
+          .filter((action) =>
+            words.every((word) => action.label.toLowerCase().includes(word)),
+          )
+          .map((action): Row => ({
+            kind: "action",
+            key: `action:${action.key}`,
+            action,
+          })),
+      }))
+      .filter((group) => group.items.length > 0);
+  };
+
+  // The number a new patient's form starts with: a complete phone number
+  // looked up, or typed in Auto or the phone field.
+  const typedPhone = (() => {
+    if (lookup) return isPhoneConfig(lookup.config) ? lookup.value : undefined;
+    const phoneConfig = configs.find(isPhoneConfig);
+    if (
+      !phoneConfig ||
+      !term ||
+      (field !== "auto" && fieldConfig !== phoneConfig)
+    )
+      return undefined;
+    const check = checkIdentifier(phoneConfig, term, country);
+    return check.status === "complete" ? check.value : undefined;
+  })();
+
+  // Where the page asks for it, adding a patient is always the last row:
+  // after the patients found, or in their place when there are none.
+  const addPatient: RowGroup[] = onAddPatient
+    ? [
+        {
+          value: "add-patient",
+          label: "",
+          items: [{ kind: "add", key: "add-patient" }],
+        },
+      ]
+    : [];
+
+  const groups = ((): RowGroup[] => {
+    if (lookup) {
+      return [
+        {
+          value: "patients",
+          label: t("patient_search_patients_found", {
+            count: patientLookup.data?.results.length ?? 0,
+          }),
+          items: (patientLookup.data?.results ?? []).map((patient) => ({
+            kind: "patient" as const,
+            key: patient.id,
+            patient,
+          })),
+        },
+        // Matching actions follow the patients found, as before the lookup.
+        ...matchingActions(),
+        ...addPatient,
+      ].filter((group) => group.items.length > 0);
     }
-  }, [patientId, patientName, selectedPatient]);
+    if (!term) return [...matchingActions(), ...addPatient];
 
-  // Combine instance and facility identifier configs
-  const allIdentifierConfigs = useMemo(
-    () => [
-      ...(facility?.patient_instance_identifier_configs || []),
-      ...(facility?.patient_facility_identifier_configs || []),
-    ],
-    [
-      facility?.patient_instance_identifier_configs,
-      facility?.patient_facility_identifier_configs,
-    ],
-  );
+    // Numbers are more often a numeric field (a visit ID) than a name.
+    const textRows: Row[] = textFields
+      .filter((textField) => field === "auto" || field === textField.value)
+      .sort((a, b) => (isNumericText(term) ? +!!b.numeric - +!!a.numeric : 0))
+      .map((textField) => ({
+        kind: "text",
+        key: `text:${textField.value}`,
+        field: textField,
+        term,
+      }));
 
-  // Set default search type from localStorage, fallback to first identifier config (prioritize phone number)
-  useEffect(() => {
-    if (allIdentifierConfigs.length && !searchType) {
-      const cachedSearchType = localStorage.getItem(
-        IDENTIFIER_CONFIG_STORAGE_KEY,
-      );
-      const cachedConfigExists = allIdentifierConfigs.some(
-        (c) => c.id === cachedSearchType,
-      );
+    const checked = (
+      fieldConfig ? [fieldConfig] : field === "auto" ? configs : []
+    ).map((config) => ({
+      kind: "identifier" as const,
+      key: identifierField(config),
+      config,
+      check: checkIdentifier(config, term, country),
+    }));
+    // In Auto, a value whose format matches a config (a valid phone number, a
+    // regex) offers only those configs, phone first: the rest are guesses.
+    // Without a match, a partly typed phone number leads, as the country
+    // picker shows; then usable guesses, then the disabled ones.
+    const matched = checked
+      .filter((row) => row.check.detected && row.check.status === "complete")
+      .sort((a, b) => +isPhoneConfig(b.config) - +isPhoneConfig(a.config));
+    const detected = !fieldConfig && matched.length > 0;
+    const rank = (row: (typeof checked)[number]) =>
+      isPhoneConfig(row.config) ? 0 : row.check.status === "complete" ? 1 : 2;
+    const identifierRows: Row[] = fieldConfig
+      ? checked
+      : detected
+        ? matched
+        : checked
+            .filter((row) => row.check.status !== "unlikely")
+            .sort((a, b) => rank(a) - rank(b));
 
-      if (cachedSearchType && cachedConfigExists) {
-        setSearchType(cachedSearchType);
-      } else {
-        const phoneConfig = allIdentifierConfigs.find(
-          (c) => c.config.system === careConfig.phoneNumberConfigSystem,
-        );
-        setSearchType(phoneConfig?.id || allIdentifierConfigs[0].id);
-      }
-    }
-  }, [allIdentifierConfigs, searchType]);
+    // Detection only orders and narrows the rows; nothing is searched until
+    // chosen.
+    const texts = {
+      value: "texts",
+      label: textSearch?.groupLabel ?? "",
+      items: textRows,
+    };
+    const patients = {
+      value: "patients",
+      label: t("patient_search_group_patients"),
+      items: identifierRows,
+    };
+    return [
+      ...(detected ? [patients, texts] : [texts, patients]),
+      ...matchingActions(),
+      ...addPatient,
+    ].filter((group) => group.items.length > 0);
+  })();
 
-  // Cache the selected identifier config in localStorage
-  useEffect(() => {
-    if (searchType) {
-      localStorage.setItem(IDENTIFIER_CONFIG_STORAGE_KEY, searchType);
-    }
-  }, [searchType]);
-
-  // Check if current search type is phone number
-  const isPhoneNumberConfig =
-    allIdentifierConfigs.find((c) => c.id === searchType)?.config.system ===
-    careConfig.phoneNumberConfigSystem;
-
-  // Patient search query (for identifier-based search)
-  const { data: patientList, isFetching: isPatientFetching } = useQuery({
-    queryKey: ["patient-search", searchTerm, searchType],
-    queryFn: query.debounced(patientApi.search, {
-      body:
-        searchType && searchTerm
-          ? { config: searchType, value: searchTerm, page_size: 20 }
-          : {},
-    }),
-    enabled:
-      !!searchType &&
-      !!searchTerm &&
-      (!isPhoneNumberConfig || isValidPhoneNumber(searchTerm)),
-  });
-
-  // Patient verification query
-  const { data: verifiedPatient, refetch: verifyPatient } = useQuery({
-    queryKey: ["patient-verify", pendingPatient?.id, yearOfBirth],
-    queryFn: query(patientApi.searchRetrieve, {
-      pathParams: { facilityId },
-      body: {
-        phone_number: pendingPatient?.phone_number ?? "",
-        year_of_birth: String(yearOfBirth),
-        partial_id: pendingPatient ? getPartialId(pendingPatient) : "",
-      },
-    }),
-    enabled: false,
-  });
-
-  const handleSelectPatient = useCallback(
-    (patient: PatientListRead | PartialPatientModel) => {
-      setSelectedPatient(patient);
-      setOpen(false);
-      setSearchTerm("");
-      onSelect(patient.id, patient.name);
-    },
-    [onSelect],
-  );
-
-  // Handle successful verification
-  useEffect(() => {
-    if (verifiedPatient) {
-      handleSelectPatient(verifiedPatient);
-      setVerificationOpen(false);
-      setYearOfBirth("");
-      setPendingPatient(null);
-    }
-  }, [verifiedPatient, handleSelectPatient]);
-
-  const handlePatientSelect = (
-    patient: PatientListRead | PartialPatientModel,
-  ) => {
-    if (patientList?.partial) {
-      setPendingPatient(patient);
-      setVerificationOpen(true);
-      setYearOfBirth("");
+  const choose = (row: Row) => {
+    if (row.kind === "text") {
+      textSearch?.onApply(row.field.value, row.term);
+      reset();
+    } else if (row.kind === "action") {
+      reset();
+      row.action.onSelect();
+    } else if (row.kind === "add") {
+      reset();
+      onAddPatient?.(typedPhone);
+    } else if (row.kind === "identifier") {
+      keepOpen.current = !lookupControl;
+      setPending(null);
+      // More typing searches the same identifier, not every one again.
+      setSearchField(identifierField(row.config));
+      setLookup({
+        config: row.config,
+        value: row.check.value,
+        display: row.check.display,
+      });
+    } else if (patientLookup.data?.partial) {
+      // A partial record's id is temporary: confirm the year of birth first.
+      keepOpen.current = true;
+      setPending(row.patient as PartialPatientModel);
     } else {
-      handleSelectPatient(patient);
+      selectLookedUp(row.patient as PatientRead);
+      reset();
     }
   };
 
-  const handleVerify = () => {
-    if (!pendingPatient || !yearOfBirth || yearOfBirth.length !== 4) {
-      toast.error(t("valid_year_of_birth"));
+  // Read out when a phone field refuses more digits, as the shared
+  // PhoneInput does.
+  const [limitNotice, setLimitNotice] = useState("");
+  const limitNoticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const announceLimit = (max: number) => {
+    setLimitNotice(t("phone_number_max_digits_reached", { max }));
+    clearTimeout(limitNoticeTimer.current);
+    limitNoticeTimer.current = setTimeout(() => setLimitNotice(""), 1500);
+  };
+
+  const changeDraft = (value: string) => {
+    const prefixed = parseFieldPrefix(
+      value,
+      configs,
+      textFields.map((textField) => textField.value),
+    );
+    const nextField = prefixed ? prefixed.field : field;
+    const nextConfig = configOfField(nextField, configs);
+    const typed = prefixed ? prefixed.rest : value;
+    const isPhone = !!nextConfig && isPhoneConfig(nextConfig);
+    // A phone field takes only what a phone number holds.
+    const next = isPhone ? sanitizePhoneInput(typed) : typed;
+    // Nor more digits than a number of the country has (a `+` number's own
+    // country), counting a national prefix such as a leading 0, as the
+    // shared PhoneInput limits it. Typing, pasting or autofill past that is
+    // refused; shortening a number already too long (after a country
+    // change, say) still works. Auto isn't limited: it may be another
+    // identifier.
+    const digitCount = (text: string) => text.replace(/\D/g, "").length;
+    if (
+      isPhone &&
+      isPhoneTooLong(next, country) &&
+      digitCount(next) > digitCount(draft)
+    ) {
+      announceLimit(digitCount(draft));
       return;
     }
-    verifyPatient();
+    // A prefix picks the field, as the selector does. Clearing the text ends
+    // the field this search moved to.
+    if (prefixed) {
+      setField(prefixed.field);
+      setSearchField(null);
+    } else if (!next.trim()) setSearchField(null);
+    setDraft(next);
+    setPending(null);
+    // In a lookup, more typing searches the same identifier again, while the
+    // text still fits it.
+    const again =
+      lookup && nextField !== "auto" && !prefixed && next.trim()
+        ? {
+            config: lookup.config,
+            check: checkIdentifier(lookup.config, next, country),
+          }
+        : null;
+    if (again?.check.status === "complete") {
+      setLookup({
+        config: again.config,
+        value: again.check.value,
+        display: again.check.display,
+        retyped: true,
+      });
+    } else if (!lookupIfReady(nextField, next, country, !!lookup))
+      setLookup(null);
+    setOpen(next.trim() !== "");
   };
 
-  const handleClear = () => {
-    setSelectedPatient(null);
-    setPendingPatient(null);
-    setSearchTerm("");
+  // The input is read-only while a chip is applied, and the chip's button
+  // unmounts when it is removed: the input takes focus once the removal (a
+  // URL update) has unlocked it.
+  const refocusOnUnlock = useRef(false);
+  useEffect(() => {
+    if (locked || !refocusOnUnlock.current) return;
+    refocusOnUnlock.current = false;
+    // The combobox updates its input a render later.
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [locked, inputRef]);
+  // Backspace on the read-only input first highlights the last chip, then
+  // removes it, as in tag and recipient fields: one stray key can't clear
+  // the search, and the highlight shows what the next press removes.
+  const lastChip = patientId ? "patient" : appliedText ? "text" : null;
+  const [armed, setArmed] = useState<"patient" | "text" | null>(null);
+  const armedChip = armed !== null && armed === lastChip ? armed : null;
+  // Short prompts at every width: the selector already names the field, so
+  // the placeholder only says what to type. With a chip applied, the hint
+  // says how to remove it.
+  let placeholder: string;
+  if (locked) {
+    placeholder = armedChip
+      ? t("patient_search_remove_again")
+      : t("patient_search_remove_hint");
+  } else if (field === "auto") {
+    placeholder = autoPlaceholder ?? t("patient_search_placeholder_auto");
+  } else if (fieldText) {
+    placeholder = fieldText.placeholder;
+  } else if (fieldConfig && isPhoneConfig(fieldConfig)) {
+    placeholder = t("patient_search_placeholder_phone");
+  } else {
+    placeholder = t("patient_search_placeholder_identifier");
+  }
+  // The locked hint shows only when it fits whole: a cut-off hint
+  // reads as broken. Measured, so it holds at any width and in any language.
+  const hintFits = useTextFits(
+    inputWrapperRef,
+    inputRef,
+    locked ? placeholder : null,
+  );
+  const removeText = () => {
+    setArmed(null);
+    refocusOnUnlock.current = true;
+    textSearch?.onRemove();
+    // With a patient chip left, the input stays locked but keeps focus.
+    inputRef.current?.focus();
+  };
+  const removePatient = () => {
+    setArmed(null);
+    refocusOnUnlock.current = true;
     onSelect(undefined);
+    inputRef.current?.focus();
+  };
+  // Picking another search type (field or phone country) with a chip
+  // applied clears it: one search applies at a time, by the type shown.
+  // Also what the clear button does. One update: two in a row would each
+  // merge into the same old URL, and the second would undo the first.
+  const clearApplied = () => {
+    setArmed(null);
+    refocusOnUnlock.current = true;
+    if (textSearch) textSearch.onClearAll();
+    else onSelect(undefined);
+    inputRef.current?.focus();
+  };
+  // The search types, grouped as the selector lists them (popup or drawer).
+  const fieldGroups: {
+    key: string;
+    label?: string;
+    items: { value: SearchField; label: string }[];
+  }[] = [
+    {
+      key: "auto",
+      items: [{ value: "auto", label: t("patient_search_field_auto") }],
+    },
+    ...(textSearch && textFields.length > 0
+      ? [
+          {
+            key: "texts",
+            label: textSearch.selectorLabel,
+            items: textFields.map((textField) => ({
+              value: textField.value,
+              label: textField.label,
+            })),
+          },
+        ]
+      : []),
+    ...(configs.length > 0
+      ? [
+          {
+            key: "patients",
+            label: t("patient_search_look_up_patient_by"),
+            items: configs.map((config) => ({
+              value: identifierField(config),
+              label: config.config.display,
+            })),
+          },
+        ]
+      : []),
+  ];
+  const [fieldDrawerOpen, setFieldDrawerOpen] = useState(false);
+  const pickField = (next: SearchField) => {
+    fieldPicked.current = true;
+    if (locked) clearApplied();
+    setField(next);
+    setSearchField(null);
+    setPending(null);
+    if (!lookupIfReady(next, term, country)) setLookup(null);
+    setOpen(term !== "");
   };
 
-  const handleScanSuccess = (scannedPatientId: string) => {
-    onSelect(scannedPatientId, t("scanned_patient"));
-    setSelectedPatient({
-      id: scannedPatientId,
-      name: t("scanned_patient"),
-    } as PatientRead);
+  const describe = (row: Row) => {
+    if (row.kind === "patient") return row.patient.name;
+    if (row.kind === "identifier") return row.config.config.display;
+    if (row.kind === "action") return row.action.label;
+    if (row.kind === "add") return t("add_new_patient");
+    return row.term;
   };
 
-  const selectedConfig = allIdentifierConfigs.find((c) => c.id === searchType);
+  const renderRow = (row: Row) => {
+    if (row.kind === "text") {
+      return (
+        <>
+          <span className="min-w-0 flex-1 truncate">
+            {row.field.row(row.term)}
+          </span>
+          {row.field.preview && (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {row.field.preview(row.term)}
+            </span>
+          )}
+        </>
+      );
+    }
+    if (row.kind === "add") {
+      return (
+        <>
+          <UserPlus aria-hidden="true" className="text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">
+            {t("add_new_patient")}
+          </span>
+        </>
+      );
+    }
+    if (row.kind === "action") {
+      return (
+        <>
+          <span className="min-w-0 flex-1 truncate">{row.action.label}</span>
+          {row.action.shortcut && (
+            <CommandShortcut className="ml-2 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-xs tracking-normal text-gray-500 shadow-xs">
+              {row.action.shortcut}
+            </CommandShortcut>
+          )}
+        </>
+      );
+    }
+    if (row.kind === "identifier") {
+      const display = row.config.config.display;
+      return (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate">
+            <Trans
+              i18nKey="patient_search_identifier_row"
+              values={{ identifier: display, term: row.check.display }}
+              components={{ strong: <strong className="font-semibold" /> }}
+            />
+          </span>
+          {row.check.status !== "complete" && (
+            <span className="text-xs text-muted-foreground">
+              {isPhoneConfig(row.config)
+                ? phoneTooLong
+                  ? t("patient_search_hint_phone_too_long", {
+                      country: countryLabels[shownCountry],
+                    })
+                  : t("patient_search_hint_phone")
+                : t("patient_search_hint_identifier", {
+                    identifier: display,
+                  })}
+            </span>
+          )}
+        </span>
+      );
+    }
+    return (
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{row.patient.name}</span>
+        {patientLookup.data?.partial && (
+          <span className="text-xs text-muted-foreground">
+            {t("patient_search_needs_year_of_birth")}
+          </span>
+        )}
+      </span>
+    );
+  };
 
-  const triggerButton = (
-    <Button
-      variant="outline"
-      size={size}
-      role="combobox"
-      aria-expanded={open}
-      className="min-w-0 flex-1 justify-between font-normal"
-    >
-      {selectedPatient && !verificationOpen ? (
-        <span className="truncate text-primary-500 text-sm">
-          {selectedPatient.name}
-        </span>
-      ) : (
-        <span className="truncate text-sm text-foreground">
-          {placeholder || t("filter_by_identifier")}
-        </span>
+  // The lookup's patients, the rows to pick from, and the year of birth a
+  // partial record asks for: in a popup under the input, or in place below
+  // it when inline.
+  const results = (
+    <>
+      {lookup && (
+        <div className="flex items-center gap-1 border-b p-1">
+          <InputGroupButton
+            size="icon-xs"
+            aria-label={t("back")}
+            onClick={() => {
+              setLookup(null);
+              setPending(null);
+              setSearchField(null);
+              inputRef.current?.focus();
+            }}
+          >
+            <ArrowLeft />
+          </InputGroupButton>
+          <span className="truncate text-sm">
+            <Trans
+              i18nKey="patient_search_identifier_row"
+              values={{
+                identifier: lookup.config.config.display,
+                term: lookup.display,
+              }}
+              components={{ strong: <strong className="font-semibold" /> }}
+            />
+          </span>
+        </div>
       )}
-      <Search className="ml-2 size-4 shrink-0 opacity-50" />
-    </Button>
+      {lookup && patientLookup.isFetching ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground"
+        >
+          <Spinner className="size-4" />
+          {t("patient_search_searching")}
+        </div>
+      ) : (
+        <>
+          {/* Said here, not as the list's empty state: the add row may
+              follow. A failed lookup says so, with a retry, instead. */}
+          {lookup &&
+            patientLookup.isSuccess &&
+            !patientLookup.data.results.length && (
+              <p
+                role="status"
+                className="p-4 text-center text-sm text-muted-foreground"
+              >
+                {t("patient_search_no_patients", {
+                  identifier: lookup.config.config.display,
+                })}
+              </p>
+            )}
+          {lookup && patientLookup.isError && (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground"
+            >
+              {t("patient_search_lookup_failed")}
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  patientLookup.refetch();
+                  inputRef.current?.focus();
+                }}
+              >
+                {t("retry")}
+              </Button>
+            </div>
+          )}
+          <ComboboxEmpty className="not-empty:p-4">
+            {!lookup && term ? t("no_results") : null}
+          </ComboboxEmpty>
+          <ComboboxList
+            className={cn(
+              inline &&
+                "max-h-none min-h-0 flex-1 md:max-h-[min(24rem,calc(75dvh-8rem))]",
+            )}
+          >
+            {(group: RowGroup) => (
+              <ComboboxGroup key={group.value} items={group.items}>
+                {group.label && <ComboboxLabel>{group.label}</ComboboxLabel>}
+                <ComboboxCollection>
+                  {(row: Row) => (
+                    <ComboboxItem
+                      key={row.key}
+                      value={row}
+                      disabled={
+                        row.kind === "identifier" &&
+                        row.check.status !== "complete"
+                      }
+                      className="min-h-11 pr-2 md:min-h-9"
+                    >
+                      {renderRow(row)}
+                    </ComboboxItem>
+                  )}
+                </ComboboxCollection>
+              </ComboboxGroup>
+            )}
+          </ComboboxList>
+        </>
+      )}
+      {pending && (
+        <PatientBirthYearCheck
+          key={pending.id}
+          patient={pending}
+          onVerified={(patient) => {
+            // Select the full record's id, never the partial one.
+            selectLookedUp(patient);
+            reset();
+          }}
+          onCancel={() => {
+            setPending(null);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+    </>
   );
 
   return (
     <>
-      <ButtonGroup
-        className={cn("w-auto", className)}
-        aria-label={placeholder || t("filter_by_identifier")}
+      <Combobox<Row>
+        items={groups}
+        value={null}
+        inputValue={draft}
+        inline={inline}
+        open={inline || (popupOpen && !locked)}
+        // Read-only, not disabled, so the input still takes focus and
+        // Backspace can remove the patient chip.
+        readOnly={locked}
+        filter={null}
+        autoHighlight
+        itemToStringLabel={describe}
+        onInputValueChange={(value, details) => {
+          // Only typing edits the draft. On close, Base UI syncs the input
+          // to the (empty) selection as an "input-clear": ignore it.
+          if (details.reason === "input-change") changeDraft(value);
+        }}
+        onValueChange={(row) => {
+          if (row) choose(row);
+        }}
+        onOpenChange={(next, details) => {
+          // Inline, the list never closes: its dialog does.
+          if (inline) {
+            if (!next && details.reason === "escape-key") onDismiss?.();
+            return;
+          }
+          if (next) {
+            if (term || lookup) setOpen(true);
+            return;
+          }
+          if (details.reason === "item-press" && keepOpen.current) {
+            keepOpen.current = false;
+            details.cancel();
+            return;
+          }
+          setOpen(false);
+          if (!lookupControl) setLookup(null);
+          setPending(null);
+        }}
       >
-        {!hideScanButton && (
-          <Button
-            variant="outline"
-            size={size}
-            onClick={() => setScanDialogOpen(true)}
-            className="shrink-0 text-foreground"
-            aria-label={t("scan_patient_qr")}
-            data-shortcut-id="scan-patient"
-          >
-            <QrCode className="size-4" />
-            <span className="hidden md:block">{t("scan")}</span>
-          </Button>
-        )}
-        {isMobile ? (
-          <Drawer open={open} onOpenChange={setOpen}>
-            <DrawerTrigger asChild>{triggerButton}</DrawerTrigger>
-            <DrawerContent
-              aria-describedby={undefined}
-              height="fixed"
-              className="p-1.5"
-            >
-              <DrawerHeader className="border-b" showCloseButton>
-                <DrawerTitle>{t("search_patients")}</DrawerTitle>
-              </DrawerHeader>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
-                <PatientSearchSelector
-                  allIdentifierConfigs={allIdentifierConfigs}
-                  searchType={searchType}
-                  setSearchType={setSearchType}
-                  searchTerm={searchTerm}
-                  setSearchTerm={setSearchTerm}
-                  isPhoneNumberConfig={isPhoneNumberConfig}
-                  selectedConfig={selectedConfig}
-                  handlePatientSelect={handlePatientSelect}
-                  patientList={patientList}
-                  isPatientFetching={isPatientFetching}
-                />
-              </div>
-            </DrawerContent>
-          </Drawer>
-        ) : (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
-            <PopoverContent
-              className="w-80 p-0 overflow-hidden rounded-lg"
-              align={align}
-            >
-              <PatientSearchSelector
-                allIdentifierConfigs={allIdentifierConfigs}
-                searchType={searchType}
-                setSearchType={setSearchType}
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-                isPhoneNumberConfig={isPhoneNumberConfig}
-                selectedConfig={selectedConfig}
-                handlePatientSelect={handlePatientSelect}
-                patientList={patientList}
-                isPatientFetching={isPatientFetching}
+        {/* Grows taller when the chips and the input wrap; the addons
+            center without padding, so one line keeps the field's height. */}
+        <InputGroup
+          ref={anchorRef}
+          data-slot="patient-search"
+          className={cn(
+            "h-auto min-h-(--input-group-height) *:data-[slot=input-group-addon]:py-0",
+            className,
+          )}
+        >
+          {patientId ? (
+            // Every search ends in a patient: with one applied, the
+            // selector's place says so. The field that found them returns,
+            // as the next search's default, once the patient is removed.
+            <>
+              <InputGroupAddon
+                align="inline-start"
+                data-slot="patient-search-patient-label"
+                className="min-w-0 shrink-0 gap-1.5 pe-2.5 font-medium text-foreground"
+              >
+                <User aria-hidden="true" className="text-muted-foreground" />
+                {t("patient")}
+              </InputGroupAddon>
+              <Separator
+                orientation="vertical"
+                className="order-first bg-input"
               />
-            </PopoverContent>
-          </Popover>
-        )}
-        {selectedPatient && !verificationOpen && (
-          <Button
-            variant="outline"
-            size={size === "sm" ? "icon-sm" : "icon"}
-            onClick={handleClear}
-            aria-label={t("clear")}
-            className="text-foreground"
+            </>
+          ) : (
+            <>
+              {/* The selector shows the type of the applied search too; picking
+                another type (or phone country) clears it. */}
+              {/* Before the input, so Shift+Tab from the input reaches it. It
+                shrinks before the input does. */}
+              {/* In a desktop toolbar (from 64rem, where the list leaves the
+                search room) it shows in full, up to its trigger's max width.
+                Narrower, locked, it gives up its width first, down to a few
+                letters, so the applied chip keeps its name. */}
+              <InputGroupAddon
+                align="inline-start"
+                className={cn(
+                  "min-w-0 shrink @5xl/toolbar:shrink-0",
+                  locked && "min-w-16 shrink-100",
+                )}
+              >
+                {isMobile ? (
+                  // On mobile the field list opens as a drawer, as the other pickers do
+                  // there.
+                  <Drawer
+                    open={fieldDrawerOpen}
+                    onOpenChange={setFieldDrawerOpen}
+                  >
+                    <DrawerTrigger asChild>
+                      <InputGroupButton
+                        size="xs"
+                        aria-label={t("patient_search_field_label")}
+                        className="max-w-56 min-w-0 shrink gap-1 font-medium text-foreground"
+                      >
+                        <span className="block min-w-0 truncate">
+                          {fieldLabel}
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-3.5 text-muted-foreground"
+                        />
+                      </InputGroupButton>
+                    </DrawerTrigger>
+                    <DrawerContent
+                      aria-label={t("patient_search_field_label")}
+                      // After a pick, typing continues in the input.
+                      finalFocus={() => {
+                        if (!fieldPicked.current) return true;
+                        fieldPicked.current = false;
+                        return inputRef.current ?? true;
+                      }}
+                    >
+                      <DrawerTitle className="sr-only">
+                        {t("patient_search_field_label")}
+                      </DrawerTitle>
+                      <Command className="p-2 pb-0" defaultValue={field}>
+                        <CommandList className="max-h-none">
+                          {fieldGroups.map((group) => (
+                            <CommandGroup key={group.key} heading={group.label}>
+                              {group.items.map((item) => (
+                                <CommandItem
+                                  key={item.value}
+                                  value={item.value}
+                                  data-checked={item.value === field}
+                                  onSelect={() => {
+                                    pickField(item.value);
+                                    setFieldDrawerOpen(false);
+                                  }}
+                                >
+                                  {item.label}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          ))}
+                        </CommandList>
+                      </Command>
+                    </DrawerContent>
+                  </Drawer>
+                ) : (
+                  <Select<SearchField>
+                    value={field}
+                    onValueChange={pickField}
+                    // Select returns focus to its trigger; after a pick, typing continues
+                    // in the input.
+                    onOpenChangeComplete={(isOpen: boolean) => {
+                      if (isOpen || !fieldPicked.current) return;
+                      fieldPicked.current = false;
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    {/* A dropdown in an input group is an InputGroupButton. */}
+                    <SelectPrimitive.Trigger
+                      aria-label={t("patient_search_field_label")}
+                      render={
+                        <InputGroupButton
+                          size="xs"
+                          // Buttons don't shrink by default; this one truncates.
+                          className="max-w-56 min-w-0 shrink gap-1 font-medium text-foreground"
+                        />
+                      }
+                    >
+                      <SelectValue className="block min-w-0 truncate" />
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-3.5 text-muted-foreground"
+                      />
+                    </SelectPrimitive.Trigger>
+                    <SelectContent position="popper" align="start">
+                      {/* Groups give the items their inset from the popup's edge. */}
+                      {fieldGroups.map((group) => (
+                        <SelectGroup key={group.key}>
+                          {group.label && (
+                            <SelectLabel>{group.label}</SelectLabel>
+                          )}
+                          {group.items.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </InputGroupAddon>
+              {/* Full-height dividers read as part of the field's border. */}
+              <Separator
+                orientation="vertical"
+                className="order-first bg-input"
+              />
+              {showCountry && (
+                // As in the shared PhoneInput: the country, then the number.
+                // Sized and focused like the field selector, with a full-height
+                // divider after it like the others.
+                <>
+                  <CountrySelect
+                    value={shownCountry}
+                    options={countryOptions}
+                    aria-label={t("patient_search_phone_country", {
+                      country: countryLabels[shownCountry],
+                      code: getCountryCallingCode(shownCountry),
+                    })}
+                    pickedFocus={inputRef}
+                    className="h-10 border-r-0 not-in-data-[slot=button-group]:rounded-md! rounded-md! focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9"
+                    onChange={(next) => {
+                      if (locked) clearApplied();
+                      setCountry(next);
+                      setPending(null);
+                      if (!lookupIfReady(field, term, next)) setLookup(null);
+                      setOpen(term !== "");
+                    }}
+                  />
+                  <Separator orientation="vertical" className="bg-input" />
+                </>
+              )}
+            </>
+          )}
+          {/* The chips, then the input, on one line. */}
+          <div
+            data-slot="patient-search-entry"
+            // One line: a chip only shows while the input is locked, and the
+            // locked input needs no room of its own, so nothing wraps. Locked,
+            // it takes the chip's own width, so the field selector truncates
+            // before the chip does. Two chips (only from a URL) need more room
+            // at their narrowest.
+            className={cn(
+              "flex items-center gap-1 py-0.5",
+              locked ? "flex-auto" : "flex-1",
+              // Unlocked, room for the short placeholders at a phone's text
+              // size; locked, for one chip at its narrowest, or two.
+              !locked
+                ? "min-w-32"
+                : appliedText && patientId
+                  ? "min-w-36"
+                  : "min-w-28",
+            )}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                inputRef.current?.focus();
+              }
+            }}
           >
-            <X className="size-4" />
-          </Button>
-        )}
-      </ButtonGroup>
-
-      <PatientIDScanDialog
-        open={scanDialogOpen}
-        onOpenChange={setScanDialogOpen}
-        onScanSuccess={handleScanSuccess}
-      />
-
-      <Dialog open={verificationOpen} onOpenChange={setVerificationOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("verify_patient_identity")}</DialogTitle>
-            <DialogDescription>
-              {t("patient_birth_year_for_identity")}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Input
-              type="text"
-              placeholder={`${t("year_of_birth")} (YYYY)`}
-              value={yearOfBirth}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (/^\d{0,4}$/.test(value)) {
-                  setYearOfBirth(value);
+            <AppliedSearchChips
+              text={
+                appliedText && {
+                  field:
+                    textFieldOf(appliedText.field)?.label ?? appliedText.field,
+                  value: appliedText.value,
+                  removeLabel:
+                    textFieldOf(appliedText.field)?.removeLabel ?? t("clear"),
                 }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleVerify();
-                }
-              }}
+              }
+              patient={patientId ? { name: patientName, scanned } : undefined}
+              hideTextPrefix={!!appliedTextField}
+              highlighted={armedChip}
+              onRemoveText={removeText}
+              onRemovePatient={removePatient}
             />
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setVerificationOpen(false);
-                setPendingPatient(null);
+            {/* The search icon leads the input, after any chips, so it marks
+                where the search continues; the two wrap together. With a
+                chip applied the input stays focusable but read-only, and
+                its hint (shown while focused) says how to remove the chip. */}
+            <div
+              ref={inputWrapperRef}
+              className={cn(
+                "flex items-center",
+                // Locked, it takes only the room the chip leaves, for its
+                // hint, and clips the input's padding when that is none.
+                locked
+                  ? "min-w-0 flex-1 basis-0 overflow-hidden"
+                  : "min-w-28 flex-1",
+              )}
+              onClick={(event) => {
+                if (event.target !== inputRef.current) {
+                  inputRef.current?.focus();
+                }
               }}
             >
-              {t("cancel")}
-            </Button>
-            <Button className="mb-2" onClick={handleVerify}>
-              {t("verify")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              {!showCountry && !locked && (
+                <Search
+                  aria-hidden="true"
+                  className="ms-2 size-4 shrink-0 text-muted-foreground"
+                />
+              )}
+              {/* Not editable, and skipped by screen readers: the country
+                  button's name already gives the code. */}
+              {callingCodePrefix && (
+                <span
+                  aria-hidden="true"
+                  data-slot="patient-search-calling-code"
+                  className="ms-2.5 shrink-0 text-base text-muted-foreground tabular-nums select-none md:text-sm"
+                >
+                  {callingCodePrefix}
+                </span>
+              )}
+              <ComboboxPrimitive.Input
+                autoFocus={autoFocus}
+                render={
+                  <InputGroupInput
+                    ref={inputRef}
+                    className={cn(
+                      "h-8 ps-1.5 pe-1.5 text-ellipsis",
+                      // w-0: its default width mustn't count toward the
+                      // chip's room; it still fills what is left.
+                      locked &&
+                        "w-0 caret-transparent placeholder:text-transparent focus:placeholder:text-muted-foreground",
+                    )}
+                  />
+                }
+                aria-label={label ?? t("search_patients")}
+                aria-describedby={descriptionId}
+                aria-invalid={phoneTooLong || undefined}
+                inputMode={
+                  fieldConfig && isPhoneConfig(fieldConfig) ? "tel" : undefined
+                }
+                placeholder={locked && !hintFits ? undefined : placeholder}
+                onBlur={() => setArmed(null)}
+                onKeyDown={(event) => {
+                  // Read the raw burst even when the phone field strips letters
+                  // or an applied chip makes the input read-only.
+                  const raw = scanner.read(event);
+                  const scannedId = raw && scannedPatientId(raw);
+                  if (scannedId) {
+                    event.preventDefault();
+                    event.preventBaseUIHandler();
+                    setArmed(null);
+                    applyScan(scannedId);
+                    return;
+                  }
+                  if (locked) {
+                    // Read-only. Backspace or Delete highlights the last
+                    // chip, and again removes it; a held key does neither.
+                    // Escape, or any other key, drops the highlight.
+                    if (event.key === "Backspace" || event.key === "Delete") {
+                      event.preventDefault();
+                      if (event.repeat || !lastChip) return;
+                      if (!armedChip) setArmed(lastChip);
+                      else if (lastChip === "patient") removePatient();
+                      else removeText();
+                    } else if (event.key === "Escape" && armedChip) {
+                      event.preventDefault();
+                      setArmed(null);
+                    } else if (
+                      !["Shift", "Control", "Alt", "Meta"].includes(event.key)
+                    ) {
+                      setArmed(null);
+                    }
+                  }
+                }}
+              />
+            </div>
+          </div>
+          {/* Announces the highlight, which the placeholder shows. */}
+          <span aria-live="polite" className="sr-only">
+            {armedChip ? t("patient_search_remove_again") : limitNotice}
+          </span>
+          <span id={descriptionId} className="sr-only">
+            {locked
+              ? t("patient_search_description_locked")
+              : field === "auto"
+                ? (description ?? t("patient_search_description_auto"))
+                : t("patient_search_description_field", {
+                    field: fieldLabel,
+                  })}
+          </span>
+          {/* Clears what was typed, or the applied search. */}
+          {(draft || locked) && (
+            <InputGroupAddon align="inline-end" className="shrink-0">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label={t("patient_search_clear")}
+                onClick={() => {
+                  if (locked) {
+                    clearApplied();
+                    return;
+                  }
+                  changeDraft("");
+                  inputRef.current?.focus();
+                }}
+              >
+                <X />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+          {/* Always there, so scanning is one click; with a chip applied, a
+              scan replaces it. */}
+          <Separator orientation="vertical" className="order-last bg-input" />
+          <InputGroupAddon align="inline-end" className="shrink-0">
+            <InputGroupButton
+              size="xs"
+              aria-label={t("scan_patient_qr")}
+              data-shortcut-id="scan-patient"
+              onClick={() => setScanOpen(true)}
+            >
+              <QrCode />
+              <span className={scanLabelClassName}>{t("scan")}</span>
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+        {inline ? (
+          <div
+            data-slot="patient-search-results"
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            {results}
+          </div>
+        ) : (
+          <ComboboxContent
+            anchor={anchorRef}
+            data-chips={false}
+            className="flex w-(--anchor-width) min-w-(--anchor-width) flex-col"
+          >
+            {results}
+          </ComboboxContent>
+        )}
+      </Combobox>
+      {lookupControl?.renderRegistrationLink?.(typedPhone)}
+      <PatientIDScanDialog
+        open={scanOpen}
+        onOpenChange={setScanOpen}
+        onScanSuccess={applyScan}
+      />
     </>
   );
 }

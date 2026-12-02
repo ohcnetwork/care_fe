@@ -145,3 +145,75 @@ test("a planned encounter starts with the appointment's type and resets an unsav
   await planned.click();
   await expect(virtual).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a schedule with a type and a department creates the encounter without the form", async ({
+  page,
+}) => {
+  const patient = {
+    id: faker.string.uuid(),
+    name: "Test Patient",
+    gender: "female",
+    identifiers: [],
+  };
+  const department = { id: faker.string.uuid(), name: "General Medicine" };
+  const id = faker.string.uuid();
+  const encounterId = faker.string.uuid();
+  const now = new Date().toISOString();
+  await page.route(
+    `**/api/v1/facility/${facilityId}/appointments/${id}/`,
+    (route) =>
+      route.fulfill({
+        json: {
+          id,
+          patient,
+          status: "booked",
+          tags: [],
+          note: "",
+          resource_type: "practitioner",
+          resource: clinician,
+          created_by: clinician,
+          booked_on: now,
+          modified_date: now,
+          token_slot: {
+            start_datetime: now,
+            end_datetime: now,
+            availability: {
+              name: "Clinic",
+              schedule: {
+                encounter_type: "amb",
+                organizations: [department],
+                care_team: [],
+              },
+            },
+          },
+        },
+      }),
+  );
+  const creates: Record<string, unknown>[] = [];
+  await page.route(
+    (url) => url.pathname === "/api/v1/encounter/",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      creates.push(route.request().postDataJSON());
+      // Slow enough that a double click lands while the request is pending.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return route.fulfill({ json: { id: encounterId } });
+    },
+  );
+  await page.goto(
+    `/facility/${facilityId}/patient/${patient.id}/appointments/${id}`,
+  );
+  await page.getByRole("button", { name: /start consultation/i }).dblclick();
+
+  await expect(page).toHaveURL(new RegExp(`/encounter/${encounterId}/updates`));
+  await expect(page.getByText("Initiate Patient Encounter")).toBeHidden();
+  expect(creates).toHaveLength(1);
+  expect(creates[0]).toMatchObject({
+    encounter_class: "amb",
+    status: "in_progress",
+    organizations: [department.id],
+    appointment: id,
+    patient: patient.id,
+    facility: facilityId,
+  });
+});

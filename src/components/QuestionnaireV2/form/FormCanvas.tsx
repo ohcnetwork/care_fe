@@ -25,6 +25,8 @@ export interface CanvasSlots {
   hideHeader?: boolean;
   /** Right-aligned hint next to the header. */
   headerHint?: React.ReactNode;
+  /** Right-aligned controls on the header's title line. */
+  headerActions?: React.ReactNode;
   className?: string;
 }
 
@@ -52,6 +54,7 @@ export function QuestionnaireFormRenderer({
   emptyState,
   hideHeader,
   headerHint,
+  headerActions,
   className,
 }: QuestionnaireFormRendererProps) {
   return (
@@ -68,6 +71,7 @@ export function QuestionnaireFormRenderer({
           emptyState={emptyState}
           hideHeader={hideHeader}
           headerHint={headerHint}
+          headerActions={headerActions}
           className={className}
         />
       </FormChromeProvider>
@@ -81,6 +85,7 @@ export function QuestionnaireFormCanvas({
   emptyState,
   hideHeader,
   headerHint,
+  headerActions,
   className,
 }: CanvasSlots & { chrome?: FormChrome }) {
   return (
@@ -89,6 +94,7 @@ export function QuestionnaireFormCanvas({
         emptyState={emptyState}
         hideHeader={hideHeader}
         headerHint={headerHint}
+        headerActions={headerActions}
         className={className}
       />
     </FormChromeProvider>
@@ -99,6 +105,7 @@ function CanvasBody({
   emptyState,
   hideHeader,
   headerHint,
+  headerActions,
   className,
 }: CanvasSlots) {
   const { t } = useTranslation();
@@ -145,6 +152,7 @@ function CanvasBody({
           {headerHint && (
             <div className="shrink-0 text-xs text-gray-400">{headerHint}</div>
           )}
+          {headerActions && <div className="shrink-0">{headerActions}</div>}
         </div>
       )}
     </>

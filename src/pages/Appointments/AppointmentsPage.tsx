@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagBadge from "@/components/Tags/TagBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -394,7 +394,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 items-start sm:items-center">
           <div className="flex items-center justify-between gap-2">
             <Label className="text-sm font-medium">{t("auto_refresh")}</Label>
             <Switch
@@ -464,11 +464,9 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
             onSelect={(patientId, patientName) =>
               updateQuery({ patient: patientId, patient_name: patientName })
             }
-            placeholder={t("search_patients")}
-            className="w-full sm:w-auto"
+            className="w-full sm:w-96 sm:shrink-0"
             patientId={qParams.patient}
             patientName={qParams.patient_name}
-            align="end"
           />
         </div>
       </div>

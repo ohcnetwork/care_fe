@@ -17,14 +17,14 @@ import RelativeDateTooltip from "@/components/Common/RelativeDateTooltip";
 import useAuthUser from "@/hooks/useAuthUser";
 
 import { formatName, isUserOnline } from "@/Utils/utils";
-import { UserReadMinimal } from "@/types/user/user";
+import { UserRead, UserReadMinimal } from "@/types/user/user";
 import { Bot } from "lucide-react";
 
 import { useRouteParams } from "@/hooks/useRouteParams";
 
 interface UserCardProps {
   user: UserReadMinimal;
-  roleName: string;
+  roleName?: string;
   actions?: React.ReactNode;
   editRoleAction?: React.ReactNode;
   facility?: string;
@@ -36,7 +36,8 @@ export const UserStatusIndicator = ({
   addPadding = false,
   className = "",
 }: {
-  user: UserReadMinimal;
+  // is_service_account is only returned by the user retrieve API
+  user: UserReadMinimal & Partial<Pick<UserRead, "is_service_account">>;
   className?: string;
   addPadding?: boolean;
 }) => {
@@ -82,7 +83,33 @@ export function UserCard(props: UserCardProps) {
   } = props;
 
   const { t } = useTranslation();
-
+  const responsibilities = user.role_orgs ?? [];
+  const visibleResponsibilities = responsibilities.slice(0, 2);
+  const hiddenResponsibilities = responsibilities.slice(2);
+  const detailsLink = facility ? (
+    <Link
+      to="/facility/$facilityId/users/$username"
+      params={{ facilityId: facility, username: user.username }}
+    />
+  ) : (
+    <Link to="/users/$username" params={{ username: user.username }} />
+  );
+  const handleExit = () => {
+    if (facility) {
+      navigate({
+        to: "/facility/$facilityId/users/$username",
+        params: {
+          facilityId: facility,
+          username: user.username,
+        },
+      });
+    } else {
+      navigate({
+        to: "/users/$username",
+        params: { username: user.username },
+      });
+    }
+  };
   return (
     <Card key={user.id} className={cn("h-full", user.deleted && "opacity-60")}>
       <CardContent className="p-4 flex flex-col h-full justify-between">
@@ -122,29 +149,52 @@ export function UserCard(props: UserCardProps) {
                 {editRoleAction}
               </div>
             )}
+            {visibleResponsibilities.length > 0 && (
+              <ul
+                aria-label={t("role_organizations")}
+                className="mt-3 flex flex-wrap items-center gap-1.5"
+              >
+                {visibleResponsibilities.map((membership) => (
+                  <li key={membership.id} className="min-w-0 max-w-full">
+                    <Badge
+                      variant="secondary"
+                      size="sm"
+                      className="max-w-full"
+                      title={membership.organization.name}
+                    >
+                      <span className="truncate">
+                        {membership.organization.name}
+                      </span>
+                    </Badge>
+                  </li>
+                ))}
+                {hiddenResponsibilities.length > 0 && (
+                  <li>
+                    <Badge
+                      render={detailsLink}
+                      variant="outline"
+                      size="sm"
+                      className="hit-area-y-3 overflow-visible text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                      title={hiddenResponsibilities
+                        .map((membership) => membership.organization.name)
+                        .join(", ")}
+                    >
+                      +
+                      {t("count_more", {
+                        count: hiddenResponsibilities.length,
+                      })}
+                    </Badge>
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
         </div>
         <div className="mt-2 -mx-2 -mb-2 sm:-mx-4 sm:-mb-4 rounded-md py-4 px-4 bg-gray-50 flex justify-end gap-2">
           {!user.deleted ? (
             <>
               {actions}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (facility) {
-                    navigate({
-                      to: "/facility/$facilityId/users/$username",
-                      params: { facilityId: facility, username: user.username },
-                    });
-                  } else {
-                    navigate({
-                      to: "/users/$username",
-                      params: { username: user.username },
-                    });
-                  }
-                }}
-              >
+              <Button variant="outline" size="sm" onClick={handleExit}>
                 <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
                 <span>{t("see_details")}</span>
               </Button>
@@ -166,12 +216,7 @@ export const UserGrid = ({ users }: { users?: UserReadMinimal[] }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
       {users?.map((user) => (
-        <UserCard
-          facility={facilityId}
-          key={user.id}
-          user={user}
-          roleName={user.user_type}
-        />
+        <UserCard facility={facilityId} key={user.id} user={user} />
       ))}
     </div>
   );
@@ -185,7 +230,6 @@ const UserListHeader = () => {
       <tr className="bg-gray-50 text-sm font-medium text-gray-500">
         <th className="px-4 py-3 text-left">{t("name")}</th>
         <th className="w-32 px-10 py-3 text-left">{t("status")}</th>
-        <th className="px-10 py-3 text-left">{t("role")}</th>
         <th className="px-4 py-3 text-left">{t("contact_number")}</th>
       </tr>
     </thead>
@@ -226,9 +270,6 @@ const UserListRow = ({ user }: { user: UserReadMinimal }) => {
       </td>
       <td className="flex-0 px-6 py-4">
         <UserStatusIndicator user={user} addPadding />
-      </td>
-      <td id="role" className="px-10 py-4 text-sm">
-        {user.user_type}
       </td>
       <td id="contact" className="px-4 py-4 text-sm whitespace-nowrap">
         {user.phone_number ? formatPhoneNumberIntl(user.phone_number) : "-"}
