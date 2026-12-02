@@ -248,7 +248,6 @@
     } else if node.kind == "list" {
       let bodies = node.items.map(item => _rich-blocks(item.blocks))
       if node.items.any(item => item.checked != none) {
-        // A task item's checkbox takes the place of its bullet or number.
         let marker(i, item) = if item.checked != none { _checkbox(item.checked) } else if node.ordered {
           [#(node.start + i).]
         } else { [•] }

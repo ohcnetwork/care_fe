@@ -104,7 +104,7 @@ export function buildDispenseOrderPrintContent({
             : dispense.item.product.product_knowledge.name,
           joinInstructionTexts(
             instructions,
-            (di) => formatDosage(di, { print: true }),
+            formatDosage,
             INSTRUCTION_SEPARATOR,
           ),
           joinInstructionTexts(
