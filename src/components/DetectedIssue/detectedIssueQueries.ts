@@ -10,7 +10,6 @@ import {
   DetectedIssueResourceType,
   DetectedIssueRetrieve,
   DetectedIssueStatus,
-  isOpenDetectedIssue,
 } from "@/types/emr/detectedIssue/detectedIssue";
 import detectedIssueApi from "@/types/emr/detectedIssue/detectedIssueApi";
 import query from "@/Utils/request/query";
@@ -188,6 +187,7 @@ export function useOpenIssuesByRecord({
       ),
       queryFn: query(detectedIssueApi.byResources, {
         pathParams: { patientId },
+        // The server keeps only the open issues: closed ones show no alert.
         queryParams: { status: DETECTED_ISSUE_OPEN_STATUSES.join(",") },
         body: {
           encounter: encounterId,
@@ -201,9 +201,7 @@ export function useOpenIssuesByRecord({
     })),
     combine: (results) => {
       const byRecord: Record<string, DetectedIssueRetrieve[]> = {};
-      const open = results
-        .flatMap((result) => result.data?.results ?? [])
-        .filter((issue) => isOpenDetectedIssue(issue.status));
+      const open = results.flatMap((result) => result.data?.results ?? []);
       for (const issue of sortIssues(open, "open"))
         for (const resource of issue.resources)
           if (resource.resource_type === resourceType)
