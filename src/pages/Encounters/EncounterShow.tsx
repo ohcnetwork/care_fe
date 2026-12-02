@@ -175,8 +175,15 @@ export const EncounterShow = (props: Props) => {
           encounterId={selectedEncounterId}
           canAccess={canAccess}
           readOnly={!canWriteClinicalData}
+          heading={
+            <h1 className="min-w-0 truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {t(`ENCOUNTER_TAB__qnr_responses`)}
+            </h1>
+          }
         />
       ),
+      // The tab draws its own heading, on the same row as its filters.
+      hideTitle: true,
       shortcutId: "responses",
     },
     observations: {
