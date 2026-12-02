@@ -31,8 +31,10 @@ import type {
   QuestionnaireRead,
   SubjectType,
 } from "@/types/questionnaire/questionnaire";
+import type { QuestionnaireResponse as SubmittedResponse } from "@/types/questionnaire/questionnaireResponse";
 
 import { CopyLastButton } from "./CopyLastButton";
+import { EditResponseNotice } from "./EditResponseNotice";
 import { FillFormSection } from "./FillFormSection";
 import { FillHeader } from "./FillHeader";
 import {
@@ -66,13 +68,17 @@ interface FillPageBodyProps {
   localDraft: LoadedFillDraft | undefined;
   /** The overview's Continue action explicitly selected the local draft. */
   resumeLocalDraft?: boolean;
-  /** Resumed server draft, seeded into the primary form at creation. */
-  serverDraftResponses?: Record<string, QuestionnaireResponse>;
+  /** Answers seeded into the primary form at creation: a resumed server
+   *  draft, or the submitted response being edited. */
+  initialResponses?: Record<string, QuestionnaireResponse>;
   /** Answers that resumed draft could not carry onto the current
    *  questionnaire — surfaced, never dropped silently. */
   serverDraftDropped?: DroppedDraftAnswer[];
   continueDraftId?: string;
   serverDraft?: FormSubmissionRead;
+  /** The submitted response this session edits, and how many of its
+   *  answers the current questionnaire could not take. */
+  editedResponse?: { response: SubmittedResponse; skipped: number };
   exitTarget: string;
   contextRefreshFailed: boolean;
   isRetryingContext: boolean;
@@ -94,10 +100,11 @@ export function FillPageBody({
   scope,
   localDraft,
   resumeLocalDraft = false,
-  serverDraftResponses,
+  initialResponses,
   serverDraftDropped,
   continueDraftId,
   serverDraft,
+  editedResponse,
   exitTarget,
   contextRefreshFailed,
   isRetryingContext,
@@ -126,7 +133,7 @@ export function FillPageBody({
     addQuestionnaireFromPicker,
   } = useFillSessionForms({
     questionnaire,
-    serverDraftResponses,
+    initialResponses,
     getStore,
   });
 
@@ -196,12 +203,28 @@ export function FillPageBody({
     [retainedSnapshots],
   );
 
+  // The baseline is what the primary form was seeded with. Like its
+  // questionnaire, the seed is fixed for the session, while a refetch can
+  // re-derive `initialResponses` from a newer revision.
+  const editedResponseId = editedResponse?.response.id;
+  const seededResponses = forms.find(
+    (form) => form.isPrimary,
+  )?.initialResponses;
+  const edit = useMemo(
+    () =>
+      editedResponseId && seededResponses
+        ? { responseId: editedResponseId, baseline: seededResponses }
+        : undefined,
+    [editedResponseId, seededResponses],
+  );
+
   const { submit, isPending, serverErrors } = useSubmitFillSession({
     scrollContainer: scrollHost,
     forms,
     getStore,
     subject,
     continueDraftId,
+    edit,
     blockedFormLabels,
     onSuccess: () => {
       // Order matters: finishDraft flushes the pristine state before the
@@ -265,8 +288,21 @@ export function FillPageBody({
       toast.error(t("resolve_draft_before_saving"));
       return;
     }
+    // Saving an untouched edit would only replace the response with a copy.
+    if (editedResponse && !autosave.dirty) {
+      toast.info(t("no_changes_to_save"));
+      return;
+    }
     void submit();
-  }, [frozen, contextRefreshFailed, restoredDraftPending, submit, t]);
+  }, [
+    frozen,
+    contextRefreshFailed,
+    restoredDraftPending,
+    editedResponse,
+    autosave.dirty,
+    submit,
+    t,
+  ]);
 
   useEffect(() => {
     const saveOnShortcut = (event: KeyboardEvent) => {
@@ -378,7 +414,7 @@ export function FillPageBody({
       >
         {t("cancel")}
       </Button>
-      {serverDraftSave.canSaveDraft && (
+      {serverDraftSave.canSaveDraft && !editedResponse && (
         <Button
           type="button"
           variant="outline"
@@ -472,6 +508,12 @@ export function FillPageBody({
                 isRetryingContext={isRetryingContext}
                 onRetryContext={onRetryContext}
               />
+              {editedResponse && (
+                <EditResponseNotice
+                  response={editedResponse.response}
+                  skipped={editedResponse.skipped}
+                />
+              )}
               <ServerErrorsPanel errors={serverErrors} />
               {forms.map((form) => (
                 <FillFormSection
@@ -485,13 +527,19 @@ export function FillPageBody({
                   }
                   onStore={handleStore}
                   onRemove={forms.length > 1 ? removeForm : undefined}
-                  headerActions={<CopyLastButton subject={subject} />}
+                  headerActions={
+                    // The form already holds the answers being edited.
+                    editedResponse ? undefined : (
+                      <CopyLastButton subject={subject} />
+                    )
+                  }
                   frozen={frozen}
                 />
               ))}
               {/* A resumed SERVER draft is one questionnaire's
-                    submission by construction — no adding to it. */}
-              {!continueDraftId && (
+                    submission by construction — no adding to it. Nor is
+                    an edit of one submitted response. */}
+              {!continueDraftId && !editedResponse && (
                 <div className="mx-auto flex w-full max-w-3xl justify-center">
                   <QuestionnaireSearch
                     subjectType={pickerSubjectType}
