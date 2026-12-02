@@ -3815,6 +3815,7 @@
   "patient_search_phone_country": "Phone country: {{country}} (+{{code}})",
   "patient_search_placeholder_auto": "Phone or ID",
   "patient_search_placeholder_identifier": "Enter full ID",
+  "patient_search_placeholder_partial": "Type at least {{count}} letters",
   "patient_search_placeholder_phone": "Number",
   "patient_search_remove_again": "Backspace again to remove",
   "patient_search_remove_hint": "Backspace to remove",
