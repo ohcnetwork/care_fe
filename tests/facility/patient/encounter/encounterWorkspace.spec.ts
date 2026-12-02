@@ -4609,10 +4609,11 @@ test("one workspace selection configures encounter and clinical history layouts"
         body: { attribute: "scope", value: "all" },
       },
     ]);
-  // The encounter opens the layout's own first history tab.
-  await page
-    .getByRole("link", { name: "Clinical History", exact: true })
-    .click();
+  // H opens the layout's own first history tab, not Responses.
+  await expect(
+    page.getByRole("link", { name: "Clinical History", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("h");
   await expect(page).toHaveURL((url) =>
     url.pathname.endsWith("/history/background"),
   );

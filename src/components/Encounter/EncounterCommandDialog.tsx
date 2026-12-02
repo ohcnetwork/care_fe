@@ -86,7 +86,8 @@ export function EncounterCommandDialog({
   const { defaults, list, workspace } = useEncounterWorkspaces(
     encounter.encounter_class,
   );
-  const { tab: historyTab } = useClinicalHistoryEntryTab();
+  const { tab: historyTab, isLoading: isHistoryTabLoading } =
+    useClinicalHistoryEntryTab();
   // Serialized so the memos below compare plugin tab keys by value.
   const pluginTabKeys = JSON.stringify(
     Object.keys(useCareAppTabs<object>("encounterTabs")),
@@ -345,12 +346,17 @@ export function EncounterCommandDialog({
 
     // Actions group - different items based on encounter status
     const actionItems: ActionItem[] = [
-      {
-        id: "clinical-history",
-        label: t("see_clinical_history"),
-        shortcut: getShortcutDisplay("clinical-history"),
-        icon: <Component />,
-      },
+      // It opens the workspace's first history tab, so wait for the workspace.
+      ...(isHistoryTabLoading
+        ? []
+        : [
+            {
+              id: "clinical-history",
+              label: t("see_clinical_history"),
+              shortcut: getShortcutDisplay("clinical-history"),
+              icon: <Component />,
+            },
+          ]),
       {
         id: "view-location-history",
         label: t("location_history"),
@@ -528,6 +534,7 @@ export function EncounterCommandDialog({
     selectedEncounterPermissions.canCreateReferral,
     canNavigateToDetectedIssues,
     selectedEncounterPermissions.canReadDetectedIssue,
+    isHistoryTabLoading,
   ]);
 
   const findRecentActions = useCallback(

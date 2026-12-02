@@ -90,7 +90,12 @@ function ClinicalHistoryPage({
         <Separator orientation="vertical" />
         <div className="min-w-16 flex-1">
           {patient ? (
-            <h5 className="text-lg font-semibold whitespace-nowrap overflow-hidden text-ellipsis">
+            <h5
+              className="text-lg font-semibold whitespace-nowrap overflow-hidden text-ellipsis"
+              title={t("patient_clinical_history_page_title", {
+                name: patient.name,
+              })}
+            >
               {t("patient_clinical_history_page_title", {
                 name: patient.name,
               })}
