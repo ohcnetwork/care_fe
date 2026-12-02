@@ -180,9 +180,7 @@ export function CallNextTokenAction({
     return null;
   }
 
-  // With a service point to pick, the count covers only unassigned tokens.
-  const disabled =
-    isPending || isOpening || (!!servicePoint && waitingCount === 0);
+  const disabled = isPending || isOpening || waitingCount === 0;
   const count = waitingCount !== undefined && (
     <span
       className={
