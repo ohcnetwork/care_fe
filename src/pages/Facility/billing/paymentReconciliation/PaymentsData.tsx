@@ -170,7 +170,9 @@ export default function PaymentsData({
         reconciliation_type: qParams.reconciliation_type,
         method: qParams.method,
         location: qParams.location,
-        ordering: qParams.ordering,
+        // Payments recorded in the same minute share a payment time. `created_date`
+        // breaks the tie so that limit-offset pages don't overlap or skip payments.
+        ordering: qParams.ordering && `${qParams.ordering},created_date`,
         created_by: qParams.created_by,
       },
     }),
