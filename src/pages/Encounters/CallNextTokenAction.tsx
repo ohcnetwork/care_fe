@@ -22,7 +22,7 @@ import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import { useOpenTokenEncounter } from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { preferredServicePointCategoryAtom } from "@/pages/Facility/queues/usePreferredServicePointCategory";
-import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import { AppointmentRead } from "@/types/scheduling/schedule";
 import {
   renderTokenNumber,
@@ -55,7 +55,8 @@ export function CallNextTokenAction({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { facility } = useCurrentFacility();
+  // The chart also opens outside a facility (organization routes): no action.
+  const { facility } = useCurrentFacilitySilently();
   const { hasPermission } = usePermissions();
   const { canWriteToken } = getPermissions(
     hasPermission,

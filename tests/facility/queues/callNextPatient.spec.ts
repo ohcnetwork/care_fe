@@ -172,7 +172,6 @@ async function mockApi(page: Page, handlers: Record<string, Handler>) {
 const tokenPath = (id = "") =>
   `/api/v1/facility/${facilityId}/token/queue/${queueId}/token/${id ? `${id}/` : ""}`;
 
-/** Opens the encounter the token route redirects to. */
 /** The token's detail, with its booking and (if any) its encounter. */
 const tokenHandler =
   (
