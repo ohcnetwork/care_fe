@@ -622,6 +622,22 @@ test("formatDosage: prints keep each number with its unit, screens don't", () =>
   );
 });
 
+test("prescriptions: on A5 a 7-letter word stays inside the Duration column", async () => {
+  // `fit-words` doesn't measure words under `_min-long-word` (8) letters.
+  const medications = ["Ongoing", "STOPPED", "Monthly"].map((duration, i) => {
+    const entry = medication({ index: String(i + 1) });
+    entry.instructions[0].duration = duration;
+    return entry;
+  });
+  const pdf = await compile(
+    "prescriptions",
+    prescriptionsContent(medications),
+    "a5",
+  );
+
+  assertReadable(pdf);
+});
+
 test("prescriptions: a dose too wide for its cell breaks after the number instead of running over", async () => {
   // "100 international" is wider than the A5 Dosage column.
   const dosage = formatDosage(
@@ -659,6 +675,7 @@ const INVOICE_LABELS = Object.fromEntries(
     "net_amount",
     "no_address_provided",
     "no_charge_items",
+    "notes",
     "payment_method",
     "payment_terms",
     "qty",
@@ -688,6 +705,7 @@ const invoiceContent = (
   totals: { components: [], net: "₹0.00", gross: "₹0.00" },
   payments: null,
   credit_notes: null,
+  note: null,
   payment_terms: null,
   created_by: "Dr. Test",
   location: null,
@@ -828,6 +846,23 @@ test("prescriptions: the prescription note's Markdown prints as formatting", asy
 
   assertFormatted(pdf);
   assert.ok(pdf.text.includes("Note:"), "the note's label is missing");
+});
+
+test("prescriptions: in a list mixing task and plain items, a task shows its checkbox instead of a bullet", async () => {
+  const content = prescriptionsContent();
+  content.prescriptions[0].note = richTextToPrint(
+    "- [x] Blood test done\n- [ ] Review in a week\n- Drink plenty of water",
+  );
+  const { text } = await compile("prescriptions", content);
+
+  for (const words of ["Blood test done", "Review in a week"]) {
+    assert.ok(text.includes(words), `"${words}" is missing`);
+  }
+  assert.equal(
+    text.split("•").length - 1,
+    1,
+    "only the plain item has a bullet",
+  );
 });
 
 test("appointment: the note's Markdown prints as formatting", async () => {
@@ -1004,6 +1039,7 @@ test("drug chart: a section's title moves with its chart", async () => {
                 summaries: ["1 tablet · Oral"],
                 orders: null,
                 counts: Array(28).fill(0),
+                times: Array.from({ length: 28 }, () => []),
               },
             ],
           },
@@ -1198,9 +1234,10 @@ test("user-entered text: long unbroken values wrap on A5 in every print", async 
           identifiers: [{ label: "ABHA address", value: code("ABHA") }],
           address: code("ADDRESS"),
         },
+        note: code("INVOICENOTE"),
         payment_terms: code("TERMS"),
       }),
-      [code("ABHA"), code("ADDRESS"), code("TERMS")],
+      [code("ABHA"), code("ADDRESS"), code("INVOICENOTE"), code("TERMS")],
     ],
     [
       "appointment",
