@@ -77,7 +77,8 @@ interface Props {
   /** The appointment's schedule defaults: the encounter type and departments
    * are prefilled and the care team is assigned once the encounter is created.
    * If they name both an encounter type and a department, the trigger creates
-   * the encounter right away instead of opening the form. */
+   * the encounter right away instead of opening the form. If they name a
+   * questionnaire, the redirect opens that form inside the new encounter. */
   scheduleDefaults?: ScheduleEncounterDefaults;
   trigger?: React.ReactNode;
   disabled?: boolean;
@@ -115,6 +116,7 @@ export default function CreateEncounterForm({
   useShortcutSubContext();
   const defaultOrganizations = scheduleDefaults?.organizations ?? [];
   const defaultCareTeam = scheduleDefaults?.care_team ?? [];
+  const scheduleQuestionnaireId = scheduleDefaults?.questionnaire_id;
   // Fall back to the deployment default if this deployment doesn't offer the
   // schedule's encounter type.
   const scheduleEncounterType = scheduleDefaults?.encounter_type;
@@ -209,18 +211,32 @@ export default function CreateEncounterForm({
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["encounters", patientId] });
       onSuccess?.(data);
-      if (!disableRedirectOnSuccess) {
+      if (disableRedirectOnSuccess) return;
+      // Open the schedule's form directly so the clinician starts charting
+      // without another click. Referral flows need the encounter page, so
+      // they keep it.
+      if (scheduleQuestionnaireId && !redirectQueryParams) {
         navigate({
-          to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
+          to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
           params: {
             facilityId,
             patientId,
             encounterId: data.id,
-            tab: "updates",
+            questionnaireId: scheduleQuestionnaireId,
           },
-          search: redirectQueryParams,
         });
+        return;
       }
+      navigate({
+        to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
+        params: {
+          facilityId,
+          patientId,
+          encounterId: data.id,
+          tab: "updates",
+        },
+        search: redirectQueryParams,
+      });
     },
   });
 
