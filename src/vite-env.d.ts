@@ -27,6 +27,7 @@ interface ImportMetaEnv {
   readonly REACT_ALLOWED_ENCOUNTER_CLASSES?: string;
   readonly REACT_ALLOWED_LOCALES?: string;
   readonly REACT_ENABLED_APPS?: string;
+  readonly REACT_ENABLED_DEV_TOOLS?: string;
   readonly REACT_DEFAULT_PAYMENT_TERMS?: string;
   readonly REACT_OBSERVATION_PLOTS_CONFIG_URL?: string;
   readonly REACT_APP_RESEND_OTP_TIMEOUT?: string;
