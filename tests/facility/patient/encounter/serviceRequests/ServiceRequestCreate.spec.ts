@@ -189,7 +189,7 @@ test.describe("Patient Service Request Tab", () => {
   });
 
   test("should undo unticking a definition", async ({ page }) => {
-    const [first, second] = ACTIVITY_DEFINITIONS;
+    const [first, second, third] = ACTIVITY_DEFINITIONS;
     await page.goto(
       `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
     );
@@ -215,17 +215,23 @@ test.describe("Patient Service Request Tab", () => {
       .click();
     await setTicked(first, true);
     await setTicked(second, true);
-    await expect(cards).toHaveCount(2);
+    await setTicked(third, true);
+    await expect(cards).toHaveCount(3);
+    await setTicked(third, false);
     await setTicked(first, false);
     await page.getByRole("button", { name: /^Done\b/ }).click();
     await expect(cards).toHaveCount(1);
 
     // Unticking drops the card's details, so the toast offers to restore it,
-    // back in its place.
-    const toast = page
-      .locator("li[data-sonner-toast]")
-      .filter({ hasText: `Removed ${first}` });
-    await toast.getByRole("button", { name: "Undo", exact: true }).click();
+    // back in its place. Only the latest untick keeps its toast; the short
+    // timeout keeps the earlier toast from closing on its own first.
+    const toasts = page.locator("li[data-sonner-toast]");
+    const earlier = toasts.filter({ hasText: `Removed ${third}` });
+    await expect(earlier).toHaveCount(0, { timeout: 2_000 });
+    await toasts
+      .filter({ hasText: `Removed ${first}` })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText(first);
     await expect(cards.nth(1)).toContainText(second);

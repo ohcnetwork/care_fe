@@ -805,6 +805,7 @@ export function ServiceRequestQuestion({
 
   // Ticking a definition adds its service request; unticking removes every
   // service request made from it.
+  const undoToastId = useRef<string | number | undefined>(undefined);
   const handleActivityDefinitionsChange = (slugs: string[]) => {
     const ticked = new Set(slugs);
     const selected = new Set(selectedSlugs);
@@ -820,7 +821,10 @@ export function ServiceRequestQuestion({
     if (removed.length === 0) return;
     writeServiceRequests(kept);
     // Unticking is one click and drops the card's details, so offer undo.
-    toast(
+    // Only the latest untick can be undone, so unticking several in a row
+    // doesn't stack toasts. Without an id, `dismiss` closes every toast.
+    if (undoToastId.current !== undefined) toast.dismiss(undoToastId.current);
+    undoToastId.current = toast(
       removed.length === 1
         ? t("service_request_removed", {
             name: removed[0].sr.service_request.title,
