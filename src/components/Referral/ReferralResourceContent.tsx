@@ -8,7 +8,6 @@ import {
   formatDosage,
   formatDuration,
   formatFrequency,
-  formatSig,
 } from "@/components/Medicine/utils";
 import { DiagnosisCard } from "@/components/Patient/diagnosis/DiagnosisTable";
 import { Badge } from "@/components/ui/badge";
@@ -200,7 +199,10 @@ export function ReferralResourceContent({
               formatDosage(instruction),
               formatFrequency(instruction),
               formatDuration(instruction),
-              formatSig(instruction),
+              // As plain values: formatSig joins them with English words.
+              instruction.route?.display,
+              instruction.method?.display,
+              instruction.site?.display,
               formatAdditionalInstructions(instruction),
             ]
               .filter(Boolean)
