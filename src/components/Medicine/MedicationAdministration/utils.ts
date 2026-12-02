@@ -204,10 +204,13 @@ export function groupMedicationsByProduct(
 export function getLatestActiveRequest(
   group: GroupedMedication,
 ): MedicationRequestRead | null {
-  const activeRequests = group.requests.filter((r) =>
-    ACTIVE_MEDICATION_STATUSES.includes(
-      r.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
-    ),
+  // An order on hold is still running, but it is not given until resumed.
+  const activeRequests = group.requests.filter(
+    (r) =>
+      r.status !== "on_hold" &&
+      ACTIVE_MEDICATION_STATUSES.includes(
+        r.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
+      ),
   );
 
   if (activeRequests.length === 0) return null;
