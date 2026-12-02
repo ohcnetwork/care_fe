@@ -47,6 +47,7 @@ import { MedicineAdminDialog } from "./MedicineAdminDialog";
 import { MedicineAdminSheet } from "./MedicineAdminSheet";
 import {
   GroupedMedication,
+  LAST_ADMINISTERED_STATUSES,
   TIME_SLOTS,
   createMedicationAdministrationRequest,
   getLatestActiveRequest,
@@ -173,7 +174,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   const queryClient = useQueryClient();
 
   // Queries
-  const { data: activeMedications } = useQuery({
+  const {
+    data: activeMedications,
+    isLoadingError: activeMedicationsFailed,
+    refetch: refetchActiveMedications,
+  } = useQuery({
     queryKey: [
       "medication_requests_active",
       patientId,
@@ -181,11 +186,10 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       selectedProductType,
       facilityId,
     ],
-    queryFn: query(medicationRequestApi.list, {
+    queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
       queryParams: {
         encounter: encounterId,
-        limit: 1000,
         status: ACTIVE_MEDICATION_STATUSES.join(","),
         facility: facilityId,
         ...(selectedProductType === ProductKnowledgeType.medication
@@ -197,7 +201,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     staleTime: 10 * 1000,
   });
 
-  const { data: stoppedMedications } = useQuery({
+  const {
+    data: stoppedMedications,
+    isLoadingError: stoppedMedicationsFailed,
+    refetch: refetchStoppedMedications,
+  } = useQuery({
     queryKey: [
       "medication_requests_stopped",
       patientId,
@@ -205,11 +213,10 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       selectedProductType,
       facilityId,
     ],
-    queryFn: query(medicationRequestApi.list, {
+    queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
       queryParams: {
         encounter: encounterId,
-        limit: 1000,
         status: INACTIVE_MEDICATION_STATUSES.join(","),
         facility: facilityId,
         ...(selectedProductType === ProductKnowledgeType.medication
@@ -231,10 +238,9 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       selectedProductType,
       facilityId,
     ],
-    queryFn: query(medicationRequestApi.list, {
+    queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
       queryParams: {
-        limit: 1000,
         status: MEDICATION_HISTORY_STATUSES.join(","),
         facility: facilityId,
         ...(selectedProductType === ProductKnowledgeType.medication
@@ -255,14 +261,15 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     [canListPreviousMedications, patientMedications?.results, encounterId],
   );
 
-  const { data: administrations } = useQuery({
+  const {
+    data: administrations,
+    isLoadingError: administrationsFailed,
+    refetch: refetchAdministrations,
+  } = useQuery({
     queryKey: ["medication_administrations", patientId, encounterId],
-    queryFn: query(medicationAdministrationApi.list, {
+    queryFn: query.paginated(medicationAdministrationApi.list, {
       pathParams: { patientId },
-      queryParams: {
-        encounter: encounterId,
-        limit: 1000, // Increased to fetch more historical administrations
-      },
+      queryParams: { encounter: encounterId },
     }),
     enabled: !!patientId && canAccess,
   });
@@ -284,6 +291,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       performers: Record<string, string>;
     }>(
       (acc, admin) => {
+        if (!LAST_ADMINISTERED_STATUSES.includes(admin.status)) return acc;
+
         const existingDate = acc.dates[admin.request];
         const adminDate = new Date(admin.occurrence_period_start);
 
@@ -570,7 +579,33 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   );
 
   let content;
-  if (!activeMedications || !stoppedMedications) {
+  // A failed load must not look like an empty chart, or a chart still loading.
+  if (
+    activeMedicationsFailed ||
+    stoppedMedicationsFailed ||
+    administrationsFailed
+  ) {
+    content = (
+      <div
+        role="alert"
+        className="min-h-[200px] flex flex-col items-center justify-center gap-3"
+      >
+        <p className="text-sm text-gray-500">
+          {t("failed_to_load_administration_chart")}
+        </p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (activeMedicationsFailed) void refetchActiveMedications();
+            if (stoppedMedicationsFailed) void refetchStoppedMedications();
+            if (administrationsFailed) void refetchAdministrations();
+          }}
+        >
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  } else if (!activeMedications || !stoppedMedications || !administrations) {
     content = (
       <div className="min-h-[200px] flex items-center justify-center">
         <TableSkeleton count={5} />
@@ -805,10 +840,12 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   className="text-emerald-600 border-emerald-600 hover:bg-emerald-50"
                   onClick={() => setIsSheetOpen(true)}
                   disabled={
-                    !activeMedications?.results?.length &&
-                    !(
-                      includePreviousPrescriptions && previousMedications.length
-                    )
+                    (!activeMedications?.results?.length &&
+                      !(
+                        includePreviousPrescriptions &&
+                        previousMedications.length
+                      )) ||
+                    !administrations
                   }
                 >
                   <CareIcon
