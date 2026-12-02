@@ -41,6 +41,7 @@ import {
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import query from "@/Utils/request/query";
+import { HTTPError } from "@/Utils/request/types";
 
 // Product knowledge card component for mobile view
 function ProductKnowledgeCard({
@@ -200,15 +201,20 @@ export function ProductKnowledgeListContent({
   const selectedTags = tagQueries
     .map((tagQuery) => tagQuery.data)
     .filter((tag): tag is TagConfig => !!tag);
-  // Tags whose details are still loading stay in the filter.
-  const loadingTagIds = tagIds.filter(
-    (_, index) => tagQueries[index]?.isPending,
+  const isTagNotFound = (index: number) => {
+    const error = tagQueries[index]?.error;
+    return error instanceof HTTPError && error.status === 404;
+  };
+  // Tags without details yet stay in the filter: they are still loading, or
+  // their lookup failed for a reason that may pass.
+  const unresolvedTagIds = tagIds.filter(
+    (_, index) => !tagQueries[index]?.data && !isTagNotFound(index),
   );
   const failedTagKey = tagIds
-    .filter((_, index) => tagQueries[index]?.isError)
+    .filter((_, index) => isTagNotFound(index))
     .join(",");
 
-  // A tag whose lookup failed cannot be shown or deselected in the selector,
+  // A tag that does not exist cannot be shown or deselected in the selector,
   // so remove it from the filter.
   useEffect(() => {
     if (!failedTagKey) return;
@@ -298,8 +304,9 @@ export function ProductKnowledgeListContent({
             onChange={(tags) => {
               updateQuery({
                 tags:
-                  [...loadingTagIds, ...tags.map((tag) => tag.id)].join(",") ||
-                  undefined,
+                  [...unresolvedTagIds, ...tags.map((tag) => tag.id)].join(
+                    ",",
+                  ) || undefined,
               });
             }}
             resource={TagResource.PRODUCT_KNOWLEDGE}
@@ -309,9 +316,9 @@ export function ProductKnowledgeListContent({
               <Button variant="outline" className="w-full sm:w-auto">
                 <Hash className="size-4" />
                 {t("tags_proper")}
-                {selectedTags.length + loadingTagIds.length > 0 && (
+                {selectedTags.length + unresolvedTagIds.length > 0 && (
                   <Badge variant="secondary" size="xs" counter>
-                    {selectedTags.length + loadingTagIds.length}
+                    {selectedTags.length + unresolvedTagIds.length}
                   </Badge>
                 )}
               </Button>
