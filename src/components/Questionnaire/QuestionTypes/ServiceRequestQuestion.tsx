@@ -1000,6 +1000,7 @@ export function ServiceRequestQuestion({
             facilityId={facilityId}
             serviceRequests={pendingServiceRequests.results}
             currentEncounterId={encounterId}
+            disabled={disabled}
           />
         )
       )}

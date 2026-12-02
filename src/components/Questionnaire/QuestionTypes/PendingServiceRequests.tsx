@@ -51,12 +51,14 @@ interface PendingServiceRequestsProps {
   facilityId: string;
   serviceRequests: ServiceRequestReadSpec[];
   currentEncounterId: string;
+  disabled?: boolean;
 }
 
 export function PendingServiceRequests({
   facilityId,
   serviceRequests,
   currentEncounterId,
+  disabled,
 }: PendingServiceRequestsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -198,8 +200,9 @@ export function PendingServiceRequests({
                         title: serviceRequest.title,
                       })}
                       disabled={
-                        isCancelling &&
-                        cancelling?.serviceRequest.id === serviceRequest.id
+                        disabled ||
+                        (isCancelling &&
+                          cancelling?.serviceRequest.id === serviceRequest.id)
                       }
                     >
                       <MoreVertical />
@@ -253,8 +256,9 @@ export function PendingServiceRequests({
             : t("cancel_order")
         }
         variant="destructive"
+        disabled={disabled}
         onConfirm={() => {
-          if (cancelTarget) cancelServiceRequest(cancelTarget);
+          if (cancelTarget && !disabled) cancelServiceRequest(cancelTarget);
           setCancelTarget(null);
         }}
       />
