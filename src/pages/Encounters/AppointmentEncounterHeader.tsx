@@ -181,8 +181,8 @@ export const AppointmentEncounterHeader = ({
   canWritePrimaryEncounter: boolean;
 }) => {
   const { t } = useTranslation();
-  const isCompact =
-    useBreakpoints({ default: true, md: false }) && !!appointment;
+  const isNarrow = useBreakpoints({ default: true, md: false });
+  const isCompact = isNarrow && !!appointment;
   const queryClient = useQueryClient();
 
   const { completeEverything, completeAppointment, isPending } =
@@ -390,7 +390,7 @@ const AppointmentEncounterHeaderActions = ({
           type="button"
           variant="outline_primary"
           size="sm"
-          className="h-auto min-h-8 max-w-full whitespace-normal shadow-none"
+          className="h-auto min-h-11 max-w-full whitespace-normal shadow-none md:min-h-8"
           onClick={onStart}
           disabled={isPending}
         >
@@ -406,7 +406,7 @@ const AppointmentEncounterHeaderActions = ({
       aria-label={t("encounter_actions")}
       className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
     >
-      {encounter.appointment?.status !== AppointmentStatus.FULFILLED && (
+      {canCloseAppointment && (
         <span className="hidden text-sm text-gray-700 xl:inline">
           {t("how_would_you_like_to_finish_this_visit")}
         </span>
@@ -416,7 +416,7 @@ const AppointmentEncounterHeaderActions = ({
           type="button"
           variant="outline_primary"
           size="sm"
-          className="h-auto min-h-8 max-w-full whitespace-normal shadow-none"
+          className="h-auto min-h-11 max-w-full whitespace-normal shadow-none md:min-h-8"
           disabled={isPending}
           onClick={onComplete}
         >
@@ -430,7 +430,7 @@ const AppointmentEncounterHeaderActions = ({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-8 shrink-0"
+                className="size-11 shrink-0 md:size-8"
                 aria-label={t("more_actions")}
               >
                 <DotsVerticalIcon
