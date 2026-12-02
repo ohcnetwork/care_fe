@@ -2908,6 +2908,7 @@
   "medication_field_error": "{{medication}}: {{error}}",
   "medication_history": "Medication History",
   "medication_list_truncated_warning": "Showing {{shown}} of {{total}} medications. Some older medications may not be displayed due to the large number of records.",
+  "medication_no_longer_administrable": "This order was put on hold or stopped, so a dose cannot be recorded for it.",
   "medication_orders_count": "{{name}} ({{count}} orders)",
   "medication_request_prescription": "Medication Request Prescription",
   "medication_request_removed_successfully": "Medication request removed successfully",

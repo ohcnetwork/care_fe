@@ -323,6 +323,17 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     [activeMedications],
   );
 
+  // The dialog holds the order as it was when it opened. A new dose is blocked
+  // when the order has since been put on hold or stopped. A recorded dose can
+  // still be edited.
+  const dialogOrderIneligible =
+    !!selectedMedication &&
+    !administrationRequest?.id &&
+    !!activeMedications &&
+    !administrableMedications.some(
+      (medication) => medication.id === selectedMedication.id,
+    );
+
   // Handlers
   const handlePreviousSlot = useCallback(() => {
     if (!canGoBack) return;
@@ -755,6 +766,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             lastAdministeredDetails?.performers[selectedMedication.id]
           }
           administrationRequest={administrationRequest}
+          blockedReason={
+            dialogOrderIneligible
+              ? t("medication_no_longer_administrable")
+              : undefined
+          }
           patientId={patientId}
           otherGroupRequests={
             // An order on hold cannot be picked to administer.

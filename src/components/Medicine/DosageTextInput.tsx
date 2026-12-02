@@ -51,9 +51,9 @@ export function DosageTextInput({
       onSearch={(text) => {
         setSearchQuery(text);
         // Typed text is kept as it is typed: it does not need to be picked
-        // from the list. Spaces alone clear the value. An empty search is
-        // left alone: it also comes from the list being reset.
-        if (text) onChange(text.trim());
+        // from the list. Deleting all of it clears the value. The list calls
+        // this only for what the user types.
+        onChange(text.trim());
       }}
       placeholder={t("frequency_placeholder")}
       inputPlaceholder={t("dosage_input_placeholder")}
