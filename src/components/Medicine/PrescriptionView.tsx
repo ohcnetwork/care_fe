@@ -14,6 +14,7 @@ import { Markdown } from "@/components/ui/markdown";
 import { HrefLink } from "@/lib/router/HrefLink";
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
 import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { formatDateTime, formatName } from "@/Utils/utils";
 
@@ -110,29 +111,24 @@ export default function PrescriptionView({
               )}
             </ButtonHrefLink>
           )}
-          {!!facilityId && prescription && prescriptionId && (
-            <Button
-              variant="outline"
-              disabled={!hasMedications}
-              size="sm"
-              className="text-gray-950 hover:text-gray-700 h-9"
-            >
-              <HrefLink href={`../../prescription/${prescriptionId}/print`}>
-                <CareIcon icon="l-print" className="mr-2" />
-                {t("print")}
-              </HrefLink>
-            </Button>
-          )}
           {!!facilityId && (
             <Button
+              asChild
               variant="outline"
               disabled={!hasMedications}
               size="sm"
-              className="text-gray-950 hover:text-gray-700 h-9"
+              className="text-gray-950 hover:text-gray-700 h-9 aria-disabled:pointer-events-none aria-disabled:opacity-50"
             >
-              <HrefLink href={`../${encounterId}/prescriptions/print`}>
+              <HrefLink
+                href={
+                  prescriptionId
+                    ? `../../prescription/${prescriptionId}/print`
+                    : `../${encounterId}/prescriptions/print`
+                }
+              >
                 <CareIcon icon="l-print" className="mr-2" />
-                {t("print_all_prescriptions")}
+                {prescriptionId ? t("print") : t("print_all_prescriptions")}
+                <ShortcutBadge actionId="print-button" />
               </HrefLink>
             </Button>
           )}

@@ -133,11 +133,11 @@ export function DiagnosticReportReviewContent({
             <ButtonLink
               variant="outline"
               className="flex items-center gap-2"
-              to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
+              to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
               params={{
                 facilityId,
                 patientId,
-                diagnosticReportId: report.id,
+                diagnosticReportIds: report.id,
               }}
             >
               <Printer className="size-4" />

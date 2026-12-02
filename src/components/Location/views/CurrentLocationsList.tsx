@@ -16,6 +16,7 @@ interface CurrentLocationsListProps {
     | "editingState"
     | "setEditingState"
     | "isPending"
+    | "minStartTime"
     | "onMove"
     | "onComplete"
     | "onUpdateTime"
@@ -46,6 +47,7 @@ export function CurrentLocationsList({
     editingState,
     setEditingState,
     isPending,
+    minStartTime,
     onMove,
     onComplete,
     onUpdateTime,
@@ -65,6 +67,7 @@ export function CurrentLocationsList({
       location={location}
       status={status}
       editingState={editingState}
+      minStartTime={minStartTime}
       setEditingState={setEditingState}
       handleCancelEdit={onCancelEdit}
       handleConfirmEdit={onConfirmEdit}

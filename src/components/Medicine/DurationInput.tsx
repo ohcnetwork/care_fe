@@ -403,6 +403,9 @@ export function DurationInput({
               mode="range"
               selected={draftRange}
               onSelect={setDraftRange}
+              // Open on the current period's start, so dates being edited
+              // (e.g. copied from a past order) are in view.
+              defaultMonth={draftRange?.from}
               numberOfMonths={1}
               autoFocus
             />
