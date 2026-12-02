@@ -28,7 +28,7 @@ import { MedicationStatusMenu } from "@/components/Medicine/MedicationStatusMenu
 
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   displayMedicationName,
   MEDICATION_REQUEST_STATUS_COLORS,
@@ -120,12 +120,14 @@ export default function EncounterActiveMedications({
           facilityId={facilityId}
         />
         {!!facilityId && (
-          <Button variant="outline" asChild className="ml-auto">
-            <HrefLink href={`../${encounterId}/prescriptions/print`}>
-              <PrinterIcon className="size-4" />
-              {t("print")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            variant="outline"
+            className="ml-auto"
+            href={`../${encounterId}/prescriptions/print`}
+          >
+            <PrinterIcon className="size-4" />
+            {t("print")}
+          </ButtonHrefLink>
         )}
       </div>
 

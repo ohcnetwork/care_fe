@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowUpRightSquare, PlusIcon, TabletsIcon } from "lucide-react";
 import * as React from "react";
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Pagination from "@/components/Common/Pagination";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { DispenseButton } from "@/components/Consumable/DispenseButton";
@@ -188,19 +188,19 @@ export default function EncounterDispenseHistory({
                   </div>
                 </div>
                 {!!facilityId && (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
-                      params={{
-                        facilityId,
-                        locationId: order.location.id,
-                        dispenseOrderId: order.id,
-                      }}
-                    >
-                      <ArrowUpRightSquare className="size-4" />
-                      {t("view_order")}
-                    </Link>
-                  </Button>
+                  <ButtonLink
+                    variant="outline"
+                    size="sm"
+                    to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+                    params={{
+                      facilityId,
+                      locationId: order.location.id,
+                      dispenseOrderId: order.id,
+                    }}
+                  >
+                    <ArrowUpRightSquare className="size-4" />
+                    {t("view_order")}
+                  </ButtonLink>
                 )}
               </div>
               <div className="overflow-x-auto px-2 pb-2">
