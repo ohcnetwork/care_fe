@@ -279,6 +279,7 @@ export const TokenSlotButton = ({
       size="lg"
       type="button"
       variant={selectedSlotId === slot.id ? "primary" : "outline"}
+      aria-pressed={selectedSlotId === slot.id}
       onClick={onClick}
       disabled={slot.allocated === availability.tokens_per_slot}
       className={cn(

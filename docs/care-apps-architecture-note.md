@@ -76,6 +76,35 @@ Host-to-plugin data sharing via `window` globals (set in `src/index.tsx`):
 - `window.__CORE_ENV__` — The full `careConfig` object (API URLs, feature flags, locale settings, plugin config).
 - `window.__CARE_PLUGIN_RUNTIME__` — Plugin-specific runtime metadata (`{ meta: PlugConfigMeta }`) set by `PluginEngine` after the plugin manifest loads.
 
+## Hiding core navigation items
+
+A plugin hides sidebar links by listing their ids in `hiddenNavItems`:
+
+```ts
+const manifest = {
+  plugin: "care_example_fe",
+  hiddenNavItems: ["facility.queues", "facility.billing"],
+};
+```
+
+- `NavMain` applies the list to every sidebar. `NavigationLink.id` is required, so every link can be hidden. A hidden child link (`facility.billing.invoices`) leaves its parent in place; a parent whose children are all hidden is removed.
+- A link is hidden if any enabled plugin lists it. Section labels and empty sections behave as they do for links hidden by permissions.
+- Hiding only removes the link. The page still opens by URL, and the backend still enforces permissions. To send users elsewhere, override the page component (see `docs/care-apps-plugin-overrides.md`).
+- Ids are part of the plugin contract: do not rename them.
+- Links a plugin adds (`navItems`, `billingNavItems`, `adminNavItems`, `userNavItems`) need an id too. Start it with the plugin name (`care_example_fe.reports`) so it does not clash with core or another plugin. `userNavItems` render in the user menu, not `NavMain`, so they cannot be hidden.
+
+| Sidebar                                                                        | Ids                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facility (`facility/facility-nav.tsx`)                                         | `facility.overview`, `facility.appointments`, `facility.queues`, `facility.patients`, `facility.encounters`, `facility.locations`, `facility.services`, `facility.referrals`, `facility.resources`, `facility.users`, `facility.billing` (`.accounts`, `.invoices`, `.payments`), `facility.settings`                                                |
+| Facility settings (`facility/settings/facility-settings-nav.tsx`)              | `facility.settings.<page>`, where `<page>` is the page's path after `settings/` (`facility.settings.general`, `facility.settings.print-templates`, `facility.settings.template`, …); billing pages are `facility.settings.billing.<page>` (`facility.settings.billing.tax_codes`, …)                                                                 |
+| Location (`facility/location/location-nav.tsx`)                                | `location.overview`, `location.beds`, `location.service_requests`, `location.pharmacy` (`.prescription_queue`, `.dispense`, `.medication_return`), `location.inventory` (`.items`, `.to_receive`, `.to_dispatch`, `.purchase_orders`, `.purchase_deliveries`), `location.schedule`, `location.appointments`, `location.queues`, `location.responses` |
+| Service (`facility/service/service-nav.tsx`)                                   | `service.locations`, `service.schedule`, `service.appointments`, `service.queues`                                                                                                                                                                                                                                                                    |
+| Admin (`admin-nav.tsx`)                                                        | `admin.questionnaires`, `admin.actions`, `admin.immunization_policies`, `admin.valuesets`, `admin.patient_identifier_config`, `admin.tag_config`, `admin.rbac` (`.permissions`, `.roles`), `admin.organizations` (`.govt`, `.suppliers`, `.responsibilities`), `admin.workspaces`, `admin.apps`                                                      |
+| Patient portal (`patient-nav.tsx`)                                             | `patient.appointments`, `patient.nearby_facilities`                                                                                                                                                                                                                                                                                                  |
+| Organizations, responsibilities (`org-nav.tsx`, `responsibility-switcher.tsx`) | `organization.<organization id>`, `responsibility.<organization id>`                                                                                                                                                                                                                                                                                 |
+
+A child id in parentheses is the parent id plus that suffix: `.invoices` under `facility.billing` is `facility.billing.invoices`. Paths are relative to `src/components/ui/sidebar/`.
+
 ## Encounter workspace widgets
 
 Core widgets reuse the same components as the standard encounter Overview. A

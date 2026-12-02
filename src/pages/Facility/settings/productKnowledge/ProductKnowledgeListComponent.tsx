@@ -194,7 +194,7 @@ export function ProductKnowledgeListContent({
         category: categorySlug,
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
-        name: qParams.search,
+        alternate_names: qParams.search,
         product_type: qParams.product_type,
         status: qParams.status,
       },
