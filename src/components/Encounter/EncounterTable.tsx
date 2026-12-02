@@ -13,7 +13,6 @@ import {
   viewEncounterParams,
 } from "@/components/Encounter/EncounterCardParts";
 import { Badge, BadgeVariant } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -31,6 +30,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   ENCOUNTER_CLASSES_COLORS,
   ENCOUNTER_PRIORITY_COLORS,
@@ -339,19 +339,15 @@ function EncounterTableRow({
           <EncounterActions encounter={encounter} triggerSize="default" />
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <ButtonLink
                 variant="ghost"
                 size="icon"
                 aria-label={t("view_encounter")}
-                asChild
+                to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
+                params={viewEncounterParams(encounter, facilityId)}
               >
-                <Link
-                  to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
-                  params={viewEncounterParams(encounter, facilityId)}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </Link>
-              </Button>
+                <ChevronRight aria-hidden="true" />
+              </ButtonLink>
             </TooltipTrigger>
             <TooltipContent>{t("view_encounter")}</TooltipContent>
           </Tooltip>

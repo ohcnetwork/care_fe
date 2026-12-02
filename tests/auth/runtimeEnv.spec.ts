@@ -12,7 +12,7 @@ test.describe("Runtime env overrides", () => {
     await page.goto("/");
 
     await expect(
-      page.getByRole("button", { name: /patient sign-in/i }),
+      page.getByRole("link", { name: /patient sign-in/i }),
     ).toBeVisible();
   });
 
@@ -116,7 +116,7 @@ test.describe("Runtime env overrides", () => {
     await page.unroute("**/runtime-env.js");
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(
-      page.getByRole("button", { name: /patient sign-in/i }),
+      page.getByRole("link", { name: /patient sign-in/i }),
     ).toBeVisible();
   });
 });

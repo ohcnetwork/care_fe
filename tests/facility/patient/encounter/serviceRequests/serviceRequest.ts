@@ -16,7 +16,8 @@ export const PRIORITIES = ["Routine", "Urgent", "ASAP", "Stat"];
 export interface ServiceRequestTestData {
   activityDefinition: string;
   priority: string;
-  navigateCategories: string[];
+  /** The root category that holds the activity definition. */
+  category: string;
   status: string;
   bodySite?: string;
   patientInstruction?: string;
@@ -45,7 +46,7 @@ export function generateServiceRequestTestData(
   const data: ServiceRequestTestData = {
     activityDefinition: faker.helpers.arrayElement(ACTIVITY_DEFINITIONS),
     priority: faker.helpers.arrayElement(PRIORITIES),
-    navigateCategories: ["Lab Tests"],
+    category: "Lab Tests",
     status: "Active",
   };
 
@@ -83,25 +84,20 @@ export async function createServiceRequest(
   const block = questionBlock(page, "Service Request");
   await expect(block).toHaveCount(1);
   await block
-    .getByRole("combobox")
-    .filter({ hasText: "Select Activity Definition" })
+    .getByRole("button", { name: "Select activity definition" })
     .click();
-  const picker = page.getByRole("dialog").filter({
-    has: page.getByPlaceholder("Search activity definitions", { exact: true }),
+  const search = page.getByRole("combobox", {
+    name: "Search activity definitions",
+    exact: true,
   });
-  await expect(picker).toBeVisible();
-  for (const category of data.navigateCategories) {
-    await picker.getByRole("option", { name: category, exact: true }).click();
-  }
-  await picker
-    .getByPlaceholder("Search activity definitions", { exact: true })
-    .fill(data.activityDefinition);
-  await picker
-    .getByRole("option")
-    .filter({
-      has: page.getByText(data.activityDefinition, { exact: true }),
-    })
-    .click();
+  await search.fill(data.activityDefinition);
+  // Search covers every category and lists each match under its category.
+  await page
+    .getByRole("treeitem", { name: data.category, exact: true })
+    .getByRole("checkbox", { name: data.activityDefinition, exact: true })
+    .check();
+  await page.getByRole("button", { name: /^Done\b/ }).click();
+  await expect(search).toBeHidden();
 
   const serviceRequestCard = block
     .locator('[data-slot="collapsible"]')

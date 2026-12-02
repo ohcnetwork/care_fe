@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { SubstitutionSheet } from "@/components/Medication/SubstitutionSheet";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
@@ -361,21 +362,20 @@ const PrescriptionSummary = ({
             </FormItem>
           )}
         />
-        <Button variant="outline" asChild>
-          <Link
-            to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
-            params={{
-              facilityId: encounter.facility.id,
-              patientId: encounter.patient.id,
-              prescriptionId: prescription.id,
-            }}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <PrinterIcon />
-            {t("print")}
-          </Link>
-        </Button>
+        <ButtonLink
+          variant="outline"
+          to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+          params={{
+            facilityId: encounter.facility.id,
+            patientId: encounter.patient.id,
+            prescriptionId: prescription.id,
+          }}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <PrinterIcon />
+          {t("print")}
+        </ButtonLink>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon">

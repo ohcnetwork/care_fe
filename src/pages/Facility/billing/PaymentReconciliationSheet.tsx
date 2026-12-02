@@ -9,7 +9,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
 
-import { Link } from "@tanstack/react-router";
 import {
   Banknote,
   BanknoteArrowUp,
@@ -53,6 +52,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 import { paymentReconcilationLocationAtom } from "@/atoms/paymentReconcilationLocationAtom";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { LocationPicker } from "@/components/Location/LocationPicker";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -1057,15 +1057,14 @@ function PaymentReconciliationSuccessView({
           </Button>
 
           {invoice && (
-            <Button type="button" variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/billing/invoice/$invoiceId/print"
-                params={{ facilityId, invoiceId: invoice.id }}
-              >
-                <PrinterIcon />
-                {t("print_receipt")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+              params={{ facilityId, invoiceId: invoice.id }}
+            >
+              <PrinterIcon />
+              {t("print_receipt")}
+            </ButtonLink>
           )}
         </div>
       </SheetFooter>

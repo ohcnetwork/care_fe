@@ -41,6 +41,7 @@ export enum TagResource {
   REQUEST_ORDER = "supply_request_order",
   ACCOUNT = "account",
   LOCATION = "location",
+  PRODUCT_KNOWLEDGE = "product_knowledge",
 }
 
 export interface TagExpiryOffset {
