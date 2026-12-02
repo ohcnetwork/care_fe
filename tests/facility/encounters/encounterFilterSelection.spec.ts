@@ -1013,7 +1013,7 @@ test("keeps the mobile filter drawer opaque below browser chrome and the keyboar
   const fields = page.getByRole("dialog", { name: /^add filter$/i });
   const search = fields.getByRole("searchbox");
   await expect(search).not.toBeFocused();
-  await expectDrawerBottomCoverage(fields, 0, 120);
+  await expectDrawerBottomCoverage(fields, 0);
 
   await search.fill("Status");
   for (const { height, inset } of [
@@ -1022,7 +1022,7 @@ test("keeps the mobile filter drawer opaque below browser chrome and the keyboar
     { height: 844, inset: 0 },
   ]) {
     await page.setViewportSize({ width: 390, height });
-    await expectDrawerBottomCoverage(fields, inset, 120);
+    await expectDrawerBottomCoverage(fields, inset);
     await expect(search).toBeInViewport();
   }
 });

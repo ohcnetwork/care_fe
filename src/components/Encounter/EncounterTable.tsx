@@ -12,7 +12,6 @@ import {
   viewEncounterParams,
 } from "@/components/Encounter/EncounterCardParts";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -30,6 +29,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   EncounterListRead,
   EncounterRead,
@@ -275,15 +275,20 @@ function EncounterTableRow({
         />
         <div className="relative z-10 ml-auto flex w-fit items-center gap-0.5">
           <EncounterActions encounter={encounter} />
-          <Button variant="ghost" size="icon" asChild>
-            <Link
-              to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
-              params={viewEncounterParams(encounter, facilityId)}
-              aria-label={t("view_encounter")}
-            >
-              <ChevronRight aria-hidden="true" />
-            </Link>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ButtonLink
+                variant="ghost"
+                size="icon"
+                aria-label={t("view_encounter")}
+                to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
+                params={viewEncounterParams(encounter, facilityId)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </ButtonLink>
+            </TooltipTrigger>
+            <TooltipContent>{t("view_encounter")}</TooltipContent>
+          </Tooltip>
         </div>
       </TableCell>
     </TableRow>

@@ -34,17 +34,20 @@ interface MedicationStatusMenuProps {
   medications: MedicationRequestRead[];
   /** A small borderless trigger, for dense rows. */
   subtle?: boolean;
+  /** More items for the menu, shown first. */
+  children?: React.ReactNode;
 }
 
 /**
  * The menu to put medications on hold, resume them, complete them or
- * discontinue them. Acts on the ones that are active or on hold, and renders
- * nothing when there are none.
+ * discontinue them. Acts on the ones that are active or on hold. With none of
+ * those and no other item, it renders nothing.
  */
 export function MedicationStatusMenu({
   patientId,
   medications,
   subtle = false,
+  children,
 }: MedicationStatusMenuProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -82,7 +85,7 @@ export function MedicationStatusMenu({
       datapoints: targets.map((medication) => ({ ...medication, status })),
     });
 
-  if (running.length === 0) {
+  if (running.length === 0 && !children) {
     return null;
   }
 
@@ -108,6 +111,7 @@ export function MedicationStatusMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {children}
           {active.length > 0 && (
             <DropdownMenuItem onSelect={() => setStatus(active, "on_hold")}>
               <PauseIcon />
@@ -120,17 +124,21 @@ export function MedicationStatusMenu({
               {t("resume")}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onSelect={() => setToConfirm("completed")}>
-            <CircleCheckIcon />
-            {t("mark_as_completed")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => setToConfirm("ended")}
-          >
-            <CircleStopIcon />
-            {t("discontinue")}
-          </DropdownMenuItem>
+          {running.length > 0 && (
+            <>
+              <DropdownMenuItem onSelect={() => setToConfirm("completed")}>
+                <CircleCheckIcon />
+                {t("mark_as_completed")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setToConfirm("ended")}
+              >
+                <CircleStopIcon />
+                {t("discontinue")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

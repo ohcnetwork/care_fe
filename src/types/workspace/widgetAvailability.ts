@@ -74,6 +74,7 @@ export const CORE_WIDGET_REQUIREMENTS = {
   procedures: scoped,
   service_requests: clinical,
   referrals: details,
+  detected_issues: details,
   outstanding_orders: clinical,
   current_medications: history,
   recent_encounters: patient,

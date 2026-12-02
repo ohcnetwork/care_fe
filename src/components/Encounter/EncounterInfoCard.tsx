@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import {
   Ambulance,
   BedDouble,
@@ -19,7 +18,6 @@ import {
   viewEncounterParams,
 } from "@/components/Encounter/EncounterCardParts";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -28,6 +26,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   EncounterClass,
   EncounterListRead,
@@ -185,24 +184,22 @@ export default function EncounterInfoCard({
       </div>
 
       <footer className="flex items-center justify-between gap-2 rounded-b-xl border-t bg-soft-background px-4 py-2">
-        <Button variant="tertiary" asChild>
-          <Link
-            to="/facility/$facilityId/patients/home"
-            params={{ facilityId }}
-            className="underline"
-            search={patientHomeSearch(patient)}
-          >
-            {t("patient_home")}
-          </Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link
-            to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
-            params={viewEncounterParams(encounter, facilityId)}
-          >
-            {t("view_encounter")}
-          </Link>
-        </Button>
+        <ButtonLink
+          variant="tertiary"
+          to="/facility/$facilityId/patients/home"
+          params={{ facilityId }}
+          className="underline"
+          search={patientHomeSearch(patient)}
+        >
+          {t("patient_home")}
+        </ButtonLink>
+        <ButtonLink
+          variant="outline"
+          to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
+          params={viewEncounterParams(encounter, facilityId)}
+        >
+          {t("view_encounter")}
+        </ButtonLink>
       </footer>
     </article>
   );
