@@ -15,10 +15,7 @@ import { before, test } from "node:test";
 
 import type { QuestionnaireResponsePrintContent } from "@/components/Facility/ConsultationDetails/questionnaireResponsePrintData";
 import type { MedicationAdministrationPrintContent } from "@/components/Medicine/MedicationAdministration/medicationAdministrationPrintData";
-import {
-  formatDosage,
-  joinInstructionTexts,
-} from "@/components/Medicine/utils";
+import { formatDosage } from "@/components/Medicine/utils";
 import type { PrescriptionsPrintContent } from "@/components/Prescription/prescriptionsPrintData";
 import type { ResourceLetterPrintContent } from "@/components/Resource/resourceLetterPrintData";
 import type { AppointmentPrintContent } from "@/pages/Appointments/appointmentPrintData";
@@ -578,7 +575,7 @@ test("details-table: on A5 a dose range wraps between its doses and leaves the o
     ["1", "2", "tablets"],
     ["250", "500", "milligram"],
   ]) {
-    const dosage = formatDosage(doseRange(low, high, unit), { print: true });
+    const dosage = formatDosage(doseRange(low, high, unit));
     const content = dispenseOrder(null);
     content.table.rows = content.table.rows.map((row) =>
       row.map((cell, i) => (i === 1 ? dosage : cell)),
@@ -602,24 +599,14 @@ test("details-table: on A5 a dose range wraps between its doses and leaves the o
   }
 });
 
-test("formatDosage: prints keep each number with its unit, screens don't", () => {
+test("formatDosage: keeps each number with its unit", () => {
   const range = doseRange("1", "2", "tablets");
   const single = {
     dose_and_rate: { dose_quantity: quantity("250", "milligram") },
   } as MedicationRequestDosageInstruction;
 
-  assert.equal(formatDosage(range), "1 tablets → 2 tablets");
-  assert.equal(formatDosage(single), "250 milligram");
-  assert.equal(
-    formatDosage(range, { print: true }),
-    "1\u00a0tablets → 2\u00a0tablets",
-  );
-  assert.equal(formatDosage(single, { print: true }), "250\u00a0milligram");
-  // `joinInstructionTexts` maps it, so its second argument is an index.
-  assert.equal(
-    joinInstructionTexts([range], formatDosage),
-    "1 tablets → 2 tablets",
-  );
+  assert.equal(formatDosage(range), "1\u00a0tablets → 2\u00a0tablets");
+  assert.equal(formatDosage(single), "250\u00a0milligram");
 });
 
 test("prescriptions: on A5 a 7-letter word stays inside the Duration column", async () => {
@@ -640,12 +627,9 @@ test("prescriptions: on A5 a 7-letter word stays inside the Duration column", as
 
 test("prescriptions: a dose too wide for its cell breaks after the number instead of running over", async () => {
   // "100 international" is wider than the A5 Dosage column.
-  const dosage = formatDosage(
-    {
-      dose_and_rate: { dose_quantity: quantity("100", "international unit") },
-    } as MedicationRequestDosageInstruction,
-    { print: true },
-  );
+  const dosage = formatDosage({
+    dose_and_rate: { dose_quantity: quantity("100", "international unit") },
+  } as MedicationRequestDosageInstruction);
   const pdf = await compile(
     "prescriptions",
     prescriptionsContent([
