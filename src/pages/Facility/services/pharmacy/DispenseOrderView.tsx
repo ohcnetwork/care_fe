@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import {
   BanIcon,
   ChevronDown,
@@ -68,7 +67,7 @@ import {
 } from "@/types/emr/medicationDispense/medicationDispense";
 import medicationDispenseApi from "@/types/emr/medicationDispense/medicationDispenseApi";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { dispenseOrderShowSearch } from "@/lib/router/search/pharmacy";
 import { AddDispenseMedicationRow } from "@/pages/Facility/services/pharmacy/components/AddDispenseMedicationRow";
@@ -456,60 +455,53 @@ export function DispenseOrderView({
 
         {isOrderCancelled ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <ButtonLink
               variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print",
-                  params: { facilityId, locationId, dispenseOrderId },
-                })
-              }
+              to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print"
+              params={{ facilityId, locationId, dispenseOrderId }}
             >
               <PrinterIcon className="size-4" />
               {t("print")}
-            </Button>
-            <Button variant="primary" asChild>
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_requests"
-                params={{ facilityId, locationId }}
-              >
-                {t("prescription_queue")}
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_dispense"
-                params={{ facilityId, locationId }}
-              >
-                {t("go_to_dispenses")}
-              </Link>
-            </Button>
+            </ButtonLink>
+            <ButtonLink
+              variant="primary"
+              to="/facility/$facilityId/locations/$locationId/medication_requests"
+              params={{ facilityId, locationId }}
+            >
+              {t("prescription_queue")}
+            </ButtonLink>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/locations/$locationId/medication_dispense"
+              params={{ facilityId, locationId }}
+            >
+              {t("go_to_dispenses")}
+            </ButtonLink>
             {account?.id && (
-              <Button variant="outline" asChild>
-                <Link
-                  to="/facility/$facilityId/billing/account/$accountId"
-                  params={{ facilityId, accountId: account.id }}
-                >
-                  {t("view_account")}
-                  <ExternalLinkIcon className="size-4" />
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="outline"
+                to="/facility/$facilityId/billing/account/$accountId"
+                params={{ facilityId, accountId: account.id }}
+              >
+                {t("view_account")}
+                <ExternalLinkIcon className="size-4" />
+              </ButtonLink>
             )}
           </div>
         ) : (
           <>
             {account?.id && (
-              <Button variant="link" className="underline" asChild>
-                <Link
-                  to="/facility/$facilityId/billing/account/$accountId"
-                  params={{ facilityId, accountId: account.id }}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t("account")}
-                  <ExternalLinkIcon />
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="link"
+                className="underline"
+                to="/facility/$facilityId/billing/account/$accountId"
+                params={{ facilityId, accountId: account.id }}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("account")}
+                <ExternalLinkIcon />
+              </ButtonLink>
             )}
           </>
         )}
@@ -536,42 +528,34 @@ export function DispenseOrderView({
         </div>
         {!!relatedPrescriptionIds.length && (
           <div className="flex items-center">
-            <Button
+            <ButtonLink
               variant="link"
-              asChild
               className="text-gray-700 hover:text-gray-900"
+              to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
+              params={{
+                facilityId,
+                locationId,
+                patientId: dispenseOrder.patient.id,
+                prescriptionIds: relatedPrescriptionIds.join(","),
+              }}
             >
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
-                params={{
-                  facilityId,
-                  locationId,
-                  patientId: dispenseOrder.patient.id,
-                  prescriptionIds: relatedPrescriptionIds.join(","),
-                }}
-              >
-                <EyeIcon className="size-4" />
-                {t("preview_rx")}
-              </Link>
-            </Button>
-            <Button
+              <EyeIcon className="size-4" />
+              {t("preview_rx")}
+            </ButtonLink>
+            <ButtonLink
               variant="link"
-              asChild
               className="text-gray-700 hover:text-gray-900"
+              to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print"
+              params={{
+                facilityId,
+                locationId,
+                patientId: dispenseOrder.patient.id,
+                prescriptionIds: relatedPrescriptionIds.join(","),
+              }}
             >
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print"
-                params={{
-                  facilityId,
-                  locationId,
-                  patientId: dispenseOrder.patient.id,
-                  prescriptionIds: relatedPrescriptionIds.join(","),
-                }}
-              >
-                <PrinterIcon className="size-4" />
-                {t("print_rx")}
-              </Link>
-            </Button>
+              <PrinterIcon className="size-4" />
+              {t("print_rx")}
+            </ButtonLink>
           </div>
         )}
       </div>

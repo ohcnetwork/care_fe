@@ -22,7 +22,7 @@ import { HealthcareServiceReadSpec } from "@/types/healthcareService/healthcareS
 import { LocationRead } from "@/types/location/location";
 import { getLocationPath } from "@/types/location/utils";
 import { TokenRead } from "@/types/tokens/token/token";
-import { UserReadMinimal } from "@/types/user/user";
+import { PublicUserRead, UserReadMinimal } from "@/types/user/user";
 
 export enum AvailabilitySlotType {
   Appointment = "appointment",
@@ -46,10 +46,13 @@ export interface AvailabilityDateTime {
  * Encounter type, departments and care team applied to encounters created
  * from a schedule's appointments. Only detail responses (schedule and
  * appointment retrieve) include them; list responses omit them, except
- * `encounter_type`, which schedule list responses also include.
+ * `encounter_type` and `questionnaire_id`, which schedule list responses also
+ * include.
  */
 export interface ScheduleEncounterDefaults {
   encounter_type?: EncounterClass | null;
+  /** The form to open right after an encounter is created from an appointment. */
+  questionnaire_id?: string | null;
   organizations?: FacilityOrganizationRead[];
   care_team?: CareTeamResponse[];
 }
@@ -59,6 +62,7 @@ export interface ScheduleEncounterDefaultsRequest {
   organizations?: string[];
   care_team?: CareTeamMember[];
   encounter_type?: EncounterClass | null;
+  questionnaire_id?: string | null;
 }
 
 export interface ScheduleTemplate extends ScheduleEncounterDefaults {
@@ -310,11 +314,11 @@ export interface AppointmentRescheduleRequest {
   tags: TagSetRequest[];
 }
 
-export const getUserFromLocalStorage = (): UserReadMinimal => {
+export const getUserFromLocalStorage = (): PublicUserRead => {
   return JSON.parse(localStorage.getItem("user") ?? "{}");
 };
 
-export const storeUserInLocalStorage = (user: UserReadMinimal) => {
+export const storeUserInLocalStorage = (user: PublicUserRead) => {
   localStorage.setItem("user", JSON.stringify(user));
 };
 

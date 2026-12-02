@@ -119,6 +119,13 @@ export const CORE_WIDGET_CATALOG: WorkspaceWidgetCatalogItem[] = [
     group: "workflow",
   },
   {
+    type: "detected_issues",
+    labelKey: "detected_issues",
+    descriptionKey: "workspace_widget_detected_issues_description",
+    icon: ShieldAlert,
+    group: "clinical",
+  },
+  {
     type: "reports",
     labelKey: "reports",
     descriptionKey: "workspace_widget_reports_description",

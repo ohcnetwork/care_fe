@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 
@@ -11,12 +10,12 @@ import Page from "@/components/Common/Page";
 
 import useFilters from "@/hooks/useFilters";
 
-import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { externalSupplyListSearch } from "@/lib/router/search/inventory";
 import { RequestOrderPriority } from "@/types/inventory/requestOrder/requestOrder";
 import query from "@/Utils/request/query";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { FilterSelect } from "@/components/ui/filter-select";
 import RequestOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/RequestOrderTable";
 import requestOrderApi from "@/types/inventory/requestOrder/requestOrderApi";
@@ -113,25 +112,21 @@ export function ExternalPurchasesList({
           </div>
           {isRequester && (
             <div className="flex items-center gap-2">
-              <Button
+              <ButtonHrefLink
                 variant="primary"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      false,
-                      true,
-                      isRequester,
-                      "new",
-                    ),
-                  })
-                }
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  false,
+                  true,
+                  isRequester,
+                  "new",
+                )}
               >
                 <CareIcon icon="l-plus" />
                 {t("create_order")}
                 <ShortcutBadge actionId="create-order" />
-              </Button>
+              </ButtonHrefLink>
             </div>
           )}
         </div>

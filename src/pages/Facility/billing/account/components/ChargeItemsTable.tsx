@@ -43,7 +43,6 @@ import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { chargeItemListSearch } from "@/lib/router/search/billing";
 
 import { HrefLink } from "@/lib/router/HrefLink";
-import { navigate } from "@/lib/router/navigate";
 import {
   MonetaryComponent,
   MonetaryComponentType,
@@ -62,6 +61,7 @@ import { formatDateTime, formatName } from "@/Utils/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { EditInvoiceDialog } from "@/components/Billing/Invoice/EditInvoiceDialog";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -366,20 +366,16 @@ function ChargeItemsTable({
               }
             />
           </div>
-          <Button
+          <ButtonLink
             variant="outline"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/billing/account/$accountId/charge_items/print",
-                params: { facilityId, accountId },
-              })
-            }
             className="w-full sm:w-auto sm:max-w-full"
+            to="/facility/$facilityId/billing/account/$accountId/charge_items/print"
+            params={{ facilityId, accountId }}
           >
             <PrinterIcon className="size-4 mr-2" />
             {t("print_charge_items")}
             <ShortcutBadge actionId="print-button" />
-          </Button>
+          </ButtonLink>
           {canAddChargeItems && (
             <>
               <Button
@@ -454,21 +450,23 @@ function ChargeItemsTable({
             <TableHeader className="bg-gray-100">
               <TableRow className="border-b">
                 {canChangeAccount && (
-                  <TableHead className="border-x p-3 text-gray-700 text-sm font-medium leading-5 w-10">
-                    <Checkbox
-                      checked={
-                        allMovableSelected
-                          ? true
-                          : selectedItems.size > 0
-                            ? "indeterminate"
-                            : false
-                      }
-                      disabled={!movableChargeItems.length}
-                      onCheckedChange={(checked: CheckedState) =>
-                        handleSelectAll(checked === true)
-                      }
-                      aria-label={t("select_all")}
-                    />
+                  <TableHead className="border-x p-3 text-gray-700 text-sm font-medium leading-5 w-10 [&:has([role=checkbox])]:pr-3">
+                    <div className="flex items-center justify-center">
+                      <Checkbox
+                        checked={
+                          allMovableSelected
+                            ? true
+                            : selectedItems.size > 0
+                              ? "indeterminate"
+                              : false
+                        }
+                        disabled={!movableChargeItems.length}
+                        onCheckedChange={(checked: CheckedState) =>
+                          handleSelectAll(checked === true)
+                        }
+                        aria-label={t("select_all")}
+                      />
+                    </div>
                   </TableHead>
                 )}
                 <TableHead className="border-x p-3 text-gray-700 text-sm font-medium leading-5 w-10"></TableHead>
@@ -518,35 +516,37 @@ function ChargeItemsTable({
                     className={`border-b hover:bg-gray-50 ${selectedItems.has(item.id) ? "bg-primary/5" : ""}`}
                   >
                     {canChangeAccount && (
-                      <TableCell className="border-x p-3 text-gray-950">
-                        {isMovable(item) ? (
-                          <Checkbox
-                            checked={selectedItems.has(item.id)}
-                            onCheckedChange={(checked: CheckedState) =>
-                              handleSelectItem(item.id, checked === true)
-                            }
-                            aria-label={t("select_item")}
-                          />
-                        ) : (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="inline-flex">
-                                <Checkbox
-                                  checked={false}
-                                  disabled
-                                  aria-label={t(
-                                    "only_billable_charge_items_can_change_account",
-                                  )}
-                                />
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {t(
-                                "only_billable_charge_items_can_change_account",
-                              )}
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
+                      <TableCell className="border-x p-3 text-gray-950 [&:has([role=checkbox])]:pr-3">
+                        <div className="flex items-center justify-center">
+                          {isMovable(item) ? (
+                            <Checkbox
+                              checked={selectedItems.has(item.id)}
+                              onCheckedChange={(checked: CheckedState) =>
+                                handleSelectItem(item.id, checked === true)
+                              }
+                              aria-label={t("select_item")}
+                            />
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="inline-flex">
+                                  <Checkbox
+                                    checked={false}
+                                    disabled
+                                    aria-label={t(
+                                      "only_billable_charge_items_can_change_account",
+                                    )}
+                                  />
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {t(
+                                  "only_billable_charge_items_can_change_account",
+                                )}
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
                       </TableCell>
                     )}
                     <TableCell className="border-x p-3 text-gray-950">

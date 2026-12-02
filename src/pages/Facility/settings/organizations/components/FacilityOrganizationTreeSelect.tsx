@@ -33,6 +33,8 @@ interface FacilityOrganizationTreeSelectProps {
   favoriteList?: string;
   /** Skips selecting the user's only department when nothing is selected. */
   optional?: boolean;
+  /** Selects nothing by default, for a form that applies `useDefaultOrganizations` itself. */
+  noDefaultSelection?: boolean;
   /** Departments already attached elsewhere: shown as linked and not selectable again. */
   currentOrganizations?: FacilityOrganizationRead[];
   /** Records for selected ids, so selected ones show names without a request. */
@@ -140,7 +142,7 @@ function useChildPages(facilityId: string) {
     update(parentId, () => ({ loading: true }));
     const offset = current?.items.length ?? 0;
     try {
-      const result = await queryClient.fetchQuery({
+      const result = await queryClient.query({
         queryKey: ["facilityOrganization", facilityId, parentId, offset],
         queryFn: query(facilityOrganizationApi.list, {
           pathParams: { facilityId },
@@ -270,6 +272,44 @@ function useDefaultSelection(ids: string[], apply: (ids: string[]) => void) {
   });
 }
 
+function useMyOrganizations(facilityId: string) {
+  return useQuery({
+    queryKey: ["facilityOrganization", facilityId, "mine"],
+    queryFn: query(facilityOrganizationApi.listMine, {
+      pathParams: { facilityId },
+    }),
+  });
+}
+
+/**
+ * Calls `apply` once with the departments that the tree select preselects:
+ * the user's preferred ones in `favoriteList`, else their only department.
+ * For a form that keeps them as its default value rather than as a change
+ * (so an untouched form stays pristine); pair it with `noDefaultSelection`.
+ */
+export function useDefaultOrganizations(
+  facilityId: string,
+  favoriteList: string,
+  apply: (organizations: FacilityOrganizationRead[]) => void,
+) {
+  const favorites = useFavoriteOrganizations(facilityId, favoriteList);
+  const { data: mine } = useMyOrganizations(facilityId);
+  const records = [...favorites.organizations, ...(mine?.results ?? [])];
+
+  useDefaultSelection(
+    pickDefaultIds({
+      loaded: !!mine && favorites.loaded,
+      hasValue: false,
+      preferredIds: favorites.preferredIds,
+      assignedIds: mine?.results.map(({ id }) => id),
+    }),
+    (ids) =>
+      apply(
+        ids.flatMap((id) => records.find((record) => record.id === id) ?? []),
+      ),
+  );
+}
+
 export default function FacilityOrganizationTreeSelect(
   props: FacilityOrganizationTreeSelectProps,
 ) {
@@ -280,6 +320,7 @@ export default function FacilityOrganizationTreeSelect(
     currentOrganizations,
     knownOrganizations,
     optional,
+    noDefaultSelection,
   } = props;
   const value = props.value ?? [];
   const { t } = useTranslation();
@@ -288,12 +329,7 @@ export default function FacilityOrganizationTreeSelect(
   const children = useChildPages(facilityId);
   const favorites = useFavoriteOrganizations(facilityId, favoriteList);
 
-  const { data: mine } = useQuery({
-    queryKey: ["facilityOrganization", facilityId, "mine"],
-    queryFn: query(facilityOrganizationApi.listMine, {
-      pathParams: { facilityId },
-    }),
-  });
+  const { data: mine } = useMyOrganizations(facilityId);
 
   const records = [
     ...(root.data?.results ?? []),
@@ -358,7 +394,7 @@ export default function FacilityOrganizationTreeSelect(
 
   useDefaultSelection(
     pickDefaultIds({
-      loaded: !!mine && favorites.loaded,
+      loaded: !!mine && favorites.loaded && !noDefaultSelection,
       hasValue: value.length > 0,
       preferredIds,
       assignedIds,

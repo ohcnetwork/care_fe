@@ -2,6 +2,7 @@ import { AllergyIntolerance } from "@/types/emr/allergyIntolerance/allergyIntole
 import { Diagnosis } from "@/types/emr/diagnosis/diagnosis";
 import { DiagnosticReportBase } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { ImmunizationRead } from "@/types/emr/immunization/immunization";
+import { MedicationRequestRead } from "@/types/emr/medicationRequest/medicationRequest";
 import { ObservationRead } from "@/types/emr/observation/observation";
 import { BaseServiceRequestSpec } from "@/types/emr/serviceRequest/serviceRequest";
 import { SpecimenBase } from "@/types/emr/specimen/specimen";
@@ -21,6 +22,7 @@ export const REFERRAL_RESOURCE_TYPES = [
   "questionnaire_response",
   "file_upload",
   "immunization",
+  "medication_request",
   "appointment",
   "referral",
 ] as const;
@@ -71,6 +73,7 @@ interface ReferralResourceMap {
   questionnaire_response: QuestionnaireResponse;
   file_upload: FileRead;
   immunization: ImmunizationRead;
+  medication_request: MedicationRequestRead;
   appointment: Pick<
     Appointment,
     "id" | "token_slot" | "booked_on" | "status" | "note"

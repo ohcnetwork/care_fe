@@ -98,6 +98,10 @@ export const referralsConfigSchema = z.strictObject({
   limit: widgetLimitSchema,
 });
 
+export const detectedIssuesConfigSchema = z.strictObject({
+  limit: widgetLimitSchema,
+});
+
 // These validators use only object, string, boolean, integer, array, and enum
 // keywords, all supported by CARE's JSON Schema form contract.
 function toJsonSchema(schema: z.ZodType): JSONSchema2020 {
@@ -109,6 +113,7 @@ function toJsonSchema(schema: z.ZodType): JSONSchema2020 {
 const responsesJsonSchema = toJsonSchema(responsesConfigSchema);
 const serviceRequestsJsonSchema = toJsonSchema(serviceRequestsConfigSchema);
 const referralsJsonSchema = toJsonSchema(referralsConfigSchema);
+const detectedIssuesJsonSchema = toJsonSchema(detectedIssuesConfigSchema);
 const vitalsJsonSchema = toJsonSchema(vitalsConfigSchema);
 const outstandingOrdersJsonSchema = toJsonSchema(outstandingOrdersConfigSchema);
 const currentMedicationsJsonSchema = toJsonSchema(
@@ -417,6 +422,20 @@ function referralsSchema(t: TFunction): JSONSchema2020 {
   };
 }
 
+function detectedIssuesSchema(t: TFunction): JSONSchema2020 {
+  const properties = detectedIssuesJsonSchema.properties!;
+  return {
+    ...detectedIssuesJsonSchema,
+    title: t("detected_issues"),
+    properties: {
+      limit: {
+        ...limitProperty(properties.limit, t),
+        description: t("workspace_widget_detected_issue_limit_hint"),
+      },
+    },
+  };
+}
+
 const coreConfigSchemas = {
   allergies: noConfigSchema,
   symptoms: noConfigSchema,
@@ -429,6 +448,7 @@ const coreConfigSchemas = {
   current_medications: currentMedicationsSchema,
   recent_encounters: recentEncountersSchema,
   referrals: referralsSchema,
+  detected_issues: detectedIssuesSchema,
   quick_actions: noConfigSchema,
   favorite_forms: noConfigSchema,
   draft_forms: noConfigSchema,

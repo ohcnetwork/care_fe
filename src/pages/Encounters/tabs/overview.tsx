@@ -18,6 +18,8 @@ export const EncounterOverviewTab = () => {
     patientId,
     selectedEncounterId: encounterId,
     canReadClinicalData,
+    canReadSelectedEncounter,
+    selectedEncounterPermissions,
   } = useEncounter();
 
   return (
@@ -33,6 +35,7 @@ export const EncounterOverviewTab = () => {
           <div className="flex flex-col gap-3">
             <EncounterWidget type="quick_actions" />
             <EncounterWidget type="favorite_forms" />
+            <EncounterWidget type="detected_issues" />
             {encounter && (
               <PLUGIN_Component
                 __name="EncounterOverviewTop"
@@ -65,13 +68,24 @@ export const EncounterOverviewTab = () => {
             }
           </div>
         ) : (
-          <div className="flex-1 xl:pr-3 flex items-center justify-center">
-            <EmptyState
-              icon={<ShieldAlert className="text-gray-400 size-8" />}
-              title={t("no_permission_to_view_clinical_data")}
-              description={t("no_permission_to_view_clinical_data_description")}
-              className="h-full w-full bg-transparent"
-            />
+          <div className="flex flex-col gap-3">
+            {/* Detected issues have a permission of their own. A user who
+                may read them sees the card without clinical read too. */}
+            {encounter &&
+              canReadSelectedEncounter &&
+              selectedEncounterPermissions.canReadDetectedIssue && (
+                <EncounterWidget type="detected_issues" />
+              )}
+            <div className="flex-1 xl:pr-3 flex items-center justify-center">
+              <EmptyState
+                icon={<ShieldAlert className="text-gray-400 size-8" />}
+                title={t("no_permission_to_view_clinical_data")}
+                description={t(
+                  "no_permission_to_view_clinical_data_description",
+                )}
+                className="h-full w-full bg-transparent"
+              />
+            </div>
           </div>
         )}
       </div>

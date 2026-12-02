@@ -41,6 +41,7 @@ import {
 } from "@/types/device/device";
 import deviceApi from "@/types/device/deviceApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import DeviceEncounterHistory from "./DeviceEncounterHistory";
 import { DeviceResponses } from "./components/DeviceResponses";
 import DeviceServiceHistory from "./components/DeviceServiceHistory";
@@ -257,19 +258,15 @@ export default function DeviceShow({
             subjectType="device"
             subjectId={deviceId}
           />
-          <Button
+          <ButtonLink
             variant="outline"
             className={buttonClassName}
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/settings/devices/$id/edit",
-                params: { facilityId, id: deviceId },
-              })
-            }
+            to="/facility/$facilityId/settings/devices/$id/edit"
+            params={{ facilityId, id: deviceId }}
           >
             <Pencil className="size-5" />
             {t("edit")}
-          </Button>
+          </ButtonLink>
         </div>
       </header>
 

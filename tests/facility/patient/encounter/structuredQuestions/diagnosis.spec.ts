@@ -1,6 +1,16 @@
 import { faker } from "@faker-js/faker";
 import { type Page, expect, test } from "@playwright/test";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import {
+  BODY_SITES,
+  changeBodySite,
+  savedBodySite,
+  setBodySite,
+} from "tests/helper/conditionBodySite";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
+import { valueSetColumn } from "tests/helper/ui";
 import { firstValueSetDisplay } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -8,6 +18,8 @@ import { getFacilityId } from "tests/support/facilityId";
 test.use({ storageState: "tests/.auth/user.json" });
 let diagnosisName: string;
 let questionnaireUrl: string;
+let patientId: string;
+let encounterId: string;
 let status: string;
 let verification: string;
 let severity: string;
@@ -31,14 +43,27 @@ const DIAGNOSIS_VERIFICATION_STATUS = [
 
 const DIAGNOSIS_SEVERITY = ["Mild", "Moderate", "Severe"];
 
+async function openForm(page: Page) {
+  // The form seeds its rows from this encounter's saved diagnoses; wait for
+  // that list so every test edits a fully loaded form.
+  const savedDiagnoses = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === `/api/v1/patient/${patientId}/diagnosis/` &&
+      url.searchParams.get("encounter") === encounterId
+    );
+  });
+  await page.goto(questionnaireUrl);
+  await savedDiagnoses;
+}
+
 async function addDiagnosis(page: Page, severity?: string) {
   await page
     .getByRole("combobox")
     .filter({ hasText: /Add (another )?Diagnosis/i })
     .click();
   await page.getByPlaceholder(/Add (another )?Diagnosis/i).fill(diagnosisName);
-  await page
-    .getByTestId("valueset-search-results")
+  await valueSetColumn(page.locator("body"), "search")
     .getByRole("option", { name: diagnosisName, exact: true })
     .click();
 
@@ -54,8 +79,8 @@ async function addDiagnosis(page: Page, severity?: string) {
 test.describe("Diagnosis", () => {
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
-    const { patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId);
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
     diagnosisName = await firstValueSetDisplay(
       "system-condition-code",
       facilityId,
@@ -66,14 +91,12 @@ test.describe("Diagnosis", () => {
     severity = faker.helpers.arrayElement(DIAGNOSIS_SEVERITY);
 
     questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/diagnosis`;
-    await page.goto(questionnaireUrl);
+    await openForm(page);
   });
 
   test("should add diagnosis with all fields and verify it appears in diagnosis history", async ({
     page,
   }) => {
-    await page.waitForLoadState("networkidle");
-
     await addDiagnosis(page);
 
     const diagnosisRow = page.getByRole("row", { name: diagnosisName });
@@ -119,8 +142,6 @@ test.describe("Diagnosis", () => {
   });
 
   test("verify duplicate diagnosis cannot be added", async ({ page }) => {
-    await page.waitForLoadState("networkidle");
-
     await addDiagnosis(page);
     await page.getByRole("button", { name: "Save Changes" }).click();
 
@@ -129,7 +150,9 @@ test.describe("Diagnosis", () => {
     ).toBeVisible();
 
     await page.goto(questionnaireUrl);
-    await page.waitForLoadState("networkidle");
+    // The saved diagnosis is back in the form, so the duplicate check has
+    // the existing row to compare against.
+    await expect(page.getByRole("row", { name: diagnosisName })).toBeVisible();
 
     await addDiagnosis(page);
 
@@ -164,5 +187,53 @@ test.describe("Diagnosis", () => {
     await expect(
       historyRow.getByText("Confirmed", { exact: true }),
     ).toBeVisible();
+  });
+
+  test("records and changes a body site", async ({ page }) => {
+    const [firstSite, secondSite] = BODY_SITES;
+    const bodySite = () =>
+      savedBodySite("diagnosis", patientId, encounterId, diagnosisName);
+    const diagnosisRow = page.getByRole("row", { name: diagnosisName });
+
+    await test.step("Record a body site", async () => {
+      await addDiagnosis(page);
+      await setBodySite(page, diagnosisRow, firstSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(firstSite);
+    });
+
+    await test.step("Change the saved body site", async () => {
+      await openForm(page);
+      // The backend can't clear a saved site, so it offers no remove button.
+      await expect(
+        diagnosisRow.getByRole("button", { name: "Remove", exact: true }),
+      ).toHaveCount(0);
+      await changeBodySite(page, diagnosisRow, firstSite, secondSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(secondSite);
+    });
+  });
+
+  test("records a body site from the mobile add sheet", async ({ page }) => {
+    const [site] = BODY_SITES;
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    await test.step("Pick a body site in the add sheet and save", async () => {
+      await addDiagnosis(page);
+      const sheet = page.getByRole("dialog", { name: diagnosisName });
+      await setBodySite(page, sheet, site);
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await submitAndExpectSuccess(page);
+      await expect
+        .poll(() =>
+          savedBodySite("diagnosis", patientId, encounterId, diagnosisName),
+        )
+        .toBe(site);
+    });
+
+    await test.step("Show the site on the saved card after reload", async () => {
+      await openForm(page);
+      await expect(page.getByText(site, { exact: true })).toBeVisible();
+    });
   });
 });

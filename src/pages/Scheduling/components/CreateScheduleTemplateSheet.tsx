@@ -105,6 +105,7 @@ export default function CreateScheduleTemplateSheet({
       valid_to: z.date({ error: t("field_required") }),
       is_public: z.boolean(),
       encounter_type: z.enum(careConfig.encounterClasses).nullable(),
+      questionnaire_id: z.string().nullable(),
       organizations: z.array(z.string()),
       care_team: z
         .array(z.custom<CareTeamDraftMember>())
@@ -225,6 +226,7 @@ export default function CreateScheduleTemplateSheet({
       weekdays: [],
       is_public: false,
       encounter_type: null,
+      questionnaire_id: null,
       organizations: [],
       care_team: [],
       availabilities: [
@@ -267,6 +269,7 @@ export default function CreateScheduleTemplateSheet({
       resource_id: resourceId,
       is_public: values.is_public,
       encounter_type: values.encounter_type,
+      questionnaire_id: values.questionnaire_id,
       organizations: values.organizations,
       care_team: toCareTeamMembers(values.care_team),
       availabilities: values.availabilities.map(
@@ -467,6 +470,12 @@ export default function CreateScheduleTemplateSheet({
                     form.setValue("care_team", value, { shouldDirty: true })
                   }
                   showCareTeamErrors={form.formState.isSubmitted}
+                  questionnaireId={form.watch("questionnaire_id")}
+                  onQuestionnaireChange={(value) =>
+                    form.setValue("questionnaire_id", value, {
+                      shouldDirty: true,
+                    })
+                  }
                   disabled={isPending}
                 />
                 <div className="space-y-4">

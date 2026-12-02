@@ -132,8 +132,8 @@ for (const action of ["Clear Cache", "Update Now"]) {
     await page.waitForURL(/\/updates$/);
     const localRow = page.locator('[data-draft-source="local"]');
     await expect(localRow).toHaveCount(1);
+    await expect(localRow).toHaveAttribute("data-draft-id", /.+/);
     const draftKey = await localRow.getAttribute("data-draft-id");
-    expect(draftKey).toBeTruthy();
     const beforeDraft = await page.evaluate(
       (key) => localStorage.getItem(key),
       draftKey!,
@@ -179,7 +179,7 @@ for (const action of ["Clear Cache", "Update Now"]) {
     }
 
     await page.goto(`${encounterUrl}/updates`);
-    await localRow.getByRole("button", { name: /^Continue / }).click();
+    await localRow.getByRole("link", { name: /^Continue / }).click();
     await expect(
       questionBlock(page, "Note on Bilateral Air Entry").getByRole("textbox"),
     ).toHaveValue(savedNote);

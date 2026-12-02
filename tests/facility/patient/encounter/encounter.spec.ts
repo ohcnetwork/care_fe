@@ -1,7 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { format, subDays } from "date-fns";
 import { ENCOUNTER_CLASSES } from "tests/facility/patient/encounter/encounterClasses";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createTestPatient } from "tests/helper/patient";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -31,16 +32,20 @@ test.describe("Create an Encounter", () => {
 
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
 
     // Select random values for this test run
     randomEncounterClass = faker.helpers.arrayElement(ENCOUNTER_CLASSES);
     randomEncounterStatus = faker.helpers.arrayElement(encounterStatuses);
     randomEncounterPriority = faker.helpers.arrayElement(encounterPriorities);
 
+    // A patient of its own, listed through an encounter in progress. The
+    // newest rows of the unfiltered list belong to specs running in
+    // parallel, and an encounter added to one of their patients breaks their
+    // counts (encounterClassFilter.spec).
+    const patientId = await createTestPatient("Encounter Spec");
+    await createTestEncounter(facilityId, patientId);
     await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}`,
+      `/facility/${facilityId}/encounters/patients/all?patient_filter=${patientId}`,
     );
   });
 
@@ -86,7 +91,7 @@ test.describe("Create an Encounter", () => {
       .locator('a[href^="tel:"]')
       .first()
       .textContent();
-    const dobLabel = await page.getByText("Date of Birth");
+    const dobLabel = page.getByText("Date of Birth");
     const dobText = await dobLabel
       .locator("xpath=following-sibling::*[1]")
       .textContent();
@@ -100,7 +105,7 @@ test.describe("Create an Encounter", () => {
     // Navigate to encounter creation using phone number and year of birth
     await page.goto(`/facility/${getFacilityId()}/patients`);
     await page
-      .getByRole("textbox", { name: "Search by Patient Phone Number" })
+      .getByRole("combobox", { name: "Search patients", exact: true })
       .fill(cleanPhoneNumber || "");
 
     //select the first result - wait for table body and click the first row

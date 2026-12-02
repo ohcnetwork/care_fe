@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +23,7 @@ import {
 } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import FacilityOrganizationUsers from "./FacilityOrganizationUsers";
 import FacilityOrganizationView from "./FacilityOrganizationView";
 import FacilityOrganizationNavbar from "./components/FacilityOrganizationNavbar";
@@ -130,16 +130,6 @@ export default function FacilityOrganizationList({
     [facilityId, organizationId],
   );
 
-  const handleParentClick = useCallback(
-    (parentId: string) => {
-      navigate({
-        to: "/facility/$facilityId/settings/departments/$id/$tab",
-        params: { facilityId, id: parentId, tab: currentTab },
-      });
-    },
-    [facilityId, currentTab],
-  );
-
   const orgParents: FacilityOrganizationParent[] = [];
   let currentParent = org?.parent;
   while (currentParent) {
@@ -173,20 +163,15 @@ export default function FacilityOrganizationList({
                         <BreadcrumbLink
                           asChild
                           className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                          onClick={() =>
-                            navigate({
-                              to: "/facility/$facilityId/settings/departments",
-                              params: { facilityId },
-                            })
-                          }
                         >
-                          <Button
+                          <ButtonLink
                             variant="link"
-                            type="button"
                             className="h-auto p-0"
+                            to="/facility/$facilityId/settings/departments"
+                            params={{ facilityId }}
                           >
                             {t("departments")}
-                          </Button>
+                          </ButtonLink>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
                       <BreadcrumbSeparator />
@@ -196,15 +181,19 @@ export default function FacilityOrganizationList({
                             <BreadcrumbLink
                               asChild
                               className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                              onClick={() => handleParentClick(parent.id)}
                             >
-                              <Button
+                              <ButtonLink
                                 variant="link"
-                                type="button"
                                 className="h-auto p-0"
+                                to="/facility/$facilityId/settings/departments/$id/$tab"
+                                params={{
+                                  facilityId,
+                                  id: parent.id,
+                                  tab: currentTab,
+                                }}
                               >
                                 {parent.name}
-                              </Button>
+                              </ButtonLink>
                             </BreadcrumbLink>
                           </BreadcrumbItem>
                           <BreadcrumbSeparator />

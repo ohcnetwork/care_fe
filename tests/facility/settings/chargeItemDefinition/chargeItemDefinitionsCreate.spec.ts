@@ -142,7 +142,7 @@ test.describe("Charge Item Definition Creation", () => {
     await page.waitForURL("**/charge_item_definitions/**");
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByRole("link", { name: "Edit" }).first().click();
     await expect(
       page.getByRole("textbox", { name: /base price/i }),
     ).toHaveValue("-25.50");
@@ -173,7 +173,7 @@ test.describe("Charge Item Definition Creation", () => {
     await page.waitForURL("**/charge_item_definitions/**");
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByRole("link", { name: "Edit" }).first().click();
     await expect(page.getByRole("textbox", { name: /title/i })).toHaveValue(
       title,
     );
@@ -246,7 +246,6 @@ test.describe("Charge Item Definition Creation", () => {
     if (await switchElement.isChecked()) {
       await switchElement.click();
     }
-    await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Add Condition" }).click();
     // To do: make this metric agnostic/otherwise might have to adjust everytime we add a new metric
     await page

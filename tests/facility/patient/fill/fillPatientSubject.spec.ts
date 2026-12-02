@@ -57,7 +57,7 @@ test.describe("Patient-subject questionnaire fill", () => {
       await page.waitForURL(/\/admin\/questionnaires\/[0-9a-f-]+$/);
       questionnaireId = page.url().split("/").pop() as string;
 
-      await page.getByRole("button", { name: "Edit Questions" }).click();
+      await page.getByRole("link", { name: "Edit Questions" }).click();
       await page.waitForURL(/\/edit$/);
       await page.getByRole("button", { name: "Add First Question" }).click();
       await page

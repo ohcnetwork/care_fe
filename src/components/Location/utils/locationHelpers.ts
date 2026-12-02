@@ -207,6 +207,7 @@ export interface AssignmentHandlers {
   sheetState: LocationSheetState;
   setSheetState: React.Dispatch<React.SetStateAction<LocationSheetState>>;
   isPending: boolean;
+  minStartTime?: Date;
   editingState: EditingState;
   setEditingState: React.Dispatch<React.SetStateAction<EditingState>>;
   keepBedActive?: boolean;

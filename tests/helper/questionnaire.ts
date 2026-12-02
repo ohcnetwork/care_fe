@@ -1,8 +1,8 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
+import { format, parseISO } from "date-fns";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { questionBlock } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
 
 /**
  * Fill-flow interaction helpers, targeting the v2 fill page (the one-scroll
@@ -64,6 +64,32 @@ export async function clearStringField(page: Page, labelText: string) {
 }
 
 /**
+ * Picks today in the block's first empty date picker (a repeating question
+ * can have several), then closes the calendar. Returns the picked day as a
+ * response card shows it (`dd/MM/yyyy`). The day is read from the calendar
+ * and clicked by that day, so a run that crosses midnight still picks and
+ * reports one consistent day.
+ */
+export async function pickToday(block: Locator, page: Page): Promise<string> {
+  const emptyPickers = block.getByRole("button", {
+    name: "Pick a date",
+    exact: true,
+  });
+  await expect(emptyPickers.first()).toBeVisible();
+  const before = await emptyPickers.count();
+  await emptyPickers.first().click();
+  const isoDay = await page
+    .locator('[role="gridcell"][data-today]')
+    .getAttribute("data-day");
+  if (!isoDay) throw new Error("The calendar marks no day as today");
+  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  await expect(emptyPickers).toHaveCount(before - 1);
+  return format(parseISO(isoDay), "dd/MM/yyyy");
+}
+
+/**
  * Asserts whether a question is on the canvas. Hidden (enable_when-false)
  * questions unmount entirely, so the assertion is on block count — a
  * visible label would also exist as an outline row, which this ignores.
@@ -100,17 +126,35 @@ export async function expectFieldError(page: Page, labelText: string) {
 }
 
 /**
- * Submits the form and waits for the success toast.
+ * Submits the form and waits for the success toast of this submit.
+ *
+ * A spec that submits twice (create, then edit) can still have the first
+ * success toast on screen, so a plain text match finds two toasts and fails
+ * strict mode, or passes on the stale one. Toasts already shown are marked
+ * before the click, and only an unmarked toast counts.
  */
 export async function submitAndExpectSuccess(page: Page) {
+  const toasts = page.locator(".toaster.group [data-sonner-toast]");
+  await toasts.evaluateAll((elements) =>
+    elements.forEach((element) =>
+      element.setAttribute("data-e2e-earlier-toast", ""),
+    ),
+  );
   await submitForm(page);
-  await expectToast(page, /questionnaire submitted successfully/i);
+  await expect(
+    page
+      .locator(
+        ".toaster.group [data-sonner-toast]:not([data-e2e-earlier-toast])",
+      )
+      .filter({ hasText: /questionnaire submitted successfully/i }),
+  ).toBeVisible();
 }
 
 /**
- * After submission, waits for navigation to the encounter updates page,
- * then asserts that `expectedValues` are visible and `excludedValues` are
- * NOT visible anywhere on the page.
+ * After submission, waits for navigation to the encounter updates page and
+ * for the submitted response's answers to render, then asserts that
+ * `expectedValues` are visible and `excludedValues` are NOT visible
+ * anywhere on the page.
  */
 export async function verifySubmittedValues(
   page: Page,
@@ -118,7 +162,15 @@ export async function verifySubmittedValues(
   excludedValues: string[] = [],
 ) {
   await page.waitForURL(/\/encounter\/[^/]+\/updates/);
-  await page.waitForLoadState("networkidle");
+  // The responses widget shows a skeleton until its list query settles, and
+  // every row of a response renders together. Waiting for an answer row
+  // keeps the `excludedValues` checks from passing on a still-loading page.
+  await expect(
+    page
+      .getByRole("region", { name: "Questionnaire Responses" })
+      .locator("tr, dl > div")
+      .first(),
+  ).toBeVisible();
 
   for (const val of expectedValues) {
     const locator = page.getByText(val, { exact: true }).first();
@@ -127,7 +179,7 @@ export async function verifySubmittedValues(
   }
 
   for (const val of excludedValues) {
-    await expect(page.getByText(val, { exact: true })).not.toBeVisible();
+    await expect(page.getByText(val, { exact: true })).toBeHidden();
   }
 }
 
@@ -142,8 +194,8 @@ export async function verifyLabelledValues(
   pairs: [label: string, value: string][],
 ) {
   await page.waitForURL(/\/encounter\/[^/]+\/updates/);
-  await page.waitForLoadState("networkidle");
 
+  // Each row lookup and `toHaveText` auto-wait for the responses to load.
   for (const [label, value] of pairs) {
     const row = page
       .locator("tr, dl > div")
