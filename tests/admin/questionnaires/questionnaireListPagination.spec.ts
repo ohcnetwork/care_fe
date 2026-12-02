@@ -368,7 +368,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
 
     await test.step("Create Questionnaire opens an empty create form", async () => {
       await page
-        .getByRole("button", { name: "Create Questionnaire", exact: true })
+        .getByRole("link", { name: "Create Questionnaire", exact: true })
         .click();
       await expect(page).toHaveURL(`${LIST_PATH}/new`);
       await expect(

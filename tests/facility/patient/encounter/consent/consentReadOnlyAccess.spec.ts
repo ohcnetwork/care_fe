@@ -196,21 +196,21 @@ test.describe("Consent access for a read-only user", () => {
   function consentCards() {
     return page
       .locator('[data-slot="card"]')
-      .filter({ has: page.getByRole("button", { name: "See Details" }) });
+      .filter({ has: page.getByRole("link", { name: "See Details" }) });
   }
 
   /** Open the Consents tab and wait for the consent list. */
   async function goToConsentsTab() {
     await page.goto(consentsUrl);
     await expect(
-      page.getByRole("button", { name: "See Details" }).first(),
+      page.getByRole("link", { name: "See Details" }).first(),
     ).toBeVisible();
   }
 
   /** Open the seeded consent's detail page from its card. */
   async function openConsentDetail() {
     await goToConsentsTab();
-    await page.getByRole("button", { name: "See Details" }).click();
+    await page.getByRole("link", { name: "See Details" }).click();
     await expect(
       page.getByRole("heading", { name: "Consent Details" }),
     ).toBeVisible();

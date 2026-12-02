@@ -32,18 +32,18 @@ test.describe("Questionnaire v2 versions depth (e2e-versioned fixture)", () => {
     await test.step("Current revision card shows v3 with Continue Editing", async () => {
       await expect(panel.getByText("v3", { exact: true })).toBeVisible();
       await expect(
-        panel.getByRole("button", { name: "Continue Editing" }),
+        panel.getByRole("link", { name: "Continue Editing" }),
       ).toBeVisible();
     });
 
     await test.step("Two archived revisions are listed, newest first", async () => {
-      await expect(panel.getByRole("button", { name: "Open" })).toHaveCount(2);
+      await expect(panel.getByRole("link", { name: "Open" })).toHaveCount(2);
       await expect(panel.getByText("v2", { exact: true })).toBeVisible();
       await expect(panel.getByText("v1", { exact: true })).toBeVisible();
     });
 
     await test.step("Revision 2 opens as a full-page read-only viewer", async () => {
-      await panel.getByRole("button", { name: "Open" }).first().click();
+      await panel.getByRole("link", { name: "Open" }).first().click();
       await page.waitForURL(/\/versions\/[0-9a-f-]+$/);
       await expect(page.getByText("Past revision")).toBeVisible();
       await expect(page.getByText("Observation note (v2)")).toBeVisible();
@@ -66,7 +66,7 @@ test.describe("Questionnaire v2 versions depth (e2e-versioned fixture)", () => {
     await test.step("Revision 1 shows the older snapshot full-page", async () => {
       await page
         .getByRole("tabpanel")
-        .getByRole("button", { name: "Open" })
+        .getByRole("link", { name: "Open" })
         .last()
         .click();
       await page.waitForURL(/\/versions\/[0-9a-f-]+$/);

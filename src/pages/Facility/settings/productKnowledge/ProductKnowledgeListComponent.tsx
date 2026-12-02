@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { Hash, X } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -19,6 +21,8 @@ import {
 } from "@/components/ui/table";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
+import { MultiFilterStyleTagSelector } from "@/components/Tags/MultiFilterStyleTagSelector";
+import { TagBadges } from "@/components/Tags/TagBadges";
 
 import { ActionButtons } from "@/pages/Facility/settings/ActionButtons";
 
@@ -26,6 +30,8 @@ import useFilters from "@/hooks/useFilters";
 import { productKnowledgeListSearch } from "@/lib/router/search/settings";
 
 import { navigate } from "@/lib/router/navigate";
+import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
+import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import {
   PRODUCT_KNOWLEDGE_STATUS_COLORS,
   PRODUCT_KNOWLEDGE_TYPE_COLORS,
@@ -35,6 +41,7 @@ import {
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import query from "@/Utils/request/query";
+import { HTTPError } from "@/Utils/request/types";
 
 // Product knowledge card component for mobile view
 function ProductKnowledgeCard({
@@ -85,6 +92,7 @@ function ProductKnowledgeCard({
                   {product.code.system} | {product.code.code}
                 </p>
               )}
+              <TagBadges tags={product.tags ?? []} size="xs" className="mt-2" />
             </div>
           </div>
           <div className="flex flex-wrap gap-2 ml-auto shrink-0">
@@ -153,6 +161,9 @@ function ProductKnowledgeTableRow({
           {t(product.status)}
         </Badge>
       </TableCell>
+      <TableCell className="whitespace-normal">
+        <TagBadges tags={product.tags ?? []} size="xs" />
+      </TableCell>
       <TableCell>
         <div className="flex gap-2">
           <ProductKnowledgeActionButtons
@@ -185,6 +196,38 @@ export function ProductKnowledgeListContent({
     },
   });
 
+  const tagIds = qParams.tags?.split(",").filter(Boolean) ?? [];
+  const tagQueries = useTagConfigs({ ids: tagIds, facilityId });
+  const selectedTags = tagQueries
+    .map((tagQuery) => tagQuery.data)
+    .filter((tag): tag is TagConfig => !!tag);
+  const isTagNotFound = (index: number) => {
+    const error = tagQueries[index]?.error;
+    return error instanceof HTTPError && error.status === 404;
+  };
+  // Tags without details yet stay in the filter: they are still loading, or
+  // their lookup failed for a reason that may pass.
+  const unresolvedTagIds = tagIds.filter(
+    (_, index) => !tagQueries[index]?.data && !isTagNotFound(index),
+  );
+  const failedTagKey = tagIds
+    .filter((_, index) => isTagNotFound(index))
+    .join(",");
+
+  // A tag that does not exist cannot be shown or deselected in the selector,
+  // so remove it from the filter.
+  useEffect(() => {
+    if (!failedTagKey) return;
+    const failedIds = failedTagKey.split(",");
+    updateQuery({
+      tags:
+        (qParams.tags ?? "")
+          .split(",")
+          .filter((id) => id && !failedIds.includes(id))
+          .join(",") || undefined,
+    });
+  }, [failedTagKey, qParams.tags, updateQuery]);
+
   // Fetch product knowledge for current category
   const { data: productsResponse, isLoading: isLoadingProducts } = useQuery({
     queryKey: ["productKnowledge", facilityId, categorySlug, qParams],
@@ -197,6 +240,7 @@ export function ProductKnowledgeListContent({
         alternate_names: qParams.search,
         product_type: qParams.product_type,
         status: qParams.status,
+        tags: qParams.tags,
       },
     }),
   });
@@ -253,6 +297,43 @@ export function ProductKnowledgeListContent({
             onClear={() => updateQuery({ product_type: undefined })}
             className="w-full sm:w-auto"
           />
+
+          {/* Tags Filter */}
+          <MultiFilterStyleTagSelector
+            selected={selectedTags}
+            onChange={(tags) => {
+              updateQuery({
+                tags:
+                  [...unresolvedTagIds, ...tags.map((tag) => tag.id)].join(
+                    ",",
+                  ) || undefined,
+              });
+            }}
+            resource={TagResource.PRODUCT_KNOWLEDGE}
+            facilityId={facilityId}
+            align="end"
+            trigger={
+              <Button variant="outline" className="w-full sm:w-auto">
+                <Hash className="size-4" />
+                {t("tags_proper")}
+                {selectedTags.length + unresolvedTagIds.length > 0 && (
+                  <Badge variant="secondary" size="xs" counter>
+                    {selectedTags.length + unresolvedTagIds.length}
+                  </Badge>
+                )}
+              </Button>
+            }
+          />
+          {tagIds.length > 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("clear_tag_filter")}
+              onClick={() => updateQuery({ tags: undefined })}
+            >
+              <X className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -288,6 +369,9 @@ export function ProductKnowledgeListContent({
                       {t("product_type")}
                     </TableHead>
                     <TableHead className="w-[15%]">{t("status")}</TableHead>
+                    <TableHead className="w-[20%]">
+                      {t("tags_proper")}
+                    </TableHead>
                     <TableHead className="w-[5%]">{t("actions")}</TableHead>
                   </TableRow>
                 </TableHeader>

@@ -28,6 +28,7 @@ import {
 import query from "@/Utils/request/query";
 import { formatDateTimeInZone } from "@/Utils/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import AppointmentDialog from "./components/AppointmentDialog";
 
 function PatientPortalIndex() {
@@ -200,11 +201,13 @@ function PatientPortalIndex() {
       <div className="container mx-auto mt-2">
         <div className="flex justify-between w-full">
           <span className="text-xl font-bold">{t("appointments")}</span>
-          <Button variant="primary_gradient" className="sticky right-0" asChild>
-            <Link to="/facilities">
-              <span>{t("book_appointment")}</span>
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="primary_gradient"
+            className="sticky right-0"
+            to="/facilities"
+          >
+            <span>{t("book_appointment")}</span>
+          </ButtonLink>
         </div>
         <Tabs defaultValue="scheduled" className="mt-4">
           <TabsList>

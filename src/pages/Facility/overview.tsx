@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Plus, RotateCcw, Wrench, X } from "lucide-react";
+import { ArrowUpRight, RotateCcw, Wrench, X } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import Page from "@/components/Common/Page";
-import PinPageDialog from "@/components/Common/PinPageDialog";
 
 import useAuthUser from "@/hooks/useAuthUser";
 import { useDefaultEncounterClass } from "@/hooks/useDefaultEncounterClass";
@@ -67,7 +66,7 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
         ? "overview_greeting_afternoon"
         : "overview_greeting_evening";
   const { hasPermission } = usePermissions();
-  const { customLinks, resetCustomLinks, removeCustomLink, canAddMoreLinks } =
+  const { customLinks, resetCustomLinks, removeCustomLink } =
     useUserPreferences({ facilityId });
   const { defaultClass: defaultEncounterClass } = useDefaultEncounterClass();
 
@@ -215,12 +214,12 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
         </div>
 
         {/* Pinned Links Section */}
-        <div className="group/pinned-links">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base/9 font-semibold text-foreground">
-              {t("pinned_links")}
-            </h2>
-            {customLinks.length > 0 && (
+        {customLinks.length > 0 && (
+          <div className="group/pinned-links">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base/9 font-semibold text-foreground">
+                {t("pinned_links")}
+              </h2>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -239,61 +238,48 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {customLinks.map((link) => (
-              <div key={link.link} className="relative group block h-full">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => removeCustomLink(link.link)}
-                  className="absolute -top-2 -right-2 z-10 size-6 rounded-full bg-muted-background p-0 text-soft-foreground shadow-sm transition-opacity hover:bg-red-100 hover:text-red-600 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
-                  aria-label={t("remove")}
-                >
-                  <X className="size-4" />
-                </Button>
-                <HrefLink
-                  href={link.link}
-                  {...(isExternalLink(link.link) && {
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                  })}
-                  className="block h-full rounded-xl ring-primary-400 ring-offset-2 transition-all duration-200 hover:ring-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-                >
-                  <Card className="h-full rounded-xl border border-border bg-muted p-1">
-                    <CardContent className="flex min-h-17 items-center justify-between gap-2 rounded-lg bg-card p-3 shadow-sm">
-                      <div className="min-w-0 space-y-2">
-                        {link.description && (
-                          <CardDescription className="truncate text-sm font-medium text-soft-foreground">
-                            {link.description}
-                          </CardDescription>
-                        )}
-                        <CardTitle className="truncate text-base font-semibold leading-tight text-foreground">
-                          {link.title}
-                        </CardTitle>
-                      </div>
-                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
-                    </CardContent>
-                  </Card>
-                </HrefLink>
-              </div>
-            ))}
-            {canAddMoreLinks && (
-              <PinPageDialog
-                trigger={
-                  <button
-                    type="button"
-                    className="flex min-h-19 items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm font-medium text-muted-foreground transition-colors hover:border-primary-400 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            </div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {customLinks.map((link) => (
+                <div key={link.link} className="relative group block h-full">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => removeCustomLink(link.link)}
+                    className="absolute -top-2 -right-2 z-10 size-6 rounded-full bg-muted-background p-0 text-soft-foreground shadow-sm transition-opacity hover:bg-red-100 hover:text-red-600 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                    aria-label={t("remove")}
                   >
-                    <Plus className="size-4" />
-                    {t("add_link")}
-                  </button>
-                }
-              />
-            )}
+                    <X className="size-4" />
+                  </Button>
+                  <HrefLink
+                    href={link.link}
+                    {...(isExternalLink(link.link) && {
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                    })}
+                    className="block h-full rounded-xl ring-primary-400 ring-offset-2 transition-all duration-200 hover:ring-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+                  >
+                    <Card className="h-full rounded-xl border border-border bg-muted p-1">
+                      <CardContent className="flex min-h-17 items-center justify-between gap-2 rounded-lg bg-card p-3 shadow-sm">
+                        <div className="min-w-0 space-y-2">
+                          {link.description && (
+                            <CardDescription className="truncate text-sm font-medium text-soft-foreground">
+                              {link.description}
+                            </CardDescription>
+                          )}
+                          <CardTitle className="truncate text-base font-semibold leading-tight text-foreground">
+                            {link.title}
+                          </CardTitle>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
+                      </CardContent>
+                    </Card>
+                  </HrefLink>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </Page>
   );

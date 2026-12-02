@@ -167,9 +167,7 @@ test("coordinates a referral with persisted status, team, response, and conversa
     const detailUrl = page.url();
     const responsePageUrl = new URL(detailUrl);
     responsePageUrl.pathname = `${fixture.path}/respond`;
-    await responses
-      .getByRole("button", { name: "Respond", exact: true })
-      .click();
+    await responses.getByRole("link", { name: "Respond", exact: true }).click();
     await expect(page).toHaveURL(responsePageUrl.href);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const responseForm = page.getByRole("region", {
@@ -315,7 +313,7 @@ test("coordinates a referral with persisted status, team, response, and conversa
       .click();
     await expect(page).toHaveURL(detailUrl);
     await responses
-      .getByRole("button", { name: "Add response", exact: true })
+      .getByRole("link", { name: "Add response", exact: true })
       .click();
     await expect(page).toHaveURL(responsePageUrl.href);
     await expect(page.getByRole("dialog")).toHaveCount(0);

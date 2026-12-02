@@ -145,6 +145,8 @@ export function DomainFilterValue({
     filter.type === "department" ||
     filter.type === "care_team" ||
     filter.type === "facility_user" ||
+    filter.type === "questionnaire" ||
+    filter.type === "organization" ||
     filter.type === "activity_definition" ? (
     <FilterMenuSearchProvider>{menu}</FilterMenuSearchProvider>
   ) : (

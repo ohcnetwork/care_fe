@@ -1,11 +1,21 @@
-import { AuthorRoleFilter } from "@/components/Facility/ConsultationDetails/AuthorRoleFilter";
 import QuestionnaireResponsesList, {
   ResponseCard,
 } from "@/components/Facility/ConsultationDetails/QuestionnaireResponsesList";
-import { QuestionnaireSearch } from "@/components/Questionnaire/QuestionnaireSearch";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/drawer";
+import {
+  dateFilter,
+  organizationFilter,
+  questionnaireFilter,
+} from "@/components/ui/multi-filter/filterConfigs";
+import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
+import useMultiFilterState from "@/components/ui/multi-filter/utils/useMultiFilterState";
+import {
+  FilterDateRange,
+  QuestionnaireFilterValue,
+  longDateRangeOptions,
+} from "@/components/ui/multi-filter/utils/Utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import {
@@ -14,53 +24,52 @@ import {
 } from "@/hooks/useScopedQueryParams";
 import { responseListSearch } from "@/lib/router/search/encounter";
 import { cn } from "@/lib/utils";
+import { Organization } from "@/types/organization/organization";
+import organizationApi from "@/types/organization/organizationApi";
 import { QuestionnaireResponse } from "@/types/questionnaire/questionnaireResponse";
-import { formatDateTime, formatName } from "@/Utils/utils";
-import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
-import { useId, useState } from "react";
+import query from "@/Utils/request/query";
+import {
+  dateQueryString,
+  formatDateTime,
+  formatName,
+  parseLocalDate,
+} from "@/Utils/utils";
+import { useQuery } from "@tanstack/react-query";
+import { Menu } from "lucide-react";
+import { ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface LeftCardProps {
   response: QuestionnaireResponse;
   isActive: boolean;
   onClick: () => void;
-  showTitle?: boolean;
 }
-function LeftCard({
-  response,
-  isActive,
-  onClick,
-  showTitle = true,
-}: LeftCardProps) {
+function LeftCard({ response, isActive, onClick }: LeftCardProps) {
   const { t } = useTranslation();
   return (
-    <Card
+    <button
+      type="button"
       onClick={onClick}
+      aria-current={isActive || undefined}
       className={cn(
-        "cursor-pointer p-3 text-sm border hover:border-primary-500 transition-colors",
-        isActive && "border-primary-600 bg-primary-50",
+        "relative flex w-full flex-col gap-0.5 rounded-lg border border-border bg-background px-3 py-2.5 text-left text-sm transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        // The bar marks the response that is open on the right.
+        "after:pointer-events-none after:absolute after:inset-y-2.5 after:left-0 after:w-1 after:rounded-r-full after:bg-primary after:opacity-0 aria-[current]:border-stronger-border aria-[current]:bg-muted aria-[current]:after:opacity-100",
       )}
     >
-      <div className="flex items-center justify-between">
-        <div>
-          {showTitle && (
-            <div className="mt-1 font-medium pb-1">
-              {response.questionnaire?.title}
-            </div>
-          )}
-          <div className="font-medium text-xs">
-            {formatDateTime(response.created_date)}
-          </div>
-          <div className="text-gray-600">
-            {t("filed_by")}{" "}
-            <span className="font-medium text-gray-800">
-              {formatName(response.created_by)}
-            </span>
-          </div>
-        </div>
-        {isActive && <ArrowRight className="size-4 text-gray-500" />}
-      </div>
-    </Card>
+      <span className="line-clamp-2 font-medium text-foreground">
+        {response.questionnaire?.title}
+      </span>
+      <span className="truncate text-xs text-muted-foreground">
+        {t("filed_by")}{" "}
+        <span className="font-medium text-foreground">
+          {formatName(response.created_by)}
+        </span>
+      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {formatDateTime(response.created_date)}
+      </span>
+    </button>
   );
 }
 
@@ -69,14 +78,10 @@ interface LeftPanelProps {
   patientId: string;
   canAccess: boolean;
   responseId?: string;
-  questionnaireTitle: string;
   questionnaireSlug?: string;
   authorRoleId?: string;
-  onAuthorRoleChange: (roleId?: string) => void;
-  handleQuestionnaireChange: (
-    questionnaireSlug?: string,
-    questionnaireTitle?: string,
-  ) => void;
+  createdDateAfter?: string;
+  createdDateBefore?: string;
   onResponseClick: (response: QuestionnaireResponse) => void;
 }
 
@@ -85,64 +90,14 @@ function LeftPanel({
   patientId,
   canAccess,
   responseId,
-  questionnaireTitle,
   questionnaireSlug,
   authorRoleId,
-  onAuthorRoleChange,
-  handleQuestionnaireChange,
+  createdDateAfter,
+  createdDateBefore,
   onResponseClick,
 }: LeftPanelProps) {
-  const { t } = useTranslation();
-
   return (
     <>
-      <div className="relative w-full pb-2">
-        <QuestionnaireSearch
-          placeholder={
-            questionnaireSlug ? questionnaireTitle : t("select_forms")
-          }
-          subjectType="encounter"
-          onSelect={(q) => {
-            handleQuestionnaireChange(q.slug, q.title);
-          }}
-          trigger={
-            <Button
-              variant="outline"
-              role="combobox"
-              className="w-full border shadow-xs border-primary-600 justify-between h-auto min-h-[2.5rem] py-2"
-            >
-              <div className="flex justify-start items-center gap-2 text-primary-800 flex-1">
-                <span className="text-left whitespace-normal break-words">
-                  {questionnaireSlug ? questionnaireTitle : t("select_forms")}
-                </span>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0 ml-2">
-                {questionnaireSlug && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleQuestionnaireChange();
-                    }}
-                    className="h-5 w-5 p-0 hover:bg-gray-100"
-                  >
-                    <X className="size-4" />
-                  </Button>
-                )}
-                {!questionnaireSlug && (
-                  <ChevronDown className="size-4 flex-shrink-0" />
-                )}
-              </div>
-            </Button>
-          }
-        />
-      </div>
-      <AuthorRoleFilter
-        value={authorRoleId}
-        onChange={onAuthorRoleChange}
-        disabled={!canAccess}
-      />
       <div className="flex-1 overflow-y-auto">
         <QuestionnaireResponsesList
           encounterId={encounterId}
@@ -150,12 +105,13 @@ function LeftPanel({
           canAccess={canAccess}
           questionnaireSlug={questionnaireSlug}
           authorRoleId={authorRoleId}
+          createdDateAfter={createdDateAfter}
+          createdDateBefore={createdDateBefore}
           renderItem={(response: QuestionnaireResponse) => (
             <LeftCard
               response={response}
               isActive={responseId === response.id}
               onClick={() => onResponseClick(response)}
-              showTitle={!questionnaireSlug}
             />
           )}
         />
@@ -170,6 +126,8 @@ interface EncounterResponsesTabProps {
   canAccess?: boolean;
   readOnly?: boolean;
   embedded?: boolean;
+  /** The page heading, drawn on the same row as the filters. */
+  heading?: ReactNode;
 }
 
 export const EncounterResponsesTab = ({
@@ -178,13 +136,21 @@ export const EncounterResponsesTab = ({
   canAccess = true,
   readOnly = false,
   embedded = false,
+  heading,
 }: EncounterResponsesTabProps) => {
   const { t } = useTranslation();
   const scoped = useIsScopedQueryParams();
   const id = useId();
   const [qParams, setQueryParams] = useScopedQueryParams(responseListSearch);
 
-  const { questionnaireSlug, questionnaireTitle, responseId, role } = qParams;
+  const {
+    questionnaireSlug,
+    questionnaireTitle,
+    responseId,
+    role,
+    created_date_after,
+    created_date_before,
+  } = qParams;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const isMobile = useBreakpoints({ default: true, md: false });
@@ -203,25 +169,40 @@ export const EncounterResponsesTab = ({
     if (isMobile) setIsDrawerOpen(false);
   };
 
-  const handleQuestionnaireChange = (
-    questionnaireSlug?: string,
-    questionnaireTitle?: string,
-  ) => {
-    if (questionnaireSlug && questionnaireTitle) {
-      setQueryParams({ ...qParams, questionnaireSlug, questionnaireTitle });
-    } else {
-      const {
-        questionnaireSlug: _questionnaireSlug,
-        questionnaireTitle: _questionnaireTitle,
-        ...rest
-      } = qParams;
-      setQueryParams(rest);
-    }
-  };
+  // The URL keeps only the role's id; the filter shows its name.
+  const { data: roleOrganization } = useQuery({
+    queryKey: ["organizations", "role", role, "selected"],
+    queryFn: query(organizationApi.get, {
+      pathParams: { id: role! },
+      // A stale id (e.g. from a shared URL) leaves the filter empty.
+      silent: true,
+    }),
+    enabled: !!role,
+  });
 
-  const handleAuthorRoleChange = (roleId?: string) => {
-    const { responseId: _responseId, role: _role, ...rest } = qParams;
-    setQueryParams(roleId ? { ...rest, role: roleId } : rest);
+  // A filter change also clears the selected response.
+  const onFilterUpdate = (filterQuery: Record<string, unknown>) => {
+    const { responseId: _responseId, ...next } = qParams;
+    for (const [key, value] of Object.entries(filterQuery)) {
+      switch (key) {
+        case "questionnaire": {
+          const questionnaire = value as QuestionnaireFilterValue | null;
+          next.questionnaireSlug = questionnaire?.slug;
+          next.questionnaireTitle = questionnaire?.title;
+          break;
+        }
+        case "role":
+          next.role = (value as Organization | null)?.id;
+          break;
+        case "created_date": {
+          const range = value as FilterDateRange | null;
+          next.created_date_after = range?.from && dateQueryString(range.from);
+          next.created_date_before = range?.to && dateQueryString(range.to);
+          break;
+        }
+      }
+    }
+    setQueryParams(next);
     if (!scoped)
       window.history.replaceState(
         window.history.state,
@@ -230,104 +211,167 @@ export const EncounterResponsesTab = ({
       );
   };
 
+  const {
+    selectedFilters,
+    handleFilterChange,
+    handleOperationChange,
+    handleClearAll,
+    handleClearFilter,
+  } = useMultiFilterState(
+    [
+      questionnaireFilter("questionnaire", t("form"), "encounter"),
+      organizationFilter("role", t("author_role"), "role"),
+      dateFilter("created_date", t("date"), longDateRangeOptions),
+    ],
+    onFilterUpdate,
+    {
+      questionnaire: questionnaireSlug
+        ? [
+            {
+              slug: questionnaireSlug,
+              title: questionnaireTitle || questionnaireSlug,
+            },
+          ]
+        : undefined,
+      role:
+        role &&
+        roleOrganization?.id === role &&
+        roleOrganization.org_type === "role"
+          ? [roleOrganization]
+          : undefined,
+      created_date:
+        created_date_after || created_date_before
+          ? {
+              from: parseLocalDate(created_date_after),
+              to: parseLocalDate(created_date_before),
+            }
+          : undefined,
+    },
+  );
+
+  const filters = (
+    <MultiFilter
+      compact
+      align="end"
+      selectedFilters={selectedFilters}
+      onFilterChange={handleFilterChange}
+      onOperationChange={handleOperationChange}
+      onClearAll={handleClearAll}
+      onClearFilter={handleClearFilter}
+      disabled={!canAccess}
+    />
+  );
+
   return (
-    <div className="flex flex-col md:flex-row h-full">
-      <div className="hidden md:flex md:w-1/5 flex flex-col gap-3 pt-1 md:h-full md:overflow-y-auto">
-        <LeftPanel
-          encounterId={encounterId}
-          patientId={patientId}
-          canAccess={canAccess}
-          responseId={responseId}
-          questionnaireSlug={questionnaireSlug}
-          authorRoleId={role}
-          onAuthorRoleChange={handleAuthorRoleChange}
-          questionnaireTitle={questionnaireTitle || ""}
-          handleQuestionnaireChange={handleQuestionnaireChange}
-          onResponseClick={handleResponseClick}
-        />
+    <div className="flex h-full flex-col">
+      <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+        {heading}
+        <div className="ml-auto min-w-0">{filters}</div>
       </div>
-      {isMobile && (
-        <div className="p-3 border-b md:hidden flex justify-center">
-          <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
-            <DrawerTrigger asChild>
-              <Button variant="outline" size="sm" className="w-full">
-                <Menu className="size-4 mr-2" />
-                {t("view_responses")}
-              </Button>
-            </DrawerTrigger>
-            <DrawerContent
-              aria-describedby={undefined}
-              height="fixed"
-              className="p-1.5"
-              onCloseAutoFocus={(e) => e.preventDefault()}
-            >
-              <div className="flex min-h-0 flex-1 flex-col pt-3 pb-[env(safe-area-inset-bottom)]">
-                <LeftPanel
-                  encounterId={encounterId}
-                  patientId={patientId}
-                  canAccess={canAccess}
-                  responseId={responseId}
-                  questionnaireSlug={questionnaireSlug}
-                  authorRoleId={role}
-                  onAuthorRoleChange={handleAuthorRoleChange}
-                  questionnaireTitle={questionnaireTitle || ""}
-                  handleQuestionnaireChange={handleQuestionnaireChange}
-                  onResponseClick={handleResponseClick}
-                />
-              </div>
-            </DrawerContent>
-          </Drawer>
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="hidden shrink-0 flex-col md:flex md:h-full md:w-60 md:overflow-y-auto md:pr-1 lg:w-72">
+          <LeftPanel
+            encounterId={encounterId}
+            patientId={patientId}
+            canAccess={canAccess}
+            responseId={responseId}
+            questionnaireSlug={questionnaireSlug}
+            authorRoleId={role}
+            createdDateAfter={created_date_after}
+            createdDateBefore={created_date_before}
+            onResponseClick={handleResponseClick}
+          />
         </div>
-      )}
-      <div className="flex-1 h-full overflow-y-auto">
-        <ScrollArea
-          key={`${questionnaireSlug ?? ""}:${role ?? ""}`}
-          className="h-full"
-        >
-          <div className="space-y-4 p-3 overflow-anchor-auto">
-            <QuestionnaireResponsesList
-              encounterId={encounterId}
-              patientId={patientId}
-              embedded={embedded}
-              canAccess={canAccess}
-              readOnly={readOnly}
-              questionnaireSlug={questionnaireSlug}
-              authorRoleId={role}
-              renderItem={(response: QuestionnaireResponse) => {
-                return (
-                  <div
-                    key={response.id}
-                    id={`${scoped ? id : "response"}-${response.id}`}
-                    className="scroll-mt-24 [overflow-anchor:auto]"
-                  >
-                    <Card
-                      className={cn(
-                        "shadow-sm border rounded-lg",
-                        responseId === response.id && "ring-2 ring-primary-500",
-                      )}
-                    >
-                      <ResponseCard
-                        item={response}
-                        patientId={patientId}
-                        encounterId={encounterId}
-                        readOnly={readOnly}
-                        embedded={embedded}
-                        showTitle={!questionnaireSlug}
-                        onTitleClick={() => {
-                          setQueryParams({
-                            ...qParams,
-                            questionnaireSlug: response.questionnaire?.slug,
-                            questionnaireTitle: response.questionnaire?.title,
-                          });
-                        }}
-                      />
-                    </Card>
-                  </div>
-                );
-              }}
-            />
+        {isMobile && (
+          <div className="mb-3 flex justify-center md:hidden">
+            <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
+              <DrawerTrigger asChild>
+                <Button variant="outline" className="w-full">
+                  <Menu className="size-4 mr-2" />
+                  {t("view_responses")}
+                </Button>
+              </DrawerTrigger>
+              <DrawerContent
+                aria-describedby={undefined}
+                height="fixed"
+                className="p-1.5"
+                onCloseAutoFocus={(e) => e.preventDefault()}
+              >
+                <div className="flex min-h-0 flex-1 flex-col pt-3 pb-[env(safe-area-inset-bottom)]">
+                  <LeftPanel
+                    encounterId={encounterId}
+                    patientId={patientId}
+                    canAccess={canAccess}
+                    responseId={responseId}
+                    questionnaireSlug={questionnaireSlug}
+                    authorRoleId={role}
+                    createdDateAfter={created_date_after}
+                    createdDateBefore={created_date_before}
+                    onResponseClick={handleResponseClick}
+                  />
+                </div>
+              </DrawerContent>
+            </Drawer>
           </div>
-        </ScrollArea>
+        )}
+        <div className="h-full min-w-0 flex-1 overflow-y-auto md:pl-3">
+          <ScrollArea
+            key={[
+              questionnaireSlug,
+              role,
+              created_date_after,
+              created_date_before,
+            ].join(":")}
+            className="h-full"
+          >
+            <div className="overflow-anchor-auto pb-3">
+              <QuestionnaireResponsesList
+                encounterId={encounterId}
+                patientId={patientId}
+                embedded={embedded}
+                canAccess={canAccess}
+                readOnly={readOnly}
+                questionnaireSlug={questionnaireSlug}
+                authorRoleId={role}
+                createdDateAfter={created_date_after}
+                createdDateBefore={created_date_before}
+                renderItem={(response: QuestionnaireResponse) => {
+                  return (
+                    <div
+                      key={response.id}
+                      id={`${scoped ? id : "response"}-${response.id}`}
+                      className="scroll-mt-24 [overflow-anchor:auto]"
+                    >
+                      <Card
+                        className={cn(
+                          "rounded-lg border border-border shadow-none",
+                          // Inset, so the scroll area does not clip it.
+                          responseId === response.id &&
+                            "border-primary ring-1 ring-primary ring-inset",
+                        )}
+                      >
+                        <ResponseCard
+                          item={response}
+                          patientId={patientId}
+                          encounterId={encounterId}
+                          readOnly={readOnly}
+                          embedded={embedded}
+                          onTitleClick={() => {
+                            setQueryParams({
+                              ...qParams,
+                              questionnaireSlug: response.questionnaire?.slug,
+                              questionnaireTitle: response.questionnaire?.title,
+                            });
+                          }}
+                        />
+                      </Card>
+                    </div>
+                  );
+                }}
+              />
+            </div>
+          </ScrollArea>
+        </div>
       </div>
     </div>
   );

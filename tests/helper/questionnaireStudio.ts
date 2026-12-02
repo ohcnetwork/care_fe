@@ -143,6 +143,31 @@ export async function openQuestionnaireStudio(
   ).toBeVisible();
 }
 
+/** The selected question's Answer type picker in the studio inspector. */
+export function studioTypePicker(page: Page): Locator {
+  return page.getByRole("combobox", { name: "Question Type", exact: true });
+}
+
+/**
+ * Picks the selected question's answer type by its rows in the type picker:
+ * the type, then Group's or Structured's sub-type. With `label`, waits for
+ * the picker to show it; a blocked change keeps the old type, so specs
+ * checking one leave `label` out.
+ */
+export async function pickAnswerType(
+  page: Page,
+  pick: [type: string] | [type: string, subType: string],
+  label?: string,
+): Promise<void> {
+  await studioTypePicker(page).click();
+  for (const value of pick) {
+    await page
+      .locator(`[data-slot="command-item"][data-value="${value}"]`)
+      .click();
+  }
+  if (label) await expect(studioTypePicker(page)).toContainText(label);
+}
+
 /** The badges beside the studio header's title: the saved version and status. */
 export function studioHeaderBadges(page: Page, title: string): Locator {
   return page

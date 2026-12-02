@@ -1,12 +1,20 @@
-import { expect, test } from "@playwright/test";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { expect, type Page, test } from "@playwright/test";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
+import { questionBlock } from "tests/helper/questionnaireV2";
 import {
   clickTabOrMenuItem,
   expectToast,
   selectComboboxOption,
 } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
-import { createServiceRequest, reportTypeCombobox } from "./serviceRequest";
+import {
+  ACTIVITY_DEFINITIONS,
+  createServiceRequest,
+  reportTypeCombobox,
+} from "./serviceRequest";
 
 test.use({
   storageState: "tests/.auth/user.json",
@@ -24,6 +32,20 @@ test.use({
 let facilityId: string;
 let patientId: string;
 let encounterId: string;
+
+async function holdRequests(page: Page, matches: (url: URL) => boolean) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let count = 0;
+  await page.route(matches, async (route) => {
+    count++;
+    await gate;
+    await route.continue();
+  });
+  return { count: () => count, release };
+}
 
 test.beforeEach(async () => {
   facilityId = getFacilityId();
@@ -107,6 +129,402 @@ test.describe("Patient Service Request Tab", () => {
         .filter({ hasText: serviceRequestData.requestor! })
         .first(),
     ).toBeVisible();
+  });
+
+  test("should add several service requests from one picker", async ({
+    page,
+  }) => {
+    const [first, second, third] = ACTIVITY_DEFINITIONS;
+    const block = questionBlock(page, "Service Request");
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+
+    await test.step("Open the picker and expand a category", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+      );
+      await page
+        .getByRole("link", { name: "Create Service Request", exact: true })
+        .click();
+      await expect(block).toHaveCount(1);
+      await block
+        .getByRole("button", { name: "Select activity definition" })
+        .click();
+      // Categories only group definitions, so they have no checkbox.
+      const labTests = page.getByRole("treeitem", {
+        name: "Lab Tests",
+        exact: true,
+      });
+      await expect(labTests).toBeVisible();
+      await expect(labTests.getByRole("checkbox")).toHaveCount(0);
+      // Clicking a category's name expands it and leaves focus in the search box.
+      await labTests.getByText("Lab Tests", { exact: true }).click();
+      await expect(
+        labTests.getByRole("button", { name: "Collapse Lab Tests" }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(search).toBeFocused();
+    });
+
+    await test.step("Tick three definitions and untick one", async () => {
+      const setTicked = async (name: string, ticked: boolean) => {
+        await search.fill(name);
+        await page
+          .getByRole("tree")
+          .getByRole("checkbox", { name, exact: true })
+          .setChecked(ticked);
+      };
+      await setTicked(first, true);
+      const nextSearch = await holdRequests(
+        page,
+        (url) =>
+          url.pathname.endsWith("/activity_definition/") &&
+          url.searchParams.get("title") === second,
+      );
+      try {
+        await search.fill(second);
+        await expect.poll(nextSearch.count).toBe(1);
+        await expect(
+          page
+            .getByRole("tree")
+            .getByRole("checkbox", { name: first, exact: true }),
+        ).toBeHidden();
+      } finally {
+        nextSearch.release();
+      }
+      await setTicked(second, true);
+      await setTicked(third, true);
+      // The panel stays open while ticking, so a definition can be unticked.
+      await setTicked(second, false);
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(search).toBeHidden();
+
+      const cards = block.locator('[data-slot="collapsible"]');
+      await expect(cards).toHaveCount(2);
+      await expect(cards.filter({ hasText: first })).toHaveCount(1);
+      await expect(cards.filter({ hasText: third })).toHaveCount(1);
+    });
+
+    await test.step("Save and check the saved requests", async () => {
+      await submitAndExpectSuccess(page);
+      await clickTabOrMenuItem(page, /service requests/i);
+      await expect(page).toHaveURL(/\/service_requests$/);
+      const rows = page.locator(
+        '[data-slot="table-body"] [data-slot="table-row"]',
+      );
+      await expect(rows.filter({ hasText: first })).toHaveCount(1);
+      await expect(rows.filter({ hasText: third })).toHaveCount(1);
+      await expect(rows.filter({ hasText: second })).toHaveCount(0);
+    });
+  });
+
+  test("should wait for a checked definition before saving orders", async ({
+    page,
+  }) => {
+    const [first, second] = ACTIVITY_DEFINITIONS;
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    const tree = page.getByRole("tree");
+    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    await tree.getByRole("checkbox", { name: first, exact: true }).check();
+    const cards = block.locator('[data-slot="collapsible"]');
+    await expect(cards.filter({ hasText: first })).toBeVisible();
+
+    const details = await holdRequests(page, (url) =>
+      /\/activity_definition\/[^/]+\/$/.test(url.pathname),
+    );
+    const save = page.getByRole("button", {
+      name: "Save Changes",
+      exact: true,
+    });
+    const minimize = page.getByRole("button", {
+      name: "Minimize",
+      exact: true,
+    });
+    try {
+      await tree.getByRole("checkbox", { name: second, exact: true }).check();
+      await expect.poll(details.count).toBe(1);
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(save).toBeDisabled();
+      await expect(minimize).toBeDisabled();
+      // The shortcut ignores keys while the picker is still open.
+      await expect(tree).toBeHidden();
+      await page.keyboard.press("Shift+Enter");
+      // The shortcut says why it doesn't save yet.
+      await expect(
+        page.getByText(
+          "Some answers are still loading. Save once they finish.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+    } finally {
+      details.release();
+    }
+
+    await expect(cards.filter({ hasText: second })).toBeVisible();
+    await expect(save).toBeEnabled();
+    await expect(minimize).toBeEnabled();
+    await submitAndExpectSuccess(page);
+    await clickTabOrMenuItem(page, /service requests/i);
+    const rows = page.locator(
+      '[data-slot="table-body"] [data-slot="table-row"]',
+    );
+    await expect(rows.filter({ hasText: first })).toHaveCount(1);
+    await expect(rows.filter({ hasText: second })).toHaveCount(1);
+    expect(details.count()).toBe(1);
+  });
+
+  test("should undo unticking a definition", async ({ page }) => {
+    const [first, second, third] = ACTIVITY_DEFINITIONS;
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    const cards = block.locator('[data-slot="collapsible"]');
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    const setTicked = async (name: string, ticked: boolean) => {
+      await search.fill(name);
+      await page
+        .getByRole("tree")
+        .getByRole("checkbox", { name, exact: true })
+        .setChecked(ticked);
+    };
+
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    await setTicked(first, true);
+    await setTicked(second, true);
+    await setTicked(third, true);
+    await expect(cards).toHaveCount(3);
+    await setTicked(third, false);
+    await setTicked(first, false);
+    await page.getByRole("button", { name: /^Done\b/ }).click();
+    await expect(cards).toHaveCount(1);
+
+    // Unticking drops the card's details, so the toast offers to restore it,
+    // back in its place. Only the latest untick keeps its toast; the short
+    // timeout keeps the earlier toast from closing on its own first.
+    const toasts = page.locator("li[data-sonner-toast]");
+    const earlier = toasts.filter({ hasText: `Removed ${third}` });
+    await expect(earlier).toHaveCount(0, { timeout: 2_000 });
+    await toasts
+      .filter({ hasText: `Removed ${first}` })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText(first);
+    await expect(cards.nth(1)).toContainText(second);
+  });
+
+  test("Undo restores the same repeat row after an earlier row is removed", async ({
+    page,
+  }) => {
+    const questionnaireId = crypto.randomUUID();
+    await page.route(`**/api/v1/questionnaire/${questionnaireId}/`, (route) =>
+      route.fulfill({
+        json: {
+          id: questionnaireId,
+          version: "1",
+          slug: "repeat-orders",
+          title: "Repeat orders",
+          status: "active",
+          subject_type: "encounter",
+          questions: [
+            {
+              id: "order-group",
+              link_id: "order-group",
+              text: "Orders",
+              type: "group",
+              repeats: true,
+              questions: [
+                {
+                  id: "tests",
+                  link_id: "tests",
+                  text: "Tests",
+                  type: "structured",
+                  structured_type: "service_request",
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaireId}`,
+    );
+    const addRow = page.getByRole("button", {
+      name: "Add Another",
+      exact: true,
+    });
+    await addRow.click();
+    await addRow.click();
+    await addRow.click();
+    const rows = page.locator("[data-group-row]");
+    const select = { name: "Select activity definition", exact: true };
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+    });
+    const [first, second] = ACTIVITY_DEFINITIONS;
+    for (const [index, definition] of [first, second].entries()) {
+      const row = rows.nth(index + 1);
+      await row.getByRole("button", select).click();
+      await search.fill(definition);
+      await page
+        .getByRole("checkbox", { name: definition, exact: true })
+        .check();
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(search).toBeHidden();
+      await expect(row.locator('[data-slot="collapsible"]')).toContainText(
+        definition,
+      );
+    }
+
+    await rows.nth(1).getByRole("button", select).click();
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
+    await search.press("Escape");
+    await page
+      .getByRole("button", { name: "Remove Orders (1)", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(
+      rows.first().locator('[data-slot="collapsible"]'),
+    ).toContainText(first);
+    await expect(
+      rows.last().locator('[data-slot="collapsible"]'),
+    ).toContainText(second);
+  });
+
+  test("should retry a category whose contents failed to load", async ({
+    page,
+  }) => {
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+
+    // Fail the category's definitions once, as a dropped connection would.
+    const categoryDefinitions = (url: URL) =>
+      url.pathname.endsWith("/activity_definition/") &&
+      url.searchParams.has("category");
+    await page.route(categoryDefinitions, (route) => route.abort());
+    const tree = page.getByRole("tree");
+    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
+
+    // Search results don't page by category, so the failure hides while
+    // searching and comes back after.
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    await search.fill(ACTIVITY_DEFINITIONS[0]);
+    await expect(
+      tree.getByRole("checkbox", {
+        name: ACTIVITY_DEFINITIONS[0],
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
+    await search.fill("");
+    await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
+
+    await page.unroute(categoryDefinitions);
+    await tree.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(
+      tree.getByRole("checkbox", {
+        name: ACTIVITY_DEFINITIONS[0],
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
+  });
+
+  test("should retry the top-level categories from the keyboard", async ({
+    page,
+  }) => {
+    // Fail the first load of the root categories, which starts as soon as
+    // the question renders.
+    const rootCategories = (url: URL) =>
+      url.pathname.endsWith("/resource_category/") &&
+      url.searchParams.get("parent") === "";
+    let retryReady = false;
+    await page.route(rootCategories, (route) =>
+      retryReady
+        ? route.fulfill({
+            json: {
+              count: 1,
+              results: [{ slug: "imaging", title: "Imaging" }],
+            },
+          })
+        : route.abort(),
+    );
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    await expect(block).toHaveCount(1);
+    await block
+      .getByRole("button", { name: "Select activity definition" })
+      .click();
+    const failed = page.getByText("Couldn't load these options.");
+    await expect(failed).toBeVisible();
+    await expect(page.getByText("No results found")).toBeHidden();
+
+    // A definition picked through search shows under its category, and the
+    // top level's retry stays beside it while the top level is failing.
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    const [definition] = ACTIVITY_DEFINITIONS;
+    await search.fill(definition);
+    await page
+      .getByRole("tree")
+      .getByRole("checkbox", { name: definition, exact: true })
+      .check();
+    await search.fill("");
+    await expect(
+      page.getByRole("treeitem", { name: "Lab Tests", exact: true }),
+    ).toBeVisible();
+    await expect(failed).toBeVisible();
+
+    retryReady = true;
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    // The button goes away while retrying, so focus returns to the search box.
+    await expect(search).toBeFocused();
+    await expect(
+      page.getByRole("treeitem", { name: "Imaging", exact: true }),
+    ).toBeVisible();
+    await expect(failed).toBeHidden();
   });
 
   test("ensure unit is autofilled for observations in service request", async ({

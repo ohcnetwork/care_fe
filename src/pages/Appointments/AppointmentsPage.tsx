@@ -110,6 +110,7 @@ import {
   getClinicTodayYmd,
 } from "./schedulingTimeZone";
 
+import { Link } from "@tanstack/react-router";
 import { getAppointmentsPath } from "./utils";
 
 type AppointmentStatusGroup = {
@@ -346,6 +347,12 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   }
 
   const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
+  const isPrintDisabled =
+    !qParams.date_from ||
+    differenceInDays(
+      parseLocalDate(qParams.date_to ?? getClinicTodayYmd())!,
+      parseLocalDate(qParams.date_from)!,
+    ) >= 31;
 
   return (
     <Page
@@ -437,36 +444,30 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
             {activeTab === "list" && (
               <Button
                 variant="outline"
-                disabled={
-                  !qParams.date_from ||
-                  differenceInDays(
-                    parseLocalDate(qParams.date_to ?? getClinicTodayYmd())!,
-                    parseLocalDate(qParams.date_from)!,
-                  ) >= 31
+                disabled={isPrintDisabled}
+                render={
+                  isPrintDisabled ? undefined : resourceType ===
+                    SchedulableResourceType.Location ? (
+                    <Link
+                      to="/facility/$facilityId/locations/$locationId/appointments/print"
+                      params={{ facilityId, locationId: resourceId! }}
+                      search={qParams}
+                    />
+                  ) : resourceType ===
+                    SchedulableResourceType.HealthcareService ? (
+                    <Link
+                      to="/facility/$facilityId/services/$serviceId/appointments/print"
+                      params={{ facilityId, serviceId: resourceId! }}
+                      search={qParams}
+                    />
+                  ) : (
+                    <Link
+                      to="/facility/$facilityId/appointments/print"
+                      params={{ facilityId }}
+                      search={qParams}
+                    />
+                  )
                 }
-                onClick={() => {
-                  if (resourceType === SchedulableResourceType.Location) {
-                    navigate({
-                      to: "/facility/$facilityId/locations/$locationId/appointments/print",
-                      params: { facilityId, locationId: resourceId! },
-                      search: qParams,
-                    });
-                  } else if (
-                    resourceType === SchedulableResourceType.HealthcareService
-                  ) {
-                    navigate({
-                      to: "/facility/$facilityId/services/$serviceId/appointments/print",
-                      params: { facilityId, serviceId: resourceId! },
-                      search: qParams,
-                    });
-                  } else {
-                    navigate({
-                      to: "/facility/$facilityId/appointments/print",
-                      params: { facilityId },
-                      search: qParams,
-                    });
-                  }
-                }}
               >
                 <CareIcon icon="l-print" className="text-lg" />
                 {t("print")}

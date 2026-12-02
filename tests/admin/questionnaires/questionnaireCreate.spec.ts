@@ -192,7 +192,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
 
     await page.goto(LIST_PATH);
     await page
-      .getByRole("button", { name: "Create Questionnaire", exact: true })
+      .getByRole("link", { name: "Create Questionnaire", exact: true })
       .first()
       .click();
     await expect(page).toHaveURL(atPath(CREATE_PATH));
@@ -297,7 +297,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
     await test.step("It starts with no questions; Edit Questions adds them", async () => {
       await expect(page.getByText("No questions added yet!")).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Edit Questions" }),
+        page.getByRole("link", { name: "Edit Questions" }),
       ).toBeVisible();
     });
 
@@ -324,7 +324,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
 
     await test.step("The create URL has no query string", async () => {
       await page
-        .getByRole("button", { name: "Create Questionnaire", exact: true })
+        .getByRole("link", { name: "Create Questionnaire", exact: true })
         .first()
         .click();
       await expect(page).toHaveURL(

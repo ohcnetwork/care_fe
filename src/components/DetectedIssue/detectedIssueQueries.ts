@@ -1,4 +1,6 @@
-import { QueryClient, useQueries } from "@tanstack/react-query";
+import { useMemo } from "react";
+
+import { QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 
 import {
   DETECTED_ISSUE_CLOSED_STATUSES,
@@ -15,8 +17,8 @@ import query from "@/Utils/request/query";
 import { HTTPError } from "@/Utils/request/types";
 
 /**
- * The list endpoint filters one status at a time, so each view reads one page
- * per status. A page this large holds every open issue of a real encounter.
+ * Each view reads one page of all its statuses. A page this large holds every
+ * open issue of a real encounter.
  */
 export const DETECTED_ISSUE_PAGE_SIZE = 100;
 
@@ -33,8 +35,8 @@ const VIEW_STATUSES: Record<DetectedIssueView, readonly DetectedIssueStatus[]> =
 
 export const detectedIssueKeys = {
   patient: (patientId: string) => ["detected-issues", patientId] as const,
-  list: (patientId: string, encounterId: string, status: DetectedIssueStatus) =>
-    ["detected-issues", patientId, "list", encounterId, status] as const,
+  list: (patientId: string, encounterId: string, view: DetectedIssueView) =>
+    ["detected-issues", patientId, "list", encounterId, view] as const,
   detail: (patientId: string, issueId: string) =>
     ["detected-issues", patientId, "detail", issueId] as const,
   resource: (patientId: string, issueId: string, resourceId: string) =>
@@ -90,10 +92,7 @@ function sortIssues<T extends DetectedIssueRead>(
 
 export interface DetectedIssueListState {
   issues: DetectedIssueRead[];
-  /**
-   * Every issue in the view, including those past the first page. Zero when
-   * a request failed: a total of the statuses that did load would mislead.
-   */
+  /** Every issue in the view, including those past the first page. */
   count: number;
   isLoading: boolean;
   isFetching: boolean;
@@ -116,49 +115,37 @@ export function useDetectedIssueList({
   view: DetectedIssueView;
   enabled?: boolean;
 }): DetectedIssueListState {
-  return useQueries({
-    queries: VIEW_STATUSES[view].map((status) => ({
-      queryKey: detectedIssueKeys.list(patientId, encounterId, status),
-      queryFn: query(detectedIssueApi.list, {
-        pathParams: { patientId },
-        queryParams: {
-          encounter: encounterId,
-          status,
-          ordering: "-created_date",
-          limit: DETECTED_ISSUE_PAGE_SIZE,
-        },
-        silent: true,
-      }),
-      enabled,
-      retry: false,
-    })),
-    combine: (results) => {
-      const isError = results.some((result) => result.isError);
-      const failedWith = (status: number) =>
-        results.some(
-          (result) =>
-            result.error instanceof HTTPError && result.error.status === status,
-        );
-      return {
-        // A partial list would hide issues without saying so.
-        issues: isError
-          ? []
-          : sortIssues(
-              results.flatMap((result) => result.data?.results ?? []),
-              view,
-            ),
-        count: isError
-          ? 0
-          : results.reduce((sum, result) => sum + (result.data?.count ?? 0), 0),
-        isLoading: results.some((result) => result.isLoading),
-        isFetching: results.some((result) => result.isFetching),
-        isError,
-        isDenied: failedWith(403),
-        isUnavailable: failedWith(404),
-        refetch: () => results.forEach((result) => void result.refetch()),
-      };
-    },
+  const result = useQuery({
+    queryKey: detectedIssueKeys.list(patientId, encounterId, view),
+    queryFn: query(detectedIssueApi.list, {
+      pathParams: { patientId },
+      queryParams: {
+        encounter: encounterId,
+        status: VIEW_STATUSES[view].join(","),
+        ordering: "-created_date",
+        limit: DETECTED_ISSUE_PAGE_SIZE,
+      },
+      silent: true,
+    }),
+    enabled,
+    retry: false,
   });
+  const failedWith = (status: number) =>
+    result.error instanceof HTTPError && result.error.status === status;
+  const issues = useMemo(
+    () => sortIssues(result.data?.results ?? [], view),
+    [result.data, view],
+  );
+  return {
+    issues,
+    count: result.data?.count ?? 0,
+    isLoading: result.isLoading,
+    isFetching: result.isFetching,
+    isError: result.isError,
+    isDenied: failedWith(403),
+    isUnavailable: failedWith(404),
+    refetch: () => void result.refetch(),
+  };
 }
 
 /** The open issues that link each record, most severe first. */
@@ -201,6 +188,7 @@ export function useOpenIssuesByRecord({
       ),
       queryFn: query(detectedIssueApi.byResources, {
         pathParams: { patientId },
+        queryParams: { status: DETECTED_ISSUE_OPEN_STATUSES.join(",") },
         body: {
           encounter: encounterId,
           resource_type: resourceType,
