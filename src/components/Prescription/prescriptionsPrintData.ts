@@ -176,7 +176,7 @@ export function buildPrescriptionsPrintContent({
                 ? displayMedicationName(medication)
                 : `${displayMedicationName(medication)} (${t(`medication_status__${medication.status}`)})`,
             instructions: instructions.map((di) => ({
-              dosage: formatDosage(di, { print: true }) || "",
+              dosage: formatDosage(di) || "",
               frequency: formatFrequency(di) || "",
               duration: formatDuration(di) || "",
               text: [

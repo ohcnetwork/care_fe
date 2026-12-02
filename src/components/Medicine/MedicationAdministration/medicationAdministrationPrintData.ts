@@ -133,7 +133,7 @@ export function buildMedicationAdministrationPrintContent({
               summaries: instructions
                 .map((di) =>
                   [
-                    formatDosage(di, { print: true }),
+                    formatDosage(di),
                     di.route?.display,
                     prn ? t("as_needed") : formatFrequency(di),
                   ]
