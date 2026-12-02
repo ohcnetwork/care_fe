@@ -195,10 +195,16 @@ export function ProductKnowledgeListContent({
     },
   });
 
-  const tagIds = qParams.tags?.split(",") ?? [];
-  const selectedTags = useTagConfigs({ ids: tagIds, facilityId })
+  const tagIds = qParams.tags?.split(",").filter(Boolean) ?? [];
+  const tagQueries = useTagConfigs({ ids: tagIds, facilityId });
+  const selectedTags = tagQueries
     .map((tagQuery) => tagQuery.data)
     .filter((tag): tag is TagConfig => !!tag);
+  // Tags whose details are still loading. A tag whose lookup failed is not
+  // kept, so the next selection change removes it from the filter.
+  const loadingTagIds = tagIds.filter(
+    (_, index) => tagQueries[index]?.isPending,
+  );
 
   // Fetch product knowledge for current category
   const { data: productsResponse, isLoading: isLoadingProducts } = useQuery({
@@ -274,13 +280,9 @@ export function ProductKnowledgeListContent({
           <MultiFilterStyleTagSelector
             selected={selectedTags}
             onChange={(tags) => {
-              // Keep selected tags whose details have not loaded yet.
-              const pendingIds = tagIds.filter(
-                (id) => !selectedTags.some((tag) => tag.id === id),
-              );
               updateQuery({
                 tags:
-                  [...pendingIds, ...tags.map((tag) => tag.id)].join(",") ||
+                  [...loadingTagIds, ...tags.map((tag) => tag.id)].join(",") ||
                   undefined,
               });
             }}
@@ -291,9 +293,9 @@ export function ProductKnowledgeListContent({
               <Button variant="outline" className="w-full sm:w-auto">
                 <Hash className="size-4" />
                 {t("tags_proper")}
-                {tagIds.length > 0 && (
+                {selectedTags.length + loadingTagIds.length > 0 && (
                   <Badge variant="secondary" size="xs" counter>
-                    {tagIds.length}
+                    {selectedTags.length + loadingTagIds.length}
                   </Badge>
                 )}
               </Button>

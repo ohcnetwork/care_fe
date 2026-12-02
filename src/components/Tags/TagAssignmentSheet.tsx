@@ -284,8 +284,10 @@ export default function TagAssignmentSheet({
       toast.success(t("tags_updated_successfully"));
     } catch (error) {
       console.error("Tag operation failed:", error);
-      // Revert local state on error
+      // Revert local state on error, and reload the entity: an earlier call
+      // in the sequence may already have changed its tags.
       setSelectedTags(currentTags);
+      onUpdate();
     }
   };
 
