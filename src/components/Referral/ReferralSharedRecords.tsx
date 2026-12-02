@@ -16,6 +16,7 @@ import {
   FlaskConical,
   Link2,
   type LucideIcon,
+  Pill,
   Plus,
   ShieldAlert,
   Stethoscope,
@@ -93,6 +94,7 @@ const RECORD_GROUPS = [
   { type: "observation", label: "observations", icon: Activity },
   { type: "allergy_intolerance", label: "allergies", icon: ShieldAlert },
   { type: "service_request", label: "service_requests", icon: ClipboardPlus },
+  { type: "medication_request", label: "medication_requests", icon: Pill },
   { type: "immunization", label: "immunizations", icon: Syringe },
   { type: "appointment", label: "appointments", icon: CalendarDays },
 ] as const satisfies readonly {

@@ -23,6 +23,11 @@ export const questionnaireFillSearch = z.object({
    * with `encounterPageKeySchema`.
    */
   return_page: searchString(),
+  /**
+   * The id of a completed response to edit. The form opens with its
+   * answers, and saving marks it as entered in error.
+   */
+  edit_response: searchString(),
 });
 
 /** The responses of a facility, a location or a device. */

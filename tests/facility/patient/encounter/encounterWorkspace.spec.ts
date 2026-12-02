@@ -1985,7 +1985,7 @@ test.describe("Encounter workspace rendering", () => {
       page.getByRole("heading", { name: "Medications", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("No Active Medication Recorded", { exact: true }),
+      page.getByText("No prescriptions", { exact: true }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Back to current encounter", exact: true })
@@ -4522,7 +4522,10 @@ test("studio response lists and location history stay read-only on closed encoun
   await expect(
     page.getByText("Prior admission note", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "More Actions", exact: true }).click();
+  await page
+    .getByRole("tabpanel", { name: "Responses", exact: true })
+    .getByRole("button", { name: "More Actions", exact: true })
+    .click();
   await expect(
     page.getByRole("menuitem", { name: "Print this response", exact: true }),
   ).toBeVisible();
