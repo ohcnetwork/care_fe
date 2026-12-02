@@ -1,10 +1,13 @@
 import { expect, type Locator } from "@playwright/test";
 
-/** Simulate Base UI's keyboard inset and Safari chrome beyond the fixed edge. */
+/**
+ * Simulate Base UI's keyboard inset, then check that the panel sits above it
+ * and that the in-document fill that continues the panel's surface under
+ * Safari's toolbar strip starts at the layout viewport's bottom edge.
+ */
 export async function expectDrawerBottomCoverage(
   drawer: Locator,
   keyboardInset: number,
-  toolbarGap: number,
 ) {
   await drawer.evaluate((element, inset) => {
     element.style.setProperty("--drawer-keyboard-inset", `${inset}px`);
@@ -12,26 +15,40 @@ export async function expectDrawerBottomCoverage(
 
   await expect
     .poll(() =>
-      drawer.evaluate((element, gap) => {
+      drawer.evaluate((element, inset) => {
+        const fill = document.querySelector<HTMLElement>(
+          '[data-slot="drawer-chrome-fill"]',
+        );
+        if (!fill) return { present: false };
+        const html = document.documentElement;
+        const body = document.body;
         const surface = getComputedStyle(element);
-        const fill = getComputedStyle(element, "::before");
-        const rect = element.getBoundingClientRect();
+        const styles = getComputedStyle(fill);
+        const viewportBottom =
+          html.scrollTop + body.scrollTop + window.innerHeight;
         return {
-          generated: fill.content !== "none",
-          matchesSurface: fill.backgroundColor === surface.backgroundColor,
-          coversBottom:
-            rect.bottom + Number.parseFloat(fill.height) >=
-            window.innerHeight + gap,
-          coversWidth: Number.parseFloat(fill.width) >= rect.width - 0.5,
-          pointerEvents: fill.pointerEvents,
+          present: true,
+          inBody: fill.parentElement === body,
+          position: styles.position,
+          startsAtViewportBottom:
+            Math.abs(Number.parseFloat(styles.top) - viewportBottom) <= 1,
+          coversChrome: Number.parseFloat(styles.height) >= window.innerHeight,
+          matchesSurface: styles.backgroundColor === surface.backgroundColor,
+          pointerEvents: styles.pointerEvents,
+          panelAboveKeyboard:
+            Math.round(element.getBoundingClientRect().bottom) <=
+            window.innerHeight - inset + 1,
         };
-      }, toolbarGap),
+      }, keyboardInset),
     )
     .toEqual({
-      generated: true,
+      present: true,
+      inBody: true,
+      position: "absolute",
+      startsAtViewportBottom: true,
+      coversChrome: true,
       matchesSurface: true,
-      coversBottom: true,
-      coversWidth: true,
       pointerEvents: "none",
+      panelAboveKeyboard: true,
     });
 }

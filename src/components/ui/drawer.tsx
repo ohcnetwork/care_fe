@@ -7,6 +7,7 @@
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -255,6 +256,69 @@ function DrawerOverlay({
 }
 
 // ---------------------------------------------------------------------------
+// DrawerChromeFill — continues a bottom drawer's surface under Safari's chrome
+// ---------------------------------------------------------------------------
+// iOS Safari paints only the document, never fixed layers, in the strip under
+// its collapsed toolbar (the one that floats above the keyboard). The fixed
+// panel, the overlay and any pseudo-element of theirs stop at the layout
+// viewport's bottom edge, so the undimmed page shows through that strip. An
+// absolutely positioned box in document coordinates does paint there. It
+// starts at the layout viewport's bottom edge, so inside the viewport it stays
+// hidden behind the overlay and the panel. The scroll lock may keep the page's
+// offset on <html> (iOS) or move it to a relative <body> (desktop); the sum
+// covers both.
+function DrawerChromeFill() {
+  const [top, setTop] = React.useState<number | null>(null);
+
+  React.useLayoutEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    let frame = 0;
+    const measure = () => {
+      // Floored, so a fractional offset tucks the edge under the panel.
+      setTop(Math.floor(html.scrollTop + body.scrollTop + window.innerHeight));
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    // Again once the scroll lock, applied in a timeout, has moved the offset.
+    schedule();
+    const viewport = window.visualViewport;
+    window.addEventListener("resize", schedule);
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule);
+    const observer = new MutationObserver(schedule);
+    observer.observe(html, { attributes: true });
+    observer.observe(body, { attributes: true });
+    // Scrollbars toggled by the lock change innerHeight without a resize event.
+    const resizeObserver = new ResizeObserver(schedule);
+    resizeObserver.observe(html);
+    resizeObserver.observe(body);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
+      observer.disconnect();
+      resizeObserver.disconnect();
+    };
+  }, []);
+
+  if (top === null) return null;
+  return createPortal(
+    <div
+      aria-hidden="true"
+      data-slot="drawer-chrome-fill"
+      className="bg-popover pointer-events-none absolute inset-x-0 z-40 h-lvh"
+      style={{ top }}
+    />,
+    document.body,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // DrawerSwipeHandle — from upstream
 // ---------------------------------------------------------------------------
 function DrawerSwipeHandle({
@@ -349,6 +413,9 @@ function DrawerContent({
           data-snap-points={hasSnapPoints ? "" : undefined}
         />
       )}
+      {modal === true && swipeDirection === "down" && !insideDrawer && (
+        <DrawerChromeFill />
+      )}
       <KeyboardProvider>
         <DrawerPrimitive.Viewport
           data-slot="drawer-viewport"
@@ -414,9 +481,6 @@ function DrawerContent({
               "data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:flex-row",
               // Direction: down
               "data-[swipe-direction=down]:bottom-[var(--drawer-keyboard-inset,0px)] data-[swipe-direction=down]:origin-bottom",
-              // Extend the opaque surface, not the panel's layout, through the
-              // keyboard and Safari chrome beyond the fixed viewport edge.
-              "data-[swipe-direction=down]:before:pointer-events-none data-[swipe-direction=down]:before:absolute data-[swipe-direction=down]:before:-inset-x-px data-[swipe-direction=down]:before:top-full data-[swipe-direction=down]:before:h-[calc(var(--drawer-keyboard-inset,0px)+100vh)] data-[swipe-direction=down]:before:bg-inherit",
               "data-[swipe-direction=down]:[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)]",
               "data-[swipe-direction=down]:[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)-var(--stack-peek-offset)-(var(--stack-shrink)*var(--stack-height)))]",
               // Direction: up
