@@ -757,7 +757,12 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
           administrationRequest={administrationRequest}
           patientId={patientId}
           otherGroupRequests={
-            selectedGroupForAdmin ? selectedGroupForAdmin.requests : undefined
+            // An order on hold cannot be picked to administer.
+            selectedGroupForAdmin
+              ? selectedGroupForAdmin.requests.filter(
+                  (request) => request.status !== "on_hold",
+                )
+              : undefined
           }
           onMedicationChange={handleMedicationChangeInDialog}
           productType={selectedProductType}

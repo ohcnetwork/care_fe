@@ -78,7 +78,12 @@ export default function EncounterPrescriptions({
   // it reads all the medications of the encounter and keeps the prescriptions
   // with a match. Medications entered in error are hidden, so they do not
   // count.
-  const { data: encounterMedications, isLoading: isSearching } = useQuery({
+  const {
+    data: encounterMedications,
+    isLoading: isSearching,
+    isError: searchFailed,
+    refetch: retrySearch,
+  } = useQuery({
     queryKey: ["medication_requests", patientId, encounterId, "all"],
     queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
@@ -177,6 +182,17 @@ export default function EncounterPrescriptions({
           icon={<Pill className="text-primary size-6" />}
           title={t("no_prescriptions")}
           description={t("no_medications_prescribed")}
+        />
+      ) : searchQuery && searchFailed ? (
+        // A failed search must not read as "no matches".
+        <EmptyState
+          icon={<Pill className="text-primary size-6" />}
+          title={t("could_not_load_medications")}
+          action={
+            <Button variant="outline" onClick={() => retrySearch()}>
+              {t("try_again")}
+            </Button>
+          }
         />
       ) : visiblePrescriptions.length === 0 ? (
         <EmptyState
