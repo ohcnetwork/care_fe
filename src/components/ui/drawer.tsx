@@ -74,9 +74,9 @@ type DrawerSize = keyof typeof drawerContainerClasses;
 const drawerHeightClasses = {
   auto: "",
   fixed:
-    "data-[swipe-axis=y]:h-[calc(80dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(36rem,calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-1rem))]",
+    "data-[swipe-axis=y]:h-[calc(80dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(calc(36rem+var(--drawer-keyboard-inset,0px)),calc(100dvh-env(safe-area-inset-top,0px)-1rem))]",
   child:
-    "data-[swipe-axis=y]:h-[calc(70dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(32rem,calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-1rem))]",
+    "data-[swipe-axis=y]:h-[calc(70dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(calc(32rem+var(--drawer-keyboard-inset,0px)),calc(100dvh-env(safe-area-inset-top,0px)-1rem))]",
 } as const;
 
 type DrawerHeight = keyof typeof drawerHeightClasses;
@@ -266,9 +266,15 @@ function DrawerOverlay({
 // starts at the layout viewport's bottom edge, so inside the viewport it stays
 // hidden behind the overlay and the panel. The scroll lock may keep the page's
 // offset on <html> (iOS) or move it to a relative <body> (desktop); the sum
-// covers both.
+// covers both. The box never reaches past the document's existing height:
+// making the locked page taller changes how Safari sizes the viewport for
+// the keyboard and shifts the page when the drawer closes.
+const CHROME_FILL_HEIGHT = 160;
+
 function DrawerChromeFill() {
-  const [top, setTop] = React.useState<number | null>(null);
+  const [box, setBox] = React.useState<{ top: number; height: number } | null>(
+    null,
+  );
 
   React.useLayoutEffect(() => {
     const html = document.documentElement;
@@ -276,7 +282,19 @@ function DrawerChromeFill() {
     let frame = 0;
     const measure = () => {
       // Floored, so a fractional offset tucks the edge under the panel.
-      setTop(Math.floor(html.scrollTop + body.scrollTop + window.innerHeight));
+      const top = Math.floor(
+        html.scrollTop + body.scrollTop + window.innerHeight,
+      );
+      const documentHeight = Math.max(html.scrollHeight, body.scrollHeight);
+      const height = Math.max(
+        0,
+        Math.min(CHROME_FILL_HEIGHT, documentHeight - top),
+      );
+      setBox((previous) =>
+        previous?.top === top && previous.height === height
+          ? previous
+          : { top, height },
+      );
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -306,13 +324,13 @@ function DrawerChromeFill() {
     };
   }, []);
 
-  if (top === null) return null;
+  if (!box) return null;
   return createPortal(
     <div
       aria-hidden="true"
       data-slot="drawer-chrome-fill"
-      className="bg-popover pointer-events-none absolute inset-x-0 z-40 h-lvh"
-      style={{ top }}
+      className="bg-popover pointer-events-none absolute inset-x-0 z-40"
+      style={box}
     />,
     document.body,
   );
@@ -430,7 +448,7 @@ function DrawerContent({
             data-snap-points={hasSnapPoints ? "" : undefined}
             className={cn(
               // Base
-              "group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex",
+              "group/drawer-popup bg-background pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex",
               "h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto)",
               "transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))]",
               "border-popover bg-popover flex-col border",
@@ -479,8 +497,11 @@ function DrawerContent({
               "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=y]:data-nested-drawer-open:h-(--stack-height)",
               // Axis: x
               "data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:flex-row",
-              // Direction: down
-              "data-[swipe-direction=down]:bottom-[var(--drawer-keyboard-inset,0px)] data-[swipe-direction=down]:origin-bottom",
+              // Direction: down. The panel stays on the viewport's bottom edge;
+              // the keyboard inset is a spacer inside it (see below), so its
+              // own surface covers the strip above the keyboard and its edge
+              // doesn't jump when the inset arrives.
+              "data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:origin-bottom",
               "data-[swipe-direction=down]:[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)]",
               "data-[swipe-direction=down]:[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)-var(--stack-peek-offset)-(var(--stack-shrink)*var(--stack-height)))]",
               // Direction: up
@@ -510,7 +531,8 @@ function DrawerContent({
                     // Callers override the popup's max-height, so the room left
                     // above the keyboard is enforced on the content instead.
                     "group-data-[swipe-axis=y]/drawer-popup:max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-3rem)]",
-                    "transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text",
+                    // max-height follows the keyboard inset on the spacer's curve.
+                    "[transition:opacity_300ms_cubic-bezier(0.45,1.005,0,1.005),max-height_450ms_cubic-bezier(0.22,1,0.36,1)] select-text motion-reduce:transition-opacity",
                     "group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100",
                     "group-data-swiping/drawer-popup:select-none",
                   )}
@@ -519,6 +541,15 @@ function DrawerContent({
                 </DrawerPrimitive.Content>
               </DrawerContentSizeContext.Provider>
             </InsideDrawerContext.Provider>
+            {swipeDirection === "down" && (
+              // Base UI sets the inset as the keyboard starts to rise, so the
+              // spacer grows on the popup's own curve instead of at once.
+              <div
+                aria-hidden="true"
+                data-slot="drawer-keyboard-spacer"
+                className="h-(--drawer-keyboard-inset,0px) shrink-0 transition-[height] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              />
+            )}
           </DrawerPrimitive.Popup>
         </DrawerPrimitive.Viewport>
       </KeyboardProvider>
