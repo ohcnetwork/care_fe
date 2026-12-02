@@ -246,19 +246,23 @@
       let size = (1.4em, 1.25em, 1.1em).at(node.level - 1, default: 1em)
       text(size: size, weight: "semibold", node.runs.map(_rich-run).join())
     } else if node.kind == "list" {
-      let item-body(item) = {
-        let body = _rich-blocks(item.blocks)
-        if item.checked == none { body } else {
-          grid(columns: (auto, 1fr), column-gutter: 0.4em, _checkbox(item.checked), body)
-        }
-      }
-      if node.items.all(item => item.checked != none) {
-        stack(spacing: px(4), ..node.items.map(item-body))
+      let bodies = node.items.map(item => _rich-blocks(item.blocks))
+      if node.items.any(item => item.checked != none) {
+        // A task item's checkbox takes the place of its bullet or number.
+        let marker(i, item) = if item.checked != none { _checkbox(item.checked) } else if node.ordered {
+          [#(node.start + i).]
+        } else { [•] }
+        grid(
+          columns: (auto, 1fr),
+          column-gutter: 0.4em,
+          row-gutter: px(4),
+          ..node.items.enumerate().map(((i, item)) => (marker(i, item), bodies.at(i))).flatten(),
+        )
       } else if node.ordered {
-        enum(start: node.start, ..node.items.map(item-body))
+        enum(start: node.start, ..bodies)
       } else {
         // Typst's default second-level marker (‣) isn't in Figtree.
-        list(marker: ([•], [–]), ..node.items.map(item-body))
+        list(marker: ([•], [–]), ..bodies)
       }
     } else if node.kind == "quote" {
       block(
