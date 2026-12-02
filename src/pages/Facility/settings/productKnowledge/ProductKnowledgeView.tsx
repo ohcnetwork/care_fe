@@ -20,13 +20,13 @@ import { Separator } from "@/components/ui/separator";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import Page from "@/components/Common/Page";
 import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading";
-import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { TagBadges } from "@/components/Tags/TagBadges";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
 import { navigate } from "@/lib/router/navigate";
+import { ProductKnowledgeTagsButton } from "@/pages/Facility/settings/productKnowledge/ProductKnowledgeTagsButton";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   PRODUCT_KNOWLEDGE_STATUS_COLORS,
@@ -34,7 +34,7 @@ import {
   ProductName,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
-import { ArrowLeft, Hash } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 interface Props {
   facilityId: string;
@@ -165,25 +165,9 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
             <TagBadges tags={product.tags ?? []} size="xs" className="mt-2" />
           </div>
           <div className="flex flex-wrap gap-2">
-            <TagAssignmentSheet
-              entityType="product_knowledge"
-              entityId={product.slug}
-              pathParamKey="slug"
-              facilityId={product.is_instance_level ? undefined : facilityId}
-              currentTags={product.tags ?? []}
-              onUpdate={() => {
-                queryClient.invalidateQueries({
-                  queryKey: ["productKnowledge"],
-                });
-              }}
-              trigger={
-                <Button variant="outline">
-                  <Hash className="mr-2 size-4" />
-                  {(product.tags?.length ?? 0) > 0
-                    ? t("manage_tags")
-                    : t("add_tags")}
-                </Button>
-              }
+            <ProductKnowledgeTagsButton
+              product={product}
+              facilityId={facilityId}
             />
             {product.status !== ProductKnowledgeStatus.retired && (
               <Button
