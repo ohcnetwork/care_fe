@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Hash } from "lucide-react";
+import { Hash, X } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -324,6 +324,16 @@ export function ProductKnowledgeListContent({
               </Button>
             }
           />
+          {tagIds.length > 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("clear_tag_filter")}
+              onClick={() => updateQuery({ tags: undefined })}
+            >
+              <X className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
 

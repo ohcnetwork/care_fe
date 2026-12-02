@@ -82,6 +82,9 @@ test.describe("Product Knowledge Tags", () => {
         page.getByRole("table").getByRole("cell", { name: tagName }),
       ).toBeVisible();
       await expect(page.getByRole("table").getByText(name)).toBeVisible();
+
+      await page.getByRole("button", { name: "Clear tag filter" }).click();
+      await expect(page).not.toHaveURL(/tags=/);
     });
   });
 
