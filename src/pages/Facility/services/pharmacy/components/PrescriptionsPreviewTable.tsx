@@ -70,6 +70,8 @@ interface Props {
    * means to show them again.
    */
   hideEnteredInError?: boolean;
+  /** More about a medication, shown below its name: for example its alerts. */
+  renderMedicationNote?: RenderMedicationNote;
 }
 
 export interface EnteredInErrorToggle {
@@ -84,6 +86,10 @@ type RenderPrescriptionActions = (
   enteredInError: EnteredInErrorToggle,
 ) => React.ReactNode;
 
+type RenderMedicationNote = (
+  medication: PrescriptionRead["medications"][number],
+) => React.ReactNode;
+
 export default function PrescriptionsPreviewTable({
   prescriptions,
   filters,
@@ -91,6 +97,7 @@ export default function PrescriptionsPreviewTable({
   hideLocation,
   hideDispense,
   hideEnteredInError,
+  renderMedicationNote,
 }: Props) {
   return (
     <div
@@ -111,6 +118,7 @@ export default function PrescriptionsPreviewTable({
             hideLocation={hideLocation}
             hideDispense={hideDispense}
             hideEnteredInError={hideEnteredInError}
+            renderMedicationNote={renderMedicationNote}
           />
         </React.Fragment>
       ))}
@@ -125,6 +133,7 @@ const PrescriptionCard = ({
   hideLocation,
   hideDispense,
   hideEnteredInError,
+  renderMedicationNote,
 }: {
   filters?: Filters;
   prescription: PrescriptionRead | undefined;
@@ -132,6 +141,7 @@ const PrescriptionCard = ({
   hideLocation?: boolean;
   hideDispense?: boolean;
   hideEnteredInError?: boolean;
+  renderMedicationNote?: RenderMedicationNote;
 }) => {
   const { t } = useTranslation();
   const [showEnteredInError, setShowEnteredInError] = React.useState(false);
@@ -308,6 +318,7 @@ const PrescriptionCard = ({
                 {t(medication.status)}
               </Badge>
             )}
+            {renderMedicationNote?.(medication)}
           </div>
 
           <div

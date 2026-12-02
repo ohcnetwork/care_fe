@@ -23,6 +23,9 @@ import { Input } from "@/components/ui/input";
 
 import Pagination from "@/components/Common/Pagination";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
+import { LinkedIssueAlerts } from "@/components/DetectedIssue/LinkedIssueAlerts";
+import { LinkedIssueDialogs } from "@/components/DetectedIssue/LinkedIssueDialogs";
+import { useLinkedIssues } from "@/components/DetectedIssue/useLinkedIssues";
 
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
@@ -133,6 +136,14 @@ export default function EncounterPrescriptions({
     combine: (results) => results.map((result) => result.data),
   });
 
+  // The detected issues that link the orders on screen show as alerts on them.
+  const linkedIssues = useLinkedIssues({
+    resourceType: "medication_request",
+    resourceIds: visiblePrescriptions.flatMap((prescription) =>
+      (prescription?.medications ?? []).map(({ id }) => id),
+    ),
+  });
+
   const hasPrescriptions = (data?.count ?? 0) > 0;
 
   return (
@@ -207,6 +218,12 @@ export default function EncounterPrescriptions({
           hideLocation
           hideDispense
           hideEnteredInError
+          renderMedicationNote={(medication) => (
+            <LinkedIssueAlerts
+              issues={linkedIssues.issuesByRecord[medication.id]}
+              onOpen={linkedIssues.openIssue}
+            />
+          )}
           renderActions={(prescription, enteredInError) => (
             <>
               {canWrite && (
@@ -278,6 +295,7 @@ export default function EncounterPrescriptions({
           onChange={setPage}
         />
       )}
+      {linkedIssues.dialogs && <LinkedIssueDialogs {...linkedIssues.dialogs} />}
     </div>
   );
 }
