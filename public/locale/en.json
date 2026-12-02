@@ -4920,6 +4920,8 @@
   "schedule_creation_for_past_validation_error": "Schedule cannot be created for the past",
   "schedule_default_care_team_help": "These members are added to the care team of encounters created from this schedule's appointments.",
   "schedule_default_encounter_type_help": "Used for encounters created from this schedule's appointments. If a department is also set, the encounter is created directly, without the encounter form.",
+  "schedule_default_questionnaire": "Form to open",
+  "schedule_default_questionnaire_help": "When a consultation is started from this schedule's appointments, this form opens right after the encounter is created.",
   "schedule_encounter_defaults": "Encounter defaults",
   "schedule_encounter_defaults_help": "Applied when an encounter is created from an appointment on this schedule.",
   "schedule_exception_creation_for_past_validation_error": "Schedule exception cannot be created for the past",
