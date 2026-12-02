@@ -25,6 +25,7 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
 import { navigate } from "@/lib/router/navigate";
+import { ProductKnowledgeTags } from "@/pages/Facility/settings/productKnowledge/ProductKnowledgeTags";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   PRODUCT_KNOWLEDGE_STATUS_COLORS,
@@ -89,8 +90,9 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
   const handleDelete = () => {
     if (!product) return;
 
+    const { tags: _tags, ...productData } = product;
     const updateData = {
-      ...product,
+      ...productData,
       status: ProductKnowledgeStatus.retired,
       category: product.category.slug,
       slug_value: product.slug_config.slug_value,
@@ -160,7 +162,7 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
               </p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {product.status !== ProductKnowledgeStatus.retired && (
               <Button
                 variant="outline"
@@ -209,6 +211,7 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                 <CodeDisplay code={product.base_unit} />
               </div>
             </div>
+            <ProductKnowledgeTags product={product} facilityId={facilityId} />
           </CardContent>
         </Card>
 

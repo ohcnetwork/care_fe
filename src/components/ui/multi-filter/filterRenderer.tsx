@@ -3,6 +3,7 @@ import { type ReactNode, type Ref } from "react";
 import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
+import { Organization } from "@/types/organization/organization";
 import { UserReadMinimal } from "@/types/user/user";
 
 import RenderFacilityUserFilter from "@/components/ui/multi-filter/facilityUserFilter";
@@ -14,12 +15,17 @@ import RenderDateFilter, { type DateFilterHandle } from "./dateFilter";
 import RenderDepartmentFilter from "./departmentFilter";
 import FilterFooter from "./filterFooter";
 import RenderLocationFilter from "./locationFilter";
+import {
+  RenderOrganizationFilter,
+  RenderQuestionnaireFilter,
+} from "./remoteChoiceFilter";
 import RenderTagFilter from "./tagFilter";
 import NavigationHelper from "./utils/navigation-helper";
 import {
   FilterDateRange,
   FilterState,
   FilterValues,
+  QuestionnaireFilterValue,
   isSingleSelectFilter,
 } from "./utils/Utils";
 
@@ -146,6 +152,28 @@ export default function FilterRenderer({
           <RenderFacilityUserFilter
             {...commonProps}
             selectedUsers={selected as UserReadMinimal[]}
+          />
+          {footer()}
+        </>
+      );
+    case "questionnaire":
+      return (
+        <>
+          <RenderQuestionnaireFilter
+            {...commonProps}
+            filter={filter}
+            selected={selected as QuestionnaireFilterValue[]}
+          />
+          {footer()}
+        </>
+      );
+    case "organization":
+      return (
+        <>
+          <RenderOrganizationFilter
+            {...commonProps}
+            filter={filter}
+            selected={selected as Organization[]}
           />
           {footer()}
         </>

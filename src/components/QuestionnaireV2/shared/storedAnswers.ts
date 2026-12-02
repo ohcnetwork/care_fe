@@ -13,6 +13,8 @@ export interface StoredAnswer {
   note?: string | null;
   body_site?: Code | null;
   method?: Code | null;
+  /** When the answer was taken, if the form recorded it. */
+  taken_at?: string | null;
   sub_results?: readonly (readonly StoredAnswer[])[];
 }
 
