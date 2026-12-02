@@ -181,7 +181,6 @@ export const AppointmentEncounterHeader = ({
   canWritePrimaryEncounter: boolean;
 }) => {
   const { t } = useTranslation();
-  // Without appointment actions, the encounter actions fit inline on mobile.
   const isCompact =
     useBreakpoints({ default: true, md: false }) && !!appointment;
   const queryClient = useQueryClient();
@@ -320,7 +319,6 @@ const AppointmentEncounterHeaderActions = ({
   const canStart =
     encounter.status === EncounterStatus.PLANNED ||
     encounter.status === EncounterStatus.ON_HOLD;
-  // The API returns an empty object when there is no appointment.
   const canCloseAppointment =
     !!encounter.appointment?.id &&
     encounter.appointment.status !== AppointmentStatus.FULFILLED;
