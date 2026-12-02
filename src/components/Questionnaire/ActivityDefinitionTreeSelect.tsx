@@ -338,7 +338,8 @@ export default function ActivityDefinitionTreeSelect({
     hasFailed: (parentId) =>
       parentId === null
         ? root.isError && !root.isFetching
-        : !!contents[categorySlug(parentId)]?.failed,
+        : // Search results don't page by category, as in `hasMore`.
+          !search && !!contents[categorySlug(parentId)]?.failed,
     loadMore: (parentId) => {
       if (parentId !== null) void load(categorySlug(parentId));
       // A failed first page has no next page to fetch, so load it again.

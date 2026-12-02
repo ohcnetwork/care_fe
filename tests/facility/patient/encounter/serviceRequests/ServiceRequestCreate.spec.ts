@@ -211,6 +211,23 @@ test.describe("Patient Service Request Tab", () => {
     await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
     await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
 
+    // Search results don't page by category, so the failure hides while
+    // searching and comes back after.
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    await search.fill(ACTIVITY_DEFINITIONS[0]);
+    await expect(
+      tree.getByRole("checkbox", {
+        name: ACTIVITY_DEFINITIONS[0],
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
+    await search.fill("");
+    await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
+
     await page.unroute(categoryDefinitions);
     await tree.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(
