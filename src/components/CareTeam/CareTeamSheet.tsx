@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { MoreVertical, Plus, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,7 +31,7 @@ import { AdmissionCareTeamPicker } from "@/components/Encounter/AdmissionCareTea
 import mutate from "@/Utils/request/mutate";
 import { formatName } from "@/Utils/utils";
 import { Code } from "@/types/base/code/code";
-import { toCareTeamMembers } from "@/types/careTeam/careTeam";
+import { CareTeamMember, toCareTeamMembers } from "@/types/careTeam/careTeam";
 import careTeamApi from "@/types/careTeam/careTeamApi";
 import { EncounterRead } from "@/types/emr/encounter/encounter";
 import { UserReadMinimal } from "@/types/user/user";
@@ -85,38 +89,45 @@ export function CareTeamSheet({
     }
   }, [open]);
 
-  const {
-    mutate: saveCareTeam,
-    isPending,
-    variables,
-  } = useMutation({
-    // Each save replaces the whole team, so saves must run in order.
-    scope: { id: `care-team-${encounter.id}` },
-    mutationFn: mutate(careTeamApi.setCareTeam, {
-      pathParams: { encounterId: encounter.id },
-    }),
-    // Pending until the refetch lands, so quick picks build on each other.
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: ["encounter", encounter.id],
-      }),
+  const encounterKey = ["encounter", encounter.id];
+  // Each save replaces the whole team, so saves must run in order.
+  const scope = { id: `care-team-${encounter.id}` };
+  const setCareTeam = mutate(careTeamApi.setCareTeam, {
+    pathParams: { encounterId: encounter.id },
   });
-  const members =
-    isPending && variables
-      ? variables.members
-      : toCareTeamMembers(encounter.care_team);
+
+  const { mutate: saveCareTeam, isPending: isSaving } = useMutation({
+    scope,
+    mutationFn: setCareTeam,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: encounterKey }),
+  });
+
+  const addMemberKey = ["care-team-add", encounter.id];
+  const { mutate: addMember } = useMutation({
+    mutationKey: addMemberKey,
+    scope,
+    // Built from the team as last saved when it runs, so a failed pick isn't
+    // carried into the picks queued behind it.
+    mutationFn: (member: CareTeamMember) => {
+      const saved =
+        queryClient.getQueryData<EncounterRead>(encounterKey)?.care_team ??
+        encounter.care_team;
+      return setCareTeam({ members: [...toCareTeamMembers(saved), member] });
+    },
+    // Pending until the refetch lands, so the next pick sees this one.
+    onSuccess: () => {
+      toast.success(t("member_added_successfully"));
+      return queryClient.invalidateQueries({ queryKey: encounterKey });
+    },
+  });
+  const pendingAdds = useMutationState({
+    filters: { mutationKey: addMemberKey, status: "pending" },
+    select: (mutation) => mutation.state.variables as CareTeamMember,
+  });
+  const isPending = isSaving || pendingAdds.length > 0;
 
   const handleAddMember = (member: UserReadMinimal, role: Code) => {
-    saveCareTeam(
-      {
-        members: [...members, { user_id: member.id, role }],
-      },
-      {
-        onSuccess: () => {
-          toast.success(t("member_added_successfully"));
-        },
-      },
-    );
+    addMember({ user_id: member.id, role });
   };
 
   const confirmRemoveMember = (member: UserReadMinimal) => {
@@ -194,7 +205,10 @@ export function CareTeamSheet({
                 facilityId={encounter.facility.id}
                 departments={encounter.organizations}
                 departmentsHeading={t("departments")}
-                memberIds={members.map(({ user_id }) => user_id)}
+                memberIds={[
+                  ...encounter.care_team.map(({ member }) => member.id),
+                  ...pendingAdds.map(({ user_id }) => user_id),
+                ]}
                 open={isAdding}
                 onOpenChange={setIsAdding}
                 onPick={handleAddMember}
