@@ -16,7 +16,7 @@ const DOSE_TIME = /^\d{1,2}:\d{2} [AP]M$/;
 
 async function openAdministrationChart(page: Page, encounterUrl: string) {
   await page.goto(`${encounterUrl}/medicines`);
-  await page.getByRole("tab", { name: "Medicine Administration" }).click();
+  await page.getByRole("tab", { name: "Administration", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Administer", exact: true }),
   ).toBeVisible();

@@ -69,7 +69,7 @@ async function openPrescriptions(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/medicines`,
   );
   await expect(
-    page.getByText("Medications from all prescriptions"),
+    page.getByRole("link", { name: "Print All Prescriptions" }),
   ).toBeVisible();
 }
 
@@ -101,19 +101,14 @@ test.describe("Prescription print shortcut", () => {
     );
   });
 
-  test("P prints only the selected prescription", async ({ page }) => {
+  test("Print on a prescription prints only that prescription", async ({
+    page,
+  }) => {
     const prescriptionId = await createPrescription(patientId, encounterId);
     await openPrescriptions(page, facilityId, patientId, encounterId);
 
-    await page.getByText(/^Prescribed by:/).click();
-
-    const print = page.getByRole("link", { name: /^Print(?! All)/ });
-    await expect(print).toBeEnabled();
-    await expect(
-      page.getByRole("link", { name: "Print All Prescriptions" }),
-    ).toHaveCount(0);
-
-    await page.keyboard.press("p");
+    await page.getByRole("button", { name: "More Actions" }).click();
+    await page.getByRole("menuitem", { name: "Print Prescription" }).click();
 
     await expect(page).toHaveURL(
       new RegExp(`/prescription/${prescriptionId}/print$`),

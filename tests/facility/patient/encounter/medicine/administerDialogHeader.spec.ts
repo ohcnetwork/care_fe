@@ -104,7 +104,7 @@ test("Administer dialog shows the product name, the prescriber and who recorded 
     await test.step("Before any dose, the dialog names the product and the prescriber", async () => {
       await nursePage.goto(`${encounterUrl}/medicines`);
       await nursePage
-        .getByRole("tab", { name: "Medicine Administration" })
+        .getByRole("tab", { name: "Administration", exact: true })
         .click();
       await administerButton.click();
 
