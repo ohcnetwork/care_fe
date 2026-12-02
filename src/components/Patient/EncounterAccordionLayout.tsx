@@ -2,9 +2,9 @@ import { ChevronsDownUp, ChevronsUpDown, SquarePen } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { HrefLink } from "@/lib/router/HrefLink";
 import { cn } from "@/lib/utils";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -40,16 +40,15 @@ export function EncounterAccordionLayout({
   const isPanel = presentation === "panel";
   const editAction = !readOnly && editLink && (
     <div className="flex">
-      <Button
-        asChild
+      <ButtonHrefLink
         variant="ghost"
         size="icon"
         className="hover:bg-transparent text-gray-500 hover:text-gray-500"
+        href={editLink}
+        aria-label={t("edit")}
       >
-        <HrefLink href={editLink} aria-label={t("edit")}>
-          <SquarePen className="size-4" />
-        </HrefLink>
-      </Button>
+        <SquarePen className="size-4" />
+      </ButtonHrefLink>
     </div>
   );
   const extraAction = (

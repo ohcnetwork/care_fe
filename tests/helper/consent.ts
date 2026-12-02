@@ -83,7 +83,7 @@ export async function goToConsentsTab(page: Page, consentsUrl: string) {
 export function consentCards(page: Page) {
   return page
     .locator('[data-slot="card"]')
-    .filter({ has: page.getByRole("button", { name: "See Details" }) });
+    .filter({ has: page.getByRole("link", { name: "See Details" }) });
 }
 
 /**

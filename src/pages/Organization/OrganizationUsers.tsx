@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,6 +35,7 @@ import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 import { UserReadMinimal } from "@/types/user/user";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import AddUserSheet from "./components/AddUserSheet";
 import EditUserRoleSheet from "./components/EditUserRoleSheet";
 import LinkUserSheet from "./components/LinkUserSheet";
@@ -386,17 +386,16 @@ export default function OrganizationUsers({
                                     </div>
                                   )}
                                   {isViewable && (
-                                    <Button variant="tertiary" asChild>
-                                      <Link
-                                        to="/users/$username"
-                                        params={{ username: user.username }}
-                                        aria-label={`${t("view")} ${formatName(user)}`}
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        {t("view")}
-                                        <ChevronRight data-icon="inline-end" />
-                                      </Link>
-                                    </Button>
+                                    <ButtonLink
+                                      variant="tertiary"
+                                      to="/users/$username"
+                                      params={{ username: user.username }}
+                                      aria-label={`${t("view")} ${formatName(user)}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {t("view")}
+                                      <ChevronRight data-icon="inline-end" />
+                                    </ButtonLink>
                                   )}
                                 </div>
                               </TableCell>

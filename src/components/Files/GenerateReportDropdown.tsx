@@ -21,13 +21,13 @@ import {
 } from "@/components/Files/reportTemplateOptions";
 
 import { HrefLink } from "@/lib/router/HrefLink";
-import { navigate } from "@/lib/router/navigate";
 
 import { PERMISSION_LIST_TEMPLATE } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ReportType } from "@/types/emr/report/report";
 
 export function ReportTemplateSearchList({
@@ -117,12 +117,10 @@ export function GenerateReportDropdown({
   if (!search && (isLoading || templates.length === 1)) {
     const singleTemplateUrl = !isLoading ? templates[0]?.url : undefined;
     return (
-      <Button
+      <ButtonHrefLink
         variant="outline_primary"
         disabled={!singleTemplateUrl}
-        onClick={() =>
-          singleTemplateUrl && navigate({ href: singleTemplateUrl })
-        }
+        href={singleTemplateUrl ?? ""}
       >
         {isLoading ? (
           <Loader2 className="size-4 animate-spin" />
@@ -130,7 +128,7 @@ export function GenerateReportDropdown({
           <Plus className="size-4" />
         )}
         <span>{t("generate_report")}</span>
-      </Button>
+      </ButtonHrefLink>
     );
   }
 

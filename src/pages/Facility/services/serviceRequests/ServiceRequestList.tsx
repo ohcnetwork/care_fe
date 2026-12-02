@@ -26,6 +26,7 @@ import ServiceRequestTable from "@/components/ServiceRequest/ServiceRequestTable
 import useFilters from "@/hooks/useFilters";
 import { serviceRequestListSearch } from "@/lib/router/search/services";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { ActivityDefinitionFilterValue } from "@/components/ui/multi-filter/activityDefinitionFilter";
@@ -44,7 +45,6 @@ import {
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
-import { navigate } from "@/lib/router/navigate";
 import { ServiceRequestSelectionBar } from "@/pages/Facility/services/serviceRequests/components/ServiceRequestSelectionBar";
 import {
   type ServiceRequestSelection,
@@ -156,23 +156,19 @@ function ServiceRequestCard({
               </div>
             </div>
           </div>
-          <Button
+          <ButtonLink
             variant="outline"
             size="sm"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId",
-                params: {
-                  facilityId,
-                  locationId,
-                  serviceRequestId: request.id,
-                },
-              })
-            }
+            to="/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId"
+            params={{
+              facilityId,
+              locationId,
+              serviceRequestId: request.id,
+            }}
           >
             <CareIcon icon="l-edit" />
             {t("see_details")}
-          </Button>
+          </ButtonLink>
         </div>
       </CardContent>
     </Card>

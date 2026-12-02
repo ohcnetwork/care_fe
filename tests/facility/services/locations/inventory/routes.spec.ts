@@ -52,7 +52,7 @@ test("opens Inventory and Pharmacy only when the location uses inventory", async
     await expect(heading("To Receive")).toBeVisible();
     await expect(unavailable).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Raise Stock Request" }),
+      page.getByRole("link", { name: "Raise Stock Request" }),
     ).toHaveCount(0);
   });
 

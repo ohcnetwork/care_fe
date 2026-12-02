@@ -20,10 +20,10 @@ test("navigate to an patient - create and save account id", async ({
 
   try {
     // Check if an account already exists. Wait for the account list query to
-    // settle first: it renders either a "Go to account" row button or the
+    // settle first: it renders either a "Go to account" row link or the
     // empty state, so the isVisible() check below never sees the skeleton.
     const goToAccountButton = page
-      .getByRole("button", { name: "Go to account" })
+      .getByRole("link", { name: "Go to account" })
       .first();
     const noAccountsMessage = page.getByText("No accounts found");
     await expect(goToAccountButton.or(noAccountsMessage)).toBeVisible();
@@ -44,7 +44,7 @@ test("navigate to an patient - create and save account id", async ({
         .pressSequentially(accountName);
       await page.getByRole("button", { name: "Create" }).click();
 
-      await page.getByRole("button", { name: "Go to account" }).click();
+      await page.getByRole("link", { name: "Go to account" }).click();
     }
 
     // Wait for navigation and extract account ID from URL

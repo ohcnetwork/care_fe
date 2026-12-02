@@ -24,7 +24,7 @@ test.describe("Questionnaire v2 create (facility)", () => {
     const title = `QV2 ${faker.word.words(2)} ${Date.now()}`;
 
     await test.step("Open create form", async () => {
-      await page.getByRole("button", { name: "Create Questionnaire" }).click();
+      await page.getByRole("link", { name: "Create Questionnaire" }).click();
       await page.waitForURL(/\/settings\/questionnaires\/new$/);
       const draft = questionnaireStatusRadio(page, "Draft");
       const active = questionnaireStatusRadio(page, "Active");

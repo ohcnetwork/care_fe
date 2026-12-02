@@ -31,6 +31,7 @@ import {
 } from "@/types/emr/immunizationPolicy/immunizationPolicy";
 import immunizationPolicyApi from "@/types/emr/immunizationPolicy/immunizationPolicyApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useImmunizationPolicyAccess } from "./useImmunizationPolicyAccess";
 import { fetchImmunizationPolicyCatalogue } from "./useImmunizationPolicyOwnership";
 
@@ -154,12 +155,14 @@ export default function ImmunizationPolicyList({
           </p>
         </div>
         {canWrite && !isAccessLoading && (
-          <Button asChild size="sm" className="shrink-0">
-            <HrefLink href={`${scope.basePath}/new`}>
-              <Plus className="size-4" aria-hidden="true" />
-              {t("immunization_policy_create_short")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            size="sm"
+            className="shrink-0"
+            href={`${scope.basePath}/new`}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {t("immunization_policy_create_short")}
+          </ButtonHrefLink>
         )}
       </div>
 

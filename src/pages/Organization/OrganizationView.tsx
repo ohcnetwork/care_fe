@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Building2, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Frame, FrameHeader, FramePanel } from "@/components/ui/frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -27,6 +25,7 @@ import { navigate } from "@/lib/router/navigate";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import OrganizationLayout, {
   type RouteContext,
 } from "./components/OrganizationLayout";
@@ -188,19 +187,18 @@ export default function OrganizationView({
                                 className="px-4 text-right"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <Button variant="tertiary" asChild>
-                                  <Link
-                                    to="/organization/$navOrganizationId/children/$id"
-                                    params={{
-                                      navOrganizationId: childNavOrganizationId,
-                                      id: orgChild.id,
-                                    }}
-                                    aria-label={`${t("open")} ${orgChild.name}`}
-                                  >
-                                    {t("open")}
-                                    <ChevronRight data-icon="inline-end" />
-                                  </Link>
-                                </Button>
+                                <ButtonLink
+                                  variant="tertiary"
+                                  to="/organization/$navOrganizationId/children/$id"
+                                  params={{
+                                    navOrganizationId: childNavOrganizationId,
+                                    id: orgChild.id,
+                                  }}
+                                  aria-label={`${t("open")} ${orgChild.name}`}
+                                >
+                                  {t("open")}
+                                  <ChevronRight data-icon="inline-end" />
+                                </ButtonLink>
                               </TableCell>
                             </TableRow>
                           ))}

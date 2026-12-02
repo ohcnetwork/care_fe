@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { ChevronRight, ClipboardList, FilePlus2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -11,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { ResourceFormPicker } from "@/components/Questionnaire/ResourceFormPicker";
 
 interface FacilityOverviewActionsProps {
@@ -58,20 +58,16 @@ export function FacilityOverviewActions({
                 </Button>
               }
             />
-            <Button
+            <ButtonLink
               variant="ghost"
               className="w-full justify-start whitespace-normal text-left font-normal tracking-normal"
-              asChild
+              to="/facility/$facilityId/settings/responses"
+              params={{ facilityId }}
             >
-              <Link
-                to="/facility/$facilityId/settings/responses"
-                params={{ facilityId }}
-              >
-                <ClipboardList aria-hidden="true" />
-                {t("responses")}
-                <ChevronRight className="ml-auto size-4" aria-hidden="true" />
-              </Link>
-            </Button>
+              <ClipboardList aria-hidden="true" />
+              {t("responses")}
+              <ChevronRight className="ml-auto size-4" aria-hidden="true" />
+            </ButtonLink>
           </CardContent>
         </Card>
       </section>

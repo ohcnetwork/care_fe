@@ -28,6 +28,7 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
 import { Code } from "@/types/base/code/code";
 import {
@@ -175,21 +176,17 @@ export default function ActivityDefinitionView({
                 {t("delete")}
               </Button>
             )}
-            <Button
+            <ButtonLink
               variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/activity_definitions/$activityDefinitionSlug/edit",
-                  params: {
-                    facilityId,
-                    activityDefinitionSlug: definition.slug,
-                  },
-                })
-              }
+              to="/facility/$facilityId/settings/activity_definitions/$activityDefinitionSlug/edit"
+              params={{
+                facilityId,
+                activityDefinitionSlug: definition.slug,
+              }}
             >
               <CareIcon icon="l-pen" className=" size-4" />
               {t("edit")}
-            </Button>
+            </ButtonLink>
           </div>
         </div>
 
