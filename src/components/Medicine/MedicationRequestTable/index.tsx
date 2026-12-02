@@ -1,16 +1,14 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import DispenseOrderListSelector from "@/components/Medicine/DispenseOrderListSelector";
 import EncounterActiveMedications from "@/components/Medicine/EncounterActiveMedications";
+import EncounterDispenseHistory from "@/components/Medicine/EncounterDispenseHistory";
 import EncounterMedicationStatements from "@/components/Medicine/EncounterMedicationStatements";
 import EncounterPrescriptions from "@/components/Medicine/EncounterPrescriptions";
 import { AdministrationTab } from "@/components/Medicine/MedicationAdministration/AdministrationTab";
-import { DispenseHistory } from "@/components/Medicine/MedicationRequestTable/DispenseHistory";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { ProductKnowledgeType } from "@/types/inventory/productKnowledge/productKnowledge";
@@ -61,9 +59,6 @@ export default function MedicationRequestTable() {
     canReadClinicalData: canAccess,
     facilityId,
   } = useEncounter();
-  const [selectedDispenseOrderId, setSelectedDispenseOrderId] = useState<
-    string | undefined
-  >();
 
   return (
     <div className="space-y-2 h-full">
@@ -131,31 +126,14 @@ export default function MedicationRequestTable() {
           />
         </TabsContent>
 
-        <TabsContent
-          value="dispense_history"
-          className="flex-1 flex flex-col overflow-hidden"
-        >
-          <div className="flex flex-1 flex-col lg:flex-row w-full gap-1 h-full">
-            <DispenseOrderListSelector
-              patientId={patientId}
-              facilityId={facilityId}
-              selectedDispenseOrderId={selectedDispenseOrderId}
-              onSelectDispenseOrder={(dispenseOrder) => {
-                setSelectedDispenseOrderId(dispenseOrder?.id);
-              }}
-            />
-
-            <div className="flex-1 w-full h-full overflow-auto">
-              <DispenseHistory
-                patientId={patientId}
-                encounterId={encounterId}
-                canAccess={canAccess}
-                facilityId={facilityId}
-                dispenseOrderId={selectedDispenseOrderId}
-                canWrite={canWrite}
-              />
-            </div>
-          </div>
+        <TabsContent value="dispense_history">
+          <EncounterDispenseHistory
+            patientId={patientId}
+            encounterId={encounterId}
+            facilityId={facilityId}
+            canAccess={canAccess}
+            canWrite={canWrite}
+          />
         </TabsContent>
       </Tabs>
     </div>
