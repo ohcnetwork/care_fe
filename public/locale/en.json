@@ -2373,6 +2373,7 @@
   "forgot_password_instruction": "Enter your username, and if it exists, we will send you a link to reset your password.",
   "forgot_password_phone_instruction": "Enter your registered phone number, and if it exists, we will send you an OTP to reset your password.",
   "forgot_password_phone_otp_instruction": "Enter the OTP sent to your phone, then create and confirm your new password.",
+  "form": "Form",
   "form_canvas": "Form canvas",
   "form_properties": "Questionnaire Properties",
   "form_settings": "Form Settings",
