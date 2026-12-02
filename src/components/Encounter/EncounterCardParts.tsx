@@ -2,13 +2,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { ComponentProps, ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Indicator, type IndicatorTone } from "@/components/ui/indicator";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 import { cn } from "@/lib/utils";
 
@@ -22,7 +22,6 @@ import {
   EncounterRead,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
-import { getTagHierarchyDisplay } from "@/types/emr/tagConfig/tagConfig";
 import dayjs from "@/Utils/dayjs";
 
 type Encounter = EncounterListRead | EncounterRead;
@@ -33,7 +32,7 @@ const VISIBLE_TAGS = 2;
  * The first tags as outline TagBadges, then a "+N more" badge whose tooltip
  * lists the rest. Renders nothing when the encounter has no tags.
  */
-export function EncounterTags({
+export function EncounterTagStrip({
   encounter,
   className,
 }: {
@@ -57,20 +56,30 @@ export function EncounterTags({
         />
       ))}
       {hidden.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Badge variant="neutral" size="md" tabIndex={0}>
+        // A button, so touch and keyboard users can open the rest too.
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={t("encounter_more_tags", { count: hidden.length })}
+              className={cn(
+                badgeVariants({ variant: "neutral", size: "md" }),
+                "cursor-pointer",
+              )}
+            >
               +{hidden.length} {t("more")}
-            </Badge>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            <ul className="flex flex-col gap-0.5 capitalize">
+            </button>
+          </PopoverTrigger>
+          <PopoverContent side="bottom" align="start" className="w-auto p-2">
+            <ul className="flex flex-col gap-1">
               {hidden.map((tag) => (
-                <li key={tag.id}>{getTagHierarchyDisplay(tag)}</li>
+                <li key={tag.id}>
+                  <TagBadge tag={tag} hierarchyDisplay variant="outline" />
+                </li>
               ))}
             </ul>
-          </TooltipContent>
-        </Tooltip>
+          </PopoverContent>
+        </Popover>
       )}
     </div>
   );

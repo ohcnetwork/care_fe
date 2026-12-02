@@ -6,7 +6,7 @@ import { EncounterActions } from "@/components/Encounter/EncounterActions";
 import {
   EncounterPatientMeta,
   EncounterStatusBadge,
-  EncounterTags,
+  EncounterTagStrip,
   EncounterWhenCell,
   patientHomeSearch,
   viewEncounterParams,
@@ -235,7 +235,10 @@ function EncounterTableRow({
           </Tooltip>
           <EncounterPatientMeta encounter={encounter} indicatorSize="sm" />
           {/* Above the row's link, so the "+N more" tooltip opens on hover. */}
-          <EncounterTags encounter={encounter} className="relative z-10 mt-1" />
+          <EncounterTagStrip
+            encounter={encounter}
+            className="relative z-10 mt-1"
+          />
         </div>
       </TableCell>
 

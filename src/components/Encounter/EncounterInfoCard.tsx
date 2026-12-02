@@ -12,7 +12,7 @@ import { EncounterActions } from "@/components/Encounter/EncounterActions";
 import {
   EncounterPatientMeta,
   EncounterStatusBadge,
-  EncounterTags,
+  EncounterTagStrip,
   EncounterTimeLine,
   patientHomeSearch,
   viewEncounterParams,
@@ -179,7 +179,7 @@ export default function EncounterInfoCard({
             </div>
           </dl>
 
-          <EncounterTags encounter={encounter} />
+          <EncounterTagStrip encounter={encounter} />
         </div>
       </div>
 
