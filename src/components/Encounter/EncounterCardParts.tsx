@@ -237,20 +237,23 @@ export function EncounterTimeLine({
   const end = period.end ? dayjs(period.end) : null;
 
   let content: ReactNode;
+  // The same text in full, for the title of the truncated line.
+  let text: string;
   if (ENDED_STATUSES.includes(status) && start && end) {
+    const lasted = t("encounter_time_lasted", {
+      duration: formatEncounterDuration(end.diff(start)),
+    });
+    const discharged = t("encounter_time_discharged_at", {
+      time: formatWhen(end, t),
+    });
+    text = `${lasted} · ${discharged}`;
     content = (
       <>
-        <span className="font-semibold tabular-nums">
-          {t("encounter_time_lasted", {
-            duration: formatEncounterDuration(end.diff(start)),
-          })}
-        </span>
+        <span className="font-semibold tabular-nums">{lasted}</span>
         <span aria-hidden="true" className="text-muted-foreground">
           {" · "}
         </span>
-        <span className="text-muted-foreground">
-          {t("encounter_time_discharged_at", { time: formatWhen(end, t) })}
-        </span>
+        <span className="text-muted-foreground">{discharged}</span>
       </>
     );
   } else if (
@@ -258,6 +261,7 @@ export function EncounterTimeLine({
     (status === EncounterStatus.IN_PROGRESS ||
       status === EncounterStatus.ON_HOLD)
   ) {
+    text = [time.value, time.context].filter(Boolean).join(" ");
     content = (
       <>
         <span className="font-semibold tabular-nums">{time.value}</span>{" "}
@@ -265,6 +269,7 @@ export function EncounterTimeLine({
       </>
     );
   } else {
+    text = [time.label, time.value, time.context].filter(Boolean).join(" ");
     content = (
       <>
         <span className="text-muted-foreground">{time.label}</span>{" "}
@@ -285,7 +290,9 @@ export function EncounterTimeLine({
 
   return (
     <div data-slot="encounter-time" className="flex items-center gap-2">
-      <p className="min-w-0 flex-1 truncate text-sm">{content}</p>
+      <p className="min-w-0 flex-1 truncate text-sm" title={text}>
+        {content}
+      </p>
       {action}
     </div>
   );
@@ -314,8 +321,8 @@ export function EncounterWhenCell({ encounter }: { encounter: Encounter }) {
   const start = period.start ? dayjs(period.start) : null;
   const end = period.end ? dayjs(period.end) : null;
 
-  let value: ReactNode = time.value;
-  let context: ReactNode = time.context ?? time.label;
+  let value: string = time.value;
+  let context: string | undefined = time.context ?? time.label;
   if (ENDED_STATUSES.includes(status) && end) {
     value = start
       ? t("encounter_time_lasted", {
@@ -333,7 +340,12 @@ export function EncounterWhenCell({ encounter }: { encounter: Encounter }) {
   }
 
   return (
-    <div data-slot="encounter-time" className="flex min-w-0 flex-col">
+    // Above the row's link and only as wide as its text, so the title shows.
+    <div
+      data-slot="encounter-time"
+      className="relative z-10 flex w-fit max-w-full min-w-0 flex-col"
+      title={[value, context].filter(Boolean).join(" · ")}
+    >
       <span
         className={cn(
           "truncate text-sm font-semibold tabular-nums",
