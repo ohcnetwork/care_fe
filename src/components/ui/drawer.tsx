@@ -7,7 +7,6 @@
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -256,87 +255,6 @@ function DrawerOverlay({
 }
 
 // ---------------------------------------------------------------------------
-// DrawerChromeFill — continues a bottom drawer's surface under Safari's chrome
-// ---------------------------------------------------------------------------
-// iOS Safari paints only the document, never fixed layers, in the strip under
-// its collapsed toolbar (the one that floats above the keyboard). The fixed
-// panel, the overlay and any pseudo-element of theirs stop at the layout
-// viewport's bottom edge, so the undimmed page shows through that strip. An
-// absolutely positioned box in document coordinates does paint there. It
-// starts at the layout viewport's bottom edge, so inside the viewport it stays
-// hidden behind the overlay and the panel. The scroll lock may keep the page's
-// offset on <html> (iOS) or move it to a relative <body> (desktop); the sum
-// covers both. The box never reaches past the document's existing height:
-// making the locked page taller changes how Safari sizes the viewport for
-// the keyboard and shifts the page when the drawer closes.
-const CHROME_FILL_HEIGHT = 160;
-
-function DrawerChromeFill() {
-  const [box, setBox] = React.useState<{ top: number; height: number } | null>(
-    null,
-  );
-
-  React.useLayoutEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-    let frame = 0;
-    const measure = () => {
-      // Floored, so a fractional offset tucks the edge under the panel.
-      const top = Math.floor(
-        html.scrollTop + body.scrollTop + window.innerHeight,
-      );
-      const documentHeight = Math.max(html.scrollHeight, body.scrollHeight);
-      const height = Math.max(
-        0,
-        Math.min(CHROME_FILL_HEIGHT, documentHeight - top),
-      );
-      setBox((previous) =>
-        previous?.top === top && previous.height === height
-          ? previous
-          : { top, height },
-      );
-    };
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    };
-    measure();
-    // Again once the scroll lock, applied in a timeout, has moved the offset.
-    schedule();
-    const viewport = window.visualViewport;
-    window.addEventListener("resize", schedule);
-    viewport?.addEventListener("resize", schedule);
-    viewport?.addEventListener("scroll", schedule);
-    const observer = new MutationObserver(schedule);
-    observer.observe(html, { attributes: true });
-    observer.observe(body, { attributes: true });
-    // Scrollbars toggled by the lock change innerHeight without a resize event.
-    const resizeObserver = new ResizeObserver(schedule);
-    resizeObserver.observe(html);
-    resizeObserver.observe(body);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", schedule);
-      viewport?.removeEventListener("resize", schedule);
-      viewport?.removeEventListener("scroll", schedule);
-      observer.disconnect();
-      resizeObserver.disconnect();
-    };
-  }, []);
-
-  if (!box) return null;
-  return createPortal(
-    <div
-      aria-hidden="true"
-      data-slot="drawer-chrome-fill"
-      className="bg-popover pointer-events-none absolute inset-x-0 z-40"
-      style={box}
-    />,
-    document.body,
-  );
-}
-
-// ---------------------------------------------------------------------------
 // DrawerSwipeHandle — from upstream
 // ---------------------------------------------------------------------------
 function DrawerSwipeHandle({
@@ -431,9 +349,6 @@ function DrawerContent({
           data-snap-points={hasSnapPoints ? "" : undefined}
         />
       )}
-      {modal === true && swipeDirection === "down" && !insideDrawer && (
-        <DrawerChromeFill />
-      )}
       <KeyboardProvider>
         <DrawerPrimitive.Viewport
           data-slot="drawer-viewport"
@@ -448,7 +363,7 @@ function DrawerContent({
             data-snap-points={hasSnapPoints ? "" : undefined}
             className={cn(
               // Base
-              "group/drawer-popup bg-background pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex",
+              "group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex",
               "h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto)",
               "transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))]",
               "border-popover bg-popover flex-col border",
