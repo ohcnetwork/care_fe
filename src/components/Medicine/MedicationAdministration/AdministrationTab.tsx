@@ -523,11 +523,13 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     if (!itemToDiscontinue) return;
 
     if (itemToDiscontinue.type === "group" && itemToDiscontinue.group) {
-      // Discontinue all active medications in the group
-      const activeRequests = itemToDiscontinue.group.requests.filter((r) =>
-        ACTIVE_MEDICATION_STATUSES.includes(
-          r.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
-        ),
+      // Discontinue the group's active medications prescribed in this encounter
+      const activeRequests = itemToDiscontinue.group.requests.filter(
+        (r) =>
+          r.encounter === encounterId &&
+          ACTIVE_MEDICATION_STATUSES.includes(
+            r.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
+          ),
       );
 
       discontinueMedication({
@@ -713,6 +715,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                       onDiscontinueGroup={handleDiscontinueGroupClick}
                       canWrite={canWrite}
                       productType={selectedProductType}
+                      encounterId={encounterId}
                     />
                   ))}
               </div>
