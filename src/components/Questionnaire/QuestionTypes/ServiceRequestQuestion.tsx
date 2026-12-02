@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -490,6 +490,20 @@ export function ServiceRequestQuestion({
       ...queuedSlugs,
     ]),
   );
+  // The current requests, for an undo that runs after later edits. It is
+  // null once the question unmounts, so a late undo does nothing.
+  const latestServiceRequests = useRef<
+    ServiceRequestApplyActivityDefinitionSpec[] | null
+  >(null);
+  useEffect(() => {
+    latestServiceRequests.current = serviceRequests;
+  });
+  useEffect(
+    () => () => {
+      latestServiceRequests.current = null;
+    },
+    [],
+  );
   const [activityDefinitionsMap, setActivityDefinitionsMap] = useState<
     Record<string, ActivityDefinitionReadSpec>
   >({});
@@ -806,12 +820,43 @@ export function ServiceRequestQuestion({
     const kept = serviceRequests.filter((sr) =>
       ticked.has(sr.activity_definition),
     );
-    if (kept.length < serviceRequests.length) {
-      updateQuestionnaireResponseCB(
-        [{ type: "service_request", value: kept }],
-        questionnaireResponse.question_id,
-      );
-    }
+    const removed = serviceRequests.filter(
+      (sr) => !ticked.has(sr.activity_definition),
+    );
+    if (removed.length === 0) return;
+    updateQuestionnaireResponseCB(
+      [{ type: "service_request", value: kept }],
+      questionnaireResponse.question_id,
+    );
+    // Unticking is one click and drops the card's details, so offer undo.
+    toast(
+      removed.length === 1
+        ? t("service_request_removed", {
+            name: removed[0].service_request.title,
+          })
+        : t("service_requests_removed", { count: removed.length }),
+      {
+        action: {
+          label: t("undo"),
+          onClick: () => {
+            const current = latestServiceRequests.current;
+            if (!current) return;
+            const present = new Set(
+              current.map((sr) => sr.activity_definition),
+            );
+            const restored = removed.filter(
+              (sr) => !present.has(sr.activity_definition),
+            );
+            if (restored.length === 0) return;
+            updateQuestionnaireResponseCB(
+              [{ type: "service_request", value: [...current, ...restored] }],
+              questionnaireResponse.question_id,
+            );
+          },
+        },
+        duration: 10_000,
+      },
+    );
   };
 
   // Handler for adding a single service request from a template

@@ -188,6 +188,50 @@ test.describe("Patient Service Request Tab", () => {
     });
   });
 
+  test("should undo unticking a definition", async ({ page }) => {
+    const [definition] = ACTIVITY_DEFINITIONS;
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
+    );
+    await page
+      .getByRole("link", { name: "Create Service Request", exact: true })
+      .click();
+    const block = questionBlock(page, "Service Request");
+    const cards = block.locator('[data-slot="collapsible"]');
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    const setTicked = async (ticked: boolean) => {
+      await block
+        .getByRole("button", { name: "Select activity definition" })
+        .click();
+      await search.fill(definition);
+      await page
+        .getByRole("tree")
+        .getByRole("checkbox", { name: definition, exact: true })
+        .setChecked(ticked);
+      // With nothing selected, the footer offers Close instead of Done.
+      await page
+        .getByRole("dialog")
+        .filter({ has: search })
+        .getByRole("button", { name: ticked ? "Done" : "Close", exact: true })
+        .click();
+    };
+
+    await setTicked(true);
+    await expect(cards).toHaveCount(1);
+    await setTicked(false);
+    await expect(cards).toHaveCount(0);
+
+    // Unticking drops the card's details, so the toast offers to restore it.
+    const toast = page
+      .locator("li[data-sonner-toast]")
+      .filter({ hasText: `Removed ${definition}` });
+    await toast.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(cards.filter({ hasText: definition })).toHaveCount(1);
+  });
+
   test("should retry a category whose contents failed to load", async ({
     page,
   }) => {
