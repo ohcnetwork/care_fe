@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
 import {
   encounterRequiresDischarge,
+  getAppointmentToClose,
+  getTokenToClose,
   refreshEncounterViews,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
@@ -29,7 +31,6 @@ import {
   inactiveEncounterStatus,
 } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
-import { AppointmentFinalStatuses } from "@/types/scheduling/schedule";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 
@@ -202,17 +203,12 @@ export function EncounterActions({
           open
           onOpenChange={setIsCompleteDialogOpen}
           encounter={fullEncounter}
-          completeEverythingToMark={hasOpenAppointment(fullEncounter)}
+          completeEverythingToMark={
+            !!getAppointmentToClose(fullEncounter) ||
+            !!getTokenToClose(fullEncounter)
+          }
         />
       )}
     </>
   );
 }
-
-/**
- * Completing from a card also closes the encounter's open appointment and
- * token, as Complete does in the encounter's appointment bar; the dialog says
- * so when there is one. Without an appointment the API sends `{}`.
- */
-const hasOpenAppointment = ({ appointment }: EncounterRead) =>
-  !!appointment?.id && !AppointmentFinalStatuses.includes(appointment.status);
