@@ -314,7 +314,7 @@ export async function createQuestionnaire(
 
 /** From the detail page, opens the question builder (`…/{id}/edit`). */
 export async function openQuestionBuilder(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Edit Questions" }).click();
+  await page.getByRole("link", { name: "Edit Questions" }).click();
   await page.waitForURL(/\/edit$/);
 }
 

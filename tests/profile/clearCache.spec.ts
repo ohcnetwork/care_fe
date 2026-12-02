@@ -179,7 +179,7 @@ for (const action of ["Clear Cache", "Update Now"]) {
     }
 
     await page.goto(`${encounterUrl}/updates`);
-    await localRow.getByRole("button", { name: /^Continue / }).click();
+    await localRow.getByRole("link", { name: /^Continue / }).click();
     await expect(
       questionBlock(page, "Note on Bilateral Air Entry").getByRole("textbox"),
     ).toHaveValue(savedNote);

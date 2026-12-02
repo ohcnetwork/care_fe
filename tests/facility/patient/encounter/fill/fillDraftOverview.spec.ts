@@ -246,7 +246,7 @@ async function expectOneLine(row: Locator, viewportWidth: number) {
   await expect(row.locator("input, textarea, [data-question-id]")).toHaveCount(
     0,
   );
-  await expect(row.getByRole("button", { name: /^Continue / })).toBeVisible();
+  await expect(row.getByRole("link", { name: /^Continue / })).toBeVisible();
   await expect(row.getByRole("button", { name: /^Discard / })).toBeVisible();
 }
 
@@ -292,7 +292,7 @@ test("local Continue preserves the saved prescription and discharge context and 
 }) => {
   const fixture = await openMixedOverview(page);
   await draftRow(page, "local", fixture.contextual.key)
-    .getByRole("button", { name: /^Continue / })
+    .getByRole("link", { name: /^Continue / })
     .click();
   await page.waitForURL(/\/questionnaire\//);
   const url = new URL(page.url());
@@ -341,7 +341,7 @@ test("Continue restores an actual autosaved multi-form session and keeps subsequ
   await page.getByRole("button", { name: "Minimize", exact: true }).click();
   await page.waitForURL(/\/updates$/);
   await expect(localRow).toContainText("+1");
-  await localRow.getByRole("button", { name: /^Continue / }).click();
+  await localRow.getByRole("link", { name: /^Continue / }).click();
   await expect(primaryNote()).toHaveValue(
     "Original primary note from real form filling",
   );
@@ -358,7 +358,7 @@ test("Continue restores an actual autosaved multi-form session and keeps subsequ
   // Minimize before another debounce; the live edit must be flushed on exit.
   await page.getByRole("button", { name: "Minimize", exact: true }).click();
   await page.waitForURL(/\/updates$/);
-  await localRow.getByRole("button", { name: /^Continue / }).click();
+  await localRow.getByRole("link", { name: /^Continue / }).click();
   await expect(primaryNote()).toHaveValue("Edited primary note after Continue");
   await expect(addedNote()).toHaveValue(
     "Edited added form note after Continue",
@@ -384,7 +384,7 @@ test("Continue restores an actual structured encounter edit over its server pref
   await page.getByRole("button", { name: "Minimize", exact: true }).click();
   await page.waitForURL(/\/updates$/);
   await draftRow(page, "local", draftKey)
-    .getByRole("button", { name: /^Continue / })
+    .getByRole("link", { name: /^Continue / })
     .click();
   await expect(page.getByPlaceholder("IP/OP/OBS/EMR number")).toHaveValue(
     identifier,

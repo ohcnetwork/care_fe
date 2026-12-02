@@ -24,6 +24,7 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
 import { ProductKnowledgeTags } from "@/pages/Facility/settings/productKnowledge/ProductKnowledgeTags";
 import { Code, isCodePresent } from "@/types/base/code/code";
@@ -173,18 +174,14 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                 {isDeleting ? t("deleting") : t("delete")}
               </Button>
             )}
-            <Button
+            <ButtonLink
               variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/product_knowledge/$slug/edit",
-                  params: { facilityId, slug: product.slug },
-                })
-              }
+              to="/facility/$facilityId/settings/product_knowledge/$slug/edit"
+              params={{ facilityId, slug: product.slug }}
             >
               <CareIcon icon="l-pen" className="mr-2 size-4" />
               {t("edit")}
-            </Button>
+            </ButtonLink>
           </div>
         </div>
 

@@ -16,7 +16,6 @@ import {
 import scheduleApi from "@/types/scheduling/scheduleApi";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -29,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { dateQueryString } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -155,23 +155,19 @@ const AppointmentCard = ({
             )}
           </div>
         </div>
-        <Button
+        <ButtonLink
           variant="outline"
           className="w-full border borde-gray-400 text-gray-950 font-semibold"
-          asChild
+          to="/facility/$facilityId/patient/$patientId/appointments/$appointmentId"
+          params={{
+            facilityId: appointment.facility.id,
+            patientId,
+            appointmentId: appointment.id,
+          }}
+          search={appointmentSearch}
         >
-          <Link
-            to="/facility/$facilityId/patient/$patientId/appointments/$appointmentId"
-            params={{
-              facilityId: appointment.facility.id,
-              patientId,
-              appointmentId: appointment.id,
-            }}
-            search={appointmentSearch}
-          >
-            {t("see_details")}
-          </Link>
-        </Button>
+          {t("see_details")}
+        </ButtonLink>
       </div>
     </div>
   );
