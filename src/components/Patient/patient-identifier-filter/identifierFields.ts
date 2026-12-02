@@ -35,6 +35,21 @@ export const configOfField = (
 export const isPhoneConfig = (config: PatientIdentifierConfig) =>
   config.config.system === careConfig.phoneNumberConfigSystem;
 
+/** Typed text this long is searched as you type in a partial-search field. */
+export const PARTIAL_SEARCH_MIN_LENGTH = 3;
+
+/**
+ * Whether a picked field searches as you type: the facility lets this config
+ * match each typed word anywhere in the value (a name), so a few letters are
+ * worth looking up without a confirming click.
+ */
+export const searchesAsYouType = (
+  config: PatientIdentifierConfig,
+  text: string,
+) =>
+  !!config.config.retrieve_config?.retrieve_partial_search &&
+  text.trim().length >= PARTIAL_SEARCH_MIN_LENGTH;
+
 /**
  * Prefixes for identifier configs the frontend knows. Other configs get no
  * prefix: that needs a backend alias. A prefix applies only when the facility

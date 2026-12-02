@@ -86,8 +86,10 @@ import {
   isPhoneConfig,
   isPhoneTooLong,
   parseFieldPrefix,
+  PARTIAL_SEARCH_MIN_LENGTH,
   sanitizePhoneInput,
   scannedPatientId,
+  searchesAsYouType,
   SearchField,
 } from "@/components/Patient/patient-identifier-filter/identifierFields";
 import { PatientBirthYearCheck } from "@/components/Patient/patient-identifier-filter/PatientBirthYearCheck";
@@ -453,10 +455,21 @@ export function PatientIdentifierFilter({
         check: checkIdentifier(config, value, nextCountry),
       }))
       .filter(({ check }) => check.detected && check.status === "complete");
-    if (ready.length !== 1) return false;
-    const [{ config, check }] = ready;
+    // A picked partial-search field (a name) has no format to detect, but a
+    // few letters are enough to search, as more typing does in a lookup.
+    const asYouType =
+      ready.length !== 1 && picked && searchesAsYouType(picked, value)
+        ? { config: picked, check: checkIdentifier(picked, value, nextCountry) }
+        : null;
+    if (ready.length !== 1 && !asYouType) return false;
+    const { config, check } = asYouType ?? ready[0];
     setPending(null);
-    setLookup({ config, value: check.value, display: check.display, retyped });
+    setLookup({
+      config,
+      value: check.value,
+      display: check.display,
+      retyped: retyped || !!asYouType,
+    });
     return true;
   };
 
@@ -748,6 +761,10 @@ export function PatientIdentifierFilter({
     placeholder = fieldText.placeholder;
   } else if (fieldConfig && isPhoneConfig(fieldConfig)) {
     placeholder = t("patient_search_placeholder_phone");
+  } else if (fieldConfig?.config.retrieve_config?.retrieve_partial_search) {
+    placeholder = t("patient_search_placeholder_partial", {
+      count: PARTIAL_SEARCH_MIN_LENGTH,
+    });
   } else {
     placeholder = t("patient_search_placeholder_identifier");
   }
