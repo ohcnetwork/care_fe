@@ -16,7 +16,8 @@ export function ClinicalHistory({
       ? `/facility/${facilityId}/patient/${patientId}/history/responses`
       : `/patient/${patientId}/history/responses`;
 
-    navigate({ href: historyUrl });
+    // Replace the tab URL so going back does not land here and redirect again.
+    navigate({ href: historyUrl, replace: true });
   }, [patientId, facilityId]);
 
   return null;

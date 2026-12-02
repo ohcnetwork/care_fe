@@ -2,7 +2,7 @@ import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stethoscope } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -75,9 +75,12 @@ interface Props {
   patientName: string;
   appointment?: string;
   /** The appointment's schedule defaults: the encounter type and departments
-   * are prefilled and the care team is assigned once the encounter is created. */
+   * are prefilled and the care team is assigned once the encounter is created.
+   * If they name both an encounter type and a department, the trigger creates
+   * the encounter right away instead of opening the form. */
   scheduleDefaults?: ScheduleEncounterDefaults;
   trigger?: React.ReactNode;
+  disabled?: boolean;
   onSuccess?: (encounter: EncounterRead) => void;
   disableRedirectOnSuccess?: boolean;
   redirectQueryParams?: Record<string, string | undefined>;
@@ -95,6 +98,7 @@ export default function CreateEncounterForm({
   appointment,
   scheduleDefaults,
   trigger,
+  disabled = false,
   onSuccess,
   disableRedirectOnSuccess = false,
   redirectQueryParams,
@@ -102,6 +106,10 @@ export default function CreateEncounterForm({
   defaultStatus = EncounterStatus.PLANNED,
 }: Props) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  // `isPending` reaches the next render a tick late, so a fast double click
+  // would create two encounters without a synchronous guard. It stays set
+  // after success: the appointment then has its encounter.
+  const creatingFromScheduleRef = useRef(false);
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   useShortcutSubContext();
@@ -115,6 +123,11 @@ export default function CreateEncounterForm({
     careConfig.encounterClasses.includes(scheduleEncounterType)
       ? scheduleEncounterType
       : careConfig.defaultEncounterType;
+  // The schedule supplies every value the form would ask for, so skip it.
+  const createsFromSchedule =
+    !!scheduleEncounterType &&
+    defaultEncounterClass === scheduleEncounterType &&
+    defaultOrganizations.length > 0;
 
   const encounterFormSchema = z
     .object({
@@ -211,30 +224,59 @@ export default function CreateEncounterForm({
     },
   });
 
-  function onSubmit(data: z.infer<typeof encounterFormSchema>) {
-    const encounterRequest: EncounterCreate = {
-      ...data,
-      patient: patientId,
-      facility: facilityId,
-      period: {
-        start: data.start_date,
-      },
-      tags: data.tags.map((tag) => ({ tag })),
-      appointment: appointment,
-    };
+  const toEncounterRequest = (
+    data: z.infer<typeof encounterFormSchema>,
+  ): EncounterCreate => ({
+    ...data,
+    patient: patientId,
+    facility: facilityId,
+    period: {
+      start: data.start_date,
+    },
+    tags: data.tags.map((tag) => ({ tag })),
+    appointment: appointment,
+  });
 
-    createEncounter(encounterRequest);
+  function onSubmit(data: z.infer<typeof encounterFormSchema>) {
+    createEncounter(toEncounterRequest(data));
+  }
+
+  function createFromSchedule() {
+    if (creatingFromScheduleRef.current) return;
+    creatingFromScheduleRef.current = true;
+    createEncounter(
+      toEncounterRequest({
+        status: defaultStatus,
+        encounter_class: defaultEncounterClass,
+        priority: "routine",
+        organizations: defaultOrganizations.map(({ id }) => id),
+        start_date: new Date().toISOString(),
+        tags: [],
+      }),
+      {
+        // Open the prefilled form so the user can fix what the server rejected.
+        onError: () => {
+          creatingFromScheduleRef.current = false;
+          resetForm();
+          setIsOpen(true);
+        },
+      },
+    );
   }
 
   return (
     <Sheet
       open={isOpen}
-      onOpenChange={() => {
-        setIsOpen(!isOpen);
+      onOpenChange={(open) => {
+        if (open && createsFromSchedule) {
+          createFromSchedule();
+          return;
+        }
+        setIsOpen(open);
         resetForm();
       }}
     >
-      <SheetTrigger asChild>
+      <SheetTrigger asChild disabled={disabled || isPending}>
         {trigger || (
           <Button
             variant="secondary"

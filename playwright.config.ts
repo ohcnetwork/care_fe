@@ -6,8 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  */
 import dotenv from "dotenv";
 import path from "path";
-dotenv.config({ path: path.resolve(__dirname, ".env.local") });
-dotenv.config({ path: path.resolve(__dirname, ".env") });
+dotenv.config({ path: path.resolve(import.meta.dirname, ".env.local") });
+dotenv.config({ path: path.resolve(import.meta.dirname, ".env") });
 
 /** Dev server for the `vite-modules` project. */
 const VITE_DEV_PORT = 4100;

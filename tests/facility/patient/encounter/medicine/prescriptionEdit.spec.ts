@@ -88,7 +88,7 @@ test.describe("Edit Patient Prescription", () => {
       await submitAndExpectSuccess(page);
     });
 
-    await test.step("Verify medication in All Prescriptions", async () => {
+    await test.step("Verify medication in prescriptions", async () => {
       // Wait for prescriptions API to respond after clicking tab
       await Promise.all([
         page.getByRole("tab", { name: "Medications" }).click(),
@@ -98,38 +98,17 @@ test.describe("Edit Patient Prescription", () => {
             resp.status() === 200,
         ),
       ]);
-      // Click "All Prescriptions" sidebar card to see all medicines
-      await page
-        .locator("[data-slot='card']")
-        .filter({ hasText: "View all medications" })
-        .click();
-      const table = page.getByRole("table");
-      await expect(table).toBeVisible();
-      await expect(table).toContainText(medicineName);
+      await expect(
+        page.getByRole("tabpanel", { name: "Prescriptions" }),
+      ).toContainText(medicineName);
     });
 
-    await test.step("Find prescription card with medicine and edit", async () => {
-      // Loop through individual prescription date cards to find our medicine
-      const prescriptionCards = page.getByText(
-        /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} (AM|PM)$/,
-      );
-      await expect(prescriptionCards.first()).toBeVisible();
-      const count = await prescriptionCards.count();
-      let foundCard = false;
-      for (let i = 0; i < count; i++) {
-        const card = prescriptionCards.nth(i);
-        await card.click();
-        const table = page.getByRole("table");
-        await expect(table).toBeVisible();
-        const content = await table.textContent();
-        if (content?.includes(medicineName)) {
-          foundCard = true;
-          // Click Edit on this prescription card
-          await page.getByRole("link", { name: "Edit", exact: true }).click();
-          break;
-        }
-      }
-      expect(foundCard).toBe(true);
+    await test.step("Edit the prescription", async () => {
+      // Prescriptions are listed newest first
+      await page
+        .getByRole("link", { name: "Edit", exact: true })
+        .first()
+        .click();
     });
 
     await test.step("Remove medication", async () => {
@@ -145,7 +124,7 @@ test.describe("Edit Patient Prescription", () => {
       await submitAndExpectSuccess(page);
     });
 
-    await test.step("Verify medication in stopped medications via All Prescriptions", async () => {
+    await test.step("Verify removed medication shows as entered in error", async () => {
       // Wait for prescriptions API to respond after clicking tab
       await Promise.all([
         page.getByRole("tab", { name: "Medications" }).click(),
@@ -155,20 +134,22 @@ test.describe("Edit Patient Prescription", () => {
             resp.status() === 200,
         ),
       ]);
-      // Click "All Prescriptions" sidebar card to see all medicines
-      await page
-        .locator("[data-slot='card']")
-        .filter({ hasText: "View all medications" })
+      // A removed medicine is entered in error: hidden until asked for.
+      // Prescriptions are listed newest first.
+      const prescriptions = page.getByRole("tabpanel", {
+        name: "Prescriptions",
+      });
+      await prescriptions
+        .getByRole("button", { name: "More Actions" })
+        .first()
         .click();
-      const table = page.getByRole("table");
-      await expect(table).toBeVisible();
-      // Expand inactive medications
+      await page
+        .getByRole("menuitem", { name: /Show entered in error/ })
+        .click();
+      await expect(prescriptions).toContainText(medicineName);
       await expect(
-        page.getByText(/Show \d+ Inactive Medications?/i),
+        prescriptions.getByText("Entered in Error").first(),
       ).toBeVisible();
-      await page.getByText(/Show \d+ Inactive Medications?/i).click();
-      // Verify the removed medicine appears in inactive list
-      await expect(table).toContainText(medicineName);
     });
   });
 });

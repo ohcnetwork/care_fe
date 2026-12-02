@@ -1,6 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { selectQuestionnaireStatusTab } from "tests/helper/questionnaireV2";
+import {
+  questionnaireStatusRadio,
+  questionnaireSubjectTypeRadio,
+  selectQuestionnaireStatusTab,
+} from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -22,14 +26,9 @@ test.describe("Questionnaire v2 create (facility)", () => {
     await test.step("Open create form", async () => {
       await page.getByRole("button", { name: "Create Questionnaire" }).click();
       await page.waitForURL(/\/settings\/questionnaires\/new$/);
-      await expect(
-        page
-          .getByRole("radiogroup", { name: "Status" })
-          .getByRole("radio", { name: "Draft", exact: true }),
-      ).toBeChecked();
-      const status = page.getByRole("radiogroup", { name: "Status" });
-      const draft = status.getByRole("radio", { name: "Draft", exact: true });
-      const active = status.getByRole("radio", { name: "Active", exact: true });
+      const draft = questionnaireStatusRadio(page, "Draft");
+      const active = questionnaireStatusRadio(page, "Active");
+      await expect(draft).toBeChecked();
       await draft.focus();
       await draft.press("ArrowUp");
       await expect(active).toBeFocused();
@@ -52,7 +51,7 @@ test.describe("Questionnaire v2 create (facility)", () => {
       // "Encounter" is subjectTypeOptions[0] — already selected by default, so
       // clicking it again would exercise a no-op. Pick "Location" instead so
       // the assertion below actually pins subject_type selection taking effect.
-      await page.getByRole("radio", { name: "Location", exact: true }).click();
+      await questionnaireSubjectTypeRadio(page, "Location").click();
       await page.getByRole("button", { name: "Save Questionnaire" }).click();
       await expectToast(page, "Questionnaire created successfully");
     });
