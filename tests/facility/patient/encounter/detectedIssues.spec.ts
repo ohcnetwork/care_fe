@@ -473,6 +473,68 @@ test.describe("Encounter detected issues", () => {
     ).toBeVisible();
   });
 
+  test("drops a report in progress when another encounter is selected", async ({
+    page,
+    request,
+  }) => {
+    const other = await send(request, "post", "/api/v1/encounter/", {
+      patient: patientId,
+      facility: facilityId,
+      status: "in_progress",
+      encounter_class: "amb",
+      period: { start: new Date().toISOString() },
+      priority: "routine",
+      organizations: [],
+    });
+    const onOtherEncounter = (url: URL) =>
+      url.searchParams.get("selectedEncounter") === other.id;
+
+    await page.goto(encounterUrl("detected_issues"));
+
+    await test.step("Visit the other encounter and come back, so both are loaded", async () => {
+      // The tab lists the other encounter's issues only once that encounter
+      // has loaded. One that is still loading takes the tab down with it,
+      // which would hide the dialog for another reason.
+      const otherListed = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/patient/${patientId}/detected_issue/`) &&
+          response.url().includes(`encounter=${other.id}`),
+      );
+      await page.getByRole("button", { name: /Encounter History/i }).click();
+      const history = page.getByRole("dialog");
+      await history.locator('button[aria-pressed="false"]:visible').click();
+      await expect(page).toHaveURL(onOtherEncounter);
+      await otherListed;
+      await page.goBack();
+      await expect(page).not.toHaveURL(/[?&]selectedEncounter=/);
+    });
+
+    const dialog = page.getByRole("dialog", {
+      name: "Report issue",
+      exact: true,
+    });
+    await page
+      .getByRole("button", { name: "Report issue", exact: true })
+      .click();
+    await dialog.getByRole("combobox", { name: "Category" }).click();
+    await page.getByPlaceholder("Search categories").fill("allergy alert");
+    await page
+      .getByRole("option", { name: "Allergy alert", exact: true })
+      .click();
+    await dialog.getByRole("radio", { name: "High", exact: true }).click();
+
+    // The browser can change the encounter behind an open dialog. A report
+    // written for one encounter must never be saved on another.
+    await page.goForward();
+    await expect(page).toHaveURL(onOtherEncounter);
+    await expect(dialog).toBeHidden();
+    await expect(
+      page
+        .getByRole("region", { name: "Issues", exact: true })
+        .getByText("No active issues"),
+    ).toBeVisible();
+  });
+
   test.describe("on a narrow screen", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 

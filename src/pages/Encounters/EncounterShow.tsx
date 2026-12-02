@@ -157,7 +157,9 @@ export const EncounterShow = (props: Props) => {
       icon: ShieldAlert,
       label: t("detected_issues"),
       visible: selectedEncounterPermissions.canReadDetectedIssue,
-      component: <EncounterDetectedIssuesTab />,
+      // Keyed by the encounter: a report that is being written belongs to
+      // one encounter, and must not carry over to the next one selected.
+      component: <EncounterDetectedIssuesTab key={selectedEncounterId} />,
     },
     responses: {
       icon: MessageCircle,

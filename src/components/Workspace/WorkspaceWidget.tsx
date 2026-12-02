@@ -373,8 +373,11 @@ function WorkspaceWidgetContent({
         );
       case "detected_issues":
         // Like referrals, detected issues have a permission of their own.
+        // Keyed by the encounter: a report or an issue that is open belongs
+        // to one encounter, and must not carry over to the next one selected.
         return (
           <EncounterDetectedIssuesWidget
+            key={selectedEncounterId}
             title={title}
             showEmpty={showEmpty}
             config={config}
