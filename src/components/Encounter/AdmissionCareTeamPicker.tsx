@@ -61,8 +61,9 @@ interface Props {
 
 /**
  * The care team picker: one surface for the person and then their role
- * (starred roles first). One search finds staff and departments; opening a
- * department lists its staff. The admission's departments are offered before
+ * (starred, then recent roles first). One search finds staff and
+ * departments; opening a department lists its staff. The admission's
+ * departments are offered before
  * anything is typed. Picking a role
  * adds the member and returns to the staff list for the next one; when
  * changing a member's role, it closes instead.
@@ -162,12 +163,25 @@ export function AdmissionCareTeamPicker({
     search: roleSearch,
     searchPostFix: "",
   });
-  const { favouritesQuery, addRecentMutation, canMutatePreferences } =
-    useValueSetPreferences({ system: ROLE_SYSTEM, facilityId, valuesetId });
+  const {
+    favouritesQuery,
+    recentsQuery,
+    addRecentMutation,
+    canMutatePreferences,
+  } = useValueSetPreferences({ system: ROLE_SYSTEM, facilityId, valuesetId });
+  const matchesRoleSearch = ({ display }: CodeConceptMinimal) =>
+    !!display?.toLowerCase().includes(roleSearch.toLowerCase());
   const starredRoles = favouritesQuery.data ?? [];
   const starredCodes = new Set(starredRoles.map(({ code }) => code));
+  const recentRoles = (recentsQuery.data ?? []).filter(
+    (concept) => !starredCodes.has(concept.code) && matchesRoleSearch(concept),
+  );
+  const listedCodes = new Set([
+    ...starredCodes,
+    ...recentRoles.map(({ code }) => code),
+  ]);
   const roles = (roleQuery.data?.results ?? []).filter(
-    ({ code }) => !starredCodes.has(code),
+    ({ code }) => !listedCodes.has(code),
   );
 
   const pickRole = (concept: CodeConceptMinimal) => {
@@ -344,23 +358,36 @@ export function AdmissionCareTeamPicker({
         </CommandEmpty>
         {starredRoles.length > 0 && (
           <CommandGroup heading={t("starred")}>
-            {starredRoles
-              .filter(({ display }) =>
-                display?.toLowerCase().includes(roleSearch.toLowerCase()),
-              )
-              .map((concept) => (
-                <CommandItem
-                  key={concept.code}
-                  value={`starred-${concept.code}`}
-                  onSelect={() => pickRole(concept)}
-                >
-                  <Star className="size-3.5 fill-current text-muted-foreground" />
-                  {concept.display}
-                </CommandItem>
-              ))}
+            {starredRoles.filter(matchesRoleSearch).map((concept) => (
+              <CommandItem
+                key={concept.code}
+                value={`starred-${concept.code}`}
+                onSelect={() => pickRole(concept)}
+              >
+                <Star className="size-3.5 fill-current text-muted-foreground" />
+                {concept.display}
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
-        <CommandGroup heading={starredRoles.length ? t("roles") : undefined}>
+        {recentRoles.length > 0 && (
+          <CommandGroup heading={t("recently_used")}>
+            {recentRoles.map((concept) => (
+              <CommandItem
+                key={concept.code}
+                value={`recent-${concept.code}`}
+                onSelect={() => pickRole(concept)}
+              >
+                {concept.display}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        <CommandGroup
+          heading={
+            starredRoles.length || recentRoles.length ? t("roles") : undefined
+          }
+        >
           {roles.map((concept) => (
             <CommandItem
               key={concept.code}
