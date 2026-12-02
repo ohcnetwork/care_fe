@@ -997,8 +997,10 @@ export function ServiceRequestQuestion({
       ) : (
         pendingServiceRequests && (
           <PendingServiceRequests
+            facilityId={facilityId}
             serviceRequests={pendingServiceRequests.results}
             currentEncounterId={encounterId}
+            disabled={disabled}
           />
         )
       )}
