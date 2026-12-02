@@ -246,17 +246,30 @@ test.describe("Patient Service Request Tab", () => {
     await expect(failed).toBeVisible();
     await expect(page.getByText("No results found")).toBeHidden();
 
+    // A definition picked through search shows under its category, and the
+    // top level's retry stays beside it while the top level is failing.
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+    const [definition] = ACTIVITY_DEFINITIONS;
+    await search.fill(definition);
+    await page
+      .getByRole("tree")
+      .getByRole("checkbox", { name: definition, exact: true })
+      .check();
+    await search.fill("");
+    await expect(
+      page.getByRole("treeitem", { name: "Lab Tests", exact: true }),
+    ).toBeVisible();
+    await expect(failed).toBeVisible();
+
     await page.unroute(rootCategories);
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     await retry.focus();
     await page.keyboard.press("Enter");
     // The button goes away while retrying, so focus returns to the search box.
-    await expect(
-      page.getByRole("combobox", {
-        name: "Search activity definitions",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(search).toBeFocused();
     await expect(
       page.getByRole("treeitem", { name: "Lab Tests", exact: true }),
     ).toBeVisible();

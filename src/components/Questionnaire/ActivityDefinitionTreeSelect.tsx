@@ -337,7 +337,7 @@ export default function ActivityDefinitionTreeSelect({
         : !!contents[categorySlug(parentId)]?.loading,
     hasFailed: (parentId) =>
       parentId === null
-        ? root.isError
+        ? root.isError && !root.isFetching
         : !!contents[categorySlug(parentId)]?.failed,
     loadMore: (parentId) => {
       if (parentId !== null) void load(categorySlug(parentId));

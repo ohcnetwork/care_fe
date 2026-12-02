@@ -713,14 +713,18 @@ function TreeSelect(props: TreeSelectProps) {
       })}
       {rows.length === 0 &&
         parentId !== null &&
-        !(paginated && pagination?.hasMore(parentId)) && (
+        !(
+          paginated &&
+          (pagination?.hasMore(parentId) || pagination?.hasFailed?.(parentId))
+        ) && (
           <li role="presentation" className="text-soft-foreground p-2 text-sm">
             {t("no_items_found")}
           </li>
         )}
+      {/* A failed level shows its retry even when it has rows from elsewhere,
+          such as selected options loaded on their own. */}
       {paginated &&
-        pagination?.hasMore(parentId) &&
-        (pagination.hasFailed?.(parentId) ? (
+        (pagination?.hasFailed?.(parentId) ? (
           <li
             role="presentation"
             className="text-soft-foreground flex items-center justify-center gap-2 p-2 text-sm"
@@ -728,11 +732,13 @@ function TreeSelect(props: TreeSelectProps) {
             {loadFailed(parentId)}
           </li>
         ) : (
-          <LoadMoreSentinel
-            loading={pagination.isLoading(parentId)}
-            empty={rows.length === 0}
-            onVisible={() => pagination.loadMore(parentId)}
-          />
+          pagination?.hasMore(parentId) && (
+            <LoadMoreSentinel
+              loading={pagination.isLoading(parentId)}
+              empty={rows.length === 0}
+              onVisible={() => pagination.loadMore(parentId)}
+            />
+          )
         ))}
     </ul>
   );
