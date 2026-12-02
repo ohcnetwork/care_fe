@@ -5,12 +5,14 @@ import {
   fetchStudioQuestionnaire,
   openQuestionnaireStudio,
   saveStudioChanges,
+  studioOutline,
   studioQuestion,
+  trackQuestionnaireUpdates,
   type StudioQuestion,
 } from "tests/helper/questionnaireStudio";
 import { pickValuesetFromAutocomplete } from "tests/helper/questionnaireV2";
 import { mockRegisteredGroupPlugin } from "tests/helper/testPlugin";
-import { selectFromValueSet } from "tests/helper/ui";
+import { expectToast, selectFromValueSet } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -234,6 +236,44 @@ async function openStringQuestionInStudio(page: Page, title: string) {
   return questionnaire;
 }
 
+/** Opens a new draft made of `questions` in the studio. */
+async function openQuestionsInStudio(page: Page, questions: StudioQuestion[]) {
+  const stamp = faker.string.alphanumeric(8).toLowerCase();
+  const questionnaire = await createStudioQuestionnaire({
+    title: `QV2 Type Switch ${stamp}`,
+    slug: `qv2-type-switch-${stamp}`,
+    questions,
+  });
+  await openQuestionnaireStudio(page, questionnaire.id);
+  return questionnaire;
+}
+
+/** Selects the question titled `text` from the studio outline. */
+async function selectInOutline(page: Page, text: string): Promise<void> {
+  await studioOutline(page)
+    .getByRole("button", { name: text, exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Question Title" }),
+  ).toHaveValue(text);
+}
+
+/** The core Structured sub-types and the names the picker and badge give them. */
+const STRUCTURED_TYPES: [value: string, label: string][] = [
+  ["allergy_intolerance", "Allergies"],
+  ["appointment", "Appointment"],
+  ["charge_item", "Charge Items"],
+  ["diagnosis", "Diagnosis"],
+  ["encounter", "Encounter"],
+  ["files", "Files"],
+  ["medication_request", "Medication Request"],
+  ["medication_statement", "Medication Statement"],
+  ["procedure", "Procedures"],
+  ["service_request", "Service Request"],
+  ["symptom", "Symptoms"],
+  ["time_of_death", "Time of Death"],
+];
+
 /**
  * What the studio inspector shows under the Answer type picker for each
  * type, and what a type change keeps or clears
@@ -446,6 +486,221 @@ test.describe("Questionnaire v2 studio answer type switching (admin)", () => {
       await expect(
         page.getByRole("textbox", { name: /^Helper text/ }),
       ).toHaveValue(helper);
+    });
+  });
+
+  test("each Structured sub-type names itself in the badge and shows no type fields", async ({
+    page,
+  }) => {
+    await openStringQuestionInStudio(
+      page,
+      `Clinical record ${faker.string.alphanumeric(6)}`,
+    );
+    for (const [value, label] of STRUCTURED_TYPES) {
+      await test.step(label, async () => {
+        await pickAnswerType(page, ["structured", value], label);
+        await expect(inspectorTypeBadge(page)).toHaveText(label);
+        await expectTypeFields(page, []);
+        await expectRepeatable(page, "hidden");
+      });
+    }
+  });
+
+  test("a sub-question's type change shows in its own badge and in its group's Sub-Questions list", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(6);
+    const pulse = studioQuestion(`Pulse ${stamp}`);
+    const vitals = studioQuestion(`Vitals ${stamp}`, "group", {
+      questions: [pulse],
+    });
+    const questionnaire = await openQuestionsInStudio(page, [vitals]);
+    // A sub-question row: its select checkbox, title and badges.
+    const pulseRowBadges = inspector(page)
+      .getByRole("checkbox", { name: pulse.text, exact: true })
+      .locator("xpath=..")
+      .locator('[data-slot="badge"]');
+
+    await test.step("The group lists the sub-question as a String", async () => {
+      await selectInOutline(page, vitals.text);
+      await expect(pulseRowBadges).toHaveText(["String"]);
+    });
+
+    await test.step("The sub-question becomes a required Integer", async () => {
+      await selectInOutline(page, pulse.text);
+      await expect(
+        page.getByText(`Subquestion of ${vitals.text}`),
+      ).toBeVisible();
+      await pickAnswerType(page, ["integer"], "Integer");
+      await expect(inspectorTypeBadge(page)).toHaveText("Integer");
+      await expectTypeFields(page, ["unit"]);
+      await behaviourToggle(page, "Required").check();
+    });
+
+    await test.step("The group's Sub-Questions list follows", async () => {
+      await selectInOutline(page, vitals.text);
+      await expect(pulseRowBadges).toHaveText(["Integer", "Required"]);
+    });
+
+    await test.step("Save keeps it in its group as a required Integer", async () => {
+      await saveStudioChanges(page);
+      const { questions } = await fetchStudioQuestionnaire(questionnaire.id);
+      expect(questions[0].questions).toHaveLength(1);
+      expect(questions[0].questions?.[0]).toMatchObject({
+        id: pulse.id,
+        text: pulse.text,
+        type: "integer",
+        required: true,
+      });
+    });
+  });
+
+  test("a visibility rule whose question becomes Display blocks Save until the type is changed back", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(6);
+    const fever = studioQuestion(`Fever ${stamp}`, "boolean", {
+      link_id: "fever",
+    });
+    const details = studioQuestion(`Fever details ${stamp}`, "string", {
+      enable_when: [{ question: "fever", operator: "equals", answer: true }],
+    });
+    const questionnaire = await openQuestionsInStudio(page, [fever, details]);
+    const updates = trackQuestionnaireUpdates(page, questionnaire.id);
+    const issue =
+      "Visibility conditions can't target group or display questions — pick a question that records an answer";
+
+    await test.step("Changing Fever to Display flags the rule and blocks Save", async () => {
+      await selectInOutline(page, fever.text);
+      await pickAnswerType(page, ["display"], "Display");
+      await page.getByRole("button", { name: /^Save Changes/ }).click();
+      await expectToast(page, issue);
+      expect(updates).toHaveLength(0);
+    });
+
+    await test.step("Changing it back to Boolean lets the form save with the rule intact", async () => {
+      await selectInOutline(page, fever.text);
+      await pickAnswerType(page, ["boolean"], "Boolean");
+      await saveStudioChanges(page);
+      expect(updates).toHaveLength(1);
+      const { questions } = await fetchStudioQuestionnaire(questionnaire.id);
+      expect(questions[1].enable_when).toEqual([
+        expect.objectContaining({ question: "fever", operator: "equals" }),
+      ]);
+    });
+  });
+
+  test("a group with sub-questions can't become a registered group, and a registered group can't become another type", async ({
+    page,
+  }) => {
+    await mockRegisteredGroupPlugin(page);
+    const stamp = faker.string.alphanumeric(6);
+    const exam = studioQuestion(`Exam ${stamp}`, "group", {
+      questions: [studioQuestion(`Exam notes ${stamp}`)],
+    });
+    const slots = studioQuestion(`Slots ${stamp}`);
+    await openQuestionsInStudio(page, [exam, slots]);
+
+    /** Picks a registered group from the Group row's sub-list. */
+    async function pickSlotChart(): Promise<void> {
+      await typePicker(page).click();
+      await page
+        .locator('[data-slot="command-item"][data-value="group"]')
+        .click();
+      await page
+        .getByRole("option", { name: "Slot chart", exact: true })
+        .click();
+    }
+
+    await test.step("A Simple Group with a sub-question stays a Simple Group", async () => {
+      await selectInOutline(page, exam.text);
+      await pickSlotChart();
+      await expectToast(
+        page,
+        "Choose an empty group before selecting a registered group",
+      );
+      await expect(typePicker(page)).toContainText("Simple Group");
+      await expect(inspectorTypeBadge(page)).toHaveText("Group");
+    });
+
+    await test.step("A question can become the Slot chart, which brings its own sub-questions", async () => {
+      await selectInOutline(page, slots.text);
+      await pickSlotChart();
+      await expect(typePicker(page)).toContainText("Slot chart");
+      await expect(inspectorTypeBadge(page)).toHaveText("Slot chart");
+    });
+
+    await test.step("The Slot chart can't then become a String", async () => {
+      await typePicker(page).click();
+      await page
+        .locator('[data-slot="command-item"][data-value="string"]')
+        .click();
+      await expectToast(
+        page,
+        "Remove sub-questions before changing this question's type",
+      );
+      await expect(typePicker(page)).toContainText("Slot chart");
+      await expect(inspectorTypeBadge(page)).toHaveText("Slot chart");
+    });
+  });
+
+  test("Repeatable on Choice turns the default option into checkboxes, so several can be defaults", async ({
+    page,
+  }) => {
+    const symptoms = studioQuestion(
+      `Symptoms ${faker.string.alphanumeric(6)}`,
+      "choice",
+      { answer_option: [{ value: "Fever" }, { value: "Cough" }] },
+    );
+    const questionnaire = await openQuestionsInStudio(page, [symptoms]);
+    const defaultNames = [
+      "Default option: 1. Fever",
+      "Default option: 2. Cough",
+    ];
+
+    await test.step("Without Repeatable, one default is picked with radios", async () => {
+      for (const name of defaultNames) {
+        await expect(
+          inspector(page).getByRole("radio", { name, exact: true }),
+        ).toBeVisible();
+        await expect(
+          inspector(page).getByRole("checkbox", { name, exact: true }),
+        ).toHaveCount(0);
+      }
+    });
+
+    await test.step("With Repeatable, both options can be ticked as defaults", async () => {
+      await behaviourToggle(page, "Repeatable").check();
+      for (const name of defaultNames) {
+        await expect(
+          inspector(page).getByRole("radio", { name, exact: true }),
+        ).toHaveCount(0);
+        const option = inspector(page).getByRole("checkbox", {
+          name,
+          exact: true,
+        });
+        await option.check();
+        await expect(option).toBeChecked();
+      }
+    });
+
+    await test.step("Save stores both defaults, and Preview starts with both picked", async () => {
+      await saveStudioChanges(page);
+      const { questions } = await fetchStudioQuestionnaire(questionnaire.id);
+      const options = questions[0].answer_option as {
+        value: string;
+        initial_selected?: boolean;
+      }[];
+      expect(options).toEqual([
+        expect.objectContaining({ value: "Fever", initial_selected: true }),
+        expect.objectContaining({ value: "Cough", initial_selected: true }),
+      ]);
+      await page.getByRole("button", { name: "Preview", exact: true }).click();
+      for (const name of ["Fever", "Cough"]) {
+        await expect(
+          page.getByRole("checkbox", { name, exact: true }),
+        ).toBeChecked();
+      }
     });
   });
 });
