@@ -268,13 +268,25 @@ export function FillPageBody({
   // successful submit would delete it unreviewed, so Save waits too.
   const restoredDraftPending = !!autosave.restoredDraft;
   const saveChanges = useCallback(() => {
-    if (saveDisabled) return;
+    if (frozen || contextRefreshFailed) return;
+    // The shortcut still fires while Save is disabled, so say why it waits.
+    if (hasPendingAnswers) {
+      toast.error(t("wait_for_pending_answers"));
+      return;
+    }
     if (restoredDraftPending) {
       toast.error(t("resolve_draft_before_saving"));
       return;
     }
     void submit();
-  }, [saveDisabled, restoredDraftPending, submit, t]);
+  }, [
+    frozen,
+    contextRefreshFailed,
+    hasPendingAnswers,
+    restoredDraftPending,
+    submit,
+    t,
+  ]);
 
   useEffect(() => {
     const saveOnShortcut = (event: KeyboardEvent) => {

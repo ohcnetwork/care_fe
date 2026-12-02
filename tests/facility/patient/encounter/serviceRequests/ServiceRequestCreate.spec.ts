@@ -256,7 +256,16 @@ test.describe("Patient Service Request Tab", () => {
       await page.getByRole("button", { name: /^Done\b/ }).click();
       await expect(save).toBeDisabled();
       await expect(minimize).toBeDisabled();
+      // The shortcut ignores keys while the picker is still open.
+      await expect(tree).toBeHidden();
       await page.keyboard.press("Shift+Enter");
+      // The shortcut says why it doesn't save yet.
+      await expect(
+        page.getByText(
+          "Some answers are still loading. Save once they finish.",
+          { exact: true },
+        ),
+      ).toBeVisible();
     } finally {
       details.release();
     }
