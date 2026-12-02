@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Markdown } from "@/components/ui/markdown";
 import {
   Popover,
   PopoverContent,
@@ -50,10 +51,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 import { ComboboxQuantityInput } from "@/components/Common/ComboboxQuantityInput";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import UserSelector from "@/components/Common/UserSelector";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput";
@@ -1586,21 +1587,26 @@ export function MedicationRequestQuestion({
       {/* Prescription Note Field - show when editing, or when creating with at least one medication */}
       {(prescriptionId || medications.length > 0) && (
         <div className="w-full space-y-2">
-          <Label htmlFor="prescription-note">{t("note")}</Label>
+          <Label>{t("note")}</Label>
           {prescriptionId ? (
-            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700 whitespace-pre-wrap">
-              {prescription?.note || (
+            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
+              {prescription?.note ? (
+                <Markdown
+                  content={prescription.note}
+                  prose={false}
+                  className="text-sm"
+                />
+              ) : (
                 <span className="text-gray-400 italic">{t("no_notes")}</span>
               )}
             </div>
           ) : (
-            <Textarea
-              id="prescription-note"
+            <RichTextEditor
+              label={t("note")}
               placeholder={t("prescription_note_placeholder")}
               value={prescriptionNote}
-              onChange={(e) => updatePrescriptionNote(e.target.value)}
+              onChange={updatePrescriptionNote}
               disabled={disabled}
-              className="min-h-[80px]"
             />
           )}
         </div>

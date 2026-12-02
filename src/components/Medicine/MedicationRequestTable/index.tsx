@@ -1,18 +1,17 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import DispenseOrderListSelector from "@/components/Medicine/DispenseOrderListSelector";
+import EncounterActiveMedications from "@/components/Medicine/EncounterActiveMedications";
+import EncounterDispenseHistory from "@/components/Medicine/EncounterDispenseHistory";
+import EncounterMedicationStatements from "@/components/Medicine/EncounterMedicationStatements";
+import EncounterPrescriptions from "@/components/Medicine/EncounterPrescriptions";
 import { AdministrationTab } from "@/components/Medicine/MedicationAdministration/AdministrationTab";
-import { DispenseHistory } from "@/components/Medicine/MedicationRequestTable/DispenseHistory";
-import PrescriptionListSelector from "@/components/Medicine/PrescriptionListSelector";
-import PrescriptionView from "@/components/Medicine/PrescriptionView";
-import { MedicationStatementList } from "@/components/Patient/MedicationStatementList";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
+import { ProductKnowledgeType } from "@/types/inventory/productKnowledge/productKnowledge";
 
 interface MedicationRequestEmptyStateProps {
   searching?: boolean;
@@ -61,16 +60,6 @@ export default function MedicationRequestTable() {
     canReadPatientHistory,
     facilityId,
   } = useEncounter();
-  const [selectedPrescriptionId, setSelectedPrescriptionId] = useState<
-    string | undefined
-  >();
-  const [selectedDispenseOrderId, setSelectedDispenseOrderId] = useState<
-    string | undefined
-  >();
-
-  useEffect(() => {
-    setSelectedPrescriptionId(undefined);
-  }, [encounterId]);
 
   return (
     <div className="space-y-2 h-full">
@@ -80,12 +69,12 @@ export default function MedicationRequestTable() {
             <TabsTrigger value="prescriptions">
               {t("prescriptions")}
             </TabsTrigger>
-            <TabsTrigger value="ongoing">
-              {t("medication_statements")}
-            </TabsTrigger>
+            <TabsTrigger value="active">{t("active")}</TabsTrigger>
+            <TabsTrigger value="ongoing">{t("statements")}</TabsTrigger>
             <TabsTrigger value="administration">
-              {t("medicine_administration")}
+              {t("administration")}
             </TabsTrigger>
+            <TabsTrigger value="nutrition">{t("nutrition")}</TabsTrigger>
             <TabsTrigger value="dispense_history">
               {t("dispense_history")}
             </TabsTrigger>
@@ -93,38 +82,29 @@ export default function MedicationRequestTable() {
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
 
-        <TabsContent
-          value="prescriptions"
-          className="flex-1 flex flex-col overflow-hidden"
-        >
-          <div className="flex flex-1 flex-col lg:flex-row w-full gap-1 h-full">
-            <PrescriptionListSelector
-              patientId={patientId}
-              encounterId={encounterId}
-              facilityId={facilityId}
-              selectedPrescriptionId={selectedPrescriptionId}
-              onSelectPrescription={(prescription) => {
-                setSelectedPrescriptionId(prescription?.id);
-              }}
-            />
+        <TabsContent value="prescriptions" className="flex-1 overflow-auto">
+          <EncounterPrescriptions
+            key={encounterId}
+            patientId={patientId}
+            encounterId={encounterId}
+            facilityId={facilityId}
+            canWrite={canWrite}
+          />
+        </TabsContent>
 
-            <div className="flex-1 w-full h-full overflow-auto">
-              <PrescriptionView
-                patientId={patientId}
-                prescriptionId={selectedPrescriptionId}
-                canWrite={canWrite}
-                facilityId={facilityId}
-                encounterId={encounterId}
-              />
-            </div>
-          </div>
+        <TabsContent value="active">
+          <EncounterActiveMedications
+            patientId={patientId}
+            encounterId={encounterId}
+            facilityId={facilityId}
+            canWrite={canWrite}
+          />
         </TabsContent>
 
         <TabsContent value="ongoing">
-          <MedicationStatementList
+          <EncounterMedicationStatements
             patientId={patientId}
-            canAccess={canAccess}
-            encounterId={encounterId}
+            canWrite={canWrite}
           />
         </TabsContent>
 
@@ -138,31 +118,26 @@ export default function MedicationRequestTable() {
           />
         </TabsContent>
 
-        <TabsContent
-          value="dispense_history"
-          className="flex-1 flex flex-col overflow-hidden"
-        >
-          <div className="flex flex-1 flex-col lg:flex-row w-full gap-1 h-full">
-            <DispenseOrderListSelector
-              patientId={patientId}
-              facilityId={facilityId}
-              selectedDispenseOrderId={selectedDispenseOrderId}
-              onSelectDispenseOrder={(dispenseOrder) => {
-                setSelectedDispenseOrderId(dispenseOrder?.id);
-              }}
-            />
+        <TabsContent value="nutrition">
+          <AdministrationTab
+            patientId={patientId}
+            encounterId={encounterId}
+            canWrite={canWrite}
+            canAccess={canAccess}
+            canReadPatientHistory={canReadPatientHistory}
+            productType={ProductKnowledgeType.nutritional_product}
+          />
+        </TabsContent>
 
-            <div className="flex-1 w-full h-full overflow-auto">
-              <DispenseHistory
-                patientId={patientId}
-                encounterId={encounterId}
-                canAccess={canAccess}
-                facilityId={facilityId}
-                dispenseOrderId={selectedDispenseOrderId}
-                canWrite={canWrite}
-              />
-            </div>
-          </div>
+        <TabsContent value="dispense_history">
+          <EncounterDispenseHistory
+            key={encounterId}
+            patientId={patientId}
+            encounterId={encounterId}
+            facilityId={facilityId}
+            canAccess={canAccess}
+            canWrite={canWrite}
+          />
         </TabsContent>
       </Tabs>
     </div>

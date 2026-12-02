@@ -240,11 +240,22 @@ export function MedicineAdminSheet({
     selected.forEach((medicine) => handleSelect(medicine, true));
   };
 
+  // A selected order can stop being eligible while the sheet is open (put on
+  // hold or ended elsewhere). Its row is gone, so it must not be submitted.
+  // Previous prescriptions added here stay listed until the sheet closes.
+  const selectedIds = useMemo(
+    () =>
+      Array.from(selectedMedicines).filter((id) =>
+        [...medications, ...addedPreviousMedications].some(
+          (medication) => medication.id === id,
+        ),
+      ),
+    [selectedMedicines, medications, addedPreviousMedications],
+  );
+
   const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
-    const administrations = Array.from(selectedMedicines).map(
-      (id) => administrationRequests[id],
-    );
+    const administrations = selectedIds.map((id) => administrationRequests[id]);
     upsertAdministrations({
       datapoints: administrations,
     });
@@ -278,9 +289,8 @@ export function MedicineAdminSheet({
   );
 
   const isAllFormsValid = useMemo(
-    () =>
-      Array.from(selectedMedicines).every((id) => formValidation[id] !== false),
-    [selectedMedicines, formValidation],
+    () => selectedIds.every((id) => formValidation[id] !== false),
+    [selectedIds, formValidation],
   );
 
   return (
@@ -444,7 +454,7 @@ export function MedicineAdminSheet({
               type="submit"
               className="bg-primary-700 hover:bg-primary-700/90"
               disabled={
-                selectedMedicines.size === 0 || isPending || !isAllFormsValid
+                selectedIds.length === 0 || isPending || !isAllFormsValid
               }
               onClick={(e) => {
                 e.preventDefault();
@@ -457,7 +467,7 @@ export function MedicineAdminSheet({
                     productType === ProductKnowledgeType.medication
                       ? t("administer_medicines")
                       : t("record_intake")
-                  } (${selectedMedicines.size})`}
+                  } (${selectedIds.length})`}
             </Button>
           </SheetFooter>
         </form>
