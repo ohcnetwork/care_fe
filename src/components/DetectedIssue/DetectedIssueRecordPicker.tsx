@@ -86,8 +86,12 @@ export function DetectedIssueRecordPicker({
   const [scope, setScope] = useState<"encounter" | "patient">("encounter");
   const [offset, setOffset] = useState(0);
   const encounterScoped = ENCOUNTER_SCOPED_TYPES.includes(resourceType);
+  // The service request list needs an encounter even for patient-wide results.
   const scopedEncounterId =
-    encounterScoped && scope === "encounter" ? encounterId : undefined;
+    resourceType === "service_request" ||
+    (encounterScoped && scope === "encounter")
+      ? encounterId
+      : undefined;
 
   const candidates = useQuery({
     queryKey: [
