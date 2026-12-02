@@ -91,7 +91,9 @@ test.describe("Encounter Keyboard Shortcuts", () => {
         page.getByRole("tab", { name: "Medications" }),
       ).toHaveAttribute("aria-selected", "true");
 
-      await expect(page.getByText("All Prescriptions").first()).toBeVisible();
+      await expect(
+        page.getByRole("tabpanel", { name: "Prescriptions" }),
+      ).toBeVisible();
     });
 
     test("should navigate to Notes tab using 'g n' shortcut", async ({

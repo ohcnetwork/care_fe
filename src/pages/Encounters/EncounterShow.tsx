@@ -19,6 +19,7 @@ import {
   Monitor,
   PanelsTopLeft,
   Pill,
+  ShieldAlert,
   Syringe,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ import { cn } from "@/lib/utils";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
 import { EncounterTab } from "@/pages/Encounters/EncounterNavigation";
 import { EncounterConsentsTab } from "@/pages/Encounters/tabs/consents";
+import { EncounterDetectedIssuesTab } from "@/pages/Encounters/tabs/detected-issues";
 import { EncounterDevicesTab } from "@/pages/Encounters/tabs/devices";
 import { EncounterFilesTab } from "@/pages/Encounters/tabs/files";
 import { EncounterImmunizationsTab } from "@/pages/Encounters/tabs/immunizations";
@@ -98,6 +100,10 @@ export const EncounterShow = (props: Props) => {
   const pluginTabs = useCareAppTabs<PluginEncounterTabProps>("encounterTabs");
 
   const canAccess = canReadClinicalData || canReadSelectedEncounter;
+  // The API returns an empty object when there is no appointment.
+  const appointment = primaryEncounter?.appointment?.id
+    ? primaryEncounter.appointment
+    : undefined;
   useEffect(() => {
     if (!isPrimaryEncounterLoading && !isPatientLoading && !canAccess) {
       toast.error(t("permission_denied_encounter"));
@@ -150,6 +156,14 @@ export const EncounterShow = (props: Props) => {
       component: <EncounterOverviewTab />,
       hideTitle: true,
       shortcutId: "encounter-overview",
+    },
+    detected_issues: {
+      icon: ShieldAlert,
+      label: t("detected_issues"),
+      visible: selectedEncounterPermissions.canReadDetectedIssue,
+      // Keyed by the encounter: a report that is being written belongs to
+      // one encounter, and must not carry over to the next one selected.
+      component: <EncounterDetectedIssuesTab key={selectedEncounterId} />,
     },
     responses: {
       icon: MessageCircle,
@@ -328,11 +342,10 @@ export const EncounterShow = (props: Props) => {
               className="order-2 min-w-0 flex-row flex-wrap items-baseline gap-x-2 gap-y-1 @min-[28rem]/encounter-header:order-3 @min-[28rem]/encounter-header:col-span-2 [&>span]:shrink-0 [&>span]:text-xs [&>span]:font-normal [&>span]:text-gray-500 [&>div]:min-w-0 [&>div]:flex-1 [&>div]:gap-1.5 [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:wrap-anywhere"
             />
           </Card>
-          {/* The API returns an empty object when there is no appointment. */}
-          {primaryEncounter.appointment?.id && (
+          {(appointment || canWritePrimaryEncounter) && (
             <AppointmentEncounterHeader
               canWritePrimaryEncounter={canWritePrimaryEncounter}
-              appointment={primaryEncounter.appointment}
+              appointment={appointment}
               encounter={primaryEncounter}
             />
           )}

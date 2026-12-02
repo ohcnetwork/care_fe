@@ -147,18 +147,19 @@ export const DispenseLotSelector = ({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          className="py-1 px-3 border-gray-300 shadow-none w-full font-normal"
+          className="py-1 px-3 border-gray-300 shadow-none w-full min-w-0 shrink font-normal"
           type="button"
           disabled={disabled}
         >
-          <div className="flex flex-col min-w-48 items-start gap-1 w-full">
+          <div className="flex flex-col min-w-0 items-start gap-1 w-full">
             {!value ? (
               <span className="text-gray-500">{t("select_stock")}</span>
             ) : (
-              <div className="flex flex-wrap justify-between w-full">
+              <div className="flex justify-between gap-2 w-full">
+                {/* `*:truncate` overrides the `whitespace-pre-wrap` of FadeInText's paragraph */}
                 <span
                   className={cn(
-                    "font-medium text-sm truncate max-w-28",
+                    "w-0 flex-1 text-left font-medium text-sm truncate *:truncate",
                     !value.item.product.batch?.lot_number && "text-gray-500",
                   )}
                   title={value.item.product.batch?.lot_number || t("unknown")}
