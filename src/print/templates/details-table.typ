@@ -24,13 +24,15 @@
 #if c.table_title != none {
   block(below: px(8), sticky: true, text(size: text-size.base, weight: "semibold", c.table_title))
 }
-#let widths = c.table.widths
+#let widths = c.table.at("widths", default: none)
 #assert(
-  widths.len() == c.table.header.len(),
+  widths == none or widths.len() == c.table.header.len(),
   message: "details-table: table.widths needs one entry per header column",
 )
 #data-table(
-  columns: widths.map(w => if w == none { auto } else { w * 1fr }),
+  columns: if widths == none { (1fr,) + (auto,) * (c.table.header.len() - 1) } else {
+    widths.map(w => if w == none { auto } else { w * 1fr })
+  },
   align: (left,) + (center,) * (c.table.header.len() - 1),
   header-align: (left,) + (center,) * (c.table.header.len() - 1),
   header: c.table.header,

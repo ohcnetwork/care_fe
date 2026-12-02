@@ -16,7 +16,7 @@ export interface DetailsTablePrintContent {
     header: string[];
     rows: string[][];
     /** Per column: a share of the free width, or `null` for short words only. */
-    widths: (number | null)[];
+    widths?: (number | null)[];
   };
   footer: { left: string; right: string };
 }
