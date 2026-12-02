@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
@@ -632,14 +633,10 @@ test.describe("Encounter detected issues", () => {
       severity: "high",
     });
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const past = await send(request, "post", "/api/v1/encounter/", {
-      patient: patientId,
-      facility: facilityId,
+    // The helper tries again when the backend is busy with another encounter.
+    const pastId = await createTestEncounter(facilityId, patientId, {
       status: "completed",
-      encounter_class: "amb",
       period: { start: yesterday, end: yesterday },
-      priority: "routine",
-      organizations: [],
     });
 
     // The encounter history selector keeps the query string, so the issue of
@@ -647,7 +644,7 @@ test.describe("Encounter detected issues", () => {
     await page.goto(
       encounterUrl(
         "detected_issues",
-        `?selectedEncounter=${past.id}&issue=${issueId}`,
+        `?selectedEncounter=${pastId}&issue=${issueId}`,
       ),
     );
     await expect(
@@ -672,19 +669,10 @@ test.describe("Encounter detected issues", () => {
 
   test("drops a report in progress when another encounter is selected", async ({
     page,
-    request,
   }) => {
-    const other = await send(request, "post", "/api/v1/encounter/", {
-      patient: patientId,
-      facility: facilityId,
-      status: "in_progress",
-      encounter_class: "amb",
-      period: { start: new Date().toISOString() },
-      priority: "routine",
-      organizations: [],
-    });
+    const otherId = await createTestEncounter(facilityId, patientId);
     const onOtherEncounter = (url: URL) =>
-      url.searchParams.get("selectedEncounter") === other.id;
+      url.searchParams.get("selectedEncounter") === otherId;
 
     await page.goto(encounterUrl("detected_issues"));
 
@@ -695,7 +683,7 @@ test.describe("Encounter detected issues", () => {
       const otherListed = page.waitForResponse(
         (response) =>
           response.url().includes(`/patient/${patientId}/detected_issue/`) &&
-          response.url().includes(`encounter=${other.id}`),
+          response.url().includes(`encounter=${otherId}`),
       );
       await page.getByRole("button", { name: /Encounter History/i }).click();
       const history = page.getByRole("dialog");
