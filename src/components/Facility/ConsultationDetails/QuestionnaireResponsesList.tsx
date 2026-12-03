@@ -84,6 +84,8 @@ interface Props {
   isPrintPreview?: boolean;
   onlyUnstructured?: boolean;
   canAccess?: boolean;
+  /** Matches the form and its earlier versions; takes precedence over the slug. */
+  questionnaireId?: string;
   questionnaireSlug?: string;
   authorRoleId?: string;
   /** Only show responses submitted by this user. */
@@ -886,6 +888,7 @@ export default function QuestionnaireResponsesList({
   isPrintPreview = false,
   onlyUnstructured,
   canAccess = true,
+  questionnaireId,
   questionnaireSlug,
   authorRoleId,
   createdBy,
@@ -918,7 +921,13 @@ export default function QuestionnaireResponsesList({
       createdBy,
       createdDateAfter,
       createdDateBefore,
-      { onlyUnstructured, subjectType, isPrintPreview, limit },
+      {
+        onlyUnstructured,
+        subjectType,
+        isPrintPreview,
+        limit,
+        questionnaireId,
+      },
     ],
     queryFn: async ({ pageParam = 0, signal }) => {
       const response = await query(questionnaireResponseApi.list, {
@@ -943,9 +952,11 @@ export default function QuestionnaireResponsesList({
           // The backend treats presence of this parameter as true.
           only_unstructured: onlyUnstructured ? true : undefined,
           subject_type: subjectType,
-          ...(questionnaireSlug
-            ? { questionnaire_slug: questionnaireSlug }
-            : {}),
+          ...(questionnaireId
+            ? { questionnaire: questionnaireId }
+            : questionnaireSlug
+              ? { questionnaire_slug: questionnaireSlug }
+              : {}),
         },
       })({ signal });
 
