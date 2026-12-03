@@ -10,7 +10,7 @@ import Loading from "@/components/Common/Loading";
 
 import { PluginRouteAttacher } from "@/lib/router/pluginRoutes";
 import { isShowingPreviousPage } from "@/lib/router/previousPage";
-import { PluginGlobalMount } from "@/PluginEngine";
+import { PLUGIN_Component } from "@/PluginEngine";
 import type { RouterContext } from "@/router";
 import { AreaChrome, useResolvedArea } from "@/Routers/AreaChrome";
 
@@ -83,7 +83,7 @@ function RootComponent() {
         <Loading />
       )}
       <PluginRouteAttacher />
-      <PluginGlobalMount />
+      <PLUGIN_Component __name="GlobalMount" __fallback={null} />
       <Suspense>
         <QueryDevtools initialIsOpen={false} />
         <RouterDevtools position="bottom-right" />
