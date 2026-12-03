@@ -83,11 +83,14 @@ import {
   IdentifierCheck,
   identifierField,
   isNumericText,
+  isPartialSearchConfig,
   isPhoneConfig,
   isPhoneTooLong,
   parseFieldPrefix,
+  PARTIAL_SEARCH_MIN_LENGTH,
   sanitizePhoneInput,
   scannedPatientId,
+  searchesAsYouType,
   SearchField,
 } from "@/components/Patient/patient-identifier-filter/identifierFields";
 import { PatientBirthYearCheck } from "@/components/Patient/patient-identifier-filter/PatientBirthYearCheck";
@@ -173,8 +176,12 @@ export interface PatientIdentifierLookup {
   config: PatientIdentifierConfig;
   value: string;
   display: string;
-  /** Searched again as more is typed: waits for a pause in typing. */
-  retyped?: boolean;
+  /**
+   * Waits for a pause in typing before searching: more was typed into a
+   * lookup, or the field searches as you type. A page that owns the lookup
+   * (`lookupControl`) debounces its own query regardless.
+   */
+  debounce?: boolean;
 }
 
 interface PatientIdentifierFilterProps {
@@ -411,7 +418,7 @@ export function PatientIdentifierFilter({
   };
   const patientLookup = useQuery({
     queryKey: ["patient-search-lookup", ownLookup?.config.id, ownLookup?.value],
-    queryFn: ownLookup?.retyped
+    queryFn: ownLookup?.debounce
       ? query.debounced(patientApi.search, {
           ...lookupBody,
           debounceInterval: 300,
@@ -441,7 +448,7 @@ export function PatientIdentifierFilter({
     nextField: SearchField,
     text: string,
     nextCountry: Country,
-    retyped = false,
+    debounce = false,
   ) => {
     const value = text.trim();
     if (!value) return false;
@@ -453,10 +460,21 @@ export function PatientIdentifierFilter({
         check: checkIdentifier(config, value, nextCountry),
       }))
       .filter(({ check }) => check.detected && check.status === "complete");
-    if (ready.length !== 1) return false;
-    const [{ config, check }] = ready;
+    // A picked partial-search field (a name) has no format to detect, but a
+    // few letters are enough to search, as more typing does in a lookup.
+    const asYouType =
+      ready.length !== 1 && picked && searchesAsYouType(picked, value)
+        ? { config: picked, check: checkIdentifier(picked, value, nextCountry) }
+        : null;
+    if (ready.length !== 1 && !asYouType) return false;
+    const { config, check } = asYouType ?? ready[0];
     setPending(null);
-    setLookup({ config, value: check.value, display: check.display, retyped });
+    setLookup({
+      config,
+      value: check.value,
+      display: check.display,
+      debounce: debounce || !!asYouType,
+    });
     return true;
   };
 
@@ -698,8 +716,15 @@ export function PatientIdentifierFilter({
     setPending(null);
     // In a lookup, more typing searches the same identifier again, while the
     // text still fits it.
+    // A partial-search field keeps its floor on the way down too: fewer
+    // letters fall through to lookupIfReady, which ends the lookup.
     const again =
-      lookup && nextField !== "auto" && !prefixed && next.trim()
+      lookup &&
+      nextField !== "auto" &&
+      !prefixed &&
+      next.trim() &&
+      (!isPartialSearchConfig(lookup.config) ||
+        searchesAsYouType(lookup.config, next))
         ? {
             config: lookup.config,
             check: checkIdentifier(lookup.config, next, country),
@@ -710,7 +735,7 @@ export function PatientIdentifierFilter({
         config: again.config,
         value: again.check.value,
         display: again.check.display,
-        retyped: true,
+        debounce: true,
       });
     } else if (!lookupIfReady(nextField, next, country, !!lookup))
       setLookup(null);
@@ -748,6 +773,10 @@ export function PatientIdentifierFilter({
     placeholder = fieldText.placeholder;
   } else if (fieldConfig && isPhoneConfig(fieldConfig)) {
     placeholder = t("patient_search_placeholder_phone");
+  } else if (fieldConfig && isPartialSearchConfig(fieldConfig)) {
+    placeholder = t("patient_search_placeholder_partial", {
+      count: PARTIAL_SEARCH_MIN_LENGTH,
+    });
   } else {
     placeholder = t("patient_search_placeholder_identifier");
   }
