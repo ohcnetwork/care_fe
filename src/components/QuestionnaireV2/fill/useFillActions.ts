@@ -157,7 +157,8 @@ function coerceCodedChoice(question: Question, raw: RawValue): CoercionResult {
 }
 
 /** A quantity stores what `QuantityInput` writes: `unit` and `coding`
- *  each default to the other, and `unit` then to the question's default.
+ *  carry the same code, each defaulting to the other, then to the
+ *  question's default unit.
  *  The backend checks `coding` against the unit value set, and the
  *  serializer only sends the number when `unit` is set. */
 function coerceQuantity(question: Question, raw: RawValue): CoercionResult {
@@ -170,7 +171,18 @@ function coerceQuantity(question: Question, raw: RawValue): CoercionResult {
     };
   }
   const { value, coding } = parsed.data;
-  const unit = parsed.data.unit ?? question.unit ?? coding;
+  if (
+    parsed.data.unit &&
+    coding &&
+    (parsed.data.unit.code !== coding.code ||
+      parsed.data.unit.system !== coding.system)
+  ) {
+    return {
+      ok: false,
+      error: `Question "${question.link_id}": unit and coding must be the same code; send one of them`,
+    };
+  }
+  const unit = parsed.data.unit ?? coding ?? question.unit;
   return {
     ok: true,
     value: { type: "quantity", value, unit, coding: coding ?? unit },
@@ -845,7 +857,7 @@ export function useFillActions({
           values: {
             type: "array of string|number|boolean|object",
             description:
-              "One scalar per repeat, or one request object per structured row (time_of_death uses ISO datetime strings). Value-set choice: { code, system, display } per selection, each part non-empty. Quantity: { value: number, unit?: { code, system, display }, coding?: { code, system, display } } per entry; unit defaults to the question's unit and coding to the unit. Date: YYYY-MM-DD; dateTime: YYYY-MM-DDTHH:mm[:ss] with optional timezone; time: HH:mm[:ss]. An empty array leaves diagnosis, symptom, and allergy_intolerance rows unchanged; it clears other answers.",
+              "One scalar per repeat, or one request object per structured row (time_of_death uses ISO datetime strings). Value-set choice: { code, system, display } per selection, each part non-empty. Quantity: { value: number, unit?: { code, system, display }, coding?: { code, system, display } } per entry; unit and coding must be the same code, each defaults to the other, then to the question's unit. Date: YYYY-MM-DD; dateTime: YYYY-MM-DDTHH:mm[:ss] with optional timezone; time: HH:mm[:ss]. An empty array leaves diagnosis, symptom, and allergy_intolerance rows unchanged; it clears other answers.",
             required: true,
           },
           note: {

@@ -317,7 +317,21 @@ test("response.set stores quantities like QuantityInput", async () => {
     (await set({ link_id: "qty", values: [{ value: 1 }, { value: 2 }] })).ok,
     false,
   );
+  const mismatch = await set({
+    link_id: "qty",
+    values: [{ value: 1, unit: mg, coding: kg }],
+  });
+  assert.ok(!mismatch.ok && /must be the same code/.test(mismatch.error));
   assert.equal(responses().qty.values[0].value, 2.5);
+
+  // A coding alone wins over the question's default unit.
+  assert.deepEqual(
+    await set({ link_id: "qty", values: [{ value: 3, coding: kg }] }),
+    { ok: true },
+  );
+  assert.deepEqual(responses().qty.values, [
+    { type: "quantity", value: 3, unit: kg, coding: kg },
+  ]);
 });
 
 test("response.set adds rows, including plugin-registered nested groups", async () => {
