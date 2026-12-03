@@ -1,8 +1,13 @@
-import { ArrowDown, ArrowUp, TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
 
 import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDetailSheet";
 
@@ -14,35 +19,21 @@ import {
 import dayjs from "@/Utils/dayjs";
 import { formatName, relativeTime } from "@/Utils/utils";
 
-import { type Domain, formatValue } from "./plotAxis";
-import { latestReference, PlotChart, SERIES_SWATCH } from "./PlotChart";
-import type { PlotPoint, PlotSeriesData } from "./plotData";
-import { usePlotHover, usePlotHoverStore } from "./plotHover";
+import { type Domain, formatRange, formatValue } from "./plotAxis";
 import {
-  normalBand,
-  type ReadingFlag,
-  type ReferenceBand,
-} from "./referenceRange";
-
-const FLAG_CHIP = {
-  abnormal:
-    "bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200",
-  critical:
-    "bg-danger-100 text-danger-900 dark:bg-danger-900/40 dark:text-danger-200",
-} as const;
+  latestReference,
+  PlotChart,
+  type PlotScales,
+  type PlotSelection,
+  SERIES_SWATCH,
+} from "./PlotChart";
+import type { PlotPoint, PlotSeriesData } from "./plotData";
+import { PlotFlagChip } from "./PlotFlagChip";
+import { usePlotHover, usePlotHoverStore } from "./plotHover";
+import { PlotReadingDetails } from "./PlotReadingDetails";
+import { normalBand, type ReadingFlag } from "./referenceRange";
 
 const SEVERITY_RANK = { normal: 0, abnormal: 1, critical: 2 } as const;
-
-function flagKey(flag: ReadingFlag) {
-  if (flag.severity === "critical") {
-    if (flag.direction === "high") return "plot_flag_critical_high";
-    if (flag.direction === "low") return "plot_flag_critical_low";
-    return "plot_flag_critical";
-  }
-  if (flag.direction === "high") return "plot_flag_high";
-  if (flag.direction === "low") return "plot_flag_low";
-  return "plot_flag_abnormal";
-}
 
 interface Reading {
   label: string;
@@ -60,16 +51,6 @@ function readingsAt(data: PlotSeriesData[], time?: number): Reading[] {
       previous: index > 0 ? points[index - 1] : undefined,
     };
   });
-}
-
-function rangeText(band: ReferenceBand, precision?: number) {
-  const format = (value: number) => formatValue(value, precision);
-  if (band.min !== undefined && band.max !== undefined) {
-    return `${format(band.min)}–${format(band.max)}`;
-  }
-  return band.max !== undefined
-    ? `≤ ${format(band.max)}`
-    : `≥ ${format(band.min!)}`;
 }
 
 const signed = (value: number, precision?: number) =>
@@ -101,6 +82,8 @@ export function PlotCard({
   const { t } = useTranslation();
   const hover = usePlotHover();
   const hoverStore = usePlotHoverStore();
+  const [selection, setSelection] = useState<PlotSelection>();
+  const scalesRef = useRef<PlotScales | null>(null);
 
   const times = [
     ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
@@ -142,15 +125,6 @@ export function PlotCard({
           : worst,
       undefined,
     );
-  const flagLabel = flag
-    ? flag.interpretation?.display || t(flagKey(flag))
-    : undefined;
-  const FlagIcon =
-    flag?.direction === "high"
-      ? ArrowUp
-      : flag?.direction === "low"
-        ? ArrowDown
-        : TriangleAlert;
 
   const deltas = (group.type === "range" ? readings : readings.slice(0, 1)).map(
     (reading) =>
@@ -178,11 +152,11 @@ export function PlotCard({
       ? data.length > 1
         ? t("plot_series_normal_range", {
             series: rangeSeries?.series.label,
-            range: rangeText(normal, group.precision),
+            range: formatRange(normal, group.precision),
             unit,
           })
         : t("plot_normal_range", {
-            range: rangeText(normal, group.precision),
+            range: formatRange(normal, group.precision),
             unit,
           })
       : unit;
@@ -216,6 +190,19 @@ export function PlotCard({
     const index = hovered ? times.indexOf(hover.time) : times.length - 1;
     const next = Math.min(times.length - 1, Math.max(0, index + offset));
     hoverStore.set({ time: times[next], groupId: group.id });
+  };
+
+  // Opens the details of the reading under the cursor (else the latest one)
+  // from the keyboard.
+  const selectHovered = () => {
+    const scales = scalesRef.current;
+    if (focusTime === undefined || !scales || !shown.length) return;
+    const values = shown.map((reading) => reading.point!.value);
+    setSelection({
+      time: focusTime,
+      left: scales.x(focusTime),
+      top: scales.y(Math.max(...values)),
+    });
   };
 
   return (
@@ -252,17 +239,7 @@ export function PlotCard({
             )}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-            {flag && flagLabel && flag.severity !== "normal" && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-0.5 rounded px-1.5 py-px font-medium",
-                  FLAG_CHIP[flag.severity],
-                )}
-              >
-                <FlagIcon className="size-3" aria-hidden="true" />
-                {flagLabel}
-              </span>
-            )}
+            <PlotFlagChip flag={flag} />
             {delta && (
               <span
                 className="tabular-nums"
@@ -302,7 +279,7 @@ export function PlotCard({
         role="group"
         tabIndex={0}
         aria-label={summary}
-        className="mt-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative mt-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onKeyDown={(event) => {
           const keys: Record<string, () => void> = {
             ArrowLeft: () => step(-1),
@@ -310,13 +287,20 @@ export function PlotCard({
             Home: () => step(-times.length),
             End: () => step(times.length),
             Escape: () => hoverStore.set(undefined),
+            Enter: selectHovered,
+            " ": selectHovered,
           };
           if (keys[event.key]) {
             event.preventDefault();
             keys[event.key]();
           }
         }}
-        onBlur={() => hoverStore.set(undefined)}
+        onBlur={(event) => {
+          // Focus moving into the details popover keeps the cursor.
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            hoverStore.set(undefined);
+          }
+        }}
       >
         <PlotChart
           group={group}
@@ -324,7 +308,31 @@ export function PlotCard({
           timeDomain={timeDomain}
           timeTicks={timeTicks}
           height={height}
+          onSelect={setSelection}
+          scalesRef={scalesRef}
         />
+        <Popover
+          open={!!selection}
+          onOpenChange={(open) => {
+            if (!open) setSelection(undefined);
+          }}
+        >
+          {selection && (
+            <PopoverAnchor
+              className="pointer-events-none absolute size-px"
+              style={{ left: selection.left, top: selection.top }}
+            />
+          )}
+          <PopoverContent side="top" sideOffset={10} className="w-72 p-3">
+            {selection && (
+              <PlotReadingDetails
+                group={group}
+                data={data}
+                time={selection.time}
+              />
+            )}
+          </PopoverContent>
+        </Popover>
       </div>
     </Card>
   );

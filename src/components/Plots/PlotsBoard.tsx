@@ -1,4 +1,4 @@
-import { Circle, Triangle } from "lucide-react";
+import { ChartLine, Circle, Table2, Triangle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +15,7 @@ import {
   PLOT_WINDOWS,
   type PlotGroup,
   plotGroupCodes,
+  type PlotView,
   type PlotWindow,
 } from "@/types/emr/observation/plotConfig";
 
@@ -22,7 +23,11 @@ import { timeDomain, timeTicks } from "./plotAxis";
 import { PlotCard } from "./PlotCard";
 import { buildPlotSeries, plotWindowStart } from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
+import { PlotsTable } from "./PlotsTable";
 import { usePlotObservations } from "./usePlotObservations";
+
+const TOGGLE_ITEM =
+  "gap-1 px-3 text-xs data-pressed:bg-primary/10 data-pressed:font-semibold data-pressed:text-primary";
 
 const WINDOW_LABELS: Record<PlotWindow, string> = {
   "24h": "plot_window_24h",
@@ -42,7 +47,13 @@ interface PlotsBoardProps {
   groups: PlotGroup[];
   window: PlotWindow;
   onWindowChange: (window: PlotWindow) => void;
+  view: PlotView;
+  onViewChange: (view: PlotView) => void;
   columns?: number;
+  /** Chart height in pixels. */
+  height?: number;
+  /** For narrow places such as workspace widgets: leaves out the legend. */
+  compact?: boolean;
 }
 
 /**
@@ -57,7 +68,11 @@ export function PlotsBoard({
   groups,
   window,
   onWindowChange,
+  view,
+  onViewChange,
   columns = 2,
+  height,
+  compact = false,
 }: PlotsBoardProps) {
   const { t } = useTranslation();
   const [hoverStore] = useState(createPlotHoverStore);
@@ -142,13 +157,42 @@ export function PlotsBoard({
               <ToggleGroupItem
                 key={candidate}
                 value={candidate}
-                className="px-3 text-xs data-pressed:bg-primary/10 data-pressed:font-semibold data-pressed:text-primary"
+                className={TOGGLE_ITEM}
               >
                 {t(WINDOW_LABELS[candidate])}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <PlotLegend />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {view === "chart" && !compact && <PlotLegend />}
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              value={[view]}
+              aria-label={t("plot_view")}
+              onValueChange={(values) => {
+                const next = values[0] as PlotView | undefined;
+                if (next && next !== view) onViewChange(next);
+              }}
+            >
+              <ToggleGroupItem
+                value="chart"
+                aria-label={t("plot_view_chart")}
+                className={TOGGLE_ITEM}
+              >
+                <ChartLine className="size-3.5" aria-hidden="true" />
+                {!compact && t("plot_view_chart")}
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="table"
+                aria-label={t("plot_view_table")}
+                className={TOGGLE_ITEM}
+              >
+                <Table2 className="size-3.5" aria-hidden="true" />
+                {!compact && t("plot_view_table")}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
 
         {(isLoadingMore || isTruncated) && (
@@ -172,7 +216,10 @@ export function PlotsBoard({
           <ClinicalListError isFetching={isFetching} onRetry={refetch} />
         ) : (
           <>
-            {filled.length > 0 && (
+            {filled.length > 0 && view === "table" && (
+              <PlotsTable charts={filled} />
+            )}
+            {filled.length > 0 && view === "chart" && (
               <div className="grid gap-4" style={gridStyle}>
                 {filled.map(({ group, data }) => (
                   <PlotCard
@@ -183,6 +230,7 @@ export function PlotsBoard({
                     timeTicks={axis.ticks}
                     patientId={patientId}
                     encounterId={encounterId}
+                    height={height}
                   />
                 ))}
               </div>

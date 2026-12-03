@@ -4840,10 +4840,20 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   ).toHaveText("-");
   await expect(temperature).not.toContainText(/\d/);
   await expect(vitals).toContainText(`by ${actorName}`);
+  // Ambulatory visits open on the last 72 hours. These readings are older, so
+  // the chart is listed without readings until the window covers the visit.
+  const pulseTrend = page.getByRole("region", {
+    name: "Pulse trend",
+    exact: true,
+  });
   await expect(
-    page
-      .getByRole("region", { name: "Pulse trend", exact: true })
-      .locator(".recharts-line-curve"),
+    pulseTrend.getByRole("button", { name: "Pulse", exact: true }),
+  ).toBeVisible();
+  await pulseTrend
+    .getByRole("button", { name: "This encounter", exact: true })
+    .click();
+  await expect(
+    pulseTrend.getByRole("group", { name: /^Pulse: 2 readings/ }),
   ).toBeVisible();
   // The tiles ask the analysis endpoint for the latest valid readings per
   // code, scoped to the current encounter, instead of listing every
@@ -4972,7 +4982,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(outside).toContainText("Metformin 500 mg tablet");
   await expect(outside).not.toContainText("Paracetamol");
 
-  // Chart: only the selected group renders, with its analysis request.
+  // Chart: only the selected group renders, loaded from the list of its codes.
   const chart = page.getByRole("region", { name: "Pulse trend", exact: true });
   await expect(
     chart.getByRole("heading", { name: "Pulse", exact: true }),
@@ -4984,7 +4994,8 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   expect(
     fixture.sectionReads.some(
       (url) =>
-        url.pathname.endsWith("/observation/analyse/") &&
+        url.pathname === `/api/v1/patient/${fixture.patient.id}/observation/` &&
+        url.searchParams.get("codes") === "8867-4" &&
         url.searchParams.get("encounter") === fixture.currentEncounter.id,
     ),
   ).toBe(true);

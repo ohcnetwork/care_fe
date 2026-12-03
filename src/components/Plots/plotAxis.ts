@@ -205,3 +205,16 @@ export function formatValue(value: number, precision?: number) {
     ? String(Number(value.toFixed(2)))
     : value.toFixed(precision);
 }
+
+/** A band's bounds for a label: "50–90", "≤ 2" or "≥ 95". */
+export function formatRange(
+  band: { min?: number; max?: number },
+  precision?: number,
+) {
+  const format = (value: number) => formatValue(value, precision);
+  if (band.min !== undefined && band.max !== undefined) {
+    return `${format(band.min)}–${format(band.max)}`;
+  }
+  if (band.max !== undefined) return `≤ ${format(band.max)}`;
+  return band.min !== undefined ? `≥ ${format(band.min)}` : "";
+}

@@ -2794,7 +2794,8 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
                 {
                   type: "observation_chart",
                   title: "Vital trends",
-                  config: { plot: "abg-analysis", groups: ["PH"] },
+                  // Charts are saved by id, so renaming one keeps the widget.
+                  config: { plot: "abg-analysis", groups: ["ph"] },
                 },
               ],
             },

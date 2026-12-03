@@ -1,15 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { ObservationVisualizer } from "@/components/Common/Charts/ObservationChart";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
+import { defaultPlotWindow } from "@/components/Plots/plotData";
+import { PlotsBoard } from "@/components/Plots/PlotsBoard";
 
+import { useEncounterSilently } from "@/pages/Encounters/utils/EncounterProvider";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
-import { plotGroupCodes } from "@/types/emr/observation/plotConfig";
+import type { PlotView, PlotWindow } from "@/types/emr/observation/plotConfig";
 import { observationChartConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
 interface ObservationChartWidgetProps {
@@ -33,10 +36,13 @@ export function ObservationChartWidget({
   const parsedConfig = observationChartConfigSchema.safeParse(config);
   const {
     plot: plotId,
-    groups: groupTitles,
+    groups: wantedGroups,
     height,
     columns,
   } = parsedConfig.data ?? {};
+  const encounter = useEncounterSilently();
+  const [chosenWindow, setChosenWindow] = useState<PlotWindow>();
+  const [view, setView] = useState<PlotView>("chart");
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     ...plotsConfigQueryOptions,
     enabled: canReadClinicalData && parsedConfig.success,
@@ -59,10 +65,16 @@ export function ObservationChartWidget({
   const plot = plotId
     ? data?.find((candidate) => candidate.id === plotId)
     : data?.[0];
-  const wantedGroups = groupTitles ? new Set(groupTitles) : undefined;
+  // Saved widgets name groups by id; older ones by title.
+  const wanted = wantedGroups ? new Set(wantedGroups) : undefined;
   const groups = (plot?.groups ?? []).filter(
-    (group) => !wantedGroups || wantedGroups.has(group.title),
+    (group) => !wanted || wanted.has(group.id) || wanted.has(group.title),
   );
+  const window =
+    chosenWindow ??
+    defaultPlotWindow(
+      encounterId ? encounter?.selectedEncounter?.encounter_class : undefined,
+    );
 
   return (
     <section aria-label={heading} className="min-w-0">
@@ -78,18 +90,20 @@ export function ObservationChartWidget({
             {t("workspace_observation_chart_no_groups")}
           </p>
         ) : (
-          <div className="@container">
-            <ObservationVisualizer
-              patientId={patientId}
-              encounterId={encounterId}
-              codeGroups={groups.map((group) => ({
-                title: group.title,
-                codes: plotGroupCodes(group),
-              }))}
-              height={height}
-              gridCols={columns ?? 1}
-            />
-          </div>
+          <PlotsBoard
+            patientId={patientId}
+            encounterId={encounterId}
+            encounterPeriod={encounter?.selectedEncounter?.period}
+            canReadPatientHistory={encounter?.canReadPatientHistory ?? false}
+            groups={groups}
+            window={window}
+            onWindowChange={setChosenWindow}
+            view={view}
+            onViewChange={setView}
+            columns={columns ?? 1}
+            height={height ?? 180}
+            compact
+          />
         )}
       </EncounterAccordionLayout>
     </section>

@@ -73,6 +73,10 @@ export const EncounterPlotsTab = () => {
               onWindowChange={(next) =>
                 setQParams({ window: next }, { overwrite: false })
               }
+              view={qParams.view ?? "chart"}
+              onViewChange={(next) =>
+                setQParams({ view: next }, { overwrite: false })
+              }
               columns={plotColumns}
             />
           </TabsContent>

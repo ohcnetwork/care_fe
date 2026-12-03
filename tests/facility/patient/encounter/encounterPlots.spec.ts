@@ -204,6 +204,62 @@ test.describe("Encounter Plots Tab", () => {
     });
   });
 
+  test("shows the details of a reading", async ({ page }) => {
+    await stubObservationList(page, [
+      {
+        ...VITALS[0],
+        status: "amended",
+        note: "Recheck after the fluid bolus",
+      },
+      ...VITALS.slice(1),
+    ]);
+    await page.goto(plotsUrl);
+
+    await test.step("Open the latest pulse reading from the keyboard", async () => {
+      await chartCard(page, "Pulse")
+        .getByRole("group", { name: /^Pulse: 3 readings/ })
+        .focus();
+      await page.keyboard.press("Enter");
+    });
+
+    await test.step("Verify the reading, its range and who entered it", async () => {
+      const details = page.getByRole("dialog");
+      await expect(details).toContainText("112");
+      await expect(details).toContainText("High");
+      await expect(details).toContainText("Amended");
+      await expect(details).toContainText("Default range 50–90");
+      await expect(details).toContainText("Recheck after the fluid bolus");
+      await expect(details).toContainText("Entered by Test Doctor");
+      await page.keyboard.press("Escape");
+      await expect(details).toHaveCount(0);
+    });
+  });
+
+  test("shows the readings as a table", async ({ page }) => {
+    await stubObservationList(page, VITALS);
+    await page.goto(plotsUrl);
+
+    await test.step("Switch to the table", async () => {
+      await page.getByRole("button", { name: "Table" }).click();
+      await expect(page).toHaveURL(/view=table/);
+    });
+
+    await test.step("Verify one row per measurement, newest time first", async () => {
+      const table = page.getByRole("table");
+      const pulse = table.getByRole("row").filter({
+        has: page.getByRole("rowheader", { name: /^Pulse/ }),
+      });
+      await expect(pulse.getByRole("cell").first()).toContainText("112");
+      await expect(pulse.getByRole("cell").nth(1)).toContainText("108");
+      const bloodPressure = table.getByRole("row").filter({
+        has: page.getByRole("rowheader", { name: /^Blood Pressure/ }),
+      });
+      await expect(bloodPressure.getByRole("cell").first()).toContainText(
+        "88/56",
+      );
+    });
+  });
+
   test("changes the time window", async ({ page }) => {
     const requests = await stubObservationList(page, VITALS);
     await page.goto(plotsUrl);

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type RefObject, useEffect, useMemo } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -83,12 +83,29 @@ export function formatTimeTick(time: number, span: number) {
     : date.format("HH:mm");
 }
 
+/** Positions of a time and a value in the chart, in pixels from its top left. */
+export interface PlotScales {
+  x: (time: number) => number;
+  y: (value: number) => number;
+}
+
+/** A reading picked in the chart, with where to anchor its details. */
+export interface PlotSelection {
+  time: number;
+  left: number;
+  top: number;
+}
+
 interface PlotChartProps {
   group: PlotGroup;
   data: PlotSeriesData[];
   timeDomain: Domain;
   timeTicks: number[];
   height: number;
+  /** Called when a reading is clicked. */
+  onSelect?: (selection: PlotSelection) => void;
+  /** Filled with the chart's scales, to place details for keyboard selection. */
+  scalesRef?: RefObject<PlotScales | null>;
 }
 
 /** Draws a chart group: its reference bands, its readings and the shared cursor. */
@@ -98,6 +115,8 @@ export function PlotChart({
   timeDomain,
   timeTicks,
   height,
+  onSelect,
+  scalesRef,
 }: PlotChartProps) {
   const layout = useMemo(() => {
     const bandSource = data.find((series) =>
@@ -175,6 +194,8 @@ export function PlotChart({
             yDomain={layout.yAxis.domain}
             segments={layout.segments}
             times={layout.times}
+            onSelect={onSelect}
+            scalesRef={scalesRef}
           />
         </ComposedChart>
       </ResponsiveContainer>
@@ -189,6 +210,8 @@ interface PlotLayersProps {
   yDomain: Domain;
   segments: ReturnType<typeof bandSegments>;
   times: number[];
+  onSelect?: (selection: PlotSelection) => void;
+  scalesRef?: RefObject<PlotScales | null>;
 }
 
 /** The SVG drawn inside the chart, positioned with the chart's own scales. */
@@ -199,12 +222,24 @@ function PlotLayers({
   yDomain,
   segments,
   times,
+  onSelect,
+  scalesRef,
 }: PlotLayersProps) {
   const xScale = useXAxisScale();
   const yScale = useYAxisScale();
   const area = usePlotArea();
   const hover = usePlotHover();
   const hoverStore = usePlotHoverStore();
+
+  useEffect(() => {
+    if (!scalesRef || !xScale || !yScale || !area) return;
+    scalesRef.current = {
+      x: (time) => xScale(time) ?? area.x,
+      y: (value) =>
+        yScale(Math.min(yDomain[1], Math.max(yDomain[0], value))) ??
+        area.y + area.height,
+    };
+  });
 
   if (!xScale || !yScale || !area) return null;
 
@@ -220,15 +255,30 @@ function PlotLayers({
   const hoverTime = hover?.time;
   const showDays = timeDomain[1] - timeDomain[0] <= 14 * 24 * 60 * 60 * 1000;
 
-  const onPointer = (event: React.PointerEvent<SVGRectElement>) => {
+  // The reading time nearest to the pointer, along the time axis.
+  const nearestTime = (event: React.PointerEvent<SVGRectElement>) => {
     const svg = event.currentTarget.ownerSVGElement;
-    if (!svg || !times.length) return;
+    if (!svg || !times.length) return undefined;
     const px = event.clientX - svg.getBoundingClientRect().left;
     let nearest = times[0];
     for (const time of times) {
       if (Math.abs(x(time) - px) < Math.abs(x(nearest) - px)) nearest = time;
     }
-    hoverStore.set({ time: nearest, groupId: group.id });
+    return nearest;
+  };
+
+  const onPointer = (event: React.PointerEvent<SVGRectElement>) => {
+    const time = nearestTime(event);
+    if (time !== undefined) hoverStore.set({ time, groupId: group.id });
+  };
+
+  const onClick = (event: React.PointerEvent<SVGRectElement>) => {
+    const time = nearestTime(event);
+    if (time === undefined || !onSelect) return;
+    const values = data.flatMap(({ points }) =>
+      points.filter((point) => point.time === time).map((point) => point.value),
+    );
+    onSelect({ time, left: x(time), top: y(Math.max(...values)) });
   };
 
   return (
@@ -316,6 +366,8 @@ function PlotLayers({
         onPointerMove={onPointer}
         onPointerDown={onPointer}
         onPointerLeave={() => hoverStore.set(undefined)}
+        onPointerUp={onClick}
+        className={onSelect ? "cursor-pointer" : undefined}
       />
     </g>
   );
