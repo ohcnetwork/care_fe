@@ -15,7 +15,11 @@ import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { encounterShowSearch } from "@/lib/router/search/encounter";
 import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
-import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
+import {
+  encounterRequiresDischarge,
+  hasOpenAppointmentOrToken,
+  navigateToDischarge,
+} from "@/pages/Encounters/utils/useEncounterProgressController";
 import {
   completedEncounterStatus,
   EncounterRead,
@@ -254,19 +258,13 @@ export function EncounterProvider({
               return;
             }
             if (encounterRequiresDischarge(selectedEncounter)) {
-              navigate({
-                to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
-                params: {
-                  facilityId: selectedEncounter.facility.id,
-                  patientId: selectedEncounter.patient.id,
-                  encounterId: selectedEncounter.id,
-                  questionnaireId: "encounter",
-                },
-                search: { toDischarge: "true" },
-              });
+              navigateToDischarge(selectedEncounter);
               return;
             }
-            setCompleteEverything(completeEverythingToMark);
+            setCompleteEverything(
+              completeEverythingToMark &&
+                hasOpenAppointmentOrToken(selectedEncounter),
+            );
             setActiveAction(EncounterAction.MarkAsCompleted);
           },
           assignLocation: () => {

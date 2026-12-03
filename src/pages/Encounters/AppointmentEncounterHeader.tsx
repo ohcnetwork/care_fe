@@ -25,14 +25,18 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { CallNextTokenAction } from "@/pages/Encounters/CallNextTokenAction";
+import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
 import {
   encounterRequiresDischarge,
+  hasOpenAppointmentOrToken,
+  navigateToDischarge,
   useEncounterProgressController,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import patientApi from "@/types/emr/patient/patientApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { dateQueryString } from "@/Utils/utils";
@@ -185,11 +189,20 @@ export const AppointmentEncounterHeader = ({
   const { t } = useTranslation();
   const isCompact = useBreakpoints({ default: true, md: false });
   const queryClient = useQueryClient();
+  const [isCompleteDialogOpen, setIsCompleteDialogOpen] = useState(false);
 
-  const { completeEverything, completeAppointment, isPending } =
-    useEncounterProgressController({
-      encounter,
-    });
+  const { completeAppointment, isPending } = useEncounterProgressController({
+    encounter,
+  });
+
+  // The discharge form is itself the confirmation step.
+  const handleComplete = () => {
+    if (encounterRequiresDischarge(encounter)) {
+      navigateToDischarge(encounter);
+      return;
+    }
+    setIsCompleteDialogOpen(true);
+  };
 
   const { mutate: startEncounter, isPending: isStarting } = useMutation({
     mutationFn: mutate(encounterApi.update, {
@@ -223,7 +236,7 @@ export const AppointmentEncounterHeader = ({
     <AppointmentEncounterHeaderActions
       encounter={encounter}
       onStart={handleStartEncounter}
-      onComplete={completeEverything}
+      onComplete={handleComplete}
       onCloseAppointment={completeAppointment}
       isPending={isPending || isStarting}
       asMenuItems={isCompact}
@@ -300,6 +313,15 @@ export const AppointmentEncounterHeader = ({
       </div>
       {/* Outside the compact menu, which closes when the action is picked. */}
       <TokenEncounterProgress />
+      {/* Mounted only while open so its state resets each time. */}
+      {isCompleteDialogOpen && (
+        <MarkEncounterAsCompletedDialog
+          open
+          onOpenChange={setIsCompleteDialogOpen}
+          encounter={encounter}
+          completeEverythingToMark={hasOpenAppointmentOrToken(encounter)}
+        />
+      )}
     </div>
   );
 };
@@ -424,6 +446,7 @@ const AppointmentEncounterHeaderActions = ({
         >
           <CheckCircle aria-hidden="true" />
           {requiresDischarge ? t("mark_for_discharge") : t("complete")}
+          <ShortcutBadge actionId="mark-as-completed" alwaysShow={false} />
         </Button>
         {encounter.status !== EncounterStatus.COMPLETED && (
           <DropdownMenu>
@@ -471,7 +494,9 @@ const AppointmentEncounterHeaderActions = ({
                   <span className="text-sm font-medium text-black">
                     {requiresDischarge
                       ? t("mark_for_discharge")
-                      : t("mark_as_complete")}
+                      : hasOpenAppointmentOrToken(encounter)
+                        ? t("mark_all_as_complete")
+                        : t("complete_encounter")}
                   </span>
                   <p className="text-xs text-gray-700">
                     {requiresDischarge

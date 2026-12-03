@@ -2660,18 +2660,13 @@ test.describe("Encounter workspace rendering", () => {
       await expect(page).toHaveURL(
         (url) => url.pathname === `${fixture.basePath}/rounds`,
       );
-      await page
-        .getByRole("region", { name: "Visit actions", exact: true })
-        .getByRole("button", { name: "Mark as Completed", exact: true })
-        .click();
-      const confirmation = page.getByRole("alertdialog", {
-        name: "Mark as Complete",
-        exact: true,
-      });
-      await expect(confirmation).toBeVisible();
-      await confirmation
-        .getByRole("button", { name: "Cancel", exact: true })
-        .click();
+      // Completing the encounter moved to the encounter header's Complete
+      // button, so the actions widget no longer offers it.
+      await expect(
+        page
+          .getByRole("region", { name: "Visit actions", exact: true })
+          .getByRole("button", { name: /^(Mark as Completed|Complete)$/ }),
+      ).toHaveCount(0);
       await page
         .getByRole("region", { name: "Pending ward forms", exact: true })
         .getByRole("link", {

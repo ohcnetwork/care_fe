@@ -18,6 +18,8 @@ import { navigate } from "@/lib/router/navigate";
 import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
 import {
   encounterRequiresDischarge,
+  hasOpenAppointmentOrToken,
+  navigateToDischarge,
   refreshEncounterViews,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
@@ -28,7 +30,6 @@ import {
   inactiveEncounterStatus,
 } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
-import { AppointmentFinalStatuses } from "@/types/scheduling/schedule";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 
@@ -123,18 +124,8 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
       refreshEncounterViews(queryClient, encounter.facility.id);
       return;
     }
-    // An inpatient encounter is completed through the discharge form.
     if (encounterRequiresDischarge(loaded)) {
-      navigate({
-        to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
-        params: {
-          facilityId: encounter.facility.id,
-          patientId: encounter.patient.id,
-          encounterId: encounter.id,
-          questionnaireId: "encounter",
-        },
-        search: { toDischarge: "true" },
-      });
+      navigateToDischarge(loaded);
       return;
     }
     setIsCompleteDialogOpen(true);
@@ -190,17 +181,9 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
           open
           onOpenChange={setIsCompleteDialogOpen}
           encounter={fullEncounter}
-          completeEverythingToMark={hasOpenAppointment(fullEncounter)}
+          completeEverythingToMark={hasOpenAppointmentOrToken(fullEncounter)}
         />
       )}
     </>
   );
 }
-
-/**
- * Completing from a card also closes the encounter's open appointment and
- * token, as Complete does in the encounter's appointment bar; the dialog says
- * so when there is one. Without an appointment the API sends `{}`.
- */
-const hasOpenAppointment = ({ appointment }: EncounterRead) =>
-  !!appointment?.id && !AppointmentFinalStatuses.includes(appointment.status);

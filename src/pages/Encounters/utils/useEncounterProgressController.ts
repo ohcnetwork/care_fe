@@ -22,6 +22,28 @@ export const encounterRequiresDischarge = (
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
 
+/** Whether completing the encounter would also close its appointment or token. */
+export const hasOpenAppointmentOrToken = ({ appointment }: EncounterRead) =>
+  (!!appointment?.id &&
+    !AppointmentFinalStatuses.includes(appointment.status)) ||
+  (!!appointment?.token?.id &&
+    TokenActiveStatuses.includes(appointment.token.status));
+
+/** An inpatient encounter is completed through the discharge form. */
+export const navigateToDischarge = (
+  encounter: Pick<EncounterRead, "id" | "facility" | "patient">,
+) =>
+  navigate({
+    to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
+    params: {
+      facilityId: encounter.facility.id,
+      patientId: encounter.patient.id,
+      encounterId: encounter.id,
+      questionnaireId: "encounter",
+    },
+    search: { toDischarge: "true" },
+  });
+
 /**
  * Writes a closed encounter's status and period into the cached encounter
  * lists. Their refetch can be refused: a user whose access to the patient
@@ -158,61 +180,36 @@ export function useEncounterProgressController({
     }
   };
 
+  const addAppointmentAndTokenCloseRequests = () => {
+    const requests: BatchRequestObject[] = [];
+    const appointmentRequest = addAppointmentCloseRequestsToBatch();
+    if (appointmentRequest) requests.push(appointmentRequest);
+    const tokenRequest = addTokenCloseRequestToBatch();
+    if (tokenRequest) requests.push(tokenRequest);
+    return requests;
+  };
+
   const completeEverything = () => {
     if (encounterRequiresDischarge(encounter)) {
-      navigate({
-        to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
-        params: {
-          facilityId: encounter.facility.id,
-          patientId: encounter.patient.id,
-          encounterId: encounter.id,
-          questionnaireId: "encounter",
-        },
-        search: { toDischarge: "true" },
-      });
+      navigateToDischarge(encounter);
       return;
     }
-    let requests: BatchRequestObject[] = [];
-    requests.push(addEncounterCloseRequestToBatch());
-    const appointmentRequest = addAppointmentCloseRequestsToBatch();
-    if (appointmentRequest) {
-      requests.push(appointmentRequest);
-    }
-    const tokenRequest = addTokenCloseRequestToBatch();
-    if (tokenRequest) {
-      requests.push(tokenRequest);
-    }
-    executeBatch(requests);
+    executeBatch([
+      addEncounterCloseRequestToBatch(),
+      ...addAppointmentAndTokenCloseRequests(),
+    ]);
   };
 
   const completeEncounter = () => {
     if (encounterRequiresDischarge(encounter)) {
-      navigate({
-        to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
-        params: {
-          facilityId: encounter.facility.id,
-          patientId: encounter.patient.id,
-          encounterId: encounter.id,
-          questionnaireId: "encounter",
-        },
-        search: { toDischarge: "true" },
-      });
+      navigateToDischarge(encounter);
       return;
     }
     executeBatch([addEncounterCloseRequestToBatch()]);
   };
 
   const completeAppointment = () => {
-    let requests: BatchRequestObject[] = [];
-    const appointmentRequest = addAppointmentCloseRequestsToBatch();
-    if (appointmentRequest) {
-      requests.push(appointmentRequest);
-    }
-    const tokenRequest = addTokenCloseRequestToBatch();
-    if (tokenRequest) {
-      requests.push(tokenRequest);
-    }
-    executeBatch(requests);
+    executeBatch(addAppointmentAndTokenCloseRequests());
   };
 
   return {

@@ -7,7 +7,7 @@ import { getFacilityId } from "tests/support/facilityId";
 test.use({ storageState: "tests/.auth/user.json" });
 
 // The gear on an encounter card (EncounterActions) completes an active
-// encounter, as Mark as Complete does on the encounter page.
+// encounter, as Complete does on the encounter page.
 
 async function openPatientHome(page: Page, patientId: string) {
   const response = await fetch(`${apiBaseUrl()}/api/v1/patient/${patientId}/`, {
@@ -48,7 +48,7 @@ test.describe("Complete an encounter from its card", () => {
     await expect(dialog).toContainText(
       "Are you sure you would like to mark this encounter as complete?",
     );
-    await dialog.getByRole("button", { name: "Mark as Complete" }).click();
+    await dialog.getByRole("button", { name: /^Complete Encounter/ }).click();
 
     await expectToast(page, "Encounter Completed");
     await expect.poll(() => getEncounterStatus(encounterId)).toBe("completed");
@@ -68,11 +68,7 @@ test.describe("Complete an encounter from its card", () => {
     await page.getByRole("button", { name: "Encounter Actions" }).click();
     await page.getByRole("menuitem", { name: "Complete Encounter" }).click();
 
-    // Enter confirms: the dialog opens on Mark as Complete, not on Cancel.
-    const confirm = page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /^Mark as Complete/ });
-    await expect(confirm).toBeFocused();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
 
     // A user whose access to the patient came through this encounter loses
     // it once the encounter closes, so the list's refetch is refused.
@@ -86,7 +82,8 @@ test.describe("Complete an encounter from its card", () => {
           json: { detail: "User cannot access patient" },
         }),
     );
-    await page.keyboard.press("Enter");
+    // Shift+Enter confirms, whatever has focus.
+    await page.keyboard.press("Shift+Enter");
 
     await expectToast(page, "Encounter Completed");
     await expect.poll(() => getEncounterStatus(encounterId)).toBe("completed");
