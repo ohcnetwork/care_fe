@@ -3,6 +3,10 @@ import { z } from "zod";
 import type { Code } from "@/types/base/code/code";
 import type { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
 
+/** The time spans that the plots can show. */
+export const PLOT_WINDOWS = ["24h", "72h", "7d", "encounter", "all"] as const;
+export type PlotWindow = (typeof PLOT_WINDOWS)[number];
+
 /** How a chart group draws its readings. */
 export const PLOT_CHART_TYPES = ["line", "range", "bar"] as const;
 export type PlotChartType = (typeof PLOT_CHART_TYPES)[number];

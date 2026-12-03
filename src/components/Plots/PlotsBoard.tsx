@@ -1,0 +1,259 @@
+import { Circle, Triangle } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDetailSheet";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
+
+import type { Period } from "@/types/emr/encounter/encounter";
+import {
+  PLOT_WINDOWS,
+  type PlotGroup,
+  plotGroupCodes,
+  type PlotWindow,
+} from "@/types/emr/observation/plotConfig";
+
+import { timeDomain, timeTicks } from "./plotAxis";
+import { PlotCard } from "./PlotCard";
+import { buildPlotSeries, plotWindowStart } from "./plotData";
+import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
+import { usePlotObservations } from "./usePlotObservations";
+
+const WINDOW_LABELS: Record<PlotWindow, string> = {
+  "24h": "plot_window_24h",
+  "72h": "plot_window_72h",
+  "7d": "plot_window_7d",
+  encounter: "plot_window_encounter",
+  all: "plot_window_all",
+};
+
+interface PlotsBoardProps {
+  patientId: string;
+  /** The encounter the plot belongs to. Omit to chart the patient's readings. */
+  encounterId?: string;
+  encounterPeriod?: Period;
+  /** Without access to patient history, every window keeps to the encounter. */
+  canReadPatientHistory: boolean;
+  groups: PlotGroup[];
+  window: PlotWindow;
+  onWindowChange: (window: PlotWindow) => void;
+  columns?: number;
+}
+
+/**
+ * The charts of one plot on a shared time axis, with a time window, a shared
+ * cursor, and the charts without readings in the window listed at the end.
+ */
+export function PlotsBoard({
+  patientId,
+  encounterId,
+  encounterPeriod,
+  canReadPatientHistory,
+  groups,
+  window,
+  onWindowChange,
+  columns = 2,
+}: PlotsBoardProps) {
+  const { t } = useTranslation();
+  const [hoverStore] = useState(createPlotHoverStore);
+  // The moment the window was chosen, so its start stays put between renders.
+  const [anchor, setAnchor] = useState(() => Date.now());
+
+  const windows = PLOT_WINDOWS.filter(
+    (candidate) =>
+      (candidate !== "encounter" || !!encounterId) &&
+      (candidate !== "all" || canReadPatientHistory || !encounterId),
+  );
+  const windowStart = plotWindowStart(window, anchor);
+  const scopedToEncounter =
+    !!encounterId && (window === "encounter" || !canReadPatientHistory);
+
+  const codes = groups.flatMap(plotGroupCodes);
+  const {
+    observations,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+    isLoadingMore,
+    isTruncated,
+    dataUpdatedAt,
+  } = usePlotObservations({
+    patientId,
+    encounterId: scopedToEncounter ? encounterId : undefined,
+    codes,
+    windowStart,
+  });
+
+  const charts = groups.map((group) => ({
+    group,
+    data: buildPlotSeries(group, observations, windowStart),
+  }));
+  const filled = charts.filter(({ data }) =>
+    data.some((series) => series.points.length),
+  );
+  const empty = charts.filter((chart) => !filled.includes(chart));
+
+  const axis = (() => {
+    const encounterEnd =
+      window === "encounter" && encounterPeriod?.end
+        ? Date.parse(encounterPeriod.end)
+        : undefined;
+    const encounterStart =
+      window === "encounter" && encounterPeriod?.start
+        ? Date.parse(encounterPeriod.start)
+        : undefined;
+    const domain = timeDomain({
+      times: filled.flatMap(({ data }) =>
+        data.flatMap((series) => series.points.map((point) => point.time)),
+      ),
+      start: windowStart ?? encounterStart,
+      end: encounterEnd ?? Math.max(anchor, dataUpdatedAt),
+    });
+    return { domain, ticks: timeTicks(domain) };
+  })();
+
+  const gridStyle = {
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+  };
+
+  return (
+    <PlotHoverContext.Provider value={hoverStore}>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            value={[window]}
+            aria-label={t("plot_time_window")}
+            onValueChange={(values) => {
+              const next = values[0] as PlotWindow | undefined;
+              if (!next || next === window) return;
+              setAnchor(Date.now());
+              onWindowChange(next);
+            }}
+          >
+            {windows.map((candidate) => (
+              <ToggleGroupItem
+                key={candidate}
+                value={candidate}
+                className="px-3 text-xs data-pressed:bg-primary/10 data-pressed:font-semibold data-pressed:text-primary"
+              >
+                {t(WINDOW_LABELS[candidate])}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <PlotLegend />
+        </div>
+
+        {(isLoadingMore || isTruncated) && (
+          <p className="text-xs text-muted-foreground" role="status">
+            {isLoadingMore
+              ? t("plot_loading_older")
+              : t("plot_truncated", { count: observations.length })}
+          </p>
+        )}
+
+        {isLoading ? (
+          <div className="grid gap-4" style={gridStyle} role="status">
+            {groups.slice(0, 4).map((group) => (
+              <Card key={group.id} className="space-y-3 p-4">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-52 w-full" />
+              </Card>
+            ))}
+          </div>
+        ) : isError ? (
+          <ClinicalListError isFetching={isFetching} onRetry={refetch} />
+        ) : (
+          <>
+            {filled.length > 0 && (
+              <div className="grid gap-4" style={gridStyle}>
+                {filled.map(({ group, data }) => (
+                  <PlotCard
+                    key={group.id}
+                    group={group}
+                    data={data}
+                    timeDomain={axis.domain}
+                    timeTicks={axis.ticks}
+                    patientId={patientId}
+                    encounterId={encounterId}
+                  />
+                ))}
+              </div>
+            )}
+            {empty.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                <span className="mr-1">
+                  {filled.length
+                    ? t("plot_no_readings_in_window")
+                    : t("plot_no_readings_any")}
+                </span>
+                {empty.map(({ group }) => (
+                  <ObservationDetailSheet
+                    key={group.id}
+                    codes={plotGroupCodes(group)}
+                    title={group.title}
+                    patientId={patientId}
+                    encounterId={encounterId}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs font-medium text-foreground"
+                      >
+                        {group.title}
+                      </Button>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </PlotHoverContext.Provider>
+  );
+}
+
+/** What the bands and marks mean. Marks differ by shape, not only colour. */
+function PlotLegend() {
+  const { t } = useTranslation();
+  const swatch = "inline-block size-2.5 rounded-sm";
+  return (
+    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <li className="flex items-center gap-1">
+        <span className={`${swatch} bg-emerald-500/20`} aria-hidden="true" />
+        {t("plot_legend_normal")}
+      </li>
+      <li className="flex items-center gap-1">
+        <span className={`${swatch} bg-warning-500/25`} aria-hidden="true" />
+        {t("plot_legend_out_of_range")}
+      </li>
+      <li className="flex items-center gap-1">
+        <span className={`${swatch} bg-danger-500/20`} aria-hidden="true" />
+        {t("plot_legend_critical")}
+      </li>
+      <li className="flex items-center gap-1">
+        <Circle className="size-2.5" aria-hidden="true" />
+        {t("plot_legend_in_range")}
+      </li>
+      <li className="flex items-center gap-1">
+        <Triangle className="size-2.5 fill-current" aria-hidden="true" />
+        {t("plot_legend_above")}
+      </li>
+      <li className="flex items-center gap-1">
+        <Triangle
+          className="size-2.5 rotate-180 fill-current"
+          aria-hidden="true"
+        />
+        {t("plot_legend_below")}
+      </li>
+    </ul>
+  );
+}

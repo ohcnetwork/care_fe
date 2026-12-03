@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { ObservationVisualizer } from "@/components/Common/Charts/ObservationChart";
 import Loading from "@/components/Common/Loading";
+import { defaultPlotWindow } from "@/components/Plots/plotData";
+import { PlotsBoard } from "@/components/Plots/PlotsBoard";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { useScopedQueryParams } from "@/hooks/useScopedQueryParams";
@@ -12,23 +13,31 @@ import { plotsSearch } from "@/lib/router/search/encounter";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
-import { plotGroupCodes } from "@/types/emr/observation/plotConfig";
 
 export const EncounterPlotsTab = () => {
   const { t } = useTranslation();
   const [qParams, setQParams] = useScopedQueryParams(plotsSearch);
 
-  const { patientId, selectedEncounterId: encounterId } = useEncounter();
+  const {
+    patientId,
+    selectedEncounterId: encounterId,
+    selectedEncounter,
+    isSelectedEncounterLoading,
+    canReadPatientHistory,
+  } = useEncounter();
 
   const plotColumns = useBreakpoints({ default: 1, lg: 2 });
 
   const { data, isLoading } = useQuery(plotsConfigQueryOptions);
 
-  if (isLoading || !data) {
+  // The default window depends on the encounter class, so wait for it.
+  if (isLoading || !data || isSelectedEncounterLoading) {
     return <Loading />;
   }
 
   const currentTab = data.find((tab) => tab.id === qParams.plot) ?? data[0];
+  const window =
+    qParams.window ?? defaultPlotWindow(selectedEncounter?.encounter_class);
 
   if (!currentTab) {
     return <div>{t("no_plots_configured")}</div>;
@@ -54,14 +63,17 @@ export const EncounterPlotsTab = () => {
 
         {data.map((tab) => (
           <TabsContent key={tab.id} value={tab.id}>
-            <ObservationVisualizer
+            <PlotsBoard
               patientId={patientId}
               encounterId={encounterId}
-              codeGroups={tab.groups.map((group) => ({
-                title: group.title,
-                codes: plotGroupCodes(group),
-              }))}
-              gridCols={plotColumns}
+              encounterPeriod={selectedEncounter?.period}
+              canReadPatientHistory={canReadPatientHistory}
+              groups={tab.groups}
+              window={window}
+              onWindowChange={(next) =>
+                setQParams({ window: next }, { overwrite: false })
+              }
+              columns={plotColumns}
             />
           </TabsContent>
         ))}

@@ -6,6 +6,7 @@ import {
   searchString,
 } from "@/lib/router/search/fields";
 import { ENCOUNTER_CLASS } from "@/types/emr/encounter/encounter";
+import { PLOT_WINDOWS } from "@/types/emr/observation/plotConfig";
 import { Priority, Status } from "@/types/emr/serviceRequest/serviceRequest";
 import { WORKSPACE_STATUSES } from "@/types/workspace/workspace";
 
@@ -71,6 +72,8 @@ export const diagnosticReportListSearch = z.object({
 export const plotsSearch = z.object({
   /** The id of a plot in the plots config. */
   plot: searchString(),
+  /** The time span of the charts. Defaults by encounter class. */
+  window: searchEnum(PLOT_WINDOWS),
 });
 
 /** The responses tab, of an encounter or in the patient history. */

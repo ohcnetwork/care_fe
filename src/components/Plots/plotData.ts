@@ -6,7 +6,11 @@ import type {
   ObservationReferenceRange,
   QuestionnaireSubmitResultValue,
 } from "@/types/emr/observation/observation";
-import type { PlotGroup, PlotSeries } from "@/types/emr/observation/plotConfig";
+import type {
+  PlotGroup,
+  PlotSeries,
+  PlotWindow,
+} from "@/types/emr/observation/plotConfig";
 
 import {
   classifyValue,
@@ -15,10 +19,6 @@ import {
   type ReadingReference,
   resolveReadingReference,
 } from "./referenceRange";
-
-/** The time span that the plots show. */
-export const PLOT_WINDOWS = ["24h", "72h", "7d", "encounter", "all"] as const;
-export type PlotWindow = (typeof PLOT_WINDOWS)[number];
 
 const WINDOW_HOURS: Partial<Record<PlotWindow, number>> = {
   "24h": 24,

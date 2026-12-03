@@ -1,9 +1,73 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+const HOUR = 60 * 60 * 1000;
+// One clock for every reading, so readings taken together share a time.
+const NOW = Date.now();
+const loinc = (code: string, display: string) => ({
+  code,
+  system: "http://loinc.org",
+  display,
+});
+const enteredBy = {
+  id: "user",
+  first_name: "Test",
+  last_name: "Doctor",
+  username: "test",
+};
+
+/** A reading taken `hoursAgo` hours before the test runs, so it falls inside every window. */
+function reading(
+  code: ReturnType<typeof loinc>,
+  value: string,
+  hoursAgo: number,
+) {
+  return {
+    id: `${code.code}-${hoursAgo}`,
+    status: "final",
+    main_code: code,
+    effective_datetime: new Date(NOW - hoursAgo * HOUR).toISOString(),
+    value: { value },
+    note: "",
+    data_entered_by: enteredBy,
+  };
+}
+
+const PULSE = loinc("8867-4", "Pulse");
+const SYSTOLIC = loinc("8480-6", "Systolic");
+const DIASTOLIC = loinc("8462-4", "Diastolic");
+const TEMPERATURE = loinc("8310-5", "Temperature");
+const GRBS = loinc("2339-0", "GRBS");
+
+const VITALS = [
+  reading(PULSE, "112", 2),
+  reading(PULSE, "108", 8),
+  reading(PULSE, "84", 20),
+  reading(SYSTOLIC, "88", 2),
+  reading(DIASTOLIC, "56", 2),
+  reading(SYSTOLIC, "128", 20),
+  reading(DIASTOLIC, "82", 20),
+  reading(TEMPERATURE, "37.2", 8),
+  reading(GRBS, "not a number", 8),
+];
+
+/** Answers the observation list with `results`, counting the requests. */
+async function stubObservationList(page: Page, results: unknown[]) {
+  const requests: URL[] = [];
+  await page.route(/\/api\/v1\/patient\/[^/]+\/observation\/\?/, (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ count: results.length, results }),
+    });
+  });
+  return requests;
+}
 
 test.describe("Encounter Plots Tab", () => {
   let plotsUrl: string;
@@ -15,6 +79,11 @@ test.describe("Encounter Plots Tab", () => {
 
     plotsUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/plots`;
   });
+
+  const chartCard = (page: Page, title: string) =>
+    page.locator('[data-slot="card"]').filter({
+      has: page.getByRole("heading", { name: title, exact: true }),
+    });
 
   test("renders empty state without crashing when plots config is empty", async ({
     page,
@@ -51,136 +120,102 @@ test.describe("Encounter Plots Tab", () => {
     });
   });
 
-  test("shows no data message when observations have no results", async ({
+  test("lists every chart as having no readings when there are none", async ({
     page,
   }) => {
-    let analyseHits = 0;
-
-    await test.step("Stub observations with empty results per code", async () => {
-      await page.route(/\/observation\/analyse\//, (route) => {
-        analyseHits++;
-        return route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            results: [
-              {
-                code: {
-                  code: "8867-4",
-                  system: "http://loinc.org",
-                  display: "Pulse",
-                },
-                results: [],
-              },
-            ],
-          }),
-        });
-      });
-    });
+    const requests = await stubObservationList(page, []);
 
     await test.step("Navigate to the Plots tab", async () => {
       await page.goto(plotsUrl);
     });
 
-    await test.step("Verify the no data message is shown", async () => {
-      await expect.poll(() => analyseHits).toBeGreaterThan(0);
-      await expect(page.getByText("No data available").first()).toBeVisible();
+    await test.step("Verify the charts are listed without drawing them", async () => {
+      await expect.poll(() => requests.length).toBeGreaterThan(0);
+      await expect(page.getByText("No readings in this window.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Pulse" })).toBeVisible();
+      await expect(page.locator("svg.recharts-surface")).toHaveCount(0);
+    });
+  });
+
+  test("charts readings against their reference range", async ({ page }) => {
+    const requests = await stubObservationList(page, VITALS);
+
+    await test.step("Navigate to the Plots tab", async () => {
+      await page.goto(plotsUrl);
+    });
+
+    await test.step("Verify one list request loads every code of the plot", async () => {
+      await expect.poll(() => requests.length).toBeGreaterThan(0);
+      const codes = requests[0].searchParams.get("codes")?.split(",") ?? [];
+      expect(codes).toEqual(expect.arrayContaining(["8867-4", "8480-6"]));
+      expect(requests[0].searchParams.get("status")).toBe("final,amended");
+    });
+
+    await test.step("Verify the latest readings, flags and ranges", async () => {
+      const pulse = chartCard(page, "Pulse");
       await expect(
-        page.getByRole("tab", { name: "Full History" }).first(),
+        pulse.getByText("112", { exact: true }).first(),
+      ).toBeVisible();
+      await expect(pulse.getByText("High", { exact: true })).toBeVisible();
+      await expect(pulse.getByText("Normal 50–90 bpm")).toBeVisible();
+      await expect(pulse.getByText("+4", { exact: true })).toBeVisible();
+
+      const bloodPressure = chartCard(page, "Blood Pressure");
+      await expect(bloodPressure.getByText("88/56").first()).toBeVisible();
+      await expect(bloodPressure.getByText("Critically low")).toBeVisible();
+
+      await expect(
+        chartCard(page, "Temperature").locator("svg.recharts-surface"),
+      ).toBeVisible();
+    });
+
+    await test.step("Verify charts without numeric readings are listed", async () => {
+      await expect(page.getByText("No readings in this window:")).toBeVisible();
+      await expect(page.getByRole("button", { name: "GRBS" })).toBeVisible();
+      await expect(chartCard(page, "GRBS")).toHaveCount(0);
+    });
+  });
+
+  test("moves the shared cursor between readings from the keyboard", async ({
+    page,
+  }) => {
+    await stubObservationList(page, VITALS);
+    await page.goto(plotsUrl);
+
+    const pulse = chartCard(page, "Pulse");
+    const chart = pulse.getByRole("group", { name: /^Pulse: 3 readings/ });
+
+    await test.step("Move back to the reading before the latest", async () => {
+      await chart.focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(
+        pulse.getByText("108", { exact: true }).first(),
+      ).toBeVisible();
+    });
+
+    await test.step("Verify other charts follow the cursor", async () => {
+      await expect(
+        chartCard(page, "Temperature").getByText("37.2").first(),
+      ).toBeVisible();
+      await page.keyboard.press("Home");
+      await expect(
+        chartCard(page, "Blood Pressure").getByText("128/82").first(),
       ).toBeVisible();
     });
   });
 
-  test("shows no data message only for charts without observations", async ({
-    page,
-  }) => {
-    let analyseHits = 0;
+  test("changes the time window", async ({ page }) => {
+    const requests = await stubObservationList(page, VITALS);
+    await page.goto(plotsUrl);
+    await expect.poll(() => requests.length).toBeGreaterThan(0);
 
-    await test.step("Stub observations with one empty and one filled code", async () => {
-      await page.route(/\/observation\/analyse\//, (route) => {
-        analyseHits++;
-        return route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            results: [
-              {
-                code: {
-                  code: "8867-4",
-                  system: "http://loinc.org",
-                  display: "Pulse",
-                },
-                results: [],
-              },
-              {
-                code: {
-                  code: "8310-5",
-                  system: "http://loinc.org",
-                  display: "Temperature",
-                },
-                results: [
-                  {
-                    effective_datetime: "2026-10-13T06:56:32Z",
-                    status: "final",
-                    value: { value: "37.2" },
-                    note: "",
-                    data_entered_by: {
-                      first_name: "Test",
-                      last_name: "Doctor",
-                      username: "test",
-                    },
-                  },
-                ],
-              },
-              {
-                code: {
-                  code: "2339-0",
-                  system: "http://loinc.org",
-                  display: "GRBS",
-                },
-                results: [
-                  {
-                    effective_datetime: "2026-10-13T06:56:32Z",
-                    status: "final",
-                    value: { value: "not a number" },
-                    note: "",
-                    data_entered_by: {
-                      first_name: "Test",
-                      last_name: "Doctor",
-                      username: "test",
-                    },
-                  },
-                ],
-              },
-            ],
-          }),
-        });
-      });
-    });
-
-    await test.step("Navigate to the Plots tab", async () => {
-      await page.goto(plotsUrl);
-    });
-
-    const chartCard = (title: string) =>
-      page.locator('[data-slot="card"]').filter({
-        has: page.getByRole("heading", { name: title, exact: true }),
-      });
-
-    await test.step("Verify empty charts show the message and filled charts render", async () => {
-      await expect.poll(() => analyseHits).toBeGreaterThan(0);
-      await expect(
-        chartCard("Pulse").getByText("No data available"),
-      ).toBeVisible();
-      await expect(
-        chartCard("GRBS").getByText("No data available"),
-      ).toBeVisible();
-      await expect(
-        chartCard("Temperature").locator("svg.recharts-surface").first(),
-      ).toBeVisible();
-      await expect(
-        chartCard("Temperature").getByText("No data available"),
-      ).toHaveCount(0);
+    await test.step("Choose the last 24 hours", async () => {
+      await page.getByRole("button", { name: "24h" }).click();
+      await expect(page).toHaveURL(/window=24h/);
+      await expect(page.getByRole("button", { name: "24h" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     });
   });
 });
