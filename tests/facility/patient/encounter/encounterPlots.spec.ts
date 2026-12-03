@@ -69,6 +69,25 @@ async function stubObservationList(page: Page, results: unknown[]) {
   return requests;
 }
 
+/**
+ * Serves the encounter under test as an ambulatory visit, whose time window is
+ * picked from its readings, whatever class the setup's encounter has.
+ */
+async function asAmbulatoryVisit(page: Page) {
+  await page.route(
+    /\/api\/v1\/encounter\/[0-9a-f-]{36}\/(\?.*)?$/,
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const encounter = await response.json();
+      await route.fulfill({
+        response,
+        json: { ...encounter, encounter_class: "amb" },
+      });
+    },
+  );
+}
+
 test.describe("Encounter Plots Tab", () => {
   let plotsUrl: string;
 
@@ -286,6 +305,7 @@ test.describe("Encounter Plots Tab", () => {
       reading(PULSE, "96", 100),
       reading(PULSE, "88", 130),
     ]);
+    await asAmbulatoryVisit(page);
     await page.goto(plotsUrl);
 
     await test.step("Verify the window widens to 7 days and says so", async () => {
