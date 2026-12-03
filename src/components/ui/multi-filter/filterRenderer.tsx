@@ -14,8 +14,8 @@ import RenderCommandFilter from "./commandFilter";
 import RenderDateFilter, { type DateFilterHandle } from "./dateFilter";
 import RenderDepartmentFilter from "./departmentFilter";
 import FilterFooter from "./filterFooter";
-import RenderLocationFilter from "./locationFilter";
 import {
+  RenderLocationFilter,
   RenderOrganizationFilter,
   RenderQuestionnaireFilter,
 } from "./remoteChoiceFilter";
@@ -124,14 +124,11 @@ export default function FilterRenderer({
       return (
         <>
           <RenderLocationFilter
+            {...commonProps}
             filter={filter}
-            selectedLocations={selected as LocationRead[]}
-            onFilterChange={onFilterChange}
-            handleBack={handleBack}
-            handleClose={handleClose}
-            facilityId={facilityId}
+            selected={selected as LocationRead[]}
           />
-          {footer(<NavigationHelper isActiveFilter />)}
+          {footer()}
         </>
       );
     case "activity_definition":

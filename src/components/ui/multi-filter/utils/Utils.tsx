@@ -178,8 +178,8 @@ export type FilterConfig =
 /**
  * Whether a filter's picker takes one value. Picking it applies the value and
  * closes the picker, as a select does, so the picker has no Done button.
- * Multi-select pickers stay open until Done. Tags and locations always take
- * several values. A date takes one range: a preset, or a custom range once
+ * Multi-select pickers stay open until Done. Tags always take several
+ * values. A date takes one range: a preset, or a custom range once
  * it is applied (opening the calendar is not a pick).
  */
 export function isSingleSelectFilter(filter: FilterConfig): boolean {
@@ -188,6 +188,7 @@ export function isSingleSelectFilter(filter: FilterConfig): boolean {
     case "activity_definition":
       return filter.mode !== "multi";
     case "department":
+    case "location":
     case "care_team":
     case "facility_user":
     case "questionnaire":

@@ -143,6 +143,7 @@ export function DomainFilterValue({
   return filter.type === "command" ||
     filter.type === "tag" ||
     filter.type === "department" ||
+    filter.type === "location" ||
     filter.type === "care_team" ||
     filter.type === "facility_user" ||
     filter.type === "questionnaire" ||
