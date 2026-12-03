@@ -228,7 +228,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
   const canListPreviousMedications =
     !!patientId && !!encounterId && canAccess && canReadPatientHistory;
-  const { data: patientMedications } = useQuery({
+  const {
+    data: patientMedications,
+    isLoadingError: patientMedicationsFailed,
+    refetch: refetchPatientMedications,
+  } = useQuery({
     queryKey: [
       "medication_requests",
       patientId,
@@ -257,6 +261,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
           ) ?? [])
         : [],
     [canListPreviousMedications, patientMedications?.results, encounterId],
+  );
+  // An order on hold is not given until resumed, from any encounter
+  const administrablePreviousMedications = useMemo(
+    () => previousMedications.filter((med) => med.status !== "on_hold"),
+    [previousMedications],
   );
 
   const {
@@ -533,7 +542,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   if (
     activeMedicationsFailed ||
     stoppedMedicationsFailed ||
-    administrationsFailed
+    administrationsFailed ||
+    patientMedicationsFailed
   ) {
     content = (
       <div
@@ -549,6 +559,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             if (activeMedicationsFailed) void refetchActiveMedications();
             if (stoppedMedicationsFailed) void refetchStoppedMedications();
             if (administrationsFailed) void refetchAdministrations();
+            if (patientMedicationsFailed) void refetchPatientMedications();
           }}
         >
           {t("retry")}
@@ -776,7 +787,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                     (!administrableMedications.length &&
                       !(
                         includePreviousPrescriptions &&
-                        previousMedications.length
+                        administrablePreviousMedications.length
                       )) ||
                     !administrations
                   }
@@ -815,7 +826,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             {canWrite &&
               activeMedications &&
               !administrableMedications.length &&
-              previousMedications.length > 0 && (
+              administrablePreviousMedications.length > 0 && (
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="include-previous-prescriptions"
@@ -881,8 +892,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
       {encounterId && (
         <MedicineAdminSheet
-          // Start with an empty drawer when switching between medications and nutrition
-          key={selectedProductType}
           open={isSheetOpen}
           onOpenChange={(open) => {
             setIsSheetOpen(open);
@@ -894,7 +903,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             }
           }}
           medications={administrableMedications}
-          previousMedications={previousMedications}
+          previousMedications={administrablePreviousMedications}
           lastAdministeredDates={lastAdministeredDetails?.dates}
           patientId={patientId}
           encounterId={encounterId}
