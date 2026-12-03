@@ -1,13 +1,11 @@
-import { Link } from "@tanstack/react-router";
-
 import { cn } from "@/lib/utils";
 
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 import { Avatar } from "@/components/Common/Avatar";
 import { FacilityMapsLink } from "@/components/Facility/FacilityMapLink";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { FeatureBadge } from "@/pages/Facility/Utils";
 import { FacilityPublicRead, FacilityRead } from "@/types/facility/facility";
 import { useTranslation } from "react-i18next";
@@ -62,11 +60,13 @@ export function FacilityCard({ facility, className }: Props) {
 
         <div className="mt-auto border-t border-gray-100 bg-gray-50 p-4">
           <div className="flex justify-end">
-            <Button variant="outline" asChild>
-              <Link to="/facility/$id" params={{ id: facility.id }}>
-                {t("view_facility")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$id"
+              params={{ id: facility.id }}
+            >
+              {t("view_facility")}
+            </ButtonLink>
           </div>
         </div>
       </div>

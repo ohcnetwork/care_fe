@@ -28,7 +28,7 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { formatName } from "@/Utils/utils";
-import { navigate } from "@/lib/router/navigate";
+import { HrefLink } from "@/lib/router/HrefLink";
 
 export function FacilityNavUser({
   selectedFacilityId,
@@ -109,30 +109,29 @@ export function FacilityNavUser({
             )}
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => {
-                  const profileUrl = selectedFacilityId
-                    ? `/facility/${selectedFacilityId}/users/${user.username}`
-                    : `/users/${user.username}`;
-                  navigate({ href: profileUrl });
-                }}
-              >
-                <BadgeCheck />
-                {t("profile")}
-              </DropdownMenuItem>
-              {pluginNavItems.map((item) => (
-                <DropdownMenuItem
-                  key={item.name}
-                  onClick={() => {
-                    navigate({
-                      href: `/facility/${selectedFacilityId}/users/${user.username}/${item.url}`,
-                    });
-                  }}
+              <DropdownMenuItem asChild>
+                <HrefLink
+                  href={
+                    selectedFacilityId
+                      ? `/facility/${selectedFacilityId}/users/${user.username}`
+                      : `/users/${user.username}`
+                  }
                 >
-                  {item.icon}
-                  {t(item.name)}
-                </DropdownMenuItem>
-              ))}
+                  <BadgeCheck />
+                  {t("profile")}
+                </HrefLink>
+              </DropdownMenuItem>
+              {selectedFacilityId &&
+                pluginNavItems.map((item) => (
+                  <DropdownMenuItem key={item.name} asChild>
+                    <HrefLink
+                      href={`/facility/${selectedFacilityId}/users/${user.username}/${item.url}`}
+                    >
+                      {item.icon}
+                      {t(item.name)}
+                    </HrefLink>
+                  </DropdownMenuItem>
+                ))}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={signOut}>

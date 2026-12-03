@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
+import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
@@ -56,7 +57,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
-import { Code } from "@/types/base/code/code";
+import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   SYMPTOM_CLINICAL_STATUS,
   SYMPTOM_CLINICAL_STATUS_COLORS,
@@ -90,6 +91,7 @@ interface SymptomQuestionProps {
 
 const SYMPTOM_INITIAL_VALUE: Omit<SymptomRequest, "encounter"> = {
   code: { code: "", display: "", system: "" },
+  body_site: null,
   clinical_status: "active",
   verification_status: "confirmed",
   severity: "moderate",
@@ -205,6 +207,8 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
   return {
     id: symptom.id,
     code: symptom.code,
+    // The API returns `{}` when no site is set; sending that back fails validation.
+    body_site: isCodePresent(symptom.body_site) ? symptom.body_site : null,
     clinical_status: symptom.clinical_status,
     verification_status: symptom.verification_status,
     severity: symptom.severity,
@@ -341,6 +345,20 @@ const SymptomRow = React.memo(function SymptomRow({
     [index, onUpdate],
   );
 
+  const handleBodySiteChange = useCallback(
+    (body_site: Code | null) => onUpdate(index, { body_site }),
+    [index, onUpdate],
+  );
+
+  const bodySiteInput = (
+    <BodySiteSelect
+      value={symptom.body_site}
+      clearable={!symptom.id}
+      onChange={handleBodySiteChange}
+      disabled={disabled}
+    />
+  );
+
   const handleRemove = useCallback(() => onRemove(index), [index, onRemove]);
 
   if (isSymptomInSheet) {
@@ -361,6 +379,12 @@ const SymptomRow = React.memo(function SymptomRow({
             blockDate={(date) => date > new Date()}
             buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
           />
+        </div>
+        <div>
+          <div className="text-sm font-medium text-gray-700 mb-1">
+            {t("body_site")}
+          </div>
+          {bodySiteInput}
         </div>
         <div>
           <div className="text-sm font-medium text-gray-700 mb-1">
@@ -474,6 +498,8 @@ const SymptomRow = React.memo(function SymptomRow({
                   </div>
                   {!isOpen && (
                     <div className="text-sm mt-1 text-gray-600">
+                      {isCodePresent(symptom.body_site) &&
+                        `${symptom.body_site.display} · `}
                       Onset{" "}
                       {symptom.onset?.onset_datetime
                         ? format(
@@ -507,6 +533,12 @@ const SymptomRow = React.memo(function SymptomRow({
                     blockDate={(date) => date > new Date()}
                     buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
                   />
+                </div>
+                <div>
+                  <div className="block text-sm font-medium mb-1">
+                    {t("body_site")}
+                  </div>
+                  {bodySiteInput}
                 </div>
                 <div>
                   <div className="block text-sm font-medium mb-1">
@@ -565,6 +597,15 @@ const SymptomRow = React.memo(function SymptomRow({
           <div className="truncate max-w-[300px]" title={symptom.code.display}>
             {symptom.code.display}
           </div>
+          <div className="mt-1">
+            <BodySiteSelect
+              compact
+              value={symptom.body_site}
+              clearable={!symptom.id}
+              onChange={handleBodySiteChange}
+              disabled={disabled}
+            />
+          </div>
         </TableCell>
         <TableCell>
           <CombinedDatePicker
@@ -614,7 +655,7 @@ const SymptomRow = React.memo(function SymptomRow({
       </TableRow>
       {showNotes && (
         <TableRow>
-          <TableCell colSpan={5} className="px-3 pb-3">
+          <TableCell colSpan={6} className="px-3 pb-3">
             <NotesInput
               note={symptom.note}
               onChange={handleNotesChange}
@@ -704,24 +745,26 @@ export function SymptomQuestion({
       return;
     }
 
-    setNewSymptom({
+    const draft = {
       ...SYMPTOM_INITIAL_VALUE,
       onset: { onset_datetime: dateQueryString(new Date()) },
       code,
-    });
+    };
+    setNewSymptom(draft);
 
     if (isMobile) {
       setShowSymptomSelection(true);
     } else {
-      addNewSymptom(code);
+      // Not `newSymptom`: until re-render it can hold an unconfirmed mobile sheet.
+      addNewSymptom(code, draft);
     }
   };
 
-  const addNewSymptom = (code: Code) => {
-    const newSymptoms = [
-      ...symptoms,
-      { ...newSymptom, code },
-    ] as SymptomRequest[];
+  const addNewSymptom = (
+    code: Code,
+    draft: Partial<SymptomRequest> = newSymptom,
+  ) => {
+    const newSymptoms = [...symptoms, { ...draft, code }] as SymptomRequest[];
 
     updateQuestionnaireResponseCB(
       [{ type: "symptom", value: newSymptoms }],
@@ -817,6 +860,12 @@ export function SymptomQuestion({
                   render: (code: Code) => code?.display || "",
                 },
                 {
+                  key: "body_site",
+                  label: t("body_site"),
+                  render: (bodySite?: Code | null) =>
+                    isCodePresent(bodySite) ? bodySite.display : "-",
+                },
+                {
                   key: "clinical_status",
                   label: t("status"),
                   render: (status: string) => (
@@ -869,7 +918,7 @@ export function SymptomQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}

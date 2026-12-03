@@ -22,7 +22,6 @@ import {
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { FileListTable } from "@/components/Files/FileListTable";
 
-import { HrefLink } from "@/lib/router/HrefLink";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
 import { ObservationHistorySheet } from "@/pages/Facility/services/serviceRequests/components/ObservationHistorySheet";
@@ -34,6 +33,7 @@ import fileApi from "@/types/files/fileApi";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { DiagnosticReportMetadata } from "./DiagnosticReportMetadata";
 
 interface DiagnosticReportDetailCardProps {
@@ -111,26 +111,22 @@ export function DiagnosticReportDetailCard({
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  asChild
+                <ButtonHrefLink
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8"
                   data-shortcut-id="print-button"
                   aria-label={t("print")}
+                  href={buildEncounterUrl(
+                    patientId,
+                    `/diagnostic_reports/${report.id}/print`,
+                    facilityId,
+                  )}
+                  target={embedded ? "_blank" : undefined}
+                  rel={embedded ? "noopener noreferrer" : undefined}
                 >
-                  <HrefLink
-                    href={buildEncounterUrl(
-                      patientId,
-                      `/diagnostic_reports/${report.id}/print`,
-                      facilityId,
-                    )}
-                    target={embedded ? "_blank" : undefined}
-                    rel={embedded ? "noopener noreferrer" : undefined}
-                  >
-                    <Printer className="size-4" />
-                  </HrefLink>
-                </Button>
+                  <Printer className="size-4" />
+                </ButtonHrefLink>
               </TooltipTrigger>
               <TooltipContent>{t("print")}</TooltipContent>
             </Tooltip>

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { QuestionnaireSearch } from "@/components/Questionnaire/QuestionnaireSearch";
+import { PendingAnswerContext } from "@/components/QuestionnaireV2/form/pendingAnswers";
 import { formSubmissionKeys } from "@/components/QuestionnaireV2/queryKeys";
 
 import { PLUGIN_Component } from "@/PluginEngine";
@@ -31,8 +32,10 @@ import type {
   QuestionnaireRead,
   SubjectType,
 } from "@/types/questionnaire/questionnaire";
+import type { QuestionnaireResponse as SubmittedResponse } from "@/types/questionnaire/questionnaireResponse";
 
 import { CopyLastButton } from "./CopyLastButton";
+import { EditResponseNotice } from "./EditResponseNotice";
 import { FillFormSection } from "./FillFormSection";
 import { FillHeader } from "./FillHeader";
 import {
@@ -66,13 +69,17 @@ interface FillPageBodyProps {
   localDraft: LoadedFillDraft | undefined;
   /** The overview's Continue action explicitly selected the local draft. */
   resumeLocalDraft?: boolean;
-  /** Resumed server draft, seeded into the primary form at creation. */
-  serverDraftResponses?: Record<string, QuestionnaireResponse>;
+  /** Answers seeded into the primary form at creation: a resumed server
+   *  draft, or the submitted response being edited. */
+  initialResponses?: Record<string, QuestionnaireResponse>;
   /** Answers that resumed draft could not carry onto the current
    *  questionnaire — surfaced, never dropped silently. */
   serverDraftDropped?: DroppedDraftAnswer[];
   continueDraftId?: string;
   serverDraft?: FormSubmissionRead;
+  /** The submitted response this session edits, and how many of its
+   *  answers the current questionnaire could not take. */
+  editedResponse?: { response: SubmittedResponse; skipped: number };
   exitTarget: string;
   contextRefreshFailed: boolean;
   isRetryingContext: boolean;
@@ -94,10 +101,11 @@ export function FillPageBody({
   scope,
   localDraft,
   resumeLocalDraft = false,
-  serverDraftResponses,
+  initialResponses,
   serverDraftDropped,
   continueDraftId,
   serverDraft,
+  editedResponse,
   exitTarget,
   contextRefreshFailed,
   isRetryingContext,
@@ -108,6 +116,12 @@ export function FillPageBody({
   const [showCloseConfirmation, setShowCloseConfirmation] = useState(false);
   const storesRef = useRef(new Map<string, FormStore>());
   const [storesVersion, setStoresVersion] = useState(0);
+  const [pendingAnswerCount, setPendingAnswerCount] = useState(0);
+  const registerPendingAnswer = useCallback(() => {
+    setPendingAnswerCount((count) => count + 1);
+    return () => setPendingAnswerCount((count) => count - 1);
+  }, []);
+  const hasPendingAnswers = pendingAnswerCount > 0;
   const handleStore = useCallback((key: string, store: FormStore | null) => {
     if (store) storesRef.current.set(key, store);
     else storesRef.current.delete(key);
@@ -126,7 +140,7 @@ export function FillPageBody({
     addQuestionnaireFromPicker,
   } = useFillSessionForms({
     questionnaire,
-    serverDraftResponses,
+    initialResponses,
     getStore,
   });
 
@@ -196,12 +210,28 @@ export function FillPageBody({
     [retainedSnapshots],
   );
 
+  // The baseline is what the primary form was seeded with. Like its
+  // questionnaire, the seed is fixed for the session, while a refetch can
+  // re-derive `initialResponses` from a newer revision.
+  const editedResponseId = editedResponse?.response.id;
+  const seededResponses = forms.find(
+    (form) => form.isPrimary,
+  )?.initialResponses;
+  const edit = useMemo(
+    () =>
+      editedResponseId && seededResponses
+        ? { responseId: editedResponseId, baseline: seededResponses }
+        : undefined,
+    [editedResponseId, seededResponses],
+  );
+
   const { submit, isPending, serverErrors } = useSubmitFillSession({
     scrollContainer: scrollHost,
     forms,
     getStore,
     subject,
     continueDraftId,
+    edit,
     blockedFormLabels,
     onSuccess: () => {
       // Order matters: finishDraft flushes the pristine state before the
@@ -255,18 +285,38 @@ export function FillPageBody({
   // cannot be discarded with a payload that did not contain them.
   const frozen =
     isPending || serverDraftSave.isSavingDraft || discardServerDraft.isPending;
+  const saveDisabled = frozen || hasPendingAnswers || contextRefreshFailed;
 
   // A detected local draft stays untouched until Resume or Discard; a
   // successful submit would delete it unreviewed, so Save waits too.
   const restoredDraftPending = !!autosave.restoredDraft;
   const saveChanges = useCallback(() => {
     if (frozen || contextRefreshFailed) return;
+    // The shortcut still fires while Save is disabled, so say why it waits.
+    if (hasPendingAnswers) {
+      toast.error(t("wait_for_pending_answers"));
+      return;
+    }
     if (restoredDraftPending) {
       toast.error(t("resolve_draft_before_saving"));
       return;
     }
+    // Saving an untouched edit would only replace the response with a copy.
+    if (editedResponse && !autosave.dirty) {
+      toast.info(t("no_changes_to_save"));
+      return;
+    }
     void submit();
-  }, [frozen, contextRefreshFailed, restoredDraftPending, submit, t]);
+  }, [
+    frozen,
+    contextRefreshFailed,
+    hasPendingAnswers,
+    restoredDraftPending,
+    editedResponse,
+    autosave.dirty,
+    submit,
+    t,
+  ]);
 
   useEffect(() => {
     const saveOnShortcut = (event: KeyboardEvent) => {
@@ -322,14 +372,14 @@ export function FillPageBody({
   };
   const requestClose = () => {
     if (frozen) return;
-    if (autosave.dirty || localDraft || serverDraft) {
+    if (autosave.dirty || hasPendingAnswers || localDraft || serverDraft) {
       setShowCloseConfirmation(true);
     } else {
       closeSession();
     }
   };
   const minimizeSession = () => {
-    if (frozen) return;
+    if (frozen || hasPendingAnswers) return;
     if (continueDraftId) {
       if (!contextRefreshFailed) serverDraftSave.saveDraft();
     } else if (autosave.minimizeDraft()) {
@@ -338,7 +388,7 @@ export function FillPageBody({
   };
 
   useNavigationBlocker(
-    autosave.dirty && !import.meta.env.DEV,
+    (autosave.dirty || hasPendingAnswers) && !import.meta.env.DEV,
     t("unsaved_changes"),
   );
 
@@ -378,15 +428,15 @@ export function FillPageBody({
       >
         {t("cancel")}
       </Button>
-      {serverDraftSave.canSaveDraft && (
+      {serverDraftSave.canSaveDraft && !editedResponse && (
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={() => {
-            if (!contextRefreshFailed) serverDraftSave.saveDraft();
+            if (!saveDisabled) serverDraftSave.saveDraft();
           }}
-          disabled={frozen || contextRefreshFailed}
+          disabled={saveDisabled}
         >
           {serverDraftSave.isSavingDraft && (
             <Spinner className="size-4 animate-spin" />
@@ -399,7 +449,7 @@ export function FillPageBody({
         size="sm"
         onClick={saveChanges}
         aria-keyshortcuts="Shift+Enter"
-        disabled={frozen || contextRefreshFailed}
+        disabled={saveDisabled}
         className="border border-primary-900/80 bg-linear-to-b from-primary-700 to-primary-800 text-white shadow-sm hover:from-primary-800 hover:to-primary-900"
       >
         {isPending ? (
@@ -427,8 +477,9 @@ export function FillPageBody({
       onMinimize={minimizeSession}
       exitDisabled={frozen}
       minimizeDisabled={
-        !!continueDraftId &&
-        (!serverDraftSave.canSaveDraft || contextRefreshFailed)
+        hasPendingAnswers ||
+        (!!continueDraftId &&
+          (!serverDraftSave.canSaveDraft || contextRefreshFailed))
       }
     >
       <div className="flex min-h-0 flex-1 flex-col bg-white">
@@ -472,26 +523,40 @@ export function FillPageBody({
                 isRetryingContext={isRetryingContext}
                 onRetryContext={onRetryContext}
               />
-              <ServerErrorsPanel errors={serverErrors} />
-              {forms.map((form) => (
-                <FillFormSection
-                  key={form.key}
-                  form={form}
-                  subject={rendererSubject}
-                  outlineHost={outlineHost}
-                  railHost={railHost}
-                  outlineLabel={
-                    forms.length > 1 ? form.questionnaire.title : undefined
-                  }
-                  onStore={handleStore}
-                  onRemove={forms.length > 1 ? removeForm : undefined}
-                  headerActions={<CopyLastButton subject={subject} />}
-                  frozen={frozen}
+              {editedResponse && (
+                <EditResponseNotice
+                  response={editedResponse.response}
+                  skipped={editedResponse.skipped}
                 />
-              ))}
+              )}
+              <ServerErrorsPanel errors={serverErrors} />
+              <PendingAnswerContext value={registerPendingAnswer}>
+                {forms.map((form) => (
+                  <FillFormSection
+                    key={form.key}
+                    form={form}
+                    subject={rendererSubject}
+                    outlineHost={outlineHost}
+                    railHost={railHost}
+                    outlineLabel={
+                      forms.length > 1 ? form.questionnaire.title : undefined
+                    }
+                    onStore={handleStore}
+                    onRemove={forms.length > 1 ? removeForm : undefined}
+                    headerActions={
+                      // The form already holds the answers being edited.
+                      editedResponse ? undefined : (
+                        <CopyLastButton subject={subject} />
+                      )
+                    }
+                    frozen={frozen}
+                  />
+                ))}
+              </PendingAnswerContext>
               {/* A resumed SERVER draft is one questionnaire's
-                    submission by construction — no adding to it. */}
-              {!continueDraftId && (
+                    submission by construction — no adding to it. Nor is
+                    an edit of one submitted response. */}
+              {!continueDraftId && !editedResponse && (
                 <div className="mx-auto flex w-full max-w-3xl justify-center">
                   <QuestionnaireSearch
                     subjectType={pickerSubjectType}

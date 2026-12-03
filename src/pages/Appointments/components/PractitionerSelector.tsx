@@ -131,13 +131,15 @@ export const PractitionerSelector = ({
           return response;
         } catch (_error) {
           // Fallback to facilityOrganizationApi.listUsers if availableUsers doesn't support organization filter
-          const response = await query(facilityOrganizationApi.listUsers, {
-            pathParams: {
-              facilityId,
-              organizationId: currentOrganizationId!,
+          const response = await query.paginated(
+            facilityOrganizationApi.listUsers,
+            {
+              pathParams: {
+                facilityId,
+                organizationId: currentOrganizationId!,
+              },
             },
-            queryParams: { limit: 1000 },
-          })({ signal });
+          )({ signal });
           // Transform the response to match availableUsers format
           return {
             users: response.results.map((userRole) => userRole.user),
@@ -283,7 +285,7 @@ export const PractitionerSelector = ({
               resource_type: SchedulableResourceType.Practitioner,
               resource: selected[0],
             }}
-            className="size-6 rounded-full after:rounded-full"
+            className="size-6"
           />
           <span className="truncate">
             {formatScheduleResourceName({
@@ -382,7 +384,7 @@ export const PractitionerSelector = ({
                       <Avatar
                         imageUrl={user.profile_picture_url}
                         name={formatName(user, true)}
-                        className="size-6 rounded-full after:rounded-full"
+                        className="size-6"
                       />
                       <div className="flex flex-col min-w-0 flex-1">
                         <span
@@ -459,7 +461,7 @@ export const PractitionerSelector = ({
                         <Avatar
                           imageUrl={user.profile_picture_url}
                           name={formatName(user, true)}
-                          className="size-6 rounded-full after:rounded-full"
+                          className="size-6"
                         />
                         <div className="flex flex-col min-w-0 flex-1">
                           <span
@@ -623,7 +625,7 @@ export const PractitionerSelector = ({
                         <Avatar
                           imageUrl={user.profile_picture_url}
                           name={formatName(user, true)}
-                          className="size-8 rounded-full after:rounded-full"
+                          className="size-8"
                         />
                         <div className="flex flex-col min-w-0 flex-1">
                           <span
@@ -666,7 +668,7 @@ export const PractitionerSelector = ({
                       <Avatar
                         imageUrl={user.profile_picture_url}
                         name={formatName(user, true)}
-                        className="size-8 rounded-full cursor-pointer after:rounded-full"
+                        className="size-8 cursor-pointer"
                       />
                     </TooltipTrigger>
                     <TooltipContent className="flex flex-col gap-0">

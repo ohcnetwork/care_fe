@@ -233,7 +233,7 @@ export default function UserSelector({
             <Avatar
               imageUrl={selected.profile_picture_url}
               name={formatName(selected, true)}
-              className="size-6 rounded-full"
+              className="size-6"
             />
             <TooltipComponent content={formatName(selected)} side="bottom">
               <p className="font-medium text-gray-900 truncate max-w-48 sm:max-w-56 md:max-w-64">

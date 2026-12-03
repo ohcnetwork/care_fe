@@ -24,13 +24,24 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime, formatName, properCase } from "@/Utils/utils";
+import {
+  dateTimeQueryString,
+  formatDateTime,
+  formatName,
+  parseLocalDate,
+  properCase,
+} from "@/Utils/utils";
 import React, { useEffect, useState } from "react";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
+import {
+  editableQuestionnaireId,
+  isWithinEditWindow,
+} from "@/components/QuestionnaireV2/fill/editResponse";
 import { RegisteredGroupAnswerView } from "@/components/QuestionnaireV2/groups/RegisteredGroupAnswerView";
+import { useAuthContext } from "@/hooks/useAuthUser";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";
 import { cn } from "@/lib/utils";
@@ -55,6 +66,7 @@ import {
   ChevronDown,
   InfoIcon,
   MoreVertical,
+  Pencil,
   Printer,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -63,6 +75,8 @@ import { toast } from "sonner";
 
 interface Props {
   encounterId?: string;
+  /** The list spans encounters, so print links ignore the page's encounter. */
+  allEncounters?: boolean;
   facilityId?: string;
   title?: string;
   showEmpty?: boolean;
@@ -72,10 +86,16 @@ interface Props {
   isPrintPreview?: boolean;
   onlyUnstructured?: boolean;
   canAccess?: boolean;
+  /** Matches the form and its earlier versions; takes precedence over the slug. */
+  questionnaireId?: string;
   questionnaireSlug?: string;
   authorRoleId?: string;
   /** Only show responses submitted by this user. */
   createdBy?: string;
+  /** Only show responses created from this local `yyyy-MM-dd` day. */
+  createdDateAfter?: string;
+  /** Only show responses created up to the end of this local `yyyy-MM-dd` day. */
+  createdDateBefore?: string;
   /** Maximum total responses to show, newest first. Omit for infinite scrolling. */
   limit?: number;
   renderItem?: (response: QuestionnaireResponse) => React.ReactNode;
@@ -424,10 +444,38 @@ function QuestionGroup({
   );
 }
 
+/** The fill page that edits a response: the encounter's when it has one,
+ *  since a response must be edited where it was filled. */
+function editResponseHref(
+  item: QuestionnaireResponse,
+  patientId: string,
+  facilityId: string | undefined,
+  currentPath: string,
+): string | undefined {
+  const questionnaireId = editableQuestionnaireId(item);
+  if (!questionnaireId) return undefined;
+  const params = new URLSearchParams({ edit_response: item.id });
+  if (item.encounter) {
+    // Encounters are filled only within a facility.
+    if (!facilityId) return undefined;
+    const [, encounterId, page] =
+      currentPath.match(/\/encounter\/([^/]+)\/([^/?]+)/) ?? [];
+    if (encounterId === item.encounter && page) {
+      params.set("return_page", page);
+    }
+    return `/facility/${facilityId}/patient/${patientId}/encounter/${item.encounter}/questionnaire/${questionnaireId}?${params}`;
+  }
+  const base = facilityId
+    ? `/facility/${facilityId}/patient/${patientId}`
+    : `/patient/${patientId}`;
+  return `${base}/questionnaire/${questionnaireId}?${params}`;
+}
+
 function ResponseActionsMenu({
   item,
   patientId,
   encounterId,
+  allEncounters = false,
   facilityId,
   readOnly = false,
   embedded = false,
@@ -435,24 +483,47 @@ function ResponseActionsMenu({
   item: QuestionnaireResponse;
   patientId: string;
   encounterId?: string;
+  allEncounters?: boolean;
   facilityId?: string;
   readOnly?: boolean;
   embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  // The shared patient profile route renders this list for patient users
+  // too, who have no staff user.
+  const { user } = useAuthContext();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const fullPath = usePathname();
   const routeScope = fullPath.match(/^\/(facility|organization)\/[^/]+/)?.[0];
   const scope = facilityId ? `/facility/${facilityId}` : routeScope;
   const printEncounterId =
     encounterId ??
-    (embedded ? undefined : fullPath.match(/\/encounter\/([^/?]+)/)?.[1]);
+    (embedded || allEncounters
+      ? undefined
+      : fullPath.match(/\/encounter\/([^/?]+)/)?.[1]);
   const printBase = `${scope ?? ""}/patient/${patientId}${scope && printEncounterId ? `/encounter/${printEncounterId}` : ""}`;
 
   const isUnstructured = !!item.questionnaire;
   const isEnteredInError =
     item.status === QuestionnaireResponseStatus.EnteredInError;
+  // Saving an edit marks the original as entered in error, which the
+  // backend refuses once the edit window has passed. Checked as the menu
+  // opens: the window can pass while the list stays on screen.
+  const editHref =
+    menuOpen &&
+    isUnstructured &&
+    !readOnly &&
+    !!user &&
+    isWithinEditWindow(item.created_date, user.is_superuser)
+      ? editResponseHref(
+          item,
+          patientId,
+          facilityId ?? routeScope?.match(/^\/facility\/([^/]+)/)?.[1],
+          fullPath,
+        )
+      : undefined;
 
   const { mutate: updateStatus, isPending } = useMutation({
     mutationFn: mutate(questionnaireResponseApi.update, {
@@ -473,7 +544,7 @@ function ResponseActionsMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
@@ -512,6 +583,14 @@ function ResponseActionsMenu({
           {isUnstructured && !readOnly && (
             <>
               <DropdownMenuSeparator />
+              {editHref && (
+                <HrefLink href={editHref}>
+                  <DropdownMenuItem>
+                    <Pencil className="size-4" />
+                    {t("amend_response")}
+                  </DropdownMenuItem>
+                </HrefLink>
+              )}
               <DropdownMenuItem
                 onSelect={() => setShowConfirmDialog(true)}
                 className="text-red-500 focus:text-red-700"
@@ -675,6 +754,7 @@ function ResponseCardContent({
 interface ResponseCardProps {
   item: QuestionnaireResponse;
   encounterId?: string;
+  allEncounters?: boolean;
   facilityId?: string;
   readOnly?: boolean;
   embedded?: boolean;
@@ -689,6 +769,7 @@ export function ResponseCard({
   item,
   patientId,
   encounterId,
+  allEncounters,
   facilityId,
   readOnly = false,
   embedded = false,
@@ -706,7 +787,11 @@ export function ResponseCard({
       : item.questionnaire?.title || "";
   const isEnteredInError =
     item.status === QuestionnaireResponseStatus.EnteredInError;
-  const [isExpanded, setIsExpanded] = useState(!isEnteredInError);
+  // Follows the status until the user toggles it, so a response that is
+  // marked as entered in error while shown (an edit replaced it, or the list
+  // rendered from cache before refetching) collapses too.
+  const [toggledOpen, setToggledOpen] = useState<boolean>();
+  const isExpanded = toggledOpen ?? !isEnteredInError;
 
   return (
     <Card
@@ -718,7 +803,7 @@ export function ResponseCard({
         isEnteredInError && "opacity-70",
       )}
     >
-      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+      <Collapsible open={isExpanded} onOpenChange={setToggledOpen}>
         <CollapsibleTrigger asChild className="cursor-pointer">
           <CardHeader
             className={cn(
@@ -776,6 +861,7 @@ export function ResponseCard({
                     item={item}
                     patientId={patientId}
                     encounterId={encounterId}
+                    allEncounters={allEncounters}
                     facilityId={facilityId}
                     readOnly={readOnly}
                     embedded={embedded}
@@ -802,6 +888,7 @@ const RESULTS_PER_PAGE_LIMIT = 10;
 
 export default function QuestionnaireResponsesList({
   encounterId,
+  allEncounters,
   patientId,
   facilityId,
   title,
@@ -811,9 +898,12 @@ export default function QuestionnaireResponsesList({
   isPrintPreview = false,
   onlyUnstructured,
   canAccess = true,
+  questionnaireId,
   questionnaireSlug,
   authorRoleId,
   createdBy,
+  createdDateAfter,
+  createdDateBefore,
   limit,
   renderItem,
   subjectType = "encounter",
@@ -839,7 +929,15 @@ export default function QuestionnaireResponsesList({
       encounterId,
       authorRoleId,
       createdBy,
-      { onlyUnstructured, subjectType, isPrintPreview, limit },
+      createdDateAfter,
+      createdDateBefore,
+      {
+        onlyUnstructured,
+        subjectType,
+        isPrintPreview,
+        limit,
+        questionnaireId,
+      },
     ],
     queryFn: async ({ pageParam = 0, signal }) => {
       const response = await query(questionnaireResponseApi.list, {
@@ -855,12 +953,20 @@ export default function QuestionnaireResponsesList({
           encounter: encounterId,
           role: authorRoleId,
           created_by: createdBy,
+          created_date_after:
+            createdDateAfter &&
+            dateTimeQueryString(parseLocalDate(createdDateAfter)),
+          created_date_before:
+            createdDateBefore &&
+            dateTimeQueryString(parseLocalDate(createdDateBefore), true),
           // The backend treats presence of this parameter as true.
           only_unstructured: onlyUnstructured ? true : undefined,
           subject_type: subjectType,
-          ...(questionnaireSlug
-            ? { questionnaire_slug: questionnaireSlug }
-            : {}),
+          ...(questionnaireId
+            ? { questionnaire: questionnaireId }
+            : questionnaireSlug
+              ? { questionnaire_slug: questionnaireSlug }
+              : {}),
         },
       })({ signal });
 
@@ -959,6 +1065,7 @@ export default function QuestionnaireResponsesList({
                     patientId={patientId}
                     facilityId={facilityId}
                     encounterId={encounterId}
+                    allEncounters={allEncounters}
                     readOnly={readOnly}
                     embedded={embedded}
                     isPrintPreview={isPrintPreview}

@@ -1,6 +1,5 @@
 import { CheckedState } from "@/components/ui/checkbox";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowRightLeft, EyeIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -44,6 +43,7 @@ import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 import { multiply } from "@/Utils/decimal";
 import query from "@/Utils/request/query";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import UserSelector from "@/components/Common/UserSelector";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
 import {
@@ -466,26 +466,25 @@ export default function PaymentsData({
                     )}
                     {!hideAccountColumn && (
                       <TableCell>
-                        <Button variant="link" asChild>
-                          <Link
-                            to="/facility/$facilityId/billing/account/$accountId"
-                            params={{
-                              facilityId,
-                              accountId: payment.account?.id,
-                            }}
-                            className="hover:text-primary "
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <div className="text-base flex items-center gap-1 underline underline-offset-2">
-                              {payment.account?.name}
-                              <CareIcon
-                                icon="l-external-link-alt"
-                                className="size-3"
-                              />
-                            </div>
-                          </Link>
-                        </Button>
+                        <ButtonLink
+                          variant="link"
+                          to="/facility/$facilityId/billing/account/$accountId"
+                          params={{
+                            facilityId,
+                            accountId: payment.account?.id,
+                          }}
+                          className="hover:text-primary "
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <div className="text-base flex items-center gap-1">
+                            {payment.account?.name}
+                            <CareIcon
+                              icon="l-external-link-alt"
+                              className="size-3"
+                            />
+                          </div>
+                        </ButtonLink>
                       </TableCell>
                     )}
                     <TableCell>
@@ -505,24 +504,23 @@ export default function PaymentsData({
                     </TableCell>
                     <TableCell>
                       {payment.target_invoice && (
-                        <Button variant="link" asChild>
-                          <Link
-                            to="/facility/$facilityId/billing/invoices/$invoiceId"
-                            params={{
-                              facilityId,
-                              invoiceId: payment.target_invoice?.id,
-                            }}
-                            className="hover:text-primary underline underline-offset-2"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {payment.target_invoice.number || t("view_invoice")}
-                            <CareIcon
-                              icon="l-external-link-alt"
-                              className="size-3"
-                            />
-                          </Link>
-                        </Button>
+                        <ButtonLink
+                          variant="link"
+                          to="/facility/$facilityId/billing/invoices/$invoiceId"
+                          params={{
+                            facilityId,
+                            invoiceId: payment.target_invoice?.id,
+                          }}
+                          className="hover:text-primary underline underline-offset-2"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {payment.target_invoice.number || t("view_invoice")}
+                          <CareIcon
+                            icon="l-external-link-alt"
+                            className="size-3"
+                          />
+                        </ButtonLink>
                       )}
                     </TableCell>
                     <TableCell>
@@ -555,22 +553,18 @@ export default function PaymentsData({
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         className="font-semibold"
-                        asChild
+                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                        params={{
+                          facilityId,
+                          paymentReconciliationId: payment.id,
+                        }}
                       >
-                        <Link
-                          to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
-                          params={{
-                            facilityId,
-                            paymentReconciliationId: payment.id,
-                          }}
-                        >
-                          <EyeIcon />
-                          {t("view")}
-                        </Link>
-                      </Button>
+                        <EyeIcon />
+                        {t("view")}
+                      </ButtonLink>
                     </TableCell>
                   </TableRow>
                 );

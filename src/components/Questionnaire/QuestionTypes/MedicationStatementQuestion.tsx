@@ -1,10 +1,11 @@
 import { Avatar } from "@/components/Common/Avatar";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { endOfDay, format } from "date-fns";
 import { t } from "i18next";
 import {
   ChevronsDownUp,
   ChevronsUpDown,
+  EllipsisVertical,
   CircleMinus as MinusCircledIcon,
 } from "lucide-react";
 import React, { useEffect, useEffectEvent, useState } from "react";
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 import CareIcon, { IconName } from "@/CAREUI/icons/CareIcon";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,7 +23,17 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,6 +47,7 @@ import {
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
+import { DosageTextInput } from "@/components/Medicine/DosageTextInput";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
@@ -54,6 +67,7 @@ import {
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
 import {
   MEDICATION_STATEMENT_STATUS,
+  MEDICATION_STATEMENT_STATUS_STYLES,
   MedicationStatementInformationSourceType,
   MedicationStatementRead,
   MedicationStatementRequest,
@@ -391,7 +405,7 @@ export function MedicationStatementQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -465,7 +479,7 @@ export function MedicationStatementQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -519,15 +533,16 @@ export function MedicationStatementQuestion({
               )}
             >
               {/* Header - Only show on desktop */}
-              <div className="hidden lg:grid grid-cols-[300px_180px_170px_250px_450px_190px_300px_48px] bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
+              <div className="hidden lg:grid grid-cols-[300px_64px_240px_248px_220px_300px_48px] bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
                 <div className="font-semibold text-gray-600 p-3 border-r border-gray-200">
                   {t("medicine")}
                 </div>
-                <div className="font-semibold text-gray-600 p-3 border-r border-gray-200">
-                  {t("source")}
-                </div>
-                <div className="font-semibold text-gray-600 p-3 border-r border-gray-200">
-                  {t("status")}
+                <div
+                  className="font-semibold text-gray-600 p-3 border-r border-gray-200"
+                  title={t("source")}
+                >
+                  <span className="sr-only">{t("source")}</span>
+                  <CareIcon icon="l-user" aria-hidden="true" />
                 </div>
                 <div className="font-semibold text-gray-600 p-3 border-r border-gray-200">
                   {t("dosage_instructions")}
@@ -543,7 +558,7 @@ export function MedicationStatementQuestion({
                 <div className="font-semibold text-gray-600 p-3 border-r border-gray-200">
                   {t("note")}
                 </div>
-                <div className="font-semibold text-gray-600 p-3 sticky right-0 bg-gray-50 shadow-[-12px_0_15px_-4px_rgba(0,0,0,0.15)] w-12" />
+                <div className="sticky right-0 border-l border-gray-200 bg-gray-50" />
               </div>
 
               {/* Body */}
@@ -756,6 +771,13 @@ export function MedicationStatementQuestion({
   );
 }
 
+const SOURCE_ICONS: Record<MedicationStatementInformationSourceType, IconName> =
+  {
+    [MedicationStatementInformationSourceType.PATIENT]: "l-user",
+    [MedicationStatementInformationSourceType.PRACTITIONER]: "l-user-nurse",
+    [MedicationStatementInformationSourceType.RELATED_PERSON]: "l-users-alt",
+  };
+
 interface MedicationStatementGridRowProps {
   medication: MedicationStatementRequest;
   disabled?: boolean;
@@ -779,21 +801,31 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
   const desktopLayout = useBreakpoints({ lg: true, default: false });
   const isReadOnly = !!medication.id;
   const { hasError } = useFieldError(questionId, errors, index);
+  // Kept for the life of the row: a new bound on each render would reset an
+  // open date picker.
+  const [today] = useState(() => endOfDay(new Date()));
 
   return (
     <div
       className={cn(
-        "grid grid-cols-1 lg:grid-cols-[300px_180px_170px_250px_450px_190px_300px_48px] border-b border-gray-200 hover:bg-gray-50/50 space-y-3 lg:space-y-0",
+        "grid grid-cols-1 lg:grid-cols-[300px_64px_240px_248px_220px_300px_48px] border-b border-gray-200 hover:bg-gray-50/50 space-y-3 lg:space-y-0",
         {
           "opacity-40 pointer-events-none": disabled,
         },
       )}
     >
       {desktopLayout && (
-        <div className="lg:p-4 lg:px-2 lg:py-1 flex items-center justify-between lg:justify-start lg:col-span-1 lg:border-r border-gray-200 font-medium overflow-hidden text-sm">
+        <div className="lg:px-2 lg:py-1 flex flex-col items-start justify-center gap-1 lg:col-span-1 lg:border-r border-gray-200 font-medium overflow-hidden text-sm">
           <h4 className="text-base font-semibold break-words line-clamp-2">
             {index + 1}. {medication.medication?.display}
           </h4>
+          {medication.status !== "active" && (
+            <Badge
+              variant={MEDICATION_STATEMENT_STATUS_STYLES[medication.status]}
+            >
+              {t(`medication_status__${medication.status}`)}
+            </Badge>
+          )}
         </div>
       )}
 
@@ -807,8 +839,17 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
           }
           disabled={disabled || isReadOnly}
         >
-          <SelectTrigger className="h-9 text-sm capitalize">
-            <SelectValue />
+          <SelectTrigger
+            className="h-9 text-sm capitalize lg:px-2"
+            aria-label={t("source")}
+            title={t(medication.information_source)}
+          >
+            <span className="flex flex-1 items-center gap-2">
+              <CareIcon icon={SOURCE_ICONS[medication.information_source]} />
+              <span className="lg:hidden">
+                {t(medication.information_source)}
+              </span>
+            </span>
           </SelectTrigger>
           <SelectContent>
             {(
@@ -844,8 +885,8 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
         </Select>
       </div>
 
-      {/* Status */}
-      <div className="lg:px-2 lg:py-1 px-1 py-1 lg:border-r border-gray-200 overflow-hidden">
+      {/* Status: on desktop it is set from the row's menu */}
+      <div className="px-1 py-1 overflow-hidden lg:hidden">
         <Label className="mb-1.5 block text-sm lg:hidden">{t("status")}</Label>
         <Select
           value={medication.status}
@@ -876,16 +917,12 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
           {t("dosage_instructions")}
           <span className="text-red-500 ml-0.5">*</span>
         </Label>
-        <Input
+        <DosageTextInput
           value={medication.dosage_text || ""}
-          onChange={(e) => onUpdate?.({ dosage_text: e.target.value })}
-          placeholder={t("enter_dosage_instructions")}
+          onChange={(value) => onUpdate?.({ dosage_text: value })}
           disabled={disabled || isReadOnly}
-          className={cn(
-            "h-9 text-sm",
-            hasError(MEDICATION_STATEMENT_FIELDS.DOSAGE.key) &&
-              "border-red-500",
-          )}
+          hasError={hasError(MEDICATION_STATEMENT_FIELDS.DOSAGE.key)}
+          className="h-9"
         />
         <FieldError
           fieldKey={MEDICATION_STATEMENT_FIELDS.DOSAGE.key}
@@ -901,58 +938,41 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
           {t("medication_taken_between")}
           <span className="text-red-500 ml-0.5">*</span>
         </Label>
-        <div
-          className={cn(
-            "flex sm:flex-row flex-col gap-2 w-full justify-between",
-            hasError(MEDICATION_STATEMENT_FIELDS.PERIOD.key) &&
-              "border border-red-500 rounded-md p-2",
-          )}
-        >
-          <div className="w-full sm:w-1/2">
-            <Label className="text-xs text-gray-500 mb-1 block lg:hidden">
-              {t("start_date")}
-            </Label>
-            <CombinedDatePicker
-              value={
-                medication.effective_period?.start
-                  ? new Date(medication.effective_period?.start)
-                  : undefined
-              }
-              onChange={(date) =>
-                onUpdate?.({
-                  effective_period: {
-                    ...medication.effective_period,
-                    start: date?.toISOString(),
-                  },
-                })
-              }
-              buttonClassName="h-9 w-full"
-              disabled={disabled || isReadOnly}
-            />
+        {disabled || isReadOnly ? (
+          <div className="flex h-9 items-center px-1 text-sm text-gray-700">
+            {medication.effective_period?.start
+              ? `${format(medication.effective_period.start, "dd/MM/yyyy")} – ${
+                  medication.effective_period.end
+                    ? format(medication.effective_period.end, "dd/MM/yyyy")
+                    : t("ongoing")
+                }`
+              : "-"}
           </div>
-          <div className="w-full sm:w-1/2">
-            <Label className="text-xs text-gray-500 mb-1 block lg:hidden">
-              {t("end_date")}
-            </Label>
-            <CombinedDatePicker
-              value={
-                medication.effective_period?.end
-                  ? new Date(medication.effective_period?.end)
-                  : undefined
-              }
-              onChange={(date) =>
-                onUpdate?.({
-                  effective_period: {
-                    ...medication.effective_period,
-                    end: date?.toISOString(),
-                  },
-                })
-              }
-              buttonClassName="h-9 w-full"
-              disabled={disabled || isReadOnly}
-            />
-          </div>
-        </div>
+        ) : (
+          <DateRangePicker
+            variant="popover"
+            allowOpenEnded
+            className="w-full"
+            maxDate={today}
+            aria-invalid={hasError(MEDICATION_STATEMENT_FIELDS.PERIOD.key)}
+            value={{
+              from: medication.effective_period?.start
+                ? new Date(medication.effective_period.start)
+                : undefined,
+              to: medication.effective_period?.end
+                ? new Date(medication.effective_period.end)
+                : undefined,
+            }}
+            onApply={({ from, to }) =>
+              onUpdate?.({
+                effective_period: {
+                  start: from?.toISOString(),
+                  end: to?.toISOString(),
+                },
+              })
+            }
+          />
+        )}
         <FieldError
           fieldKey={MEDICATION_STATEMENT_FIELDS.PERIOD.key}
           questionId={questionId}
@@ -988,16 +1008,42 @@ const MedicationStatementGridRow: React.FC<MedicationStatementGridRowProps> = ({
 
       {/* Remove Button */}
       {desktopLayout && (
-        <div className="hidden lg:flex lg:px-2 lg:py-1 items-center justify-center sticky right-0 bg-white shadow-[-12px_0_15px_-4px_rgba(0,0,0,0.15)] w-12">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onRemove}
-            disabled={disabled}
-            className="size-8"
-          >
-            <MinusCircledIcon className="size-4" />
-          </Button>
+        <div className="hidden lg:flex lg:py-1 items-center justify-center sticky right-0 border-l border-gray-200 bg-white">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("more_actions")}
+                disabled={disabled}
+              >
+                <EllipsisVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("status")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={medication.status}
+                onValueChange={(value) =>
+                  onUpdate?.({ status: value as MedicationStatementStatus })
+                }
+              >
+                {MEDICATION_STATEMENT_STATUS.map(
+                  (status) =>
+                    (medication.id || status !== "entered_in_error") && (
+                      <DropdownMenuRadioItem key={status} value={status}>
+                        {t(`medication_status__${status}`)}
+                      </DropdownMenuRadioItem>
+                    ),
+                )}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+                <MinusCircledIcon />
+                {t("remove")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       )}
     </div>

@@ -40,6 +40,7 @@ import {
 } from "@/types/workspace/encounterWorkspace";
 import { encounterSummaryConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
+import { EncounterDetectedIssuesWidget } from "@/pages/Encounters/widgets/EncounterDetectedIssuesWidget";
 import { EncounterReferralsWidget } from "@/pages/Encounters/widgets/EncounterReferralsWidget";
 import { EncounterResponsesWidget } from "@/pages/Encounters/widgets/EncounterResponsesWidget";
 import { EncounterServiceRequestsWidget } from "@/pages/Encounters/widgets/EncounterServiceRequestsWidget";
@@ -48,8 +49,8 @@ import { ObservationChartWidget } from "@/pages/Encounters/widgets/ObservationCh
 import { OutstandingOrdersWidget } from "@/pages/Encounters/widgets/OutstandingOrdersWidget";
 import {
   getWidgetAvailability,
-  getWidgetRequirements,
   patientHistoryAccess,
+  widgetInstanceRequirements,
   type WorkspaceWidgetContext,
 } from "@/types/workspace/widgetAvailability";
 
@@ -125,7 +126,10 @@ function WorkspaceWidgetContent({
     );
   }
 
-  const requirements = getWidgetRequirements(type, pluginWidget);
+  const requirements = widgetInstanceRequirements(
+    { type, config },
+    pluginWidget,
+  );
   const noClinicalAccess = (
     <EmptyState
       icon={<ShieldAlert className="size-8 text-placeholder-foreground" />}
@@ -238,24 +242,29 @@ function WorkspaceWidgetContent({
       return (
         <ObservationChartWidget {...scope} title={title} config={config} />
       );
-    case "questionnaire_responses":
+    case "questionnaire_responses": {
+      // Sections that include other encounters read like history pages.
+      const allEncounters =
+        !selectedEncounter || requirements.encounter === "none";
       return (
         <EncounterResponsesWidget
           {...scope}
+          encounterId={allEncounters ? undefined : selectedEncounterId}
           canRead={
-            selectedEncounter ? canReadClinicalData : historyGrants.responses
+            allEncounters ? historyGrants.responses : canReadClinicalData
           }
           facilityId={
             selectedEncounter && facilityId
               ? selectedEncounter.facility.id
               : facilityId
           }
-          readOnly={readOnly}
+          readOnly={readOnly || allEncounters}
           title={title}
           showEmpty={showEmpty}
           config={config}
         />
       );
+    }
     case "allergies":
       return (
         <AllergyList
@@ -365,6 +374,18 @@ function WorkspaceWidgetContent({
         // Referral access is granted separately from clinical data access.
         return (
           <EncounterReferralsWidget
+            title={title}
+            showEmpty={showEmpty}
+            config={config}
+          />
+        );
+      case "detected_issues":
+        // Like referrals, detected issues have a permission of their own.
+        // Keyed by the encounter: a report or an issue that is open belongs
+        // to one encounter, and must not carry over to the next one selected.
+        return (
+          <EncounterDetectedIssuesWidget
+            key={selectedEncounterId}
             title={title}
             showEmpty={showEmpty}
             config={config}

@@ -1,6 +1,5 @@
 import { faker } from "@faker-js/faker";
 import {
-  type Browser,
   type BrowserContext,
   expect,
   type Page,
@@ -11,7 +10,11 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
-import { DEFAULT_DISPOSABLE_USER_PASSWORD } from "tests/helper/user";
+import {
+  DEFAULT_DISPOSABLE_USER_PASSWORD,
+  signIn,
+  type StorageState,
+} from "tests/helper/user";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -39,8 +42,6 @@ interface RoleRead {
   contexts: string[];
   permissions: { slug: string }[];
 }
-
-type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
 /** Permission slugs that only read data. */
 const READ_ONLY_PERMISSION = /^can_(read|list|view)_/;
@@ -147,29 +148,6 @@ async function createConsent(
   return consent.id;
 }
 
-/** Sign in through the login page and return the signed-in storage state. */
-async function signIn(
-  browser: Browser,
-  { username, password }: { username: string; password: string },
-): Promise<StorageState> {
-  const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-  });
-  const page = await context.newPage();
-  await page.goto("/login");
-  await page.getByRole("textbox", { name: /username/i }).fill(username);
-  await page.getByLabel(/^password$/i).fill(password);
-  await page.getByRole("button", { name: /^sign in$/i }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: /^Good (Morning|Afternoon|Evening), .+/,
-    }),
-  ).toBeVisible();
-  const state = await context.storageState();
-  await context.close();
-  return state;
-}
-
 /** Wait for the API response to a request with this method and path. */
 function waitForApi(page: Page, method: string, path: string) {
   return page.waitForResponse(
@@ -218,21 +196,21 @@ test.describe("Consent access for a read-only user", () => {
   function consentCards() {
     return page
       .locator('[data-slot="card"]')
-      .filter({ has: page.getByRole("button", { name: "See Details" }) });
+      .filter({ has: page.getByRole("link", { name: "See Details" }) });
   }
 
   /** Open the Consents tab and wait for the consent list. */
   async function goToConsentsTab() {
     await page.goto(consentsUrl);
     await expect(
-      page.getByRole("button", { name: "See Details" }).first(),
+      page.getByRole("link", { name: "See Details" }).first(),
     ).toBeVisible();
   }
 
   /** Open the seeded consent's detail page from its card. */
   async function openConsentDetail() {
     await goToConsentsTab();
-    await page.getByRole("button", { name: "See Details" }).click();
+    await page.getByRole("link", { name: "See Details" }).click();
     await expect(
       page.getByRole("heading", { name: "Consent Details" }),
     ).toBeVisible();

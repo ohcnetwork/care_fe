@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 
+import { expectDrawerBottomCoverage } from "tests/helper/drawer";
 import {
   abhaConfig,
   fullPatient,
@@ -221,6 +222,102 @@ test("a chosen identifier holds while more is typed", async ({ page }) => {
   });
 });
 
+test("a picked partial-search identifier searches after three letters", async ({
+  page,
+}) => {
+  // A name has no format, so Auto can't detect it; picked, and with the
+  // facility allowing partial matches, a few letters are looked up as typed.
+  const patientName = {
+    ...abhaConfig,
+    id: faker.string.uuid(),
+    config: {
+      ...abhaConfig.config,
+      display: "Patient Name",
+      regex: "",
+      retrieve_config: {
+        ...abhaConfig.config.retrieve_config,
+        retrieve_with_year_of_birth: false,
+        retrieve_partial_search: true,
+      },
+    },
+  };
+  const rohit = { ...fullPatient, id: faker.string.uuid(), name: "Rohit John" };
+  await page.route(`**/api/v1/facility/${searchFacility.id}/`, (route) =>
+    route.fulfill({
+      json: {
+        ...searchFacility,
+        permissions: [],
+        features: [],
+        patient_instance_identifier_configs: [phoneConfig, abhaConfig],
+        patient_facility_identifier_configs: [patientName],
+      },
+    }),
+  );
+  await page.route("**/api/v1/patient/search/", (route) => {
+    const { config, value } = route.request().postDataJSON();
+    const results =
+      config === patientName.id && /^roh/i.test(value) ? [rohit] : [];
+    return route.fulfill({ json: { partial: false, results } });
+  });
+  const lookups: { config: string; value: string }[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/v1/patient/search/"))
+      lookups.push(request.postDataJSON());
+  });
+  await openSearch(page);
+
+  await test.step("Pick Patient Name", async () => {
+    await searchDialog(page)
+      .getByRole("combobox", { name: /^search field$/i })
+      .click();
+    await page.getByRole("option", { name: "Patient Name" }).click();
+    await expect(searchBox(page)).toHaveAttribute(
+      "placeholder",
+      "Type at least 3 letters",
+    );
+  });
+
+  await test.step("Two letters still wait for a click", async () => {
+    await searchBox(page).pressSequentially("ro", { delay: 50 });
+    await expect(
+      searchDialog(page).getByRole("option", { name: /^patient name ro$/i }),
+    ).toBeVisible();
+    expect(lookups).toHaveLength(0);
+  });
+
+  await test.step("The third letter lists the matching patients", async () => {
+    await searchBox(page).pressSequentially("h", { delay: 50 });
+    await expect
+      .poll(() => lookups.at(-1))
+      .toMatchObject({ config: patientName.id, value: "roh" });
+    await expect(
+      searchDialog(page).getByRole("option", { name: rohit.name }),
+    ).toBeVisible();
+  });
+
+  await test.step("More typing searches again", async () => {
+    await searchBox(page).pressSequentially("it", { delay: 50 });
+    await expect.poll(() => lookups.at(-1)?.value).toBe("rohit");
+    await expect(
+      searchDialog(page).getByRole("option", { name: rohit.name }),
+    ).toBeVisible();
+  });
+
+  // The floor holds on the way down too: no one- or two-letter query.
+  await test.step("Deleting below three letters ends the lookup", async () => {
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+    await expect(searchBox(page)).toHaveValue("ro");
+    await expect(
+      searchDialog(page).getByRole("option", { name: /^patient name ro$/i }),
+    ).toBeVisible();
+    await expect(
+      searchDialog(page).getByRole("option", { name: rohit.name }),
+    ).toBeHidden();
+    expect(lookups.map((lookup) => lookup.value)).not.toContain("ro");
+    expect(lookups.every((lookup) => lookup.value.length >= 3)).toBe(true);
+  });
+});
+
 test("a long search stays inside the dialog", async ({ page }) => {
   await addHospitalId(page);
   await openSearch(page);
@@ -362,6 +459,35 @@ test("opens as a drawer on mobile and finds a patient", async ({ page }) => {
     .getByRole("option", { name: fullPatient.name })
     .click();
   await expectPatientHome(page, fullPatient);
+});
+
+test("keeps the mobile search drawer opaque below browser chrome and the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSearch(page);
+  const drawer = searchDialog(page);
+
+  for (const { height, inset } of [
+    { height: 844, inset: 0 },
+    { height: 744, inset: 0 },
+    { height: 744, inset: 300 },
+    { height: 420, inset: 0 },
+    { height: 844, inset: 0 },
+  ]) {
+    await page.setViewportSize({ width: 390, height });
+    await expectDrawerBottomCoverage(drawer, inset);
+    await expect(searchBox(page)).toBeInViewport();
+    await expect(searchBox(page)).toBeFocused();
+  }
+
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await expectDrawerBottomCoverage(drawer, 300);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await headerSearch(page).click();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("Escape");
 });
 
 test("outside a facility, the search lists page actions only", async ({

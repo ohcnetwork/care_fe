@@ -1,3 +1,4 @@
+import { faker } from "@faker-js/faker";
 import {
   expect,
   type Locator,
@@ -8,7 +9,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import { filterSelectButton, waitForApiList, withSearch } from "./searchParams";
-import { expectToast } from "./ui";
+import { expectAndDismissToast, expectToast } from "./ui";
 
 /** Deterministic fixtures seeded by the setup project
  *  (tests/support/questionnaireE2EFixtures.ts). */
@@ -112,6 +113,126 @@ export async function getQuestionnaireIdBySlug(slug: string): Promise<string> {
  *  `/admin/questionnaires/{uuid}`). */
 export const QUESTIONNAIRE_DETAIL_URL = /\/questionnaires\/[0-9a-f-]+$/;
 
+/** The questionnaire id at the end of a detail page URL. */
+export function questionnaireIdFromUrl(url: string): string {
+  return new URL(url).pathname.split("/").at(-1) ?? "";
+}
+
+/** A question as the questionnaire API stores it. */
+export interface QuestionDefinition {
+  id: string;
+  link_id: string;
+  text: string;
+  type: string;
+  required?: boolean;
+  repeats?: boolean;
+  answer_option?: { value: string }[];
+  enable_when?: { question: string; operator: string; answer: unknown }[];
+  enable_behavior?: "all" | "any";
+  questions?: QuestionDefinition[];
+}
+
+/** A string question with a fresh id and link_id. */
+export function stringQuestion(text: string): QuestionDefinition {
+  return {
+    id: crypto.randomUUID(),
+    link_id: faker.string.alphanumeric(8),
+    text,
+    type: "string",
+  };
+}
+
+/** The questionnaire fields the specs read back from the API. */
+export interface QuestionnaireRecord {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  status: string;
+  subject_type: string;
+  internal_revision: number;
+  questions: QuestionDefinition[];
+}
+
+/**
+ * Creates an instance questionnaire through the API, for specs about what
+ * happens to a questionnaire once it exists. Pass a unique title and slug.
+ */
+export async function createQuestionnaireViaApi({
+  title,
+  slug,
+  description = "",
+  status = "draft",
+  subjectType = "encounter",
+  questions = [],
+}: {
+  title: string;
+  slug: string;
+  description?: string;
+  status?: "active" | "draft" | "retired";
+  subjectType?: "encounter" | "patient";
+  questions?: QuestionDefinition[];
+}): Promise<QuestionnaireRecord> {
+  const response = await fetch(`${apiBaseUrl()}/api/v1/questionnaire/`, {
+    method: "POST",
+    headers: adminApiHeaders(),
+    body: JSON.stringify({
+      title,
+      slug,
+      description,
+      version: "1.0",
+      status,
+      subject_type: subjectType,
+      auth_context: "instance",
+      organizations: [],
+      actions: [],
+      questions,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to create questionnaire: ${response.status} — ${await response.text()}`,
+    );
+  }
+  return (await response.json()) as QuestionnaireRecord;
+}
+
+/** Reads a questionnaire through the API. */
+export async function fetchQuestionnaireViaApi(
+  id: string,
+): Promise<QuestionnaireRecord> {
+  const response = await fetch(`${apiBaseUrl()}/api/v1/questionnaire/${id}/`, {
+    headers: adminApiHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to read questionnaire ${id}: ${response.status} — ${await response.text()}`,
+    );
+  }
+  return (await response.json()) as QuestionnaireRecord;
+}
+
+/**
+ * The badges next to the detail page's title: scope, status and version.
+ * They show the saved record, not the form's unsaved values.
+ */
+export function questionnaireHeaderBadges(page: Page, title: string): Locator {
+  return page
+    .getByRole("heading", { level: 1, name: title, exact: true })
+    .locator("..")
+    .locator('[data-slot="badge"]');
+}
+
+/** Picks a status on the detail page and saves it. */
+export async function saveQuestionnaireStatus(
+  page: Page,
+  status: "Active" | "Draft" | "Retired",
+): Promise<void> {
+  await questionnaireStatusRadio(page, status).click();
+  await page.getByRole("button", { name: "Save Questionnaire" }).click();
+  await expectAndDismissToast(page, "Questionnaire updated successfully");
+}
+
 /** Subject type radio labels of the create form. */
 export type QuestionnaireSubjectTypeLabel =
   "Patient" | "Encounter" | "Referral" | "Location" | "Device" | "Facility";
@@ -193,7 +314,7 @@ export async function createQuestionnaire(
 
 /** From the detail page, opens the question builder (`…/{id}/edit`). */
 export async function openQuestionBuilder(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Edit Questions" }).click();
+  await page.getByRole("link", { name: "Edit Questions" }).click();
   await page.waitForURL(/\/edit$/);
 }
 

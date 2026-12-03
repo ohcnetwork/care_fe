@@ -187,6 +187,26 @@ async function mockWorkspaceApi(
   const organizationAssignments = new Map(
     records.map((record) => [record.data.id, [roleOrganizations[0].id]]),
   );
+  const forms = [
+    {
+      id: faker.string.uuid(),
+      slug: "daily-progress-note",
+      title: "Daily progress note",
+      auth_context: "instance",
+      facility: null as string | null,
+      subject_type: "encounter",
+      status: "active",
+    },
+    {
+      id: faker.string.uuid(),
+      slug: "ward-checklist",
+      title: "Ward checklist",
+      auth_context: "facility",
+      facility: facilityId as string | null,
+      subject_type: "encounter",
+      status: "active",
+    },
+  ];
 
   await page.addInitScript(() => {
     localStorage.setItem("care_access_token", "workspace-editor-test");
@@ -271,6 +291,39 @@ async function mockWorkspaceApi(
         await route.fulfill({
           status: organization ? 200 : 404,
           json: organization ?? { detail: "Organization not found" },
+        });
+        return;
+      }
+      if (method === "GET" && pathname === "/api/v1/questionnaire/") {
+        const param = (key: string) => url.searchParams.get(key);
+        const matching = forms.filter(
+          (form) =>
+            (!param("slug") ||
+              form.slug.toLowerCase() === param("slug")?.toLowerCase()) &&
+            form.title
+              .toLowerCase()
+              .includes(param("title")?.toLowerCase() ?? "") &&
+            (!param("auth_context") ||
+              form.auth_context === param("auth_context")) &&
+            (!param("facility_or_instance") ||
+              form.facility === null ||
+              form.facility === param("facility_or_instance")) &&
+            (!param("subject_type") ||
+              form.subject_type === param("subject_type")) &&
+            (!param("status") || form.status === param("status")),
+        );
+        await route.fulfill({
+          json: { count: matching.length, results: matching },
+        });
+        return;
+      }
+      if (method === "GET" && pathname.startsWith("/api/v1/questionnaire/")) {
+        const form = forms.find(
+          (item) => pathname === `/api/v1/questionnaire/${item.id}/`,
+        );
+        await route.fulfill({
+          status: form ? 200 : 404,
+          json: form ?? { detail: "Not found." },
         });
         return;
       }
@@ -464,6 +517,7 @@ async function mockWorkspaceApi(
     assignments,
     roleOrganizations,
     organizationAssignments,
+    forms,
     user,
   };
 }
@@ -690,9 +744,11 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
                 type: "questionnaire_responses",
                 title: "Progress notes",
                 config: {
+                  questionnaire: api.forms[0].id,
                   questionnaire_slug: "daily-progress-note",
                   limit: 1,
                   only_unstructured: true,
+                  include_other_encounters: true,
                   role: api.roleOrganizations[0].id,
                 },
               },
@@ -816,11 +872,22 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     await settings
       .getByRole("textbox", { name: "Title shown to users", exact: true })
       .fill("Progress notes");
-    await settings
-      .getByRole("textbox", { name: "Form slug", exact: true })
-      .fill("daily-progress-note");
+    await settings.getByRole("combobox", { name: "Form", exact: true }).click();
+    const dailyNote = page.getByRole("option", {
+      name: "Daily progress note",
+      exact: true,
+    });
+    await expect(dailyNote).toBeVisible();
+    // An instance workspace offers instance forms only.
+    await expect(
+      page.getByRole("option", { name: "Ward checklist", exact: true }),
+    ).toHaveCount(0);
+    await dailyNote.click();
     await settings
       .getByRole("checkbox", { name: "Form responses only", exact: true })
+      .check();
+    await settings
+      .getByRole("checkbox", { name: "Include other encounters", exact: true })
       .check();
     await settings
       .getByRole("combobox", { name: "Author role", exact: true })
@@ -1008,14 +1075,20 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     await closeSectionSettings(page);
     await openSectionSettings(page, "Progress notes");
     await expect(
-      settings.getByRole("textbox", { name: "Form slug", exact: true }),
-    ).toHaveValue("daily-progress-note");
+      settings.getByRole("combobox", { name: "Form", exact: true }),
+    ).toHaveText("Daily progress note");
     await expect(
       settings.getByRole("spinbutton", { name: "Latest results", exact: true }),
     ).toHaveValue("1");
     await expect(
       settings.getByRole("checkbox", {
         name: "Form responses only",
+        exact: true,
+      }),
+    ).toBeChecked();
+    await expect(
+      settings.getByRole("checkbox", {
+        name: "Include other encounters",
         exact: true,
       }),
     ).toBeChecked();
@@ -1045,6 +1118,89 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     expect(JSON.parse(await json.inputValue())).toEqual(template);
     expect(api.writes).toHaveLength(1);
   });
+});
+
+test("saving re-links copied response sections by slug and holds sections it cannot match", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  const responses = (title: string, config: Record<string, string>) => ({
+    type: "questionnaire_responses",
+    title,
+    config,
+  });
+  // Form ids from another instance; only the first slug exists here.
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "notes",
+        title: "Notes",
+        columns: [
+          {
+            span: 12,
+            widgets: [
+              responses("Progress notes", {
+                questionnaire: faker.string.uuid(),
+                questionnaire_slug: "Daily-Progress-Note",
+              }),
+              responses("Discharge forms", {
+                questionnaire: faker.string.uuid(),
+                questionnaire_slug: "retired-form",
+              }),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const settings = sectionSettings(page);
+  const save = page.getByRole("button", { name: "Save Changes", exact: true });
+  const heldSave = page
+    .getByRole("alert")
+    .filter({ hasText: "Pick the form again" });
+
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openGeneralSettings(page);
+  await page
+    .getByRole("textbox", { name: "Description", exact: true })
+    .fill("Copied from another instance");
+  await save.click();
+  await expect(heldSave).toContainText("Notes: Discharge forms");
+  await expect(heldSave).not.toContainText("Progress notes");
+  expect(api.writes).toEqual([]);
+
+  await openSectionSettings(page, "Discharge forms");
+  await expect(
+    settings.getByText("This form isn't on this instance. Pick it again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await settings.getByRole("combobox", { name: "Form", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Daily progress note", exact: true })
+    .click();
+  await closeSectionSettings(page);
+  await save.click();
+  await expect.poll(() => api.writes.length).toBe(1);
+  const saved = api.writes[0].body as {
+    template: { pages: { columns: { widgets: { config: unknown }[] }[] }[] };
+  };
+  expect(
+    saved.template.pages[0].columns[0].widgets.map((widget) => widget.config),
+  ).toEqual([
+    {
+      questionnaire: api.forms[0].id,
+      questionnaire_slug: "daily-progress-note",
+    },
+    {
+      questionnaire: api.forms[0].id,
+      questionnaire_slug: "daily-progress-note",
+    },
+  ]);
+  await expect(heldSave).toBeHidden();
 });
 
 test("instance organization access searches, replaces, and clears grants while preserving failed drafts", async ({
@@ -2525,6 +2681,7 @@ test("history screens reject encounter status filters and offer to clear them", 
                 visible_when: { "encounter.status": ["in_progress"] },
               },
               { type: "allergies", title: "Allergy history" },
+              { type: "questionnaire_responses", title: "Earlier notes" },
             ],
           },
         ],
@@ -2545,6 +2702,22 @@ test("history screens reject encounter status filters and offer to clear them", 
   const settings = sectionSettings(page);
   await expect(
     settings.getByRole("combobox", { name: "Show this section", exact: true }),
+  ).toHaveCount(0);
+  await closeSectionSettings(page);
+
+  // History screens already list every encounter's responses.
+  await openSectionSettings(page, "Earlier notes");
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Form responses only",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Include other encounters",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await closeSectionSettings(page);
 
@@ -2614,6 +2787,7 @@ test("history screens reject encounter status filters and offer to clear them", 
               widgets: [
                 { type: "diagnosis", title: "Past diagnoses" },
                 { type: "allergies", title: "Allergy history" },
+                { type: "questionnaire_responses", title: "Earlier notes" },
               ],
             },
           ],
