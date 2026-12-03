@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -8,16 +9,25 @@ test.use({ storageState: "tests/.auth/user.json" });
 // search schema (`invoiceShowSearch` in `src/lib/router/search/billing.ts`),
 // and keeps its query string when the payment sheet opens and closes.
 
-/** Opens the first issued invoice of the facility; returns its path. */
+/**
+ * Opens an issued invoice of the facility that takes payments; returns its
+ * path. Issued refunds take a credit note instead, and fixtures can list one
+ * first.
+ */
 async function openIssuedInvoice(page: Page, facilityId: string) {
-  await page.goto(`/facility/${facilityId}/billing/invoices?status=issued`);
-  await page
-    .locator('[data-slot="table-body"] [data-slot="table-row"]')
-    .first()
-    .getByRole("link", { name: /see invoice/i })
-    .click();
-  await expect(page).toHaveURL(/\/billing\/invoices\/[0-9a-f-]+$/);
-  return new URL(page.url()).pathname;
+  const response = await page.request.get(
+    `${getApiUrl()}/api/v1/facility/${facilityId}/invoice/`,
+    { headers: getApiHeaders(), params: { status: "issued", limit: 100 } },
+  );
+  expect(response.ok(), await response.text()).toBe(true);
+  const { results } = (await response.json()) as {
+    results: { id: string; is_refund: boolean }[];
+  };
+  const invoice = results.find(({ is_refund }) => !is_refund);
+  expect(invoice, "The facility must have an issued invoice").toBeDefined();
+  const invoicePath = `/facility/${facilityId}/billing/invoices/${invoice!.id}`;
+  await page.goto(invoicePath);
+  return invoicePath;
 }
 
 test.describe("Invoice page search params", () => {

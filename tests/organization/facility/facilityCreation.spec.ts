@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { expectToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -155,12 +156,7 @@ test.describe("Facility Creation", () => {
     address = faker.location.streetAddress();
 
     await mockLocationSearch(page);
-    await page.goto("/");
-    await page.getByRole("tab", { name: "Governance" }).click();
-    await page
-      .getByRole("link", { name: /Government$/ })
-      .first()
-      .click();
+    await openFixtureGovernmentOrganization(page);
     await page.getByRole("tab", { name: "Facilities" }).click();
   });
 
