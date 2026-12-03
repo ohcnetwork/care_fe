@@ -1,11 +1,11 @@
-import type { Page } from "@playwright/test";
-import { devices, expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
   createQuestionnaire,
 } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import type { Page } from "tests/test";
+import { devices, expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { APIRequestContext, expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { APIRequestContext, expect, test } from "tests/test";
 
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import fs from "fs";
 import {
   KITCHEN_SINK_FACILITY_SLUG,
@@ -9,6 +8,7 @@ import {
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

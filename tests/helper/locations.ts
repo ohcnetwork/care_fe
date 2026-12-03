@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext } from "tests/test";
 
 import { adminApiHeaders, apiBaseUrl } from "./questionnaireV2";
 

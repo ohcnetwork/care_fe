@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { departmentTrigger } from "tests/helper/departmentSelect";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 const DEPT_COUNT = 25; // > PAGE_LIMIT (20) to trigger infinite scroll
 const DEPT_PREFIX = "ScrollTest";

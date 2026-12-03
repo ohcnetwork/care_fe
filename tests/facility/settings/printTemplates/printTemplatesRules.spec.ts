@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import type { FacilityRead } from "@/types/facility/facility";
 import type { PrintTemplate } from "@/types/facility/printTemplate";

@@ -90,10 +90,12 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      # Instrumented with Istanbul so the tests can report code coverage.
       - name: Build application
         run: npm run build
         env:
           NODE_ENV: production
+          COVERAGE: "true"
 
       - name: Save build and node_modules to cache
         uses: actions/cache/save@v6
@@ -357,6 +359,16 @@ jobs:
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-vite-modules.zip
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results-vite.json
 
+      # Each worker saved the coverage of its pages in .nyc_output/.
+      - name: Generate coverage report
+        if: ${{ !cancelled() }}
+        run: |
+          if ls .nyc_output/*.json > /dev/null 2>&1; then
+            npx nyc report --reporter=lcovonly --report-dir=coverage
+          else
+            echo "::warning::No coverage was collected in shard ${{ matrix.shard }}"
+          fi
+
       - name: Annotate test failure
         if: failure() && (steps.test.conclusion == 'failure' || steps.vite-modules.conclusion == 'failure')
         run: |
@@ -375,6 +387,7 @@ jobs:
             test-results-vite/
             test-results.json
             test-results-vite.json
+            coverage/lcov.info
           retention-days: 7
 
   # Aggregate results and create final report
@@ -448,6 +461,28 @@ jobs:
           else
             echo "::warning::No Playwright blob reports were uploaded"
           fi
+
+      # One upload with the reports of all shards, so that Codecov comments
+      # on the PR once, with the coverage of the whole run.
+      - name: Find coverage reports
+        if: steps.skipped.outputs.skipped == 'false'
+        id: coverage
+        run: |
+          files=$(find all-results -type f -name lcov.info | sort | paste -sd, -)
+          if [ -z "$files" ]; then
+            echo "::warning::No coverage reports were uploaded"
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+      - name: Upload coverage to Codecov
+        if: steps.coverage.outputs.files != ''
+        uses: codecov/codecov-action@v6
+        with:
+          files: ${{ steps.coverage.outputs.files }}
+          disable_search: true
+          flags: e2e
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Merge test results
         if: steps.skipped.outputs.skipped == 'false'

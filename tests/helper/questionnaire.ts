@@ -1,7 +1,7 @@
-import { type Page, expect } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { questionBlock } from "tests/helper/questionnaireV2";
+import { type Page, expect } from "tests/test";
 
 /**
  * Fill-flow interaction helpers, targeting the v2 fill page (the one-scroll

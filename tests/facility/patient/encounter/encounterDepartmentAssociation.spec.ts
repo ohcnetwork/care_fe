@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
 import { selectFirstAvailableDepartment } from "tests/helper/departmentSelect";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

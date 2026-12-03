@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
 import { BODY_SITES, KNOWN_USERNAMES } from "tests/helper/commonConstants";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { selectFromCommand, selectFromValueSet } from "tests/helper/ui";
+import { expect, type Page } from "tests/test";
 
 export const ACTIVITY_DEFINITIONS = [
   "Urinalysis",

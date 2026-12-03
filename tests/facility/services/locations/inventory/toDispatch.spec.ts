@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { openFacilityService } from "tests/facility/services/helpers";
 import { waitForOrderUpdate } from "tests/helper/inventory";
+import { expect, Page, test } from "tests/test";
 
 import { getFacilityId } from "tests/support/facilityId";
 

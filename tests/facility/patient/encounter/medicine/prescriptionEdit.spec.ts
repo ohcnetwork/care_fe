@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { format, subDays } from "date-fns";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 import {
   frequencies,
   instructions,

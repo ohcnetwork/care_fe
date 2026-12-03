@@ -1,4 +1,10 @@
 import { faker } from "@faker-js/faker";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createTestPatient } from "tests/helper/patient";
+import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { expectToast } from "tests/helper/ui";
+import { DEFAULT_DISPOSABLE_USER_PASSWORD } from "tests/helper/user";
+import { getFacilityId } from "tests/support/facilityId";
 import {
   type Browser,
   type BrowserContext,
@@ -6,13 +12,7 @@ import {
   type Page,
   type Response,
   test,
-} from "@playwright/test";
-import { createTestEncounter } from "tests/helper/encounter";
-import { createTestPatient } from "tests/helper/patient";
-import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
-import { DEFAULT_DISPOSABLE_USER_PASSWORD } from "tests/helper/user";
-import { getFacilityId } from "tests/support/facilityId";
+} from "tests/test";
 
 /**
  * A user who can read an encounter but cannot write to it must not be able

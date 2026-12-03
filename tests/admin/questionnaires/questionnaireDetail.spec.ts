@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createQuestionnaire,
   openQuestionBuilder,
   selectQuestionnaireStatusTab,
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

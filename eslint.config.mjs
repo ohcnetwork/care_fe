@@ -341,6 +341,26 @@ const config = [
     },
   },
 
+  // tests/test.ts adds the fixtures that collect code coverage.
+  {
+    files: ["tests/**/*.ts"],
+    ignores: ["tests/test.ts", "tests/globalSetup.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              message:
+                'Import from "tests/test", which collects code coverage from the pages of each test.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // Add prettier recommended config last
   eslintPluginPrettierRecommended,
 ];

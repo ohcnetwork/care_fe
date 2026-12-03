@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   checkVisibility,
   createQuestionnaireEncounter,
@@ -12,6 +11,7 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 import { getQuestionnaireId } from "tests/support/questionnaireId";
+import { expect, test } from "tests/test";
 
 test.describe("Enable When — 'exists' operator (answer: false)", () => {
   test.use({ storageState: "tests/.auth/user.json" });

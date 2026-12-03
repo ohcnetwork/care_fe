@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { createReferralFixture } from "tests/helper/referrals";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

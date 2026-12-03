@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { clickTabOrMenuItem } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import type { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 

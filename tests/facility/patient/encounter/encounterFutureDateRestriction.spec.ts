@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   getEncounterCreateDialog as getEncounterDialog,
   getFutureDateButtonFromCalendar,
@@ -6,6 +5,7 @@ import {
   openCreateEncounterDialog,
   selectRandomEncounterClass,
 } from "tests/facility/patient/encounter/encounterFormHelpers";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
