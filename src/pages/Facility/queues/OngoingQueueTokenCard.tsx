@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -356,18 +357,18 @@ function OngoingQueueTokenCardInner({
             </DropdownMenu>
           </div>
           <div className="flex w-full md:w-auto items-center flex-wrap gap-2 md:gap-3">
-            <Button variant="outline" asChild size="sm">
-              <Link
-                to="/facility/$facilityId/queue/$queueId/token/$tokenId"
-                params={{
-                  facilityId,
-                  queueId: token.queue.id,
-                  tokenId: token.id,
-                }}
-              >
-                {t("encounter")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              size="sm"
+              to="/facility/$facilityId/queue/$queueId/token/$tokenId"
+              params={{
+                facilityId,
+                queueId: token.queue.id,
+                tokenId: token.id,
+              }}
+            >
+              {t("encounter")}
+            </ButtonLink>
             <div className="flex gap-2 items-center justify-center p-1 bg-gray-100 border border-gray-200 rounded-lg">
               <Badge
                 variant={QUEUE_TOKEN_STATUS_COLORS[getQueueTokenStatus(token)]}

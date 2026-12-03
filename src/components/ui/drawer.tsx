@@ -73,9 +73,9 @@ type DrawerSize = keyof typeof drawerContainerClasses;
 const drawerHeightClasses = {
   auto: "",
   fixed:
-    "data-[swipe-axis=y]:h-[calc(80dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(36rem,calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-1rem))]",
+    "data-[swipe-axis=y]:h-[calc(80dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(calc(36rem+var(--drawer-keyboard-inset,0px)),calc(100dvh-env(safe-area-inset-top,0px)-1rem))]",
   child:
-    "data-[swipe-axis=y]:h-[calc(70dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(32rem,calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-1rem))]",
+    "data-[swipe-axis=y]:h-[calc(70dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(calc(32rem+var(--drawer-keyboard-inset,0px)),calc(100dvh-env(safe-area-inset-top,0px)-1rem))]",
 } as const;
 
 type DrawerHeight = keyof typeof drawerHeightClasses;
@@ -412,9 +412,11 @@ function DrawerContent({
               "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=y]:data-nested-drawer-open:h-(--stack-height)",
               // Axis: x
               "data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:flex-row",
-              // Direction: down
-              "data-[swipe-direction=down]:bottom-[var(--drawer-keyboard-inset,0px)] data-[swipe-direction=down]:origin-bottom",
-              "data-[swipe-direction=down]:before:pointer-events-none data-[swipe-direction=down]:before:absolute data-[swipe-direction=down]:before:inset-x-0 data-[swipe-direction=down]:before:top-full data-[swipe-direction=down]:before:h-[var(--drawer-keyboard-inset,0px)] data-[swipe-direction=down]:before:bg-popover/80 data-[swipe-direction=down]:before:backdrop-blur-md",
+              // Direction: down. The panel stays on the viewport's bottom edge;
+              // the keyboard inset is a spacer inside it (see below), so its
+              // own surface covers the strip above the keyboard and its edge
+              // doesn't jump when the inset arrives.
+              "data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:origin-bottom",
               "data-[swipe-direction=down]:[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)]",
               "data-[swipe-direction=down]:[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)-var(--stack-peek-offset)-(var(--stack-shrink)*var(--stack-height)))]",
               // Direction: up
@@ -444,7 +446,8 @@ function DrawerContent({
                     // Callers override the popup's max-height, so the room left
                     // above the keyboard is enforced on the content instead.
                     "group-data-[swipe-axis=y]/drawer-popup:max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-3rem)]",
-                    "transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text",
+                    // max-height follows the keyboard inset on the spacer's curve.
+                    "[transition:opacity_300ms_cubic-bezier(0.45,1.005,0,1.005),max-height_450ms_cubic-bezier(0.22,1,0.36,1)] select-text motion-reduce:transition-opacity",
                     "group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100",
                     "group-data-swiping/drawer-popup:select-none",
                   )}
@@ -453,6 +456,15 @@ function DrawerContent({
                 </DrawerPrimitive.Content>
               </DrawerContentSizeContext.Provider>
             </InsideDrawerContext.Provider>
+            {swipeDirection === "down" && (
+              // Base UI sets the inset as the keyboard starts to rise, so the
+              // spacer grows on the popup's own curve instead of at once.
+              <div
+                aria-hidden="true"
+                data-slot="drawer-keyboard-spacer"
+                className="h-(--drawer-keyboard-inset,0px) shrink-0 transition-[height] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              />
+            )}
           </DrawerPrimitive.Popup>
         </DrawerPrimitive.Viewport>
       </KeyboardProvider>

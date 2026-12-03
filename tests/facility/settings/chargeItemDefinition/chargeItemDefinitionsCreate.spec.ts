@@ -142,7 +142,7 @@ test.describe("Charge Item Definition Creation", () => {
     await page.waitForURL("**/charge_item_definitions/**");
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByRole("link", { name: "Edit" }).first().click();
     await expect(
       page.getByRole("textbox", { name: /base price/i }),
     ).toHaveValue("-25.50");
@@ -173,7 +173,7 @@ test.describe("Charge Item Definition Creation", () => {
     await page.waitForURL("**/charge_item_definitions/**");
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByRole("link", { name: "Edit" }).first().click();
     await expect(page.getByRole("textbox", { name: /title/i })).toHaveValue(
       title,
     );

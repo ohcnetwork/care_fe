@@ -19,6 +19,7 @@ import {
   Monitor,
   PanelsTopLeft,
   Pill,
+  ShieldAlert,
   Syringe,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,7 +36,9 @@ import { useCareAppTabs } from "@/hooks/useCareApps";
 import { cn } from "@/lib/utils";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
 import { EncounterTab } from "@/pages/Encounters/EncounterNavigation";
+import { EncounterProgressAction } from "@/pages/Encounters/EncounterProgressAction";
 import { EncounterConsentsTab } from "@/pages/Encounters/tabs/consents";
+import { EncounterDetectedIssuesTab } from "@/pages/Encounters/tabs/detected-issues";
 import { EncounterDevicesTab } from "@/pages/Encounters/tabs/devices";
 import { EncounterFilesTab } from "@/pages/Encounters/tabs/files";
 import { EncounterImmunizationsTab } from "@/pages/Encounters/tabs/immunizations";
@@ -48,7 +51,10 @@ import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { EncounterWorkspaceContent } from "@/pages/Encounters/workspace/EncounterWorkspaceContent";
 import { EncounterWorkspaceSwitcher } from "@/pages/Encounters/workspace/EncounterWorkspaceSwitcher";
 import { PLUGIN_Component } from "@/PluginEngine";
-import { EncounterRead } from "@/types/emr/encounter/encounter";
+import {
+  EncounterRead,
+  inactiveEncounterStatus,
+} from "@/types/emr/encounter/encounter";
 import { PatientRead } from "@/types/emr/patient/patient";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { navigateBackFrom } from "@/Utils/navigationTrail";
@@ -151,6 +157,14 @@ export const EncounterShow = (props: Props) => {
       hideTitle: true,
       shortcutId: "encounter-overview",
     },
+    detected_issues: {
+      icon: ShieldAlert,
+      label: t("detected_issues"),
+      visible: selectedEncounterPermissions.canReadDetectedIssue,
+      // Keyed by the encounter: a report that is being written belongs to
+      // one encounter, and must not carry over to the next one selected.
+      component: <EncounterDetectedIssuesTab key={selectedEncounterId} />,
+    },
     responses: {
       icon: MessageCircle,
       label: t(`ENCOUNTER_TAB__qnr_responses`),
@@ -161,8 +175,15 @@ export const EncounterShow = (props: Props) => {
           encounterId={selectedEncounterId}
           canAccess={canAccess}
           readOnly={!canWriteClinicalData}
+          heading={
+            <h1 className="min-w-0 truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {t(`ENCOUNTER_TAB__qnr_responses`)}
+            </h1>
+          }
         />
       ),
+      // The tab draws its own heading, on the same row as its filters.
+      hideTitle: true,
       shortcutId: "responses",
     },
     observations: {
@@ -349,6 +370,14 @@ export const EncounterShow = (props: Props) => {
           isLoading={isSelectedEncounterLoading}
           isHistorical={selectedEncounterId !== primaryEncounterId}
           onReturnToCurrent={() => setSelectedEncounter(null)}
+          actions={
+            selectedEncounterId === primaryEncounterId &&
+            !primaryEncounter.appointment?.id &&
+            canWritePrimaryEncounter &&
+            !inactiveEncounterStatus.includes(primaryEncounter.status) && (
+              <EncounterProgressAction encounter={primaryEncounter} />
+            )
+          }
           editUrl={
             canWriteSelectedEncounter && facilityId
               ? appendReferralNativeContext(

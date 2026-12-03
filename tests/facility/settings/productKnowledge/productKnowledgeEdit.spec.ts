@@ -73,7 +73,7 @@ test.describe("Product Knowledge Edit operations", () => {
       .filter({ hasText: productName })
       .getByRole("link", { name: "View" })
       .click();
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("link", { name: "Edit" }).click();
 
     const editedName = productName + " Edited";
     const productType = faker.helpers.arrayElement(productTypeOptions);

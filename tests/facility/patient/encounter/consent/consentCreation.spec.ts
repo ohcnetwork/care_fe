@@ -59,7 +59,7 @@ function detailFieldValue(page: Page, heading: string) {
 function firstConsentCard(page: Page) {
   return page
     .locator('[data-slot="card"]')
-    .filter({ has: page.getByRole("button", { name: "See Details" }) })
+    .filter({ has: page.getByRole("link", { name: "See Details" }) })
     .first();
 }
 
@@ -70,7 +70,7 @@ function firstConsentCard(page: Page) {
  */
 async function openNewestConsentDetails(page: Page) {
   await goToConsentsTab(page);
-  await page.getByRole("button", { name: "See Details" }).first().click();
+  await page.getByRole("link", { name: "See Details" }).first().click();
 }
 
 /** Open the "Add Consent" sheet */

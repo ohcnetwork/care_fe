@@ -373,11 +373,12 @@ test("diagnosis edits survive remount and local draft recovery while fresh serve
   await expect(page.getByText(/unsaved entry from/i)).toBeVisible();
   await page.getByRole("button", { name: /resume/i }).click();
   await expect(note).toHaveValue("Unsaved clinician note");
+  // Match the severity select by its options, not its position in the row.
   await expect(
     section
       .getByRole("row", { name: /Draft recovery diagnosis/ })
       .getByRole("combobox")
-      .nth(1),
+      .filter({ hasText: /^(Mild|Moderate|Severe)$/ }),
   ).toHaveText("Severe");
 });
 

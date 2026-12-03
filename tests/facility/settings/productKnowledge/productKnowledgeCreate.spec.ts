@@ -167,7 +167,7 @@ test.describe("Product Knowledge Creation", () => {
       .click();
     await expect(page.getByRole("heading").getByText(name)).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByRole("link", { name: "Edit" }).first().click();
     await expect(
       page.getByRole("textbox", { name: /name/i }).first(),
     ).toHaveValue(name);

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Menu } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Menu, Printer } from "lucide-react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Autocomplete from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Drawer,
   DrawerBody,
@@ -22,10 +23,12 @@ import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useScopedQueryParams } from "@/hooks/useScopedQueryParams";
+import { navigate } from "@/lib/router/navigate";
 import { diagnosticReportListSearch } from "@/lib/router/search/encounter";
 import { cn } from "@/lib/utils";
 import { DiagnosticReportDetailCard } from "@/pages/Encounters/DiagnosticReportDetailCard";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
+import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import {
   DIAGNOSTIC_REPORT_STATUS_COLORS,
@@ -51,7 +54,7 @@ function LeftCard({ report, isActive, onClick }: LeftCardProps) {
       aria-current={isActive ? "true" : undefined}
       onClick={onClick}
       className={cn(
-        "h-auto w-full justify-start whitespace-normal p-3 text-left text-sm font-normal tracking-normal border border-border hover:border-primary-500 transition-colors rounded-md",
+        "h-auto min-w-0 flex-1 justify-start whitespace-normal p-3 text-left text-sm font-normal tracking-normal border border-border hover:border-primary-500 transition-colors rounded-md",
         isActive && "border-primary-600 bg-primary-50",
       )}
     >
@@ -64,7 +67,7 @@ function LeftCard({ report, isActive, onClick }: LeftCardProps) {
           <div className="text-xs text-muted-foreground">
             {formatDateTime(report.created_date)}
           </div>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex flex-wrap items-center gap-2 mt-1">
             <Badge
               variant={DIAGNOSTIC_REPORT_STATUS_COLORS[report.status]}
               className="text-xs"
@@ -97,7 +100,19 @@ interface LeftPanelProps {
   onReportClick: (report: DiagnosticReportRead) => void;
   onActivityDefinitionChange: (activityDefinition: string | undefined) => void;
   scrollRef: (node?: Element | null) => void;
+  selection?: PrintSelection;
 }
+
+interface PrintSelection {
+  ids: Set<string>;
+  onChange: (ids: Set<string>) => void;
+  onSelectAll: (checked: boolean) => void;
+  isSelectingAll: boolean;
+  onPrint: () => void;
+}
+
+// Keeps the print URL within server length limits
+const MAX_PRINT_REPORTS = 50;
 
 function LeftPanel({
   reports,
@@ -110,9 +125,16 @@ function LeftPanel({
   onReportClick,
   onActivityDefinitionChange,
   scrollRef,
+  selection,
 }: LeftPanelProps) {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
+  const selectAllId = useId();
+  const tickedCount = selection
+    ? reports.filter(({ id }) => selection.ids.has(id)).length
+    : 0;
+  const allTicked = reports.length > 0 && tickedCount === reports.length;
+  const tooMany = tickedCount > MAX_PRINT_REPORTS;
 
   const { data: activityDefinitionsData, isLoading: isSearching } = useQuery({
     queryKey: ["activityDefinitions", facilityId, searchQuery],
@@ -150,13 +172,64 @@ function LeftPanel({
         </div>
       )}
 
+      {selection && reports.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={selectAllId}
+              aria-label={t("select_all")}
+              checked={allTicked}
+              indeterminate={tickedCount > 0 && !allTicked}
+              disabled={selection.isSelectingAll}
+              onCheckedChange={selection.onSelectAll}
+            />
+            <label
+              htmlFor={selectAllId}
+              className="text-sm font-medium cursor-pointer"
+            >
+              {t("select_all")}
+            </label>
+          </div>
+          <Button
+            variant="outline"
+            disabled={!tickedCount || tooMany || selection.isSelectingAll}
+            onClick={selection.onPrint}
+          >
+            <Printer />
+            {t("print_selected")}
+          </Button>
+          {tooMany && (
+            <p className="w-full text-xs text-muted-foreground">
+              {t("max_items_selected_limit_warning", {
+                count: MAX_PRINT_REPORTS,
+              })}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto">
         {isLoading ? (
           <CardListSkeleton count={6} />
         ) : (
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-1 gap-2">
             {reports.map((report) => (
-              <li key={report.id}>
+              <li key={report.id} className="flex items-center gap-2">
+                {selection && (
+                  <Checkbox
+                    checked={selection.ids.has(report.id)}
+                    onCheckedChange={(checked) => {
+                      const next = new Set(selection.ids);
+                      if (checked) next.add(report.id);
+                      else next.delete(report.id);
+                      selection.onChange(next);
+                    }}
+                    aria-label={`${
+                      report.service_request?.title ||
+                      t("diagnostic_report", { count: 1 })
+                    }, ${formatDateTime(report.created_date)}`}
+                  />
+                )}
                 <LeftCard
                   report={report}
                   isActive={selectedReportId === report.id}
@@ -201,11 +274,26 @@ export const DiagnosticReportsTab = ({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const isMobile = useBreakpoints({ default: true, md: false });
 
+  const [ticks, setTicks] = useState({
+    filter: activityDefinition,
+    ids: new Set<string>(),
+  });
+  // Reset on any filter change, including Back
+  if (ticks.filter !== activityDefinition) {
+    setTicks({ filter: activityDefinition, ids: new Set() });
+  }
+  const printIds =
+    ticks.filter === activityDefinition ? ticks.ids : new Set<string>();
+  const setPrintIds = (ids: Set<string>) =>
+    setTicks({ filter: activityDefinition, ids });
+  const [isSelectingAll, setIsSelectingAll] = useState(false);
+
   const {
     data: reportsData,
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    fetchNextPage,
     ref,
   } = useInfiniteList({
     queryKey: [
@@ -221,13 +309,60 @@ export const DiagnosticReportsTab = ({
     }),
   });
 
-  const allReports = reportsData?.results ?? [];
+  const listReports = (data = reportsData) => {
+    // Offset pages repeat a report added mid-scroll
+    const unique = new Map(
+      (data?.results ?? []).map((report) => [report.id, report]),
+    );
+    return [...unique.values()].filter(
+      (report) =>
+        !activityDefinition ||
+        report.service_request?.title === activityDefinition,
+    );
+  };
 
-  const reports = activityDefinition
-    ? allReports.filter((r) => r.service_request?.title === activityDefinition)
-    : allReports;
+  const reports = listReports();
 
   const selectedReport = reports.find((r) => r.id === reportId) || reports[0];
+
+  const handleSelectAll = async (checked: boolean) => {
+    let data = reportsData;
+    if (checked && hasNextPage) {
+      setIsSelectingAll(true);
+      let result = await fetchNextPage();
+      while (result.hasNextPage && !result.isError) {
+        result = await fetchNextPage();
+      }
+      setIsSelectingAll(false);
+      data = result.data;
+    }
+    setPrintIds(new Set(checked ? listReports(data).map(({ id }) => id) : []));
+  };
+
+  const handlePrint = () => {
+    // List order, not tick order
+    const ids = reports
+      .filter(({ id }) => printIds.has(id))
+      .map(({ id }) => id);
+    navigate({
+      href: buildEncounterUrl(
+        patientId,
+        `/diagnostic_reports/${ids.join(",")}/print`,
+        facilityId,
+      ),
+    });
+  };
+
+  // Only an encounter's reports share one facility's letterhead
+  const selection: PrintSelection | undefined = encounterId
+    ? {
+        ids: printIds,
+        onChange: setPrintIds,
+        onSelectAll: handleSelectAll,
+        isSelectingAll,
+        onPrint: handlePrint,
+      }
+    : undefined;
 
   const handleReportClick = (report: DiagnosticReportRead) => {
     setQueryParams({ ...qParams, reportId: report.id });
@@ -279,6 +414,7 @@ export const DiagnosticReportsTab = ({
           onReportClick={handleReportClick}
           onActivityDefinitionChange={handleActivityDefinitionChange}
           scrollRef={ref}
+          selection={selection}
         />
       </div>
 
@@ -309,6 +445,7 @@ export const DiagnosticReportsTab = ({
                   onReportClick={handleReportClick}
                   onActivityDefinitionChange={handleActivityDefinitionChange}
                   scrollRef={ref}
+                  selection={selection}
                 />
               </DrawerBody>
             </DrawerContent>

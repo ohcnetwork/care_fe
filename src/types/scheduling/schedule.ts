@@ -46,10 +46,13 @@ export interface AvailabilityDateTime {
  * Encounter type, departments and care team applied to encounters created
  * from a schedule's appointments. Only detail responses (schedule and
  * appointment retrieve) include them; list responses omit them, except
- * `encounter_type`, which schedule list responses also include.
+ * `encounter_type` and `questionnaire_id`, which schedule list responses also
+ * include.
  */
 export interface ScheduleEncounterDefaults {
   encounter_type?: EncounterClass | null;
+  /** The form to open right after an encounter is created from an appointment. */
+  questionnaire_id?: string | null;
   organizations?: FacilityOrganizationRead[];
   care_team?: CareTeamResponse[];
 }
@@ -59,6 +62,7 @@ export interface ScheduleEncounterDefaultsRequest {
   organizations?: string[];
   care_team?: CareTeamMember[];
   encounter_type?: EncounterClass | null;
+  questionnaire_id?: string | null;
 }
 
 export interface ScheduleTemplate extends ScheduleEncounterDefaults {

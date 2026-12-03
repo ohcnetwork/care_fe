@@ -145,7 +145,7 @@ test.describe("Delivery order form search params", () => {
         .getByRole("cell")
         .first()
         .textContent())!.trim();
-      await pendingOrder.getByRole("button", { name: "See Details" }).click();
+      await pendingOrder.getByRole("link", { name: "See Details" }).click();
       await expect(
         page.getByRole("heading", { name: orderName, exact: true }),
       ).toBeVisible();

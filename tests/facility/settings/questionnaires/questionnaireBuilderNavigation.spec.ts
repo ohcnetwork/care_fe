@@ -107,6 +107,132 @@ test.describe("Questionnaire v2 builder navigation", () => {
         nav.getByRole("button", { name: `${titles[1]} (Copy)` }),
       ).toBeHidden();
     });
+
+    await test.step("The delete persists through save and reload", async () => {
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expectToast(page, "Questionnaire updated successfully");
+      await page.reload();
+      await expect(
+        nav
+          .getByRole("button")
+          .filter({ hasText: new RegExp(titles.join("|")) }),
+      ).toHaveText(titles);
+    });
+  });
+
+  test("the floating toolbar can't move the first question up or the last one down", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const stamp = Date.now();
+    const titles = [`Top ${stamp}`, `Middle ${stamp}`, `Bottom ${stamp}`];
+    const titleInput = page.getByRole("textbox", { name: "Question Title" });
+    const moveUp = page.getByRole("button", { name: "Move question up" });
+    const moveDown = page.getByRole("button", { name: "Move question down" });
+
+    await createQuestionnaireAndOpenBuilder(page, {
+      basePath: `/facility/${facilityId}/settings/questionnaires`,
+      title: `QV2 Toolbar Ends ${stamp}`,
+    });
+    await importStringQuestions(page, titles);
+
+    await test.step("The first question can only move down", async () => {
+      await clickCanvasQuestionLabel(questionBlock(page, titles[0]));
+      await expect(titleInput).toHaveValue(titles[0]);
+      await expect(moveUp).toBeDisabled();
+      await expect(moveDown).toBeEnabled();
+    });
+
+    await test.step("A middle question can move both ways", async () => {
+      await clickCanvasQuestionLabel(questionBlock(page, titles[1]));
+      await expect(titleInput).toHaveValue(titles[1]);
+      await expect(moveUp).toBeEnabled();
+      await expect(moveDown).toBeEnabled();
+    });
+
+    await test.step("The last question can only move up", async () => {
+      await clickCanvasQuestionLabel(questionBlock(page, titles[2]));
+      await expect(titleInput).toHaveValue(titles[2]);
+      await expect(moveUp).toBeEnabled();
+      await expect(moveDown).toBeDisabled();
+    });
+
+    await test.step("Moving the middle question down makes it the last", async () => {
+      await clickCanvasQuestionLabel(questionBlock(page, titles[1]));
+      await moveDown.click();
+      await expect(
+        page
+          .getByRole("navigation")
+          .getByRole("button")
+          .filter({ hasText: new RegExp(titles.join("|")) }),
+      ).toHaveText([titles[0], titles[2], titles[1]]);
+      await expect(moveDown).toBeDisabled();
+      await expect(moveUp).toBeEnabled();
+    });
+  });
+
+  test("each untitled question's card shows the missing-title issue until it is titled", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const stamp = Date.now();
+    const titled = `Titled ${stamp}`;
+    const fixedTitles = [`Fixed A ${stamp}`, `Fixed B ${stamp}`];
+    const issue = "Every question needs a title";
+    const canvas = page.getByRole("region", { name: "Form canvas" });
+    const titleInput = page.getByRole("textbox", { name: "Question Title" });
+
+    await createQuestionnaireAndOpenBuilder(page, {
+      basePath: `/facility/${facilityId}/settings/questionnaires`,
+      title: `QV2 Card Issues ${stamp}`,
+    });
+    await importStringQuestions(page, [titled]);
+
+    await test.step("A titled question's card shows no issue", async () => {
+      await expect(questionBlock(page, titled)).toHaveCount(1);
+      await expect(canvas.getByText(issue)).toHaveCount(0);
+      await expect(page.getByText("Ready to save")).toBeVisible();
+    });
+
+    await test.step("Two untitled questions each show the issue on their card", async () => {
+      const addQuestion = canvas.getByRole("button", {
+        name: "Add new question",
+      });
+      await addQuestion.click();
+      await expect(titleInput).toHaveValue("");
+      await addQuestion.click();
+      await expect(canvas.getByText(issue)).toHaveCount(2);
+      await expect(questionBlock(page, titled).getByText(issue)).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "2 to fix" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Titling one clears only its card", async () => {
+      // The second untitled question is the one selected after adding it.
+      await titleInput.pressSequentially(fixedTitles[1]);
+      await expect(questionBlock(page, fixedTitles[1])).toHaveCount(1);
+      await expect(
+        questionBlock(page, fixedTitles[1]).getByText(issue),
+      ).toHaveCount(0);
+      await expect(canvas.getByText(issue)).toHaveCount(1);
+      await expect(
+        page.getByRole("button", { name: "1 to fix" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Titling the other clears the last issue and the form saves", async () => {
+      await page
+        .getByRole("navigation")
+        .getByRole("button", { name: "Untitled Question" })
+        .click();
+      await expect(titleInput).toHaveValue("");
+      await titleInput.pressSequentially(fixedTitles[0]);
+      await expect(canvas.getByText(issue)).toHaveCount(0);
+      await expect(page.getByText("Ready to save")).toBeVisible();
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expectToast(page, "Questionnaire updated successfully");
+    });
   });
 
   test("tree nav selects rows and the separator inserts a question between", async ({

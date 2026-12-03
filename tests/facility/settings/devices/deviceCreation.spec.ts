@@ -140,7 +140,7 @@ test.describe("Facility Devices Management", () => {
     await expect(page.getByRole("link", { name: phoneNumber })).toBeVisible();
 
     // Click Edit button and verify all data is present in the form
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("link", { name: "Edit" }).click();
 
     // Verify all fields contain the correct data
     await expect(

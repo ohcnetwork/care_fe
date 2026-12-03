@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "tests/test";
 
 import { waitForListRequest } from "tests/facility/services/helpers";
+import { expectDrawerBottomCoverage } from "tests/helper/drawer";
 import { openMultiFilter } from "tests/helper/multiFilter";
 import { scanCode } from "tests/helper/patientSearch";
 
@@ -1002,6 +1003,30 @@ for (const layout of ["desktop", "mobile"] as const) {
   });
 }
 
+test("keeps the mobile filter drawer opaque below browser chrome and the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/facility/${facility.id}/encounters/patients/all`);
+  const add = page.getByRole("button", { name: /^add filter$/i });
+  await add.click();
+  const fields = page.getByRole("dialog", { name: /^add filter$/i });
+  const search = fields.getByRole("searchbox");
+  await expect(search).not.toBeFocused();
+  await expectDrawerBottomCoverage(fields, 0);
+
+  await search.fill("Status");
+  for (const { height, inset } of [
+    { height: 744, inset: 300 },
+    { height: 420, inset: 0 },
+    { height: 844, inset: 0 },
+  ]) {
+    await page.setViewportSize({ width: 390, height });
+    await expectDrawerBottomCoverage(fields, inset);
+    await expect(search).toBeInViewport();
+  }
+});
+
 test("opens the filters in one bottom drawer on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/facility/${facility.id}/encounters/patients/all`);
@@ -1798,6 +1823,20 @@ test.describe("Encounter list search", () => {
         url.searchParams.get("name") === scanned &&
         !url.searchParams.has("patient_filter"),
     );
+  });
+
+  test("separates search-field groups with top dividers", async ({ page }) => {
+    await page.goto(listUrl());
+    await page.getByRole("combobox", { name: /^search field$/i }).click();
+    const groups = page.locator(
+      '[data-slot="select-content"] [data-slot="select-group"]',
+    );
+    await expect(groups).toHaveCount(3);
+    await expect(groups.first()).toHaveCSS("border-top-width", "0px");
+    for (const group of (await groups.all()).slice(1)) {
+      await expect(group).toHaveCSS("border-top-width", "1px");
+      await expect(group).toHaveCSS("border-top-style", "solid");
+    }
   });
 
   test("reaches the field selector from the keyboard and reads prefixes", async ({

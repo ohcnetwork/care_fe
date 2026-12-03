@@ -41,6 +41,16 @@ import { HrefLink } from "@/lib/router/HrefLink";
 import facilityApi from "@/types/facility/facilityApi";
 import careConfig from "@careConfig";
 
+function isExternalLink(href: string) {
+  try {
+    return (
+      new URL(href, window.location.origin).origin !== window.location.origin
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface FacilityOverviewProps {
   facilityId: string;
 }
@@ -243,6 +253,10 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
                   </Button>
                   <HrefLink
                     href={link.link}
+                    {...(isExternalLink(link.link) && {
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                    })}
                     className="block h-full rounded-xl ring-primary-400 ring-offset-2 transition-all duration-200 hover:ring-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
                   >
                     <Card className="h-full rounded-xl border border-border bg-muted p-1">

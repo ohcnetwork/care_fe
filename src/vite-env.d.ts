@@ -27,11 +27,13 @@ interface ImportMetaEnv {
   readonly REACT_ALLOWED_ENCOUNTER_CLASSES?: string;
   readonly REACT_ALLOWED_LOCALES?: string;
   readonly REACT_ENABLED_APPS?: string;
+  readonly REACT_ENABLED_DEV_TOOLS?: string;
   readonly REACT_DEFAULT_PAYMENT_TERMS?: string;
   readonly REACT_OBSERVATION_PLOTS_CONFIG_URL?: string;
   readonly REACT_APP_RESEND_OTP_TIMEOUT?: string;
   readonly REACT_APP_MAX_IMAGE_UPLOAD_SIZE_MB?: string;
   readonly REACT_APP_MAX_FILE_UPLOAD_SIZE_MB?: string;
+  readonly REACT_QUESTIONNAIRE_RESPONSE_EDIT_WINDOW_MINUTES?: string;
   readonly REACT_PAGINATION_LIMIT_OFFSET_MAX_LIMIT?: string;
   readonly REACT_PATIENT_REG_MIN_GEO_ORG_LEVELS_REQUIRED?: string;
   readonly REACT_PATIENT_REGISTRATION_DEFAULT_GEO_ORG?: string;

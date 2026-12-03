@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,6 +23,7 @@ import templateApi from "@/types/emr/template/templateApi";
 
 import { getPermissions } from "@/common/Permissions";
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
 import { TemplateType, TemplateTypes } from "@/types/emr/template/template";
@@ -158,15 +157,14 @@ export default function TemplateList({
             !qParams.name &&
             !qParams.status &&
             !qParams.template_type && (
-              <Button variant="outline_primary" asChild>
-                <Link
-                  to="/facility/$facilityId/template/builder"
-                  params={{ facilityId }}
-                >
-                  <CareIcon icon="l-plus" className="mr-1" />
-                  <span>{t("create_first_template")}</span>
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="outline_primary"
+                to="/facility/$facilityId/template/builder"
+                params={{ facilityId }}
+              >
+                <CareIcon icon="l-plus" className="mr-1" />
+                <span>{t("create_first_template")}</span>
+              </ButtonLink>
             )
           }
           className="my-4 bg-gray-50"

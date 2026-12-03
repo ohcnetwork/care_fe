@@ -20,7 +20,7 @@ test.describe("Back from questionnaire admin pages", () => {
     for (const control of ["Back", "Cancel"]) {
       await test.step(`${control} goes back to the list`, async () => {
         await page
-          .getByRole("button", { name: "Create Questionnaire", exact: true })
+          .getByRole("link", { name: "Create Questionnaire", exact: true })
           .click();
         await expect(page).toHaveURL(`${LIST_PATH}/new`);
         await expectHistoryIndex(page, 1);
@@ -35,7 +35,7 @@ test.describe("Back from questionnaire admin pages", () => {
   test("a created questionnaire replaces the create form", async ({ page }) => {
     await page.goto(LIST_PATH);
     await page
-      .getByRole("button", { name: "Create Questionnaire", exact: true })
+      .getByRole("link", { name: "Create Questionnaire", exact: true })
       .click();
     await expect(page).toHaveURL(`${LIST_PATH}/new`);
 
@@ -65,7 +65,7 @@ test.describe("Back from questionnaire admin pages", () => {
     await test.step("Back from a revision returns to the versions tab", async () => {
       await page
         .getByRole("tabpanel")
-        .getByRole("button", { name: "Open" })
+        .getByRole("link", { name: "Open" })
         .first()
         .click();
       await expect(page).toHaveURL(/\/versions\/[0-9a-f-]+$/);

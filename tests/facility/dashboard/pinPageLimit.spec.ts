@@ -28,7 +28,7 @@ function getApiHeaders() {
 interface PinnedLink {
   link: string;
   title: string;
-  facilityId?: string;
+  facilityId: string;
 }
 
 function buildLinks(facilityId: string, count: number): PinnedLink[] {

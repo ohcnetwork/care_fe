@@ -39,9 +39,14 @@ function bed(
   return location({ form: "bd", mode: "instance", ...fields }, parent);
 }
 
-function encounter(patientName: string, fields: Partial<Encounter> = {}) {
+function encounter(
+  facilityId: string,
+  patientName: string,
+  fields: Partial<Encounter> = {},
+) {
   return {
     id: faker.string.uuid(),
+    facility: { id: facilityId, name: "Test Hospital" },
     status: "in_progress",
     encounter_class: "imp",
     priority: "urgent",
@@ -157,7 +162,7 @@ test.describe("Bed board", () => {
       { name: "Annexe Room", form: "ro", has_children: true, has_beds: true },
       annexe,
     );
-    asha = encounter("Asha Menon");
+    asha = encounter(facilityId, "Asha Menon");
 
     roots = [reception, stores, oldWing, ward, icu];
     children = new Map([
@@ -177,7 +182,7 @@ test.describe("Bed board", () => {
           bed(ward, {
             name: "A-7",
             status: "inactive",
-            current_encounter: encounter("Sparse Patient", {
+            current_encounter: encounter(facilityId, "Sparse Patient", {
               care_team: [],
               period: {},
               priority: "routine",
@@ -190,7 +195,7 @@ test.describe("Bed board", () => {
         [
           bed(room, {
             name: "R1-1",
-            current_encounter: encounter("Bala Nair"),
+            current_encounter: encounter(facilityId, "Bala Nair"),
           }),
           bed(room, { name: "R1-2" }),
         ],
@@ -666,7 +671,7 @@ test.describe("Bed board", () => {
     children.get(ward.id)!.push(
       bed(ward, {
         name: longName,
-        current_encounter: encounter(faker.string.alpha(90)),
+        current_encounter: encounter(facilityId, faker.string.alpha(90)),
       }),
     );
     ward.name = `Ward ${faker.string.alpha(90)}`;

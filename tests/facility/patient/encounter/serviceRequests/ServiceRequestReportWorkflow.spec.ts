@@ -92,6 +92,13 @@ async function mockReportWorkflow(
       date_of_birth: "1990-01-01",
       instance_identifiers: [],
     },
+    status: "in_progress",
+    encounter_class: "imp",
+    priority: "routine",
+    period: { start: "2026-09-19T09:00:00Z" },
+    facility: { id: facilityId, name: faker.company.name() },
+    status_history: { history: [] },
+    created_date: "2026-09-19T09:00:00Z",
   };
   const user = {
     username: "reviewer",
@@ -116,6 +123,7 @@ async function mockReportWorkflow(
   };
   const reports = hasExistingReport ? [report] : [];
   const reportCollectionUrl = `**/api/v1/patient/${patientId}/diagnostic_report/`;
+  const serviceRequestUrl = `**/api/v1/facility/${facilityId}/service_request/${serviceRequestId}/`;
 
   await page.route(reportCollectionUrl, (route) => {
     reports.push(report);
@@ -124,25 +132,23 @@ async function mockReportWorkflow(
   await page.route(`${reportCollectionUrl}${report.id}/`, (route) =>
     route.fulfill({ json: report }),
   );
-  await page.route(
-    `**/api/v1/facility/${facilityId}/service_request/${serviceRequestId}/`,
-    (route) =>
-      route.fulfill({
-        json: {
-          id: serviceRequestId,
-          title: activity.title,
-          category: "laboratory",
-          status: "active",
-          intent: "order",
-          priority: "routine",
-          activity_definition: activity,
-          encounter,
-          diagnostic_reports: reports,
-          specimens: specimenScenario ? specimens[specimenScenario] : [],
-          locations: [],
-          tags: [],
-        },
-      }),
+  await page.route(serviceRequestUrl, (route) =>
+    route.fulfill({
+      json: {
+        id: serviceRequestId,
+        title: activity.title,
+        category: "laboratory",
+        status: "active",
+        intent: "order",
+        priority: "routine",
+        activity_definition: activity,
+        encounter,
+        diagnostic_reports: reports,
+        specimens: specimenScenario ? specimens[specimenScenario] : [],
+        locations: [],
+        tags: [],
+      },
+    }),
   );
   await page.route(
     `**/api/v1/facility/${facilityId}/activity_definition/${activity.slug}/`,
@@ -160,6 +166,7 @@ async function mockReportWorkflow(
 
   return {
     url: `/facility/${facilityId}/service_requests/${serviceRequestId}`,
+    serviceRequestUrl,
     activity,
     report,
     reportCollectionUrl,
@@ -380,5 +387,43 @@ test.describe("Service request report workflow", () => {
       "datetime",
       fixture.report.modified_date,
     );
+  });
+});
+
+test.describe("Service request encounter", () => {
+  test("links to the request's encounter", async ({ page }) => {
+    const fixture = await mockReportWorkflow(page);
+    await page.goto(fixture.url);
+    await expect(
+      page.getByRole("link", { name: "View Encounter" }),
+    ).toHaveAttribute(
+      "href",
+      `/facility/${getFacilityId()}/patient/${getPatientId()}/encounter/${getEncounterId()}/updates`,
+    );
+  });
+
+  test.describe("without encounter access", () => {
+    test.use({ storageState: "tests/.auth/staff.json" });
+
+    test("shows the encounter without the link", async ({ page }) => {
+      const fixture = await mockReportWorkflow(page);
+      const facilityLoaded = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          `/api/v1/facility/${getFacilityId()}/`,
+      );
+      // Hold the request until the facility's permissions have loaded
+      await page.route(fixture.serviceRequestUrl, async (route) => {
+        await facilityLoaded;
+        await route.fallback();
+      });
+      await page.goto(fixture.url);
+      await expect(
+        page.getByRole("region", { name: "Encounter" }),
+      ).toContainText("Inpatient");
+      await expect(
+        page.getByRole("link", { name: "View Encounter" }),
+      ).toHaveCount(0);
+    });
   });
 });

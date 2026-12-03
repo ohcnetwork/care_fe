@@ -23,7 +23,7 @@ let consentsUrl: string;
 
 /** Open the consent's detail page from its card. */
 async function openConsentDetail(page: Page) {
-  await consentCards(page).getByRole("button", { name: "See Details" }).click();
+  await consentCards(page).getByRole("link", { name: "See Details" }).click();
   await expect(
     page.getByRole("heading", { name: "Consent Details" }),
   ).toBeVisible();

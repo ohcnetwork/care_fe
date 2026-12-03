@@ -27,7 +27,7 @@ const CASES: AdminFormCase[] = [
     formPath: "/admin/actions/new",
     openForm: (page) =>
       page
-        .getByRole("button", { name: "New action configuration", exact: true })
+        .getByRole("link", { name: "New action configuration", exact: true })
         .click(),
     backLink: "Back",
   },

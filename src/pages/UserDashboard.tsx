@@ -29,6 +29,7 @@ import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { formatName } from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { FacilityBareMinimum } from "@/types/facility/facility";
@@ -147,38 +148,29 @@ export default function UserDashboard() {
             </div>
             <div className="flex flex-col gap-2 w-full sm:flex-row sm:items-center sm:w-auto">
               {user.is_superuser && (
-                <Button
+                <ButtonLink
                   variant="outline"
                   size="sm"
-                  className="w-auto min-w-max"
-                  asChild
+                  className="flex w-auto min-w-max items-center gap-2 text-inherit"
+                  to="/admin/questionnaires"
                 >
-                  <Link
-                    to="/admin/questionnaires"
-                    className="gap-2 text-inherit flex items-center"
-                  >
-                    <User2Icon className="size-4" />
-                    {t("admin_dashboard")}
-                  </Link>
-                </Button>
+                  <User2Icon className="size-4" />
+                  {t("admin_dashboard")}
+                </ButtonLink>
               )}
 
               {isMobile ? (
                 <div className="flex gap-2 w-full">
-                  <Button
+                  <ButtonLink
                     variant="outline"
                     size="sm"
                     className="flex items-center gap-2 flex-1"
-                    asChild
+                    to="/users/$username"
+                    params={{ username: user.username }}
                   >
-                    <Link
-                      to="/users/$username"
-                      params={{ username: user.username }}
-                    >
-                      <SquarePen className="size-4" />
-                      {t("edit_profile")}
-                    </Link>
-                  </Button>
+                    <SquarePen className="size-4" />
+                    {t("edit_profile")}
+                  </ButtonLink>
                   <Button
                     variant="outline"
                     size="sm"

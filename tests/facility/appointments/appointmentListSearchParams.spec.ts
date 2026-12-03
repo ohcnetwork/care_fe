@@ -261,7 +261,7 @@ test.describe("Appointment list search params", () => {
         url.searchParams.get("limit") !== "15"
       );
     });
-    await page.getByRole("button", { name: /^print/i }).click();
+    await page.getByRole("link", { name: /^print/i }).click();
     await printRequest;
 
     await expect(page).toHaveURL(

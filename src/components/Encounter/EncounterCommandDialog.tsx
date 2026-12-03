@@ -25,6 +25,7 @@ import {
   Plus,
   RotateCcw,
   Scissors,
+  ShieldAlert,
   Users,
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -111,6 +112,8 @@ export function EncounterCommandDialog({
   // Referrals depends on the workspace, so wait for it instead of offering a dead end.
   const canNavigateToReferrals =
     !defaults.isLoading && !list.isLoading && isPageVisible("referrals");
+  const canNavigateToDetectedIssues =
+    !defaults.isLoading && !list.isLoading && isPageVisible("detected_issues");
 
   const { data: questionnaires, isLoading } = useQuery({
     queryKey: ["questionnaires", search, "encounter"],
@@ -223,6 +226,8 @@ export function EncounterCommandDialog({
         responses: () => navigate({ href: buildEncounterUrl("/responses") }),
         files: () => navigate({ href: buildEncounterUrl("/files") }),
         referrals: () => navigate({ href: buildEncounterUrl("/referrals") }),
+        "detected-issues": () =>
+          navigate({ href: buildEncounterUrl("/detected_issues") }),
         notes: () => navigate({ href: buildEncounterUrl("/notes") }),
         devices: () => navigate({ href: buildEncounterUrl("/devices") }),
         consents: () => navigate({ href: buildEncounterUrl("/consents") }),
@@ -413,6 +418,17 @@ export function EncounterCommandDialog({
       });
     }
 
+    if (
+      canNavigateToDetectedIssues &&
+      selectedEncounterPermissions.canReadDetectedIssue
+    ) {
+      actionItems.push({
+        id: "detected-issues",
+        label: t("detected_issues"),
+        icon: <ShieldAlert />,
+      });
+    }
+
     // Go to navigation - limited to pages visible in the active workspace
     const goToItems: (ActionItem & { pageKey: string })[] = [
       {
@@ -505,6 +521,8 @@ export function EncounterCommandDialog({
     encounter,
     selectedEncounterPermissions.canReadReferral,
     selectedEncounterPermissions.canCreateReferral,
+    canNavigateToDetectedIssues,
+    selectedEncounterPermissions.canReadDetectedIssue,
   ]);
 
   const findRecentActions = useCallback(

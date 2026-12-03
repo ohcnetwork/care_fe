@@ -131,7 +131,7 @@ test.describe("Facility value sets", () => {
         await expect(
           row.getByRole("button", { name: "Preview" }),
         ).toBeVisible();
-        await row.getByRole("button", { name: "Customize" }).click();
+        await row.getByRole("link", { name: "Customize" }).click();
         await page.waitForURL(
           /\/settings\/valuesets\/create\?parent=[0-9a-f-]+$/,
         );

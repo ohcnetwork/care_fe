@@ -1,10 +1,9 @@
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { getPermissions } from "@/common/Permissions";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Page from "@/components/Common/Page";
-import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/context/PermissionContext";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import TemplateList from "./TemplateList";
 
@@ -25,15 +24,14 @@ export default function TemplatePage({ facilityId }: TemplatePageProps) {
       title={t("templates")}
       options={
         canWriteTemplate && (
-          <Button variant="primary" asChild>
-            <Link
-              to="/facility/$facilityId/template/builder"
-              params={{ facilityId }}
-            >
-              <CareIcon icon="l-plus" className="mr-1" />
-              <span>{t("create_template")}</span>
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="primary"
+            to="/facility/$facilityId/template/builder"
+            params={{ facilityId }}
+          >
+            <CareIcon icon="l-plus" className="mr-1" />
+            <span>{t("create_template")}</span>
+          </ButtonLink>
         )
       }
     >
