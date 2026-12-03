@@ -23,6 +23,9 @@ x-care: &care
     DISABLE_RATELIMIT: "true"
     JWKS_BASE64: ${JWKS_BASE64:?JWKS_BASE64 is required}
     MAX_QUESTIONNAIRE_TEXT_RESPONSE_SIZE: "500"
+    # Snowstorm FHIR terminology server (SNOMED CT with India extensions,
+    # LOINC). care appends /<resource>/$<operation>, so keep the /fhir suffix.
+    SNOWSTORM_DEPLOYMENT_URL: https://terminology.10bedicu.org/fhir
     # Shards reuse the setup logins for longer than the default
     # 10-minute access token, so keep tokens valid for the whole job.
     JWT_ACCESS_TOKEN_LIFETIME: "60"

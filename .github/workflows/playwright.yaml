@@ -247,17 +247,6 @@ jobs:
           docker compose run -d --name care-fixtures --no-deps backend \
             sh -c "pip install --quiet 'faker$faker' && python manage.py load_fixtures"
 
-      - name: Start care docker containers
-        run: |
-          cd care
-          echo DISABLE_RATELIMIT=True >> docker/.local.env
-          echo JWKS_BASE64=\"$(cat ../.github/runner-files/jwks.b64.txt)\" >> docker/.local.env
-          echo MAX_QUESTIONNAIRE_TEXT_RESPONSE_SIZE=500 >> docker/.local.env
-          echo SNOWSTORM_DEPLOYMENT_URL=https://terminology.10bedicu.org/fhir >> docker/.local.env
-          make docker_config_file=docker-compose.local.yaml up load-fixtures
-          cd ..
-        env:
-          JWKS_BASE64: ${{ secrets.JWKS_BASE64 }}
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
