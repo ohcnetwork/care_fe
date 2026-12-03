@@ -384,8 +384,6 @@ function AccountShow({
           facilityId={facilityId}
           className={cn(
             "min-w-0 p-0 bg-transparent shadow-none md:grow",
-            // Ask for enough room to lay out identifiers and tags in a row;
-            // when the row cannot give it, the actions wrap below instead.
             hasPatientIdentifiersOrTags ? "md:basis-[44rem]" : "md:basis-64",
           )}
         />
