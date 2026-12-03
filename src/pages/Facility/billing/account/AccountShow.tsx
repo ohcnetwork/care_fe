@@ -405,7 +405,7 @@ function AccountShow({
           facilityId={facilityId}
           className={cn(
             "min-w-0 p-0 bg-transparent shadow-none md:grow",
-            hasPatientIdentifiersOrTags ? "md:basis-[44rem]" : "md:basis-64",
+            hasPatientIdentifiersOrTags ? "md:basis-[44rem]" : "md:basis-auto",
           )}
         />
         <div className="flex gap-2 md:ml-auto">

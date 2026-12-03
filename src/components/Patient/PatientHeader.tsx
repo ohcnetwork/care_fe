@@ -193,8 +193,8 @@ export function PatientHeader({
         className,
       )}
     >
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-[auto_minmax(min-content,1fr)] xl:items-center xl:gap-8">
-        <div className="flex min-w-0 md:min-w-min">
+      <div className="flex min-w-0 flex-col gap-4 md:flex-row md:flex-wrap xl:items-center xl:gap-x-8">
+        <div className="flex min-w-0 max-w-full">
           <PatientHoverCard
             key={`${patient.id}:${isPatientPage || !showDetails}`}
             patient={patient}
@@ -202,7 +202,7 @@ export function PatientHeader({
             disabled={isPatientPage || !showDetails}
           />
         </div>
-        <div className="flex flex-wrap xl:gap-5 gap-2">
+        <div className="flex flex-wrap xl:gap-5 gap-2 md:flex-1 md:basis-64 empty:hidden">
           {getPatientIdentifiers(patient).map((identifier) => (
             <div
               key={identifier.config.id}

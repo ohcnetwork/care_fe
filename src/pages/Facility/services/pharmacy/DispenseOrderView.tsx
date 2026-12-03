@@ -447,7 +447,7 @@ export function DispenseOrderView({
       </div>
 
       {/* Patient header card with Account button on right */}
-      <Card className="mb-3 pr-2 rounded-md shadow-none bg-white border flex items-center justify-between">
+      <Card className="mb-3 pr-2 rounded-md shadow-none bg-white border flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
         <PatientHeader
           patient={dispenseOrder.patient}
           facilityId={facilityId}
