@@ -1695,6 +1695,21 @@ test.describe("Encounter workspace rendering", () => {
     await expect(
       page.getByRole("heading", { name: "Ward rounds", exact: true }),
     ).toBeVisible();
+    // Custom tabs replace the Overview, so they carry its clinical history link.
+    await expect(
+      page.getByRole("link", { name: "Clinical History", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/rounds`)}`,
+    );
+    await page.keyboard.press("h");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await page
+      .getByRole("button", { name: "Back to Encounter", exact: true })
+      .click();
+    await expect(page).toHaveURL((url) => url.pathname.endsWith("/rounds"));
     await expect(
       page.getByRole("button", { name: fixture.patient.name, exact: true }),
     ).toBeVisible();
@@ -4608,6 +4623,21 @@ test("one workspace selection configures encounter and clinical history layouts"
         body: { attribute: "scope", value: "all" },
       },
     ]);
+  // H opens the layout's own first history tab, not Responses.
+  await expect(
+    page.getByRole("link", { name: "Clinical History", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("h");
+  await expect(page).toHaveURL((url) =>
+    url.pathname.endsWith("/history/background"),
+  );
+  await expect(
+    page.getByRole("tab", { name: "Medical background", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page
+    .getByRole("button", { name: "Back to Encounter", exact: true })
+    .click();
+  await expect(page).toHaveURL((url) => url.pathname.endsWith("/updates"));
   // A deep link keeps its standard history tab reachable beside the chosen
   // layout's own history pages.
   await page.goto(`${historyPath}/diagnoses`);
@@ -4634,6 +4664,33 @@ test("one workspace selection configures encounter and clinical history layouts"
       ),
     )
     .toBe(true);
+
+  await test.step("Clinical history switches the shared workspace from its header", async () => {
+    await expect(header).toHaveAccessibleName(`Workspace: ${history.name}`);
+    await header.click();
+    await picker
+      .getByRole("button", {
+        name: "Reset to standard workspace",
+        exact: true,
+      })
+      .click();
+    await expect(picker).toBeHidden();
+    await expect(header).toHaveAccessibleName("Workspace: Standard history");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await expect(
+      page.getByRole("tab", { name: "Medical background", exact: true }),
+    ).toHaveCount(0);
+    await header.click();
+    await picker.getByRole("option").filter({ hasText: history.name }).click();
+    await expect(picker).toBeHidden();
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/background"),
+    );
+    await expect(diagnoses).toBeVisible();
+  });
+
   await page.screenshot({
     path: testInfo.outputPath("clinical-history-workspace.png"),
     fullPage: true,
