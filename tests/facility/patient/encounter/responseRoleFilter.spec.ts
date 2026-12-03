@@ -158,7 +158,7 @@ test("author roles filter real responses across forms, pages, history, and confi
   await submit(otherForm.id, otherNote);
   const basePath = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
   const formParams = new URLSearchParams({
-    questionnaireSlug: form.slug,
+    questionnaire: form.id,
     questionnaireTitle: form.title,
   });
 
@@ -173,9 +173,7 @@ test("author roles filter real responses across forms, pages, history, and confi
       .poll(() => new URL(page.url()).searchParams.get("responseId"))
       .toBeNull();
     expect(new URL(page.url()).hash).toBe("");
-    expect(new URL(page.url()).searchParams.get("questionnaireSlug")).toBe(
-      form.slug,
-    );
+    expect(new URL(page.url()).searchParams.get("questionnaire")).toBe(form.id);
     await expect(page.getByText(adminNotes[10], { exact: true })).toBeVisible();
     await expect(page.getByText(nurseNote, { exact: true })).toHaveCount(0);
     await expect(page.getByText(otherNote, { exact: true })).toHaveCount(0);
@@ -208,8 +206,13 @@ test("author roles filter real responses across forms, pages, history, and confi
   });
 
   await test.step("Patient history uses the same persisted role filter", async () => {
+    // Links saved before forms were filtered by id still filter by slug.
+    const legacyFormParams = new URLSearchParams({
+      questionnaireSlug: form.slug,
+      questionnaireTitle: form.title,
+    });
     await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/history/responses?${formParams}&role=${nurseRole.id}`,
+      `/facility/${facilityId}/patient/${patientId}/history/responses?${legacyFormParams}&role=${nurseRole.id}`,
     );
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
     await expect(page.getByText(adminNotes[10], { exact: true })).toHaveCount(
