@@ -186,15 +186,26 @@ export function PatientHeader({
     );
   }
 
+  const hasIdentifiers = getPatientIdentifiers(patient).length > 0;
+  const hasTags =
+    ("instance_tags" in patient && patient.instance_tags.length > 0) ||
+    ("facility_tags" in patient && (patient.facility_tags?.length ?? 0) > 0);
+
   return (
     <div
       className={cn(
-        "p-2 rounded-none shadow-none border-none flex flex-col md:flex-row md:justify-between bg-transparent gap-6",
+        "p-2 rounded-none shadow-none border-none flex min-w-0 flex-col md:flex-row md:justify-between bg-transparent gap-6",
         className,
       )}
     >
-      <div className="flex flex-col md:flex-row gap-4 xl:gap-8 xl:items-center">
-        <div className="flex min-w-0 md:max-w-1/2 md:shrink-0">
+      <div className="flex w-full min-w-0 flex-1 flex-col md:flex-row gap-4 xl:gap-8 xl:items-center">
+        <div
+          className={cn(
+            "flex min-w-0 max-w-full md:shrink-0",
+            hasTags && "md:max-w-1/2",
+            !hasTags && hasIdentifiers && "xl:max-w-1/2",
+          )}
+        >
           <PatientHoverCard
             key={`${patient.id}:${isPatientPage || !showDetails}`}
             patient={patient}
@@ -202,7 +213,7 @@ export function PatientHeader({
             disabled={isPatientPage || !showDetails}
           />
         </div>
-        <div className="flex flex-wrap xl:gap-5 gap-2">
+        <div className="flex min-w-0 flex-wrap xl:gap-5 gap-2">
           {getPatientIdentifiers(patient).map((identifier) => (
             <div
               key={identifier.config.id}
