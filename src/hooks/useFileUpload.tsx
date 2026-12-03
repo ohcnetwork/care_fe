@@ -148,7 +148,7 @@ export default function useFileUpload(
             };
             imageCompression(file, options).then((compressedFile: File) => {
               setFiles((prev) =>
-                prev.map((f) => (f.name === file.name ? compressedFile : f)),
+                prev.map((f) => (f === file ? compressedFile : f)),
               );
             });
           }
