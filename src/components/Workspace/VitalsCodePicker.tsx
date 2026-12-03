@@ -10,6 +10,7 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
 import type { Code } from "@/types/base/code/code";
+import { plotGroupCodes } from "@/types/emr/observation/plotConfig";
 import { VITALS_MAX_CODES } from "@/types/workspace/widgetConfigSchemas";
 
 interface VitalsCodePickerProps {
@@ -36,7 +37,7 @@ export function VitalsCodePicker({
       id: plot.id,
       title: plot.name,
       codes: plot.groups
-        .flatMap((group) => group.codes)
+        .flatMap(plotGroupCodes)
         .filter(
           (code, index, codes) =>
             !!code.system &&

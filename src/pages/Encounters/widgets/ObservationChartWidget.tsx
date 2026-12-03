@@ -9,6 +9,7 @@ import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
 
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
+import { plotGroupCodes } from "@/types/emr/observation/plotConfig";
 import { observationChartConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
 interface ObservationChartWidgetProps {
@@ -81,7 +82,10 @@ export function ObservationChartWidget({
             <ObservationVisualizer
               patientId={patientId}
               encounterId={encounterId}
-              codeGroups={groups}
+              codeGroups={groups.map((group) => ({
+                title: group.title,
+                codes: plotGroupCodes(group),
+              }))}
               height={height}
               gridCols={columns ?? 1}
             />

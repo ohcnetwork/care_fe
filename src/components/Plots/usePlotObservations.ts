@@ -1,0 +1,99 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+
+import type { Code } from "@/types/base/code/code";
+import { ObservationStatus } from "@/types/emr/observation/observation";
+import observationApi from "@/types/emr/observation/observationApi";
+import query from "@/Utils/request/query";
+
+import { shouldLoadMore } from "./plotData";
+
+const PAGE_SIZE = 100;
+/** Stops loading after this many pages, so a long history cannot load without end. */
+const MAX_PAGES = 20;
+
+// Amended results replace final ones, so both are charted.
+const RESULT_STATUSES = [
+  ObservationStatus.FINAL,
+  ObservationStatus.AMENDED,
+].join(",");
+
+interface UsePlotObservationsOptions {
+  patientId: string;
+  /** Limits readings to this encounter. Omit to load the patient's readings. */
+  encounterId?: string;
+  /** Every code of the plot, so the whole plot loads with one list. */
+  codes: Code[];
+  /**
+   * The earliest reading to load. It is part of the query key, so keep it
+   * stable between renders (compute it when the window changes).
+   */
+  windowStart?: number;
+  enabled?: boolean;
+}
+
+/**
+ * Loads the readings of a plot page by page until the start of the window
+ * (or every reading, when the window has no start), up to {@link MAX_PAGES}.
+ */
+export function usePlotObservations({
+  patientId,
+  encounterId,
+  codes,
+  windowStart,
+  enabled = true,
+}: UsePlotObservationsOptions) {
+  const codesParam = [...new Set(codes.map((code) => code.code))]
+    .sort()
+    .join(",");
+
+  const infinite = query.infinite(observationApi.list, {
+    pathParams: { patientId },
+    queryParams: {
+      codes: codesParam,
+      status: RESULT_STATUSES,
+      ...(encounterId ? { encounter: encounterId } : {}),
+    },
+    pageSize: PAGE_SIZE,
+  });
+
+  const result = useInfiniteQuery({
+    queryKey: [
+      "plot-observations",
+      patientId,
+      encounterId,
+      codesParam,
+      windowStart,
+    ],
+    ...infinite,
+    getNextPageParam: (lastPage, allPages, lastOffset) =>
+      allPages.length < MAX_PAGES &&
+      shouldLoadMore(lastPage.results, windowStart)
+        ? infinite.getNextPageParam(lastPage, allPages, lastOffset)
+        : undefined,
+    enabled: enabled && !!codesParam,
+  });
+
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = result;
+
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+
+  const pages = result.data?.pages ?? [];
+  const observations = pages.flatMap((page) => page.results);
+  const lastPage = pages.at(-1);
+
+  return {
+    ...result,
+    observations,
+    /** Still loading pages inside the window. */
+    isLoadingMore: isFetchingNextPage || (!!hasNextPage && !isError),
+    /** The page limit was reached before the start of the window. */
+    isTruncated:
+      pages.length >= MAX_PAGES &&
+      !!lastPage &&
+      observations.length < lastPage.count &&
+      shouldLoadMore(lastPage.results, windowStart),
+  };
+}

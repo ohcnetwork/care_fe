@@ -1,5 +1,8 @@
 import type { Code } from "@/types/base/code/code";
-import type { ObservationPlotConfig } from "@/types/emr/observation/observation";
+import {
+  type ObservationPlotConfig,
+  plotGroupCodes,
+} from "@/types/emr/observation/plotConfig";
 
 /** A vitals matrix row; alias codes for the same vital share it. */
 export interface VitalRowSpec {
@@ -40,7 +43,7 @@ export function standardVitalRows(plots: ObservationPlotConfig) {
   const configured = new Map<string, Code>();
   for (const code of (
     plots.find((plot) => plot.id === "primary-parameters")?.groups ?? []
-  ).flatMap((group) => group.codes)) {
+  ).flatMap(plotGroupCodes)) {
     const key = vitalCodeKey(code);
     if (code.display && !configured.has(key)) configured.set(key, code);
   }

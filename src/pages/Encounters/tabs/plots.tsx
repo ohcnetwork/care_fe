@@ -12,6 +12,7 @@ import { plotsSearch } from "@/lib/router/search/encounter";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
+import { plotGroupCodes } from "@/types/emr/observation/plotConfig";
 
 export const EncounterPlotsTab = () => {
   const { t } = useTranslation();
@@ -56,7 +57,10 @@ export const EncounterPlotsTab = () => {
             <ObservationVisualizer
               patientId={patientId}
               encounterId={encounterId}
-              codeGroups={tab.groups}
+              codeGroups={tab.groups.map((group) => ({
+                title: group.title,
+                codes: plotGroupCodes(group),
+              }))}
               gridCols={plotColumns}
             />
           </TabsContent>
