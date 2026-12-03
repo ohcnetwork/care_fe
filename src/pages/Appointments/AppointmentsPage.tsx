@@ -783,10 +783,7 @@ function AppointmentCard({
       {showPractitioner &&
         appointment.resource_type === SchedulableResourceType.Practitioner && (
           <div className="flex items-center justify-start gap-1 pr-2 bg-gray-100 w-fit rounded-full mt-1">
-            <ScheduleResourceIcon
-              resource={appointment}
-              className="size-5 rounded-full"
-            />
+            <ScheduleResourceIcon resource={appointment} className="size-5" />
             <span className="text-xs font-semibold text-gray-500">
               {formatScheduleResourceName(appointment)}
             </span>

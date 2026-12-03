@@ -47,7 +47,7 @@ export const LoginHeader = () => {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon">
-                <Avatar name={"User"} className="size-7 rounded-full" />
+                <Avatar name={"User"} className="size-7" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
