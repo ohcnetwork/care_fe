@@ -3796,6 +3796,8 @@
   "plot_window_72h": "72h",
   "plot_window_7d": "7 days",
   "plot_window_all": "All",
+  "plot_window_auto_7d": "No readings in the last 72 hours, so this shows the last 7 days.",
+  "plot_window_auto_all": "No readings in the last 7 days, so this shows all readings.",
   "plot_window_encounter": "This encounter",
   "plots": "Plots",
   "plugin_actions": "Plugin Actions",

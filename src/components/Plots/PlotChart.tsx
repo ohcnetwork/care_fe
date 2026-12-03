@@ -411,7 +411,8 @@ function PlotLayers({
               // Near the right edge the label sits left of its line.
               x={x(marker.time) + (right - x(marker.time) < 90 ? -4 : 4)}
               textAnchor={right - x(marker.time) < 90 ? "end" : "start"}
-              y={top + 10}
+              // At the foot of the chart, clear of the latest values' labels.
+              y={bottom - 5}
               className="fill-primary stroke-card text-[10px] font-medium [paint-order:stroke] [stroke-width:3px]"
             >
               {marker.label}

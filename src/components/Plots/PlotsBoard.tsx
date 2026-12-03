@@ -22,7 +22,7 @@ import {
 import { timeDomain, timeTicks } from "./plotAxis";
 import { PlotCard } from "./PlotCard";
 import type { PlotMarker } from "./PlotChart";
-import { buildPlotSeries, plotWindowStart } from "./plotData";
+import { autoPlotWindow, buildPlotSeries, plotWindowStart } from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
 import { PlotMedicationLane } from "./PlotMedicationLane";
 import { PlotsTable } from "./PlotsTable";
@@ -47,7 +47,11 @@ interface PlotsBoardProps {
   /** Without access to patient history, every window keeps to the encounter. */
   canReadPatientHistory: boolean;
   groups: PlotGroup[];
-  window: PlotWindow;
+  /**
+   * The chosen time window. Undefined picks one from the readings: the
+   * smallest of 72 hours, 7 days or all that holds the latest reading.
+   */
+  window: PlotWindow | undefined;
   onWindowChange: (window: PlotWindow) => void;
   view: PlotView;
   onViewChange: (view: PlotView) => void;
@@ -86,7 +90,7 @@ export function PlotsBoard({
       (candidate !== "encounter" || !!encounterId) &&
       (candidate !== "all" || canReadPatientHistory || !encounterId),
   );
-  const windowStart = plotWindowStart(window, anchor);
+  // A picked window is never the encounter, so it loads the patient's readings.
   const scopedToEncounter =
     !!encounterId && (window === "encounter" || !canReadPatientHistory);
 
@@ -100,12 +104,21 @@ export function PlotsBoard({
     isLoadingMore,
     isTruncated,
     dataUpdatedAt,
+    firstPage,
   } = usePlotObservations({
     patientId,
     encounterId: scopedToEncounter ? encounterId : undefined,
     codes,
-    windowStart,
+    // The first page decides a picked window, so it is never loaded twice.
+    windowStart: (first) =>
+      plotWindowStart(window ?? autoPlotWindow(first, anchor), anchor),
   });
+
+  const shownWindow =
+    window ?? (firstPage ? autoPlotWindow(firstPage, anchor) : undefined);
+  const windowStart = shownWindow && plotWindowStart(shownWindow, anchor);
+  const widened =
+    window === undefined && shownWindow !== "72h" ? shownWindow : undefined;
 
   const charts = groups.map((group) => ({
     group,
@@ -118,11 +131,11 @@ export function PlotsBoard({
 
   const axis = (() => {
     const encounterEnd =
-      window === "encounter" && encounterPeriod?.end
+      shownWindow === "encounter" && encounterPeriod?.end
         ? Date.parse(encounterPeriod.end)
         : undefined;
     const encounterStart =
-      window === "encounter" && encounterPeriod?.start
+      shownWindow === "encounter" && encounterPeriod?.start
         ? Date.parse(encounterPeriod.start)
         : undefined;
     const domain = timeDomain({
@@ -137,7 +150,7 @@ export function PlotsBoard({
 
   // Outside the encounter window, mark where the encounter began and ended.
   const markers: PlotMarker[] =
-    encounterId && window !== "encounter"
+    encounterId && shownWindow !== "encounter"
       ? [
           encounterPeriod?.start && {
             time: Date.parse(encounterPeriod.start),
@@ -161,11 +174,11 @@ export function PlotsBoard({
           <ToggleGroup
             variant="outline"
             size="sm"
-            value={[window]}
+            value={shownWindow ? [shownWindow] : []}
             aria-label={t("plot_time_window")}
             onValueChange={(values) => {
               const next = values[0] as PlotWindow | undefined;
-              if (!next || next === window) return;
+              if (!next || next === shownWindow) return;
               setAnchor(Date.now());
               onWindowChange(next);
             }}
@@ -211,6 +224,14 @@ export function PlotsBoard({
             </ToggleGroup>
           </div>
         </div>
+
+        {widened && (
+          <p className="text-xs text-muted-foreground" role="status">
+            {widened === "7d"
+              ? t("plot_window_auto_7d")
+              : t("plot_window_auto_all")}
+          </p>
+        )}
 
         {(isLoadingMore || isTruncated) && (
           <p className="text-xs text-muted-foreground" role="status">

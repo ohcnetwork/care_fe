@@ -4840,14 +4840,22 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   ).toHaveText("-");
   await expect(temperature).not.toContainText(/\d/);
   await expect(vitals).toContainText(`by ${actorName}`);
-  // Ambulatory visits open on the last 72 hours. These readings are older, so
-  // the chart is listed without readings until the window covers the visit.
+  // An ambulatory visit picks its window from the readings. These are months
+  // old, so the chart opens on all of them, across encounters.
   const pulseTrend = page.getByRole("region", {
     name: "Pulse trend",
     exact: true,
   });
   await expect(
-    pulseTrend.getByRole("button", { name: "Pulse", exact: true }),
+    pulseTrend.getByRole("button", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    pulseTrend.getByText(
+      "No readings in the last 7 days, so this shows all readings.",
+    ),
+  ).toBeVisible();
+  await expect(
+    pulseTrend.getByRole("group", { name: /^Pulse: 3 readings/ }),
   ).toBeVisible();
   await pulseTrend
     .getByRole("button", { name: "This encounter", exact: true })

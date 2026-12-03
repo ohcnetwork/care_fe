@@ -26,11 +26,40 @@ const WINDOW_HOURS: Partial<Record<PlotWindow, number>> = {
   "7d": 24 * 7,
 };
 
-/** Inpatient and observation stays chart the whole encounter; other visits the last 72 hours. */
-export function defaultPlotWindow(encounterClass?: EncounterClass): PlotWindow {
+/**
+ * Inpatient and observation stays chart the whole encounter. Other visits
+ * have no fixed window: it is picked from the readings ({@link autoPlotWindow}).
+ */
+export function defaultPlotWindow(
+  encounterClass?: EncounterClass,
+): PlotWindow | undefined {
   return encounterClass === "imp" || encounterClass === "obsenc"
     ? "encounter"
-    : "72h";
+    : undefined;
+}
+
+/** Windows tried, smallest first, before falling back to all readings. */
+const AUTO_WINDOWS = ["72h", "7d"] as const;
+
+/**
+ * The smallest window that holds the latest reading: 72 hours, else 7 days,
+ * else all, so recent readings are not squeezed into years of history and
+ * older ones are not hidden. With no readings, 72 hours. `observations` is the
+ * first page of the list, which holds the most recently recorded readings.
+ */
+export function autoPlotWindow(
+  observations: ObservationListRead[],
+  now: number,
+): PlotWindow {
+  const times = observations
+    .map((observation) => Date.parse(observation.effective_datetime))
+    .filter(Number.isFinite);
+  if (!times.length) return "72h";
+  const latest = Math.max(...times);
+  return (
+    AUTO_WINDOWS.find((window) => latest >= plotWindowStart(window, now)!) ??
+    "all"
+  );
 }
 
 /** The earliest time that a window shows, or undefined when it has no start. */

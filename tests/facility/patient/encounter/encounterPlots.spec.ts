@@ -356,6 +356,36 @@ test.describe("Encounter Plots Tab", () => {
     });
   });
 
+  test("opens on the smallest window that holds the latest reading", async ({
+    page,
+  }) => {
+    const requests = await stubObservationList(page, [
+      reading(PULSE, "96", 100),
+      reading(PULSE, "88", 130),
+    ]);
+    await page.goto(plotsUrl);
+
+    await test.step("Verify the window widens to 7 days and says so", async () => {
+      await expect(
+        page.getByRole("button", { name: "7 days", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page.getByText(
+          "No readings in the last 72 hours, so this shows the last 7 days.",
+        ),
+      ).toBeVisible();
+      await expect(
+        chartCard(page, "Pulse").getByRole("group", {
+          name: /^Pulse: 2 readings/,
+        }),
+      ).toBeVisible();
+    });
+
+    await test.step("Verify the window was picked without loading twice", async () => {
+      expect(requests).toHaveLength(1);
+    });
+  });
+
   test("changes the time window", async ({ page }) => {
     const requests = await stubObservationList(page, VITALS);
     await page.goto(plotsUrl);

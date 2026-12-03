@@ -5,6 +5,7 @@ import type { ObservationListRead } from "@/types/emr/observation/observation";
 import { normalizePlotConfig } from "@/types/emr/observation/plotConfig";
 
 import {
+  autoPlotWindow,
   buildPlotSeries,
   defaultPlotWindow,
   plotWindowStart,
@@ -77,12 +78,24 @@ const [{ groups }] = normalizePlotConfig([
 ]);
 const [spo2, bloodPressure] = groups;
 
-test("inpatient and observation stays chart the encounter, other visits 72 hours", () => {
+test("inpatient and observation stays chart the encounter; other visits pick a window", () => {
   assert.equal(defaultPlotWindow("imp"), "encounter");
   assert.equal(defaultPlotWindow("obsenc"), "encounter");
-  assert.equal(defaultPlotWindow("amb"), "72h");
-  assert.equal(defaultPlotWindow("emer"), "72h");
-  assert.equal(defaultPlotWindow(undefined), "72h");
+  assert.equal(defaultPlotWindow("amb"), undefined);
+  assert.equal(defaultPlotWindow("emer"), undefined);
+  assert.equal(defaultPlotWindow(undefined), undefined);
+});
+
+test("a picked window is the smallest that holds the latest reading", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const at = (hoursAgo: number) =>
+    observation({
+      effective_datetime: new Date(now - hoursAgo * HOUR).toISOString(),
+    });
+  assert.equal(autoPlotWindow([at(30), at(200)], now), "72h");
+  assert.equal(autoPlotWindow([at(100), at(400)], now), "7d");
+  assert.equal(autoPlotWindow([at(24 * 60)], now), "all");
+  assert.equal(autoPlotWindow([], now), "72h");
 });
 
 test("windows start a fixed time before now, or not at all", () => {

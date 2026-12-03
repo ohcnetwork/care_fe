@@ -2,7 +2,10 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import type { Code } from "@/types/base/code/code";
-import { ObservationStatus } from "@/types/emr/observation/observation";
+import {
+  type ObservationListRead,
+  ObservationStatus,
+} from "@/types/emr/observation/observation";
 import observationApi from "@/types/emr/observation/observationApi";
 import query from "@/Utils/request/query";
 
@@ -25,10 +28,13 @@ interface UsePlotObservationsOptions {
   /** Every code of the plot, so the whole plot loads with one list. */
   codes: Code[];
   /**
-   * The earliest reading to load. It is part of the query key, so keep it
-   * stable between renders (compute it when the window changes).
+   * The earliest reading to load, or a function that works it out from the
+   * first page (to pick a window from the readings themselves). It is not
+   * part of the query key: every window shares the loaded pages, so a wider
+   * window only loads more of them.
    */
-  windowStart?: number;
+  windowStart?:
+    number | ((firstPage: ObservationListRead[]) => number | undefined);
   enabled?: boolean;
 }
 
@@ -57,18 +63,17 @@ export function usePlotObservations({
     pageSize: PAGE_SIZE,
   });
 
+  const startOf = (firstPage: ObservationListRead[]) =>
+    typeof windowStart === "function" ? windowStart(firstPage) : windowStart;
+
+  // Next pages follow the current window: TanStack Query works out
+  // `hasNextPage` again with these options on every render.
   const result = useInfiniteQuery({
-    queryKey: [
-      "plot-observations",
-      patientId,
-      encounterId,
-      codesParam,
-      windowStart,
-    ],
+    queryKey: ["plot-observations", patientId, encounterId, codesParam],
     ...infinite,
     getNextPageParam: (lastPage, allPages, lastOffset) =>
       allPages.length < MAX_PAGES &&
-      shouldLoadMore(lastPage.results, windowStart)
+      shouldLoadMore(lastPage.results, startOf(allPages[0].results))
         ? infinite.getNextPageParam(lastPage, allPages, lastOffset)
         : undefined,
     enabled: enabled && !!codesParam,
@@ -83,10 +88,13 @@ export function usePlotObservations({
   const pages = result.data?.pages ?? [];
   const observations = pages.flatMap((page) => page.results);
   const lastPage = pages.at(-1);
+  const firstPage = pages[0]?.results;
 
   return {
     ...result,
     observations,
+    /** The most recently modified readings; undefined until loaded. */
+    firstPage,
     /** Still loading pages inside the window. */
     isLoadingMore: isFetchingNextPage || (!!hasNextPage && !isError),
     /** The page limit was reached before the start of the window. */
@@ -94,6 +102,6 @@ export function usePlotObservations({
       pages.length >= MAX_PAGES &&
       !!lastPage &&
       observations.length < lastPage.count &&
-      shouldLoadMore(lastPage.results, windowStart),
+      shouldLoadMore(lastPage.results, startOf(firstPage ?? [])),
   };
 }
