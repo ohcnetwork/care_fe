@@ -5032,7 +5032,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(observationHistory).toBeVisible();
   await expect(observationHistory).toContainText("All Encounters");
   await expect(observationHistory).toContainText("3 recordings");
-  // The sheet opens on its plots; the reading-time matrix is the Table tab.
+  // The sheet opens on its charts; the reading-time matrix is the Table tab.
   const historyTable = observationHistory.getByRole("tab", {
     name: "Table",
     exact: true,
@@ -5078,8 +5078,8 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
     exact: true,
   });
   await expect(
-    pulseTrend.getByRole("button", { name: "All", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    pulseTrend.getByRole("tab", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await expect(
     pulseTrend.getByText(
       "No readings in the last 7 days, so this shows all readings.",
@@ -5089,7 +5089,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
     pulseTrend.getByRole("group", { name: /^Pulse: 3 readings/ }),
   ).toBeVisible();
   await pulseTrend
-    .getByRole("button", { name: "This encounter", exact: true })
+    .getByRole("tab", { name: "This encounter", exact: true })
     .click();
   await expect(
     pulseTrend.getByRole("group", { name: /^Pulse: 2 readings/ }),

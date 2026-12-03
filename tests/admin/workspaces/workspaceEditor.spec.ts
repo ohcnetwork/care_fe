@@ -2856,9 +2856,11 @@ test("studio customises vitals rows with names, units and ranges", async ({
     await upper.fill("100");
   });
 
-  await test.step("Copy a row from the plots", async () => {
+  await test.step("Copy a row from the observation charts", async () => {
     await drawer
-      .getByRole("combobox", { name: "Or copy one from the plots" })
+      .getByRole("combobox", {
+        name: "Or copy one from the observation charts",
+      })
       .click();
     await page
       .getByRole("option", { name: "Body weight", exact: true })
@@ -2932,7 +2934,7 @@ test("studio customises a widget's charts and saves them in its settings", async
   await openSectionSettings(page, "Vital trends");
   const drawer = sectionSettings(page);
 
-  await test.step("Start from a chart set of the plots", async () => {
+  await test.step("Start from a chart set", async () => {
     const chartSet = drawer.getByRole("combobox", {
       name: "Chart set",
       exact: true,
@@ -2964,9 +2966,9 @@ test("studio customises a widget's charts and saves them in its settings", async
       .fill("pH");
   });
 
-  await test.step("Copy a chart from the plots", async () => {
+  await test.step("Copy a chart from the observation charts", async () => {
     await drawer
-      .getByRole("combobox", { name: "Or copy a chart from the plots" })
+      .getByRole("combobox", { name: "Or copy one of the observation charts" })
       .click();
     await page.getByRole("option", { name: "Pulse", exact: true }).click();
     await expect(charts.locator(":scope > li")).toHaveCount(8);

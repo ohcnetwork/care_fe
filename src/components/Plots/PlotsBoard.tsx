@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDetailSheet";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
@@ -27,9 +27,6 @@ import { autoPlotWindow, buildPlotSeries, plotWindowStart } from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
 import { PlotsTable } from "./PlotsTable";
 import { usePlotObservations } from "./usePlotObservations";
-
-const TOGGLE_ITEM =
-  "gap-1 px-3 text-xs data-pressed:bg-primary/10 data-pressed:font-semibold data-pressed:text-primary";
 
 const WINDOW_LABELS: Record<PlotWindow, string> = {
   "24h": "plot_window_24h",
@@ -178,57 +175,44 @@ export function PlotsBoard({
     <PlotHoverContext.Provider value={hoverStore}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <ToggleGroup
-            variant="outline"
-            size="sm"
-            value={shownWindow ? [shownWindow] : []}
-            aria-label={t("plot_time_window")}
-            onValueChange={(values) => {
-              const next = values[0] as PlotWindow | undefined;
+          {/* The same tabs as the chart sets above and the files tab. */}
+          <Tabs
+            value={shownWindow ?? null}
+            onValueChange={(value) => {
+              const next = value as PlotWindow | null;
               if (!next || next === shownWindow) return;
               setAnchor(Date.now());
               onWindowChange(next);
             }}
           >
-            {windows.map((candidate) => (
-              <ToggleGroupItem
-                key={candidate}
-                value={candidate}
-                className={TOGGLE_ITEM}
-              >
-                {t(WINDOW_LABELS[candidate])}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            <TabsList aria-label={t("plot_time_window")}>
+              {windows.map((candidate) => (
+                <TabsTrigger key={candidate} value={candidate}>
+                  {t(WINDOW_LABELS[candidate])}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {view === "chart" && !compact && <PlotLegend />}
-            <ToggleGroup
-              variant="outline"
-              size="sm"
-              value={[view]}
-              aria-label={t("plot_view")}
-              onValueChange={(values) => {
-                const next = values[0] as PlotView | undefined;
-                if (next && next !== view) onViewChange(next);
+            <Tabs
+              value={view}
+              onValueChange={(value) => {
+                const next = value as PlotView;
+                if (next !== view) onViewChange(next);
               }}
             >
-              <ToggleGroupItem
-                value="chart"
-                aria-label={t("plot_view_chart")}
-                className={TOGGLE_ITEM}
-              >
-                <ChartLine className="size-3.5" aria-hidden="true" />
-                {!compact && t("plot_view_chart")}
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="table"
-                aria-label={t("plot_view_table")}
-                className={TOGGLE_ITEM}
-              >
-                <Table2 className="size-3.5" aria-hidden="true" />
-                {!compact && t("plot_view_table")}
-              </ToggleGroupItem>
-            </ToggleGroup>
+              <TabsList aria-label={t("plot_view")}>
+                <TabsTrigger value="chart" aria-label={t("plot_view_chart")}>
+                  <ChartLine className="size-4" aria-hidden="true" />
+                  {!compact && t("plot_view_chart")}
+                </TabsTrigger>
+                <TabsTrigger value="table" aria-label={t("plot_view_table")}>
+                  <Table2 className="size-4" aria-hidden="true" />
+                  {!compact && t("plot_view_table")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
         </div>
 

@@ -28,7 +28,7 @@ interface ObservationChartWidgetProps {
   config?: Record<string, unknown>;
 }
 
-/** One or more chart groups from the plots configuration, without the plot tabs. */
+/** One or more observation charts, defined by the widget or taken from a chart set. */
 export function ObservationChartWidget({
   patientId,
   encounterId,

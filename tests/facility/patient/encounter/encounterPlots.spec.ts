@@ -122,16 +122,17 @@ test.describe("Encounter Plots Tab", () => {
       );
     });
 
-    await test.step("Navigate to the Plots tab", async () => {
+    await test.step("Navigate to the observation charts tab", async () => {
       await page.goto(plotsUrl);
-      await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(
+        page.getByRole("tab", { name: "Observation charts", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
     });
 
     await test.step("Verify the empty state renders", async () => {
-      await expect(page.getByText("No plots configured")).toBeVisible();
+      await expect(
+        page.getByText("No observation charts configured"),
+      ).toBeVisible();
     });
 
     await test.step("Verify the tab did not crash", async () => {
@@ -144,7 +145,7 @@ test.describe("Encounter Plots Tab", () => {
   }) => {
     const requests = await stubObservationList(page, []);
 
-    await test.step("Navigate to the Plots tab", async () => {
+    await test.step("Navigate to the observation charts tab", async () => {
       await page.goto(plotsUrl);
     });
 
@@ -159,7 +160,7 @@ test.describe("Encounter Plots Tab", () => {
   test("charts readings against their reference range", async ({ page }) => {
     const requests = await stubObservationList(page, VITALS);
 
-    await test.step("Navigate to the Plots tab", async () => {
+    await test.step("Navigate to the observation charts tab", async () => {
       await page.goto(plotsUrl);
     });
 
@@ -259,7 +260,7 @@ test.describe("Encounter Plots Tab", () => {
     await page.goto(plotsUrl);
 
     await test.step("Switch to the table", async () => {
-      await page.getByRole("button", { name: "Table" }).click();
+      await page.getByRole("tab", { name: "Table", exact: true }).click();
       await expect(page).toHaveURL(/view=table/);
     });
 
@@ -310,8 +311,8 @@ test.describe("Encounter Plots Tab", () => {
 
     await test.step("Verify the window widens to 7 days and says so", async () => {
       await expect(
-        page.getByRole("button", { name: "7 days", exact: true }),
-      ).toHaveAttribute("aria-pressed", "true");
+        page.getByRole("tab", { name: "7 days", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       await expect(
         page.getByText(
           "No readings in the last 72 hours, so this shows the last 7 days.",
@@ -355,12 +356,11 @@ test.describe("Encounter Plots Tab", () => {
     await expect.poll(() => requests.length).toBeGreaterThan(0);
 
     await test.step("Choose the last 24 hours", async () => {
-      await page.getByRole("button", { name: "24h" }).click();
+      await page.getByRole("tab", { name: "24h", exact: true }).click();
       await expect(page).toHaveURL(/window=24h/);
-      await expect(page.getByRole("button", { name: "24h" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      await expect(
+        page.getByRole("tab", { name: "24h", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
     });
   });
 });
