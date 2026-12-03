@@ -24,7 +24,6 @@ import { PlotCard } from "./PlotCard";
 import type { PlotMarker } from "./PlotChart";
 import { autoPlotWindow, buildPlotSeries, plotWindowStart } from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
-import { PlotMedicationLane } from "./PlotMedicationLane";
 import { PlotsTable } from "./PlotsTable";
 import { usePlotObservations } from "./usePlotObservations";
 
@@ -256,15 +255,6 @@ export function PlotsBoard({
           <>
             {filled.length > 0 && view === "table" && (
               <PlotsTable charts={filled} />
-            )}
-            {view === "chart" && !compact && (
-              <PlotMedicationLane
-                patientId={patientId}
-                encounterId={scopedToEncounter ? encounterId : undefined}
-                windowStart={windowStart}
-                timeDomain={axis.domain}
-                timeTicks={axis.ticks}
-              />
             )}
             {filled.length > 0 && view === "chart" && (
               <div className="grid gap-4" style={gridStyle}>
