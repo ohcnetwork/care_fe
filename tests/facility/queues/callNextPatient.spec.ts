@@ -4,6 +4,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const today = new Date().toLocaleDateString("en-CA");
+const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA");
 const facilityId = faker.string.uuid();
 const practitionerId = faker.string.uuid();
 const queueId = faker.string.uuid();
@@ -41,6 +42,12 @@ const queue = {
   is_primary: true,
   system_generated: false,
 };
+/** Schedule defaults that let an encounter be created without the form. */
+const scheduleDefaults = {
+  encounter_type: "amb",
+  organizations: [organization],
+  care_team: [],
+};
 
 const now = new Date().toISOString();
 const audit = {
@@ -63,11 +70,10 @@ const makePatient = (name: string) => ({
   facility_identifiers: [],
   permissions: [],
 });
+type Patient = ReturnType<typeof makePatient>;
+type Token = Record<string, unknown>;
 
-const makeToken = (
-  number: number,
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> => ({
+const makeToken = (number: number, overrides: Token = {}): Token => ({
   id: faker.string.uuid(),
   number,
   note: "",
@@ -79,8 +85,8 @@ const makeToken = (
 });
 
 const makeAppointment = (
-  patient: ReturnType<typeof makePatient>,
-  token: Record<string, unknown> | null,
+  patient: Patient,
+  token: Token | null,
   schedule: Record<string, unknown> = {},
 ) => ({
   id: faker.string.uuid(),
@@ -109,8 +115,8 @@ const makeAppointment = (
 });
 
 const makeEncounter = (
-  patient: ReturnType<typeof makePatient>,
-  appointment: ReturnType<typeof makeAppointment>,
+  patient: Patient,
+  appointment: Record<string, unknown>,
   status: string,
 ) => ({
   id: faker.string.uuid(),
@@ -123,7 +129,8 @@ const makeEncounter = (
   tags: [],
   organizations: [organization],
   care_team: [],
-  permissions: [],
+  // Lets staff who aren't superusers open it.
+  permissions: ["can_read_encounter"],
   status_history: { history: [] },
   encounter_class_history: { history: [] },
   current_location: null,
@@ -134,6 +141,11 @@ const makeEncounter = (
   ...audit,
   appointment,
 });
+
+/** A handler's failed response. */
+class ApiError {
+  constructor(readonly status = 400) {}
+}
 
 type Handler = (request: Request, url: URL) => unknown | Promise<unknown>;
 
@@ -147,7 +159,13 @@ async function mockApi(page: Page, handlers: Record<string, Handler>) {
     const url = new URL(request.url());
     const handler = handlers[`${request.method()} ${url.pathname}`];
     if (handler) {
-      return route.fulfill({ json: await handler(request, url) });
+      const response = await handler(request, url);
+      return response instanceof ApiError
+        ? route.fulfill({
+            status: response.status,
+            json: { detail: "Request failed" },
+          })
+        : route.fulfill({ json: response });
     }
     if (url.pathname === "/api/v1/plug_config/") {
       return route.fulfill({ json: { configs: [] } });
@@ -169,421 +187,745 @@ async function mockApi(page: Page, handlers: Record<string, Handler>) {
   });
 }
 
+/** A signed-in user who isn't a superuser: the facility's permissions decide. */
+const asStaff = (
+  permissions: string[],
+  facilityLoaded?: Promise<void>,
+): Record<string, Handler> => ({
+  "GET /api/v1/users/getcurrentuser/": () => ({ ...user, is_superuser: false }),
+  [`GET /api/v1/facility/${facilityId}/`]: async () => {
+    await facilityLoaded;
+    return { id: facilityId, name: "Test facility", permissions, features: [] };
+  },
+});
+
 const tokenPath = (id = "") =>
   `/api/v1/facility/${facilityId}/token/queue/${queueId}/token/${id ? `${id}/` : ""}`;
 
-/** The token's detail, with its booking and (if any) its encounter. */
-const tokenHandler =
-  (
-    token: Record<string, unknown>,
-    { encounterId, bookingId }: { encounterId?: string; bookingId?: string },
-  ): Handler =>
-  () => ({
-    ...token,
-    created_by: user,
-    updated_by: user,
-    resource_type: "practitioner",
-    resource: user,
-    booking: { id: bookingId ?? faker.string.uuid() },
-    encounter: encounterId && { id: encounterId, patient: token.patient },
-  });
+/** Where opening a token's encounter leads. */
+const destinations = {
+  encounter: "opens its encounter",
+  schedule: "creates the encounter from the schedule and opens it",
+  questionnaire: "creates the encounter and opens the schedule's form",
+  form: "opens the appointment's encounter form without schedule defaults",
+  "walk-in": "lands on the patient search for a walk-in without a booking",
+} as const;
+type Destination = keyof typeof destinations;
+const destinationEntries = Object.entries(destinations) as [
+  Destination,
+  string,
+][];
 
-const queueBoardUrl = `/facility/${facilityId}/practitioner/${practitionerId}/queues/${queueId}/ongoing`;
+/**
+ * Serves the token (its moves, its detail) and what opening it leads to, and
+ * records the calls on the way. `events` lists the token's moves and opens in
+ * order.
+ */
+function mockDestination(token: Token, destination: Destination) {
+  const patient = token.patient as Patient;
+  const questionnaireId = faker.string.uuid();
+  const appointment = makeAppointment(
+    patient,
+    token,
+    destination === "schedule"
+      ? scheduleDefaults
+      : destination === "questionnaire"
+        ? { ...scheduleDefaults, questionnaire_id: questionnaireId }
+        : {},
+  );
+  const encounter = makeEncounter(patient, appointment, "in_progress");
+  const events: string[] = [];
+  const updates: unknown[] = [];
+  const creates: unknown[] = [];
+  const appointmentUpdates: unknown[] = [];
 
-const queueBoardHandlers = (
-  servicePoints: (typeof roomOne)[],
-): Record<string, Handler> => ({
-  [`GET /api/v1/facility/${facilityId}/users/${practitionerId}/`]: () => user,
-  [`GET /api/v1/facility/${facilityId}/token/queue/${queueId}/`]: () => ({
-    ...queue,
-    created_by: user,
-    updated_by: user,
-  }),
-  [`GET /api/v1/facility/${facilityId}/token/sub_queue/`]: () => ({
-    count: servicePoints.length,
-    results: servicePoints,
-  }),
-});
+  const handlers: Record<string, Handler> = {
+    [`PUT ${tokenPath(token.id as string)}`]: (request) => {
+      const update = request.postDataJSON();
+      events.push("move");
+      updates.push(update);
+      return {
+        ...token,
+        ...update,
+        sub_queue: [roomOne, roomTwo].find(({ id }) => id === update.sub_queue),
+      };
+    },
+    [`GET ${tokenPath(token.id as string)}`]: () => {
+      events.push("open");
+      return {
+        ...token,
+        created_by: user,
+        updated_by: user,
+        resource_type: "practitioner",
+        resource: user,
+        booking: destination === "walk-in" ? null : { id: appointment.id },
+        encounter:
+          destination === "encounter" || creates.length
+            ? { id: encounter.id, patient }
+            : null,
+      };
+    },
+    [`GET /api/v1/facility/${facilityId}/appointments/${appointment.id}/`]:
+      () => appointment,
+    [`PUT /api/v1/facility/${facilityId}/appointments/${appointment.id}/`]: (
+      request,
+    ) => {
+      appointmentUpdates.push(request.postDataJSON());
+      return appointment;
+    },
+    "POST /api/v1/encounter/": (request) => {
+      creates.push(request.postDataJSON());
+      return encounter;
+    },
+    [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
+    [`GET /api/v1/patient/${patient.id}/`]: () => patient,
+    "POST /api/v1/patient/search_retrieve/": () => patient,
+  };
 
-/** The token card on the queue board that shows this patient. */
-const tokenCard = (page: Page, patientName: string) =>
-  page
-    .getByText(patientName, { exact: true })
-    .locator("xpath=ancestor::div[contains(@class, 'shadow')][1]");
-
-test.describe("Serve next patient from the encounter", () => {
-  for (const [layout, width] of [
-    ["desktop", 1440],
-    ["mobile", 390],
-  ] as const) {
-    test(`serves a waiting patient at the finished token's service point (${layout})`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      const patient = makePatient("Current Patient");
-      const finishedToken = makeToken(4, {
-        status: "FULFILLED",
-        sub_queue: roomOne,
-        patient,
-      });
-      const encounter = makeEncounter(
-        patient,
-        makeAppointment(patient, finishedToken),
-        "completed",
-      );
-      const nextToken = makeToken(5);
-      const nextPatient = nextToken.patient as ReturnType<typeof makePatient>;
-      const nextEncounter = makeEncounter(
-        nextPatient,
-        makeAppointment(nextPatient, { ...nextToken, status: "IN_PROGRESS" }),
-        "in_progress",
-      );
-      const updates: unknown[] = [];
-
-      await mockApi(page, {
-        [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
-        [`GET /api/v1/patient/${patient.id}/`]: () => patient,
-        [`GET /api/v1/encounter/${nextEncounter.id}/`]: () => nextEncounter,
-        [`GET /api/v1/patient/${nextPatient.id}/`]: () => nextPatient,
-        [`GET ${tokenPath()}`]: (_, url) =>
-          // Nobody is called to Room 1 yet; two patients wait unassigned.
-          url.searchParams.get("sub_queue_is_null") === "true"
-            ? { count: 2, results: [nextToken] }
-            : { count: 0, results: [] },
-        [`PUT ${tokenPath(nextToken.id as string)}`]: (request) => {
-          updates.push(request.postDataJSON());
-          return {
-            ...nextToken,
-            ...request.postDataJSON(),
-            sub_queue: roomOne,
-          };
-        },
-        [`GET ${tokenPath(nextToken.id as string)}`]: tokenHandler(nextToken, {
-          encounterId: nextEncounter.id,
-        }),
-      });
-
-      await page.goto(
-        `/facility/${facilityId}/patient/${patient.id}/encounter/${encounter.id}/updates`,
-      );
-      const bar = page.locator('[data-cy="encounter-appointment-bar"]');
-      if (layout === "mobile") {
-        await bar
-          .getByRole("button", { name: "More Actions", exact: true })
-          .click();
-      }
-      const serveNext =
-        layout === "mobile"
-          ? page.getByRole("menuitem", { name: /Serve Next Patient/ })
-          : bar.getByRole("button", { name: /Serve Next Patient/ });
-      await expect(serveNext).toHaveText(/2 waiting/);
-      await serveNext.click();
-
-      await expect(page).toHaveURL(
-        new RegExp(`/encounter/${nextEncounter.id}/updates`),
-      );
-      expect(updates).toEqual([
-        expect.objectContaining({
-          status: "IN_PROGRESS",
-          sub_queue: roomOne.id,
-        }),
-      ]);
-    });
-  }
-
-  // While the appointment is open, only a served token counts as done.
-  for (const status of ["IN_PROGRESS", "CANCELLED"]) {
-    test(`hides while the appointment is open and its token is ${status}`, async ({
-      page,
-    }) => {
-      const patient = makePatient("Current Patient");
-      const encounter = makeEncounter(
-        patient,
-        makeAppointment(
-          patient,
-          makeToken(4, { status, sub_queue: roomOne, patient }),
-        ),
-        "in_progress",
-      );
-      await mockApi(page, {
-        [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
-        [`GET /api/v1/patient/${patient.id}/`]: () => patient,
-      });
-
-      await page.goto(
-        `/facility/${facilityId}/patient/${patient.id}/encounter/${encounter.id}/updates`,
-      );
-      const bar = page.locator('[data-cy="encounter-appointment-bar"]');
-      await expect(bar.getByRole("button", { name: "Complete" })).toBeVisible();
-      await expect(
-        bar.getByRole("button", { name: /Serve Next Patient/ }),
-      ).toHaveCount(0);
-    });
-  }
-});
-
-test.describe("Queue board encounter button", () => {
-  for (const servicePoints of [[roomOne], [roomOne, roomTwo]]) {
-    test(`moves a waiting token in-service with ${servicePoints.length} service point(s)`, async ({
-      page,
-    }) => {
-      const waitingToken = makeToken(6);
-      const patient = waitingToken.patient as ReturnType<typeof makePatient>;
-      const encounter = makeEncounter(
-        patient,
-        makeAppointment(patient, waitingToken),
-        "in_progress",
-      );
-      const updates: unknown[] = [];
-
-      await mockApi(page, {
-        ...queueBoardHandlers(servicePoints),
-        [`GET ${tokenPath()}`]: (_, url) =>
-          url.searchParams.get("sub_queue_is_null") === "true"
-            ? { count: 1, results: [waitingToken] }
-            : { count: 0, results: [] },
-        [`PUT ${tokenPath(waitingToken.id as string)}`]: (request) => {
-          updates.push(request.postDataJSON());
-          return { ...waitingToken, ...request.postDataJSON() };
-        },
-        [`GET ${tokenPath(waitingToken.id as string)}`]: tokenHandler(
-          waitingToken,
-          { encounterId: encounter.id },
-        ),
-        [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
-        [`GET /api/v1/patient/${patient.id}/`]: () => patient,
-      });
-
-      await page.goto(queueBoardUrl);
-      const encounterButton = tokenCard(page, patient.name).getByRole(
-        "button",
-        { name: "Encounter" },
-      );
-      const servicePoint = servicePoints.at(-1)!;
-      if (servicePoints.length > 1) {
-        await encounterButton.click();
-        await page
-          .getByRole("menuitem", { name: servicePoint.name, exact: true })
-          .click();
-      } else {
-        // A double click moves the token once.
-        await encounterButton.dblclick();
-      }
-
+  /** Checks the page it lands on, and what was created on the way. */
+  const expectLanded = async (page: Page) => {
+    if (destination === "encounter" || destination === "schedule") {
       await expect(page).toHaveURL(
         new RegExp(`/encounter/${encounter.id}/updates`),
       );
-      expect(updates).toEqual([
+    }
+    if (destination === "questionnaire") {
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/encounter/${encounter.id}/questionnaire/${questionnaireId}`,
+        ),
+      );
+    }
+    if (destination === "form") {
+      await expect(page).toHaveURL(
+        new RegExp(`/appointments/${appointment.id}\\?from_queue=true`),
+      );
+      await expect(
+        page.getByRole("dialog", { name: "Initiate Patient Encounter" }),
+      ).toBeVisible();
+    }
+    if (destination === "walk-in") {
+      await expect(page).toHaveURL(/\/patients\/home\?.*flow=queue/);
+      await expect(
+        page.getByText("Create Encounter", { exact: true }).first(),
+      ).toBeVisible();
+    }
+    if (destination === "schedule" || destination === "questionnaire") {
+      expect(creates).toEqual([
         expect.objectContaining({
-          status: "IN_PROGRESS",
-          sub_queue: servicePoint.id,
+          status: "in_progress",
+          encounter_class: "amb",
+          organizations: [organization.id],
+          appointment: appointment.id,
         }),
       ]);
-    });
-  }
+      expect(appointmentUpdates).toEqual([
+        expect.objectContaining({ status: "in_consultation" }),
+      ]);
+    } else {
+      expect(creates).toEqual([]);
+    }
+  };
 
-  // A user who isn't a superuser: the facility's permissions decide.
-  for (const [title, permissions] of [
-    ["only opens the encounter without token write permission", []],
-    ["moves the token once token write permission loads", ["can_write_token"]],
-  ] as const) {
-    test(title, async ({ page }) => {
-      const waitingToken = makeToken(6);
-      const patient = waitingToken.patient as ReturnType<typeof makePatient>;
-      const encounter = makeEncounter(
-        patient,
-        makeAppointment(patient, waitingToken),
-        "in_progress",
-      );
-      const updates: unknown[] = [];
-      let loadFacility = () => {};
-      const facilityLoaded = new Promise<void>((resolve) => {
-        loadFacility = resolve;
-      });
+  return {
+    patient,
+    appointment,
+    encounter,
+    events,
+    updates,
+    creates,
+    handlers,
+    expectLanded,
+  };
+}
 
-      await mockApi(page, {
-        ...queueBoardHandlers([roomOne]),
-        "GET /api/v1/users/getcurrentuser/": () => ({
-          ...user,
-          is_superuser: false,
-        }),
-        [`GET /api/v1/facility/${facilityId}/`]: async () => {
-          await facilityLoaded;
-          return {
-            id: facilityId,
-            name: "Test facility",
-            permissions,
-            features: [],
-          };
-        },
-        [`GET ${tokenPath()}`]: (_, url) =>
-          url.searchParams.get("sub_queue_is_null") === "true"
-            ? { count: 1, results: [waitingToken] }
-            : { count: 0, results: [] },
-        [`PUT ${tokenPath(waitingToken.id as string)}`]: (request) => {
-          updates.push(request.postDataJSON());
-          return { ...waitingToken, ...request.postDataJSON() };
-        },
-        [`GET ${tokenPath(waitingToken.id as string)}`]: tokenHandler(
-          waitingToken,
-          { encounterId: encounter.id },
-        ),
-        [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
-        [`GET /api/v1/patient/${patient.id}/`]: () => patient,
-      });
+const servedAt = (servicePoint: typeof roomOne) => [
+  expect.objectContaining({
+    status: "IN_PROGRESS",
+    sub_queue: servicePoint.id,
+  }),
+];
 
-      await page.goto(queueBoardUrl);
-      const encounterButton = tokenCard(page, patient.name).getByRole(
-        "button",
-        { name: "Encounter" },
-      );
-      // Until the permissions load, what the button would do is unknown.
-      await expect(encounterButton).toBeDisabled();
-      loadFacility();
-      const encounterOpened = page.waitForRequest(
-        (request) =>
-          new URL(request.url()).pathname ===
-          `/api/v1/encounter/${encounter.id}/`,
-      );
-      await encounterButton.click();
+test.describe("Queue board encounter button", () => {
+  const queueBoardUrl = `/facility/${facilityId}/practitioner/${practitionerId}/queues/${queueId}/ongoing`;
 
-      await encounterOpened;
-      expect(updates).toEqual(
-        permissions.length
-          ? [
-              expect.objectContaining({
-                status: "IN_PROGRESS",
-                sub_queue: roomOne.id,
-              }),
-            ]
-          : [],
-      );
-    });
-  }
-
-  /** A token being served at Room 1 whose appointment has no encounter yet. */
-  async function mockServingToken(
+  /** The queue board, with this token in the column it belongs to. */
+  async function openQueueBoard(
     page: Page,
-    schedule: Record<string, unknown>,
+    token: Token,
+    handlers: Record<string, Handler>,
+    servicePoints = [roomOne],
   ) {
-    const token = makeToken(7, { status: "IN_PROGRESS", sub_queue: roomOne });
-    const patient = token.patient as ReturnType<typeof makePatient>;
-    const appointment = makeAppointment(patient, token, schedule);
-    const encounter = makeEncounter(patient, appointment, "in_progress");
-    const creates: unknown[] = [];
-    const appointmentUpdates: unknown[] = [];
-
     await mockApi(page, {
-      ...queueBoardHandlers([roomOne]),
-      [`GET ${tokenPath()}`]: (_, url) =>
-        url.searchParams.get("status") === "IN_PROGRESS" &&
-        url.searchParams.get("sub_queue") === roomOne.id
+      [`GET /api/v1/facility/${facilityId}/users/${practitionerId}/`]: () =>
+        user,
+      [`GET /api/v1/facility/${facilityId}/token/queue/${queueId}/`]: () => ({
+        ...queue,
+        created_by: user,
+        updated_by: user,
+      }),
+      [`GET /api/v1/facility/${facilityId}/token/sub_queue/`]: () => ({
+        count: servicePoints.length,
+        results: servicePoints,
+      }),
+      [`GET ${tokenPath()}`]: (_, url) => {
+        const subQueue = token.sub_queue as typeof roomOne | undefined;
+        const listed =
+          url.searchParams.get("status") === token.status &&
+          (subQueue
+            ? url.searchParams.get("sub_queue") === subQueue.id
+            : !url.searchParams.has("sub_queue"));
+        return listed
           ? { count: 1, results: [token] }
-          : { count: 0, results: [] },
-      [`GET ${tokenPath(token.id as string)}`]: (...args) =>
-        tokenHandler(token, {
-          bookingId: appointment.id,
-          encounterId: creates.length ? encounter.id : undefined,
-        })(...args),
-      [`GET /api/v1/facility/${facilityId}/appointments/${appointment.id}/`]:
-        () => appointment,
-      [`PUT /api/v1/facility/${facilityId}/appointments/${appointment.id}/`]: (
-        request,
-      ) => {
-        appointmentUpdates.push(request.postDataJSON());
-        return appointment;
+          : { count: 0, results: [] };
       },
-      ["POST /api/v1/encounter/"]: (request) => {
-        creates.push(request.postDataJSON());
-        return encounter;
-      },
-      [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
-      [`GET /api/v1/patient/${patient.id}/`]: () => patient,
+      ...handlers,
     });
-    return { patient, appointment, encounter, creates, appointmentUpdates };
+    await page.goto(queueBoardUrl);
   }
 
-  test("creates the encounter from the schedule and opens it directly", async ({
+  const encounterButton = (page: Page, token: Token) =>
+    page
+      .getByText((token.patient as Patient).name, { exact: true })
+      .locator("xpath=ancestor::div[contains(@class, 'shadow')][1]")
+      .getByRole("button", { name: "Encounter" });
+
+  for (const [destination, description] of destinationEntries) {
+    test(`moves a waiting token in-service, then ${description}`, async ({
+      page,
+    }) => {
+      const token = makeToken(6);
+      const target = mockDestination(token, destination);
+      await openQueueBoard(page, token, target.handlers);
+
+      // A double click moves the token once (and creates one encounter).
+      await encounterButton(page, token).dblclick();
+
+      await target.expectLanded(page);
+      expect(target.updates).toEqual(servedAt(roomOne));
+      expect(target.events.slice(0, 2)).toEqual(["move", "open"]);
+    });
+  }
+
+  test("moves a waiting token at the service point picked from the menu", async ({
     page,
   }) => {
-    const { patient, appointment, encounter, creates, appointmentUpdates } =
-      await mockServingToken(page, {
-        encounter_type: "amb",
-        organizations: [organization],
-        care_team: [],
-      });
+    const token = makeToken(6);
+    const target = mockDestination(token, "encounter");
+    await openQueueBoard(page, token, target.handlers, [roomOne, roomTwo]);
+
+    await encounterButton(page, token).click();
+    await page.getByRole("menuitem", { name: "Room 2", exact: true }).click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomTwo));
+  });
+
+  test("moves a token called to a service point there, without asking", async ({
+    page,
+  }) => {
+    const token = makeToken(6, { sub_queue: roomTwo });
+    const target = mockDestination(token, "encounter");
+    await openQueueBoard(page, token, target.handlers, [roomOne, roomTwo]);
+
+    await encounterButton(page, token).click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomTwo));
+  });
+
+  test("moves a token awaiting recall in-service", async ({ page }) => {
+    const token = makeToken(6, { status: "UNFULFILLED" });
+    const target = mockDestination(token, "encounter");
+    await openQueueBoard(page, token, {
+      ...target.handlers,
+      [`GET /api/v1/facility/${facilityId}/token/queue/${queueId}/summary/`]:
+        () => ({ [category.name]: { UNFULFILLED: 1 } }),
+    });
+
+    await page.getByRole("button", { name: "Awaiting Re-Call" }).click();
+    await encounterButton(page, token).click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomOne));
+  });
+
+  test("opens a created encounter straight from the board, and back returns there", async ({
+    page,
+  }) => {
+    // Already in service: opening it doesn't move it.
+    const token = makeToken(7, { status: "IN_PROGRESS", sub_queue: roomOne });
+    const target = mockDestination(token, "schedule");
     const visited: string[] = [];
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame()) visited.push(frame.url());
     });
+    await openQueueBoard(page, token, target.handlers);
 
-    await page.goto(queueBoardUrl);
-    await tokenCard(page, patient.name)
-      .getByRole("button", { name: "Encounter" })
-      .dblclick();
+    await encounterButton(page, token).click();
 
-    await expect(page).toHaveURL(
-      new RegExp(`/encounter/${encounter.id}/updates`),
-    );
-    expect(creates).toEqual([
-      expect.objectContaining({
-        status: "in_progress",
-        encounter_class: "amb",
-        organizations: [organization.id],
-        appointment: appointment.id,
-      }),
-    ]);
-    expect(appointmentUpdates).toEqual([
-      expect.objectContaining({ status: "in_consultation" }),
-    ]);
-    // Straight from the queue board: no token or appointment page between.
+    await target.expectLanded(page);
+    expect(target.updates).toEqual([]);
+    // No token or appointment page between.
     expect(
       visited.filter((url) => /\/(token|appointments)\//.test(url)),
     ).toEqual([]);
 
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${queueBoardUrl}$`));
-    expect(creates).toHaveLength(1);
+    expect(target.creates).toHaveLength(1);
   });
 
-  test("opens the schedule's form after creating the encounter", async ({
+  test("only opens the encounter when the board has no service point", async ({
     page,
   }) => {
-    const questionnaireId = faker.string.uuid();
-    const { patient, encounter, creates } = await mockServingToken(page, {
-      encounter_type: "amb",
-      organizations: [organization],
-      care_team: [],
-      questionnaire_id: questionnaireId,
+    const token = makeToken(6);
+    const target = mockDestination(token, "encounter");
+    await openQueueBoard(page, token, target.handlers, []);
+
+    await encounterButton(page, token).click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual([]);
+  });
+
+  for (const [title, permissions] of [
+    ["only opens the encounter without token write permission", []],
+    ["moves the token once token write permission loads", ["can_write_token"]],
+  ] as const) {
+    test(title, async ({ page }) => {
+      const token = makeToken(6);
+      const target = mockDestination(token, "encounter");
+      let loadFacility = () => {};
+      const facilityLoaded = new Promise<void>((resolve) => {
+        loadFacility = resolve;
+      });
+      await openQueueBoard(page, token, {
+        ...target.handlers,
+        ...asStaff([...permissions], facilityLoaded),
+      });
+
+      // Until the permissions load, what the button would do is unknown.
+      await expect(encounterButton(page, token)).toBeDisabled();
+      loadFacility();
+      await encounterButton(page, token).click();
+
+      await target.expectLanded(page);
+      expect(target.updates).toEqual(
+        permissions.length ? servedAt(roomOne) : [],
+      );
+    });
+  }
+
+  test("stays on the board when moving the token fails, and can retry", async ({
+    page,
+  }) => {
+    const token = makeToken(6);
+    const target = mockDestination(token, "encounter");
+    const move = target.handlers[`PUT ${tokenPath(token.id as string)}`];
+    let failures = 1;
+    await openQueueBoard(page, token, {
+      ...target.handlers,
+      [`PUT ${tokenPath(token.id as string)}`]: (...args) =>
+        failures-- > 0 ? new ApiError() : move(...args),
     });
 
-    await page.goto(queueBoardUrl);
-    await tokenCard(page, patient.name)
-      .getByRole("button", { name: "Encounter" })
-      .click();
-
-    await expect(page).toHaveURL(
-      new RegExp(`/encounter/${encounter.id}/questionnaire/${questionnaireId}`),
+    const failed = page.waitForResponse(
+      (response) => response.request().method() === "PUT",
     );
-    expect(creates).toHaveLength(1);
+    await encounterButton(page, token).click();
+    expect((await failed).status()).toBe(400);
+
+    await expect(encounterButton(page, token)).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(`${queueBoardUrl}$`));
+    expect(target.events).toEqual([]);
+
+    await encounterButton(page, token).click();
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomOne));
   });
 
-  test("opens the appointment's encounter form when the schedule has no defaults", async ({
+  test("opens the appointment's form when creating the encounter fails", async ({
     page,
   }) => {
-    const { patient, appointment, creates } = await mockServingToken(page, {});
+    const token = makeToken(7, { status: "IN_PROGRESS", sub_queue: roomOne });
+    const target = mockDestination(token, "schedule");
+    let attempts = 0;
+    await openQueueBoard(page, token, {
+      ...target.handlers,
+      "POST /api/v1/encounter/": () => {
+        attempts++;
+        return new ApiError();
+      },
+    });
 
-    await page.goto(queueBoardUrl);
-    await tokenCard(page, patient.name)
-      .getByRole("button", { name: "Encounter" })
-      .click();
+    await encounterButton(page, token).click();
 
     await expect(page).toHaveURL(
-      new RegExp(`/appointments/${appointment.id}\\?from_queue=true`),
+      new RegExp(`/appointments/${target.appointment.id}\\?from_queue=true`),
     );
     await expect(
       page.getByRole("dialog", { name: "Initiate Patient Encounter" }),
     ).toBeVisible();
-    expect(creates).toEqual([]);
+    expect(attempts).toBe(1);
   });
+
+  test("opens the created encounter even when the appointment can't be updated", async ({
+    page,
+  }) => {
+    const token = makeToken(7, { status: "IN_PROGRESS", sub_queue: roomOne });
+    const target = mockDestination(token, "schedule");
+    await openQueueBoard(page, token, {
+      ...target.handlers,
+      [`PUT /api/v1/facility/${facilityId}/appointments/${target.appointment.id}/`]:
+        () => new ApiError(),
+    });
+
+    await encounterButton(page, token).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/encounter/${target.encounter.id}/updates`),
+    );
+    expect(target.creates).toHaveLength(1);
+  });
+});
+
+test.describe("Serve next patient from the encounter", () => {
+  /**
+   * Opens the encounter of a patient whose token was served at Room 1, with
+   * `handlers` serving the rest. `token` and `appointment` override theirs;
+   * `token: null` books the appointment without one.
+   */
+  async function openServedEncounter(
+    page: Page,
+    handlers: Record<string, Handler>,
+    {
+      token = {},
+      appointment = {},
+    }: { token?: Token | null; appointment?: Record<string, unknown> } = {},
+  ) {
+    const patient = makePatient("Current Patient");
+    const servedToken =
+      token &&
+      makeToken(4, {
+        status: "FULFILLED",
+        sub_queue: roomOne,
+        patient,
+        ...token,
+      });
+    const encounter = makeEncounter(
+      patient,
+      { ...makeAppointment(patient, servedToken), ...appointment },
+      "completed",
+    );
+    await mockApi(page, {
+      [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
+      [`GET /api/v1/patient/${patient.id}/`]: () => patient,
+      ...handlers,
+    });
+    await page.goto(
+      `/facility/${facilityId}/patient/${patient.id}/encounter/${encounter.id}/updates`,
+    );
+    const bar = page.locator('[data-cy="encounter-appointment-bar"]');
+    return {
+      encounter,
+      bar,
+      serveNext: bar.getByRole("button", { name: /Serve Next Patient/ }),
+    };
+  }
+
+  /** Lists `next` as waiting unassigned, `count` patients in all. */
+  const waiting =
+    (next: Token, count = 1): Handler =>
+    (_, url) =>
+      url.searchParams.get("sub_queue_is_null") === "true"
+        ? { count, results: [next] }
+        : { count: 0, results: [] };
+
+  for (const [destination, description] of destinationEntries) {
+    test(`serves the next waiting patient, then ${description}`, async ({
+      page,
+    }) => {
+      const next = makeToken(5);
+      const target = mockDestination(next, destination);
+      // Nobody is called to Room 1 yet; two patients wait unassigned.
+      const { serveNext } = await openServedEncounter(page, {
+        ...target.handlers,
+        [`GET ${tokenPath()}`]: waiting(next, 2),
+      });
+
+      await expect(serveNext).toHaveText(/2 waiting/);
+      // A double click serves one patient.
+      await serveNext.dblclick();
+
+      await target.expectLanded(page);
+      expect(target.updates).toEqual(servedAt(roomOne));
+      expect(target.events.slice(0, 2)).toEqual(["move", "open"]);
+    });
+  }
+
+  test("serves the next patient from the compact menu on mobile", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const next = makeToken(5);
+    const target = mockDestination(next, "encounter");
+    const { bar } = await openServedEncounter(page, {
+      ...target.handlers,
+      [`GET ${tokenPath()}`]: waiting(next, 2),
+    });
+
+    await bar
+      .getByRole("button", { name: "More Actions", exact: true })
+      .click();
+    const serveNext = page.getByRole("menuitem", {
+      name: /Serve Next Patient/,
+    });
+    await expect(serveNext).toHaveText(/2 waiting/);
+    await serveNext.click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomOne));
+  });
+
+  test("serves a patient already called to the service point first", async ({
+    page,
+  }) => {
+    const called = makeToken(5, { sub_queue: roomOne });
+    const waitingToken = makeToken(6);
+    const target = mockDestination(called, "encounter");
+    const skipped = mockDestination(waitingToken, "encounter");
+    const { serveNext } = await openServedEncounter(page, {
+      ...skipped.handlers,
+      ...target.handlers,
+      [`GET ${tokenPath()}`]: (request, url) =>
+        url.searchParams.get("sub_queue") === roomOne.id
+          ? { count: 1, results: [called] }
+          : waiting(waitingToken, 2)(request, url),
+    });
+
+    await expect(serveNext).toHaveText(/3 waiting/);
+    await serveNext.click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomOne));
+    expect(skipped.updates).toEqual([]);
+  });
+
+  test("serves the category the queue board set for the service point", async ({
+    page,
+  }) => {
+    const followUp = {
+      ...category,
+      id: faker.string.uuid(),
+      name: "Follow-up",
+      shorthand: "FU",
+      default: false,
+    };
+    const preferred = makeToken(5, { category: followUp });
+    const target = mockDestination(preferred, "encounter");
+    await page.addInitScript(
+      (value) =>
+        localStorage.setItem(
+          "care_queues_preferred_service_point_category",
+          value,
+        ),
+      JSON.stringify({ [roomOne.id]: followUp.id }),
+    );
+    const { serveNext } = await openServedEncounter(page, {
+      ...target.handlers,
+      [`GET ${tokenPath()}`]: (request, url) =>
+        url.searchParams.get("category") === followUp.id
+          ? waiting(preferred, 1)(request, url)
+          : waiting(makeToken(6), 3)(request, url),
+    });
+
+    await expect(serveNext).toHaveText(/1 waiting/);
+    await serveNext.click();
+
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomOne));
+  });
+
+  for (const servicePoints of [[roomOne], [roomOne, roomTwo]]) {
+    test(`picks the service point when the served token had none (${servicePoints.length} active)`, async ({
+      page,
+    }) => {
+      const next = makeToken(5);
+      const target = mockDestination(next, "encounter");
+      const servicePoint = servicePoints.at(-1)!;
+      const { serveNext } = await openServedEncounter(
+        page,
+        {
+          ...target.handlers,
+          [`GET /api/v1/facility/${facilityId}/token/sub_queue/`]: () => ({
+            count: servicePoints.length,
+            results: servicePoints,
+          }),
+          // One waits unassigned, three are yet to be served in all.
+          [`GET ${tokenPath()}`]: (_, url) =>
+            url.searchParams.has("sub_queue")
+              ? { count: 0, results: [] }
+              : {
+                  count: url.searchParams.has("sub_queue_is_null") ? 1 : 3,
+                  results: [next],
+                },
+        },
+        { token: { sub_queue: null } },
+      );
+
+      // With one service point, who it would serve; else everyone waiting.
+      await expect(serveNext).toHaveText(
+        servicePoints.length > 1 ? /3 waiting/ : /1 waiting/,
+      );
+      await serveNext.click();
+      if (servicePoints.length > 1) {
+        await page
+          .getByRole("menuitem", { name: servicePoint.name, exact: true })
+          .click();
+      }
+
+      await target.expectLanded(page);
+      expect(target.updates).toEqual(servedAt(servicePoint));
+    });
+  }
+
+  test("is disabled while nobody is waiting", async ({ page }) => {
+    const { serveNext } = await openServedEncounter(page, {});
+
+    await expect(serveNext).toHaveText(/0 waiting/);
+    await expect(serveNext).toBeDisabled();
+  });
+
+  test("stays on the encounter when the last patient was just taken", async ({
+    page,
+  }) => {
+    const next = makeToken(5);
+    const target = mockDestination(next, "encounter");
+    let taken = false;
+    const { encounter, serveNext } = await openServedEncounter(page, {
+      ...target.handlers,
+      [`GET ${tokenPath()}`]: (request, url) =>
+        taken ? { count: 0, results: [] } : waiting(next)(request, url),
+    });
+
+    await expect(serveNext).toHaveText(/1 waiting/);
+    // Another clinician serves them first.
+    taken = true;
+    await serveNext.click();
+
+    await expect(
+      page.getByText("No patient is waiting in this queue"),
+    ).toBeVisible();
+    await expect(serveNext).toHaveText(/0 waiting/);
+    await expect(page).toHaveURL(
+      new RegExp(`/encounter/${encounter.id}/updates`),
+    );
+    expect(target.updates).toEqual([]);
+  });
+
+  test("stays on the encounter when serving fails, and can retry", async ({
+    page,
+  }) => {
+    const next = makeToken(5);
+    const target = mockDestination(next, "encounter");
+    const move = target.handlers[`PUT ${tokenPath(next.id as string)}`];
+    let failures = 1;
+    const { encounter, serveNext } = await openServedEncounter(page, {
+      ...target.handlers,
+      [`GET ${tokenPath()}`]: waiting(next),
+      [`PUT ${tokenPath(next.id as string)}`]: (...args) =>
+        failures-- > 0 ? new ApiError() : move(...args),
+    });
+
+    await expect(serveNext).toHaveText(/1 waiting/);
+    const failed = page.waitForResponse(
+      (response) => response.request().method() === "PUT",
+    );
+    await serveNext.click();
+    expect((await failed).status()).toBe(400);
+
+    await expect(serveNext).toBeEnabled();
+    await expect(page).toHaveURL(
+      new RegExp(`/encounter/${encounter.id}/updates`),
+    );
+    expect(target.events).toEqual([]);
+
+    await serveNext.click();
+    await target.expectLanded(page);
+    expect(target.updates).toEqual(servedAt(roomOne));
+  });
+
+  const visibility: [
+    string,
+    boolean,
+    Parameters<typeof openServedEncounter>[2],
+    Record<string, Handler>?,
+  ][] = [
+    [
+      "shows to staff with token write permission",
+      true,
+      {},
+      asStaff(["can_write_token"]),
+    ],
+    [
+      "shows once a cancelled token's appointment is closed",
+      true,
+      { token: { status: "CANCELLED" }, appointment: { status: "noshow" } },
+    ],
+    [
+      "shows once an entered-in-error token's appointment is closed",
+      true,
+      {
+        token: { status: "ENTERED_IN_ERROR" },
+        appointment: { status: "entered_in_error" },
+      },
+    ],
+    ["hides without token write permission", false, {}, asStaff([])],
+    [
+      "hides while the token is being served",
+      false,
+      { token: { status: "IN_PROGRESS" } },
+    ],
+    [
+      "hides while a cancelled token's appointment is open",
+      false,
+      { token: { status: "CANCELLED" } },
+    ],
+    [
+      "hides while the token still waits, even with the appointment closed",
+      false,
+      { token: { status: "CREATED" }, appointment: { status: "fulfilled" } },
+    ],
+    [
+      "hides for a token of an earlier day",
+      false,
+      { token: { queue: { ...queue, date: yesterday } } },
+    ],
+    ["hides when the appointment has no token", false, { token: null }],
+    [
+      "hides when the token had no service point and none is active",
+      false,
+      { token: { sub_queue: null } },
+    ],
+  ];
+
+  for (const [title, shown, options, handlers = {}] of visibility) {
+    test(title, async ({ page }) => {
+      const facilityLoaded = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          `/api/v1/facility/${facilityId}/`,
+      );
+      const { bar, serveNext } = await openServedEncounter(
+        page,
+        handlers,
+        options,
+      );
+
+      await facilityLoaded;
+      await expect(bar).toBeVisible();
+      await expect(serveNext).toHaveCount(shown ? 1 : 0);
+    });
+  }
 });
