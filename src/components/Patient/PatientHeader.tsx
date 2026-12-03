@@ -186,6 +186,11 @@ export function PatientHeader({
     );
   }
 
+  const identifiers = getPatientIdentifiers(patient);
+  const hasTags =
+    ("instance_tags" in patient && patient.instance_tags.length > 0) ||
+    ("facility_tags" in patient && !!patient.facility_tags?.length);
+
   return (
     <div
       className={cn(
@@ -202,20 +207,30 @@ export function PatientHeader({
             disabled={isPatientPage || !showDetails}
           />
         </div>
-        <div className="flex flex-wrap xl:gap-5 gap-2 md:flex-1 md:basis-64 empty:hidden">
-          {getPatientIdentifiers(patient).map((identifier) => (
-            <div
-              key={identifier.config.id}
-              className="flex flex-col gap-1 items-start md:hidden xl:flex"
-            >
-              <span className="text-xs text-gray-700 md:w-auto">
-                {identifier.config.config.display}:{" "}
-              </span>
-              <span className="text-sm font-semibold">{identifier.value}</span>
-            </div>
-          ))}
-          <PatientTagsDisplay patient={patient} className="text-xs flex-1" />
-        </div>
+        {(identifiers.length > 0 || hasTags) && (
+          <div
+            className={cn(
+              "flex flex-wrap xl:gap-5 gap-2 md:flex-1 md:basis-64",
+              // Identifiers are hidden from md to xl, so without tags there is nothing to show.
+              !hasTags && "md:max-xl:hidden",
+            )}
+          >
+            {identifiers.map((identifier) => (
+              <div
+                key={identifier.config.id}
+                className="flex flex-col gap-1 items-start md:hidden xl:flex"
+              >
+                <span className="text-xs text-gray-700 md:w-auto">
+                  {identifier.config.config.display}:{" "}
+                </span>
+                <span className="text-sm font-semibold">
+                  {identifier.value}
+                </span>
+              </div>
+            ))}
+            <PatientTagsDisplay patient={patient} className="text-xs flex-1" />
+          </div>
+        )}
       </div>
     </div>
   );

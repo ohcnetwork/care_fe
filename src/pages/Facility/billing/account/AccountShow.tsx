@@ -388,10 +388,11 @@ function AccountShow({
     },
   };
 
-  const hasPatientIdentifiersOrTags =
-    getPatientIdentifiers(account.patient).length > 0 ||
+  const hasPatientTags =
     account.patient.instance_tags.length > 0 ||
     !!account.patient.facility_tags?.length;
+  const hasPatientIdentifiers =
+    getPatientIdentifiers(account.patient).length > 0;
 
   return (
     <div className="space-y-3">
@@ -405,7 +406,12 @@ function AccountShow({
           facilityId={facilityId}
           className={cn(
             "min-w-0 p-0 bg-transparent shadow-none md:grow",
-            hasPatientIdentifiersOrTags ? "md:basis-[44rem]" : "md:basis-auto",
+            // Identifiers only show from xl, so they need the room only there.
+            hasPatientTags
+              ? "md:basis-[44rem]"
+              : hasPatientIdentifiers
+                ? "md:basis-auto xl:basis-[44rem]"
+                : "md:basis-auto",
           )}
         />
         <div className="flex gap-2 md:ml-auto">
