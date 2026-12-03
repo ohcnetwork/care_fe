@@ -2123,7 +2123,7 @@ test.describe("Encounter workspace rendering", () => {
       const picker = await openPicker();
       await expect(
         picker.getByRole("heading", {
-          name: "Standard encounter",
+          name: "Standard workspace",
           exact: true,
         }),
       ).toBeVisible();
@@ -2328,7 +2328,7 @@ test.describe("Encounter workspace rendering", () => {
       );
       await expect(
         picker.getByRole("heading", {
-          name: "Standard encounter",
+          name: "Standard workspace",
           exact: true,
         }),
       ).toBeVisible();
@@ -2412,7 +2412,7 @@ test.describe("Encounter workspace rendering", () => {
         page.getByRole("tab", { name: "Ward rounds", exact: true }),
       ).toHaveCount(0);
       await expect(header).toHaveAccessibleName(
-        "Workspace: Standard encounter",
+        "Workspace: Standard workspace",
       );
       expect(fixture.defaultWrites.slice(writesBefore)).toEqual([
         {
@@ -2470,7 +2470,7 @@ test.describe("Encounter workspace rendering", () => {
     const picker = page.getByRole("dialog", { name: "Workspace", exact: true });
     await expect(
       picker.getByRole("heading", {
-        name: "Standard encounter",
+        name: "Standard workspace",
         exact: true,
       }),
     ).toBeVisible();
@@ -4701,7 +4701,7 @@ test("one workspace selection configures encounter and clinical history layouts"
       })
       .click();
     await expect(picker).toBeHidden();
-    await expect(header).toHaveAccessibleName("Workspace: Standard history");
+    await expect(header).toHaveAccessibleName("Workspace: Standard workspace");
     await expect(page).toHaveURL((url) =>
       url.pathname.endsWith("/history/responses"),
     );
@@ -4732,7 +4732,7 @@ test("one workspace selection configures encounter and clinical history layouts"
       })
       .click();
     await expect(picker).toBeHidden();
-    await expect(header).toHaveAccessibleName("Workspace: Standard encounter");
+    await expect(header).toHaveAccessibleName("Workspace: Standard workspace");
     await expect(page).toHaveURL((url) => url.pathname.endsWith("/updates"));
     expect(fixture.defaultWrites.at(-1)).toEqual({
       workspaceId: history.id,
