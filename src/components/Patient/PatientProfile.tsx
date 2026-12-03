@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { TriangleAlert, UserRoundX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import RelativeDateTooltip from "@/components/Common/RelativeDateTooltip";
@@ -15,6 +18,7 @@ import { getPermissions } from "@/common/Permissions";
 
 import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
+import { HTTPError } from "@/Utils/request/types";
 import { formatName } from "@/Utils/utils";
 import { usePermissions } from "@/context/PermissionContext";
 import { HrefLink } from "@/lib/router/HrefLink";
@@ -56,7 +60,12 @@ const PatientProfileContent = (props: PatientProfileProps) => {
   const { t } = useTranslation();
   const { hasPermission } = usePermissions();
   useShortcutSubContext();
-  const { data: patientData, isLoading } = useQuery({
+  const {
+    data: patientData,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["patient", id, facilityId],
     queryFn: query(patientApi.get, {
       pathParams: {
@@ -86,7 +95,41 @@ const PatientProfileContent = (props: PatientProfileProps) => {
   const Tab = tabs.find((t) => t.route === page);
 
   if (!patientData) {
-    return <div>{t("patient_not_found")}</div>;
+    const isMissing =
+      !error || (error instanceof HTTPError && error.status === 404);
+    return (
+      <EmptyState
+        className="my-4 min-h-64"
+        icon={
+          isMissing ? (
+            <UserRoundX aria-hidden="true" className="size-6" />
+          ) : (
+            <TriangleAlert aria-hidden="true" className="size-6 text-red-600" />
+          )
+        }
+        title={t(isMissing ? "patient_not_found" : "something_went_wrong")}
+        action={
+          (!isMissing || facilityId) && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {!isMissing && (
+                <Button variant="outline" onClick={() => refetch()}>
+                  {t("retry")}
+                </Button>
+              )}
+              {facilityId && (
+                <ButtonLink
+                  variant="outline"
+                  to="/facility/$facilityId/overview"
+                  params={{ facilityId }}
+                >
+                  {t("back_to_facility")}
+                </ButtonLink>
+              )}
+            </div>
+          )
+        }
+      />
+    );
   }
 
   return (
