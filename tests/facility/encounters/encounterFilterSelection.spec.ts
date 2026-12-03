@@ -367,11 +367,11 @@ test.describe("Encounter time wording", () => {
           .filter({ visible: true });
         const line = view === "cards" ? time.locator("p") : time;
         await expect(line).toHaveAttribute("title", entry.text);
-        const title = line;
+        const title = await line.getAttribute("title");
         if (!title)
           throw new Error("Encounter time must have a full-text title");
         if (view === "cards") cardTitles.push(title);
-        else await expect(title).toHaveAttribute("title", cardTitles[index]);
+        else await expect(line).toHaveAttribute("title", cardTitles[index]);
         if (entry.status === "cancelled")
           await expect(line.locator("span").first()).toHaveCSS(
             "text-decoration-line",
