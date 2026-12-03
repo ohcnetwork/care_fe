@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { addDays, isWithinInterval, subDays } from "date-fns";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -60,10 +61,16 @@ export function useOpenTokenEncounter(facilityId: string) {
         pathParams: { facilityId, id: token.booking.id },
       });
       const defaults = appointment.token_slot.availability.schedule;
+      const slotStart = appointment.token_slot.start_datetime;
       if (
         ![AppointmentStatus.BOOKED, AppointmentStatus.CHECKED_IN].includes(
           appointment.status,
         ) ||
+        // As with "Start consultation": only within a day of the slot.
+        !isWithinInterval(new Date(), {
+          start: subDays(slotStart, 1),
+          end: addDays(slotStart, 1),
+        }) ||
         !canCreateEncounterFromSchedule(defaults)
       ) {
         return null;

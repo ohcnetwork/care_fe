@@ -588,6 +588,30 @@ test.describe("Queue board encounter button", () => {
     );
     expect(target.creates).toHaveLength(1);
   });
+
+  // As with "Start consultation", only within a day of the slot.
+  for (const [when, days] of [
+    ["passed", -2],
+    ["ahead", 2],
+  ] as const) {
+    test(`opens the appointment, creating nothing, for a slot two days ${when}`, async ({
+      page,
+    }) => {
+      const token = makeToken(7, { status: "IN_PROGRESS", sub_queue: roomOne });
+      const target = mockDestination(token, "schedule");
+      target.appointment.token_slot.start_datetime = new Date(
+        Date.now() + days * 86_400_000,
+      ).toISOString();
+      await openQueueBoard(page, token, target.handlers);
+
+      await encounterButton(page, token).click();
+
+      await expect(page).toHaveURL(
+        new RegExp(`/appointments/${target.appointment.id}\\?from_queue=true`),
+      );
+      expect(target.creates).toEqual([]);
+    });
+  }
 });
 
 test.describe("Serve next patient from the encounter", () => {

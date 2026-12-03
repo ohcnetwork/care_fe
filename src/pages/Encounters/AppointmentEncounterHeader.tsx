@@ -291,7 +291,8 @@ export const AppointmentEncounterHeader = ({
         ) : (
           <>
             {encounterActions}
-            {/* The encounter is read-only once completed; this stays. */}
+            {/* Outside encounterActions, which hide once the encounter is
+                completed: serving the next patient comes after that. */}
             <CallNextTokenAction appointment={appointment} />
           </>
         )}
