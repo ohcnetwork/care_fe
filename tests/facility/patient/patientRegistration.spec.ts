@@ -47,7 +47,7 @@ type PatientData = ReturnType<typeof generatePatientData>;
 
 async function startRegistration(page: Page) {
   await page
-    .getByRole("textbox", { name: /search by patient phone number/i })
+    .getByRole("combobox", { name: "Search patients", exact: true })
     .press("Shift+Enter");
 }
 
@@ -257,7 +257,7 @@ test.describe("Patient Registration", () => {
         page
           .locator("li[data-sonner-toast]")
           .getByText(/patient registered successfully/i),
-      ).not.toBeVisible();
+      ).toBeHidden();
     });
   });
 
@@ -358,6 +358,6 @@ test.describe("DOB timezone validation", () => {
       page
         .locator("li[data-sonner-toast]")
         .getByText(/patient registered successfully/i),
-    ).not.toBeVisible();
+    ).toBeHidden();
   });
 });

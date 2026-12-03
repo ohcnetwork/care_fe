@@ -5,9 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { Hash, Info, MoreVertical } from "lucide-react";
 import { useState } from "react";
@@ -25,6 +23,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
@@ -67,7 +67,11 @@ import chargeItemApi from "@/types/billing/chargeItem/chargeItemApi";
 import { isPositive, isZero, roundWhole } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
+import { ReportTemplateSearchList } from "@/components/Files/GenerateReportDropdown";
 import { ReportSubTab } from "@/components/Files/ReportSubTab";
+import { useReportTemplateOptions } from "@/components/Files/reportTemplateOptions";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { navigate } from "@/lib/router/navigate";
@@ -142,6 +146,7 @@ function AccountShow({
     });
   };
   const [transferPaymentOpen, setTransferPaymentOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const queryClient = useQueryClient();
   const [closeAccountStatus, setCloseAccountStatus] = useState<{
     sheetOpen: boolean;
@@ -155,6 +160,7 @@ function AccountShow({
     canUpdateAccount,
     canCreateChargeItem,
     canWritePaymentReconciliation,
+    canListTemplate: canListTemplates,
   } = getPermissions(hasPermission, facility?.permissions || []);
 
   useShortcutSubContext("facility:account:show&facility:billing");
@@ -180,6 +186,18 @@ function AccountShow({
   });
 
   const hasBillableItems = (billableChargeItems?.count ?? 0) > 0;
+
+  const {
+    templates: accountTemplates,
+    isLoading: isLoadingTemplates,
+    search: accountTemplateSearch,
+    setSearch: setAccountTemplateSearch,
+  } = useReportTemplateOptions({
+    facilityId,
+    associatingId: accountId,
+    reportType: ReportType.ACCOUNT_REPORT,
+    enabled: dropdownOpen && canListTemplates,
+  });
 
   const showMoreAfterIndex = useBreakpoints({
     default: 1,
@@ -290,11 +308,13 @@ function AccountShow({
         <div className="text-center">
           <h2 className="text-2xl font-bold">{t("account_not_found")}</h2>
           <p className="mt-2 text-gray-600">{t("account_may_not_exist")}</p>
-          <Button asChild className="mt-4">
-            <HrefLink href={`/facility/${facilityId}/billing/account`} back>
-              {t("back_to_accounts")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            className="mt-4"
+            href={`/facility/${facilityId}/billing/account`}
+            back
+          >
+            {t("back_to_accounts")}
+          </ButtonHrefLink>
         </div>
       </div>
     );
@@ -350,6 +370,7 @@ function AccountShow({
         <ReportSubTab
           associatingId={accountId}
           reportType={ReportType.ACCOUNT_REPORT}
+          facilityId={facilityId}
         />
       ),
       shortcutId: "switch-to-reports-tab",
@@ -399,20 +420,16 @@ function AccountShow({
                 <span className="underline">{t("settle_close")}</span>
                 <ShortcutBadge actionId="settle-close-account" />
               </Button>
-              <Button
+              <ButtonLink
                 variant="outline"
                 className="border-gray-400 text-gray-950"
-                onClick={() =>
-                  navigate({
-                    to: "/facility/$facilityId/billing/account/$accountId/invoices/create",
-                    params: { facilityId, accountId },
-                  })
-                }
+                to="/facility/$facilityId/billing/account/$accountId/invoices/create"
+                params={{ facilityId, accountId }}
               >
                 <CareIcon icon="l-plus" className="mr-2 size-4" />
                 {t("create_invoice")}
                 <ShortcutBadge actionId="create-invoice" />
-              </Button>
+              </ButtonLink>
               <Button variant="primary" onClick={() => openPaymentSheet("pay")}>
                 <CareIcon icon="l-plus" className="size-4" />
                 {t("add_credit_payment")}
@@ -422,20 +439,16 @@ function AccountShow({
           )}
           {isAccountBillableAndActive && (
             <div className="lg:hidden flex justify-end gap-2">
-              <Button
+              <ButtonLink
                 variant="outline"
                 className="border-gray-400 text-gray-950"
-                onClick={() =>
-                  navigate({
-                    to: "/facility/$facilityId/billing/account/$accountId/invoices/create",
-                    params: { facilityId, accountId },
-                  })
-                }
+                to="/facility/$facilityId/billing/account/$accountId/invoices/create"
+                params={{ facilityId, accountId }}
               >
                 <CareIcon icon="l-plus" className="size-4" />
                 {t("invoice")}
                 <ShortcutBadge actionId="create-invoice" />
-              </Button>
+              </ButtonLink>
               <Button variant="primary" onClick={() => openPaymentSheet("pay")}>
                 <CareIcon icon="l-plus" className="size-4" />
                 {t("credit")}
@@ -444,7 +457,13 @@ function AccountShow({
             </div>
           )}
           {account.status == AccountStatus.active && (
-            <DropdownMenu>
+            <DropdownMenu
+              open={dropdownOpen}
+              onOpenChange={(open) => {
+                setDropdownOpen(open);
+                if (!open) setAccountTemplateSearch("");
+              }}
+            >
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
@@ -454,7 +473,10 @@ function AccountShow({
                   <MoreVertical className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                className="w-full max-w-[calc(100vw-3rem)] sm:max-w-xs p-0"
+              >
                 {!isAccountBillingClosed(account) && (
                   <>
                     <DropdownMenuItem
@@ -476,6 +498,18 @@ function AccountShow({
                   <CareIcon icon="l-exchange" className="mr-2 size-4" />
                   {t("transfer_payment")}
                 </DropdownMenuItem>
+                {canListTemplates && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>{t("reports")}</DropdownMenuLabel>
+                    <ReportTemplateSearchList
+                      templates={accountTemplates}
+                      isLoading={isLoadingTemplates}
+                      search={accountTemplateSearch}
+                      onSearchChange={setAccountTemplateSearch}
+                    />
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -554,18 +588,18 @@ function AccountShow({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="link" asChild className="text-gray-950 underline">
-              <Link
-                to="/facility/$facilityId/patient/$patientId/{-$tab}"
-                params={{
-                  facilityId,
-                  patientId: account.patient.id,
-                  tab: "accounts",
-                }}
-              >
-                {t("past_accounts")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="link"
+              className="text-gray-950 underline"
+              to="/facility/$facilityId/patient/$patientId/{-$tab}"
+              params={{
+                facilityId,
+                patientId: account.patient.id,
+                tab: "accounts",
+              }}
+            >
+              {t("past_accounts")}
+            </ButtonLink>
             {canUpdateAccount && (
               <Button
                 variant="outline"

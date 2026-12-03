@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +32,7 @@ export function FillFormSection({
   outlineLabel,
   onStore,
   onRemove,
+  headerActions,
   frozen = false,
 }: {
   form: FillFormEntry;
@@ -43,6 +45,8 @@ export function FillFormSection({
   outlineLabel?: string;
   onStore: (key: string, store: FormStore | null) => void;
   onRemove?: (key: string) => void;
+  /** Controls on this form's title line, rendered inside its provider. */
+  headerActions?: ReactNode;
   /** The session is mid-submit — forwarded into this form's renderer
    *  context (freezes every question) and disables the Remove affordance
    *  below, so a click during flight can't drop a form the in-flight
@@ -102,7 +106,7 @@ export function FillFormSection({
             </Button>
           </div>
         )}
-        <FillCanvas />
+        <FillCanvas headerActions={headerActions} />
       </section>
     </QuestionnaireFormProvider>
   );

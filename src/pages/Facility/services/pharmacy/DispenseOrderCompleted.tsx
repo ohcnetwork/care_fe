@@ -17,10 +17,9 @@ import medicationDispenseApi from "@/types/emr/medicationDispense/medicationDisp
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
 
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { DottedDivider } from "@/components/ui/dotted-divider";
 import { extractInvoicesFromDispenses } from "@/pages/Facility/services/pharmacy/utils/extractInvoicesFromDispenses";
-import { Link } from "@tanstack/react-router";
 
 interface Props {
   facilityId: string;
@@ -95,64 +94,44 @@ export default function DispenseOrderCompleted({
               {t("next_pharmacy_action_question")}
             </span>
             <div className="flex flex-col gap-3">
-              <Button
+              <ButtonLink
                 variant="outline"
                 size="lg"
                 className="w-full"
-                type="button"
                 disabled={invoiceIds.length === 0}
-                asChild
+                to="/facility/$facilityId/billing/invoices/$invoiceIds/print"
+                params={{ facilityId, invoiceIds: invoiceIds.join(",") }}
               >
-                <Link
-                  to="/facility/$facilityId/billing/invoices/$invoiceIds/print"
-                  params={{ facilityId, invoiceIds: invoiceIds.join(",") }}
-                >
-                  <PrinterIcon className="size-4" />
-                  {t("print_invoices")}
-                </Link>
-              </Button>
-              <Button
+                <PrinterIcon className="size-4" />
+                {t("print_invoices")}
+              </ButtonLink>
+              <ButtonLink
                 variant="primary"
                 size="lg"
                 className="w-full"
-                type="button"
-                asChild
+                to="/facility/$facilityId/locations/$locationId/medication_requests"
+                params={{ facilityId, locationId }}
               >
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_requests"
-                  params={{ facilityId, locationId }}
-                >
-                  {t("prescription_queue")}
-                </Link>
-              </Button>
-              <Button
+                {t("prescription_queue")}
+              </ButtonLink>
+              <ButtonLink
                 variant="outline"
                 size="lg"
                 className="w-full"
-                type="button"
-                asChild
+                to="/facility/$facilityId/locations/$locationId/medication_dispense"
+                params={{ facilityId, locationId }}
               >
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_dispense"
-                  params={{ facilityId, locationId }}
-                >
-                  {t("go_to_dispenses")}
-                </Link>
-              </Button>
-              <Button
+                {t("go_to_dispenses")}
+              </ButtonLink>
+              <ButtonLink
                 variant="link"
                 size="lg"
                 className="w-full underline"
-                type="button"
-                asChild
+                to="/facility/$facilityId/locations/$locationId/medication_return"
+                params={{ facilityId, locationId }}
               >
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_return"
-                  params={{ facilityId, locationId }}
-                >
-                  {t("medicine_returns")}
-                </Link>
-              </Button>
+                {t("medicine_returns")}
+              </ButtonLink>
             </div>
           </div>
         </div>

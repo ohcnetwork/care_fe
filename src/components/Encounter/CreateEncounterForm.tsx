@@ -2,7 +2,7 @@ import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stethoscope } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -48,12 +48,16 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
+import {
+  canCreateEncounterFromSchedule,
+  createEncounterWithCareTeam,
+  getScheduleEncounterClass,
+  getScheduleEncounterRequest,
+} from "@/components/Encounter/scheduleEncounter";
 import { TagSelectorPopover } from "@/components/Tags/TagAssignmentSheet";
 
 import { useShortcutSubContext } from "@/context/ShortcutContext";
 import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
-import { toCareTeamMembers } from "@/types/careTeam/careTeam";
-import careTeamApi from "@/types/careTeam/careTeamApi";
 import {
   ENCOUNTER_CLASS_ICONS,
   ENCOUNTER_PRIORITY,
@@ -61,12 +65,10 @@ import {
   EncounterRead,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
-import encounterApi from "@/types/emr/encounter/encounterApi";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import { ScheduleEncounterDefaults } from "@/types/scheduling/schedule";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
-import mutate from "@/Utils/request/mutate";
 import { formatName } from "@/Utils/utils";
 
 interface Props {
@@ -75,9 +77,13 @@ interface Props {
   patientName: string;
   appointment?: string;
   /** The appointment's schedule defaults: the encounter type and departments
-   * are prefilled and the care team is assigned once the encounter is created. */
+   * are prefilled and the care team is assigned once the encounter is created.
+   * If they name both an encounter type and a department, the trigger creates
+   * the encounter right away instead of opening the form. If they name a
+   * questionnaire, the redirect opens that form inside the new encounter. */
   scheduleDefaults?: ScheduleEncounterDefaults;
   trigger?: React.ReactNode;
+  disabled?: boolean;
   onSuccess?: (encounter: EncounterRead) => void;
   disableRedirectOnSuccess?: boolean;
   redirectQueryParams?: Record<string, string | undefined>;
@@ -95,6 +101,7 @@ export default function CreateEncounterForm({
   appointment,
   scheduleDefaults,
   trigger,
+  disabled = false,
   onSuccess,
   disableRedirectOnSuccess = false,
   redirectQueryParams,
@@ -102,19 +109,19 @@ export default function CreateEncounterForm({
   defaultStatus = EncounterStatus.PLANNED,
 }: Props) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  // `isPending` reaches the next render a tick late, so a fast double click
+  // would create two encounters without a synchronous guard. It stays set
+  // after success: the appointment then has its encounter.
+  const creatingFromScheduleRef = useRef(false);
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   useShortcutSubContext();
   const defaultOrganizations = scheduleDefaults?.organizations ?? [];
   const defaultCareTeam = scheduleDefaults?.care_team ?? [];
-  // Fall back to the deployment default if this deployment doesn't offer the
-  // schedule's encounter type.
-  const scheduleEncounterType = scheduleDefaults?.encounter_type;
-  const defaultEncounterClass =
-    scheduleEncounterType &&
-    careConfig.encounterClasses.includes(scheduleEncounterType)
-      ? scheduleEncounterType
-      : careConfig.defaultEncounterType;
+  const scheduleQuestionnaireId = scheduleDefaults?.questionnaire_id;
+  const defaultEncounterClass = getScheduleEncounterClass(scheduleDefaults);
+  // The schedule supplies every value the form would ask for, so skip it.
+  const createsFromSchedule = canCreateEncounterFromSchedule(scheduleDefaults);
 
   const encounterFormSchema = z
     .object({
@@ -177,64 +184,95 @@ export default function CreateEncounterForm({
     .filter(Boolean) as TagConfig[];
 
   const { mutate: createEncounter, isPending } = useMutation({
-    mutationFn: async (request: EncounterCreate) => {
-      const encounter = await mutate(encounterApi.create)(request);
-      if (defaultCareTeam.length) {
-        // The encounter already exists, so a failure here must not block the
-        // redirect; tell the user the care team still needs to be added.
-        await mutate(careTeamApi.setCareTeam, {
-          pathParams: { encounterId: encounter.id },
-        })({ members: toCareTeamMembers(defaultCareTeam) }).catch(() =>
-          toast.error(t("encounter_schedule_care_team_failed")),
-        );
-      }
-      return encounter;
-    },
+    mutationFn: (request: EncounterCreate) =>
+      createEncounterWithCareTeam(request, defaultCareTeam),
     onSuccess: (data: EncounterRead) => {
       toast.success(t("encounter_created"));
       setIsOpen(false);
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["encounters", patientId] });
       onSuccess?.(data);
-      if (!disableRedirectOnSuccess) {
+      if (disableRedirectOnSuccess) return;
+      // Open the schedule's form directly so the clinician starts charting
+      // without another click. Referral flows need the encounter page, so
+      // they keep it.
+      if (scheduleQuestionnaireId && !redirectQueryParams) {
         navigate({
-          to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
+          to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
           params: {
             facilityId,
             patientId,
             encounterId: data.id,
-            tab: "updates",
+            questionnaireId: scheduleQuestionnaireId,
           },
-          search: redirectQueryParams,
         });
+        return;
       }
+      navigate({
+        to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
+        params: {
+          facilityId,
+          patientId,
+          encounterId: data.id,
+          tab: "updates",
+        },
+        search: redirectQueryParams,
+      });
     },
   });
 
-  function onSubmit(data: z.infer<typeof encounterFormSchema>) {
-    const encounterRequest: EncounterCreate = {
-      ...data,
-      patient: patientId,
-      facility: facilityId,
-      period: {
-        start: data.start_date,
-      },
-      tags: data.tags.map((tag) => ({ tag })),
-      appointment: appointment,
-    };
+  const toEncounterRequest = (
+    data: z.infer<typeof encounterFormSchema>,
+  ): EncounterCreate => ({
+    ...data,
+    patient: patientId,
+    facility: facilityId,
+    period: {
+      start: data.start_date,
+    },
+    tags: data.tags.map((tag) => ({ tag })),
+    appointment: appointment,
+  });
 
-    createEncounter(encounterRequest);
+  function onSubmit(data: z.infer<typeof encounterFormSchema>) {
+    createEncounter(toEncounterRequest(data));
+  }
+
+  function createFromSchedule() {
+    if (creatingFromScheduleRef.current) return;
+    creatingFromScheduleRef.current = true;
+    createEncounter(
+      getScheduleEncounterRequest({
+        patientId,
+        facilityId,
+        appointmentId: appointment,
+        defaults: scheduleDefaults,
+        status: defaultStatus,
+      }),
+      {
+        // Open the prefilled form so the user can fix what the server rejected.
+        onError: () => {
+          creatingFromScheduleRef.current = false;
+          resetForm();
+          setIsOpen(true);
+        },
+      },
+    );
   }
 
   return (
     <Sheet
       open={isOpen}
-      onOpenChange={() => {
-        setIsOpen(!isOpen);
+      onOpenChange={(open) => {
+        if (open && createsFromSchedule) {
+          createFromSchedule();
+          return;
+        }
+        setIsOpen(open);
         resetForm();
       }}
     >
-      <SheetTrigger asChild>
+      <SheetTrigger asChild disabled={disabled || isPending}>
         {trigger || (
           <Button
             variant="secondary"

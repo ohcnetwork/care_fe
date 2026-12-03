@@ -7,10 +7,10 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { Separator } from "@/components/ui/separator";
 import useBreakpoints from "@/hooks/useBreakpoints";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { cn } from "@/lib/utils";
 import { FacilityRead } from "@/types/facility/facility";
 import {
@@ -170,17 +170,13 @@ const TokenCard = ({
           <div>
             <Separator className="my-3 print:hidden" />
             <div className="flex items-center justify-between">
-              <Button
+              <ButtonHrefLink
                 variant="link"
-                asChild
                 className="text-base font-semibold underline capitalize text-gray-950"
+                href={`/facility/${facility.id}/${resourceTypeToResourcePathSlug[token.resource_type]}/${token.resource.id}/queues/${token.queue.id}`}
               >
-                <HrefLink
-                  href={`/facility/${facility.id}/${resourceTypeToResourcePathSlug[token.resource_type]}/${token.resource.id}/queues/${token.queue.id}`}
-                >
-                  {t("queue_board")}
-                </HrefLink>
-              </Button>
+                {t("queue_board")}
+              </ButtonHrefLink>
               <Button
                 variant="outline"
                 onClick={() => printToken(token.id)}

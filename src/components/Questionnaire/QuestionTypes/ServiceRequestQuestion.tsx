@@ -1,14 +1,28 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { ResourceDefinitionCategoryPicker } from "@/components/Common/ResourceDefinitionCategoryPicker";
 import UserSelector from "@/components/Common/UserSelector";
+import ActivityDefinitionTreeSelect from "@/components/Questionnaire/ActivityDefinitionTreeSelect";
 import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageResponseTemplatesSheet";
 import { FieldError } from "@/components/Questionnaire/QuestionTypes/FieldError";
+import { PendingServiceRequests } from "@/components/Questionnaire/QuestionTypes/PendingServiceRequests";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import { usePendingAnswer } from "@/components/QuestionnaireV2/form/pendingAnswers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +42,7 @@ import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
+import { Code } from "@/types/base/code/code";
 import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 
@@ -47,6 +61,7 @@ import {
   ServiceRequestReadSpec,
   Status,
 } from "@/types/emr/serviceRequest/serviceRequest";
+import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { QuestionValidationError } from "@/types/questionnaire/batch";
 import {
   QuestionnaireResponse,
@@ -63,6 +78,11 @@ import { Decimal } from "decimal.js";
 
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { filterStructuredQuestionnaireSlugs } from "@/components/Questionnaire/data/StructuredFormData";
+
+// Older service requests can have no code; those must never match each other.
+function codeKey(code: Code | null | undefined) {
+  return code?.system && code.code ? `${code.system}|${code.code}` : undefined;
+}
 
 export function buildServiceRequestForTemplate(
   serviceRequest: ServiceRequestApplyActivityDefinitionSpec,
@@ -180,6 +200,7 @@ interface ServiceRequestFormProps {
   facilityId?: string;
   requester?: UserReadMinimal;
   onRequesterChange?: (user: UserReadMinimal | undefined) => void;
+  alreadyOrdered?: boolean;
 }
 
 function ServiceRequestForm({
@@ -195,6 +216,7 @@ function ServiceRequestForm({
   facilityId = "",
   requester,
   onRequesterChange,
+  alreadyOrdered,
 }: ServiceRequestFormProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -222,7 +244,7 @@ function ServiceRequestForm({
         <div className="absolute left-0 top-4 w-1 h-4 bg-purple-500 rounded-r-full" />
         <CollapsibleTrigger className="flex flex-col gap-3 w-full items-start text-left p-2 pl-6 hover:bg-gray-50 cursor-pointer">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between w-full">
-            <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
               <p className="text-sm font-semibold text-gray-900">
                 {serviceRequest.service_request.title}
               </p>
@@ -232,6 +254,11 @@ function ServiceRequestForm({
               >
                 {t(serviceRequest.service_request.category)}
               </Badge>
+              {alreadyOrdered && (
+                <Badge variant="warning" size="sm">
+                  {t("service_request_already_ordered")}
+                </Badge>
+              )}
             </div>
             <div className="flex items-center justify-between sm:justify-end gap-3">
               {serviceRequest.service_request.requester && (
@@ -430,12 +457,77 @@ export function ServiceRequestQuestion({
 }: ServiceRequestQuestionProps) {
   const { t } = useTranslation();
   const currentUser = useAuthUser() as CurrentUserRead;
-  const [selectedActivityDefinition, setSelectedActivityDefinition] = useState<
-    string | null
-  >(null);
+
+  // Active orders across the patient's encounters in this facility (`show_all`),
+  // so a test that is already ordered can be flagged. maxPages only bounds a
+  // pathological patient (1000 orders at the 200-per-page limit).
+  const {
+    data: pendingServiceRequests,
+    isLoading: isLoadingPendingServiceRequests,
+  } = useQuery({
+    queryKey: ["serviceRequests", facilityId, "pending", encounterId, "all"],
+    queryFn: query.paginated(serviceRequestApi.listServiceRequest, {
+      pathParams: { facilityId },
+      queryParams: {
+        encounter: encounterId,
+        show_all: true,
+        status: Status.active,
+        do_not_perform: false,
+      },
+      maxPages: 5,
+      silent: true,
+    }),
+  });
+  const pendingCodes = useMemo(
+    () =>
+      new Set(
+        pendingServiceRequests?.results
+          .map((sr) => codeKey(sr.code))
+          .filter(Boolean),
+      ),
+    [pendingServiceRequests],
+  );
+  // Definitions ticked in the picker whose service requests are not added yet.
+  const [queuedSlugs, setQueuedSlugs] = useState<string[]>([]);
+  usePendingAnswer(queuedSlugs.length > 0);
   const serviceRequests =
     (questionnaireResponse.values?.[0]
       ?.value as ServiceRequestApplyActivityDefinitionSpec[]) || [];
+  const selectedSlugs = Array.from(
+    new Set([
+      ...serviceRequests.map((sr) => sr.activity_definition),
+      ...queuedSlugs,
+    ]),
+  );
+  // Removing an earlier repeat row changes this row's response callback.
+  // An outstanding Undo or template load needs both its current rows and writer.
+  const latestResponse = useRef<{
+    requests: ServiceRequestApplyActivityDefinitionSpec[];
+    write: (value: ServiceRequestApplyActivityDefinitionSpec[]) => void;
+  } | null>(null);
+  useLayoutEffect(() => {
+    latestResponse.current = {
+      requests: serviceRequests,
+      write: (value) =>
+        updateQuestionnaireResponseCB(
+          [{ type: "service_request", value }],
+          questionnaireResponse.question_id,
+        ),
+    };
+    return () => {
+      latestResponse.current = null;
+    };
+  });
+  const currentServiceRequests = () =>
+    latestResponse.current?.requests ?? serviceRequests;
+  const writeServiceRequests = (
+    value: ServiceRequestApplyActivityDefinitionSpec[],
+  ) => {
+    const response = latestResponse.current;
+    if (!response) return;
+    response.requests = value;
+    response.write(value);
+  };
   const [activityDefinitionsMap, setActivityDefinitionsMap] = useState<
     Record<string, ActivityDefinitionReadSpec>
   >({});
@@ -597,109 +689,108 @@ export function ServiceRequestQuestion({
   };
 
   const handleApplyRequesterToAll = (user: UserReadMinimal | undefined) => {
-    const newServiceRequests = serviceRequests.map((sr) => ({
-      ...sr,
-      service_request: {
-        ...sr.service_request,
-        requester: user || currentUser,
-      },
-    }));
-
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
+    writeServiceRequests(
+      currentServiceRequests().map((sr) => ({
+        ...sr,
+        service_request: {
+          ...sr.service_request,
+          requester: user || currentUser,
+        },
+      })),
     );
   };
 
   const handleClearAllRequesters = () => {
-    const newServiceRequests = serviceRequests.map((sr) => ({
-      ...sr,
-      service_request: {
-        ...sr.service_request,
-        requester: currentUser,
-      },
-    }));
-
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
+    writeServiceRequests(
+      currentServiceRequests().map((sr) => ({
+        ...sr,
+        service_request: {
+          ...sr.service_request,
+          requester: currentUser,
+        },
+      })),
     );
   };
 
-  const {
-    data: selectedActivityDefinitionData,
-    isLoading: isLoadingSelectedAD,
-  } = useQuery({
-    // Keyed by facility so another facility's cached definition never seeds this request.
-    queryKey: ["activity_definition", facilityId, selectedActivityDefinition],
-    queryFn: query(activityDefinitionApi.retrieveActivityDefinition, {
-      pathParams: {
-        facilityId: facilityId,
-        activityDefinitionSlug: selectedActivityDefinition || "",
-      },
-    }),
-    enabled: !!selectedActivityDefinition,
+  // The picker lists definitions without their locations, so each ticked
+  // definition is fetched in full before its service request is added.
+  const queuedDefinitions = useQueries({
+    queries: queuedSlugs.map((slug) => ({
+      // Keyed by facility so another facility's cached definition never seeds this request.
+      queryKey: ["activity_definition", facilityId, slug],
+      queryFn: query(activityDefinitionApi.retrieveActivityDefinition, {
+        pathParams: { facilityId, activityDefinitionSlug: slug },
+      }),
+    })),
   });
+  const queuedStatuses = queuedDefinitions
+    .map((result) => result.status)
+    .join();
 
-  const addSelectedActivityDefinition = useEffectEvent(() => {
-    if (selectedActivityDefinition && selectedActivityDefinitionData) {
-      const newServiceRequest: ServiceRequestApplyActivityDefinitionSpec = {
-        service_request: {
-          title: selectedActivityDefinitionData.title,
-          status: Status.active,
-          intent: Intent.order,
-          priority: Priority.routine,
-          category: selectedActivityDefinitionData.classification,
-          do_not_perform: false,
-          note: null,
-          code: selectedActivityDefinitionData.code,
-          body_site: selectedActivityDefinitionData.body_site,
-          occurance: null,
-          patient_instruction: null,
-          requester: currentUser,
-          locations:
-            selectedActivityDefinitionData.locations?.map(
-              (location) => location.id,
-            ) || [],
-        },
-        activity_definition: selectedActivityDefinition,
-        encounter: encounterId,
-      };
+  // Adds every fetched definition in one update, so ticking several at once
+  // never drops one; a definition that failed to load is unticked.
+  const addQueuedServiceRequests = useEffectEvent(() => {
+    const settled = queuedSlugs.flatMap((slug, index) => {
+      const result = queuedDefinitions[index];
+      return result && result.status !== "pending"
+        ? [{ slug, definition: result.data }]
+        : [];
+    });
+    if (settled.length === 0) return;
 
-      updateQuestionnaireResponseCB(
-        [
-          {
-            type: "service_request",
-            value: [...serviceRequests, newServiceRequest],
-          },
-        ],
-        questionnaireResponse.question_id,
-      );
-      setActivityDefinitionsMap((prev) => ({
-        ...prev,
-        [selectedActivityDefinition]: selectedActivityDefinitionData,
+    const current = currentServiceRequests();
+    const added = new Set(current.map((sr) => sr.activity_definition));
+    const definitions = settled.flatMap(({ definition }) =>
+      definition && !added.has(definition.slug) ? [definition] : [],
+    );
+    if (definitions.length > 0) {
+      setActivityDefinitionsMap((previous) => ({
+        ...previous,
+        ...Object.fromEntries(definitions.map((def) => [def.slug, def])),
       }));
-      setSelectedActivityDefinition(null);
+      writeServiceRequests([
+        ...current,
+        ...definitions.map(
+          (definition): ServiceRequestApplyActivityDefinitionSpec => ({
+            service_request: {
+              title: definition.title,
+              status: Status.active,
+              intent: Intent.order,
+              priority: Priority.routine,
+              category: definition.classification,
+              do_not_perform: false,
+              note: null,
+              code: definition.code,
+              body_site: definition.body_site,
+              occurance: null,
+              patient_instruction: null,
+              requester: currentUser,
+              locations:
+                definition.locations?.map((location) => location.id) || [],
+            },
+            activity_definition: definition.slug,
+            encounter: encounterId,
+          }),
+        ),
+      ]);
     }
+    if (settled.some(({ definition }) => !definition)) {
+      toast.error(t("failed_to_add_service_request"));
+    }
+    const settledSlugs = new Set(settled.map(({ slug }) => slug));
+    setQueuedSlugs((prev) => prev.filter((slug) => !settledSlugs.has(slug)));
   });
 
   useEffect(() => {
-    addSelectedActivityDefinition();
-  }, [
-    selectedActivityDefinition,
-    selectedActivityDefinitionData,
-    encounterId,
-    currentUser,
-  ]);
+    addQueuedServiceRequests();
+  }, [queuedSlugs, queuedStatuses]);
 
+  // Cards pass the index they rendered at. The latest list can differ from
+  // that render, so the card's request is found by identity, not position.
   const handleRemoveServiceRequest = (index: number) => {
-    const newServiceRequests = serviceRequests.filter(
-      (_, i: number) => i !== index,
-    );
-
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
+    const target = serviceRequests[index];
+    writeServiceRequests(
+      currentServiceRequests().filter((sr) => sr !== target),
     );
   };
 
@@ -707,9 +798,10 @@ export function ServiceRequestQuestion({
     index: number,
     updates: Partial<ServiceRequestReadSpec>,
   ) => {
-    const newServiceRequests = serviceRequests.map(
-      (sr: ServiceRequestApplyActivityDefinitionSpec, i: number) => {
-        if (i !== index) return sr;
+    const target = serviceRequests[index];
+    const newServiceRequests = currentServiceRequests().map(
+      (sr: ServiceRequestApplyActivityDefinitionSpec) => {
+        if (sr !== target) return sr;
 
         const { locations: _locations, ...otherUpdates } = updates;
 
@@ -723,18 +815,58 @@ export function ServiceRequestQuestion({
       },
     );
 
-    updateQuestionnaireResponseCB(
-      [{ type: "service_request", value: newServiceRequests }],
-      questionnaireResponse.question_id,
-    );
+    writeServiceRequests(newServiceRequests);
   };
 
-  const handleActivityDefinitionSelect = (
-    value:
-      ActivityDefinitionReadSpec | ActivityDefinitionReadSpec[] | undefined,
-  ) => {
-    const def = Array.isArray(value) ? value[0] : value;
-    setSelectedActivityDefinition(def?.slug || null);
+  // Ticking a definition adds its service request; unticking removes every
+  // service request made from it.
+  const undoToastId = useRef<string | number | undefined>(undefined);
+  const handleActivityDefinitionsChange = (slugs: string[]) => {
+    const ticked = new Set(slugs);
+    const selected = new Set(selectedSlugs);
+    setQueuedSlugs((prev) => [
+      ...prev.filter((slug) => ticked.has(slug)),
+      ...slugs.filter((slug) => !selected.has(slug)),
+    ]);
+    const current = currentServiceRequests();
+    const kept = current.filter((sr) => ticked.has(sr.activity_definition));
+    const removed = current.flatMap((sr, index) =>
+      ticked.has(sr.activity_definition) ? [] : [{ sr, index }],
+    );
+    if (removed.length === 0) return;
+    writeServiceRequests(kept);
+    // Unticking is one click and drops the card's details, so offer undo.
+    // Only the latest untick can be undone, so unticking several in a row
+    // doesn't stack toasts. Without an id, `dismiss` closes every toast.
+    if (undoToastId.current !== undefined) toast.dismiss(undoToastId.current);
+    undoToastId.current = toast(
+      removed.length === 1
+        ? t("service_request_removed", {
+            name: removed[0].sr.service_request.title,
+          })
+        : t("service_requests_removed", { count: removed.length }),
+      {
+        action: {
+          label: t("undo"),
+          onClick: () => {
+            const latest = latestResponse.current?.requests;
+            if (!latest) return;
+            const present = new Set(latest.map((sr) => sr.activity_definition));
+            const restored = removed.filter(
+              ({ sr }) => !present.has(sr.activity_definition),
+            );
+            if (restored.length === 0) return;
+            // Put each card back where it was, in the order it was removed.
+            const next = [...latest];
+            for (const { sr, index } of restored) {
+              next.splice(Math.min(index, next.length), 0, sr);
+            }
+            writeServiceRequests(next);
+          },
+        },
+        duration: 10_000,
+      },
+    );
   };
 
   // Handler for adding a single service request from a template
@@ -787,12 +919,7 @@ export function ServiceRequestQuestion({
         encounter: encounterId,
       };
 
-      const newServiceRequests = [...serviceRequests, newServiceRequest];
-
-      updateQuestionnaireResponseCB(
-        [{ type: "service_request", value: newServiceRequests }],
-        questionnaireResponse.question_id,
-      );
+      writeServiceRequests([...currentServiceRequests(), newServiceRequest]);
     } catch {
       toast.error(t("failed_to_add_service_request"));
     }
@@ -884,12 +1011,10 @@ export function ServiceRequestQuestion({
         throw new Error("Failed to apply template - no valid service requests");
       }
 
-      const newServiceRequests = [...serviceRequests, ...validServiceRequests];
-
-      updateQuestionnaireResponseCB(
-        [{ type: "service_request", value: newServiceRequests }],
-        questionnaireResponse.question_id,
-      );
+      writeServiceRequests([
+        ...currentServiceRequests(),
+        ...validServiceRequests,
+      ]);
 
       // Show warning if some service requests failed
       if (validServiceRequests.length < templateServiceRequests.length) {
@@ -946,90 +1071,33 @@ export function ServiceRequestQuestion({
         onSelectedOrganizationsChange={setSelectedOrganizations}
       />
 
-      {serviceRequests.map((serviceRequest, index) => (
-        <ServiceRequestForm
-          key={`${serviceRequest.service_request.code.code}-${index}`}
-          serviceRequest={serviceRequest}
-          onUpdate={(updates) => handleUpdateServiceRequest(index, updates)}
-          onRemove={() => handleRemoveServiceRequest(index)}
-          onAddToTemplate={questionnaireSlug ? handleAddToTemplate : undefined}
-          disabled={disabled}
-          errors={errors}
-          questionId={questionnaireResponse.question_id}
-          index={index}
-          facilityId={facilityId}
-          activityDefinition={
-            activityDefinitionsMap[serviceRequest.activity_definition]
-          }
-          requester={serviceRequest.service_request.requester}
-          onRequesterChange={(user) => handleRequesterChange(index, user)}
-        />
-      ))}
-
-      {isLoadingSelectedAD && (
-        <div className="rounded-md border border-gray-200 p-4 space-y-4">
-          <div className="flex items-start justify-between">
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-[200px]" />
-              <Skeleton className="h-3 w-[150px]" />
-            </div>
-            <Skeleton className="h-8 w-8 rounded-full" />
-          </div>
-          <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="space-y-2">
-                <Skeleton className="h-4 w-[100px]" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* Holds the collapsed panel's place so the picker below doesn't jump. */}
+      {isLoadingPendingServiceRequests ? (
+        <Skeleton className="h-9.5 w-full rounded-lg" />
+      ) : (
+        pendingServiceRequests && (
+          <PendingServiceRequests
+            facilityId={facilityId}
+            serviceRequests={pendingServiceRequests.results}
+            currentEncounterId={encounterId}
+            disabled={disabled}
+          />
+        )
       )}
 
+      {/* The picker sits above the requests it adds, so ticking one doesn't
+          push the picker and its open panel down. */}
       <div className="flex flex-wrap items-center gap-2 w-full">
         <div className="flex-1 min-w-[200px]">
-          <ResourceDefinitionCategoryPicker<ActivityDefinitionReadSpec>
+          <ActivityDefinitionTreeSelect
+            // Loaded categories belong to one facility, so start over for another.
+            key={facilityId}
             facilityId={facilityId}
-            value={selectedActivityDefinitionData || undefined}
-            onValueChange={handleActivityDefinitionSelect}
-            placeholder={t("select_activity_definition")}
+            value={selectedSlugs}
+            onChange={handleActivityDefinitionsChange}
             disabled={disabled}
-            className="w-full"
-            resourceType={ResourceCategoryResourceType.activity_definition}
-            listDefinitions={{
-              queryFn: activityDefinitionApi.listActivityDefinition,
-              pathParams: { facilityId },
-              queryParams: { status: Status.active },
-            }}
-            translationBaseKey="activity_definition"
           />
         </div>
-        {serviceRequests.length > 1 && (
-          <div className="flex items-center gap-2 border border-gray-400 rounded-md">
-            <span className="text-xs font-medium text-gray-800 whitespace-nowrap pl-3">
-              {t("requester")}:
-            </span>
-            <UserSelector
-              selected={undefined}
-              onChange={handleApplyRequesterToAll}
-              facilityId={facilityId}
-              trigger={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-3 text-xs"
-                  disabled={disabled}
-                >
-                  {t("apply_to_all")}
-                  <ChevronDown className="size-3" />
-                </Button>
-              }
-              contentAlign="center"
-              contentClassName="w-80"
-              onClear={handleClearAllRequesters}
-            />
-          </div>
-        )}
         {questionnaireSlug && (
           <ManageResponseTemplatesSheet
             questionnaireSlug={questionnaireSlug}
@@ -1058,6 +1126,81 @@ export function ServiceRequestQuestion({
           />
         )}
       </div>
+
+      {/* Its own row, so it doesn't narrow the picker (and its open panel)
+          once a second request is added. */}
+      {serviceRequests.length > 1 && (
+        <div className="flex w-fit items-center gap-2 border border-gray-400 rounded-md">
+          <span className="text-xs font-medium text-gray-800 whitespace-nowrap pl-3">
+            {t("requester")}:
+          </span>
+          <UserSelector
+            selected={undefined}
+            onChange={handleApplyRequesterToAll}
+            facilityId={facilityId}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-3 text-xs"
+                disabled={disabled}
+              >
+                {t("apply_to_all")}
+                <ChevronDown className="size-3" />
+              </Button>
+            }
+            contentAlign="center"
+            contentClassName="w-80"
+            onClear={handleClearAllRequesters}
+          />
+        </div>
+      )}
+
+      {serviceRequests.map((serviceRequest, index) => (
+        <ServiceRequestForm
+          key={`${serviceRequest.service_request.code.code}-${index}`}
+          serviceRequest={serviceRequest}
+          onUpdate={(updates) => handleUpdateServiceRequest(index, updates)}
+          onRemove={() => handleRemoveServiceRequest(index)}
+          onAddToTemplate={questionnaireSlug ? handleAddToTemplate : undefined}
+          disabled={disabled}
+          errors={errors}
+          questionId={questionnaireResponse.question_id}
+          index={index}
+          facilityId={facilityId}
+          activityDefinition={
+            activityDefinitionsMap[serviceRequest.activity_definition]
+          }
+          requester={serviceRequest.service_request.requester}
+          onRequesterChange={(user) => handleRequesterChange(index, user)}
+          alreadyOrdered={pendingCodes.has(
+            codeKey(serviceRequest.service_request.code),
+          )}
+        />
+      ))}
+
+      {queuedSlugs.map((slug) => (
+        <div
+          key={slug}
+          className="rounded-md border border-gray-200 p-4 space-y-4"
+        >
+          <div className="flex items-start justify-between">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-[200px]" />
+              <Skeleton className="h-3 w-[150px]" />
+            </div>
+            <Skeleton className="h-8 w-8 rounded-full" />
+          </div>
+          <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-4 w-[100px]" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -62,6 +62,7 @@ export const productKnowledgeListSearch = z.object({
   search: searchString(),
   status: searchEnum(ProductKnowledgeStatus),
   product_type: searchEnum(ProductKnowledgeType),
+  tags: searchString(),
 });
 
 /** The product knowledge page: the categories and their products. */

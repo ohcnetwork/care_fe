@@ -1,4 +1,4 @@
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { useScheduleResourceFromPath } from "@/components/Schedule/useScheduleResource";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { queueBoardSearch } from "@/lib/router/search/queues";
 import { cn } from "@/lib/utils";
 import { OngoingQueueTokenCardsList } from "@/pages/Facility/queues/OngoingQueueTokenCard";
+import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import { usePreferredServicePointCategory } from "@/pages/Facility/queues/usePreferredServicePointCategory";
 import { getTokenQueueStatusCount } from "@/pages/Facility/queues/utils";
 import { TokenRead, TokenStatus } from "@/types/tokens/token/token";
@@ -84,6 +85,7 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
+      <TokenEncounterProgress />
       {/* Mobile/tablet: collapsible filter trigger */}
       <Collapsible
         open={filtersOpen}
@@ -345,8 +347,7 @@ function FilterControls({
                 setQueryParams(next, { replace: true });
               }
             }}
-            placeholder={t("filter_by_identifier")}
-            className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+            className="w-full sm:w-96"
             patientId={patient}
             patientName={patientName}
           />

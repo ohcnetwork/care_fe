@@ -131,7 +131,7 @@ test.describe("Facility value sets", () => {
         await expect(
           row.getByRole("button", { name: "Preview" }),
         ).toBeVisible();
-        await row.getByRole("button", { name: "Customize" }).click();
+        await row.getByRole("link", { name: "Customize" }).click();
         await page.waitForURL(
           /\/settings\/valuesets\/create\?parent=[0-9a-f-]+$/,
         );
@@ -340,7 +340,7 @@ test.describe("Facility value-set slug safeguards (mocked, no writes)", () => {
 
     failCatalogue = false;
     await page.getByRole("button", { name: "Try Again", exact: true }).click();
-    await expect(failure).not.toBeVisible();
+    await expect(failure).toBeHidden();
     await expect(save).toBeEnabled();
     await expect(page.getByRole("textbox", { name: "Slug *" })).toHaveValue(
       "local-options",

@@ -32,6 +32,7 @@ interface LocationCardWrapperProps {
   status: LocationAssociationStatus;
   children?: React.ReactNode;
   editingState: EditingState;
+  minStartTime?: Date;
   setEditingState: React.Dispatch<React.SetStateAction<EditingState>>;
   handleCancelEdit: () => void;
   handleConfirmEdit: (location: LocationAssociationRead) => void;
@@ -48,6 +49,7 @@ export function LocationCardWrapper({
   status,
   children,
   editingState,
+  minStartTime,
   setEditingState,
   handleCancelEdit,
   handleConfirmEdit,
@@ -160,6 +162,11 @@ export function LocationCardWrapper({
                     <Label>{t("start_time")}</Label>
                     <DateTimeInput
                       disabled={readOnly}
+                      min={
+                        minStartTime
+                          ? format(minStartTime, "yyyy-MM-dd'T'HH:mm")
+                          : undefined
+                      }
                       value={editingState.timeConfig.start?.toISOString()}
                       onDateChange={(newISO) =>
                         newISO !== undefined &&

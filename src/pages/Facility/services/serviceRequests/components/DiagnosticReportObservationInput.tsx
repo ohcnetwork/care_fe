@@ -35,7 +35,10 @@ export function DiagnosticReportObservationInput({
   return (
     <InputGroup
       data-disabled={disabled || undefined}
-      className={cn("min-w-0 flex-1 bg-background", disabled && "opacity-50")}
+      className={cn(
+        "min-w-0 flex-1 overflow-hidden bg-background",
+        disabled && "opacity-50",
+      )}
     >
       <InputGroupInput
         id={id}
