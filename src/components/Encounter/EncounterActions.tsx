@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, RotateCcw, Settings } from "lucide-react";
+import { CircleCheck, RotateCcw, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -15,7 +15,6 @@ import {
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import { navigate } from "@/lib/router/navigate";
-import { cn } from "@/lib/utils";
 import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
 import {
   encounterRequiresDischarge,
@@ -35,17 +34,9 @@ import query from "@/Utils/request/query";
 
 export interface EncounterActionsProps {
   encounter: EncounterRead | EncounterListRead;
-  /**
-   * The gear button's size: "compact" (32px, the default) for cards and
-   * headers, or "default", the standard icon button.
-   */
-  triggerSize?: "compact" | "default";
 }
 
-export function EncounterActions({
-  encounter,
-  triggerSize = "compact",
-}: EncounterActionsProps) {
+export function EncounterActions({ encounter }: EncounterActionsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { hasPermission } = usePermissions();
@@ -161,14 +152,11 @@ export function EncounterActions({
           <Button
             variant="ghost"
             size="icon"
-            className={cn(
-              triggerSize === "compact" && "size-8",
-              "text-gray-500 hover:text-gray-700",
-            )}
+            className="text-gray-500 hover:text-gray-700"
             aria-label={t("encounter_actions")}
             disabled={isRestarting}
           >
-            <Settings className="size-4" />
+            <Settings2 className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
