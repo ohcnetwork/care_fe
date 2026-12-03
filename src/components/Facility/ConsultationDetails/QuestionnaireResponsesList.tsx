@@ -562,7 +562,8 @@ function ResponseActionsMenu({
           </HrefLink>
           {item.questionnaire && (
             <HrefLink
-              href={`${printBase}/questionnaire/${item.questionnaire.id}/responses/print`}
+              // `questionnaire` is the version it was filed on; print the whole form.
+              href={`${printBase}/questionnaire/${item.questionnaire_latest_revision_id ?? item.questionnaire.id}/responses/print`}
               target={embedded ? "_blank" : undefined}
               rel={embedded ? "noopener noreferrer" : undefined}
             >
@@ -753,7 +754,7 @@ interface ResponseCardProps {
   embedded?: boolean;
   patientId: string;
   isPrintPreview?: boolean;
-  onTitleClick?: (questionnaireSlug: string) => void;
+  onTitleClick?: (questionnaireId: string) => void;
   showTitle?: boolean;
   presentation?: "default" | "panel";
 }
@@ -826,7 +827,11 @@ export function ResponseCard({
                     !isEnteredInError
                   ) {
                     e.stopPropagation();
-                    onTitleClick(item.questionnaire.id);
+                    // The live form, not the version this was filed on.
+                    onTitleClick(
+                      item.questionnaire_latest_revision_id ??
+                        item.questionnaire.id,
+                    );
                   }
                 }}
               >

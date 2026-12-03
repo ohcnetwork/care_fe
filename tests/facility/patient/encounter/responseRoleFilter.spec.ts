@@ -206,19 +206,27 @@ test("author roles filter real responses across forms, pages, history, and confi
   });
 
   await test.step("Patient history uses the same persisted role filter", async () => {
-    // Links saved before forms were filtered by id still filter by slug.
-    const legacyFormParams = new URLSearchParams({
-      questionnaireSlug: form.slug,
-      questionnaireTitle: form.title,
-    });
     await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/history/responses?${legacyFormParams}&role=${nurseRole.id}`,
+      `/facility/${facilityId}/patient/${patientId}/history/responses?${formParams}&role=${nurseRole.id}`,
     );
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
     await expect(page.getByText(adminNotes[10], { exact: true })).toHaveCount(
       0,
     );
     await expect(await appliedAuthorRole(page)).toContainText(nurseRole.name);
+  });
+
+  await test.step("Links saved before forms were filtered by id still filter by slug", async () => {
+    const legacyFormParams = new URLSearchParams({
+      questionnaireSlug: form.slug,
+      questionnaireTitle: form.title,
+    });
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/history/responses?${legacyFormParams}`,
+    );
+    await expect(page.getByText(adminNotes[10], { exact: true })).toBeVisible();
+    // The other form's note is the newest, so only the slug hides it.
+    await expect(page.getByText(otherNote, { exact: true })).toHaveCount(0);
   });
 
   await test.step("Two configured widgets independently filter the real response API", async () => {

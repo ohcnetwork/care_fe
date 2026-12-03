@@ -366,10 +366,10 @@ export const EncounterResponsesTab = ({
                           encounterId={encounterId}
                           readOnly={readOnly}
                           embedded={embedded}
-                          onTitleClick={() => {
+                          onTitleClick={(questionnaireId) => {
                             setQueryParams({
                               ...qParams,
-                              questionnaire: response.questionnaire?.id,
+                              questionnaire: questionnaireId,
                               questionnaireSlug: undefined,
                               questionnaireTitle: response.questionnaire?.title,
                             });
