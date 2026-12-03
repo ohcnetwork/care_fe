@@ -20,6 +20,8 @@ export interface StudioQuestion {
   repeats?: boolean;
   answer_option?: { value: string }[];
   enable_when?: { question: string; operator: string; answer: unknown }[];
+  /** `containerClasses` holds a group's sub-question layout preset. */
+  styling_metadata?: { classes?: string; containerClasses?: string };
   questions?: StudioQuestion[];
 }
 
