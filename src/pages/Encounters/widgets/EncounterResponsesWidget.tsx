@@ -9,7 +9,7 @@ import { responsesConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
 interface EncounterResponsesWidgetProps {
   patientId: string;
-  /** Omit on history pages to list responses from every encounter. */
+  /** Omit to list responses from every encounter. */
   encounterId?: string;
   facilityId?: string;
   canRead: boolean;
@@ -48,6 +48,7 @@ export function EncounterResponsesWidget({
     <QuestionnaireResponsesList
       patientId={patientId}
       encounterId={encounterId}
+      allEncounters={!encounterId}
       facilityId={facilityId}
       canAccess={canRead}
       readOnly={readOnly}

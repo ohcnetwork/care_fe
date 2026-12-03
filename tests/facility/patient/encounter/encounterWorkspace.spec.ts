@@ -3118,6 +3118,95 @@ test.describe("Encounter workspace rendering", () => {
     expect(fixture.writes).toEqual([]);
   });
 
+  test("lists other encounters' responses only in sections that include them", async ({
+    page,
+  }) => {
+    const fixture = await mockEncounterWorkspaceApi(page, {
+      includeSectionData: true,
+    });
+    fixture.workspace.template = {
+      schema_version: 1,
+      pages: [
+        {
+          key: "rounds",
+          kind: "custom",
+          title: "Ward rounds",
+          columns: [
+            {
+              span: 1,
+              widgets: [
+                { type: "questionnaire_responses", title: "This visit" },
+                {
+                  type: "questionnaire_responses",
+                  title: "Every visit",
+                  config: { include_other_encounters: true },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const thisVisit = page.getByRole("region", {
+      name: "This visit",
+      exact: true,
+    });
+    const everyVisit = page.getByRole("region", {
+      name: "Every visit",
+      exact: true,
+    });
+    await page.goto(`${fixture.basePath}/rounds`);
+
+    await expect(
+      everyVisit.getByText("Prior admission note", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      everyVisit.getByText("Current ward note", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      thisVisit.getByText("Current ward note", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      thisVisit.getByText("Prior admission note", { exact: true }),
+    ).toHaveCount(0);
+    const requests = fixture.sectionReads.filter((url) =>
+      url.pathname.endsWith("/questionnaire_response/"),
+    );
+    expect(
+      requests.some(
+        (url) =>
+          url.searchParams.get("encounter") === fixture.currentEncounter.id,
+      ),
+    ).toBe(true);
+    expect(requests.some((url) => !url.searchParams.has("encounter"))).toBe(
+      true,
+    );
+
+    // Like Clinical history: read-only, and prints are not tied to this visit.
+    const prior = fixture.questionnaireResponses.find(
+      (response) => response.encounter === fixture.pastEncounter.id,
+    );
+    await everyVisit
+      .getByRole("listitem")
+      .filter({ hasText: "Prior admission note" })
+      .getByRole("button", { name: "More Actions", exact: true })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "Print this response", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/questionnaire_response/${prior!.id}/print`,
+    );
+    await expect(
+      page.getByRole("menuitem", {
+        name: "Mark as entered in error",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    expect(fixture.writes).toEqual([]);
+  });
+
   test("lays out the Service Requests toolbar and switches status controls at narrow widths", async ({
     page,
   }) => {

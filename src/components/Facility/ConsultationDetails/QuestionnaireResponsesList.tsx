@@ -75,6 +75,8 @@ import { toast } from "sonner";
 
 interface Props {
   encounterId?: string;
+  /** The list spans encounters, so print links ignore the page's encounter. */
+  allEncounters?: boolean;
   facilityId?: string;
   title?: string;
   showEmpty?: boolean;
@@ -473,6 +475,7 @@ function ResponseActionsMenu({
   item,
   patientId,
   encounterId,
+  allEncounters = false,
   facilityId,
   readOnly = false,
   embedded = false,
@@ -480,6 +483,7 @@ function ResponseActionsMenu({
   item: QuestionnaireResponse;
   patientId: string;
   encounterId?: string;
+  allEncounters?: boolean;
   facilityId?: string;
   readOnly?: boolean;
   embedded?: boolean;
@@ -496,7 +500,9 @@ function ResponseActionsMenu({
   const scope = facilityId ? `/facility/${facilityId}` : routeScope;
   const printEncounterId =
     encounterId ??
-    (embedded ? undefined : fullPath.match(/\/encounter\/([^/?]+)/)?.[1]);
+    (embedded || allEncounters
+      ? undefined
+      : fullPath.match(/\/encounter\/([^/?]+)/)?.[1]);
   const printBase = `${scope ?? ""}/patient/${patientId}${scope && printEncounterId ? `/encounter/${printEncounterId}` : ""}`;
 
   const isUnstructured = !!item.questionnaire;
@@ -748,6 +754,7 @@ function ResponseCardContent({
 interface ResponseCardProps {
   item: QuestionnaireResponse;
   encounterId?: string;
+  allEncounters?: boolean;
   facilityId?: string;
   readOnly?: boolean;
   embedded?: boolean;
@@ -762,6 +769,7 @@ export function ResponseCard({
   item,
   patientId,
   encounterId,
+  allEncounters,
   facilityId,
   readOnly = false,
   embedded = false,
@@ -853,6 +861,7 @@ export function ResponseCard({
                     item={item}
                     patientId={patientId}
                     encounterId={encounterId}
+                    allEncounters={allEncounters}
                     facilityId={facilityId}
                     readOnly={readOnly}
                     embedded={embedded}
@@ -879,6 +888,7 @@ const RESULTS_PER_PAGE_LIMIT = 10;
 
 export default function QuestionnaireResponsesList({
   encounterId,
+  allEncounters,
   patientId,
   facilityId,
   title,
@@ -1055,6 +1065,7 @@ export default function QuestionnaireResponsesList({
                     patientId={patientId}
                     facilityId={facilityId}
                     encounterId={encounterId}
+                    allEncounters={allEncounters}
                     readOnly={readOnly}
                     embedded={embedded}
                     isPrintPreview={isPrintPreview}

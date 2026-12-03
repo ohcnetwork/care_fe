@@ -150,6 +150,9 @@ the latest matching response; `5` shows the latest five. Responses are ordered
 newest first by the backend. With no limit, the list keeps its usual pagination.
 Omit the slug to include all forms. `only_unstructured: true` excludes structured
 clinical entries; omit it or set it to `false` to include both.
+`include_other_encounters: true` makes an encounter page list the patient's
+responses from every encounter, read-only, for users who can view the patient's
+form responses. History pages always list every encounter.
 
 `service_requests` accepts `config.status` and `config.limit` (1–100). The exact
 supported statuses are `draft`, `active`, `on_hold`, `entered_in_error`, `ended`,

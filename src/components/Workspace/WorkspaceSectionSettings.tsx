@@ -159,9 +159,15 @@ export function WorkspaceSectionSettings({
   const customFieldNames = new Set(
     Object.hasOwn(customFields, widget.type) ? customFields[widget.type] : [],
   );
+  // History pages already list every encounter.
+  const surfaceHiddenField =
+    surface === "patient_history" && widget.type === "questionnaire_responses"
+      ? "include_other_encounters"
+      : undefined;
   const fields =
     preparedSchema?.fieldMetadata.filter(
-      (field) => !customFieldNames.has(field.name),
+      (field) =>
+        !customFieldNames.has(field.name) && field.name !== surfaceHiddenField,
     ) ?? [];
   const hasSettings = fields.length > 0 || customFieldNames.size > 0;
   const activeConfig = editedConfig ?? config;
