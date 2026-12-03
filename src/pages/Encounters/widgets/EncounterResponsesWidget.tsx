@@ -53,7 +53,13 @@ export function EncounterResponsesWidget({
       readOnly={readOnly}
       title={title}
       showEmpty={showEmpty}
-      questionnaireSlug={parsedConfig.data.questionnaire_slug}
+      questionnaireId={parsedConfig.data.questionnaire}
+      // Sections saved before forms were picked by id match by slug.
+      questionnaireSlug={
+        parsedConfig.data.questionnaire
+          ? undefined
+          : parsedConfig.data.questionnaire_slug
+      }
       authorRoleId={parsedConfig.data.role}
       createdBy={
         parsedConfig.data.authored_by === "me" ? authUser.id : undefined
