@@ -645,24 +645,14 @@ interface FormQuestionSummary {
   description?: string;
 }
 
-interface FormGroupSummary {
-  link_id: string;
-  text: string;
-  type: "group";
-  description?: string;
-  /** The group's own position when it sits inside repeating groups. */
-  row_path?: number[];
-  repeats: boolean;
-  /** Current rows of a repeating group; a child `row_path` index equal to
+/** A group reuses the question summary: `structured_type` is a
+ *  plugin-registered group's type, and `answered` means something beneath it
+ *  is answered. */
+type FormGroupSummary = FormQuestionSummary & {
+  /** A repeating group's current rows; a child `row_path` index equal to
    *  this starts a new row. */
   row_count?: number;
-  /** Set on a group a plugin registered (`registeredQuestionGroups`). */
-  registered_group_type?: string;
-  enabled: boolean;
-  ancestors_enabled: boolean;
-  enable_when?: EnableWhen[];
-  enable_behavior?: "all" | "any";
-}
+};
 
 /** Apply one `questionnaire.forms.list` call — the agent's map of the session. */
 export function listFormsSummary(
@@ -680,60 +670,49 @@ export function listFormsSummary(
       // `ancestorsEnabled` rides down the walk for the same reason
       // `composeBatch` stops descending: a hidden group hides its whole
       // subtree, whatever the children's own conditions say.
+      // Returns whether anything in `list` (or beneath it) is answered.
       const walk = (
         list: Question[],
         ancestorsEnabled: boolean,
         scope: Record<string, QuestionnaireResponse>,
         rowPath: number[],
-      ) => {
+      ): boolean => {
+        let anyAnswered = false;
         for (const question of list) {
           const enabled =
             ancestorsEnabled &&
             isQuestionEnabledInState(question, scope, linkIndex);
           const response = scope[question.id];
-          const conditions = question.enable_when?.length
-            ? {
-                enable_when: question.enable_when,
-                enable_behavior: question.enable_behavior ?? "all",
-              }
-            : {};
-          if (question.type === "group") {
-            groups.push({
-              link_id: question.link_id,
-              text: question.text,
-              type: "group",
-              ...(question.description
-                ? { description: question.description }
-                : {}),
-              ...(rowPath.length ? { row_path: rowPath } : {}),
-              repeats: !!question.repeats,
-              ...(question.repeats
-                ? { row_count: response?.sub_results?.length ?? 0 }
-                : {}),
-              // A group only carries a structured_type when a plugin
-              // registered it (namespaced `{plugin}.{type}`).
-              ...(question.structured_type
-                ? { registered_group_type: question.structured_type }
-                : {}),
-              enabled,
-              ancestors_enabled: ancestorsEnabled,
-              ...conditions,
-            });
-          } else {
+          const entry: FormGroupSummary = {
+            link_id: question.link_id,
+            text: question.text,
+            type: question.type,
+            ...(rowPath.length ? { row_path: rowPath } : {}),
+            ...(question.description
+              ? { description: question.description }
+              : {}),
+            ...(question.structured_type
+              ? { structured_type: question.structured_type }
+              : {}),
+            required: !!question.required,
+            ...(question.repeats ? { repeats: true } : {}),
+            answered: false,
+            enabled,
+            ...(question.enable_when?.length
+              ? {
+                  enable_when: question.enable_when,
+                  enable_behavior: question.enable_behavior ?? "all",
+                }
+              : {}),
+            ancestors_enabled: ancestorsEnabled,
+          };
+          if (question.type !== "group") {
             const options = question.answer_option?.map(
               (option) => option.value,
             );
+            entry.answered = !!response?.values?.some(entryIsAnswered);
             questions.push({
-              link_id: question.link_id,
-              text: question.text,
-              type: question.type,
-              ...(rowPath.length ? { row_path: rowPath } : {}),
-              ...(question.description
-                ? { description: question.description }
-                : {}),
-              ...(question.structured_type
-                ? { structured_type: question.structured_type }
-                : {}),
+              ...entry,
               ...(question.type === "structured"
                 ? question.structured_type !== "files"
                   ? {
@@ -745,7 +724,6 @@ export function listFormsSummary(
                 : {
                     values: (response?.values ?? []).map((v) => v.value),
                   }),
-              required: !!question.required,
               ...(options?.length
                 ? {
                     options,
@@ -762,31 +740,36 @@ export function listFormsSummary(
                 ? { answer_value_set: question.answer_value_set }
                 : {}),
               ...(question.unit ? { unit: question.unit } : {}),
-              ...(question.repeats ? { repeats: true } : {}),
-              answered: !!response?.values?.some(entryIsAnswered),
-              enabled,
-              ...conditions,
-              ancestors_enabled: ancestorsEnabled,
             });
-          }
-          const children = question.questions ?? [];
-          if (!isRepeatingGroup(question)) {
-            walk(children, enabled, scope, rowPath);
+            anyAnswered ||= entry.answered;
             continue;
           }
-          // Each row is its own answer set; an empty group still lists its
-          // children once so the agent knows which row a first write opens.
-          const rows = response?.sub_results ?? [];
-          if (rows.length === 0) {
-            walk(children, enabled, scope, [...rowPath, 0]);
+          // Pushed before its children so the list reads top-down;
+          // `answered` is filled in once they are walked.
+          groups.push(entry);
+          const children = question.questions ?? [];
+          if (!isRepeatingGroup(question)) {
+            entry.answered = walk(children, enabled, scope, rowPath);
+          } else {
+            // Each row is its own answer set; an empty group still lists its
+            // children once so the agent knows which row a first write opens.
+            const rows = response?.sub_results ?? [];
+            entry.row_count = rows.length;
+            if (rows.length === 0) {
+              walk(children, enabled, scope, [...rowPath, 0]);
+            }
+            entry.answered = rows
+              .map((row, index) =>
+                walk(children, enabled, { ...scope, ...responseMap(row) }, [
+                  ...rowPath,
+                  index,
+                ]),
+              )
+              .some(Boolean);
           }
-          rows.forEach((row, index) =>
-            walk(children, enabled, { ...scope, ...responseMap(row) }, [
-              ...rowPath,
-              index,
-            ]),
-          );
+          anyAnswered ||= entry.answered;
         }
+        return anyAnswered;
       };
       walk(form.questionnaire.questions, true, responses, []);
       return {
@@ -890,7 +873,7 @@ export function useFillActions({
       return {
         id: "questionnaire.forms.list",
         description:
-          "List the questionnaires open in this fill session and their questions, with each question's link id, description, type, options, current values, whether it is already answered, and whether it is currently enabled. A question inside a repeating group is listed once per row with its row_path. Structured questions also include structured_type and existing rows, including record ids for updates. A question gated by enable_when also includes its own conditions, enable_behavior, and ancestors_enabled, so a dependent question can be answered in the same turn as its trigger. Choice options come with option_details (value, display, code); value-set choices and quantities include answer_value_set, and quantities their default unit. Each form also lists its groups (link_id, text, description, repeats, row_count for a repeating group, row_path when nested in one, registered_group_type for a plugin-registered group, and the same enablement fields).",
+          "List the questionnaires open in this fill session and their questions, with each question's link id, description, type, options, current values, whether it is already answered, and whether it is currently enabled. A question inside a repeating group is listed once per row with its row_path. Structured questions also include structured_type and existing rows, including record ids for updates. A question gated by enable_when also includes its own conditions, enable_behavior, and ancestors_enabled, so a dependent question can be answered in the same turn as its trigger. Choice options come with option_details (value, display, code); value-set choices and quantities include answer_value_set, and quantities their default unit. Each form also lists its groups (link_id, text, description, repeats, row_count for a repeating group, row_path when nested in one, structured_type for a plugin-registered group, and the same required, answered and enablement fields as a question).",
         parameters: {},
         schema: listFormsSchema,
         scope,

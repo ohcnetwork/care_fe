@@ -146,13 +146,15 @@ function setup() {
     return (
       result.data as {
         questions: Record<string, unknown>[];
-        groups: Record<string, unknown>[];
+        groups: (Record<string, unknown> & { row_path?: number[] })[];
       }[]
     )[0];
   };
   const responses = () => store.get(responsesAtom);
   return { set, list, responses };
 }
+
+type SetInput = Parameters<typeof applySetResponse>[0];
 
 const rowsOf = (response: QuestionnaireResponse | undefined) =>
   response?.sub_results ?? [];
@@ -192,16 +194,18 @@ test("forms.list lists plain, repeating, nested and plugin-registered groups", a
     text: "Vitals",
     type: "group",
     description: "Taken at triage",
-    repeats: false,
+    required: false,
+    answered: false,
     enabled: true,
     ancestors_enabled: true,
   });
   assert.equal(g["meds[]"].repeats, true);
   assert.equal(g["meds[]"].row_count, 0);
   // Nested in an empty repeating group: listed once at row 0.
-  assert.equal(g["findings[0]"].registered_group_type, "acme.findings");
+  assert.equal(g["findings[0]"].structured_type, "acme.findings");
   assert.equal(g["findings[0]"].row_count, 0);
-  assert.equal(g["detail[0,0]"].repeats, false);
+  assert.equal(g["detail[0,0]"].repeats, undefined);
+  assert.equal(g["meds[]"].answered, false);
 
   assert.deepEqual(
     await set({ link_id: "med", row_path: [0], values: ["Aspirin"] }),
@@ -213,6 +217,8 @@ test("forms.list lists plain, repeating, nested and plugin-registered groups", a
   );
   g = groups();
   assert.equal(g["meds[]"].row_count, 2);
+  assert.equal(g["meds[]"].answered, true);
+  assert.equal(g["vitals[]"].answered, false);
 });
 
 test("response.set stores value-set codes like ValueSetSelect", async () => {
@@ -279,7 +285,7 @@ test("response.set stores quantities like QuantityInput", async () => {
     5,
     "5 mg",
     { value: 5, unit: { ...kg, code: "" } },
-  ]) {
+  ] as SetInput["values"]) {
     const result = await set({ link_id: "qty", values: [bad] });
     assert.ok(
       !result.ok && /expects quantity objects/.test(result.error),
@@ -323,7 +329,19 @@ test("response.set adds rows, including plugin-registered nested groups", async 
     "Cough",
   );
 
-  const g = list().groups.filter((group) => group.link_id === "findings");
+  const listed = list().groups;
+  // Answered propagates up through the plugin group to the outer row's group.
+  assert.equal(
+    listed.find((group) => group.link_id === "visits")?.answered,
+    true,
+  );
+  assert.equal(
+    listed.find(
+      (group) => group.link_id === "detail" && group.row_path?.[0] === 1,
+    )?.answered,
+    false,
+  );
+  const g = listed.filter((group) => group.link_id === "findings");
   assert.deepEqual(
     g.map((group) => [group.row_path, group.row_count]),
     [
