@@ -15,6 +15,7 @@ export enum FileType {
   CONSENT = "consent",
   DIAGNOSTIC_REPORT = "diagnostic_report",
   SERVICE_REQUEST = "service_request",
+  REFERRAL = "referral",
 }
 
 export interface FileBase {
@@ -33,6 +34,15 @@ export interface FileUploadQuestion extends Omit<FileCreate, "mime_type"> {
   file_data: File;
 }
 
+export interface FileUploadRequest extends Omit<
+  FileUploadQuestion,
+  "file_data"
+> {
+  /** Contents of the file, base64 encoded without the data URL prefix. */
+  file_data: string;
+  encounter?: string;
+}
+
 export interface FileUpdate {
   id: string;
   name: string;
@@ -40,7 +50,7 @@ export interface FileUpdate {
 
 export interface FileReadMinimal extends FileBase {
   id: string;
-  archived_by: UserReadMinimal;
+  archived_by: UserReadMinimal | null;
   archived_datetime: string;
   upload_completed: boolean;
   is_archived?: boolean;

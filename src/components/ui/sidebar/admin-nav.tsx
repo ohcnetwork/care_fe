@@ -1,7 +1,17 @@
 import { TFunction } from "i18next";
+import {
+  Blocks,
+  Building2,
+  ClipboardList,
+  IdCard,
+  LayoutDashboard,
+  ListOrdered,
+  Settings2,
+  ShieldCheck,
+  Syringe,
+  Tags,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
-
-import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { NavMain, NavigationLink } from "@/components/ui/sidebar/nav-main";
 
@@ -14,65 +24,100 @@ function generateAdminLinks(
   const baseUrl = "/admin";
   const links: NavigationLink[] = [
     {
-      name: t("questionnaire_one"),
-      url: `${baseUrl}/questionnaire`,
-      icon: <CareIcon icon="d-book-open" />,
+      id: "admin.questionnaires",
+      section: t("configuration"),
+      name: t("questionnaire_other"),
+      url: `${baseUrl}/questionnaires`,
+      icon: <ClipboardList />,
     },
     {
-      name: "Valuesets",
+      id: "admin.actions",
+      name: t("action_configurations"),
+      url: `${baseUrl}/actions`,
+      icon: <Settings2 />,
+    },
+    {
+      id: "admin.immunization_policies",
+      name: t("immunization_policies"),
+      url: `${baseUrl}/immunization-policies`,
+      icon: <Syringe />,
+    },
+    {
+      id: "admin.valuesets",
+      name: t("admin_nav_valuesets"),
       url: `${baseUrl}/valuesets`,
-      icon: <CareIcon icon="l-list-ol-alt" />,
+      icon: <ListOrdered />,
     },
     {
-      name: "Patient Identifier Config",
+      id: "admin.patient_identifier_config",
+      name: t("patient_identifier_config"),
       url: `${baseUrl}/patient_identifier_config`,
-      icon: <CareIcon icon="l-setting" />,
+      icon: <IdCard />,
     },
     {
-      name: "Tag Config",
+      id: "admin.tag_config",
+      name: t("admin_nav_tag_config"),
       url: `${baseUrl}/tag_config`,
-      icon: <CareIcon icon="l-tag-alt" />,
+      icon: <Tags />,
     },
     {
-      name: "RBAC",
+      id: "admin.rbac",
+      section: t("administration"),
+      name: t("admin_nav_rbac"),
       url: `${baseUrl}/rbac`,
-      icon: <CareIcon icon="l-shield-check" />,
+      icon: <ShieldCheck />,
       children: [
         {
-          name: "Permissions",
+          id: "admin.rbac.permissions",
+          name: t("permissions"),
           url: `${baseUrl}/rbac/permissions`,
         },
         {
-          name: "Roles",
+          id: "admin.rbac.roles",
+          name: t("roles"),
           url: `${baseUrl}/rbac/roles`,
         },
       ],
     },
     {
-      name: "Organizations",
+      id: "admin.organizations",
+      name: t("organizations"),
       url: `${baseUrl}/organizations`,
-      icon: <CareIcon icon="l-building" />,
+      icon: <Building2 />,
       children: [
         {
-          name: "Governance",
+          id: "admin.organizations.govt",
+          name: t("admin_nav_governance"),
           url: `${baseUrl}/organizations/govt`,
         },
         {
-          name: "Suppliers",
+          id: "admin.organizations.suppliers",
+          name: t("suppliers"),
           url: `${baseUrl}/organizations/product_supplier`,
         },
         {
-          name: "Responsibilities",
+          id: "admin.organizations.responsibilities",
+          name: t("responsibilities"),
           url: `${baseUrl}/organizations/role`,
         },
       ],
     },
     {
-      name: "Apps",
-      url: `${baseUrl}/apps`,
-      icon: <CareIcon icon="l-apps" />,
+      id: "admin.workspaces",
+      name: t("workspaces"),
+      url: `${baseUrl}/workspaces`,
+      icon: <LayoutDashboard />,
     },
-    ...pluginNavItems,
+    {
+      id: "admin.apps",
+      name: t("admin_nav_apps"),
+      url: `${baseUrl}/apps`,
+      icon: <Blocks />,
+    },
+    ...pluginNavItems.map((item, index) => ({
+      ...item,
+      section: index === 0 ? (item.section ?? null) : item.section,
+    })),
   ];
 
   return links;

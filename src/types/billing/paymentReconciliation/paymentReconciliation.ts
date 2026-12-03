@@ -1,5 +1,6 @@
 import { AccountRead } from "@/types/billing/account/Account";
-import { InvoiceRead } from "@/types/billing/invoice/invoice";
+import { InvoiceList } from "@/types/billing/invoice/invoice";
+import { PaymentReconciliationPaymentMethod } from "@/types/billing/paymentReconciliation/paymentMethod";
 import { LocationRead } from "@/types/location/location";
 import { UserReadMinimal } from "@/types/user/user";
 
@@ -49,15 +50,7 @@ export const PAYMENT_RECONCILIATION_OUTCOME_COLORS = {
   partial: "outline",
 } as const satisfies Record<PaymentReconciliationOutcome, string>;
 
-export enum PaymentReconciliationPaymentMethod {
-  cash = "cash",
-  ccca = "ccca",
-  cchk = "cchk",
-  cdac = "cdac",
-  chck = "chck",
-  ddpo = "ddpo",
-  debc = "debc",
-}
+export { PaymentReconciliationPaymentMethod };
 
 export const PAYMENT_RECONCILIATION_METHOD_MAP: Record<
   PaymentReconciliationPaymentMethod,
@@ -104,7 +97,7 @@ export interface PaymentReconciliationCreate extends Omit<
 export type PaymentReconciliationUpdate = Omit<PaymentReconciliationBase, "id">;
 
 export interface PaymentReconciliationRead extends PaymentReconciliationBase {
-  target_invoice: InvoiceRead;
+  target_invoice: InvoiceList;
   account: AccountRead;
   is_credit_note: boolean;
   location: LocationRead | null;

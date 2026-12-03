@@ -1,12 +1,13 @@
-import {
-  DotsVerticalIcon,
-  MinusCircledIcon,
-  Pencil2Icon,
-} from "@radix-ui/react-icons";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  EllipsisVertical as DotsVerticalIcon,
+  CircleMinus as MinusCircledIcon,
+  Pencil as Pencil2Icon,
+} from "lucide-react";
+import React, { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -46,8 +47,9 @@ import {
 } from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
+import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
-import { QuestionLabel } from "@/components/Questionnaire/QuestionLabel";
+import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -55,9 +57,8 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
-import { Code } from "@/types/base/code/code";
+import { Code, isCodePresent } from "@/types/base/code/code";
 import {
-  Onset,
   SYMPTOM_CLINICAL_STATUS,
   SYMPTOM_CLINICAL_STATUS_COLORS,
   SYMPTOM_SEVERITY,
@@ -83,12 +84,14 @@ interface SymptomQuestionProps {
     questionId: string,
     note?: string,
   ) => void;
+  initializeQuestionnaireResponseCB?: (values: ResponseValue[]) => void;
   disabled?: boolean;
   question: Question;
 }
 
 const SYMPTOM_INITIAL_VALUE: Omit<SymptomRequest, "encounter"> = {
   code: { code: "", display: "", system: "" },
+  body_site: null,
   clinical_status: "active",
   verification_status: "confirmed",
   severity: "moderate",
@@ -204,6 +207,8 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
   return {
     id: symptom.id,
     code: symptom.code,
+    // The API returns `{}` when no site is set; sending that back fails validation.
+    body_site: isCodePresent(symptom.body_site) ? symptom.body_site : null,
     clinical_status: symptom.clinical_status,
     verification_status: symptom.verification_status,
     severity: symptom.severity,
@@ -340,6 +345,20 @@ const SymptomRow = React.memo(function SymptomRow({
     [index, onUpdate],
   );
 
+  const handleBodySiteChange = useCallback(
+    (body_site: Code | null) => onUpdate(index, { body_site }),
+    [index, onUpdate],
+  );
+
+  const bodySiteInput = (
+    <BodySiteSelect
+      value={symptom.body_site}
+      clearable={!symptom.id}
+      onChange={handleBodySiteChange}
+      disabled={disabled}
+    />
+  );
+
   const handleRemove = useCallback(() => onRemove(index), [index, onRemove]);
 
   if (isSymptomInSheet) {
@@ -360,6 +379,12 @@ const SymptomRow = React.memo(function SymptomRow({
             blockDate={(date) => date > new Date()}
             buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
           />
+        </div>
+        <div>
+          <div className="text-sm font-medium text-gray-700 mb-1">
+            {t("body_site")}
+          </div>
+          {bodySiteInput}
         </div>
         <div>
           <div className="text-sm font-medium text-gray-700 mb-1">
@@ -473,6 +498,8 @@ const SymptomRow = React.memo(function SymptomRow({
                   </div>
                   {!isOpen && (
                     <div className="text-sm mt-1 text-gray-600">
+                      {isCodePresent(symptom.body_site) &&
+                        `${symptom.body_site.display} · `}
                       Onset{" "}
                       {symptom.onset?.onset_datetime
                         ? format(
@@ -506,6 +533,12 @@ const SymptomRow = React.memo(function SymptomRow({
                     blockDate={(date) => date > new Date()}
                     buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
                   />
+                </div>
+                <div>
+                  <div className="block text-sm font-medium mb-1">
+                    {t("body_site")}
+                  </div>
+                  {bodySiteInput}
                 </div>
                 <div>
                   <div className="block text-sm font-medium mb-1">
@@ -564,6 +597,15 @@ const SymptomRow = React.memo(function SymptomRow({
           <div className="truncate max-w-[300px]" title={symptom.code.display}>
             {symptom.code.display}
           </div>
+          <div className="mt-1">
+            <BodySiteSelect
+              compact
+              value={symptom.body_site}
+              clearable={!symptom.id}
+              onChange={handleBodySiteChange}
+              disabled={disabled}
+            />
+          </div>
         </TableCell>
         <TableCell>
           <CombinedDatePicker
@@ -613,7 +655,7 @@ const SymptomRow = React.memo(function SymptomRow({
       </TableRow>
       {showNotes && (
         <TableRow>
-          <TableCell colSpan={5} className="px-3 pb-3">
+          <TableCell colSpan={6} className="px-3 pb-3">
             <NotesInput
               note={symptom.note}
               onChange={handleNotesChange}
@@ -635,12 +677,7 @@ function checkForDuplicateSymptom(
   const codeValue =
     typeof codeToCheck === "string" ? codeToCheck : codeToCheck.code;
 
-  const isDuplicate = existingSymptoms.some(
-    (symptom) =>
-      symptom.code.code === codeValue &&
-      symptom.verification_status !== "entered_in_error",
-  );
-  if (isDuplicate) {
+  if (hasDuplicateClinicalCode(existingSymptoms, codeValue)) {
     toast.warning(t("symptom_already_exist_warning"));
     return true;
   }
@@ -651,9 +688,9 @@ export function SymptomQuestion({
   patientId,
   questionnaireResponse,
   updateQuestionnaireResponseCB,
+  initializeQuestionnaireResponseCB,
   disabled,
   encounterId,
-  question,
 }: SymptomQuestionProps) {
   const { t } = useTranslation();
 
@@ -679,9 +716,14 @@ export function SymptomQuestion({
     enabled: !isPreview,
   });
 
-  useEffect(() => {
-    if (patientSymptoms?.results) {
-      updateQuestionnaireResponseCB(
+  // Reconcile fresh server data without reinitializing on clinician edits.
+  const initializeResponse = useEffectEvent(() => {
+    if (
+      patientSymptoms?.results &&
+      (initializeQuestionnaireResponseCB ||
+        questionnaireResponse.values.length === 0)
+    ) {
+      (initializeQuestionnaireResponseCB ?? updateQuestionnaireResponseCB)(
         [
           {
             type: "symptom",
@@ -691,6 +733,10 @@ export function SymptomQuestion({
         questionnaireResponse.question_id,
       );
     }
+  });
+
+  useEffect(() => {
+    initializeResponse();
   }, [patientSymptoms]);
 
   const handleCodeSelect = (code: Code) => {
@@ -699,24 +745,26 @@ export function SymptomQuestion({
       return;
     }
 
-    setNewSymptom({
+    const draft = {
       ...SYMPTOM_INITIAL_VALUE,
       onset: { onset_datetime: dateQueryString(new Date()) },
       code,
-    });
+    };
+    setNewSymptom(draft);
 
     if (isMobile) {
       setShowSymptomSelection(true);
     } else {
-      addNewSymptom(code);
+      // Not `newSymptom`: until re-render it can hold an unconfirmed mobile sheet.
+      addNewSymptom(code, draft);
     }
   };
 
-  const addNewSymptom = (code: Code) => {
-    const newSymptoms = [
-      ...symptoms,
-      { ...newSymptom, code },
-    ] as SymptomRequest[];
+  const addNewSymptom = (
+    code: Code,
+    draft: Partial<SymptomRequest> = newSymptom,
+  ) => {
+    const newSymptoms = [...symptoms, { ...draft, code }] as SymptomRequest[];
 
     updateQuestionnaireResponseCB(
       [{ type: "symptom", value: newSymptoms }],
@@ -799,8 +847,7 @@ export function SymptomQuestion({
 
   return (
     <div className="space-y-2">
-      <div className="flex justify-between items-center flex-wrap">
-        <QuestionLabel question={question} />
+      <div className="flex flex-wrap items-center justify-end">
         <HistoricalRecordSelector<SymptomRequest>
           title={t("past_symptoms")}
           structuredTypes={[
@@ -811,6 +858,12 @@ export function SymptomQuestion({
                   key: "code",
                   label: t("symptom"),
                   render: (code: Code) => code?.display || "",
+                },
+                {
+                  key: "body_site",
+                  label: t("body_site"),
+                  render: (bodySite?: Code | null) =>
+                    isCodePresent(bodySite) ? bodySite.display : "-",
                 },
                 {
                   key: "clinical_status",
@@ -865,7 +918,7 @@ export function SymptomQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -876,7 +929,7 @@ export function SymptomQuestion({
                 {
                   key: "onset",
                   label: t("onset_date"),
-                  render: (onset: Onset) =>
+                  render: (onset) =>
                     onset?.onset_datetime
                       ? format(new Date(onset.onset_datetime), "dd MMM yyyy")
                       : "",
@@ -911,13 +964,14 @@ export function SymptomQuestion({
           buttonLabel={t("symptom_history")}
           onAddSelected={handleAddHistoricalSymptoms}
           disableAPI={isPreview}
+          disabled={disabled}
         />
       </div>
       {symptoms.length > 0 && (
         <>
           {/* Desktop View - Table */}
           {!isMobile && (
-            <div className="rounded-lg border border-gray-200">
+            <div>
               <Table>
                 <TableHeader>
                   <TableRow className="bg-gray-50">
@@ -983,7 +1037,7 @@ export function SymptomQuestion({
         <EntitySelectionDrawer
           open={showSymptomSelection}
           onOpenChange={setShowSymptomSelection}
-          system="system-condition-code"
+          system="system-symptom-code"
           entityType="symptom"
           disabled={disabled}
           onEntitySelected={handleCodeSelect}
@@ -1002,7 +1056,7 @@ export function SymptomQuestion({
         </EntitySelectionDrawer>
       ) : (
         <ValueSetSelect
-          system="system-condition-code"
+          system="system-symptom-code"
           placeholder={addSymptomPlaceholder}
           onSelect={handleCodeSelect}
           disabled={disabled}

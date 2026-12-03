@@ -1,20 +1,19 @@
+import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { SkullIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { buttonVariants } from "@/components/ui/button";
-
 import CriticalActionConfirmationDialog from "@/components/Common/CriticalActionConfirmationDialog";
 
-import { UserBase } from "@/types/user/user";
+import { UserReadMinimal } from "@/types/user/user";
 import userApi from "@/types/user/userApi";
 import mutate from "@/Utils/request/mutate";
 import { goBack } from "@/Utils/utils";
 
 interface ConfirmDialogProps {
-  user: UserBase;
+  user: UserReadMinimal;
   trigger?: React.ReactNode;
   isOwnAccount?: boolean;
 }
@@ -44,10 +43,10 @@ const UserDeleteDialog = (props: ConfirmDialogProps) => {
     <CriticalActionConfirmationDialog
       trigger={
         props.trigger ?? (
-          <button className={buttonVariants({ variant: "destructive" })}>
+          <Button variant="destructive" type="button">
             <Trash2Icon />
             {t("delete_account")}
-          </button>
+          </Button>
         )
       }
       title={t("verify_account_deletion_request")}

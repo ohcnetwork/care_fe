@@ -84,6 +84,9 @@ export default function PatientIdentifierConfigForm({
           retrieve_with_dob: z.boolean().optional(),
           retrieve_with_year_of_birth: z.boolean().optional(),
           retrieve_with_otp: z.boolean().optional(),
+          // Not edited here, but kept: the parsed values are what is sent,
+          // and the backend replaces retrieve_config with them.
+          retrieve_partial_search: z.boolean().optional(),
         }),
       }),
       status: z.enum(PatientIdentifierConfigStatus),
@@ -116,6 +119,7 @@ export default function PatientIdentifierConfigForm({
           retrieve_with_dob: false,
           retrieve_with_year_of_birth: false,
           retrieve_with_otp: false,
+          retrieve_partial_search: false,
         },
       },
       status: PatientIdentifierConfigStatus.draft,
@@ -506,13 +510,14 @@ export default function PatientIdentifierConfigForm({
                           </FormDescription>
                           <Popover>
                             <PopoverTrigger asChild>
-                              <button
+                              <Button
+                                variant="ghost"
                                 type="button"
-                                aria-label="Help"
-                                className="text-muted-foreground hover:text-primary"
+                                aria-label={t("more_info")}
+                                className="h-auto w-auto p-1 text-muted-foreground hover:text-primary"
                               >
                                 <Info className="w-4 h-4" />
-                              </button>
+                              </Button>
                             </PopoverTrigger>
                             <PopoverContent align="start">
                               <div className="font-semibold mb-1">

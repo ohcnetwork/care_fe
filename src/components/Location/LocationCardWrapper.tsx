@@ -1,5 +1,6 @@
+import { Spinner } from "@/components/ui/spinner";
 import { format } from "date-fns";
-import { Loader2 } from "lucide-react";
+
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ interface LocationCardWrapperProps {
   status: LocationAssociationStatus;
   children?: React.ReactNode;
   editingState: EditingState;
+  minStartTime?: Date;
   setEditingState: React.Dispatch<React.SetStateAction<EditingState>>;
   handleCancelEdit: () => void;
   handleConfirmEdit: (location: LocationAssociationRead) => void;
@@ -47,6 +49,7 @@ export function LocationCardWrapper({
   status,
   children,
   editingState,
+  minStartTime,
   setEditingState,
   handleCancelEdit,
   handleConfirmEdit,
@@ -159,6 +162,11 @@ export function LocationCardWrapper({
                     <Label>{t("start_time")}</Label>
                     <DateTimeInput
                       disabled={readOnly}
+                      min={
+                        minStartTime
+                          ? format(minStartTime, "yyyy-MM-dd'T'HH:mm")
+                          : undefined
+                      }
                       value={editingState.timeConfig.start?.toISOString()}
                       onDateChange={(newISO) =>
                         newISO !== undefined &&
@@ -203,7 +211,7 @@ export function LocationCardWrapper({
                   disabled={isPending}
                 >
                   {isPending && (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
+                    <Spinner className="mr-2 size-4 animate-spin" />
                   )}
                   {isCompletingStay ? t("complete") : t("save")}
                 </Button>

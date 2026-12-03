@@ -1,8 +1,8 @@
 import { UserReadMinimal } from "@/types/user/user";
 
-import { StructuredQuestionType } from "@/components/Questionnaire/data/StructuredFormData";
 import { QuestionnaireResponse as Response } from "./form";
 import { QuestionnaireRead } from "./questionnaire";
+import { StructuredQuestionType } from "./structured";
 
 export type StructuredResponseValue = {
   id: string;
@@ -18,7 +18,10 @@ export interface QuestionnaireResponse {
   id: string;
   created_date: string;
   modified_date: string;
+  /** The revision the response was submitted against. */
   questionnaire?: QuestionnaireRead;
+  /** The current (head) questionnaire of that revision: the one to fill. */
+  questionnaire_latest_revision_id?: string | null;
   subject_id: string;
   responses: Response[];
   encounter: string | null;

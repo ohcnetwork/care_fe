@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -8,8 +7,10 @@ import Page from "@/components/Common/Page";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import query from "@/Utils/request/query";
+import { navigate } from "@/lib/router/navigate";
 import chargeItemDefinitionApi from "@/types/billing/chargeItemDefinition/chargeItemDefinitionApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ChargeItemDefinitionForm } from "./ChargeItemDefinitionForm";
 
 interface UpdateChargeItemDefinitionProps {
@@ -58,16 +59,13 @@ export function UpdateChargeItemDefinition({
             </AlertDescription>
           </Alert>
           <div className="flex justify-end">
-            <button
-              onClick={() =>
-                navigate(
-                  `/facility/${facilityId}/settings/charge_item_definitions`,
-                )
-              }
-              className="text-sm text-blue-600 hover:underline"
+            <ButtonHrefLink
+              variant="link"
+              href={`/facility/${facilityId}/settings/charge_item_definitions`}
+              back
             >
               {t("return_to_list")}
-            </button>
+            </ButtonHrefLink>
           </div>
         </div>
       </Page>
@@ -76,17 +74,20 @@ export function UpdateChargeItemDefinition({
 
   if (!chargeItemDefinition) {
     console.warn("No charge item definition found with ID:", slug);
-    navigate(`/facility/${facilityId}/settings/charge_item_definitions`);
+    navigate({
+      to: "/facility/$facilityId/settings/charge_item_definitions",
+      params: { facilityId },
+      replace: true,
+    });
     return null;
   }
 
   const handleSuccess = () => {
-    navigate(
-      `/facility/${facilityId}/settings/charge_item_definitions/categories/${chargeItemDefinition.category.slug}`,
-      {
-        replace: true,
-      },
-    );
+    navigate({
+      to: "/facility/$facilityId/settings/charge_item_definitions/categories/$slug",
+      params: { facilityId, slug: chargeItemDefinition.category.slug },
+      replace: true,
+    });
   };
 
   return (

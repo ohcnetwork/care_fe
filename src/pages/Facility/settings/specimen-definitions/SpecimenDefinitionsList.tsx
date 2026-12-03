@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -28,8 +26,10 @@ import {
 import { ActionButtons } from "@/pages/Facility/settings/ActionButtons";
 
 import useFilters from "@/hooks/useFilters";
+import { specimenDefinitionListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   SPECIMEN_DEFINITION_STATUS_COLORS,
   SpecimenDefinitionRead,
@@ -85,8 +85,8 @@ export function SpecimenDefinitionsList({
 }: SpecimenDefinitionsListProps) {
   const { t } = useTranslation();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: specimenDefinitionListSearch,
     limit: 15,
-    disableCache: true,
     defaultQueryParams: {
       status: "active",
     },
@@ -120,16 +120,13 @@ export function SpecimenDefinitionsList({
                 {t("manage_specimen_definitions")}
               </p>
             </div>
-            <Button
-              onClick={() =>
-                navigate(
-                  `/facility/${facilityId}/settings/specimen_definitions/new`,
-                )
-              }
+            <ButtonLink
+              to="/facility/$facilityId/settings/specimen_definitions/new"
+              params={{ facilityId }}
             >
               <CareIcon icon="l-plus" className="mr-2" />
               {t("add_definition")}
-            </Button>
+            </ButtonLink>
           </div>
 
           <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
@@ -193,7 +190,7 @@ export function SpecimenDefinitionsList({
             </div>
             {/* Desktop Table View */}
             <div className="hidden md:block">
-              <div className="rounded-lg border">
+              <div>
                 <Table>
                   <TableHeader className="bg-gray-100">
                     <TableRow>

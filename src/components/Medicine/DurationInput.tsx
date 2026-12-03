@@ -8,14 +8,16 @@ import {
   Clock,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import type { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { ComboboxInput } from "@/components/ui/combobox-input";
+import {
+  DateRangePicker,
+  type DateRangeValue,
+} from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -38,6 +40,7 @@ import {
   TimingBounds,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
+import { parseLocalDate } from "@/Utils/utils";
 
 interface DurationInputProps {
   value?: TimingBounds;
@@ -59,11 +62,6 @@ const BOUND_ICONS = {
   range: ArrowLeftRight,
   period: CalendarIcon,
 } as const;
-
-/** Local Date (midnight) from a "YYYY-MM-DD" string, for the calendar. */
-function parseLocalDate(ymd: string): Date | undefined {
-  return ymd ? new Date(`${ymd}T00:00:00`) : undefined;
-}
 
 /**
  * Duration field with scheduling bounds — Duration · Range · Period.
@@ -96,9 +94,6 @@ export function DurationInput({
   const [rLow, setRLow] = useState("5");
   const [rHigh, setRHigh] = useState("7");
   const [rUnit, setRUnit] = useState<RangeUnit>("d");
-
-  // Period calendar draft.
-  const [draftRange, setDraftRange] = useState<DateRange | undefined>();
 
   const inputValue = typing ? search : value ? formatTimingBounds(value) : "";
 
@@ -144,16 +139,13 @@ export function DurationInput({
     }
   };
 
-  const seedPeriod = () => {
-    setDraftRange(
-      value?.type === "period"
-        ? {
-            from: parseLocalDate(dateOnly(value.value.start)),
-            to: parseLocalDate(dateOnly(value.value.end)),
-          }
-        : undefined,
-    );
-  };
+  const periodValue: DateRangeValue | undefined =
+    value?.type === "period"
+      ? {
+          from: parseLocalDate(dateOnly(value.value.start)),
+          to: parseLocalDate(dateOnly(value.value.end)),
+        }
+      : undefined;
 
   // Preload the editor matching the current bound when the dropdown opens.
   const preloadView = () => {
@@ -162,7 +154,6 @@ export function DurationInput({
       seedRange();
       setView("range");
     } else if (value?.type === "period") {
-      seedPeriod();
       setView("period");
     } else {
       setView("list");
@@ -204,13 +195,13 @@ export function DurationInput({
     reset();
   };
 
-  const commitPeriod = () => {
-    if (!draftRange?.from || !draftRange?.to) return;
+  const commitPeriod = (range: DateRangeValue) => {
+    if (!range.from || !range.to) return;
     onChange({
       type: "period",
       value: {
-        start: dateOnlyToIso(format(draftRange.from, "yyyy-MM-dd")),
-        end: dateOnlyToIso(format(draftRange.to, "yyyy-MM-dd"), true),
+        start: dateOnlyToIso(format(range.from, "yyyy-MM-dd")),
+        end: dateOnlyToIso(format(range.to, "yyyy-MM-dd"), true),
       },
     });
     setOpen(false);
@@ -239,9 +230,14 @@ export function DurationInput({
       drawerOnMobile
       title={t("duration")}
       onFocus={() => inputRef.current?.select()}
-      contentClassName="w-72"
+      contentClassName={cn(
+        "max-w-[calc(100vw-2rem)]",
+        view === "period"
+          ? "w-80 max-h-(--available-height) overflow-y-auto"
+          : "w-72",
+      )}
       className={cn(
-        "h-9 text-sm",
+        "text-sm",
         BoundIcon && "pl-9",
         hasError && "border-red-500",
         className,
@@ -254,33 +250,38 @@ export function DurationInput({
     >
       {view === "list" && (
         <>
-          <div className="max-h-56 overflow-y-auto py-1">
+          <div className="sm:max-h-56 overflow-y-auto py-1">
             {customDuration && (
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 onClick={() => commitDuration(customDuration)}
-                className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-sm hover:bg-accent"
+                className="justify-start whitespace-normal flex w-full items-center gap-2 px-3.5 py-2 text-left text-sm hover:bg-accent"
               >
                 {t("use_duration", {
                   duration: formatDurationLabel(customDuration),
                 })}
-              </button>
+              </Button>
             )}
             {suggestions.map((s) => (
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 key={`${s.decoded.value}-${s.decoded.unit}`}
                 onClick={() => commitDuration(s.decoded)}
                 className={cn(
-                  "flex w-full items-center justify-between px-3.5 py-2 text-left text-sm hover:bg-accent",
-                  isSelected(s.decoded) && "bg-accent",
+                  "justify-start whitespace-normal",
+                  cn(
+                    "flex w-full items-center justify-between px-3.5 py-2 text-left text-sm hover:bg-accent",
+                    isSelected(s.decoded) && "bg-accent",
+                  ),
                 )}
               >
                 {s.label}
                 {isSelected(s.decoded) && (
                   <Check className="size-3.5 shrink-0 text-primary" />
                 )}
-              </button>
+              </Button>
             ))}
             {!customDuration && suggestions.length === 0 && (
               <div className="px-3.5 py-2 text-sm text-muted-foreground">
@@ -290,44 +291,44 @@ export function DurationInput({
           </div>
           {/* Dedicated, visually distinct range & period actions. */}
           <div className="border-t py-1">
-            <button
+            <Button
+              variant="ghost"
               type="button"
               onClick={() => {
                 seedRange();
                 setView("range");
               }}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
+              className="justify-start whitespace-normal flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
             >
               <ArrowLeftRight className="size-4 shrink-0" />
               <span className="flex-1">{t("duration_set_range")}</span>
               <ChevronRight className="size-3.5 shrink-0" />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
               type="button"
-              onClick={() => {
-                seedPeriod();
-                setView("period");
-              }}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
+              onClick={() => setView("period")}
+              className="justify-start whitespace-normal flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
             >
               <CalendarIcon className="size-4 shrink-0" />
               <span className="flex-1">{t("duration_set_period")}</span>
               <ChevronRight className="size-3.5 shrink-0" />
-            </button>
+            </Button>
           </div>
         </>
       )}
 
       {view === "range" && (
         <>
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => setView("list")}
-            className="flex w-full items-center gap-2 border-b px-3 py-2.5 text-left text-sm font-medium"
+            className="justify-start whitespace-normal flex w-full items-center gap-2 border-b px-3 py-2.5 text-left text-sm font-medium"
           >
             <ChevronLeft className="size-4 text-muted-foreground" />
             {t("duration_range_title")}
-          </button>
+          </Button>
           <div className="flex flex-col gap-3 p-3.5">
             <div className="flex items-center gap-2">
               <Input
@@ -336,7 +337,7 @@ export function DurationInput({
                 aria-label={t("start")}
                 value={rLow}
                 onChange={(e) => setRLow(e.target.value.replace(/\D/g, ""))}
-                className="h-9 w-12 text-center text-sm"
+                className="w-12 text-center text-sm"
               />
               <span className="text-muted-foreground">–</span>
               <Input
@@ -345,13 +346,13 @@ export function DurationInput({
                 aria-label={t("end")}
                 value={rHigh}
                 onChange={(e) => setRHigh(e.target.value.replace(/\D/g, ""))}
-                className="h-9 w-12 text-center text-sm"
+                className="w-12 text-center text-sm"
               />
               <Select
                 value={rUnit}
                 onValueChange={(u: RangeUnit) => setRUnit(u)}
               >
-                <SelectTrigger className="h-9 flex-1 text-sm">
+                <SelectTrigger className="flex-1 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -380,34 +381,16 @@ export function DurationInput({
       )}
 
       {view === "period" && (
-        <>
-          <button
-            type="button"
-            onClick={() => setView("list")}
-            className="flex w-full items-center gap-2 border-b px-3 py-2.5 text-left text-sm font-medium"
-          >
-            <ChevronLeft className="size-4 text-muted-foreground" />
-            {t("duration_set_period")}
-          </button>
-          <div className="flex justify-center p-2">
-            <Calendar
-              mode="range"
-              selected={draftRange}
-              onSelect={setDraftRange}
-              numberOfMonths={1}
-              autoFocus
-            />
-          </div>
-          <div className="flex justify-end border-t px-3 py-2.5">
-            <Button
-              size="sm"
-              onClick={commitPeriod}
-              disabled={!draftRange?.from || !draftRange?.to}
-            >
-              {t("done")}
-            </Button>
-          </div>
-        </>
+        <DateRangePicker
+          variant="panel"
+          title={t("custom_date_range")}
+          onBack={() => setView("list")}
+          autoFocus
+          allowOpenEnded={false}
+          value={periodValue}
+          onApply={commitPeriod}
+          className="md:w-full"
+        />
       )}
     </ComboboxInput>
   );

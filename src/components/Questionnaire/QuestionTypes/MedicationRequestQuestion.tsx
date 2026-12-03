@@ -1,4 +1,3 @@
-import { MinusCircledIcon } from "@radix-ui/react-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "i18next";
 import {
@@ -6,17 +5,19 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   CopyPlus,
+  CircleMinus as MinusCircledIcon,
   MoreVerticalIcon,
   Pipette,
   PlusIcon,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { useQueryParams } from "raviger";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { useQueryParams } from "@/lib/router/queryParams";
+import { questionnaireFillSearch } from "@/lib/router/search/questionnaire";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Markdown } from "@/components/ui/markdown";
 import {
   Popover,
   PopoverContent,
@@ -49,10 +51,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 import { ComboboxQuantityInput } from "@/components/Common/ComboboxQuantityInput";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import UserSelector from "@/components/Common/UserSelector";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput";
@@ -78,6 +80,7 @@ import {
   displayMedicationName,
   DoseRange,
   getTimingBounds,
+  hasPeriodEnded,
   INACTIVE_MEDICATION_STATUSES,
   MEDICATION_REQUEST_INTENT,
   MedicationRequestCreate,
@@ -87,6 +90,7 @@ import {
   MedicationRequestTemplateSpec,
   parseMedicationStringToRequest,
   sumManSlots,
+  TimingBounds,
   timingBoundsToRepeat,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -116,7 +120,6 @@ import { formatName } from "@/Utils/utils";
 
 import { filterStructuredQuestionnaireSlugs } from "@/components/Questionnaire/data/StructuredFormData";
 import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageResponseTemplatesSheet";
-import { QuestionLabel } from "@/components/Questionnaire/QuestionLabel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Question } from "@/types/questionnaire/question";
 
@@ -149,8 +152,23 @@ export function buildMedicationForTemplate(
   // Remove internal objects that shouldn't be stored in templates
   delete medicationForTemplate.requested_product_internal;
   delete medicationForTemplate.id;
+  delete medicationForTemplate.dispense_status;
+  delete medicationForTemplate.unconfirmed_period_indexes;
 
   return medicationForTemplate;
+}
+
+/**
+ * Indexes of the dosage instructions with fixed start/end dates. Such dates
+ * take precedence over `authored_on`, so when they come from a past order or a
+ * template they may already be over: the prescriber must confirm them.
+ */
+function getPeriodBoundIndexes(
+  instructions: MedicationRequestDosageInstruction[],
+): number[] {
+  return instructions.flatMap((instruction, i) =>
+    getTimingBounds(instruction.timing?.repeat)?.type === "period" ? [i] : [],
+  );
 }
 
 /**
@@ -187,14 +205,17 @@ async function fetchProductAndBuildMedication(
 
   // Use product knowledge ID (UUID) for the actual medication request
   const productId = productKnowledge?.id;
+  const dosageInstruction = med.dosage_instruction ?? [
+    { as_needed_boolean: false },
+  ];
 
   return {
     ...med,
     id: undefined,
+    dispense_status: undefined,
     do_not_perform: med.do_not_perform ?? false,
-    dosage_instruction: med.dosage_instruction ?? [
-      { as_needed_boolean: false },
-    ],
+    dosage_instruction: dosageInstruction,
+    unconfirmed_period_indexes: getPeriodBoundIndexes(dosageInstruction),
     authored_on: new Date().toISOString(),
     requester: currentUser,
     requested_product: productId,
@@ -211,6 +232,7 @@ interface MedicationRequestQuestionProps {
     questionId: string,
     note?: string,
   ) => void;
+  initializeQuestionnaireResponseCB?: (values: ResponseValue[]) => void;
   disabled?: boolean;
   encounterId: string;
   errors?: QuestionValidationError[];
@@ -276,6 +298,37 @@ const MEDICATION_REQUEST_FIELDS = {
   },
 } as const;
 
+/**
+ * The i18n key of what the prescriber still has to do about fixed dates copied
+ * from a past order or a template, or null. Copied dates that have already
+ * ended must be replaced; others only confirmed. Once the bound is gone (e.g.
+ * the frequency was changed to SOS), there is nothing left to do.
+ */
+function getCopiedPeriodIssue(
+  medication: MedicationRequestCreate,
+  dosageIdx: number,
+): "copied_dates_ended" | "confirm_copied_dates" | null {
+  if (!medication.unconfirmed_period_indexes?.includes(dosageIdx)) return null;
+  const bounds = getTimingBounds(
+    medication.dosage_instruction[dosageIdx]?.timing?.repeat,
+  );
+  if (bounds?.type !== "period") return null;
+  return hasPeriodEnded(bounds.value)
+    ? "copied_dates_ended"
+    : "confirm_copied_dates";
+}
+
+/** Index of the first medication whose copied dates need the prescriber. */
+function findFirstCopiedPeriodIssue(
+  medications: MedicationRequestCreate[],
+): number {
+  return medications.findIndex((medication) =>
+    medication.dosage_instruction.some(
+      (_, dosageIdx) => getCopiedPeriodIssue(medication, dosageIdx) !== null,
+    ),
+  );
+}
+
 export function validateMedicationRequestQuestion(
   values: MedicationRequestCreate[],
   questionId: string,
@@ -326,13 +379,37 @@ export function validateMedicationRequestQuestion(
           index,
         );
 
-        return fieldErrors.map((error) =>
+        const errorsForInstruction = fieldErrors.map((error) =>
           // Duration carries a specific "why it's invalid" message; the
           // required dose/frequency fields read as a plain required error.
           error.field_key?.endsWith(".duration")
             ? error
             : { ...error, error: t("field_required") },
         );
+
+        const durationKey = `${keyPrefix}.duration`;
+        const periodIssue = getCopiedPeriodIssue(value, dosageIdx);
+        if (
+          periodIssue &&
+          !errorsForInstruction.some((e) => e.field_key === durationKey)
+        ) {
+          errorsForInstruction.push({
+            question_id: questionId,
+            // Shown under the duration field (FieldError reads `error`).
+            error: t(periodIssue),
+            // Shown in the question's error list (it reads `msg` first),
+            // away from the field, so it names the medicine.
+            msg: t("medication_field_error", {
+              medication: displayMedicationName(value),
+              error: t(periodIssue),
+            }),
+            type: "validation_error",
+            field_key: durationKey,
+            index,
+          });
+        }
+
+        return errorsForInstruction;
       },
     );
 
@@ -343,22 +420,22 @@ export function validateMedicationRequestQuestion(
 export function MedicationRequestQuestion({
   questionnaireResponse,
   updateQuestionnaireResponseCB,
+  initializeQuestionnaireResponseCB,
   disabled,
   patientId,
   encounterId,
   errors,
   questionnaireId: _questionnaireId,
   questionnaireSlug,
-  question,
 }: MedicationRequestQuestionProps) {
   const authUser = useAuthUser();
   const { t } = useTranslation();
   const { facilityId } = useCurrentFacilitySilently();
   const currentUser = useAuthUser() as UserReadMinimal;
   const isPreview = patientId === "preview";
-  const [{ prescription: prescriptionId }] = useQueryParams<{
-    prescription?: string;
-  }>();
+  const [{ prescription: prescriptionId }] = useQueryParams(
+    questionnaireFillSearch,
+  );
   const medications =
     (questionnaireResponse.values?.[0]?.value as MedicationRequestCreate[]) ||
     [];
@@ -386,9 +463,15 @@ export function MedicationRequestQuestion({
     enabled: !isPreview && !!prescriptionId,
   });
 
-  useEffect(() => {
-    if (prescriptionId && patientMedications?.results) {
-      updateQuestionnaireResponseCB(
+  // Reconcile fresh server data without reinitializing on clinician edits.
+  const initializeResponse = useEffectEvent(() => {
+    if (
+      prescriptionId &&
+      patientMedications?.results &&
+      (initializeQuestionnaireResponseCB ||
+        questionnaireResponse.values.length === 0)
+    ) {
+      (initializeQuestionnaireResponseCB ?? updateQuestionnaireResponseCB)(
         [
           {
             type: "medication_request",
@@ -404,6 +487,10 @@ export function MedicationRequestQuestion({
         questionnaireResponse.question_id,
       );
     }
+  });
+
+  useEffect(() => {
+    initializeResponse();
   }, [patientMedications, prescriptionId]);
 
   const [expandedMedicationIndex, setExpandedMedicationIndex] = useState<
@@ -645,6 +732,7 @@ export function MedicationRequestQuestion({
       ...medications,
       {
         ...medication,
+        dispense_status: undefined,
         dirty: true, // Mark new medication as dirty
         create_prescription: {
           status: PrescriptionStatus.active,
@@ -674,15 +762,27 @@ export function MedicationRequestQuestion({
     // Filter and convert MedicationStatement to MedicationRequest if needed
     const medicationRequests = selected.map((record) => {
       if ("dosage_instruction" in record) {
+        // Re-prescribing places a new order now. Drop the old order's
+        // lifecycle (status, its reason, the date it was placed) so the copy
+        // starts active and relative durations run from today.
         const {
           id: _id,
           requested_product,
+          status: _status,
+          status_reason: _statusReason,
+          authored_on: _authoredOn,
           ...request
         } = record as MedicationRequestRead;
         delete request.prescription;
 
         return {
           ...request,
+          status: "active",
+          authored_on: new Date().toISOString(),
+          unconfirmed_period_indexes: getPeriodBoundIndexes(
+            request.dosage_instruction,
+          ),
+          dispense_status: undefined,
           requested_product: requested_product?.id,
           requested_product_internal: requested_product,
           requester: currentUser,
@@ -700,6 +800,7 @@ export function MedicationRequestQuestion({
           ...parseMedicationStringToRequest(currentUser, statement.medication),
           authored_on: new Date().toISOString(),
           note: statement.note,
+          dispense_status: undefined,
           requester: currentUser,
           dirty: true, // Mark as dirty since it's being added as new
           create_prescription: {
@@ -723,7 +824,12 @@ export function MedicationRequestQuestion({
       ],
       questionnaireResponse.question_id,
     );
-    setExpandedMedicationIndex(medications.length);
+    // Open the first copy whose dates need the prescriber: on a phone,
+    // only the expanded card shows its fields.
+    setExpandedMedicationIndex(
+      medications.length +
+        Math.max(findFirstCopiedPeriodIssue(medicationRequests), 0),
+    );
   };
 
   const handleRemoveMedication = (index: number) => {
@@ -797,6 +903,7 @@ export function MedicationRequestQuestion({
       ...medications,
       {
         ...medicationToAdd,
+        dispense_status: undefined,
         create_prescription: {
           status: PrescriptionStatus.active,
           alternate_identifier: "",
@@ -834,6 +941,7 @@ export function MedicationRequestQuestion({
         ...medications,
         ...medicationsWithProductKnowledge.map((med) => ({
           ...med,
+          dispense_status: undefined,
           create_prescription: {
             status: PrescriptionStatus.active,
             alternate_identifier: "",
@@ -854,7 +962,15 @@ export function MedicationRequestQuestion({
         }),
       );
 
-      setExpandedMedicationIndex(medications.length);
+      // Open the first one whose copied dates need the prescriber: on a
+      // phone, only the expanded card shows its fields.
+      setExpandedMedicationIndex(
+        medications.length +
+          Math.max(
+            findFirstCopiedPeriodIssue(medicationsWithProductKnowledge),
+            0,
+          ),
+      );
     } catch (error) {
       toast.error(t("failed_to_apply_template"));
       throw error;
@@ -891,12 +1007,7 @@ export function MedicationRequestQuestion({
   });
 
   return (
-    <div
-      className={cn(
-        "space-y-4",
-        medications.length > 0 ? "md:max-w-fit" : "max-w-4xl",
-      )}
-    >
+    <div className="min-w-0 w-full space-y-4">
       <ConfirmActionDialog
         open={medicationToDelete !== null}
         onOpenChange={(open) => !open && setMedicationToDelete(null)}
@@ -908,9 +1019,7 @@ export function MedicationRequestQuestion({
         confirmText={t("remove")}
         variant="destructive"
       />
-      <div className="flex justify-between items-center flex-wrap">
-        <QuestionLabel question={question} />
-
+      <div className="flex flex-wrap items-center justify-end">
         {/* Add to Template Dialog */}
         <AddToTemplateDialog
           open={!!medicationToAddToTemplate}
@@ -956,7 +1065,10 @@ export function MedicationRequestQuestion({
                     {
                       key: "",
                       label: t("medicine"),
-                      render: (med) => displayMedicationName(med),
+                      render: (med) =>
+                        "dosage_instruction" in med
+                          ? displayMedicationName(med)
+                          : med.medication?.display || "",
                     },
                     {
                       key: "dosage_instruction",
@@ -1005,7 +1117,7 @@ export function MedicationRequestQuestion({
                           <Avatar
                             imageUrl={requester?.profile_picture_url}
                             name={formatName(requester, true)}
-                            className="size-6 rounded-full"
+                            className="size-6"
                           />
                           <span className="text-sm truncate">
                             {formatName(requester)}
@@ -1080,7 +1192,7 @@ export function MedicationRequestQuestion({
                           <Avatar
                             imageUrl={created_by?.profile_picture_url}
                             name={formatName(created_by, true)}
-                            className="size-6 rounded-full"
+                            className="size-6"
                           />
                           <span className="text-sm truncate">
                             {formatName(created_by)}
@@ -1118,6 +1230,7 @@ export function MedicationRequestQuestion({
               buttonLabel={t("medication_history")}
               onAddSelected={handleAddHistoricalMedications}
               disableAPI={isPreview}
+              disabled={disabled}
             />
             {questionnaireSlug && (
               <ManageResponseTemplatesSheet
@@ -1183,12 +1296,17 @@ export function MedicationRequestQuestion({
                   {t("duration")}
                 </div>
                 {/* Expand/Collapse bar for advanced fields */}
-                <div
+                <Button
+                  type="button"
+                  variant="ghost"
                   className={cn(
-                    "flex items-center justify-center border-r border-gray-200 cursor-pointer transition-colors",
-                    showAdvancedFields
-                      ? "bg-primary-50 hover:bg-primary-100"
-                      : "bg-gray-100 hover:bg-gray-200",
+                    "h-full rounded-none px-0",
+                    cn(
+                      "flex items-center justify-center border-r border-gray-200 cursor-pointer transition-colors",
+                      showAdvancedFields
+                        ? "bg-primary-50 hover:bg-primary-100"
+                        : "bg-gray-100 hover:bg-gray-200",
+                    ),
                   )}
                   onClick={() => setShowAdvancedFields(!showAdvancedFields)}
                   title={
@@ -1202,7 +1320,7 @@ export function MedicationRequestQuestion({
                   ) : (
                     <ChevronsUpDown className="h-4 w-4 text-gray-500 rotate-90" />
                   )}
-                </div>
+                </Button>
                 {/* Advanced fields - inserted between bar and notes when expanded */}
                 {showAdvancedFields && (
                   <>
@@ -1337,6 +1455,11 @@ export function MedicationRequestQuestion({
                                       {medication.dosage_instruction.map(
                                         (di, dIdx) => {
                                           const freq = formatFrequency(di);
+                                          const periodIssue =
+                                            getCopiedPeriodIssue(
+                                              medication,
+                                              dIdx,
+                                            );
                                           return (
                                             <div key={dIdx}>
                                               {di?.dose_and_rate
@@ -1352,6 +1475,11 @@ export function MedicationRequestQuestion({
 
                                               {formatDuration(di) &&
                                                 ` · ${formatDuration(di)}`}
+                                              {periodIssue && (
+                                                <div className="text-amber-700">
+                                                  {t(periodIssue)}
+                                                </div>
+                                              )}
                                             </div>
                                           );
                                         },
@@ -1445,7 +1573,7 @@ export function MedicationRequestQuestion({
             </EntitySelectionDrawer>
           </>
         ) : (
-          <div className="max-w-4xl flex gap-1">
+          <div className="flex min-w-0 w-full gap-1">
             <MedicationValueSetSelect
               placeholder={addMedicationPlaceholder}
               onSelect={handleAddMedication}
@@ -1458,22 +1586,27 @@ export function MedicationRequestQuestion({
 
       {/* Prescription Note Field - show when editing, or when creating with at least one medication */}
       {(prescriptionId || medications.length > 0) && (
-        <div className="max-w-4xl space-y-2">
-          <Label htmlFor="prescription-note">{t("note")}</Label>
+        <div className="w-full space-y-2">
+          <Label>{t("note")}</Label>
           {prescriptionId ? (
-            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700 whitespace-pre-wrap">
-              {prescription?.note || (
+            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
+              {prescription?.note ? (
+                <Markdown
+                  content={prescription.note}
+                  prose={false}
+                  className="text-sm"
+                />
+              ) : (
                 <span className="text-gray-400 italic">{t("no_notes")}</span>
               )}
             </div>
           ) : (
-            <Textarea
-              id="prescription-note"
+            <RichTextEditor
+              label={t("note")}
               placeholder={t("prescription_note_placeholder")}
               value={prescriptionNote}
-              onChange={(e) => updatePrescriptionNote(e.target.value)}
+              onChange={updatePrescriptionNote}
               disabled={disabled}
-              className="min-h-[80px]"
             />
           )}
         </div>
@@ -1523,12 +1656,16 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
   const handleUpdateDosageInstruction = (
     dosageIndex: number,
     updates: Partial<MedicationRequestDosageInstruction>,
+    medicationUpdates?: Partial<MedicationRequestCreate>,
   ) => {
     const updatedInstructions = medication.dosage_instruction.map(
       (instruction, i) =>
         i === dosageIndex ? { ...instruction, ...updates } : instruction,
     );
-    onUpdate?.({ dosage_instruction: updatedInstructions });
+    onUpdate?.({
+      dosage_instruction: updatedInstructions,
+      ...medicationUpdates,
+    });
   };
 
   const handleAddDosageInstruction = () => {
@@ -1546,6 +1683,10 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       dosage_instruction: medication.dosage_instruction.filter(
         (_, i) => i !== dosageIndex,
       ),
+      // Keep the copied-dates markers pointing at the same instructions.
+      unconfirmed_period_indexes: medication.unconfirmed_period_indexes
+        ?.filter((i) => i !== dosageIndex)
+        .map((i) => (i > dosageIndex ? i - 1 : i)),
     });
   };
 
@@ -1714,13 +1855,15 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
             {displayMedicationName(medication)}
           </span>
           {!isReadOnly && (
-            <button
+            <Button
+              variant="ghost"
               type="button"
-              className="text-[10px] text-gray-400 hover:text-primary-600 transition-colors self-end mt-0.5"
+              className="h-auto w-auto p-1 text-[10px] text-gray-400 hover:text-primary-600 transition-colors self-end mt-0.5"
               onClick={handleAddDosageInstruction}
+              aria-label={t("add_dosage_step")}
             >
               <PlusIcon className="size-3" />
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -1746,7 +1889,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                       value={formatDoseRange(di.dose_and_rate.dose_range)}
                       onClick={() => setShowDosageDialog(dIdx)}
                       className={cn(
-                        "h-9 text-sm cursor-pointer",
+                        "text-sm cursor-pointer",
                         hasError(fieldKey) && "border-red-500",
                       )}
                       disabled={disabled || isReadOnly}
@@ -1785,24 +1928,28 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 </div>
                 <div className="flex items-center">
                   <div className="flex items-end">
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
-                      className="size-3 rounded-full hover:bg-transparent text-gray-500"
+                      className="h-auto p-0 size-3 rounded-full hover:bg-transparent text-gray-500"
                       onClick={() => handleDoseRangeClick(dIdx)}
+                      aria-label={t("configure_dose_range")}
                       disabled={disabled || isReadOnly}
                     >
                       <Pipette className="size-3" />
-                    </button>
+                    </Button>
                   </div>
                   {isMultiple && !isReadOnly && (
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
-                      className="shrink-0 text-gray-500 hover:text-red-500 transition-colors ml-1"
+                      className="h-auto w-auto p-1 shrink-0 text-gray-500 hover:text-red-500 transition-colors ml-1"
                       onClick={() => handleRemoveDosageInstruction(dIdx)}
+                      aria-label={t("remove_dosage_step")}
                       title={t("remove_dosage_step")}
                     >
                       <Trash2 className="size-3" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -1888,24 +2035,47 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         </Label>
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
+          const periodIssue = getCopiedPeriodIssue(medication, dIdx);
+          const bounds = getTimingBounds(di?.timing?.repeat);
+          // Any pick in this field is the prescriber's decision on its dates,
+          // except keeping dates that have already ended.
+          const updateDuration = (
+            updates: Partial<MedicationRequestDosageInstruction>,
+            next?: TimingBounds,
+          ) =>
+            handleUpdateDosageInstruction(dIdx, updates, {
+              unconfirmed_period_indexes:
+                next?.type === "period" && hasPeriodEnded(next.value)
+                  ? medication.unconfirmed_period_indexes
+                  : medication.unconfirmed_period_indexes?.filter(
+                      (i) => i !== dIdx,
+                    ),
+            });
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
                 <div className="border-t border-dashed border-gray-300 my-1" />
               )}
               <DurationInput
-                value={getTimingBounds(di?.timing?.repeat)}
-                onChange={(bounds) => {
-                  if (di?.timing) {
-                    handleUpdateDosageInstruction(dIdx, {
-                      timing: {
-                        ...di.timing,
-                        repeat: {
-                          ...di.timing.repeat,
-                          ...timingBoundsToRepeat(bounds),
+                value={bounds}
+                onChange={(next) => {
+                  if (di?.as_needed_boolean && !next) {
+                    // An as-needed order without a course has no schedule;
+                    // a repeat without a bound would be rejected on save.
+                    updateDuration({ timing: undefined }, next);
+                  } else if (di?.timing) {
+                    updateDuration(
+                      {
+                        timing: {
+                          ...di.timing,
+                          repeat: {
+                            ...di.timing.repeat,
+                            ...timingBoundsToRepeat(next),
+                          },
                         },
                       },
-                    });
+                      next,
+                    );
                   } else if (di?.text && sumManSlots(di.text) !== null) {
                     // Text M-A-N dosage: keep the frequency derived from the
                     // pattern (e.g. 1-0-1) for every bound type, then apply the
@@ -1914,30 +2084,43 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                       value: "0",
                       unit: "d",
                     });
-                    handleUpdateDosageInstruction(dIdx, {
-                      timing: {
-                        ...base,
-                        repeat: {
-                          ...base.repeat,
-                          ...timingBoundsToRepeat(bounds),
+                    updateDuration(
+                      {
+                        timing: {
+                          ...base,
+                          repeat: {
+                            ...base.repeat,
+                            ...timingBoundsToRepeat(next),
+                          },
                         },
                       },
-                    });
+                      next,
+                    );
                   } else {
-                    handleUpdateDosageInstruction(dIdx, {
-                      timing: {
-                        repeat: {
-                          frequency: 1,
-                          period: "1",
-                          period_unit: "d",
-                          ...timingBoundsToRepeat(bounds),
+                    updateDuration(
+                      {
+                        timing: {
+                          repeat: {
+                            frequency: 1,
+                            period: "1",
+                            period_unit: "d",
+                            ...timingBoundsToRepeat(next),
+                          },
                         },
                       },
-                    });
+                      next,
+                    );
                   }
                 }}
-                disabled={disabled || di?.as_needed_boolean || isReadOnly}
+                // As-needed orders have no schedule, unless one already has a
+                // course (e.g. copied fixed dates): keep that editable.
+                disabled={
+                  disabled || isReadOnly || (di?.as_needed_boolean && !bounds)
+                }
                 hasError={hasError(fieldKey)}
+                className={cn(
+                  periodIssue && !hasError(fieldKey) && "border-amber-500",
+                )}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -1945,18 +2128,28 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 errors={errors}
                 index={index}
               />
+              {periodIssue && !hasError(fieldKey) && (
+                <div className="text-sm text-amber-700 mt-1">
+                  {t(periodIssue)}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
       {/* Clickable expand/collapse bar column - Desktop only */}
       {desktopLayout && (
-        <div
+        <Button
+          type="button"
+          variant="ghost"
           className={cn(
-            "lg:border-r border-gray-200 cursor-pointer transition-colors flex items-center justify-center",
-            showAdvancedFields
-              ? "bg-primary-50 hover:bg-primary-100"
-              : "bg-gray-100 hover:bg-gray-200",
+            "h-full rounded-none px-0",
+            cn(
+              "lg:border-r border-gray-200 cursor-pointer transition-colors flex items-center justify-center",
+              showAdvancedFields
+                ? "bg-primary-50 hover:bg-primary-100"
+                : "bg-gray-100 hover:bg-gray-200",
+            ),
           )}
           onClick={onToggleAdvanced}
           title={
@@ -1970,7 +2163,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
           ) : (
             <ChevronsUpDown className="h-4 w-4 text-gray-500 rotate-90" />
           )}
-        </div>
+        </Button>
       )}
       {/* Advanced Fields - Desktop: inserted between bar and notes when expanded */}
       {showAdvancedFields && desktopLayout && (
@@ -2151,7 +2344,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
           onChange={(e) => onUpdate?.({ note: e.target.value })}
           placeholder={t("additional_notes")}
           disabled={disabled}
-          className="h-9 text-base sm:text-sm"
+          className="text-base sm:text-sm"
         />
       </div>
 
@@ -2165,7 +2358,6 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
             <CollapsibleTrigger asChild>
               <Button
                 variant="ghost"
-                size="sm"
                 className="w-full justify-between text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 <span className="flex items-center gap-2">
@@ -2286,7 +2478,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                   }
                   disabled={disabled || isReadOnly}
                 >
-                  <SelectTrigger className="h-9 text-sm capitalize">
+                  <SelectTrigger className="text-sm capitalize">
                     <SelectValue
                       className="capitalize"
                       placeholder={t("select_intent")}

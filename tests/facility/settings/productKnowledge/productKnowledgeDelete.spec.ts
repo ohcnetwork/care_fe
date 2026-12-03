@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Use the authenticated state
@@ -26,7 +27,7 @@ test.describe("Product Knowledge Delete operations", () => {
     const productName = faker.commerce.productName();
 
     name = productName;
-    slug = productName.replace(/\s+/g, "-").slice(0, 25);
+    slug = expectedSlug(productName);
     baseUnit = faker.helpers.arrayElement(baseUnitOptions);
     categoryName = "Medications";
 
@@ -58,6 +59,6 @@ test.describe("Product Knowledge Delete operations", () => {
     ).toBeVisible();
 
     await page.getByRole("textbox", { name: "Search products" }).fill(name);
-    await expect(page.getByRole("table").getByText(name)).not.toBeVisible();
+    await expect(page.getByRole("table").getByText(name)).toBeHidden();
   });
 });

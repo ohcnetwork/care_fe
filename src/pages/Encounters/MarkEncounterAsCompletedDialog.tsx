@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,7 +11,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
 
 import { useEncounterProgressController } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { PLUGIN_Component } from "@/PluginEngine";
@@ -28,6 +27,8 @@ export function MarkEncounterAsCompletedDialog({
   completeEverythingToMark?: boolean;
 } & React.ComponentProps<typeof AlertDialog>) {
   const { t } = useTranslation();
+  // Open on Mark as Complete, so Enter (the hint on the button) confirms.
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const { completeEncounter, completeEverything } =
     useEncounterProgressController({
       encounter: encounter,
@@ -37,8 +38,8 @@ export function MarkEncounterAsCompletedDialog({
 
   return (
     <AlertDialog {...props}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
+      <AlertDialogContent initialFocus={confirmRef}>
+        <AlertDialogHeader className="pb-0 md:pb-0">
           <AlertDialogTitle>{t("mark_as_complete")}</AlertDialogTitle>
           <AlertDialogDescription className="flex flex-col gap-2">
             <span>{t("mark_encounter_as_complete_confirmation")}</span>
@@ -53,15 +54,18 @@ export function MarkEncounterAsCompletedDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <PLUGIN_Component
-          __name="PatientInfoCardMarkAsComplete"
-          encounter={encounter}
-        />
+        <div className="px-4 empty:hidden md:px-6">
+          <PLUGIN_Component
+            __name="PatientInfoCardMarkAsComplete"
+            encounter={encounter}
+          />
+        </div>
 
         <AlertDialogFooter>
           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
-            className={buttonVariants({ variant: "primary" })}
+            ref={confirmRef}
+            variant="primary"
             onClick={() => {
               if (completeEverythingToMark) {
                 completeEverything();
@@ -71,7 +75,7 @@ export function MarkEncounterAsCompletedDialog({
             }}
           >
             {t("mark_as_complete")}
-            <ShortcutBadge actionId="enter-action" />
+            <ShortcutBadge actionId="submit-action" />
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

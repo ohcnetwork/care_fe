@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useReducer } from "react";
 
 import useAuthUser from "@/hooks/useAuthUser";
@@ -25,7 +29,10 @@ enum ActionType {
 // Action types for preferences reducer
 type PreferencesAction =
   | { type: ActionType.ADD_CUSTOM_LINK; payload: QuickLinkCustom }
-  | { type: ActionType.REMOVE_CUSTOM_LINK; payload: string }
+  | {
+      type: ActionType.REMOVE_CUSTOM_LINK;
+      payload: { link: string; facilityId?: string };
+    }
   | { type: ActionType.UPDATE_CUSTOM_LINK; payload: QuickLinkCustom }
   | { type: ActionType.BLACKLIST_SHORTCUT; payload: string }
   | { type: ActionType.UNBLACKLIST_SHORTCUT; payload: string }
@@ -38,6 +45,8 @@ type PreferencesAction =
   | { type: ActionType.SET_CUSTOM_LINKS; payload: QuickLinksPreferences }
   | { type: ActionType.RESET_PREFERENCES; payload: Record<string, unknown> };
 export const MAX_QUICK_LINKS = 10;
+
+const SET_PREFERENCES_MUTATION_KEY = ["setPreferences"];
 
 function preferencesReducer(
   state: Record<string, unknown>,
@@ -63,7 +72,9 @@ function preferencesReducer(
         facility_quick_links: {
           ...facilityQuickLinks,
           custom_links: facilityQuickLinks.custom_links?.filter(
-            (link) => link.link !== action.payload,
+            (link) =>
+              link.link !== action.payload.link ||
+              link.facilityId !== action.payload.facilityId,
           ),
         },
       };
@@ -74,7 +85,10 @@ function preferencesReducer(
         facility_quick_links: {
           ...facilityQuickLinks,
           custom_links: facilityQuickLinks.custom_links?.map((link) =>
-            link.link === action.payload.link ? action.payload : link,
+            link.link === action.payload.link &&
+            link.facilityId === action.payload.facilityId
+              ? action.payload
+              : link,
           ),
         },
       };
@@ -139,7 +153,19 @@ function getFacilityQuickLinks(
   );
 }
 
-function useUserPreferences() {
+function getLinksForFacility(
+  links: QuickLinkCustom[] | undefined,
+  facilityId?: string,
+): QuickLinkCustom[] {
+  if (!facilityId) return [];
+  return links?.filter((link) => link.facilityId === facilityId) ?? [];
+}
+
+interface UserPreferencesContext {
+  facilityId?: string;
+}
+
+function useUserPreferences({ facilityId }: UserPreferencesContext) {
   const user = useAuthUser();
   const queryClient = useQueryClient();
 
@@ -149,19 +175,33 @@ function useUserPreferences() {
     user.preferences ?? {},
   );
   const facilityQuickLinks = getFacilityQuickLinks(preferences);
-  const customLinksCount = facilityQuickLinks.custom_links?.length ?? 0;
   const blacklist = facilityQuickLinks.blacklist ?? [];
-  const customLinks = facilityQuickLinks.custom_links ?? [];
+  const customLinks = useMemo(
+    () => getLinksForFacility(facilityQuickLinks.custom_links, facilityId),
+    [facilityQuickLinks.custom_links, facilityId],
+  );
 
   // Mutation to sync with backend
-  const { mutate: syncPreferences, isPending } = useMutation({
+  const { mutate: syncPreferences } = useMutation({
+    mutationKey: SET_PREFERENCES_MUTATION_KEY,
     mutationFn: mutate(userApi.setPreferences, {
       pathParams: { username: user.username },
     }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
-    },
+    // Stay pending until the refreshed user arrives, so callers can wait
+    // for one save to land before starting the next.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] }),
+    // Drop the optimistic local change when the save fails.
+    onError: () =>
+      dispatch({
+        type: ActionType.RESET_PREFERENCES,
+        payload: user.preferences ?? {},
+      }),
   });
+  // Counted across hook instances, so a save started by a component that has
+  // since unmounted (e.g. the closed mobile sidebar) still counts as pending.
+  const isPending =
+    useIsMutating({ mutationKey: SET_PREFERENCES_MUTATION_KEY }) > 0;
 
   // Sync reducer state when server state changes (after query invalidation)
   useEffect(() => {
@@ -194,27 +234,37 @@ function useUserPreferences() {
     [preferences, syncPreferences],
   );
 
+  const setPreference = useCallback(
+    (key: string, value: Record<string, unknown>) => {
+      updatePreferences({
+        type: ActionType.SET_PREFERENCE,
+        key,
+        payload: value,
+      });
+    },
+    [updatePreferences],
+  );
+
   // Custom links methods
   const addCustomLink = useCallback(
     (link: QuickLinkCustom) => {
-      const currentCount = facilityQuickLinks.custom_links?.length ?? 0;
-      if (currentCount >= MAX_QUICK_LINKS) {
+      if (customLinks.length >= MAX_QUICK_LINKS) {
         return false;
       }
       updatePreferences({ type: ActionType.ADD_CUSTOM_LINK, payload: link });
       return true;
     },
-    [facilityQuickLinks.custom_links?.length, updatePreferences],
+    [customLinks, updatePreferences],
   );
 
   const removeCustomLink = useCallback(
     (linkHref: string) => {
       updatePreferences({
         type: ActionType.REMOVE_CUSTOM_LINK,
-        payload: linkHref,
+        payload: { link: linkHref, facilityId },
       });
     },
-    [updatePreferences],
+    [updatePreferences, facilityId],
   );
 
   const updateCustomLink = useCallback(
@@ -255,19 +305,18 @@ function useUserPreferences() {
     [updatePreferences],
   );
 
+  // Resets the custom links for the current facility. Other facilities' links remain unchanged.
   const resetCustomLinks = useCallback(() => {
-    const newQuickLinks = { ...facilityQuickLinks };
-    newQuickLinks.custom_links = [];
+    const filteredCustomLinks = facilityQuickLinks.custom_links?.filter(
+      (link) => link.facilityId !== facilityId,
+    );
     updatePreferences({
       type: ActionType.SET_CUSTOM_LINKS,
-      payload: newQuickLinks,
+      payload: { ...facilityQuickLinks, custom_links: filteredCustomLinks },
     });
-  }, [updatePreferences, facilityQuickLinks]);
+  }, [updatePreferences, facilityQuickLinks, facilityId]);
 
-  const canAddMoreLinks = useMemo(() => {
-    const currentCount = facilityQuickLinks.custom_links?.length ?? 0;
-    return currentCount < MAX_QUICK_LINKS;
-  }, [facilityQuickLinks.custom_links?.length]);
+  const canAddMoreLinks = customLinks.length < MAX_QUICK_LINKS;
 
   const isBlacklisted = useCallback(
     (shortcutId: string) => {
@@ -276,16 +325,9 @@ function useUserPreferences() {
     [facilityQuickLinks.blacklist],
   );
 
-  // Helper to check if a link is a custom link
   const isCustomLink = useCallback(
-    (linkHref: string) => {
-      return (
-        facilityQuickLinks.custom_links?.some(
-          (link) => link.link === linkHref,
-        ) ?? false
-      );
-    },
-    [facilityQuickLinks.custom_links],
+    (linkHref: string) => customLinks.some((link) => link.link === linkHref),
+    [customLinks],
   );
 
   return {
@@ -293,13 +335,13 @@ function useUserPreferences() {
     isPending,
     // Raw dispatch for advanced usage
     dispatch: updatePreferences,
+    setPreference,
     // Custom links methods
     addCustomLink,
     removeCustomLink,
     updateCustomLink,
     isCustomLink,
     customLinks,
-    customLinksCount,
     canAddMoreLinks,
     maxCustomLinks: MAX_QUICK_LINKS,
     // Blacklist methods

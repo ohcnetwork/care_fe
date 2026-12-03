@@ -8,7 +8,7 @@ import {
   Plus,
   Settings,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -35,9 +35,11 @@ import Page from "@/components/Common/Page";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
+import { queueListSearch } from "@/lib/router/search/queues";
 
 import query from "@/Utils/request/query";
 import useAuthUser from "@/hooks/useAuthUser";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { SchedulableResourceType } from "@/types/scheduling/schedule";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { TokenQueueRead } from "@/types/tokens/tokenQueue/tokenQueue";
@@ -55,12 +57,14 @@ import queryClient from "@/Utils/request/queryClient";
 import { dateQueryString } from "@/Utils/utils";
 import { queuePractitionerAtom } from "@/atoms/queuePractitionerAtom";
 import { PractitionerSelector } from "@/pages/Appointments/components/PractitionerSelector";
-import { startOfDay } from "date-fns";
+import { parseISO } from "date-fns";
 import dayjs from "dayjs";
-import { Link } from "raviger";
 import ManageServicePointSheet from "./ManageServicePointSheet";
 import QueueFormSheet from "./QueueFormSheet";
 import SubQueueFormSheet from "./SubQueueFormSheet";
+
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { getQueueBoardPath } from "./utils";
 
 interface QueueRowProps {
   queue: TokenQueueRead;
@@ -78,10 +82,14 @@ function QueueRow({
   index,
 }: QueueRowProps) {
   const { t } = useTranslation();
-  const queueLink =
-    resourceType === SchedulableResourceType.Practitioner
-      ? `/facility/${facilityId}/practitioner/${resourceId}/queues/${queue.id}/ongoing`
-      : `/queues/${queue.id}/ongoing`;
+  const [editOpen, setEditOpen] = useState(false);
+  const queueLink = getQueueBoardPath({
+    facilityId,
+    resourceType,
+    resourceId,
+    queueId: queue.id,
+    tab: "ongoing",
+  });
 
   const { mutate: setPrimary } = useMutation({
     mutationFn: mutate(tokenQueueApi.setPrimary, {
@@ -102,11 +110,11 @@ function QueueRow({
       <TableCell className="border-r border-gray-200 bg-white">
         <div className="flex items-center gap-2 justify-between">
           <div className="flex items-center gap-2">
-            <Link href={queueLink} className="font-medium underline">
+            <HrefLink href={queueLink} className="font-medium underline">
               {queue.name === "System Generated"
                 ? t("primary_queue")
                 : queue.name}
-            </Link>
+            </HrefLink>
             {queue.is_primary && (
               <Badge
                 variant="secondary"
@@ -116,14 +124,14 @@ function QueueRow({
               </Badge>
             )}
           </div>
-          <Button
+          <ButtonHrefLink
             variant="outline"
             size="sm"
             className="h-7 px-3 text-xs border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-            asChild
+            href={queueLink}
           >
-            <Link href={queueLink}>{t("open")}</Link>
-          </Button>
+            {t("open")}
+          </ButtonHrefLink>
         </div>
       </TableCell>
       <TableCell className="border-r border-gray-200 bg-white">
@@ -146,23 +154,15 @@ function QueueRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="border border-gray-200">
             <DropdownMenuItem asChild>
-              <Link href={queueLink} className="flex items-center gap-2">
+              <HrefLink href={queueLink} className="flex items-center gap-2">
                 <Notebook className="size-4 mr-2" />
                 {t("open_queue_board")}
-              </Link>
+              </HrefLink>
             </DropdownMenuItem>
-            <QueueFormSheet
-              facilityId={facilityId}
-              resourceType={resourceType}
-              resourceId={resourceId}
-              queueId={queue.id}
-              trigger={
-                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                  <Pencil className="size-4 mr-2" />
-                  {t("edit_queue_name")}
-                </DropdownMenuItem>
-              }
-            />
+            <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+              <Pencil className="size-4 mr-2" />
+              {t("edit_queue_name")}
+            </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => setPrimary({})}
               disabled={queue.is_primary}
@@ -172,6 +172,14 @@ function QueueRow({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <QueueFormSheet
+          facilityId={facilityId}
+          resourceType={resourceType}
+          resourceId={resourceId}
+          queueId={queue.id}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+        />
       </TableCell>
     </TableRow>
   );
@@ -187,14 +195,10 @@ function SubQueueCard({ subQueue }: SubQueueCardProps) {
   return (
     <Card className="hover:shadow-md transition-all bg-gray-50 duration-200 border-gray-200 shadow-none rounded-sm">
       <CardContent className="py-1 px-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 flex-1">
-            <div className="flex-1 min-w-0">
-              <h3 className="font-medium text-base text-gray-900 truncate">
-                {subQueue.name}
-              </h3>
-            </div>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 flex-1 wrap-break-word font-medium text-base text-gray-900">
+            {subQueue.name}
+          </h3>
 
           <Badge
             variant={
@@ -202,7 +206,7 @@ function SubQueueCard({ subQueue }: SubQueueCardProps) {
                 ? "primary"
                 : "outline"
             }
-            className="text-xs"
+            className="shrink-0 text-xs"
           >
             {t(subQueue.status)}
           </Badge>
@@ -223,7 +227,7 @@ export default function QueuesIndex({
 }) {
   const { t } = useTranslation();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
-    disableCache: true,
+    schema: queueListSearch,
   });
 
   const { id: currentUserId } = useAuthUser();
@@ -238,7 +242,7 @@ export default function QueuesIndex({
     resourceId ||
     (resourceType === SchedulableResourceType.Practitioner
       ? cachedPractitionerId || currentUserId
-      : undefined);
+      : "");
 
   // Fetch available users for practitioner resource type
   const { data: availableUsersData } = useQuery({
@@ -315,7 +319,7 @@ export default function QueuesIndex({
 
   return (
     <Page title={t("token_queues")} hideTitleOnPage>
-      <div className="container mx-auto px-4 py-6">
+      <div className="container mx-auto">
         {/* Header Section - Date, Practitioner, Create Queue */}
         <div className="mb-8 flex flex-wrap gap-4 items-end bg-white p-4 rounded-lg border border-gray-200">
           {/* Date Filter */}
@@ -324,7 +328,7 @@ export default function QueuesIndex({
               {t("date")}
             </label>
             <DatePicker
-              date={qParams.date ? new Date(qParams.date) : undefined}
+              date={qParams.date ? parseISO(qParams.date) : undefined}
               onChange={handleDateChange}
             />
           </div>
@@ -350,7 +354,7 @@ export default function QueuesIndex({
               facilityId={facilityId}
               resourceType={resourceType}
               resourceId={effectiveResourceId}
-              initialDate={startOfDay(qParams.date)}
+              initialDate={qParams.date ? parseISO(qParams.date) : undefined}
               trigger={
                 <Button size="sm" className="font-bold" disabled={isPast}>
                   <Plus className="size-4 mr-2" />
@@ -384,7 +388,9 @@ export default function QueuesIndex({
                     facilityId={facilityId}
                     resourceType={resourceType}
                     resourceId={effectiveResourceId}
-                    initialDate={startOfDay(qParams.date)}
+                    initialDate={
+                      qParams.date ? parseISO(qParams.date) : undefined
+                    }
                     trigger={
                       <Button disabled={isPast}>
                         <Plus className="size-4 mr-2" />

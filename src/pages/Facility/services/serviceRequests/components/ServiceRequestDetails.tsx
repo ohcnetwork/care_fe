@@ -1,190 +1,114 @@
-import { t } from "i18next";
-import React from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Copy, Hash, Info } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
-
-import { formatName } from "@/Utils/utils";
-import { LocationNode } from "@/components/Location/LocationTree";
-import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activityDefinition";
-import { ObservationDefinitionRead } from "@/types/emr/observationDefinition/observationDefinition";
+import { Button } from "@/components/ui/button";
 import {
-  SERVICE_REQUEST_PRIORITY_COLORS,
-  SERVICE_REQUEST_STATUS_COLORS,
-  ServiceRequestReadSpec,
-} from "@/types/emr/serviceRequest/serviceRequest";
-import { SpecimenDefinitionRead } from "@/types/emr/specimenDefinition/specimenDefinition";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
-function formatSpecimenRequirements(
-  specimens: SpecimenDefinitionRead[],
-): React.ReactNode {
-  const counts = specimens.reduce(
-    (acc: { [key: string]: number }, specimen) => {
-      const type = specimen.type_collected?.display;
-      if (type) {
-        acc[type] = (acc[type] || 0) + 1;
-      }
-      return acc;
-    },
-    {},
-  );
+import { LocationNode } from "@/components/Location/LocationTree";
+import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
+import TagBadge from "@/components/Tags/TagBadge";
 
-  return Object.entries(counts).map(
-    ([type, count]: [string, number], index) => (
-      <span key={type}>
-        <span className="font-semibold">{type}</span>
-        {count > 1 && <span> x {count}</span>}
-        {index < Object.entries(counts).length - 1 && ", "}
-      </span>
-    ),
+import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
+
+export function RequestIdInfo({ requestId }: { requestId: string }) {
+  const { t } = useTranslation();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(requestId);
+      toast.success(t("copied_to_clipboard"));
+    } catch {
+      toast.error(t("something_went_wrong"));
+    }
+  };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="size-5 text-soft-foreground hover:text-foreground"
+          aria-label={t("request_id")}
+        >
+          <Info className="size-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto max-w-80 space-y-1 p-3">
+        <p className="text-sm text-soft-foreground">{t("request_id")}</p>
+        <div className="flex items-center gap-1">
+          <span className="font-mono text-sm break-all text-foreground">
+            {requestId}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0 text-soft-foreground"
+            aria-label={t("copy")}
+            onClick={copy}
+          >
+            <Copy />
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 interface ServiceRequestDetailsProps {
   request: ServiceRequestReadSpec;
-  activityDefinition: ActivityDefinitionReadSpec;
+  facilityId: string;
 }
 
 export function ServiceRequestDetails({
   request,
-  activityDefinition,
+  facilityId,
 }: ServiceRequestDetailsProps) {
-  const specimenRequirements = activityDefinition?.specimen_requirements ?? [];
-  const observationRequirements =
-    activityDefinition?.observation_result_requirements ?? [];
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const location = request.encounter.current_location;
 
   return (
-    <div className="bg-gray-100 rounded-lg border border-gray-200">
-      <div className="py-3 flex items-center justify-between">
-        <div className="text-sm text-gray-600">
-          <div className="font-semibold text-gray-600 text-xl flex items-center gap-2">
-            <div className="h-8 w-1.5 bg-gray-400 rounded-r-sm" />
-            <div className="flex items-center gap-2 text-gray-700">
-              {activityDefinition.title}
-            </div>
-          </div>
-          <div className="font-medium px-3">
-            {t("request id")}: {request.id}
-          </div>
+    <div className="grid gap-x-6 gap-y-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+      {location && (
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-sm font-normal text-soft-foreground">
+            {t("patient_location")}
+          </h3>
+          <LocationNode location={location} isLast />
         </div>
-        <div className="flex gap-2 items-center mr-4">
-          {request.do_not_perform && (
-            <Badge variant="destructive">{t("do not perform")}</Badge>
-          )}
-          <div className="gap-2">
-            <div className="text-sm text-gray-600 mb-1">{t("intent")}</div>
-            <div className="flex gap-2 font-semibold">{t(request.intent)}</div>
-          </div>
+      )}
+      <div className="min-w-0 space-y-2">
+        <h3 className="text-sm font-normal text-soft-foreground">
+          {t("tags")}
+        </h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TagAssignmentSheet
+            entityType="service_request"
+            entityId={request.id}
+            facilityId={facilityId}
+            currentTags={request.tags}
+            onUpdate={() => {
+              queryClient.invalidateQueries({
+                queryKey: ["serviceRequest", facilityId, request.id],
+              });
+            }}
+            patientId={request.encounter.patient.id}
+            trigger={
+              <Button variant="outline" size="xs">
+                <Hash />
+                {request.tags.length ? t("manage_tags") : t("add_tags")}
+              </Button>
+            }
+          />
+          {request.tags.map((tag) => (
+            <TagBadge key={tag.id} tag={tag} />
+          ))}
         </div>
-      </div>
-
-      <div className="p-4 m-3 mt-1 bg-white rounded-lg shadow-md ">
-        <div className="flex flex-col md:flex-row">
-          <div className="flex flex-col gap-6 mb-4 min-w-[50%]">
-            <div className="flex  gap-4">
-              <div className="gap-2">
-                <div className="text-sm text-gray-600 mb-1">
-                  {t("priority")}
-                </div>
-                <div className="flex gap-2">
-                  <Badge
-                    variant={SERVICE_REQUEST_PRIORITY_COLORS[request.priority]}
-                  >
-                    {t(request.priority)}
-                  </Badge>
-                </div>
-              </div>
-              <div className="gap-2">
-                <div className="text-sm text-gray-600 mb-1">{t("status")}</div>
-                <div className="flex gap-2">
-                  <Badge
-                    variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}
-                  >
-                    {t(request.status)}
-                  </Badge>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-sm text-gray-600 mb-1">
-                {t("observation_definitions")}
-              </div>
-              <div className="font-sm font-normal flex flex-wrap gap-1">
-                {observationRequirements.map(
-                  (test: ObservationDefinitionRead) => (
-                    <Badge key={test.id} variant="secondary">
-                      {test.title}
-                    </Badge>
-                  ),
-                )}
-              </div>
-            </div>
-            <div>
-              <div className="text-sm text-gray-600 mb-1">{t("specimen")}</div>
-              <div className="font-sm font-normal flex flex-wrap gap-1">
-                {formatSpecimenRequirements(specimenRequirements)}
-              </div>
-            </div>
-            {request.body_site && (
-              <div>
-                <div className="text-sm text-gray-600 mb-1">
-                  {t("body_site")}
-                </div>
-                <div className="font-semibold text-gray-700">
-                  {request.body_site.display}
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="border-l border-gray-200 mx-4" />
-          <div className="flex flex-col gap-6">
-            {activityDefinition.healthcare_service && (
-              <div>
-                <div className="text-sm text-gray-600 mb-1">
-                  {t("healthcare_service")}
-                </div>
-                <div className="font-semibold text-gray-700">
-                  {activityDefinition.healthcare_service.name}
-                </div>
-              </div>
-            )}
-            <div>
-              <div className="text-sm text-gray-600 mb-1">
-                {t("requested by")}
-              </div>
-              <div className="font-semibold text-gray-700">
-                {request.requester && formatName(request.requester)}
-              </div>
-            </div>
-            {request.encounter.current_location && (
-              <div>
-                <div className="text-sm text-gray-600 mb-1">
-                  {t("patient_location")}
-                </div>
-                <LocationNode
-                  location={request.encounter.current_location}
-                  isLast={true}
-                />
-              </div>
-            )}
-            {request.patient_instruction && (
-              <div>
-                <div className="text-sm text-gray-600 mb-1">
-                  {t("patient_instruction")}
-                </div>
-                <div className="text-sm text-gray-950">
-                  {request.patient_instruction}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        {request.note && (
-          <div className="mt-4">
-            <div className="text-sm text-gray-600 mb-1">{t("note")}:</div>
-            <div className="text-sm text-gray-950 ">{request.note}</div>
-          </div>
-        )}
       </div>
     </div>
   );

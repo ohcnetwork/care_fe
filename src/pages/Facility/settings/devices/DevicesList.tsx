@@ -1,7 +1,11 @@
-import { CaretSortIcon, CubeIcon } from "@radix-ui/react-icons";
 import { useQuery } from "@tanstack/react-query";
-import { PlusIcon, SearchIcon } from "lucide-react";
-import { Link } from "raviger";
+import { Link } from "@tanstack/react-router";
+import {
+  ChevronsUpDown as CaretSortIcon,
+  Box as CubeIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,8 +32,10 @@ import PageTitle from "@/components/Common/PageTitle";
 import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
+import { deviceListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import DeviceCard from "@/pages/Facility/settings/devices/components/DeviceCard";
 import { usePluginDevices } from "@/pages/Facility/settings/devices/hooks/usePluginDevices";
 import deviceApi from "@/types/device/deviceApi";
@@ -43,7 +49,9 @@ export default function DevicesList({ facilityId }: Props) {
   const pluginDevices = usePluginDevices();
 
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: deviceListSearch,
     limit: 12,
+    cache: true,
   });
 
   // Handle search input change
@@ -101,7 +109,7 @@ export default function DevicesList({ facilityId }: Props) {
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="w-[var(--radix-dropdown-menu-trigger-width)] md:w-auto"
+              className="w-[var(--anchor-width)] md:w-auto"
             >
               {pluginDevices.map((pluginDevice) => {
                 const DeviceIcon = pluginDevice.icon || CubeIcon;
@@ -111,7 +119,11 @@ export default function DevicesList({ facilityId }: Props) {
                     className="capitalize"
                     asChild
                   >
-                    <Link href={`/devices/create?type=${pluginDevice.type}`}>
+                    <Link
+                      to="/facility/$facilityId/settings/devices/create"
+                      params={{ facilityId }}
+                      search={{ type: pluginDevice.type }}
+                    >
                       <DeviceIcon className="size-4 mr-1" />
                       {pluginDevice.type}
                     </Link>
@@ -119,7 +131,10 @@ export default function DevicesList({ facilityId }: Props) {
                 );
               })}
               <DropdownMenuItem asChild>
-                <Link href="/devices/create">
+                <Link
+                  to="/facility/$facilityId/settings/devices/create"
+                  params={{ facilityId }}
+                >
                   <CubeIcon className="size-4 mr-1" />
                   {t("other")}
                 </Link>
@@ -127,12 +142,14 @@ export default function DevicesList({ facilityId }: Props) {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button variant="white" asChild>
-            <Link href="/devices/create">
-              <PlusIcon className="size-4" />
-              {t("add_device")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="white"
+            to="/facility/$facilityId/settings/devices/create"
+            params={{ facilityId }}
+          >
+            <PlusIcon className="size-4" />
+            {t("add_device")}
+          </ButtonLink>
         )}
       </div>
 
@@ -162,7 +179,7 @@ export default function DevicesList({ facilityId }: Props) {
               </Button>
             </PopoverTrigger>
             <PopoverContent
-              className="min-w-[var(--radix-popover-trigger-width)] max-w-[200px] p-2"
+              className="min-w-[var(--anchor-width)] max-w-[200px] p-2"
               align="end"
             >
               <div className="space-y-2">
@@ -203,7 +220,11 @@ export default function DevicesList({ facilityId }: Props) {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {devices?.results?.length ? (
               devices.results.map((device) => (
-                <DeviceCard key={device.id} device={device} />
+                <DeviceCard
+                  key={device.id}
+                  device={device}
+                  facilityId={facilityId}
+                />
               ))
             ) : (
               <Card className="col-span-full">

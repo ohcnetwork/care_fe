@@ -1,13 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { navigate } from "raviger";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,7 @@ const createRequestOrderFormSchema = (
   internal: boolean,
 ) =>
   z.object({
-    name: z.string().min(1, t("name_is_required")),
+    name: z.string().trim().min(1, t("name_is_required")),
     note: z.string().optional(),
     intent: z.enum(RequestOrderIntent),
     category: z.enum(RequestOrderCategory),
@@ -151,8 +151,14 @@ export default function RequestOrderForm({
       },
     }),
     select: (data: PaginatedResponse<LocationRead>) => {
-      // Filter out the current location
-      return data.results.filter((location) => location.id !== locationId);
+      // Only inventory locations other than the current one; keep an existing
+      // order's origin so it still shows when editing
+      return data.results.filter(
+        (location) =>
+          location.id !== locationId &&
+          (location.inventory_usage !== "none" ||
+            location.id === existingData?.origin?.id),
+      );
     },
   });
 
@@ -201,6 +207,14 @@ export default function RequestOrderForm({
     }
   }, [isEditMode, existingData, form]);
 
+  useEffect(() => {
+    if (isEditMode) return;
+    if (internal && form.getValues("origin") === locationId) {
+      form.setValue("origin", undefined);
+    }
+    form.setValue("destination", locationId);
+  }, [locationId, internal, isEditMode, form]);
+
   const tagIds = form.watch("tags") || [];
   const selectedTags = useTagConfigs({ ids: tagIds, facilityId })
     .map(({ data }) => data)
@@ -215,9 +229,7 @@ export default function RequestOrderForm({
     onSuccess: (requestOrder: RequestOrderRetrieve) => {
       queryClient.invalidateQueries({ queryKey: ["requestOrders"] });
       toast.success(t("order_created"));
-      navigate(returnPath + requestOrder.id, {
-        replace: true,
-      });
+      navigate({ href: returnPath + requestOrder.id, replace: true });
     },
   });
 
@@ -231,9 +243,7 @@ export default function RequestOrderForm({
     onSuccess: (requestOrder: RequestOrderRetrieve) => {
       queryClient.invalidateQueries({ queryKey: ["requestOrders"] });
       toast.success(t("order_updated"));
-      navigate(returnPath + requestOrder.id, {
-        replace: true,
-      });
+      navigate({ href: returnPath + requestOrder.id, replace: true });
     },
   });
 
@@ -247,6 +257,7 @@ export default function RequestOrderForm({
     } else {
       createRequestOrder({
         ...data,
+        tags: data.tags.map((tag) => ({ tag })),
         status: RequestOrderStatus.draft,
       });
     }
@@ -314,52 +325,54 @@ export default function RequestOrderForm({
                   />
 
                   <div className="grid sm:grid-cols-2 gap-4 items-start">
-                    <FormField
-                      control={form.control}
-                      name={internal ? "origin" : "supplier"}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            {internal ? t("deliver_from") : t("vendor")}
-                          </FormLabel>
-                          <FormControl>
-                            <Autocomplete
-                              options={
-                                internal ? deliveryFromOptions : vendorOptions
-                              }
-                              value={field.value || ""}
-                              onChange={field.onChange}
-                              isLoading={
-                                internal
-                                  ? isLoadingDeliveryFromLocations
-                                  : false
-                              }
-                              onSearch={
-                                internal
-                                  ? setSearchDeliveryFrom
-                                  : setSupplierSearchQuery
-                              }
-                              placeholder={
-                                internal
-                                  ? t("select_location")
-                                  : t("select_vendor")
-                              }
-                              inputPlaceholder={
-                                internal
-                                  ? t("search_location")
-                                  : t("search_vendor")
-                              }
-                              noOptionsMessage={
-                                internal
-                                  ? t("no_location_found")
-                                  : t("no_vendor_found")
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {!isEditMode && (
+                      <FormField
+                        control={form.control}
+                        name={internal ? "origin" : "supplier"}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>
+                              {internal ? t("deliver_from") : t("vendor")}
+                            </FormLabel>
+                            <FormControl>
+                              <Autocomplete
+                                options={
+                                  internal ? deliveryFromOptions : vendorOptions
+                                }
+                                value={field.value || ""}
+                                onChange={field.onChange}
+                                isLoading={
+                                  internal
+                                    ? isLoadingDeliveryFromLocations
+                                    : false
+                                }
+                                onSearch={
+                                  internal
+                                    ? setSearchDeliveryFrom
+                                    : setSupplierSearchQuery
+                                }
+                                placeholder={
+                                  internal
+                                    ? t("select_location")
+                                    : t("select_vendor")
+                                }
+                                inputPlaceholder={
+                                  internal
+                                    ? t("search_location")
+                                    : t("search_vendor")
+                                }
+                                noOptionsMessage={
+                                  internal
+                                    ? t("no_location_found")
+                                    : t("no_vendor_found")
+                                }
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                     <FormField
                       control={form.control}
                       name="intent"
@@ -368,7 +381,7 @@ export default function RequestOrderForm({
                           <FormLabel>{t("intent")}</FormLabel>
                           <Select
                             onValueChange={field.onChange}
-                            defaultValue={field.value}
+                            value={field.value}
                           >
                             <FormControl>
                               <SelectTrigger

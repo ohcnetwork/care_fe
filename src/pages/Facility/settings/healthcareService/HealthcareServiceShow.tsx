@@ -1,7 +1,7 @@
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import duoToneIcons from "@/CAREUI/icons/DuoTonePaths.json";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, navigate } from "raviger";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -21,8 +21,10 @@ import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import ColoredIndicator from "@/CAREUI/display/ColoredIndicator";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { usePermissions } from "@/context/PermissionContext";
+import { navigate } from "@/lib/router/navigate";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import healthcareServiceApi from "@/types/healthcareService/healthcareServiceApi";
 import mutate from "@/Utils/request/mutate";
@@ -67,7 +69,10 @@ export default function SettingsHealthcareServiceShow({
     onSuccess: () => {
       queryClient.clear();
       toast.success(t("healthcare_service_deleted_successfully"));
-      navigate(`/facility/${facilityId}/settings/healthcare_services`);
+      navigate({
+        to: "/facility/$facilityId/settings/healthcare_services",
+        params: { facilityId },
+      });
     },
   });
 
@@ -135,15 +140,12 @@ export default function SettingsHealthcareServiceShow({
                 {t("delete")}
               </Button>
             )}
-            <Button
-              onClick={() =>
-                navigate(
-                  `/facility/${facilityId}/settings/healthcare_services/${healthcareServiceId}/edit`,
-                )
-              }
+            <ButtonLink
+              to="/facility/$facilityId/settings/healthcare_services/$id/edit"
+              params={{ facilityId, id: healthcareServiceId }}
             >
               {t("edit")}
-            </Button>
+            </ButtonLink>
           </div>
           <ConfirmActionDialog
             open={showDeleteDialog}
@@ -202,8 +204,8 @@ export default function SettingsHealthcareServiceShow({
                   {healthcareService.locations.map((location) => (
                     <Link
                       key={location.id}
-                      href={`/facility/${facilityId}/locations/${location.id}/medication_requests`}
-                      basePath="/"
+                      to="/facility/$facilityId/locations/$locationId/medication_requests"
+                      params={{ facilityId, locationId: location.id }}
                     >
                       <div className="flex items-center justify-between rounded-lg border p-3">
                         <div>
@@ -223,7 +225,7 @@ export default function SettingsHealthcareServiceShow({
           </Card>
 
           {/* Managing Organization Section */}
-          {!isLoading && healthcareService?.managing_organization && (
+          {healthcareService?.managing_organization && (
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-gray-900">
                 {t("managing_organization")}

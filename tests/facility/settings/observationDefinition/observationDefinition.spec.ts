@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectToast, selectFromValueSet } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
+// Display names: the UCUM value set search matches displays, not codes.
 const UNITS = [
-  "meq/g",
   "gram percent",
   "beats / minute",
   "per liter",
@@ -35,7 +35,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
 
   // Helper to fill basic observation definition form fields
   async function fillBasicObservationForm(
-    page: any,
+    page: Page,
     data: ReturnType<typeof generateObservationData>,
   ) {
     await test.step("Fill basic observation definition fields", async () => {
@@ -70,12 +70,11 @@ test.describe("Observation Definition Form with Interpretation", () => {
 
   // Helper to add condition with Patient Gender
   async function addGenderCondition(
-    page: any,
+    page: Page,
     conditionNumber: number,
     gender: string = "Male",
   ) {
     await test.step("Add gender condition", async () => {
-      await page.getByTitle(`Condition ${conditionNumber}`);
       const conditionSelector = page.getByTitle(`Condition ${conditionNumber}`);
       const conditionSelectorExists = await conditionSelector.isVisible();
       if (!conditionSelectorExists) {
@@ -104,7 +103,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
 
   // Helper to add condition with Patient Age
   async function addAgeCondition(
-    page: any,
+    page: Page,
     conditionNumber: number,
     operation: "equality" | "in_range",
     value?: number,
@@ -113,9 +112,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
     ageType: string = "years",
   ) {
     await test.step("Add age condition", async () => {
-      const conditionSelector = await page.getByTitle(
-        `Condition ${conditionNumber}`,
-      );
+      const conditionSelector = page.getByTitle(`Condition ${conditionNumber}`);
 
       // Select metric type
       await conditionSelector.getByRole("combobox").nth(0).click();
@@ -150,7 +147,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
 
   // Helper to add numeric range
   async function addNumericRange(
-    page: any,
+    page: Page,
     rangeNumber: number,
     isComponent: boolean,
     display: string,
@@ -192,7 +189,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
     });
   }
 
-  async function cancelAndDeleteInterpretation(page: any) {
+  async function cancelAndDeleteInterpretation(page: Page) {
     await page.getByRole("button", { name: "Cancel" }).click();
   }
 
@@ -201,6 +198,38 @@ test.describe("Observation Definition Form with Interpretation", () => {
     const targetUrl = `/facility/${facilityId}/settings/observation_definitions/new`;
     await page.goto(targetUrl);
   });
+
+  for (const isComponent of [false, true]) {
+    test(`a valid ${isComponent ? "component " : ""}interpretation can be saved before filling the parent definition`, async ({
+      page,
+    }) => {
+      if (isComponent) {
+        await page
+          .getByRole("button", { name: "Add your first component" })
+          .click();
+      }
+      await page
+        .getByRole("button", { name: "Add Interpretation", exact: true })
+        .last()
+        .click();
+      await addGenderCondition(page, 1, "Male");
+      await addNumericRange(page, 1, isComponent, "Normal Range", 10, 100);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Add/Edit Interpretation" }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: /^Title/ })).toBeEmpty();
+      await page
+        .getByRole("button", { name: "Edit interpretation", exact: true })
+        .click();
+      await expect(
+        page.getByTitle("Range 1").getByPlaceholder("Min", { exact: true }),
+      ).toHaveValue("10");
+      await expect(
+        page.getByTitle("Range 1").getByPlaceholder("Max", { exact: true }),
+      ).toHaveValue("100");
+    });
+  }
 
   test("should create observation definition with root-level interpretation", async ({
     page,
@@ -238,7 +267,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
     // Verify sheet closes
     await expect(
       page.getByRole("heading", { name: "Add/Edit Interpretation" }),
-    ).not.toBeVisible();
+    ).toBeHidden();
 
     // Verify interpretation appears in list
     await expect(
@@ -271,7 +300,6 @@ test.describe("Observation Definition Form with Interpretation", () => {
 
     // Fill component code
     await page.getByRole("combobox", { name: "Code *", exact: true }).click();
-    await page.waitForLoadState("networkidle");
     await page
       .getByPlaceholder("Search for observation codes")
       .fill("Hemoglobin");
@@ -286,7 +314,6 @@ test.describe("Observation Definition Form with Interpretation", () => {
       .getByRole("combobox")
       .filter({ hasText: "search for units" })
       .click();
-    await page.waitForLoadState("networkidle");
     await page.getByPlaceholder("Search for units").fill(unit);
     await page.getByRole("option", { name: unit }).first().click();
 
@@ -348,9 +375,11 @@ test.describe("Observation Definition Form with Interpretation", () => {
         })
         .click();
 
-      await page.getByRole("combobox", { name: "Code *", exact: true }).click();
-      await page.waitForLoadState("networkidle");
-      await page.getByRole("option").first().click();
+      // Picks the first code once the search results have loaded.
+      await selectFromValueSet(
+        page,
+        page.getByRole("combobox", { name: "Code *", exact: true }),
+      );
 
       await page.getByRole("combobox", { name: "Data Type" }).nth(1).click();
       await page
@@ -359,8 +388,8 @@ test.describe("Observation Definition Form with Interpretation", () => {
         .click();
 
       await page.getByRole("combobox", { name: "Unit" }).nth(1).click();
-      await page.waitForLoadState("networkidle");
-      await page.getByRole("option").first().click();
+      await page.getByPlaceholder("Search for units").fill(unit);
+      await page.getByRole("option", { name: unit }).first().click();
     });
 
     // Verify component interpretation section is disabled
@@ -374,10 +403,11 @@ test.describe("Observation Definition Form with Interpretation", () => {
       page.getByText("Root-level observation interpretations exist"),
     ).toBeVisible();
 
-    // Verify Add Interpretation button is disabled or not visible in component section
+    // Only the root section keeps its "Add Interpretation" (it allows several);
+    // the component section offers none while root interpretations exist.
     await expect(
       page.getByRole("button", { name: "Add Interpretation" }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
 
     // Try to clear root-level interpretation
     await test.step("Clear root-level interpretation", async () => {
@@ -438,9 +468,11 @@ test.describe("Observation Definition Form with Interpretation", () => {
         })
         .click();
 
-      await page.getByRole("combobox", { name: "Code *", exact: true }).click();
-      await page.waitForLoadState("networkidle");
-      await page.getByRole("option").first().click();
+      // Picks the first code once the search results have loaded.
+      await selectFromValueSet(
+        page,
+        page.getByRole("combobox", { name: "Code *", exact: true }),
+      );
 
       await page.getByRole("combobox", { name: "Data Type" }).nth(1).click();
       await page
@@ -448,9 +480,9 @@ test.describe("Observation Definition Form with Interpretation", () => {
         .first()
         .click();
 
-      page.getByRole("combobox", { name: "Unit" }).nth(1).click();
-      await page.waitForLoadState("networkidle");
-      await page.getByRole("option").first().click();
+      await page.getByRole("combobox", { name: "Unit" }).nth(1).click();
+      await page.getByPlaceholder("Search for units").fill(unit);
+      await page.getByRole("option", { name: unit }).first().click();
 
       // Add component-level interpretation
       await page
@@ -623,7 +655,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
       // Verify sheet closes
       await expect(
         page.getByRole("heading", { name: "Add/Edit Interpretation" }),
-      ).not.toBeVisible();
+      ).toBeHidden();
     });
 
     // Submit form
@@ -808,7 +840,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
       // Verify sheet closes
       await expect(
         page.getByRole("heading", { name: "Add/Edit Interpretation" }),
-      ).not.toBeVisible();
+      ).toBeHidden();
 
       // Verify original values are preserved (should still show "Normal" in summary)
       await expect(

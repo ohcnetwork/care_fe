@@ -5,12 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
-const atom = atomWithStorage<Record<string, string>>(
-  "care_queues_preferred_service_point_category",
-  {},
-  undefined,
-  { getOnInit: true },
-);
+export const preferredServicePointCategoryAtom = atomWithStorage<
+  Record<string, string>
+>("care_queues_preferred_service_point_category", {}, undefined, {
+  getOnInit: true,
+});
 
 function usePreferredServicePointCategory({
   facilityId,
@@ -21,7 +20,7 @@ function usePreferredServicePointCategory({
   const [
     preferredServicePointCategoryIds,
     setPreferredServicePointCategoryIds,
-  ] = useAtom(atom);
+  ] = useAtom(preferredServicePointCategoryAtom);
 
   const { data: tokenCategories } = useQuery({
     queryKey: ["tokenCategories", facilityId, resourceType],

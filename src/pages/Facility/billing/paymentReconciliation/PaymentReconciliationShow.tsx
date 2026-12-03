@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import {
   ArrowLeft,
@@ -8,7 +9,6 @@ import {
   PrinterIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Link } from "raviger";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,6 +22,8 @@ import { Separator } from "@/components/ui/separator";
 import CriticalActionConfirmationDialog from "@/components/Common/CriticalActionConfirmationDialog";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
 import {
@@ -110,11 +112,13 @@ function PaymentReconciliationShow({
         <div className="text-center">
           <h2 className="text-2xl font-bold">{t("payment_not_found")}</h2>
           <p className="mt-2 text-gray-600">{t("payment_may_not_exist")}</p>
-          <Button asChild className="mt-4">
-            <Link href={`/facility/${facilityId}/billing/payments`}>
-              {t("back_to_payments")}
-            </Link>
-          </Button>
+          <ButtonHrefLink
+            className="mt-4"
+            href={`/facility/${facilityId}/billing/payments`}
+            back
+          >
+            {t("back_to_payments")}
+          </ButtonHrefLink>
         </div>
       </div>
     );
@@ -156,15 +160,15 @@ function PaymentReconciliationShow({
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link
-              href={`/facility/${facilityId}/billing/payments/${paymentReconciliationId}/print`}
-            >
-              <PrinterIcon className="size-4" />
-              {t("print_receipt")}
-              <ShortcutBadge actionId="print-payment-receipt" />
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="outline"
+            to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+            params={{ facilityId, paymentReconciliationId }}
+          >
+            <PrinterIcon className="size-4" />
+            {t("print_receipt")}
+            <ShortcutBadge actionId="print-payment-receipt" />
+          </ButtonLink>
         </div>
       </div>
 
@@ -357,7 +361,11 @@ function PaymentReconciliationShow({
                   <div>
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/facility/${facilityId}/billing/invoices/${payment.target_invoice.id}`}
+                        to="/facility/$facilityId/billing/invoices/$invoiceId"
+                        params={{
+                          facilityId,
+                          invoiceId: payment.target_invoice.id,
+                        }}
                         className="text-lg font-medium text-primary hover:underline"
                       >
                         {t("view_invoice")}
@@ -384,22 +392,30 @@ function PaymentReconciliationShow({
                 </div>
 
                 <div className="mt-4 flex justify-end flex-col sm:flex-row gap-2">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      href={`/facility/${facilityId}/billing/invoices/${payment.target_invoice.id}`}
-                    >
-                      <Eye className="size-4" />
-                      {t("view_invoice")}
-                    </Link>
-                  </Button>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      href={`/facility/${facilityId}/billing/invoice/${payment.target_invoice.id}/print`}
-                    >
-                      <PrinterIcon className="size-4" />
-                      {t("print_invoice")}
-                    </Link>
-                  </Button>
+                  <ButtonLink
+                    variant="outline"
+                    size="sm"
+                    to="/facility/$facilityId/billing/invoices/$invoiceId"
+                    params={{
+                      facilityId,
+                      invoiceId: payment.target_invoice.id,
+                    }}
+                  >
+                    <Eye className="size-4" />
+                    {t("view_invoice")}
+                  </ButtonLink>
+                  <ButtonLink
+                    variant="outline"
+                    size="sm"
+                    to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+                    params={{
+                      facilityId,
+                      invoiceId: payment.target_invoice.id,
+                    }}
+                  >
+                    <PrinterIcon className="size-4" />
+                    {t("print_invoice")}
+                  </ButtonLink>
                 </div>
               </CardContent>
             </Card>
@@ -444,26 +460,29 @@ function PaymentReconciliationShow({
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <Button className="w-full" variant="outline" asChild>
-                  <Link
-                    href={`/facility/${facilityId}/billing/payments/${paymentReconciliationId}/print`}
-                    className="flex items-center w-full relative"
-                  >
-                    <PrinterIcon className="size-4" />
-                    {t("print_receipt")}
-                  </Link>
-                </Button>
+                <ButtonLink
+                  className="relative flex w-full items-center"
+                  variant="outline"
+                  to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+                  params={{ facilityId, paymentReconciliationId }}
+                >
+                  <PrinterIcon className="size-4" />
+                  {t("print_receipt")}
+                </ButtonLink>
                 {payment.target_invoice && (
-                  <Button className="w-full" variant="outline" asChild>
-                    <Link
-                      href={`/facility/${facilityId}/billing/invoices/${payment.target_invoice.id}`}
-                      className="flex items-center w-full relative"
-                    >
-                      <Eye className="size-4" />
-                      {t("view_invoice")}
-                      <ShortcutBadge actionId="view-invoice" />
-                    </Link>
-                  </Button>
+                  <ButtonLink
+                    className="relative flex w-full items-center"
+                    variant="outline"
+                    to="/facility/$facilityId/billing/invoices/$invoiceId"
+                    params={{
+                      facilityId,
+                      invoiceId: payment.target_invoice.id,
+                    }}
+                  >
+                    <Eye className="size-4" />
+                    {t("view_invoice")}
+                    <ShortcutBadge actionId="view-invoice" />
+                  </ButtonLink>
                 )}
                 {payment.status !== PaymentReconciliationStatus.cancelled &&
                   payment.status !==
@@ -544,15 +563,16 @@ function PaymentReconciliationShow({
                   <ArrowLeft className="size-4" />
                   {t("back_to_payments")}
                 </Button>
-                <Button variant="outline" className="w-full" asChild>
-                  <Link
-                    href={`/facility/${facilityId}/billing/account/${payment.account?.id}`}
-                  >
-                    <ExternalLink className="size-4" />
-                    {t("view_account")}
-                    <ShortcutBadge actionId="view-account" />
-                  </Link>
-                </Button>
+                <ButtonLink
+                  variant="outline"
+                  className="w-full"
+                  to="/facility/$facilityId/billing/account/$accountId"
+                  params={{ facilityId, accountId: payment.account?.id }}
+                >
+                  <ExternalLink className="size-4" />
+                  {t("view_account")}
+                  <ShortcutBadge actionId="view-account" />
+                </ButtonLink>
               </div>
             </CardContent>
           </Card>

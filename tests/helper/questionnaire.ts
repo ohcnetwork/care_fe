@@ -1,88 +1,160 @@
-import { type Page, expect } from "@playwright/test";
-import { expectToast } from "tests/helper/ui";
+import { type Locator, type Page, expect } from "@playwright/test";
+import { format, parseISO } from "date-fns";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createTestPatient } from "tests/helper/patient";
+import { questionBlock } from "tests/helper/questionnaireV2";
 
 /**
- * Locates the question container div for a given label.
- * Questions render with id="question-{uuid}" on the wrapper div.
+ * Fill-flow interaction helpers, targeting the v2 fill page (the one-scroll
+ * form renderer). Everything scopes through `questionBlock` — the
+ * `data-question-id` leaf block for an exact label — because the page also
+ * renders every question title in the outline sidebar, so bare
+ * `getByText(label)` matches twice.
  */
-function getQuestionContainer(page: Page, labelText: string) {
-  return page
-    .getByText(labelText, { exact: true })
-    .locator("xpath=ancestor::div[contains(@id, 'question-')]");
+
+/**
+ * Gives a fill test its own patient and response history. Sharing an
+ * encounter lets concurrent tests change the values shown on Updates;
+ * sharing a patient eventually hits the backend's active-encounter limit.
+ */
+export async function createQuestionnaireEncounter(
+  facilityId: string,
+  {
+    status = "in_progress",
+    encounterClass = "amb",
+    start = new Date(),
+    organizations = [],
+  }: {
+    status?: "in_progress" | "planned";
+    encounterClass?: "amb" | "imp";
+    start?: Date;
+    organizations?: string[];
+  } = {},
+): Promise<{ patientId: string; encounterId: string }> {
+  const patientId = await createTestPatient("Questionnaire Test");
+  const encounterId = await createTestEncounter(facilityId, patientId, {
+    status,
+    encounterClass,
+    period: { start: start.toISOString() },
+    organizations,
+  });
+  return { patientId, encounterId };
 }
 
 /**
- * Fills a string (type="text") input field identified by its label.
+ * Fills a string (single-line) input field identified by its label.
  */
 export async function fillStringField(
   page: Page,
   labelText: string,
   value: string,
 ) {
-  const label = page.getByText(labelText, { exact: true });
-  await label.scrollIntoViewIfNeeded();
-  const container = getQuestionContainer(page, labelText);
-  const input = container.locator('input[type="text"]').first();
-  await input.fill(value);
+  const block = questionBlock(page, labelText);
+  await block.scrollIntoViewIfNeeded();
+  await block.getByRole("textbox").fill(value);
 }
 
 /**
  * Clears a string input field identified by its label.
  */
 export async function clearStringField(page: Page, labelText: string) {
-  const label = page.getByText(labelText, { exact: true });
-  await label.scrollIntoViewIfNeeded();
-  const container = getQuestionContainer(page, labelText);
-  const input = container.locator('input[type="text"]').first();
-  await input.clear();
+  const block = questionBlock(page, labelText);
+  await block.scrollIntoViewIfNeeded();
+  await block.getByRole("textbox").clear();
 }
 
 /**
- * Asserts whether a field label is visible or hidden.
+ * Picks today in the block's first empty date picker (a repeating question
+ * can have several), then closes the calendar. Returns the picked day as a
+ * response card shows it (`dd/MM/yyyy`). The day is read from the calendar
+ * and clicked by that day, so a run that crosses midnight still picks and
+ * reports one consistent day.
+ */
+export async function pickToday(block: Locator, page: Page): Promise<string> {
+  const emptyPickers = block.getByRole("button", {
+    name: "Pick a date",
+    exact: true,
+  });
+  await expect(emptyPickers.first()).toBeVisible();
+  const before = await emptyPickers.count();
+  await emptyPickers.first().click();
+  const isoDay = await page
+    .locator('[role="gridcell"][data-today]')
+    .getAttribute("data-day");
+  if (!isoDay) throw new Error("The calendar marks no day as today");
+  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  await expect(emptyPickers).toHaveCount(before - 1);
+  return format(parseISO(isoDay), "dd/MM/yyyy");
+}
+
+/**
+ * Asserts whether a question is on the canvas. Hidden (enable_when-false)
+ * questions unmount entirely, so the assertion is on block count — a
+ * visible label would also exist as an outline row, which this ignores.
  */
 export async function checkVisibility(
   page: Page,
   labelText: string,
   shouldBeVisible: boolean,
 ) {
-  const label = page.getByText(labelText, { exact: true });
+  const block = questionBlock(page, labelText);
   if (shouldBeVisible) {
-    await expect(label).toBeVisible();
+    await expect(block).toBeVisible();
   } else {
-    await expect(label).not.toBeVisible();
+    await expect(block).toHaveCount(0);
   }
 }
 
 /**
- * Clicks the Submit button on the questionnaire form.
+ * Clicks the submit button on the fill page ("Save Changes" per the
+ * reference design).
  */
 export async function submitForm(page: Page) {
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
 }
 
 /**
- * Asserts that a questionnaire field shows a validation error.
- * The error <p> is a sibling of the question container's parent wrapper.
+ * Asserts that a questionnaire field shows a validation error (the error
+ * paragraphs render inside the question's block).
  */
 export async function expectFieldError(page: Page, labelText: string) {
-  const wrapper = page
-    .getByText(labelText, { exact: true })
-    .locator("xpath=ancestor::div[contains(@class, 'space-y-2')]");
-  await expect(wrapper.locator("p.text-red-500")).toBeVisible();
+  await expect(
+    questionBlock(page, labelText).locator("p.text-red-600"),
+  ).toBeVisible();
 }
 
 /**
- * Submits the form and waits for the success toast.
+ * Submits the form and waits for the success toast of this submit.
+ *
+ * A spec that submits twice (create, then edit) can still have the first
+ * success toast on screen, so a plain text match finds two toasts and fails
+ * strict mode, or passes on the stale one. Toasts already shown are marked
+ * before the click, and only an unmarked toast counts.
  */
 export async function submitAndExpectSuccess(page: Page) {
+  const toasts = page.locator(".toaster.group [data-sonner-toast]");
+  await toasts.evaluateAll((elements) =>
+    elements.forEach((element) =>
+      element.setAttribute("data-e2e-earlier-toast", ""),
+    ),
+  );
   await submitForm(page);
-  await expectToast(page, /questionnaire submitted successfully/i);
+  await expect(
+    page
+      .locator(
+        ".toaster.group [data-sonner-toast]:not([data-e2e-earlier-toast])",
+      )
+      .filter({ hasText: /questionnaire submitted successfully/i }),
+  ).toBeVisible();
 }
 
 /**
- * After submission, waits for navigation to the encounter updates page,
- * then asserts that `expectedValues` are visible and `excludedValues` are
- * NOT visible anywhere on the page.
+ * After submission, waits for navigation to the encounter updates page and
+ * for the submitted response's answers to render, then asserts that
+ * `expectedValues` are visible and `excludedValues` are NOT visible
+ * anywhere on the page.
  */
 export async function verifySubmittedValues(
   page: Page,
@@ -90,7 +162,15 @@ export async function verifySubmittedValues(
   excludedValues: string[] = [],
 ) {
   await page.waitForURL(/\/encounter\/[^/]+\/updates/);
-  await page.waitForLoadState("networkidle");
+  // The responses widget shows a skeleton until its list query settles, and
+  // every row of a response renders together. Waiting for an answer row
+  // keeps the `excludedValues` checks from passing on a still-loading page.
+  await expect(
+    page
+      .getByRole("region", { name: "Questionnaire Responses" })
+      .locator("tr, dl > div")
+      .first(),
+  ).toBeVisible();
 
   for (const val of expectedValues) {
     const locator = page.getByText(val, { exact: true }).first();
@@ -99,54 +179,51 @@ export async function verifySubmittedValues(
   }
 
   for (const val of excludedValues) {
-    await expect(page.getByText(val, { exact: true })).not.toBeVisible();
+    await expect(page.getByText(val, { exact: true })).toBeHidden();
   }
 }
 
 /**
  * Verifies that specific question labels have expected values on the overview page.
- * Scopes value assertion to the same table row as the label, avoiding false positives
- * from generic values like "Yes"/"No" appearing elsewhere on the page.
+ * Scopes value assertion to the same row as the label, avoiding false positives
+ * from generic values like "Yes"/"No" appearing elsewhere on the page. Answers
+ * render as table rows, or as term/definition pairs in workspace panels.
  */
 export async function verifyLabelledValues(
   page: Page,
   pairs: [label: string, value: string][],
 ) {
   await page.waitForURL(/\/encounter\/[^/]+\/updates/);
-  await page.waitForLoadState("networkidle");
 
+  // Each row lookup and `toHaveText` auto-wait for the responses to load.
   for (const [label, value] of pairs) {
     const row = page
-      .locator("tr", {
-        has: page.locator("td", { hasText: label }),
-      })
+      .locator("tr, dl > div")
+      .filter({ has: page.getByText(label, { exact: true }) })
       .first();
     await row.scrollIntoViewIfNeeded();
-    await expect(row.locator("td").nth(1)).toContainText(value);
+    await expect(row.locator("td, dd").last()).toHaveText(value);
   }
 }
 
 /**
- * Selects a boolean (Yes/No) radio option for a question identified by its label.
+ * Selects a boolean (Yes/No) option for a question identified by its label.
+ * The v2 boolean input is a radiogroup of chips named "Yes"/"No".
  */
 export async function selectBooleanOption(
   page: Page,
   labelText: string,
   option: "Yes" | "No",
 ) {
-  const label = page.getByText(labelText, { exact: true });
-  await label.scrollIntoViewIfNeeded();
-  const container = getQuestionContainer(page, labelText);
-  // RadioInput renders duplicate radio ids ("true"/"false") across multiple
-  // boolean questions on the same page, breaking accessible-name lookup.
-  // Click the Label text inside the container instead; the native htmlFor
-  // association triggers the underlying radio.
-  await container.getByText(option, { exact: true }).click();
+  const block = questionBlock(page, labelText);
+  await block.scrollIntoViewIfNeeded();
+  await block.getByRole("radio", { name: option, exact: true }).click();
 }
 
 /**
  * Clears a boolean selection by clicking the currently selected option again.
- * Only works when the question is not required (per RadioInput behavior).
+ * Only works when the question is not required (legacy RadioInput contract,
+ * preserved by the v2 BooleanInput).
  */
 export async function clearBooleanField(
   page: Page,

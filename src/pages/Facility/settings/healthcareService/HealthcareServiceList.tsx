@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 
@@ -12,10 +10,12 @@ import Page from "@/components/Common/Page";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
+import { healthcareServiceListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
 import healthcareServiceApi from "@/types/healthcareService/healthcareServiceApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { ServiceCard } from "./ServiceCard";
 
 export default function HealthcareServiceList({
@@ -25,8 +25,8 @@ export default function HealthcareServiceList({
 }) {
   const { t } = useTranslation();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: healthcareServiceListSearch,
     limit: 15,
-    disableCache: true,
   });
 
   const { data: response, isLoading } = useQuery({
@@ -55,17 +55,14 @@ export default function HealthcareServiceList({
               {t("manage_healthcare_services")}
             </p>
           </div>
-          <Button
-            onClick={() =>
-              navigate(
-                `/facility/${facilityId}/settings/healthcare_services/new`,
-              )
-            }
+          <ButtonLink
             className="w-full md:w-auto mt-2 md:mt-0"
+            to="/facility/$facilityId/settings/healthcare_services/new"
+            params={{ facilityId }}
           >
             <CareIcon icon="l-plus" className="mr-2" />
             {t("add_healthcare_service")}
-          </Button>
+          </ButtonLink>
         </div>
         <div className=" relative w-full md:w-auto mb-6">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">

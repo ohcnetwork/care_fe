@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { isPast } from "date-fns";
 import { List, Search } from "lucide-react";
-import { useNavigate, usePathParams } from "raviger";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
@@ -14,6 +12,7 @@ import Loading from "@/components/Common/Loading";
 import ConsentFormSheet from "@/components/Consent/ConsentFormSheet";
 
 import useFilters from "@/hooks/useFilters";
+import { consentListSearch } from "@/lib/router/search/encounter";
 
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
@@ -22,6 +21,9 @@ import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
 import { ConsentModel } from "@/types/consent/consent";
 import consentApi from "@/types/consent/consentApi";
+
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 const CONSENTS_PER_PAGE = 12;
 
@@ -33,8 +35,7 @@ function ConsentCard({
   patientId: string;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { facilityId } = usePathParams("/facility/:facilityId/*") ?? {};
+  const { facilityId } = useRouteParams("/facility/:facilityId");
   const encounterId = consent.encounter;
   const consentId = consent.id;
 
@@ -127,22 +128,18 @@ function ConsentCard({
       </CardContent>
 
       <CardFooter className="p-0 border-t">
-        <Button
+        <ButtonHrefLink
           variant="ghost"
           className="w-full justify-center items-center gap-2 rounded-t-none"
-          onClick={() =>
-            navigate(
-              buildEncounterUrl(
-                patientId,
-                `/encounter/${encounterId}/consents/${consentId}`,
-                facilityId,
-              ),
-            )
-          }
+          href={buildEncounterUrl(
+            patientId,
+            `/encounter/${encounterId}/consents/${consentId}`,
+            facilityId,
+          )}
         >
           <List className="size-4" />
           {t("see_details")}
-        </Button>
+        </ButtonHrefLink>
       </CardFooter>
     </Card>
   );
@@ -159,6 +156,7 @@ export const EncounterConsentsTab = () => {
   } = useEncounter();
 
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: consentListSearch,
     limit: CONSENTS_PER_PAGE,
   });
 

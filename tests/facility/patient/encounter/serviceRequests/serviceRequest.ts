@@ -1,12 +1,9 @@
 import { faker } from "@faker-js/faker";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { BODY_SITES, KNOWN_USERNAMES } from "tests/helper/commonConstants";
-import {
-  expectToast,
-  selectFromCommand,
-  selectFromDefinitionCategoryPicker,
-  selectFromValueSet,
-} from "tests/helper/ui";
+import { submitAndExpectSuccess } from "tests/helper/questionnaire";
+import { questionBlock } from "tests/helper/questionnaireV2";
+import { selectFromCommand, selectFromValueSet } from "tests/helper/ui";
 
 export const ACTIVITY_DEFINITIONS = [
   "Urinalysis",
@@ -19,7 +16,8 @@ export const PRIORITIES = ["Routine", "Urgent", "ASAP", "Stat"];
 export interface ServiceRequestTestData {
   activityDefinition: string;
   priority: string;
-  navigateCategories: string[];
+  /** The root category that holds the activity definition. */
+  category: string;
   status: string;
   bodySite?: string;
   patientInstruction?: string;
@@ -31,13 +29,24 @@ export type ServiceRequestOverrides = Partial<
   Pick<ServiceRequestTestData, "activityDefinition" | "priority">
 >;
 
+/**
+ * The report type picker preselects the only remaining report code, so the
+ * placeholder is not always shown. Locate the picker by its label instead.
+ */
+export function reportTypeCombobox(page: Page) {
+  return page.getByRole("combobox", {
+    name: "Select Diagnostic Report Type",
+    exact: true,
+  });
+}
+
 export function generateServiceRequestTestData(
   allFields: boolean = false,
 ): ServiceRequestTestData {
   const data: ServiceRequestTestData = {
     activityDefinition: faker.helpers.arrayElement(ACTIVITY_DEFINITIONS),
     priority: faker.helpers.arrayElement(PRIORITIES),
-    navigateCategories: ["Lab Tests"],
+    category: "Lab Tests",
     status: "Active",
   };
 
@@ -68,22 +77,31 @@ export async function createServiceRequest(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/service_requests`,
   );
 
-  await page.getByRole("button", { name: /create service request/i }).click();
+  await page
+    .getByRole("link", { name: "Create Service Request", exact: true })
+    .click();
 
-  const activityDefinitionPicker = page
-    .locator('button[role="combobox"]')
-    .filter({ hasText: /select activity definition/i });
-  await activityDefinitionPicker.waitFor({ state: "visible" });
-
-  await selectFromDefinitionCategoryPicker(page, activityDefinitionPicker, {
-    navigateCategories: data.navigateCategories,
-    search: data.activityDefinition,
+  const block = questionBlock(page, "Service Request");
+  await expect(block).toHaveCount(1);
+  await block
+    .getByRole("button", { name: "Select activity definition" })
+    .click();
+  const search = page.getByRole("combobox", {
+    name: "Search activity definitions",
+    exact: true,
   });
+  await search.fill(data.activityDefinition);
+  // Search covers every category and lists each match under its category.
+  await page
+    .getByRole("treeitem", { name: data.category, exact: true })
+    .getByRole("checkbox", { name: data.activityDefinition, exact: true })
+    .check();
+  await page.getByRole("button", { name: /^Done\b/ }).click();
+  await expect(search).toBeHidden();
 
-  const serviceRequestCard = page
+  const serviceRequestCard = block
     .locator('[data-slot="collapsible"]')
-    .filter({ hasText: data.activityDefinition })
-    .first();
+    .filter({ hasText: data.activityDefinition });
   await serviceRequestCard.waitFor({ state: "visible" });
 
   await serviceRequestCard.locator('[data-slot="collapsible-trigger"]').click();
@@ -96,8 +114,10 @@ export async function createServiceRequest(
 
   if (allFields) {
     const bodySiteSelector = serviceRequestCard
-      .locator('button[role="combobox"]')
-      .filter({ hasText: /body site/i });
+      .locator("label")
+      .filter({ hasText: /^Body Site$/ })
+      .locator("..")
+      .getByRole("combobox");
     await bodySiteSelector.waitFor({ state: "visible" });
 
     await selectFromValueSet(page, bodySiteSelector, {
@@ -109,9 +129,10 @@ export async function createServiceRequest(
       .fill(data.patientInstruction!);
 
     const requestorSelector = serviceRequestCard
-      .locator('button[role="combobox"]')
-      .filter({ has: page.locator("p") })
-      .first();
+      .locator("label")
+      .filter({ hasText: /^Requester$/ })
+      .locator("..")
+      .getByRole("combobox");
     await requestorSelector.waitFor({ state: "visible" });
 
     await selectFromCommand(page, requestorSelector, {
@@ -119,19 +140,17 @@ export async function createServiceRequest(
     });
 
     // Capture the selected requestor's display name after selection
-    const selectedRequestorName = await serviceRequestCard
-      .locator('button[role="combobox"]')
-      .locator("p.font-medium.text-gray-900")
-      .first()
+    const selectedRequestorName = await requestorSelector
+      .locator("p")
       .textContent();
     data.requestor = selectedRequestorName?.trim() || data.requestor!;
 
     await serviceRequestCard.getByPlaceholder(/add note/i).fill(data.notes!);
   }
 
-  await page.getByRole("button", { name: /submit/i }).click();
-
-  await expectToast(page, /questionnaire submitted successfully/i);
+  // Service requests are authored on the v2 fill page — its primary action
+  // is "Save Changes" (see fill/FillHeader.tsx).
+  await submitAndExpectSuccess(page);
 
   return data;
 }

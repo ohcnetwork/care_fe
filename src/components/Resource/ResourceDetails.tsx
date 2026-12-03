@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { formatPatientAddress } from "@/components/Patient/utils";
@@ -131,25 +130,23 @@ export default function ResourceDetails({
         {/* Action Buttons */}
         <div className="flex items-center justify-between">
           <div className="flex flex-wrap gap-2 w-full">
-            <Button
-              onClick={() =>
-                navigate(`/facility/${facilityId}/resource/${id}/print`)
-              }
+            <ButtonLink
               className="w-full sm:w-auto"
+              to="/facility/$facilityId/resource/$id/print"
+              params={{ facilityId, id }}
             >
               <CareIcon icon="l-file-alt" className="mr-2 size-4" />
               {t("request_letter")}
-            </Button>
-            <Button
+            </ButtonLink>
+            <ButtonLink
               variant="outline"
               className="w-full sm:w-auto"
-              onClick={() =>
-                navigate(`/facility/${facilityId}/resource/${id}/update`)
-              }
+              to="/facility/$facilityId/resource/$id/update"
+              params={{ facilityId, id }}
             >
               <CareIcon icon="l-pen" className="mr-2 size-4" />
               {t("update_status")}
-            </Button>
+            </ButtonLink>
           </div>
         </div>
 

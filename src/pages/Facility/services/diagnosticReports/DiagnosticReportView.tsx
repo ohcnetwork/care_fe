@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { ArrowLeft, MoreVertical, Printer } from "lucide-react";
-import { navigate } from "raviger";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -18,11 +16,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import BackButton from "@/components/Common/BackButton";
 import { FileListTable } from "@/components/Files/FileListTable";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
+import { DiagnosticReportSummary } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportSummary";
 import { ObservationHistorySheet } from "@/pages/Facility/services/serviceRequests/components/ObservationHistorySheet";
-import { DIAGNOSTIC_REPORT_STATUS_COLORS } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import { ObservationStatus } from "@/types/emr/observation/observation";
 import { FileReadMinimal } from "@/types/files/file";
@@ -30,18 +29,18 @@ import fileApi from "@/types/files/fileApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
-import { formatName } from "@/Utils/utils";
 
 export default function DiagnosticReportView({
   facilityId,
   patientId,
   diagnosticReportId,
 }: {
-  facilityId: string;
+  facilityId?: string;
   patientId: string;
   diagnosticReportId: string;
 }) {
   const { t } = useTranslation();
+  const [historyOpen, setHistoryOpen] = useState(false);
   useShortcutSubContext("facility:service");
 
   const { data: report, isLoading } = useQuery({
@@ -89,18 +88,15 @@ export default function DiagnosticReportView({
           <ArrowLeft />
           <span>{t("back")}</span>
         </BackButton>
-        <Button
+        <ButtonHrefLink
           variant="outline"
-          onClick={() =>
-            navigate(
-              `/facility/${facilityId}/patient/${report.encounter.patient.id}/diagnostic_reports/${diagnosticReportId}/print`,
-            )
-          }
+          href={`/facility/${facilityId}/patient/${report.encounter.patient.id}/diagnostic_reports/${diagnosticReportId}/print`}
+          className="flex items-center gap-2"
         >
-          <Printer className="h-4 w-4 mr-2" />
+          <Printer className="size-4 mr-2" />
           {t("print")}
           <ShortcutBadge actionId="print-report" />
-        </Button>
+        </ButtonHrefLink>
       </div>
 
       <div className="space-y-6">
@@ -109,75 +105,12 @@ export default function DiagnosticReportView({
           facilityId={report.encounter.facility.id}
           className="md:p-0 p-0"
         />
-        {/* Report Details */}
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {report.code ? (
-                <p className="flex flex-col gap-1">
-                  {report.code.display}
-                  <span className="text-xs text-gray-500">
-                    {report.code.system} <br />
-                    {report.code.code}
-                  </span>
-                </p>
-              ) : (
-                report.service_request?.title ||
-                t("diagnostic_report", { count: 1 })
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <div className="text-sm font-medium text-gray-500">
-                  {t("category")}
-                </div>
-                <div>{report.category?.display || "-"}</div>
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-500">
-                  {t("status")}
-                </div>
-                <div>
-                  <Badge
-                    variant={DIAGNOSTIC_REPORT_STATUS_COLORS[report.status]}
-                  >
-                    {t(report.status)}
-                  </Badge>
-                </div>
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-500">
-                  {t("report_date")}
-                </div>
-                <div>{format(new Date(report.created_date), "dd-MM-yyyy")}</div>
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-500">
-                  {t("requested_by")}
-                </div>
-                <div>{formatName(report.requester)}</div>
-              </div>
-              {report.note && (
-                <div className="col-span-full">
-                  <div className="text-sm font-medium text-gray-500">
-                    {t("notes")}
-                  </div>
-                  <div className="whitespace-pre-wrap">{report.note}</div>
-                </div>
-              )}
-              {report.conclusion && (
-                <div className="col-span-full">
-                  <div className="text-sm font-medium text-gray-500">
-                    {t("conclusion")}
-                  </div>
-                  <div className="whitespace-pre-wrap">{report.conclusion}</div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <DiagnosticReportSummary
+          report={report}
+          title={report.service_request?.title}
+          createdDate={report.created_date}
+          requester={report.requester}
+        />
         {files?.results && files.results.length > 0 && (
           <Card>
             <CardHeader>
@@ -189,7 +122,6 @@ export default function DiagnosticReportView({
                 type="diagnostic_report"
                 associatingId={report.id}
                 canEdit={true}
-                showHeader={false}
               />
             </CardContent>
           </Card>
@@ -212,21 +144,22 @@ export default function DiagnosticReportView({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <ObservationHistorySheet
-                      patientId={report.encounter.patient.id}
-                      diagnosticReportId={diagnosticReportId}
+                    <DropdownMenuItem
+                      onSelect={() => setHistoryOpen(true)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                      }}
                     >
-                      <DropdownMenuItem
-                        onSelect={(e) => e.preventDefault()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                        }}
-                      >
-                        {t("view_observation_history")}
-                      </DropdownMenuItem>
-                    </ObservationHistorySheet>
+                      {t("view_observation_history")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                <ObservationHistorySheet
+                  open={historyOpen}
+                  onOpenChange={setHistoryOpen}
+                  patientId={report.encounter.patient.id}
+                  diagnosticReportId={diagnosticReportId}
+                />
               </div>
             </CardHeader>
             <CardContent>
