@@ -247,7 +247,7 @@ function PlugConfigForm({
   const configKeys = Object.keys(manifest?.frontend.config ?? {});
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="container mx-auto w-full max-w-3xl space-y-4 px-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BackButton
@@ -389,6 +389,7 @@ function PlugConfigForm({
             </label>
             <Textarea
               id="config-raw-meta"
+              className="field-sizing-fixed"
               value={rawMeta}
               onChange={(e) => setRawMeta(e.target.value)}
               readOnly={isReadOnly}
