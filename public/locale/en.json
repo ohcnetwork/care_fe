@@ -6399,7 +6399,7 @@
   "workspace_widget_include_on_hold": "Include orders on hold",
   "workspace_widget_include_on_hold_hint": "Turn off to show only orders that are actively being worked on.",
   "workspace_widget_include_other_encounters": "Include other encounters",
-  "workspace_widget_include_other_encounters_hint": "Also list the patient's responses from their other encounters, read-only as on Clinical history.",
+  "workspace_widget_include_other_encounters_hint": "Also list the patient's responses from their other encounters.",
   "workspace_widget_limit_hint": "Show the latest {{minimum}}–{{maximum}} results. Leave blank to keep loading more results.",
   "workspace_widget_locations_description": "Current location and location history.",
   "workspace_widget_medication_sources": "Medication sources",
