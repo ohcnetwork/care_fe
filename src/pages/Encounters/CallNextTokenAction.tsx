@@ -20,7 +20,10 @@ import {
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
-import { useOpenTokenEncounter } from "@/pages/Facility/queues/useOpenTokenEncounter";
+import {
+  tokenEncounterMutationKey,
+  useOpenTokenEncounter,
+} from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { preferredServicePointCategoryAtom } from "@/pages/Facility/queues/usePreferredServicePointCategory";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
@@ -145,6 +148,7 @@ export function CallNextTokenAction({
   });
 
   const { mutate: serveNext, isPending } = useMutation({
+    mutationKey: tokenEncounterMutationKey,
     mutationFn: async (servicePoint: TokenSubQueueRead) => {
       const next =
         (await listNextTokens({ sub_queue: servicePoint.id })).results[0] ??

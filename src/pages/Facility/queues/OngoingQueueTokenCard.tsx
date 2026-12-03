@@ -21,7 +21,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
 import { CancelTokenDialog } from "@/pages/Facility/queues/CancelTokenDialog";
-import { useOpenTokenEncounter } from "@/pages/Facility/queues/useOpenTokenEncounter";
+import {
+  tokenEncounterMutationKey,
+  useOpenTokenEncounter,
+} from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { useQueueServicePoints } from "@/pages/Facility/queues/useQueueServicePoints";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
@@ -432,6 +435,7 @@ function TokenEncounterButton({
   const movingRef = useRef(false);
 
   const { mutate: moveToInService, isPending: isMoving } = useMutation({
+    mutationKey: tokenEncounterMutationKey,
     mutationFn: mutate(tokenApi.update, {
       pathParams: {
         facility_id: facilityId,

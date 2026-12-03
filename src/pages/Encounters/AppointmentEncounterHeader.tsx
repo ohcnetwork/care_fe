@@ -29,6 +29,7 @@ import {
   encounterRequiresDischarge,
   useEncounterProgressController,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
+import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import patientApi from "@/types/emr/patient/patientApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
@@ -297,6 +298,8 @@ export const AppointmentEncounterHeader = ({
           </>
         )}
       </div>
+      {/* Outside the compact menu, which closes when the action is picked. */}
+      <TokenEncounterProgress />
     </div>
   );
 };

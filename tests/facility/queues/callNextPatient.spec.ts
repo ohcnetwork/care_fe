@@ -346,6 +346,19 @@ const servedAt = (servicePoint: typeof roomOne) => [
   }),
 ];
 
+/** A response held back until `release()`. */
+function hold() {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { released, release };
+}
+
+/** What blocks the page while a token moves and its encounter opens. */
+const progress = (page: Page) =>
+  page.getByRole("dialog", { name: "Opening encounter" });
+
 test.describe("Queue board encounter button", () => {
   const queueBoardUrl = `/facility/${facilityId}/practitioner/${practitionerId}/queues/${queueId}/ongoing`;
 
@@ -406,6 +419,31 @@ test.describe("Queue board encounter button", () => {
       expect(target.events.slice(0, 2)).toEqual(["move", "open"]);
     });
   }
+
+  test("blocks the board until the encounter it creates has opened", async ({
+    page,
+  }) => {
+    const token = makeToken(6);
+    const target = mockDestination(token, "schedule");
+    const create = target.handlers["POST /api/v1/encounter/"];
+    const creating = hold();
+    await openQueueBoard(page, token, {
+      ...target.handlers,
+      "POST /api/v1/encounter/": async (...args) => {
+        await creating.released;
+        return create(...args);
+      },
+    });
+
+    await encounterButton(page, token).click();
+
+    await expect(progress(page)).toBeVisible();
+    // The board behind it is inert.
+    await expect(encounterButton(page, token)).toBeHidden();
+    creating.release();
+    await target.expectLanded(page);
+    await expect(progress(page)).toBeHidden();
+  });
 
   test("moves a waiting token at the service point picked from the menu", async ({
     page,
@@ -496,18 +534,15 @@ test.describe("Queue board encounter button", () => {
     test(title, async ({ page }) => {
       const token = makeToken(6);
       const target = mockDestination(token, "encounter");
-      let loadFacility = () => {};
-      const facilityLoaded = new Promise<void>((resolve) => {
-        loadFacility = resolve;
-      });
+      const facility = hold();
       await openQueueBoard(page, token, {
         ...target.handlers,
-        ...asStaff([...permissions], facilityLoaded),
+        ...asStaff([...permissions], facility.released),
       });
 
       // Until the permissions load, what the button would do is unknown.
       await expect(encounterButton(page, token)).toBeDisabled();
-      loadFacility();
+      facility.release();
       await encounterButton(page, token).click();
 
       await target.expectLanded(page);
@@ -536,6 +571,7 @@ test.describe("Queue board encounter button", () => {
     await encounterButton(page, token).click();
     expect((await failed).status()).toBe(400);
 
+    await expect(progress(page)).toBeHidden();
     await expect(encounterButton(page, token)).toBeEnabled();
     await expect(page).toHaveURL(new RegExp(`${queueBoardUrl}$`));
     expect(target.events).toEqual([]);
@@ -688,27 +724,40 @@ test.describe("Serve next patient from the encounter", () => {
     });
   }
 
-  test("serves the next patient from the compact menu on mobile", async ({
+  test("serves the next patient from the compact menu on mobile, blocking the page meanwhile", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     const next = makeToken(5);
     const target = mockDestination(next, "encounter");
+    const move = target.handlers[`PUT ${tokenPath(next.id as string)}`];
+    const moving = hold();
     const { bar } = await openServedEncounter(page, {
       ...target.handlers,
       [`GET ${tokenPath()}`]: waiting(next, 2),
+      [`PUT ${tokenPath(next.id as string)}`]: async (...args) => {
+        await moving.released;
+        return move(...args);
+      },
     });
 
-    await bar
-      .getByRole("button", { name: "More Actions", exact: true })
-      .click();
+    const moreActions = bar.getByRole("button", {
+      name: "More Actions",
+      exact: true,
+    });
+    await moreActions.click();
     const serveNext = page.getByRole("menuitem", {
       name: /Serve Next Patient/,
     });
     await expect(serveNext).toHaveText(/2 waiting/);
     await serveNext.click();
 
+    // The menu has closed; the page behind stays blocked.
+    await expect(progress(page)).toBeVisible();
+    await expect(moreActions).toBeHidden();
+    moving.release();
     await target.expectLanded(page);
+    await expect(progress(page)).toBeHidden();
     expect(target.updates).toEqual(servedAt(roomOne));
   });
 
@@ -841,6 +890,7 @@ test.describe("Serve next patient from the encounter", () => {
     await expect(
       page.getByText("No patient is waiting in this queue"),
     ).toBeVisible();
+    await expect(progress(page)).toBeHidden();
     await expect(serveNext).toHaveText(/0 waiting/);
     await expect(page).toHaveURL(
       new RegExp(`/encounter/${encounter.id}/updates`),
@@ -869,6 +919,7 @@ test.describe("Serve next patient from the encounter", () => {
     await serveNext.click();
     expect((await failed).status()).toBe(400);
 
+    await expect(progress(page)).toBeHidden();
     await expect(serveNext).toBeEnabled();
     await expect(page).toHaveURL(
       new RegExp(`/encounter/${encounter.id}/updates`),

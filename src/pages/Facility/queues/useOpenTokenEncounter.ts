@@ -25,6 +25,12 @@ interface TokenRef {
 }
 
 /**
+ * The requests that move a token in-service and open its encounter, which
+ * `TokenEncounterProgress` blocks the page for.
+ */
+export const tokenEncounterMutationKey = ["token-encounter"];
+
+/**
  * Opens a token's encounter. A booked token without one gets it created here,
  * from its schedule's defaults, when they name an encounter type and a
  * department; the consultation starts, as with "Start consultation" on the
@@ -45,6 +51,7 @@ export function useOpenTokenEncounter(facilityId: string) {
     });
 
   const { mutate: openEncounter, isPending } = useMutation({
+    mutationKey: tokenEncounterMutationKey,
     mutationFn: async ({ queueId, tokenId }: TokenRef) => {
       const token = await callApi(tokenApi.get, {
         pathParams: { facility_id: facilityId, queue_id: queueId, id: tokenId },
