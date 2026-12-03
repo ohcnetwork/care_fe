@@ -262,11 +262,6 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
         : [],
     [canListPreviousMedications, patientMedications?.results, encounterId],
   );
-  // An order on hold is not given until resumed, from any encounter
-  const administrablePreviousMedications = useMemo(
-    () => previousMedications.filter((med) => med.status !== "on_hold"),
-    [previousMedications],
-  );
 
   const {
     data: administrations,
@@ -787,7 +782,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                     (!administrableMedications.length &&
                       !(
                         includePreviousPrescriptions &&
-                        administrablePreviousMedications.length
+                        previousMedications.length
                       )) ||
                     !administrations
                   }
@@ -826,7 +821,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             {canWrite &&
               activeMedications &&
               !administrableMedications.length &&
-              administrablePreviousMedications.length > 0 && (
+              previousMedications.length > 0 && (
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="include-previous-prescriptions"
@@ -903,7 +898,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             }
           }}
           medications={administrableMedications}
-          previousMedications={administrablePreviousMedications}
+          previousMedications={previousMedications}
           lastAdministeredDates={lastAdministeredDetails?.dates}
           patientId={patientId}
           encounterId={encounterId}
