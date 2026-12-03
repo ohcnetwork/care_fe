@@ -336,16 +336,19 @@ function LocationLabel({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* Above the row's link, so the tooltip opens on hover, and
-            focusable, so it opens from the keyboard too (as on the card). */}
+        {/* Above the row's link; parent paths are also reachable by keyboard. */}
         <span
-          tabIndex={0}
+          tabIndex={location.parent?.id ? 0 : undefined}
           className="relative z-10 block w-fit max-w-full truncate rounded-sm text-sm outline-0 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {label}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{getLocationPath(location)}</TooltipContent>
+      {location.parent?.id && (
+        <TooltipContent side="bottom">
+          {getLocationPath(location)}
+        </TooltipContent>
+      )}
     </Tooltip>
   );
 }

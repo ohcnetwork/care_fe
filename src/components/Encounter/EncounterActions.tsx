@@ -152,6 +152,7 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
           <Button
             variant="ghost"
             size="icon"
+            className="text-gray-500 hover:text-gray-700"
             aria-label={t("encounter_actions")}
             disabled={isRestarting}
           >

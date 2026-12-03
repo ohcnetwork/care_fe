@@ -44,12 +44,17 @@ export interface EncounterInfoCardProps {
 }
 
 /** Where an encounter of each class is placed: a bed, a room, or elsewhere. */
-const ENCOUNTER_CLASS_LOCATION: Partial<
-  Record<EncounterClass, { icon: LucideIcon; empty: string }>
+// Classes without a specific kind of place (a bed, a room) use the generic pin.
+const ENCOUNTER_CLASS_LOCATION: Record<
+  EncounterClass,
+  { icon: LucideIcon; empty: string }
 > = {
   imp: { icon: BedDouble, empty: "encounter_card_no_bed" },
   amb: { icon: DoorOpen, empty: "encounter_card_no_room" },
   emer: { icon: Ambulance, empty: "encounter_card_no_location" },
+  obsenc: { icon: MapPin, empty: "encounter_card_no_location" },
+  vr: { icon: MapPin, empty: "encounter_card_no_location" },
+  hh: { icon: MapPin, empty: "encounter_card_no_location" },
 };
 
 const ENDED_STATUSES: EncounterStatus[] = [
@@ -71,9 +76,9 @@ export default function EncounterInfoCard({
   const { patient } = encounter;
   const practitioner = encounter.care_team?.[0]?.member;
   const location = encounter.current_location;
-  const { icon: LocationIcon, empty: noLocationKey } = ENCOUNTER_CLASS_LOCATION[
-    encounter.encounter_class
-  ] ?? { icon: MapPin, empty: "encounter_card_no_location" };
+  const { icon: LocationIcon, empty: noLocationKey } =
+    ENCOUNTER_CLASS_LOCATION[encounter.encounter_class] ??
+    ENCOUNTER_CLASS_LOCATION.obsenc;
 
   return (
     <article
