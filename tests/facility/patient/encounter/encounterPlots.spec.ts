@@ -69,6 +69,51 @@ async function stubObservationList(page: Page, results: unknown[]) {
   return requests;
 }
 
+function administration(
+  name: string,
+  hoursAgo: number,
+  untilHoursAgo?: number,
+) {
+  return {
+    id: `${name}-${hoursAgo}`,
+    status: "completed",
+    medication: { system: "", code: name, display: name },
+    occurrence_period_start: new Date(NOW - hoursAgo * HOUR).toISOString(),
+    ...(untilHoursAgo !== undefined
+      ? {
+          occurrence_period_end: new Date(
+            NOW - untilHoursAgo * HOUR,
+          ).toISOString(),
+        }
+      : {}),
+    dosage: {
+      dose: { value: "650", unit: { system: "", code: "mg", display: "mg" } },
+      route: { system: "", code: "oral", display: "Oral" },
+    },
+    encounter: "encounter",
+    request: "request",
+    created_by: enteredBy,
+    updated_by: enteredBy,
+  };
+}
+
+/** Answers the medication administration list with `results`. */
+async function stubAdministrations(page: Page, results: unknown[]) {
+  const requests: URL[] = [];
+  await page.route(
+    /\/api\/v1\/patient\/[^/]+\/medication\/administration\/\?/,
+    (route) => {
+      requests.push(new URL(route.request().url()));
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ count: results.length, results }),
+      });
+    },
+  );
+  return requests;
+}
+
 test.describe("Encounter Plots Tab", () => {
   let plotsUrl: string;
 
@@ -257,6 +302,38 @@ test.describe("Encounter Plots Tab", () => {
       await expect(bloodPressure.getByRole("cell").first()).toContainText(
         "88/56",
       );
+    });
+  });
+
+  test("shows the medicines given on the time axis", async ({ page }) => {
+    await stubObservationList(page, VITALS);
+    const requests = await stubAdministrations(page, [
+      administration("Paracetamol", 3),
+      administration("Paracetamol", 9),
+      administration("Normal saline", 12, 6),
+    ]);
+    await page.goto(`${plotsUrl}?window=24h`);
+
+    const lane = page.locator('[data-slot="card"]').filter({
+      has: page.getByRole("heading", { name: "Medicines given" }),
+    });
+
+    await test.step("Verify one row per medicine", async () => {
+      await expect(
+        lane.getByRole("listitem", { name: /^Paracetamol: 2 doses/ }),
+      ).toBeVisible();
+      await expect(
+        lane.getByRole("listitem", { name: /^Normal saline: 1 doses/ }),
+      ).toBeVisible();
+    });
+
+    await test.step("Verify only given doses in the window are loaded", async () => {
+      expect(requests[0].searchParams.get("status")).toBe(
+        "completed,in_progress",
+      );
+      expect(
+        requests[0].searchParams.get("occurrence_period_start_after"),
+      ).toBeTruthy();
     });
   });
 
