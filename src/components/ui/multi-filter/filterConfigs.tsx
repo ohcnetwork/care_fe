@@ -17,6 +17,7 @@ import {
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
+import { Organization } from "@/types/organization/organization";
 import { UserReadMinimal } from "@/types/user/user";
 import {
   Beaker,
@@ -24,7 +25,9 @@ import {
   CalendarFold,
   CircleDashed,
   CircleDot,
+  FileText,
   Hospital,
+  IdCard,
   MapPin,
   Tag,
   Users,
@@ -46,6 +49,7 @@ import {
   FilterMode,
   FilterValues,
   Operation,
+  QuestionnaireFilterValue,
   createFilterConfig,
   getVariantColorClasses,
   isSameDateRange,
@@ -650,6 +654,43 @@ export const careTeamFilter = (
     getOperations: () => [{ label: "is" }],
     mode,
     icon: <Users className="size-4" />,
+  });
+
+const renderSelectedLabel = (label?: string) =>
+  label ? (
+    <span className="block min-w-0 flex-1 truncate text-sm whitespace-nowrap">
+      {label}
+    </span>
+  ) : null;
+
+/** A single form, searched on the server by title. */
+export const questionnaireFilter = (
+  key: string = "questionnaire",
+  label?: string,
+  subjectType?: string,
+) =>
+  createFilterConfig(key, label || t("form"), "questionnaire", [], {
+    renderSelected: (selected: FilterValues) =>
+      renderSelectedLabel((selected as QuestionnaireFilterValue[])[0]?.title),
+    getOperations: () => [{ label: "is" }],
+    mode: "single",
+    icon: <FileText className="size-4" />,
+    subjectType,
+  });
+
+/** A single organization of one type (e.g. `role`), searched on the server. */
+export const organizationFilter = (
+  key: string,
+  label: string,
+  orgType: string,
+) =>
+  createFilterConfig(key, label, "organization", [], {
+    renderSelected: (selected: FilterValues) =>
+      renderSelectedLabel((selected as Organization[])[0]?.name),
+    getOperations: () => [{ label: "is" }],
+    mode: "single",
+    icon: <IdCard className="size-4" />,
+    orgType,
   });
 
 export const createdByFilter = (

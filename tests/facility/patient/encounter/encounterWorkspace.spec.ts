@@ -1013,7 +1013,10 @@ async function mockEncounterWorkspaceApi(
                   item.created_by.id === url.searchParams.get("created_by")) &&
                 (!url.searchParams.has("questionnaire_slug") ||
                   item.questionnaire.slug ===
-                    url.searchParams.get("questionnaire_slug")),
+                    url.searchParams.get("questionnaire_slug")) &&
+                (!url.searchParams.has("questionnaire") ||
+                  item.questionnaire.id ===
+                    url.searchParams.get("questionnaire")),
             )
             .sort(
               (a, b) => Date.parse(b.created_date) - Date.parse(a.created_date),
@@ -2632,7 +2635,7 @@ test.describe("Encounter workspace rendering", () => {
         .click();
       await page
         .getByRole("region", { name: "Pending ward forms", exact: true })
-        .getByRole("button", {
+        .getByRole("link", {
           name: `Continue ${fixture.questionnaire.title}`,
           exact: true,
         })
@@ -2665,7 +2668,7 @@ test.describe("Encounter workspace rendering", () => {
       await expect(
         page
           .getByRole("region", { name: "Draft Forms", exact: true })
-          .getByRole("button", {
+          .getByRole("link", {
             name: `Continue ${fixture.questionnaire.title}`,
             exact: true,
           }),
@@ -2807,6 +2810,7 @@ test.describe("Encounter workspace rendering", () => {
                   type: "questionnaire_responses",
                   title: "Last five progress notes",
                   config: {
+                    questionnaire: fixture.questionnaire.id,
                     questionnaire_slug: "daily-progress-note",
                     limit: 5,
                   },
@@ -2887,11 +2891,21 @@ test.describe("Encounter workspace rendering", () => {
       const requests = fixture.sectionReads.filter((url) =>
         url.pathname.endsWith("/questionnaire_response/"),
       );
+      // A section saved with a form id filters by it; older ones by slug.
       expect(
         requests.every(
           (url) =>
             url.searchParams.get("questionnaire_slug") ===
-            "daily-progress-note",
+              "daily-progress-note" ||
+            url.searchParams.get("questionnaire") === fixture.questionnaire.id,
+        ),
+      ).toBe(true);
+      expect(
+        requests.some(
+          (url) =>
+            url.searchParams.get("questionnaire") ===
+              fixture.questionnaire.id &&
+            !url.searchParams.has("questionnaire_slug"),
         ),
       ).toBe(true);
       expect(
@@ -3829,7 +3843,7 @@ test.describe("Encounter workspace rendering", () => {
       page.getByRole("link", { name: "Add Allergy", exact: true }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", {
+      page.getByRole("link", {
         name: `Continue ${fixture.questionnaire.title}`,
         exact: true,
       }),

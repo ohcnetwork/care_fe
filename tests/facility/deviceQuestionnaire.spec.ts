@@ -489,7 +489,7 @@ test.describe("Device forms and responses", () => {
         overview.locator('h4:has-text("Registered Name") + p'),
       ).toHaveText(device.name);
       await expect(
-        page.getByRole("button", { name: "Edit", exact: true }),
+        page.getByRole("link", { name: "Edit", exact: true }),
       ).toBeVisible();
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

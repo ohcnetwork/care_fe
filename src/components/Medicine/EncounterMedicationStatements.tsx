@@ -26,7 +26,7 @@ import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   MEDICATION_STATEMENT_STATUS_STYLES,
   MedicationStatementRead,
@@ -90,12 +90,10 @@ export default function EncounterMedicationStatements({
   );
 
   const createButton = canWrite && (
-    <Button asChild>
-      <HrefLink href="questionnaire/medication_statement">
-        <PlusIcon className="size-4" />
-        {t("record_medication_statement")}
-      </HrefLink>
-    </Button>
+    <ButtonHrefLink href="questionnaire/medication_statement">
+      <PlusIcon className="size-4" />
+      {t("record_medication_statement")}
+    </ButtonHrefLink>
   );
 
   if (isLoading) {

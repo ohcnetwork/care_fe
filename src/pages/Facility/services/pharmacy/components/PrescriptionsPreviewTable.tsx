@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { MedicationDosageSummary } from "@/components/Medicine/MedicationDosageSummary";
 import { formatTotalUnits } from "@/components/Medicine/utils";
 import TagBadge from "@/components/Tags/TagBadge";
@@ -12,7 +13,6 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Markdown } from "@/components/ui/markdown";
 import { Skeleton } from "@/components/ui/skeleton";
-import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -413,18 +413,19 @@ const PharmacyPrescriptionActions = ({
   return (
     <>
       {/* Print button */}
-      <Button variant="outline" size="icon" aria-label={t("print")} asChild>
-        <Link
-          to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
-          params={{
-            facilityId: encounter.facility.id,
-            patientId: encounter.patient.id,
-            prescriptionId: prescription.id,
-          }}
-        >
-          <PrinterIcon />
-        </Link>
-      </Button>
+      <ButtonLink
+        variant="outline"
+        size="icon"
+        aria-label={t("print")}
+        to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+        params={{
+          facilityId: encounter.facility.id,
+          patientId: encounter.patient.id,
+          prescriptionId: prescription.id,
+        }}
+      >
+        <PrinterIcon />
+      </ButtonLink>
 
       {/* Actions dropdown */}
       <DropdownMenu>
@@ -437,17 +438,19 @@ const PharmacyPrescriptionActions = ({
           {isActive && (
             <DropdownMenuItem
               disabled={isPending}
-              onSelect={() => {
-                navigate({
-                  to: "/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds",
-                  params: {
-                    facilityId,
-                    locationId,
-                    patientId: encounter.patient.id,
-                    prescriptionIds: prescription.id,
-                  },
-                });
-              }}
+              render={
+                isPending ? undefined : (
+                  <Link
+                    to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
+                    params={{
+                      facilityId,
+                      locationId,
+                      patientId: encounter.patient.id,
+                      prescriptionIds: prescription.id,
+                    }}
+                  />
+                )
+              }
             >
               <FileTextIcon />
               {t("bill_prescription")}
@@ -455,16 +458,18 @@ const PharmacyPrescriptionActions = ({
           )}
           <DropdownMenuItem
             disabled={isPending}
-            onSelect={() => {
-              navigate({
-                to: "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print",
-                params: {
-                  facilityId: encounter.facility.id,
-                  patientId: encounter.patient.id,
-                  prescriptionId: prescription.id,
-                },
-              });
-            }}
+            render={
+              isPending ? undefined : (
+                <Link
+                  to="/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print"
+                  params={{
+                    facilityId: encounter.facility.id,
+                    patientId: encounter.patient.id,
+                    prescriptionId: prescription.id,
+                  }}
+                />
+              )
+            }
           >
             <PrinterIcon />
             {t("print_prescription")}

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Building, FolderOpen, PenLine, Trash } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,6 +39,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import useAuthUser from "@/hooks/useAuthUser";
 import { navigate } from "@/lib/router/navigate";
 import FacilityOrganizationFormSheet from "./components/FacilityOrganizationFormSheet";
@@ -163,14 +163,15 @@ function OrganizationCard({
             />
           )}
 
-          <Button variant="white" size="sm" className="font-semibold" asChild>
-            <Link
-              to="/facility/$facilityId/settings/departments/$id/$tab"
-              params={{ facilityId, id: org.id, tab: "departments" }}
-            >
-              {t("see_details")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="white"
+            size="sm"
+            className="font-semibold"
+            to="/facility/$facilityId/settings/departments/$id/$tab"
+            params={{ facilityId, id: org.id, tab: "departments" }}
+          >
+            {t("see_details")}
+          </ButtonLink>
         </div>
       </CardContent>
     </Card>

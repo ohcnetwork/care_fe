@@ -29,14 +29,30 @@ async function api<T>(
   return response.json() as Promise<T>;
 }
 
+const responseFilters = (page: Page) =>
+  page.getByRole("group", { name: "Filters", exact: true });
+
 async function selectAuthorRole(page: Page, name: string) {
+  await responseFilters(page)
+    .getByRole("button", { name: "Add Filter", exact: true })
+    .click();
+  // An applied field's option also shows its count of values.
   await page
-    .getByRole("combobox", { name: "Author role", exact: true })
+    .getByRole("dialog", { name: "Add Filter", exact: true })
+    .getByRole("option", { name: /^Author role/ })
     .click();
   await page
-    .getByPlaceholder("Search organization", { exact: true })
+    .getByRole("searchbox", { name: "Search organization", exact: true })
     .fill(name);
-  await page.getByRole("option", { name, exact: true }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+/** Opens the Active filters list and returns the applied author role's row. */
+async function appliedAuthorRole(page: Page) {
+  await responseFilters(page)
+    .getByRole("button", { name: /^Filters/ })
+    .click();
+  return page.getByRole("group", { name: "Author role", exact: true });
 }
 
 test("author roles filter real responses across forms, pages, history, and configured widgets", async ({
@@ -177,12 +193,11 @@ test("author roles filter real responses across forms, pages, history, and confi
       0,
     );
     await page.reload();
-    await expect(
-      page.getByRole("combobox", { name: "Author role", exact: true }),
-    ).toHaveText(nurseRole.name);
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
-    await page
-      .getByRole("button", { name: "Clear author role filter", exact: true })
+    const appliedRole = await appliedAuthorRole(page);
+    await expect(appliedRole).toContainText(nurseRole.name);
+    await appliedRole
+      .getByRole("button", { name: "Remove filter", exact: true })
       .click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get("role"))
@@ -196,13 +211,11 @@ test("author roles filter real responses across forms, pages, history, and confi
     await page.goto(
       `/facility/${facilityId}/patient/${patientId}/history/responses?${formParams}&role=${nurseRole.id}`,
     );
-    await expect(
-      page.getByRole("combobox", { name: "Author role", exact: true }),
-    ).toHaveText(nurseRole.name);
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
     await expect(page.getByText(adminNotes[10], { exact: true })).toHaveCount(
       0,
     );
+    await expect(await appliedAuthorRole(page)).toContainText(nurseRole.name);
   });
 
   await test.step("Two configured widgets independently filter the real response API", async () => {
