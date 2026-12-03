@@ -58,7 +58,7 @@ export type FilterValues =
 
 /** A form, as the questionnaire filter keeps it. */
 export interface QuestionnaireFilterValue {
-  slug: string;
+  id: string;
   title: string;
 }
 
