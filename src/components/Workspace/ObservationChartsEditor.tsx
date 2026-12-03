@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { useId, useState } from "react";
+import { Download, Upload, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ import {
 } from "@/types/emr/observation/plotConfig";
 import type { ChartConfig } from "@/types/workspace/widgetConfigSchemas";
 import {
+  chartsFromImport,
   chartToConfig,
   presetCharts,
 } from "@/types/workspace/widgetMeasurements";
@@ -96,6 +98,7 @@ export function ObservationChartsEditor({
   const { data: plots } = useQuery(plotsConfigQueryOptions);
   const [startPlot, setStartPlot] = useState<string>();
   const [added, setAdded] = useState<number>();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const charts = Array.isArray(config.charts)
     ? (config.charts as ChartConfig[])
@@ -114,6 +117,90 @@ export function ObservationChartsEditor({
     onChange(nextConfig);
   };
 
+  const exportCharts = (shown: ChartConfig[]) => {
+    const blob = new Blob([JSON.stringify({ charts: shown }, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "observation-charts.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importCharts = async (file: File) => {
+    try {
+      const { charts: imported, skipped } = chartsFromImport(
+        JSON.parse(await file.text()),
+      );
+      if (!imported.length) throw new Error(t("workspace_charts_import_empty"));
+      if (imported.length > MAX_CHARTS) {
+        throw new Error(
+          t("workspace_charts_import_too_many", { maximum: MAX_CHARTS }),
+        );
+      }
+      setCharts(imported);
+      toast.success(
+        skipped
+          ? t("workspace_charts_imported_skipped", {
+              count: imported.length,
+              skipped,
+            })
+          : t("workspace_charts_imported", { count: imported.length }),
+      );
+    } catch (error) {
+      toast.error(
+        t("workspace_charts_import_failed", {
+          reason:
+            error instanceof SyntaxError
+              ? t("workspace_charts_import_not_json")
+              : error instanceof Error
+                ? error.message
+                : String(error),
+        }),
+      );
+    }
+  };
+
+  // Charts move between widgets and workspaces as JSON files.
+  const transferButtons = (shown: ChartConfig[]) => (
+    <div className="flex items-center gap-0.5">
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        disabled={disabled}
+        onClick={() => fileInput.current?.click()}
+      >
+        <Upload aria-hidden="true" />
+        {t("workspace_charts_import")}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        disabled={!shown.length}
+        onClick={() => exportCharts(shown)}
+      >
+        <Download aria-hidden="true" />
+        {t("workspace_charts_export")}
+      </Button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        aria-label={t("workspace_charts_import")}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) importCharts(file);
+        }}
+      />
+    </div>
+  );
+
   if (!charts) {
     const selectedPlot = startPlot ?? plotId ?? plots?.[0]?.id;
     // Charts whose codes are still placeholders have nothing to copy.
@@ -124,7 +211,10 @@ export function ObservationChartsEditor({
     ).filter((group) => group.series.length);
     return (
       <div className="space-y-2">
-        <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
+          {transferButtons(preset.map(chartToConfig))}
+        </div>
         <div className="space-y-3 rounded-lg border border-dashed border-border p-3">
           <p className="text-xs leading-5 text-soft-foreground">
             {t("workspace_charts_from_plots_hint")}
@@ -180,14 +270,17 @@ export function ObservationChartsEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
-        <span className="text-xs text-soft-foreground">
-          {t("workspace_count_of_maximum", {
-            count: charts.length,
-            maximum: MAX_CHARTS,
-          })}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium">
+          {t("workspace_widget_charts")}{" "}
+          <span className="text-xs font-normal text-soft-foreground">
+            {t("workspace_count_of_maximum", {
+              count: charts.length,
+              maximum: MAX_CHARTS,
+            })}
+          </span>
+        </p>
+        {transferButtons(charts)}
       </div>
       <ul className="space-y-2" aria-label={t("workspace_widget_charts")}>
         {charts.map((chart, index) => (

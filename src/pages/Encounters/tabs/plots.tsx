@@ -44,14 +44,16 @@ export const EncounterPlotsTab = () => {
   }
 
   return (
-    <div className="mt-2">
+    <div className="space-y-4">
       <Tabs
         value={currentTab.id}
         onValueChange={(value) =>
           setQParams({ plot: value }, { overwrite: false })
         }
       >
-        <div className="overflow-x-scroll w-full">
+        {/* As on the files tab. Narrow screens scroll the tabs sideways,
+            without a scrollbar track under them. */}
+        <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsList>
             {data.map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id}>

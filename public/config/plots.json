@@ -494,16 +494,7 @@
                 "id": "fio2",
                 "title": "FiO2",
                 "type": "line",
-                "unit": {
-                    "system": "http://unitsofmeasure.org",
-                    "code": "%",
-                    "display": "%"
-                },
                 "precision": 0,
-                "yAxis": {
-                    "min": 21,
-                    "max": 100
-                },
                 "series": [
                     {
                         "codes": [

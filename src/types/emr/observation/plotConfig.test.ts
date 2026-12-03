@@ -140,3 +140,28 @@ test("the shipped plots configuration is valid", (t) => {
     ["high", "low"],
   );
 });
+
+test("a range with its bounds reversed makes its chart invalid", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const [tab] = normalizePlotConfig([
+    {
+      id: "vitals",
+      name: "Vitals",
+      groups: [
+        {
+          title: "Pulse",
+          series: [
+            {
+              codes: [loinc("8867-4", "Pulse")],
+              ranges: [
+                { min: 100, max: 90, interpretation: { display: "Normal" } },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  assert.equal(tab.groups.length, 0);
+  assert.equal(warn.mock.callCount(), 1);
+});

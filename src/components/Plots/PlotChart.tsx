@@ -151,7 +151,7 @@ export function PlotChart({
 }: PlotChartProps) {
   const layout = useMemo(() => {
     if (group.type === "balance") {
-      const buckets = buildBalance(data, group.bucketHours);
+      const buckets = buildBalance(data, group.bucketHours, group.unit);
       return {
         segments: [],
         buckets,
@@ -203,7 +203,14 @@ export function PlotChart({
         ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
       ].sort((a, b) => a - b),
     };
-  }, [data, group.type, group.yAxis, group.bucketHours, timeDomain]);
+  }, [
+    data,
+    group.type,
+    group.yAxis,
+    group.bucketHours,
+    group.unit,
+    timeDomain,
+  ]);
 
   const span = timeDomain[1] - timeDomain[0];
 
@@ -760,8 +767,19 @@ function BarSeries({
                   point.time === hoverTime ? "opacity-100" : "opacity-85",
                 )}
               />
+              {/* Out-of-range bars carry the same marks as lines, so the
+                  flag does not depend on colour alone. */}
+              {flagged && (
+                <Marker
+                  cx={cx}
+                  cy={top}
+                  flag={point.flag}
+                  colour={colorIndex(index)}
+                  emphasized={point.time === hoverTime}
+                />
+              )}
               {data.length === 1 && labelled.has(pointIndex) && (
-                <ValueLabel x={cx} y={top}>
+                <ValueLabel x={cx} y={flagged ? top - 6 : top}>
                   {formatValue(point.value, group.precision)}
                 </ValueLabel>
               )}

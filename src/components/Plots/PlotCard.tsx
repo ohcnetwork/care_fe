@@ -36,7 +36,7 @@ import type { PlotPoint, PlotSeriesData } from "./plotData";
 import { PlotFlagChip } from "./PlotFlagChip";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import { PlotReadingDetails } from "./PlotReadingDetails";
-import { normalBand, type ReadingFlag } from "./referenceRange";
+import { normalBand, type ReadingFlag, unitsMatch } from "./referenceRange";
 
 const SEVERITY_RANK = { normal: 0, abnormal: 1, critical: 2 } as const;
 
@@ -102,7 +102,7 @@ export function PlotCard({
   // A balance chart moves between periods; other charts between readings.
   const buckets =
     group.type === "balance"
-      ? buildBalance(data, group.bucketHours)
+      ? buildBalance(data, group.bucketHours, group.unit)
       : undefined;
   const times = buckets
     ? buckets.map((bucket) => bucket.time)
@@ -116,11 +116,15 @@ export function PlotCard({
   const shown = readings.filter((reading) => reading.point);
   const firstPoint = shown[0]?.point;
 
+  // The focused reading's own unit; the configured name of it when they match.
+  // A balance adds up readings in the configured unit only.
   const unit =
-    group.unit?.display ||
-    firstPoint?.unit?.display ||
-    firstPoint?.unit?.code ||
-    "";
+    !buckets && firstPoint?.unit && !unitsMatch(firstPoint.unit, group.unit)
+      ? firstPoint.unit.display || firstPoint.unit.code
+      : group.unit?.display ||
+        firstPoint?.unit?.display ||
+        firstPoint?.unit?.code ||
+        "";
 
   const value = buckets
     ? focusBucket
@@ -153,7 +157,10 @@ export function PlotCard({
 
   const deltas = (group.type === "range" ? readings : readings.slice(0, 1)).map(
     (reading) =>
-      reading.point && reading.previous
+      // Readings in different units cannot be subtracted.
+      reading.point &&
+      reading.previous &&
+      unitsMatch(reading.point.unit, reading.previous.unit)
         ? signed(reading.point.value - reading.previous.value, group.precision)
         : undefined,
   );
@@ -167,8 +174,16 @@ export function PlotCard({
       (point) => point.reference.bands.length || point.reference.unitMismatch,
     ),
   );
-  const normal = normalBand(latestReference(rangeSeries)?.bands ?? []);
-  const lastRangePoint = rangeSeries?.points.at(-1);
+  // The focused reading's ranges, as they can differ from reading to reading.
+  const rangePoint =
+    rangeSeries?.points.find((point) => point.time === focusTime) ??
+    rangeSeries?.points.at(-1);
+  const reference =
+    rangePoint?.reference.bands.length || rangePoint?.reference.unitMismatch
+      ? rangePoint.reference
+      : latestReference(rangeSeries);
+  const normal = normalBand(reference?.bands ?? []);
+  const lastRangePoint = rangePoint;
   const referenceText = buckets
     ? focusBucket
       ? t("plot_balance_running", {
@@ -286,7 +301,8 @@ export function PlotCard({
               <span className="text-xs text-muted-foreground">{unit}</span>
             )}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+          {/* A fixed height, so the flag appearing does not move the chart. */}
+          <div className="mt-0.5 flex h-5 items-center justify-end gap-x-1.5 text-xs whitespace-nowrap text-muted-foreground">
             <PlotFlagChip flag={flag} />
             {delta && (
               <span

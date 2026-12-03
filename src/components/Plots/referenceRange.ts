@@ -174,6 +174,19 @@ export function resolveReadingReference({
   return { bands: toBands(configuredRanges), source: "config" };
 }
 
+/** The translation key of a flag's label, for flags without an interpretation of their own. */
+export function flagLabelKey(flag: ReadingFlag) {
+  if (flag.severity === "critical") {
+    if (flag.direction === "high") return "plot_flag_critical_high";
+    if (flag.direction === "low") return "plot_flag_critical_low";
+    return "plot_flag_critical";
+  }
+  if (flag.severity === "normal") return "plot_legend_normal";
+  if (flag.direction === "high") return "plot_flag_high";
+  if (flag.direction === "low") return "plot_flag_low";
+  return "plot_flag_abnormal";
+}
+
 /** The normal band, for a label such as "Normal 51–90". */
 export function normalBand(bands: ReferenceBand[]) {
   return bands.find((band) => band.severity === "normal");

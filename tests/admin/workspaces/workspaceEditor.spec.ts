@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import {
   departmentCards,
   selectDepartment,
@@ -3017,6 +3018,118 @@ test("studio customises a widget's charts and saves them in its settings", async
       unit: { code: "/min" },
       series: [{ codes: [{ code: "8867-4" }] }],
     });
+  });
+});
+
+test("studio imports a widget's charts from a file and exports them", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "trends",
+        title: "Trends",
+        columns: [
+          {
+            span: 12,
+            widgets: [{ type: "observation_chart", title: "Vital trends" }],
+          },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Vital trends");
+  const drawer = sectionSettings(page);
+  const pulse = {
+    system: "http://loinc.org",
+    code: "8867-4",
+    display: "Pulse",
+  };
+
+  await test.step("Import charts, skipping one that is not valid", async () => {
+    await drawer.locator('input[type="file"]').setInputFiles({
+      name: "charts.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          charts: [
+            {
+              title: "Heart rate",
+              unit: {
+                system: "http://unitsofmeasure.org",
+                code: "/min",
+                display: "bpm",
+              },
+              series: [
+                {
+                  codes: [pulse],
+                  ranges: [
+                    { min: 50, max: 90, interpretation: { display: "Normal" } },
+                  ],
+                },
+              ],
+            },
+            { title: "Broken" },
+          ],
+        }),
+      ),
+    });
+    await expect(
+      page.getByText("Imported 1 chart. Skipped 1 that were not valid."),
+    ).toBeVisible();
+    await expect(
+      drawer
+        .getByRole("list", { name: "Charts", exact: true })
+        .locator(":scope > li"),
+    ).toHaveCount(1);
+  });
+
+  await test.step("Export the charts as a file", async () => {
+    const download = page.waitForEvent("download");
+    await drawer.getByRole("button", { name: "Export", exact: true }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("observation-charts.json");
+    const exported = JSON.parse(readFileSync(await file.path(), "utf8"));
+    expect(exported).toMatchObject({
+      charts: [
+        {
+          title: "Heart rate",
+          unit: { code: "/min" },
+          series: [
+            { codes: [{ code: "8867-4" }], ranges: [{ min: 50, max: 90 }] },
+          ],
+        },
+      ],
+    });
+  });
+
+  await closeSectionSettings(page);
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(
+    page.getByText("Workspace updated", { exact: true }),
+  ).toBeVisible();
+  expect(api.writes[0].body).toMatchObject({
+    template: {
+      pages: [
+        {
+          columns: [
+            {
+              widgets: [
+                {
+                  type: "observation_chart",
+                  config: { charts: [{ title: "Heart rate" }] },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
   });
 });
 

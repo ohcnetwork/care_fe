@@ -113,3 +113,28 @@ test("periods must divide a day evenly", (t) => {
   );
   assert.equal(warn.mock.callCount(), 1);
 });
+
+test("volumes in another unit are not added to the balance", () => {
+  const litre = {
+    system: "http://unitsofmeasure.org",
+    code: "L",
+    display: "L",
+  };
+  const millilitre = {
+    system: "http://unitsofmeasure.org",
+    code: "mL",
+    display: "mL",
+  };
+  const data = [
+    {
+      series: balance.series[0],
+      points: [
+        { time: local("2026-12-03T01:00:00"), value: 500, unit: millilitre },
+        { time: local("2026-12-03T02:00:00"), value: 1, unit: litre },
+        { time: local("2026-12-03T03:00:00"), value: 250 },
+      ],
+    },
+  ] as unknown as PlotSeriesData[];
+  const [bucket] = buildBalance(data, 24, millilitre);
+  assert.equal(bucket.totalIn, 750);
+});

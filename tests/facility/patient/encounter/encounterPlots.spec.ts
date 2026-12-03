@@ -329,6 +329,26 @@ test.describe("Encounter Plots Tab", () => {
     });
   });
 
+  test("keeps the card height when a flag appears or goes", async ({
+    page,
+  }) => {
+    await stubObservationList(page, VITALS);
+    await page.goto(plotsUrl);
+    const pulse = chartCard(page, "Pulse");
+
+    await test.step("Compare the card with and without a flag", async () => {
+      await expect(pulse.getByText("High", { exact: true })).toBeVisible();
+      const flagged = (await pulse.boundingBox())!.height;
+      await pulse.getByRole("group", { name: /^Pulse: 3 readings/ }).focus();
+      await page.keyboard.press("Home");
+      await expect(
+        pulse.getByText("84", { exact: true }).first(),
+      ).toBeVisible();
+      await expect(pulse.getByText("High", { exact: true })).toHaveCount(0);
+      expect((await pulse.boundingBox())!.height).toBe(flagged);
+    });
+  });
+
   test("changes the time window", async ({ page }) => {
     const requests = await stubObservationList(page, VITALS);
     await page.goto(plotsUrl);

@@ -1,6 +1,8 @@
+import type { Code } from "@/types/base/code/code";
 import type { PlotSeries } from "@/types/emr/observation/plotConfig";
 
 import type { PlotSeriesData } from "./plotData";
+import { unitsMatch } from "./referenceRange";
 
 export interface BalancePart {
   series: PlotSeries;
@@ -39,10 +41,13 @@ export function bucketStart(time: number, bucketHours: number) {
  * Adds up the intake and output series of a balance chart per period, oldest
  * first, with the running balance. Series without an intake or output role
  * are left out, so totals recorded beside their parts are not counted twice.
+ * Volumes add up only in one unit: readings in another unit than `unit` are
+ * left out too (readings without a unit are taken to be in it).
  */
 export function buildBalance(
   data: PlotSeriesData[],
   bucketHours = 24,
+  unit?: Code,
 ): BalanceBucket[] {
   const buckets = new Map<
     number,
@@ -51,6 +56,7 @@ export function buildBalance(
   for (const { series, points } of data) {
     if (series.role !== "intake" && series.role !== "output") continue;
     for (const point of points) {
+      if (!unitsMatch(point.unit, unit)) continue;
       const start = bucketStart(point.time, bucketHours);
       const bucket = buckets.get(start) ?? {
         intake: new Map(),

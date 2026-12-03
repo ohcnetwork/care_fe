@@ -116,8 +116,46 @@ export function presetCharts(
   const plot = plotId
     ? plots?.find((candidate) => candidate.id === plotId)
     : plots?.[0];
-  const wanted = groups ? new Set(groups) : undefined;
-  return (plot?.groups ?? []).filter(
-    (group) => !wanted || wanted.has(group.id) || wanted.has(group.title),
+  const all = plot?.groups ?? [];
+  if (!groups) return all;
+  // A token names a chart by id; only a token that matches no id is a title,
+  // so an id cannot also pick a chart whose title happens to equal it.
+  const ids = new Set(all.map((group) => group.id));
+  const wantedIds = new Set(groups.filter((token) => ids.has(token)));
+  const wantedTitles = new Set(groups.filter((token) => !ids.has(token)));
+  return all.filter(
+    (group) => wantedIds.has(group.id) || wantedTitles.has(group.title),
   );
+}
+
+const isPlot = (item: unknown) =>
+  typeof item === "object" &&
+  item !== null &&
+  Array.isArray((item as { groups?: unknown }).groups);
+
+/**
+ * Charts from an imported file: a widget's export (`{ charts }`), a list of
+ * charts, or a plots.json (a list of plots), whose charts are all copied.
+ * Charts that are not valid or have no codes are skipped and counted.
+ */
+export function chartsFromImport(input: unknown): {
+  charts: ChartConfig[];
+  skipped: number;
+} {
+  const items = Array.isArray(input)
+    ? input.some(isPlot)
+      ? input.flatMap((plot) => (isPlot(plot) ? plot.groups : []))
+      : input
+    : typeof input === "object" &&
+        input !== null &&
+        Array.isArray((input as { charts?: unknown }).charts)
+      ? (input as { charts: unknown[] }).charts
+      : undefined;
+  if (!items) {
+    throw new Error("Expected a list of charts, a widget export or plots.json");
+  }
+  const charts = chartsFromConfig(items as ChartConfig[])
+    .filter((group) => group.series.length)
+    .map(chartToConfig);
+  return { charts, skipped: items.length - charts.length };
 }

@@ -8,7 +8,12 @@ import dayjs from "@/Utils/dayjs";
 import { formatRange, formatValue } from "./plotAxis";
 import { latestReference } from "./PlotChart";
 import type { PlotPoint, PlotSeriesData } from "./plotData";
-import { normalBand, type ReadingFlag } from "./referenceRange";
+import {
+  flagLabelKey,
+  normalBand,
+  type ReadingFlag,
+  unitsMatch,
+} from "./referenceRange";
 
 /** Older times are left out past this many columns. */
 const MAX_COLUMNS = 200;
@@ -25,6 +30,8 @@ interface Cell {
   text: string;
   flag?: ReadingFlag;
   interpretation?: string;
+  /** Set when the reading is in another unit than the row. */
+  unit?: string;
 }
 
 interface Row {
@@ -60,6 +67,11 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
   };
   const format = (point: PlotPoint) =>
     formatValue(point.value, group.precision);
+  // A reading in another unit keeps it, as values are not converted.
+  const otherUnit = (point?: PlotPoint) =>
+    point?.unit && !unitsMatch(point.unit, group.unit)
+      ? point.unit.display || point.unit.code
+      : undefined;
 
   if (group.type === "range") {
     // One row for both ends: "120/80".
@@ -76,6 +88,7 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
         text: ends.map((point) => (point ? format(point) : "–")).join("/"),
         flag,
         interpretation: flag?.interpretation?.display,
+        unit: otherUnit(ends[0]) ?? otherUnit(ends[1]),
       });
     }
     return [
@@ -90,6 +103,7 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
         text: format(point),
         flag: point.flag,
         interpretation: point.flag?.interpretation?.display,
+        unit: otherUnit(point),
       });
     }
     return {
@@ -209,8 +223,19 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                       {cell ? (
                         <span className="inline-flex items-center gap-1">
                           {cell.text}
+                          {cell.unit && (
+                            <span className="text-xs font-normal text-placeholder-foreground">
+                              {cell.unit}
+                            </span>
+                          )}
                           {flagged && (
-                            <Icon className="size-3.5" aria-hidden="true" />
+                            <>
+                              <Icon className="size-3.5" aria-hidden="true" />
+                              <span className="sr-only">
+                                {cell.interpretation ??
+                                  t(flagLabelKey(cell.flag!))}
+                              </span>
+                            </>
                           )}
                         </span>
                       ) : (

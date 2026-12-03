@@ -11,6 +11,7 @@ import {
 } from "./widgetConfigSchemas";
 import {
   chartsFromConfig,
+  chartsFromImport,
   chartToConfig,
   presetCharts,
   seriesToVitalRow,
@@ -92,4 +93,50 @@ test("older widgets name their charts by id or by title", () => {
   );
   assert.equal(presetCharts(plots).length, primary.groups.length);
   assert.deepEqual(presetCharts(plots, "missing"), []);
+});
+
+test("an id names a chart even when another chart's title is that id", () => {
+  const custom = normalizePlotConfig([
+    {
+      id: "custom",
+      name: "Custom",
+      groups: [
+        { id: "pulse", title: "Heart rate", series: [] },
+        { id: "respiration", title: "pulse", series: [] },
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    presetCharts(custom, "custom", ["pulse"]).map((group) => group.id),
+    ["pulse"],
+  );
+  assert.deepEqual(
+    presetCharts(custom, "custom", ["Heart rate"]).map((group) => group.id),
+    ["pulse"],
+  );
+});
+
+test("charts import from a widget export, a list of charts or plots.json", (t) => {
+  t.mock.method(console, "warn", () => {});
+  const code = { system: "http://loinc.org", code: "8867-4", display: "Pulse" };
+  const chart = { title: "Pulse", series: [{ codes: [code] }] };
+
+  assert.equal(chartsFromImport({ charts: [chart] }).charts.length, 1);
+  assert.deepEqual(chartsFromImport([chart, { title: "Broken" }]), {
+    charts: [
+      {
+        title: "Pulse",
+        type: "line",
+        series: [{ label: "Pulse", codes: [code] }],
+      },
+    ],
+    skipped: 1,
+  });
+
+  const fromPlots = chartsFromImport(
+    JSON.parse(readFileSync("public/config/plots.json", "utf8")),
+  );
+  assert.ok(fromPlots.charts.length > 20);
+  assert.ok(fromPlots.skipped > 0);
+  assert.throws(() => chartsFromImport({ title: "Pulse" }));
 });

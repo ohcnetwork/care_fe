@@ -103,7 +103,14 @@ const rangeSchema = z
   })
   .refine((range) => range.min !== undefined || range.max !== undefined, {
     message: "A range needs a min or a max",
-  });
+  })
+  .refine(
+    (range) =>
+      range.min === undefined ||
+      range.max === undefined ||
+      range.min <= range.max,
+    { message: "A range's min cannot be above its max" },
+  );
 
 const seriesSchema = z.object({
   label: z.string().trim().optional(),

@@ -20,6 +20,7 @@ import {
 } from "@/types/emr/observation/plotConfig";
 
 import { timeDomain, timeTicks } from "./plotAxis";
+import { buildBalance } from "./plotBalance";
 import { PlotCard } from "./PlotCard";
 import type { PlotMarker } from "./PlotChart";
 import { autoPlotWindow, buildPlotSeries, plotWindowStart } from "./plotData";
@@ -138,9 +139,16 @@ export function PlotsBoard({
         ? Date.parse(encounterPeriod.start)
         : undefined;
     const domain = timeDomain({
-      times: filled.flatMap(({ data }) =>
-        data.flatMap((series) => series.points.map((point) => point.time)),
-      ),
+      // Balance bars stand at the middle of their period, which can fall
+      // outside the readings' span (a short visit and a daily period).
+      times: filled.flatMap(({ group, data }) => [
+        ...data.flatMap((series) => series.points.map((point) => point.time)),
+        ...(group.type === "balance"
+          ? buildBalance(data, group.bucketHours, group.unit).map(
+              (bucket) => bucket.time,
+            )
+          : []),
+      ]),
       start: windowStart ?? encounterStart,
       end: encounterEnd ?? Math.max(anchor, dataUpdatedAt),
     });
