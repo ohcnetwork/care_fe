@@ -2,8 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import fs from "fs";
 import {
-  adminApiHeaders,
-  apiBaseUrl,
+  countQuestionnairesViaApi,
   createQuestionnaireViaApi,
   QUESTIONNAIRE_DETAIL_URL,
   stringQuestion,
@@ -132,16 +131,6 @@ async function waitForOtherDetailPage(page: Page, fromPath: string) {
   );
 }
 
-/** How many questionnaires use `slug`, compared without case. */
-async function countQuestionnairesWithSlug(slug: string) {
-  const response = await fetch(
-    `${apiBaseUrl()}/api/v1/questionnaire/?${new URLSearchParams({ slug })}`,
-    { headers: adminApiHeaders() },
-  );
-  expect(response.ok).toBe(true);
-  return ((await response.json()) as { count: number }).count;
-}
-
 /**
  * The instance detail page's Clone Questionnaire dialog and Download JSON:
  * what the dialog accepts, and that an exported file imports to the same
@@ -262,7 +251,7 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
       await expectToast(page, "Questionnaire with this slug already exists.");
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(sourcePath);
-      expect(await countQuestionnairesWithSlug(copySlug)).toBe(1);
+      expect(await countQuestionnairesViaApi({ slug: copySlug })).toBe(1);
     });
   });
 
