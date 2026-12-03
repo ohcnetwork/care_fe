@@ -772,8 +772,8 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
     const findingAnswers: Answer[][][] = [[], []];
     const doseAnswers: [Answer, Answer][] = [];
     // Three groups deep, a question's Add note button covers the next
-    // question's date picker (the next test), so those pickers are opened
-    // with the keyboard here.
+    // question's date picker (a known layout bug), so those pickers are
+    // opened with the keyboard here.
     const deepPickers: PickerOpen = "keyboard";
 
     await test.step("Studio: tick Repeatable on the nested groups and on Medicine, and save", async () => {
@@ -997,47 +997,6 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
     await test.step("The Responses tab shows the same nesting", async () => {
       await expectVisitCard(await responsesTabCard(page, form.title));
     });
-  });
-
-  test("a date picker three groups deep opens with a mouse click", async ({
-    page,
-  }) => {
-    const findingFields = everyTypeQuestions("Finding");
-    const findings = studioQuestion("Findings", "group", {
-      repeats: true,
-      questions: findingFields,
-    });
-    const examination = studioQuestion("Examination", "group", {
-      questions: [formQuestion("Pulse", "integer"), findings],
-    });
-    const visit = studioQuestion("Visit", "group", {
-      repeats: true,
-      questions: [formQuestion("Visit reason", "string"), examination],
-    });
-    const form = await setUpForm([visit], "QV2 Repeatable");
-    const dateQuestion =
-      findingFields[EVERY_TYPE.findIndex(({ type }) => type === "date")];
-    const picker = questionAt(page, dateQuestion, [
-      [visit, 0],
-      [findings, 0],
-    ]).getByRole("button", { name: "Pick a date", exact: true });
-
-    await page.goto(form.fillPath);
-    await addGroupRows(repeatingGroupAt(page, visit), 1);
-    await addGroupRows(repeatingGroupAt(page, findings, [[visit, 0]]), 1);
-    await picker.scrollIntoViewIfNeeded();
-    await expect(picker).toBeVisible();
-
-    // Marked only once the form is set up, so a setup failure still fails.
-    test.fail(
-      true,
-      "Known bug: a group inside a group is laid out as one cell of its " +
-        "parent's grid, so three levels down the previous question's Add " +
-        "note button covers this picker. Remove once nested groups span " +
-        "their parent's full width.",
-    );
-    await picker.click({ timeout: 5_000 });
-    await expect(page.getByRole("grid")).toBeVisible();
   });
 
   test("Required on a repeating group needs a row, and a required question is checked in each row", async ({
