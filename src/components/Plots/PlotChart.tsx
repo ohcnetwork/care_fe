@@ -24,6 +24,7 @@ import {
   splitAtGaps,
   valueAxis,
 } from "./plotAxis";
+import { type BalanceBucket, buildBalance } from "./plotBalance";
 import type { PlotPoint, PlotSeriesData } from "./plotData";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import type { RangeSeverity, ReadingFlag } from "./referenceRange";
@@ -49,6 +50,28 @@ export const SERIES_SWATCH = [
   "bg-cyan-700 dark:bg-cyan-400",
   "bg-fuchsia-600 dark:bg-fuchsia-400",
   "bg-slate-600 dark:bg-slate-300",
+] as const;
+
+/** Balance chart shades: intake in blue, output in amber, by series order. */
+const INTAKE_FILL = [
+  "fill-sky-600 dark:fill-sky-400",
+  "fill-sky-400 dark:fill-sky-300",
+  "fill-sky-300 dark:fill-sky-200",
+] as const;
+const OUTPUT_FILL = [
+  "fill-amber-600 dark:fill-amber-400",
+  "fill-amber-400 dark:fill-amber-300",
+  "fill-amber-300 dark:fill-amber-200",
+] as const;
+export const INTAKE_SWATCH = [
+  "bg-sky-600 dark:bg-sky-400",
+  "bg-sky-400 dark:bg-sky-300",
+  "bg-sky-300 dark:bg-sky-200",
+] as const;
+export const OUTPUT_SWATCH = [
+  "bg-amber-600 dark:bg-amber-400",
+  "bg-amber-400 dark:bg-amber-300",
+  "bg-amber-300 dark:bg-amber-200",
 ] as const;
 
 const BAND_FILL: Record<RangeSeverity, string> = {
@@ -106,6 +129,13 @@ interface PlotChartProps {
   onSelect?: (selection: PlotSelection) => void;
   /** Filled with the chart's scales, to place details for keyboard selection. */
   scalesRef?: RefObject<PlotScales | null>;
+  /** Labelled moments drawn as vertical lines, such as the encounter start. */
+  markers?: PlotMarker[];
+}
+
+export interface PlotMarker {
+  time: number;
+  label: string;
 }
 
 /** Draws a chart group: its reference bands, its readings and the shared cursor. */
@@ -117,8 +147,29 @@ export function PlotChart({
   height,
   onSelect,
   scalesRef,
+  markers = [],
 }: PlotChartProps) {
   const layout = useMemo(() => {
+    if (group.type === "balance") {
+      const buckets = buildBalance(data, group.bucketHours);
+      return {
+        segments: [],
+        buckets,
+        yAxis: valueAxis({
+          values: [
+            0,
+            ...buckets.flatMap((bucket) => [
+              bucket.totalIn,
+              -bucket.totalOut,
+              bucket.cumulative,
+            ]),
+          ],
+          bands: [],
+          hint: group.yAxis,
+        }),
+        times: buckets.map((bucket) => bucket.time),
+      };
+    }
     const bandSource = data.find((series) =>
       series.points.some((point) => point.reference.bands.length),
     );
@@ -146,12 +197,13 @@ export function PlotChart({
             }
           : segment,
       ),
+      buckets: undefined,
       yAxis: valueAxis({ values, bands: latestBands, hint }),
       times: [
         ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
       ].sort((a, b) => a - b),
     };
-  }, [data, group.type, group.yAxis, timeDomain]);
+  }, [data, group.type, group.yAxis, group.bucketHours, timeDomain]);
 
   const span = timeDomain[1] - timeDomain[0];
 
@@ -196,6 +248,8 @@ export function PlotChart({
             times={layout.times}
             onSelect={onSelect}
             scalesRef={scalesRef}
+            buckets={layout.buckets}
+            markers={markers}
           />
         </ComposedChart>
       </ResponsiveContainer>
@@ -212,6 +266,8 @@ interface PlotLayersProps {
   times: number[];
   onSelect?: (selection: PlotSelection) => void;
   scalesRef?: RefObject<PlotScales | null>;
+  buckets?: BalanceBucket[];
+  markers: PlotMarker[];
 }
 
 /** The SVG drawn inside the chart, positioned with the chart's own scales. */
@@ -224,6 +280,8 @@ function PlotLayers({
   times,
   onSelect,
   scalesRef,
+  buckets,
+  markers,
 }: PlotLayersProps) {
   const xScale = useXAxisScale();
   const yScale = useYAxisScale();
@@ -275,9 +333,14 @@ function PlotLayers({
   const onClick = (event: React.PointerEvent<SVGRectElement>) => {
     const time = nearestTime(event);
     if (time === undefined || !onSelect) return;
-    const values = data.flatMap(({ points }) =>
-      points.filter((point) => point.time === time).map((point) => point.value),
-    );
+    const bucket = buckets?.find((candidate) => candidate.time === time);
+    const values = bucket
+      ? [bucket.totalIn, bucket.cumulative, 0]
+      : data.flatMap(({ points }) =>
+          points
+            .filter((point) => point.time === time)
+            .map((point) => point.value),
+        );
     onSelect({ time, left: x(time), top: y(Math.max(...values)) });
   };
 
@@ -330,7 +393,43 @@ function PlotLayers({
           />
         )}
 
-      {group.type === "range" ? (
+      {markers
+        .filter(
+          (marker) =>
+            marker.time >= timeDomain[0] && marker.time <= timeDomain[1],
+        )
+        .map((marker) => (
+          <g key={`${marker.label}-${marker.time}`}>
+            <line
+              x1={x(marker.time)}
+              x2={x(marker.time)}
+              y1={top}
+              y2={bottom}
+              className="stroke-primary/50"
+            />
+            <text
+              // Near the right edge the label sits left of its line.
+              x={x(marker.time) + (right - x(marker.time) < 90 ? -4 : 4)}
+              textAnchor={right - x(marker.time) < 90 ? "end" : "start"}
+              y={top + 10}
+              className="fill-primary stroke-card text-[10px] font-medium [paint-order:stroke] [stroke-width:3px]"
+            >
+              {marker.label}
+            </text>
+          </g>
+        ))}
+
+      {group.type === "balance" && buckets ? (
+        <BalanceSeries
+          group={group}
+          buckets={buckets}
+          x={x}
+          y={y}
+          left={left}
+          right={right}
+          hoverTime={hoverTime}
+        />
+      ) : group.type === "range" ? (
         <RangeSeries
           data={data}
           x={x}
@@ -669,6 +768,133 @@ function BarSeries({
           );
         });
       })}
+    </g>
+  );
+}
+
+/** The colour of each part of a balance, by its series' place among its kind. */
+export function balanceShades(group: PlotGroup) {
+  const shades = new Map<string, number>();
+  for (const role of ["intake", "output"] as const) {
+    group.series
+      .filter((series) => series.role === role)
+      .forEach((series, index) => shades.set(series.id, index % 3));
+  }
+  return shades;
+}
+
+/**
+ * Fluid in as bars above zero and fluid out below, per period, stacked by
+ * source, with a line for the running balance.
+ */
+function BalanceSeries({
+  group,
+  buckets,
+  x,
+  y,
+  left,
+  right,
+  hoverTime,
+}: {
+  group: PlotGroup;
+  buckets: BalanceBucket[];
+  x: (time: number) => number;
+  y: (value: number) => number;
+  left: number;
+  right: number;
+  hoverTime?: number;
+}) {
+  const zero = y(0);
+  const shades = balanceShades(group);
+  const labelled = labelledIndices(buckets.map((bucket) => bucket.cumulative));
+  const format = (value: number) =>
+    `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatValue(Math.abs(value), group.precision)}`;
+  return (
+    <g>
+      <line
+        x1={left}
+        x2={right}
+        y1={zero}
+        y2={zero}
+        className="stroke-muted-foreground/60"
+      />
+      {buckets.map((bucket) => {
+        const cx = x(bucket.time);
+        const width = Math.max(
+          4,
+          Math.min(28, (x(bucket.end) - x(bucket.start)) * 0.6),
+        );
+        const emphasized = bucket.time === hoverTime;
+        let above = 0;
+        let below = 0;
+        return (
+          <g
+            key={bucket.start}
+            className={emphasized ? "opacity-100" : "opacity-85"}
+          >
+            {bucket.intake.map((part) => {
+              const y1 = y(above + part.value);
+              const y2 = y(above);
+              above += part.value;
+              return (
+                <rect
+                  key={part.series.id}
+                  x={cx - width / 2}
+                  y={y1}
+                  width={width}
+                  height={Math.max(0.5, y2 - y1)}
+                  className={INTAKE_FILL[shades.get(part.series.id) ?? 0]}
+                />
+              );
+            })}
+            {bucket.output.map((part) => {
+              const y1 = y(-below);
+              const y2 = y(-(below + part.value));
+              below += part.value;
+              return (
+                <rect
+                  key={part.series.id}
+                  x={cx - width / 2}
+                  y={y1}
+                  width={width}
+                  height={Math.max(0.5, y2 - y1)}
+                  className={OUTPUT_FILL[shades.get(part.series.id) ?? 0]}
+                />
+              );
+            })}
+          </g>
+        );
+      })}
+      {buckets.length > 1 && (
+        <path
+          d={pathOf(
+            buckets.map((bucket) => ({
+              x: x(bucket.time),
+              y: y(bucket.cumulative),
+            })),
+          )}
+          fill="none"
+          strokeWidth={2}
+          strokeLinejoin="round"
+          className="stroke-foreground"
+        />
+      )}
+      {buckets.map((bucket, index) => (
+        <g key={`cumulative-${bucket.start}`}>
+          <circle
+            cx={x(bucket.time)}
+            cy={y(bucket.cumulative)}
+            r={bucket.time === hoverTime ? 4.5 : 3.5}
+            strokeWidth={1.75}
+            className="fill-card stroke-foreground"
+          />
+          {labelled.has(index) && (
+            <ValueLabel x={x(bucket.time)} y={y(bucket.cumulative)}>
+              {format(bucket.cumulative)}
+            </ValueLabel>
+          )}
+        </g>
+      ))}
     </g>
   );
 }

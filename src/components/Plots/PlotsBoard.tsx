@@ -21,8 +21,10 @@ import {
 
 import { timeDomain, timeTicks } from "./plotAxis";
 import { PlotCard } from "./PlotCard";
+import type { PlotMarker } from "./PlotChart";
 import { buildPlotSeries, plotWindowStart } from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
+import { PlotMedicationLane } from "./PlotMedicationLane";
 import { PlotsTable } from "./PlotsTable";
 import { usePlotObservations } from "./usePlotObservations";
 
@@ -133,6 +135,21 @@ export function PlotsBoard({
     return { domain, ticks: timeTicks(domain) };
   })();
 
+  // Outside the encounter window, mark where the encounter began and ended.
+  const markers: PlotMarker[] =
+    encounterId && window !== "encounter"
+      ? [
+          encounterPeriod?.start && {
+            time: Date.parse(encounterPeriod.start),
+            label: t("plot_marker_encounter_start"),
+          },
+          encounterPeriod?.end && {
+            time: Date.parse(encounterPeriod.end),
+            label: t("plot_marker_encounter_end"),
+          },
+        ].filter((marker): marker is PlotMarker => !!marker)
+      : [];
+
   const gridStyle = {
     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
   };
@@ -219,6 +236,15 @@ export function PlotsBoard({
             {filled.length > 0 && view === "table" && (
               <PlotsTable charts={filled} />
             )}
+            {view === "chart" && !compact && (
+              <PlotMedicationLane
+                patientId={patientId}
+                encounterId={scopedToEncounter ? encounterId : undefined}
+                windowStart={windowStart}
+                timeDomain={axis.domain}
+                timeTicks={axis.ticks}
+              />
+            )}
             {filled.length > 0 && view === "chart" && (
               <div className="grid gap-4" style={gridStyle}>
                 {filled.map(({ group, data }) => (
@@ -231,6 +257,7 @@ export function PlotsBoard({
                     patientId={patientId}
                     encounterId={encounterId}
                     height={height}
+                    markers={markers}
                   />
                 ))}
               </div>

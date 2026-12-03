@@ -11,9 +11,16 @@ export type PlotWindow = (typeof PLOT_WINDOWS)[number];
 export const PLOT_VIEWS = ["chart", "table"] as const;
 export type PlotView = (typeof PLOT_VIEWS)[number];
 
-/** How a chart group draws its readings. */
-export const PLOT_CHART_TYPES = ["line", "range", "bar"] as const;
+/**
+ * How a chart group draws its readings: a line, a low-to-high bar (blood
+ * pressure), bars from zero (volumes), or a fluid balance of intake and
+ * output per period with the running balance.
+ */
+export const PLOT_CHART_TYPES = ["line", "range", "bar", "balance"] as const;
 export type PlotChartType = (typeof PLOT_CHART_TYPES)[number];
+
+export const PLOT_SERIES_ROLES = ["high", "low", "intake", "output"] as const;
+export type PlotSeriesRole = (typeof PLOT_SERIES_ROLES)[number];
 
 /**
  * A band of values and what a reading in it means. Both bounds are inclusive,
@@ -33,8 +40,11 @@ export interface PlotSeries {
   label: string;
   /** Every code that records this measurement. Their readings form one series. */
   codes: Code[];
-  /** On a range chart, the end of the bar that this series draws. */
-  role?: "high" | "low";
+  /**
+   * On a range chart, the end of the bar that this series draws. On a balance
+   * chart, whether the series is fluid in or out; other series are left out.
+   */
+  role?: PlotSeriesRole;
   /** Default reference ranges, in the unit of the group. */
   ranges: PlotRange[];
 }
@@ -51,6 +61,11 @@ export interface PlotGroup {
   unit?: Code;
   /** Decimal places shown for values. */
   precision?: number;
+  /**
+   * On a balance chart, the hours in each period, counted from local
+   * midnight: 24 for days, 8 or 12 for shifts. Defaults to 24.
+   */
+  bucketHours?: number;
   /** Axis bounds to show at least. The axis grows to fit readings outside them. */
   yAxis?: { min?: number; max?: number };
   series: PlotSeries[];
@@ -93,7 +108,7 @@ const rangeSchema = z
 const seriesSchema = z.object({
   label: z.string().trim().optional(),
   codes: z.array(codeSchema).min(1),
-  role: z.enum(["high", "low"]).optional(),
+  role: z.enum(PLOT_SERIES_ROLES).optional(),
   ranges: z.array(rangeSchema).default([]),
 });
 
@@ -103,6 +118,13 @@ const groupSchema = z.object({
   type: z.enum(PLOT_CHART_TYPES).default("line"),
   unit: codeSchema.optional(),
   precision: z.number().int().min(0).max(6).optional(),
+  bucketHours: z
+    .number()
+    .int()
+    .refine((hours) => hours > 0 && 24 % hours === 0, {
+      message: "Periods must divide a day evenly",
+    })
+    .optional(),
   yAxis: z.object({ min: bound.optional(), max: bound.optional() }).optional(),
   series: z.array(seriesSchema),
 });

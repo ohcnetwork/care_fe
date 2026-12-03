@@ -8,6 +8,7 @@ import dayjs from "@/Utils/dayjs";
 import { formatName } from "@/Utils/utils";
 
 import { formatRange, formatValue } from "./plotAxis";
+import type { BalanceBucket } from "./plotBalance";
 import type { PlotPoint, PlotSeriesData } from "./plotData";
 import { PlotFlagChip } from "./PlotFlagChip";
 import { normalBand } from "./referenceRange";
@@ -16,6 +17,9 @@ interface PlotReadingDetailsProps {
   group: PlotGroup;
   data: PlotSeriesData[];
   time: number;
+  /** On a balance chart, the period picked. */
+  bucket?: BalanceBucket;
+  bucketLabel?: (bucket: BalanceBucket) => string;
 }
 
 /** Everything recorded with the readings of a chart at one time. */
@@ -23,8 +27,19 @@ export function PlotReadingDetails({
   group,
   data,
   time,
+  bucket,
+  bucketLabel,
 }: PlotReadingDetailsProps) {
   const { t } = useTranslation();
+  if (bucket) {
+    return (
+      <PlotBalanceDetails
+        group={group}
+        bucket={bucket}
+        label={bucketLabel?.(bucket) ?? ""}
+      />
+    );
+  }
   const readings = data.flatMap(({ series, points }) =>
     points
       .filter((point) => point.time === time)
@@ -99,6 +114,61 @@ export function PlotReadingDetails({
           {t("plot_entered_by", { name: names.join(", ") })}
         </p>
       )}
+    </div>
+  );
+}
+
+/** The sources and totals of one period of a fluid balance. */
+function PlotBalanceDetails({
+  group,
+  bucket,
+  label,
+}: {
+  group: PlotGroup;
+  bucket: BalanceBucket;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  const unit = group.unit?.display ?? "";
+  const format = (value: number) => formatValue(value, group.precision);
+  const signed = (value: number) =>
+    `${value > 0 ? "+" : value < 0 ? "−" : ""}${format(Math.abs(value))}`;
+  const row = (name: string, value: string, strong = false) => (
+    <div key={name} className="flex items-baseline justify-between gap-2">
+      <dt className={strong ? "font-medium" : "text-muted-foreground"}>
+        {name}
+      </dt>
+      <dd
+        className={
+          strong ? "font-semibold tabular-nums" : "tabular-nums text-foreground"
+        }
+      >
+        {value} <span className="text-xs text-muted-foreground">{unit}</span>
+      </dd>
+    </div>
+  );
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="font-semibold">{group.title}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+      </div>
+      <dl className="space-y-1">
+        {bucket.intake.map((part) =>
+          row(part.series.label, format(part.value)),
+        )}
+        {row(t("plot_balance_total_in"), format(bucket.totalIn), true)}
+      </dl>
+      <dl className="space-y-1">
+        {bucket.output.map((part) =>
+          row(part.series.label, format(part.value)),
+        )}
+        {row(t("plot_balance_total_out"), format(bucket.totalOut), true)}
+      </dl>
+      <dl className="space-y-1 border-t border-border pt-2">
+        {row(t("plot_balance_net"), signed(bucket.net), true)}
+        {row(t("plot_balance_running_total"), signed(bucket.cumulative))}
+      </dl>
     </div>
   );
 }

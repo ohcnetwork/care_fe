@@ -20,9 +20,14 @@ import dayjs from "@/Utils/dayjs";
 import { formatName, relativeTime } from "@/Utils/utils";
 
 import { type Domain, formatRange, formatValue } from "./plotAxis";
+import { type BalanceBucket, buildBalance } from "./plotBalance";
 import {
+  balanceShades,
+  INTAKE_SWATCH,
   latestReference,
+  OUTPUT_SWATCH,
   PlotChart,
+  type PlotMarker,
   type PlotScales,
   type PlotSelection,
   SERIES_SWATCH,
@@ -64,6 +69,14 @@ interface PlotCardProps {
   patientId: string;
   encounterId?: string;
   height?: number;
+  markers?: PlotMarker[];
+}
+
+/** "3 Dec" for a day, "3 Dec, 08:00–16:00" for a shift. */
+function bucketLabel(bucket: BalanceBucket, bucketHours = 24) {
+  return bucketHours === 24
+    ? dayjs(bucket.start).format("D MMM")
+    : `${dayjs(bucket.start).format("D MMM, HH:mm")}–${dayjs(bucket.end).format("HH:mm")}`;
 }
 
 /**
@@ -78,6 +91,7 @@ export function PlotCard({
   patientId,
   encounterId,
   height = 220,
+  markers,
 }: PlotCardProps) {
   const { t } = useTranslation();
   const hover = usePlotHover();
@@ -85,11 +99,19 @@ export function PlotCard({
   const [selection, setSelection] = useState<PlotSelection>();
   const scalesRef = useRef<PlotScales | null>(null);
 
-  const times = [
-    ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
-  ].sort((a, b) => a - b);
+  // A balance chart moves between periods; other charts between readings.
+  const buckets =
+    group.type === "balance"
+      ? buildBalance(data, group.bucketHours)
+      : undefined;
+  const times = buckets
+    ? buckets.map((bucket) => bucket.time)
+    : [
+        ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
+      ].sort((a, b) => a - b);
   const hovered = hover !== undefined && times.includes(hover.time);
   const focusTime = hovered ? hover.time : times.at(-1);
+  const focusBucket = buckets?.find((bucket) => bucket.time === focusTime);
   const readings = readingsAt(data, focusTime);
   const shown = readings.filter((reading) => reading.point);
   const firstPoint = shown[0]?.point;
@@ -100,8 +122,11 @@ export function PlotCard({
     firstPoint?.unit?.code ||
     "";
 
-  const value =
-    group.type === "range"
+  const value = buckets
+    ? focusBucket
+      ? signed(focusBucket.net, group.precision)
+      : "–"
+    : group.type === "range"
       ? readings
           .map((reading) =>
             reading.point
@@ -144,26 +169,40 @@ export function PlotCard({
   );
   const normal = normalBand(latestReference(rangeSeries)?.bands ?? []);
   const lastRangePoint = rangeSeries?.points.at(-1);
-  const referenceText = lastRangePoint?.reference.unitMismatch
-    ? t("plot_range_hidden_unit", {
-        unit: lastRangePoint.unit?.display || lastRangePoint.unit?.code,
-      })
-    : normal
-      ? data.length > 1
-        ? t("plot_series_normal_range", {
-            series: rangeSeries?.series.label,
-            range: formatRange(normal, group.precision),
-            unit,
-          })
-        : t("plot_normal_range", {
-            range: formatRange(normal, group.precision),
-            unit,
-          })
-      : unit;
+  const referenceText = buckets
+    ? focusBucket
+      ? t("plot_balance_running", {
+          value: signed(focusBucket.cumulative, group.precision),
+          unit,
+        })
+      : unit
+    : lastRangePoint?.reference.unitMismatch
+      ? t("plot_range_hidden_unit", {
+          unit: lastRangePoint.unit?.display || lastRangePoint.unit?.code,
+        })
+      : normal
+        ? data.length > 1
+          ? t("plot_series_normal_range", {
+              series: rangeSeries?.series.label,
+              range: formatRange(normal, group.precision),
+              unit,
+            })
+          : t("plot_normal_range", {
+              range: formatRange(normal, group.precision),
+              unit,
+            })
+        : unit;
 
   const enteredBy = firstPoint?.observation.data_entered_by;
-  const timeText =
-    focusTime === undefined
+  const timeText = focusBucket
+    ? [
+        t("plot_balance_in_out", {
+          intake: formatValue(focusBucket.totalIn, group.precision),
+          output: formatValue(focusBucket.totalOut, group.precision),
+        }),
+        bucketLabel(focusBucket, group.bucketHours),
+      ].join(" · ")
+    : focusTime === undefined
       ? undefined
       : hovered
         ? [
@@ -175,14 +214,20 @@ export function PlotCard({
         : relativeTime(focusTime);
 
   const primary = data[0]?.points ?? [];
-  const summary = t("plot_chart_summary", {
-    title: group.title,
-    count: primary.length,
-    value: `${value} ${unit}`.trim(),
-    outOfRange: primary.filter(
-      (point) => point.flag && point.flag.severity !== "normal",
-    ).length,
-  });
+  const summary = buckets
+    ? t("plot_balance_summary", {
+        title: group.title,
+        count: buckets.length,
+        value: `${value} ${unit}`.trim(),
+      })
+    : t("plot_chart_summary", {
+        title: group.title,
+        count: primary.length,
+        value: `${value} ${unit}`.trim(),
+        outOfRange: primary.filter(
+          (point) => point.flag && point.flag.severity !== "normal",
+        ).length,
+      });
 
   const step = (offset: number) => {
     if (!times.length) return;
@@ -196,8 +241,11 @@ export function PlotCard({
   // from the keyboard.
   const selectHovered = () => {
     const scales = scalesRef.current;
-    if (focusTime === undefined || !scales || !shown.length) return;
-    const values = shown.map((reading) => reading.point!.value);
+    if (focusTime === undefined || !scales) return;
+    if (!shown.length && !focusBucket) return;
+    const values = focusBucket
+      ? [focusBucket.totalIn, focusBucket.cumulative, 0]
+      : shown.map((reading) => reading.point!.value);
     setSelection({
       time: focusTime,
       left: scales.x(focusTime),
@@ -253,7 +301,41 @@ export function PlotCard({
         </div>
       </div>
 
-      {data.length > 1 && group.type !== "range" && (
+      {buckets && (
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {group.series
+            .filter(
+              (series) => series.role === "intake" || series.role === "output",
+            )
+            .map((series) => {
+              const shade = balanceShades(group).get(series.id) ?? 0;
+              const part = focusBucket?.[
+                series.role as "intake" | "output"
+              ].find((candidate) => candidate.series.id === series.id);
+              return (
+                <li key={series.id} className="flex items-center gap-1">
+                  <span
+                    className={cn(
+                      "size-2 rounded-sm",
+                      series.role === "intake"
+                        ? INTAKE_SWATCH[shade]
+                        : OUTPUT_SWATCH[shade],
+                    )}
+                    aria-hidden="true"
+                  />
+                  {series.label}
+                  {part && (
+                    <span className="font-medium text-foreground tabular-nums">
+                      {formatValue(part.value, group.precision)}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+        </ul>
+      )}
+
+      {!buckets && data.length > 1 && group.type !== "range" && (
         <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {readings.map((reading, index) => (
             <li key={data[index].series.id} className="flex items-center gap-1">
@@ -310,6 +392,7 @@ export function PlotCard({
           height={height}
           onSelect={setSelection}
           scalesRef={scalesRef}
+          markers={markers}
         />
         <Popover
           open={!!selection}
@@ -329,6 +412,10 @@ export function PlotCard({
                 group={group}
                 data={data}
                 time={selection.time}
+                bucket={buckets?.find(
+                  (bucket) => bucket.time === selection.time,
+                )}
+                bucketLabel={(bucket) => bucketLabel(bucket, group.bucketHours)}
               />
             )}
           </PopoverContent>
