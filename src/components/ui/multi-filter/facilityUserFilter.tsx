@@ -76,7 +76,7 @@ function FacilityUserFilterDropdown({
       <Avatar
         imageUrl={user.profile_picture_url}
         name={formatName(user, true)}
-        className="size-5 rounded-full"
+        className="size-5"
       />
       <span className="truncate">
         {mine ? t("mine") : formatName(user)}
