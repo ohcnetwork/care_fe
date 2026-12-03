@@ -1,7 +1,44 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+} from "@playwright/test";
 
 export const DEFAULT_DISPOSABLE_USER_PASSWORD = "Ohcn@123";
+
+/** A signed-in browser state, as `browser.newContext({ storageState })` takes it. */
+export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+/**
+ * Signs `username` in through the login page and returns the signed-in
+ * storage state, for specs that act as a user they created. The login
+ * context is closed even when the sign-in fails.
+ */
+export async function signIn(
+  browser: Browser,
+  { username, password }: { username: string; password: string },
+): Promise<StorageState> {
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/login");
+    await page.getByRole("textbox", { name: /username/i }).fill(username);
+    await page.getByLabel(/^password$/i).fill(password);
+    await page.getByRole("button", { name: /^sign in$/i }).click();
+    await expect(
+      page.getByRole("heading", {
+        name: /^Good (Morning|Afternoon|Evening), .+/,
+      }),
+    ).toBeVisible();
+    return await context.storageState();
+  } finally {
+    await context.close();
+  }
+}
 
 export interface DisposableUser {
   username: string;

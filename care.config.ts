@@ -264,6 +264,14 @@ const careConfig = {
     ? parseInt(env.REACT_APP_MAX_FILE_UPLOAD_SIZE_MB, 10)
     : 5,
 
+  // Kept in sync with the backend's QUESTIONNAIRE_ERRORED_TIME_LIMIT_MINUTES:
+  // how long after submission a user who is not a superuser may mark a
+  // questionnaire response as entered in error, and so edit it.
+  questionnaireResponseEditWindowMinutes:
+    env.REACT_QUESTIONNAIRE_RESPONSE_EDIT_WINDOW_MINUTES
+      ? parseInt(env.REACT_QUESTIONNAIRE_RESPONSE_EDIT_WINDOW_MINUTES, 10)
+      : 120,
+
   pagination: {
     limitOffset: {
       /**

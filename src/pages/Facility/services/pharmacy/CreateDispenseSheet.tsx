@@ -168,7 +168,6 @@ export function CreateDispenseSheet({
 
         <SheetBody>
           <PatientIdentifierSelector
-            facilityId={facilityId}
             selectedPatient={selectedPatient}
             onPatientSelect={handlePatientSelect}
             onClearPatient={handleClearPatient}

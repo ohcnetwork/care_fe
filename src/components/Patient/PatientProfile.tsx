@@ -22,6 +22,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { patientShowSearch } from "@/lib/router/search/patient";
 import patientApi from "@/types/emr/patient/patientApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   PatientDeceasedInfo,
   PatientHeader,
@@ -167,20 +168,20 @@ const PatientProfileContent = (props: PatientProfileProps) => {
                   {/* Add link to patient home page */}
 
                   <div className="mt-2 h-full space-y-2">
-                    <Button asChild variant="outline" className="w-full">
-                      <HrefLink
-                        href={`/facility/${facilityId}/patients/home?${new URLSearchParams(
-                          {
-                            phone_number: patientData.phone_number,
-                            year_of_birth:
-                              patientData.year_of_birth?.toString() ?? "",
-                            partial_id: patientData.id.slice(0, 5),
-                          },
-                        ).toString()}`}
-                      >
-                        {t("patient_home")}
-                      </HrefLink>
-                    </Button>
+                    <ButtonHrefLink
+                      variant="outline"
+                      className="w-full"
+                      href={`/facility/${facilityId}/patients/home?${new URLSearchParams(
+                        {
+                          phone_number: patientData.phone_number,
+                          year_of_birth:
+                            patientData.year_of_birth?.toString() ?? "",
+                          partial_id: patientData.id.slice(0, 5),
+                        },
+                      ).toString()}`}
+                    >
+                      {t("patient_home")}
+                    </ButtonHrefLink>
                     <div className="space-y-3 text-left text-lg font-semibold text-secondary-900">
                       <div className="space-y-2">
                         <PLUGIN_Component

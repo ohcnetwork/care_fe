@@ -120,7 +120,7 @@ function quantityUnitStillAvailable(
 /** Filters one response's `values` down to entries still compatible with
  *  the CURRENT question's options — choice/quantity only; every other
  *  type's entries pass through untouched (nothing to narrow). */
-function filterAvailableEntries(
+export function filterAvailableEntries(
   question: Question,
   values: ResponseValue[],
 ): { kept: ResponseValue[]; anyDropped: boolean } {

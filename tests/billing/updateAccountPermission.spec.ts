@@ -21,7 +21,7 @@ test.describe("Account Management Permissions", () => {
 
       // Navigate to account detail page
       await page
-        .getByRole("button", { name: /go to account/i })
+        .getByRole("link", { name: /go to account/i })
         .first()
         .click();
 
@@ -47,7 +47,7 @@ test.describe("Account Management Permissions", () => {
 
       // Navigate to account detail page
       await page
-        .getByRole("button", { name: /go to account/i })
+        .getByRole("link", { name: /go to account/i })
         .first()
         .click();
 
@@ -69,7 +69,7 @@ test.describe("Account Management Permissions", () => {
     test("cannot edit or rebalance accounts", async ({ page }) => {
       // Navigate to account detail page
       await page
-        .getByRole("button", { name: /go to account/i })
+        .getByRole("link", { name: /go to account/i })
         .first()
         .click();
 
@@ -77,11 +77,11 @@ test.describe("Account Management Permissions", () => {
       const accountEditButton = page
         .getByRole("button", { name: /edit/i })
         .nth(0);
-      await expect(accountEditButton).not.toBeVisible();
+      await expect(accountEditButton).toBeHidden();
 
       // Verify Rebalance button is not visible
       const rebalanceButton = page.getByRole("button", { name: /rebalance/i });
-      await expect(rebalanceButton).not.toBeVisible();
+      await expect(rebalanceButton).toBeHidden();
     });
   });
 });

@@ -108,15 +108,16 @@ function LanguageSelect() {
 
 /**
  * Full-page frame shared by the public auth screens (login, 2FA, password
- * reset), following the careui staff-sign-in-01 block.
+ * reset), following the careui staff-sign-in-01 block. Mobile scrolls as a
+ * document so the keyboard cannot pin the logo strip above the form.
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const customDescriptionHtml = __CUSTOM_DESCRIPTION_HTML__;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-primary bg-linear-to-b from-primary via-primary-700 via-90% to-primary to-98% px-0.5 pt-0.5">
-      <main className="relative isolate flex min-h-0 flex-1 flex-col items-center gap-4 overflow-x-hidden overflow-y-auto rounded-t-md rounded-b-2xl border-2 border-primary-900 bg-background p-2 md:px-4 md:pt-12 md:pb-6 dark:border-primary-600">
+    <div className="flex min-h-svh flex-col bg-primary bg-linear-to-b from-primary via-primary-700 via-90% to-primary to-98% px-0.5 pt-0.5 md:h-dvh md:min-h-0 md:overflow-hidden">
+      <main className="relative isolate flex min-h-0 flex-1 flex-col items-center gap-4 rounded-t-md rounded-b-2xl border-2 border-primary-900 bg-background p-2 md:overflow-x-hidden md:overflow-y-auto md:px-4 md:pt-12 md:pb-6 dark:border-primary-600">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,var(--color-primary)_1px,transparent_1px)] bg-size-[16px_16px] opacity-10"
@@ -162,7 +163,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </div>
           <LanguageSelect />
         </div>
-        <footer className="relative z-10 mt-auto flex w-full max-w-2xl flex-col items-center gap-2 pt-2 text-center text-sm leading-6 text-muted-foreground md:mt-0">
+        <footer className="relative z-10 mt-auto flex w-full max-w-2xl flex-col items-center gap-2 py-2 text-center text-sm leading-6 text-muted-foreground md:mt-0">
           {customDescriptionHtml && (
             <div dangerouslySetInnerHTML={{ __html: customDescriptionHtml }} />
           )}

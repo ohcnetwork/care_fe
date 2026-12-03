@@ -107,9 +107,13 @@ export function ShortcutProvider({
         return undefined;
       }
 
-      // Search through current context hierarchy + global
+      // Search through current context hierarchy + global, unless the
+      // context turns the global shortcuts off.
       const allContexts = expandShortcutContext(subContext || "");
-      const contextsToSearch = ["global", ...allContexts];
+      const contextsToSearch = [
+        ...(subContext?.includes("-global") ? [] : ["global"]),
+        ...allContexts,
+      ];
 
       for (const context of contextsToSearch) {
         const contextActions = actionsJson[context as keyof typeof actionsJson];

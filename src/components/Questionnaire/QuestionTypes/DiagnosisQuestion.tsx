@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
+import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
@@ -56,7 +57,7 @@ import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { cn } from "@/lib/utils";
-import { Code } from "@/types/base/code/code";
+import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   DIAGNOSIS_CLINICAL_STATUS,
   DIAGNOSIS_CLINICAL_STATUS_COLORS,
@@ -92,6 +93,7 @@ interface DiagnosisQuestionProps {
 
 const DIAGNOSIS_INITIAL_VALUE: Omit<DiagnosisRequest, "encounter"> = {
   code: { code: "", display: "", system: "" },
+  body_site: null,
   clinical_status: "active",
   verification_status: "confirmed",
   severity: "moderate",
@@ -252,6 +254,15 @@ function DiagnosisDetailsForm({
         />
       </div>
       <div className="space-y-2">
+        <Label className="text-sm">{t("body_site")}</Label>
+        <BodySiteSelect
+          value={diagnosis.body_site}
+          clearable={!diagnosis.id}
+          onChange={(body_site) => onUpdate({ body_site })}
+          disabled={disabled}
+        />
+      </div>
+      <div className="space-y-2">
         <Label className="text-sm">{t("status")}</Label>
         <ClinicalStatusSelect
           status={diagnosis.clinical_status || "active"}
@@ -301,6 +312,8 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
   return {
     id: diagnosis.id,
     code: diagnosis.code,
+    // The API returns `{}` when no site is set; sending that back fails validation.
+    body_site: isCodePresent(diagnosis.body_site) ? diagnosis.body_site : null,
     clinical_status: diagnosis.clinical_status,
     verification_status: diagnosis.verification_status,
     severity: diagnosis.severity,
@@ -415,22 +428,29 @@ export function DiagnosisQuestion({
       return;
     }
 
+    const draft = {
+      ...DIAGNOSIS_INITIAL_VALUE,
+      onset: { onset_datetime: dateQueryString(new Date()) },
+      code,
+    };
+    setNewDiagnosis(draft);
+
     if (isMobile) {
-      setNewDiagnosis({
-        ...DIAGNOSIS_INITIAL_VALUE,
-        code,
-      });
       setShowDiagnosisSelection(true);
     } else {
-      addNewDiagnosis(code);
+      // Not `newDiagnosis`: until re-render it can hold an unconfirmed mobile sheet.
+      addNewDiagnosis(code, draft);
     }
   };
 
-  const addNewDiagnosis = (code: Code) => {
+  const addNewDiagnosis = (
+    code: Code,
+    draft: Partial<DiagnosisRequest> = newDiagnosis,
+  ) => {
     const newDiagnoses = [
       ...sortedDiagnoses,
       {
-        ...newDiagnosis,
+        ...draft,
         code,
         category: selectedCategory,
       } as DiagnosisRequest,
@@ -559,6 +579,12 @@ export function DiagnosisQuestion({
                   render: (code: Code) => code?.display || "-",
                 },
                 {
+                  key: "body_site",
+                  label: t("body_site"),
+                  render: (bodySite?: Code | null) =>
+                    isCodePresent(bodySite) ? bodySite.display : "-",
+                },
+                {
                   key: "clinical_status",
                   label: t("status"),
                   render: (status: string) => (
@@ -611,7 +637,7 @@ export function DiagnosisQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -791,6 +817,15 @@ const DiagnosisTableRow = ({
               {t(`Diagnosis_${diagnosis.category}__title`)}
             </div>
           </div>
+          <div className="mt-1">
+            <BodySiteSelect
+              compact
+              value={diagnosis.body_site}
+              clearable={!diagnosis.id}
+              onChange={(body_site) => onUpdate?.({ body_site })}
+              disabled={disabled}
+            />
+          </div>
         </TableCell>
         <TableCell className="py-1">
           <CombinedDatePicker
@@ -875,7 +910,7 @@ const DiagnosisTableRow = ({
       </TableRow>
       {showNotes && (
         <TableRow>
-          <TableCell colSpan={5} className="px-4 py-2">
+          <TableCell colSpan={6} className="px-4 py-2">
             <DiagnosisNotesInput
               note={diagnosis.note}
               onChange={(e) => onUpdate?.({ note: e.target.value })}
@@ -974,6 +1009,12 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
                 </div>
                 {!isOpen && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+                    {isCodePresent(diagnosis.body_site) && (
+                      <>
+                        <span>{diagnosis.body_site.display}</span>
+                        <span className="text-gray-300">|</span>
+                      </>
+                    )}
                     <span>
                       {t("diagnosed_on")}{" "}
                       {diagnosis.onset?.onset_datetime

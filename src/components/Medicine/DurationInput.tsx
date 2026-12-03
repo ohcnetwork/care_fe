@@ -8,14 +8,16 @@ import {
   Clock,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import type { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { ComboboxInput } from "@/components/ui/combobox-input";
+import {
+  DateRangePicker,
+  type DateRangeValue,
+} from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -93,9 +95,6 @@ export function DurationInput({
   const [rHigh, setRHigh] = useState("7");
   const [rUnit, setRUnit] = useState<RangeUnit>("d");
 
-  // Period calendar draft.
-  const [draftRange, setDraftRange] = useState<DateRange | undefined>();
-
   const inputValue = typing ? search : value ? formatTimingBounds(value) : "";
 
   const suggestions = useMemo(() => {
@@ -140,16 +139,13 @@ export function DurationInput({
     }
   };
 
-  const seedPeriod = () => {
-    setDraftRange(
-      value?.type === "period"
-        ? {
-            from: parseLocalDate(dateOnly(value.value.start)),
-            to: parseLocalDate(dateOnly(value.value.end)),
-          }
-        : undefined,
-    );
-  };
+  const periodValue: DateRangeValue | undefined =
+    value?.type === "period"
+      ? {
+          from: parseLocalDate(dateOnly(value.value.start)),
+          to: parseLocalDate(dateOnly(value.value.end)),
+        }
+      : undefined;
 
   // Preload the editor matching the current bound when the dropdown opens.
   const preloadView = () => {
@@ -158,7 +154,6 @@ export function DurationInput({
       seedRange();
       setView("range");
     } else if (value?.type === "period") {
-      seedPeriod();
       setView("period");
     } else {
       setView("list");
@@ -200,13 +195,13 @@ export function DurationInput({
     reset();
   };
 
-  const commitPeriod = () => {
-    if (!draftRange?.from || !draftRange?.to) return;
+  const commitPeriod = (range: DateRangeValue) => {
+    if (!range.from || !range.to) return;
     onChange({
       type: "period",
       value: {
-        start: dateOnlyToIso(format(draftRange.from, "yyyy-MM-dd")),
-        end: dateOnlyToIso(format(draftRange.to, "yyyy-MM-dd"), true),
+        start: dateOnlyToIso(format(range.from, "yyyy-MM-dd")),
+        end: dateOnlyToIso(format(range.to, "yyyy-MM-dd"), true),
       },
     });
     setOpen(false);
@@ -237,7 +232,9 @@ export function DurationInput({
       onFocus={() => inputRef.current?.select()}
       contentClassName={cn(
         "max-w-[calc(100vw-2rem)]",
-        view === "period" ? "w-auto" : "w-72",
+        view === "period"
+          ? "w-80 max-h-(--available-height) overflow-y-auto"
+          : "w-72",
       )}
       className={cn(
         "text-sm",
@@ -310,10 +307,7 @@ export function DurationInput({
             <Button
               variant="ghost"
               type="button"
-              onClick={() => {
-                seedPeriod();
-                setView("period");
-              }}
+              onClick={() => setView("period")}
               className="justify-start whitespace-normal flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
             >
               <CalendarIcon className="size-4 shrink-0" />
@@ -387,36 +381,16 @@ export function DurationInput({
       )}
 
       {view === "period" && (
-        <>
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => setView("list")}
-            className="justify-start whitespace-normal flex w-full items-center gap-2 border-b px-3 py-2.5 text-left text-sm font-medium"
-          >
-            <ChevronLeft className="size-4 text-muted-foreground" />
-            {t("duration_set_period")}
-          </Button>
-          <div className="flex justify-center p-2">
-            <Calendar
-              className="[--cell-size:min(--spacing(10),calc((100vw-4rem)/7))]"
-              mode="range"
-              selected={draftRange}
-              onSelect={setDraftRange}
-              numberOfMonths={1}
-              autoFocus
-            />
-          </div>
-          <div className="flex justify-end border-t px-3 py-2.5">
-            <Button
-              size="sm"
-              onClick={commitPeriod}
-              disabled={!draftRange?.from || !draftRange?.to}
-            >
-              {t("done")}
-            </Button>
-          </div>
-        </>
+        <DateRangePicker
+          variant="panel"
+          title={t("custom_date_range")}
+          onBack={() => setView("list")}
+          autoFocus
+          allowOpenEnded={false}
+          value={periodValue}
+          onApply={commitPeriod}
+          className="md:w-full"
+        />
       )}
     </ComboboxInput>
   );
