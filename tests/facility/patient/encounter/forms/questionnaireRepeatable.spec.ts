@@ -37,6 +37,10 @@ const CHOICES = [{ value: "Mild" }, { value: "Severe" }];
 const quantityShown = (amount: string) =>
   new RegExp(`${amount}\\s*mg\\s*milligram`);
 
+/** How a date picker is opened: a click, or Enter for one another control
+ *  covers. */
+type PickerOpen = "click" | "keyboard";
+
 /** Picks a day in the block's first empty date picker and types a time into
  *  `time`: the typed 24-hour time, and how a card shows it. */
 async function answerDateTime(
@@ -45,8 +49,9 @@ async function answerDateTime(
   day: "today" | "other",
   time: Locator,
   [typed, shownTime]: [string, string],
+  open: PickerOpen = "click",
 ): Promise<Answer> {
-  const picked = await pickCalendarDay(block, page, day);
+  const picked = await pickCalendarDay(block, page, day, open);
   await time.fill(typed);
   return {
     submitted: new Date(`${picked.iso}T${typed}:00`).toISOString(),
@@ -59,7 +64,12 @@ async function answerDateTime(
 interface TypeCase {
   type: string;
   extra?: Partial<FormQuestion>;
-  answer: (block: Locator, page: Page, variant: 0 | 1) => Promise<Answer>;
+  answer: (
+    block: Locator,
+    page: Page,
+    variant: 0 | 1,
+    open: PickerOpen,
+  ) => Promise<Answer>;
 }
 
 function typedCase(
@@ -96,24 +106,26 @@ const EVERY_TYPE: TypeCase[] = [
   },
   {
     type: "date",
-    answer: async (block, page, variant) => {
+    answer: async (block, page, variant, open) => {
       const picked = await pickCalendarDay(
         block,
         page,
         variant === 0 ? "today" : "other",
+        open,
       );
       return { submitted: picked.iso, shown: picked.shown };
     },
   },
   {
     type: "dateTime",
-    answer: (block, page, variant) =>
+    answer: (block, page, variant, open) =>
       answerDateTime(
         block,
         page,
         variant === 0 ? "today" : "other",
         block.locator('input[type="time"]'),
         variant === 0 ? ["08:30", "08:30 AM"] : ["20:45", "08:45 PM"],
+        open,
       ),
   },
   {
@@ -343,12 +355,13 @@ async function answerEveryType(
   questions: FormQuestion[],
   path: RowPath,
   variant: 0 | 1,
+  open: PickerOpen = "click",
 ): Promise<Answer[]> {
   const answers: Answer[] = [];
   for (const [index, { answer }] of EVERY_TYPE.entries()) {
     const block = questionAt(page, questions[index], path);
     await block.scrollIntoViewIfNeeded();
-    answers.push(await answer(block, page, variant));
+    answers.push(await answer(block, page, variant, open));
   }
   return answers;
 }
@@ -408,7 +421,8 @@ function sectionRows(section: Locator): Locator {
   return section.locator("xpath=./section");
 }
 
-/** `rows` show exactly these questions, in order, with these answers. */
+/** `rows` show exactly these questions, in order, with these answers; a
+ *  pattern must match an answer's whole text. */
 async function expectAnswerRows(
   rows: Locator,
   expected: [label: string, shown: string | RegExp][],
@@ -420,7 +434,11 @@ async function expectAnswerRows(
     await expect(
       rows.nth(index).locator("xpath=./td[last()] | ./dd"),
       label,
-    ).toHaveText(shown);
+    ).toHaveText(
+      typeof shown === "string"
+        ? shown
+        : new RegExp(`^(?:${shown.source})$`, shown.flags),
+    );
   }
 }
 
@@ -512,11 +530,17 @@ function expectVisitsSubmitted(
   expect(rows).toHaveLength(visits.length);
   for (const [row, { reason, amounts }] of visits.entries()) {
     expect(submittedValues(rows?.[row], form.reason)).toEqual([reason]);
-    // A visit without doses sends no Doses entry at all.
+    if (!amounts.length) {
+      // A visit without doses sends no Doses entry at all.
+      expect(
+        rows?.[row]?.some(({ question_id }) => question_id === form.doses.id),
+      ).toBe(false);
+      continue;
+    }
     expect(
       submittedRows(rows?.[row], form.doses)?.map((dose) =>
         submittedValues(dose, form.amount),
-      ) ?? [],
+      ),
     ).toEqual(amounts.map((amount) => [amount]));
   }
 }
@@ -534,6 +558,10 @@ async function expectVisitsShown(
       [form.reason.text, reason],
     ]);
     const doses = responseSection(visit, form.doses.text);
+    if (!amounts.length) {
+      await expect(doses).toHaveCount(0);
+      continue;
+    }
     await expect(sectionRows(doses)).toHaveCount(amounts.length);
     for (const [dose, amount] of amounts.entries()) {
       await expectAnswerRows(
@@ -546,9 +574,9 @@ async function expectVisitsShown(
   }
 }
 
-/** The encounter overview (Updates tab) of the encounter `fillPath` fills. */
-const updatesPath = (fillPath: string) =>
-  fillPath.replace(/\/questionnaire\/[^/]+$/, "/updates");
+/** A tab of the encounter that `fillPath` fills. */
+const encounterTabPath = (fillPath: string, tab: "updates" | "responses") =>
+  fillPath.replace(/\/questionnaire\/[^/]+$/, `/${tab}`);
 
 /**
  * Repeatable, set in the studio and filled on a real encounter: each answer
@@ -704,12 +732,7 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
   test("groups nested three deep, repeating and not, keep every row's answers apart", async ({
     page,
   }) => {
-    // Known bug: a group inside a group is laid out as one cell of its
-    // parent's grid, so three levels down each row is a few dozen pixels
-    // wide and a question's Add note button covers the next question's date
-    // picker. Remove this once nested groups get their parent's full width.
-    test.fail();
-    test.setTimeout(300_000);
+    test.slow();
     // Visit (repeats)
     //   Visit reason
     //   Examination (does not repeat)
@@ -748,6 +771,10 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
     const firstMedication: RowPath = [...firstVisit, [medications, 0]];
     const findingAnswers: Answer[][][] = [[], []];
     const doseAnswers: [Answer, Answer][] = [];
+    // Three groups deep, a question's Add note button covers the next
+    // question's date picker (the next test), so those pickers are opened
+    // with the keyboard here.
+    const deepPickers: PickerOpen = "keyboard";
 
     await test.step("Studio: tick Repeatable on the nested groups and on Medicine, and save", async () => {
       await setBehaviourOnEach(
@@ -788,6 +815,7 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
             findingFields,
             [...firstVisit, [findings, variant]],
             variant,
+            deepPickers,
           ),
         );
       }
@@ -819,6 +847,7 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
             day,
             givenAtBlock.locator('input[type="time"]'),
             [...clock],
+            deepPickers,
           ),
         ]);
       }
@@ -838,6 +867,7 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
           findingFields,
           [...secondVisit, [findings, 0]],
           1,
+          deepPickers,
         ),
       );
     });
@@ -967,6 +997,47 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
     await test.step("The Responses tab shows the same nesting", async () => {
       await expectVisitCard(await responsesTabCard(page, form.title));
     });
+  });
+
+  test("a date picker three groups deep opens with a mouse click", async ({
+    page,
+  }) => {
+    const findingFields = everyTypeQuestions("Finding");
+    const findings = studioQuestion("Findings", "group", {
+      repeats: true,
+      questions: findingFields,
+    });
+    const examination = studioQuestion("Examination", "group", {
+      questions: [formQuestion("Pulse", "integer"), findings],
+    });
+    const visit = studioQuestion("Visit", "group", {
+      repeats: true,
+      questions: [formQuestion("Visit reason", "string"), examination],
+    });
+    const form = await setUpForm([visit], "QV2 Repeatable");
+    const dateQuestion =
+      findingFields[EVERY_TYPE.findIndex(({ type }) => type === "date")];
+    const picker = questionAt(page, dateQuestion, [
+      [visit, 0],
+      [findings, 0],
+    ]).getByRole("button", { name: "Pick a date", exact: true });
+
+    await page.goto(form.fillPath);
+    await addGroupRows(repeatingGroupAt(page, visit), 1);
+    await addGroupRows(repeatingGroupAt(page, findings, [[visit, 0]]), 1);
+    await picker.scrollIntoViewIfNeeded();
+    await expect(picker).toBeVisible();
+
+    // Marked only once the form is set up, so a setup failure still fails.
+    test.fail(
+      true,
+      "Known bug: a group inside a group is laid out as one cell of its " +
+        "parent's grid, so three levels down the previous question's Add " +
+        "note button covers this picker. Remove once nested groups span " +
+        "their parent's full width.",
+    );
+    await picker.click({ timeout: 5_000 });
+    await expect(page.getByRole("grid")).toBeVisible();
   });
 
   test("Required on a repeating group needs a row, and a required question is checked in each row", async ({
@@ -1277,6 +1348,7 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
       { reason: "Follow-up", amounts: ["10", "25"] },
       { reason: "Annual review", amounts: ["30"] },
     ];
+    let originalId = "";
 
     await test.step("Encounter: submit two visits with their doses", async () => {
       await page.goto(form.fillPath);
@@ -1293,6 +1365,8 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
         .getByRole("menuitem", { name: "Amend response", exact: true })
         .click();
       await expect(page).toHaveURL(/edit_response=/);
+      originalId = new URL(page.url()).searchParams.get("edit_response") ?? "";
+      expect(originalId).not.toBe("");
       await expect(
         page.getByText("Amending a submitted response"),
       ).toBeVisible();
@@ -1316,12 +1390,23 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
     });
 
     await test.step("The encounter overview shows the amended rows", async () => {
-      await page.goto(updatesPath(form.fillPath));
+      await page.goto(encounterTabPath(form.fillPath, "updates"));
       const card = overviewCard(page, form.title).filter({
         hasText: "Annual review",
       });
       await expect(card).toHaveCount(1);
       await expectVisitsShown(card, visits, amended);
+    });
+
+    await test.step("The Responses tab marks the original response Entered in Error", async () => {
+      await page.goto(encounterTabPath(form.fillPath, "responses"));
+      const replaced = page
+        .locator(`#response-${originalId}`)
+        .filter({ hasText: form.title });
+      await expect(replaced.getByText("Entered in Error")).toBeVisible();
+      await expect(
+        replaced.getByText(visits.reason.text, { exact: true }),
+      ).toHaveCount(0);
     });
   });
 
@@ -1350,10 +1435,11 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
       await expectVisitsFilled(page, visits, answers);
     });
 
-    await test.step("Submit sends the restored rows as they were", async () => {
+    await test.step("Submit sends the restored rows as they were, and the overview shows them", async () => {
       await submitForm(page);
       await expectSubmitted(page);
       expectVisitsSubmitted(submissions.at(-1), visits, answers);
+      await expectVisitsShown(overviewCard(page, form.title), visits, answers);
     });
   });
 });

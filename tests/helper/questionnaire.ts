@@ -77,13 +77,15 @@ export async function pickToday(block: Locator, page: Page): Promise<string> {
 /**
  * Like `pickToday`, but `"other"` picks a different day of the same month
  * (the 1st, or the 2nd when today is the 1st), so two answers can differ.
- * Returns the day as submitted (`yyyy-MM-dd`) and as a response card
- * shows it (`dd/MM/yyyy`).
+ * `open: "keyboard"` opens the picker with Enter instead of a click, for a
+ * picker another control covers. Returns the day as submitted
+ * (`yyyy-MM-dd`) and as a response card shows it (`dd/MM/yyyy`).
  */
 export async function pickCalendarDay(
   block: Locator,
   page: Page,
   day: "today" | "other",
+  open: "click" | "keyboard" = "click",
 ): Promise<{ iso: string; shown: string }> {
   const emptyPickers = block.getByRole("button", {
     name: "Pick a date",
@@ -91,7 +93,11 @@ export async function pickCalendarDay(
   });
   await expect(emptyPickers.first()).toBeVisible();
   const before = await emptyPickers.count();
-  await emptyPickers.first().click();
+  if (open === "keyboard") {
+    await emptyPickers.first().press("Enter");
+  } else {
+    await emptyPickers.first().click();
+  }
   const today = await page
     .locator('[role="gridcell"][data-today]')
     .getAttribute("data-day");
@@ -99,8 +105,16 @@ export async function pickCalendarDay(
   const month = today.slice(0, 8);
   const iso =
     day === "today" ? today : `${month}${today.endsWith("-01") ? "02" : "01"}`;
+  // A date question's picker (calendar in a tab panel) stays open after a
+  // pick; a date-time question's closes itself, and an Escape it no longer
+  // catches would reach the fill page, whose Esc shortcut minimizes it.
+  const staysOpen =
+    (await page
+      .getByRole("grid")
+      .locator("xpath=ancestor::*[@role='tabpanel']")
+      .count()) > 0;
   await page.locator(`[role="gridcell"][data-day="${iso}"] button`).click();
-  await page.keyboard.press("Escape");
+  if (staysOpen) await page.keyboard.press("Escape");
   await expect(page.getByRole("grid")).toHaveCount(0);
   await expect(emptyPickers).toHaveCount(before - 1);
   return { iso, shown: format(parseISO(iso), "dd/MM/yyyy") };
