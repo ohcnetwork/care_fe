@@ -380,13 +380,13 @@ test("keeps the mobile search drawer opaque below browser chrome and the keyboar
     { height: 844, inset: 0 },
   ]) {
     await page.setViewportSize({ width: 390, height });
-    await expectDrawerBottomCoverage(drawer, inset, 120);
+    await expectDrawerBottomCoverage(drawer, inset);
     await expect(searchBox(page)).toBeInViewport();
     await expect(searchBox(page)).toBeFocused();
   }
 
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await expectDrawerBottomCoverage(drawer, 300, 120);
+  await expectDrawerBottomCoverage(drawer, 300);
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await headerSearch(page).click();

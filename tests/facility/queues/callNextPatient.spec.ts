@@ -546,6 +546,28 @@ test.describe("Queue board encounter button", () => {
     expect(creates).toHaveLength(1);
   });
 
+  test("opens the schedule's form after creating the encounter", async ({
+    page,
+  }) => {
+    const questionnaireId = faker.string.uuid();
+    const { patient, encounter, creates } = await mockServingToken(page, {
+      encounter_type: "amb",
+      organizations: [organization],
+      care_team: [],
+      questionnaire_id: questionnaireId,
+    });
+
+    await page.goto(queueBoardUrl);
+    await tokenCard(page, patient.name)
+      .getByRole("button", { name: "Encounter" })
+      .click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/encounter/${encounter.id}/questionnaire/${questionnaireId}`),
+    );
+    expect(creates).toHaveLength(1);
+  });
+
   test("opens the appointment's encounter form when the schedule has no defaults", async ({
     page,
   }) => {

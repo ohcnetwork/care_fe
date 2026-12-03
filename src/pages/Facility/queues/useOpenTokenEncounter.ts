@@ -93,16 +93,29 @@ export function useOpenTokenEncounter(facilityId: string) {
       queryClient.invalidateQueries({
         queryKey: ["appointment", appointment.id],
       });
-      return { patientId: appointment.patient.id, encounterId: encounter.id };
+      return {
+        patientId: appointment.patient.id,
+        encounterId: encounter.id,
+        questionnaireId: defaults.questionnaire_id,
+      };
     },
     onSuccess: (encounter, token) => {
       if (!encounter) {
         openTokenPage(token);
         return;
       }
+      const { questionnaireId, ...params } = encounter;
+      // As with "Start consultation", a new encounter opens the schedule's form.
+      if (questionnaireId) {
+        navigate({
+          to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
+          params: { facilityId, ...params, questionnaireId },
+        });
+        return;
+      }
       navigate({
         to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
-        params: { facilityId, ...encounter, tab: "updates" },
+        params: { facilityId, ...params, tab: "updates" },
       });
     },
     // The token page fetches on its own and shows what it can.
