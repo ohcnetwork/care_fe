@@ -8,7 +8,10 @@ import {
   getWidgetRequirements,
   worksWithoutEncounter,
 } from "@/types/workspace/widgetAvailability";
-import { getCoreWidgetConfigSchema } from "@/types/workspace/widgetConfigSchemas";
+import {
+  getCoreWidgetConfigSchema,
+  VITALS_MAX_CODES,
+} from "@/types/workspace/widgetConfigSchemas";
 
 import { workspaceWidgetLabel } from "./workspaceEditorCatalog";
 import { TAB_ICONS } from "./workspaceTabIcons";
@@ -22,22 +25,87 @@ export function widgetConfigConsistencyIssues(
   config: Record<string, unknown>,
   t: TFunction,
 ): z.core.$ZodIssue[] {
+  const issues: z.core.$ZodIssue[] = [];
+  const issue = (path: PropertyKey[], message: string, input: unknown) =>
+    issues.push({ code: "custom", path, message, input });
+
   const { tabs, default_tab: defaultTab } = config;
   if (
     Array.isArray(tabs) &&
     typeof defaultTab === "string" &&
     !tabs.includes(defaultTab)
   ) {
-    return [
-      {
-        code: "custom",
-        path: ["default_tab"],
-        message: t("workspace_config_default_tab_not_selected"),
-        input: defaultTab,
-      },
-    ];
+    issue(
+      ["default_tab"],
+      t("workspace_config_default_tab_not_selected"),
+      defaultTab,
+    );
   }
-  return [];
+
+  // Range bands need a bound, in order; the schema cannot say either.
+  const checkRanges = (ranges: unknown, path: PropertyKey[]) => {
+    if (!Array.isArray(ranges)) return;
+    ranges.forEach((range: { min?: unknown; max?: unknown }, index) => {
+      if (range?.min === undefined && range?.max === undefined) {
+        issue(
+          [...path, index],
+          t("workspace_measurement_range_missing"),
+          range,
+        );
+      } else if (
+        typeof range.min === "number" &&
+        typeof range.max === "number" &&
+        range.min > range.max
+      ) {
+        issue([...path, index, "max"], t("min_less_max_error"), range.max);
+      }
+    });
+  };
+
+  const { charts, rows } = config;
+  if (Array.isArray(charts)) {
+    charts.forEach(
+      (chart: { series?: unknown; bucketHours?: unknown }, index) => {
+        if (typeof chart?.bucketHours === "number" && 24 % chart.bucketHours) {
+          issue(
+            ["charts", index, "bucketHours"],
+            t("workspace_chart_period_invalid"),
+            chart.bucketHours,
+          );
+        }
+        if (Array.isArray(chart?.series)) {
+          chart.series.forEach((series: { ranges?: unknown }, position) =>
+            checkRanges(series?.ranges, [
+              "charts",
+              index,
+              "series",
+              position,
+              "ranges",
+            ]),
+          );
+        }
+      },
+    );
+  }
+  if (Array.isArray(rows)) {
+    rows.forEach((row: { ranges?: unknown }, index) =>
+      checkRanges(row?.ranges, ["rows", index, "ranges"]),
+    );
+    // The matrix reads every code of every row in one request.
+    const codeCount = rows.reduce(
+      (sum: number, row: { codes?: unknown }) =>
+        sum + (Array.isArray(row?.codes) ? row.codes.length : 0),
+      0,
+    );
+    if (codeCount > VITALS_MAX_CODES) {
+      issue(
+        ["rows"],
+        t("workspace_vitals_picker_limit", { maximum: VITALS_MAX_CODES }),
+        codeCount,
+      );
+    }
+  }
+  return issues;
 }
 
 export function workspaceWidgetIssues(

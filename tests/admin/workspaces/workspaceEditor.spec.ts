@@ -2630,7 +2630,7 @@ test("history screens reject encounter status filters and offer to clear them", 
   ).not.toHaveProperty("visible_when");
 });
 
-test("studio picks vital sign codes from observation charts and saves them as section settings", async ({
+test("studio customises vitals rows with names, units and ranges", async ({
   page,
 }) => {
   const record = workspace("instance");
@@ -2651,70 +2651,88 @@ test("studio picks vital sign codes from observation charts and saves them as se
   await page.goto(`/admin/workspaces/${record.data.id}/edit`);
   await openSectionSettings(page, "Latest vitals");
   const drawer = sectionSettings(page);
-  await expect(
-    drawer.getByText("No codes selected: the standard vital signs are shown."),
-  ).toBeVisible();
-  const quickAdd = drawer.getByRole("group", {
-    name: "Primary Parameters",
-    exact: true,
-  });
-  await quickAdd.getByRole("button", { name: "Pulse", exact: true }).click();
-  await quickAdd.getByRole("button", { name: "SpO2", exact: true }).click();
-  const selected = drawer.getByRole("list", {
-    name: "Vital signs to show",
-    exact: true,
-  });
-  await expect(selected.getByRole("listitem")).toHaveText(["Pulse", "SpO2"]);
-  await expect(
-    quickAdd.getByRole("button", { name: "Pulse", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  // Chart entries without a code cannot become section settings.
-  await drawer.getByText("More charted observations", { exact: true }).click();
-  await expect(drawer.getByRole("button", { name: /TODO/ })).toHaveCount(0);
-  await expect(
-    drawer.getByRole("group", { name: "ABG Analysis", exact: true }),
-  ).toBeVisible();
-  await drawer
-    .getByRole("button", { name: "Remove SpO2", exact: true })
-    .click();
-  await expect(selected.getByRole("listitem")).toHaveText(["Pulse"]);
-  await closeSectionSettings(page);
 
+  await test.step("Start from the standard vital signs", async () => {
+    await expect(
+      drawer.getByText(/^This widget shows the standard vital signs/),
+    ).toBeVisible();
+    await drawer
+      .getByRole("button", { name: "Customise these rows", exact: true })
+      .click();
+  });
+
+  const rows = drawer.getByRole("list", { name: "Rows", exact: true });
+
+  await test.step("Remove a row, rename one and change its range", async () => {
+    await expect(rows.locator(":scope > li")).toHaveCount(6);
+    await rows
+      .getByRole("button", { name: "Remove Diastolic", exact: true })
+      .click();
+    await expect(rows.locator(":scope > li")).toHaveCount(5);
+    await rows
+      .getByRole("button", { name: /^Pulse/ })
+      .first()
+      .click();
+    await rows.getByLabel("Name", { exact: true }).fill("Heart rate");
+    const upper = rows.getByRole("textbox", {
+      name: "Upper bound of range 3",
+      exact: true,
+    });
+    await upper.fill("100");
+  });
+
+  await test.step("Copy a row from the plots", async () => {
+    await drawer
+      .getByRole("combobox", { name: "Or copy one from the plots" })
+      .click();
+    await page
+      .getByRole("option", { name: "Body weight", exact: true })
+      .click();
+    await expect(rows.locator(":scope > li")).toHaveCount(6);
+  });
+
+  await closeSectionSettings(page);
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(
     page.getByText("Workspace updated", { exact: true }),
   ).toBeVisible();
-  expect(api.writes).toHaveLength(1);
-  expect(api.writes[0].body).toMatchObject({
-    template: {
-      pages: [
-        {
-          columns: [
-            {
-              widgets: [
-                {
-                  type: "vitals",
-                  title: "Latest vitals",
-                  config: {
-                    codes: [
-                      {
-                        system: "http://loinc.org",
-                        code: "8867-4",
-                        display: "Pulse",
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
+
+  await test.step("Verify the rows are saved in the section settings", async () => {
+    expect(api.writes).toHaveLength(1);
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    expect(config).not.toHaveProperty("codes");
+    expect(config.rows).toHaveLength(6);
+    expect(config.rows).toMatchObject([
+      { codes: [{ code: "8480-6" }], unit: { code: "mm[Hg]" } },
+      {
+        label: "Heart rate",
+        codes: [{ code: "8867-4" }],
+        unit: { code: "/min" },
+        ranges: [
+          { max: 40 },
+          { min: 40, max: 50 },
+          { min: 50, max: 100, interpretation: { display: "Normal" } },
+          { min: 90, max: 130 },
+          { min: 130 },
+        ],
+      },
+      { codes: [{ code: "8310-5" }] },
+      { codes: [{ code: "9279-1" }] },
+      { codes: [{ code: "2708-6" }, { code: "59408-5" }, { code: "20564-1" }] },
+      { label: "Weight", codes: [{ code: "29463-7" }], unit: { code: "kg" } },
+    ]);
   });
 });
 
-test("studio picks a chart set and narrows its charts without emptying it", async ({
+test("studio customises a widget's charts and saves them in its settings", async ({
   page,
 }) => {
   const record = workspace("instance");
@@ -2738,98 +2756,94 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
   await page.goto(`/admin/workspaces/${record.data.id}/edit`);
   await openSectionSettings(page, "Vital trends");
   const drawer = sectionSettings(page);
-  const chartSet = drawer.getByRole("combobox", {
-    name: "Chart set",
-    exact: true,
-  });
-  // Without a saved plot the first chart set is shown with every chart on.
-  await expect(chartSet).toHaveText("Primary Parameters");
-  const charts = drawer.getByRole("group", {
-    name: "Charts to show",
-    exact: true,
-  });
-  await expect(
-    charts.getByRole("checkbox", { name: "Pulse", exact: true }),
-  ).toBeChecked();
 
-  await chartSet.click();
-  await page.getByRole("option", { name: "ABG Analysis", exact: true }).click();
-  await expect(
-    charts.getByRole("checkbox", { name: "PH", exact: true }),
-  ).toBeChecked();
-  await expect(
-    charts.getByRole("checkbox", { name: "Pulse", exact: true }),
-  ).toHaveCount(0);
-  for (const title of [
-    "PCO2",
-    "PO2",
-    "HCO3",
-    "Base Excess",
-    "Lactate",
-    "Sodium",
-  ]) {
-    await charts.getByRole("checkbox", { name: title, exact: true }).click();
-  }
-  await charts
-    .getByRole("checkbox", { name: "Potassium", exact: true })
-    .click();
-  // The last remaining chart cannot be removed.
-  await expect(
-    charts.getByRole("checkbox", { name: "PH", exact: true }),
-  ).toBeDisabled();
+  await test.step("Start from a chart set of the plots", async () => {
+    const chartSet = drawer.getByRole("combobox", {
+      name: "Chart set",
+      exact: true,
+    });
+    await expect(chartSet).toHaveText("Primary Parameters");
+    await chartSet.click();
+    await page
+      .getByRole("option", { name: "ABG Analysis", exact: true })
+      .click();
+    await expect(drawer.getByText("PH, PCO2, PO2")).toBeVisible();
+    await drawer
+      .getByRole("button", { name: "Customise these charts", exact: true })
+      .click();
+  });
+
+  const charts = drawer.getByRole("list", { name: "Charts", exact: true });
+
+  await test.step("Edit a chart and remove another", async () => {
+    await expect(charts.locator(":scope > li")).toHaveCount(8);
+    await charts
+      .getByRole("button", { name: "Remove Potassium", exact: true })
+      .click();
+    await charts.getByRole("button", { name: /^PH/ }).click();
+    await charts
+      .getByRole("textbox", { name: "Decimal places", exact: true })
+      .fill("3");
+    await charts
+      .getByRole("textbox", { name: "Chart title", exact: true })
+      .fill("pH");
+  });
+
+  await test.step("Copy a chart from the plots", async () => {
+    await drawer
+      .getByRole("combobox", { name: "Or copy a chart from the plots" })
+      .click();
+    await page.getByRole("option", { name: "Pulse", exact: true }).click();
+    await expect(charts.locator(":scope > li")).toHaveCount(8);
+  });
+
   await closeSectionSettings(page);
-
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(
     page.getByText("Workspace updated", { exact: true }),
   ).toBeVisible();
-  expect(api.writes).toHaveLength(1);
-  expect(api.writes[0].body).toMatchObject({
-    template: {
-      pages: [
-        {
-          columns: [
-            {
-              widgets: [
-                {
-                  type: "observation_chart",
-                  title: "Vital trends",
-                  // Charts are saved by id, so renaming one keeps the widget.
-                  config: { plot: "abg-analysis", groups: ["ph"] },
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  });
 
-  // Re-selecting every chart clears the filter instead of listing them all.
-  await openSectionSettings(page, "Vital trends");
-  for (const title of [
-    "PCO2",
-    "PO2",
-    "HCO3",
-    "Base Excess",
-    "Lactate",
-    "Sodium",
-    "Potassium",
-  ]) {
-    await charts.getByRole("checkbox", { name: title, exact: true }).click();
-  }
-  await closeSectionSettings(page);
-  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
-  await expect.poll(() => api.writes.length).toBe(2);
-  expect(
-    (
-      api.writes[1].body as {
+  await test.step("Verify the charts are saved in the section settings", async () => {
+    expect(api.writes).toHaveLength(1);
+    const config = (
+      api.writes[0].body as {
         template: {
-          pages: { columns: { widgets: { config: object }[] }[] }[];
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
         };
       }
-    ).template.pages[0].columns[0].widgets[0].config,
-  ).toEqual({ plot: "abg-analysis" });
+    ).template.pages[0].columns[0].widgets[0].config;
+    expect(config).not.toHaveProperty("plot");
+    expect(config).not.toHaveProperty("groups");
+    const saved = config.charts as { title: string }[];
+    expect(saved.map((chart) => chart.title)).toEqual([
+      "pH",
+      "PCO2",
+      "PO2",
+      "HCO3",
+      "Base Excess",
+      "Lactate",
+      "Sodium",
+      "Pulse",
+    ]);
+    expect(saved[0]).toMatchObject({
+      precision: 3,
+      series: [
+        {
+          codes: [{ code: "24336-0" }],
+          ranges: expect.arrayContaining([
+            expect.objectContaining({ min: 7.35, max: 7.45 }),
+          ]),
+        },
+      ],
+    });
+    expect(saved[7]).toMatchObject({
+      type: "line",
+      unit: { code: "/min" },
+      series: [{ codes: [{ code: "8867-4" }] }],
+    });
+  });
 });
 
 test("studio explains the tab limit beside Add tab and clears it after removal", async ({

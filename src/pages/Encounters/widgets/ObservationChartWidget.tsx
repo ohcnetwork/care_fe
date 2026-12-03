@@ -14,6 +14,10 @@ import { useEncounterSilently } from "@/pages/Encounters/utils/EncounterProvider
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
 import type { PlotView, PlotWindow } from "@/types/emr/observation/plotConfig";
 import { observationChartConfigSchema } from "@/types/workspace/widgetConfigSchemas";
+import {
+  chartsFromConfig,
+  presetCharts,
+} from "@/types/workspace/widgetMeasurements";
 
 interface ObservationChartWidgetProps {
   patientId: string;
@@ -35,6 +39,7 @@ export function ObservationChartWidget({
   const { t } = useTranslation();
   const parsedConfig = observationChartConfigSchema.safeParse(config);
   const {
+    charts,
     plot: plotId,
     groups: wantedGroups,
     height,
@@ -45,7 +50,8 @@ export function ObservationChartWidget({
   const [view, setView] = useState<PlotView>("chart");
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     ...plotsConfigQueryOptions,
-    enabled: canReadClinicalData && parsedConfig.success,
+    // A widget that defines its own charts does not need the plots config.
+    enabled: canReadClinicalData && parsedConfig.success && !charts,
   });
 
   if (!canReadClinicalData) return null;
@@ -62,14 +68,9 @@ export function ObservationChartWidget({
     );
   }
 
-  const plot = plotId
-    ? data?.find((candidate) => candidate.id === plotId)
-    : data?.[0];
-  // Saved widgets name groups by id; older ones by title.
-  const wanted = wantedGroups ? new Set(wantedGroups) : undefined;
-  const groups = (plot?.groups ?? []).filter(
-    (group) => !wanted || wanted.has(group.id) || wanted.has(group.title),
-  );
+  const groups = charts
+    ? chartsFromConfig(charts)
+    : presetCharts(data, plotId, wantedGroups);
   const window =
     chosenWindow ??
     defaultPlotWindow(
@@ -79,11 +80,11 @@ export function ObservationChartWidget({
   return (
     <section aria-label={heading} className="min-w-0">
       <EncounterAccordionLayout title={heading} readOnly presentation="panel">
-        {isLoading ? (
+        {!charts && isLoading ? (
           <div role="status" aria-label={t("loading")}>
             <Skeleton className="h-40 w-full" />
           </div>
-        ) : isError ? (
+        ) : !charts && isError ? (
           <ClinicalListError isFetching={isFetching} onRetry={refetch} />
         ) : !groups.length ? (
           <p className="p-2 text-sm text-soft-foreground">

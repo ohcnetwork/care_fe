@@ -40,6 +40,16 @@ import {
   type VitalRowSpec,
 } from "@/types/workspace/standardVitals";
 import { vitalsConfigSchema } from "@/types/workspace/widgetConfigSchemas";
+import { vitalRowsFromConfig } from "@/types/workspace/widgetMeasurements";
+
+import { formatRange, formatValue } from "@/components/Plots/plotAxis";
+import {
+  classifyValue,
+  interpretationSeverity,
+  normalBand,
+  resolveReadingReference,
+  toBands,
+} from "@/components/Plots/referenceRange";
 
 interface EncounterVitalsWidgetProps {
   patientId: string;
@@ -61,9 +71,11 @@ export function EncounterVitalsWidget({
 }: EncounterVitalsWidgetProps) {
   const { t } = useTranslation();
   const parsedConfig = vitalsConfigSchema.safeParse(config);
+  const configuredRows = parsedConfig.data?.rows;
   const configuredCodes = parsedConfig.data?.codes;
+  const configured = !!configuredRows || !!configuredCodes;
   const defaults = useDefaultVitalRows(
-    canReadClinicalData && parsedConfig.success && !configuredCodes,
+    canReadClinicalData && parsedConfig.success && !configured,
   );
 
   if (!canReadClinicalData) return null;
@@ -79,7 +91,7 @@ export function EncounterVitalsWidget({
       </section>
     );
   }
-  if (!configuredCodes && (defaults.isLoading || defaults.isError)) {
+  if (!configured && (defaults.isLoading || defaults.isError)) {
     return (
       <VitalsPanel title={heading}>
         {defaults.isError ? (
@@ -101,9 +113,11 @@ export function EncounterVitalsWidget({
       patientId={patientId}
       encounterId={encounterId}
       specs={
-        configuredCodes
-          ? vitalRowsFromCodes(configuredCodes)
-          : (defaults.data ?? [])
+        configuredRows
+          ? vitalRowsFromConfig(configuredRows)
+          : configuredCodes
+            ? vitalRowsFromCodes(configuredCodes)
+            : (defaults.data ?? [])
       }
       title={heading}
       showEmpty={showEmpty}
@@ -128,11 +142,13 @@ interface VitalCell {
   unit?: string;
   flag?: ReadingFlag;
   interpretation?: string;
+  critical?: boolean;
 }
 
 interface VitalRow {
   code: Code;
   codes: Code[];
+  label: string;
   unit?: string;
   range?: string;
   cells: Map<number, VitalCell>;
@@ -184,7 +200,11 @@ function readingFlag(observation: ObservationListRead) {
     : code.startsWith("L")
       ? "low"
       : "abnormal";
-  return { flag, interpretation: interpretation.display };
+  return {
+    flag,
+    interpretation: interpretation.display,
+    critical: interpretationSeverity(interpretation).severity === "critical",
+  };
 }
 
 function normalRangeText(ranges?: ObservationReferenceRange[]) {
@@ -211,9 +231,48 @@ function rangeText(observation: ObservationListRead) {
   return normalRangeText(observation.reference_range);
 }
 
+// A row's own ranges flag readings that were recorded without ranges.
+function configuredFlag(
+  observation: ObservationListRead,
+  spec: VitalRowSpec,
+): Pick<VitalCell, "flag" | "interpretation" | "critical"> | undefined {
+  const raw = observation.value.value;
+  if (!spec.ranges?.length || raw === null || raw === undefined || raw === "")
+    return undefined;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return undefined;
+  const reference = resolveReadingReference({
+    recordedRanges: observation.reference_range,
+    configuredRanges: spec.ranges,
+    readingUnit: observation.value.unit,
+    configuredUnit: spec.unit,
+  });
+  const flag = classifyValue(value, reference.bands);
+  if (!flag || flag.severity === "normal") return undefined;
+  return {
+    flag: flag.direction ?? "abnormal",
+    interpretation: flag.interpretation?.display,
+    critical: flag.severity === "critical",
+  };
+}
+
+function configuredRangeText(spec: VitalRowSpec) {
+  const normal = normalBand(toBands(spec.ranges ?? []));
+  return normal ? formatRange(normal, spec.precision) : undefined;
+}
+
+// Rounds a plain number to the row's decimal places; other values stay as recorded.
+function withPrecision(text: string, precision?: number) {
+  const value = Number(text);
+  return precision === undefined || text === "" || !Number.isFinite(value)
+    ? text
+    : formatValue(value, precision);
+}
+
 function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
   const columns = new Map<number, VitalColumn>();
-  const rows: VitalRow[] = specs.map(({ code, codes }) => {
+  const rows: VitalRow[] = specs.map((spec) => {
+    const { code, codes } = spec;
     const keys = new Set(codes.map(vitalCodeKey));
     const readings = groups
       .filter((group) => keys.has(vitalCodeKey(group.code)))
@@ -230,10 +289,12 @@ function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
     for (const observation of readings) {
       const key = minuteKey(observation);
       if (cells.has(key)) continue;
+      const value = readingValue(observation);
       cells.set(key, {
         observation,
-        ...readingValue(observation),
-        ...readingFlag(observation),
+        ...value,
+        text: withPrecision(value.text, spec.precision),
+        ...(readingFlag(observation) ?? configuredFlag(observation, spec)),
       });
       if (!columns.has(key))
         columns.set(key, { key, time: observation.effective_datetime });
@@ -242,8 +303,10 @@ function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
     return {
       code,
       codes,
-      unit: latest ? readingValue(latest).unit : undefined,
-      range: latest ? rangeText(latest) : undefined,
+      label: spec.label || code.display || code.code,
+      unit: (latest ? readingValue(latest).unit : undefined) ?? spec.unit?.code,
+      range:
+        (latest ? rangeText(latest) : undefined) ?? configuredRangeText(spec),
       cells,
     };
   });
@@ -465,7 +528,7 @@ function VitalsMatrix({
                       <div className="flex min-w-36 items-baseline justify-between gap-3">
                         <ObservationDetailSheet
                           codes={row.codes}
-                          title={row.code.display ?? row.code.code}
+                          title={row.label}
                           patientId={patientId}
                           encounterId={encounterId}
                           trigger={
@@ -473,7 +536,7 @@ function VitalsMatrix({
                               type="button"
                               className="rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             >
-                              {row.code.display ?? row.code.code}
+                              {row.label}
                             </button>
                           }
                         />
@@ -562,7 +625,9 @@ function VitalMatrixCell({
       className={cn(
         "border-b border-soft-border px-3 py-2 text-right whitespace-nowrap tabular-nums",
         cell.flag
-          ? "bg-warning-50 font-semibold text-warning-900 dark:bg-warning-950/40 dark:text-warning-200"
+          ? cell.critical
+            ? "bg-danger-50 font-semibold text-danger-900 dark:bg-danger-900/30 dark:text-danger-200"
+            : "bg-warning-50 font-semibold text-warning-900 dark:bg-warning-900/30 dark:text-warning-200"
           : latest
             ? "bg-primary/5 font-medium text-foreground"
             : "text-muted-foreground",

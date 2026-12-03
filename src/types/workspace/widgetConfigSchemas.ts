@@ -6,6 +6,10 @@ import {
   ENCOUNTER_CLASS,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
+import {
+  PLOT_CHART_TYPES,
+  PLOT_SERIES_ROLES,
+} from "@/types/emr/observation/plotConfig";
 import { REFERRAL_STATUSES } from "@/types/emr/referral/referral";
 import { Status } from "@/types/emr/serviceRequest/serviceRequest";
 import type { JSONSchema2020, JSONSchemaProperty } from "@/Utils/schema/types";
@@ -35,7 +39,40 @@ const observationCodeSchema = z.strictObject({
   display: z.string().trim().min(1).meta({ pattern: "\\S" }),
 });
 
+const labelSchema = z.string().trim().min(1).meta({ pattern: "\\S" });
+
+/**
+ * A band of values and what a reading in it means, as in plots.json and
+ * observation definitions. Bounds are inclusive; the first band wins.
+ */
+const measurementRangeSchema = z.strictObject({
+  min: z.number().optional(),
+  max: z.number().optional(),
+  interpretation: z.strictObject({
+    display: labelSchema,
+    highlight: z.boolean().optional(),
+    code: observationCodeSchema.optional(),
+  }),
+});
+
+/** The codes that record one measurement; readings of all of them are one. */
+const measurementCodesSchema = z.array(observationCodeSchema).min(1).max(5);
+const measurementRangesSchema = z.array(measurementRangeSchema).max(10);
+const precisionSchema = z.number().int().min(0).max(6);
+
+/** One row of the vitals matrix: what it reads, and how its values are shown and flagged. */
+export const vitalsRowConfigSchema = z.strictObject({
+  label: labelSchema.optional(),
+  codes: measurementCodesSchema,
+  unit: observationCodeSchema.optional(),
+  precision: precisionSchema.optional(),
+  ranges: measurementRangesSchema.optional(),
+});
+export type VitalsRowConfig = z.infer<typeof vitalsRowConfigSchema>;
+
 export const vitalsConfigSchema = z.strictObject({
+  /** Rows defined by the widget. They replace `codes`. */
+  rows: z.array(vitalsRowConfigSchema).min(1).max(VITALS_MAX_CODES).optional(),
   codes: z.array(observationCodeSchema).min(1).max(VITALS_MAX_CODES).optional(),
 });
 
@@ -60,7 +97,32 @@ export const recentEncountersConfigSchema = z.strictObject({
   limit: z.number().int().min(1).max(20).optional(),
 });
 
+/** One series of a chart: a measurement, and its part in the chart. */
+const chartSeriesConfigSchema = z.strictObject({
+  label: labelSchema.optional(),
+  role: z.enum(PLOT_SERIES_ROLES).optional(),
+  codes: measurementCodesSchema,
+  ranges: measurementRangesSchema.optional(),
+});
+
+/** One chart, in the shape of a plots.json group. */
+export const chartConfigSchema = z.strictObject({
+  id: labelSchema.optional(),
+  title: labelSchema,
+  type: z.enum(PLOT_CHART_TYPES).optional(),
+  unit: observationCodeSchema.optional(),
+  precision: precisionSchema.optional(),
+  yAxis: z
+    .strictObject({ min: z.number().optional(), max: z.number().optional() })
+    .optional(),
+  bucketHours: z.number().int().min(1).max(24).optional(),
+  series: z.array(chartSeriesConfigSchema).min(1).max(8),
+});
+export type ChartConfig = z.infer<typeof chartConfigSchema>;
+
 export const observationChartConfigSchema = z.strictObject({
+  /** Charts defined by the widget. They replace `plot` and `groups`. */
+  charts: z.array(chartConfigSchema).min(1).max(20).optional(),
   plot: z.string().trim().min(1).meta({ pattern: "\\S" }).optional(),
   groups: z
     .array(z.string().trim().min(1).meta({ pattern: "\\S" }))
@@ -224,6 +286,7 @@ function vitalsSchema(t: TFunction): JSONSchema2020 {
     ...vitalsJsonSchema,
     title: t("vitals"),
     properties: {
+      rows: { ...properties.rows, title: t("workspace_widget_vital_rows") },
       codes: {
         ...properties.codes,
         title: t("workspace_widget_vital_codes"),
@@ -336,6 +399,7 @@ function observationChartSchema(t: TFunction): JSONSchema2020 {
     ...observationChartJsonSchema,
     title: t("workspace_observation_chart"),
     properties: {
+      charts: { ...properties.charts, title: t("workspace_widget_charts") },
       plot: {
         ...properties.plot,
         title: t("workspace_widget_chart_plot"),

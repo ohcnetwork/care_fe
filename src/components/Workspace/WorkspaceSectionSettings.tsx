@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useCareAppEncounterWidgets } from "@/hooks/useCareAppEncounterWidgets";
-import type { Code } from "@/types/base/code/code";
 import { EncounterStatus } from "@/types/emr/encounter/encounter";
 import type {
   EncounterWorkspaceWidget,
@@ -35,8 +34,8 @@ import type {
 import { getWidgetRequirements } from "@/types/workspace/widgetAvailability";
 import { getCoreWidgetConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
-import { ObservationChartPicker } from "./ObservationChartPicker";
-import { VitalsCodePicker } from "./VitalsCodePicker";
+import { ObservationChartsEditor } from "./ObservationChartsEditor";
+import { VitalsRowsEditor } from "./VitalsRowsEditor";
 import {
   CORE_WIDGET_CATALOG,
   workspaceWidgetLabel,
@@ -149,8 +148,8 @@ export function WorkspaceSectionSettings({
   // These options get purpose-built pickers instead of the generic schema form.
   const customFields: Partial<Record<string, readonly string[]>> = {
     questionnaire_responses: ["role"],
-    vitals: ["codes"],
-    observation_chart: ["plot", "groups"],
+    vitals: ["rows", "codes"],
+    observation_chart: ["charts", "plot", "groups"],
   };
   const customFieldNames = new Set(
     Object.hasOwn(customFields, widget.type) ? customFields[widget.type] : [],
@@ -161,14 +160,6 @@ export function WorkspaceSectionSettings({
     ) ?? [];
   const hasSettings = fields.length > 0 || customFieldNames.size > 0;
   const activeConfig = editedConfig ?? config;
-  const selectedCodes = Array.isArray(activeConfig.codes)
-    ? (activeConfig.codes as Code[])
-    : [];
-  const chartGroups = Array.isArray(activeConfig.groups)
-    ? (activeConfig.groups as unknown[]).filter(
-        (group): group is string => typeof group === "string",
-      )
-    : undefined;
   // Validity changes only through these handlers, so the parent hears about
   // it as part of the same event instead of a follow-up effect.
   const isAcceptable = (nextConfig: Record<string, unknown> | undefined) =>
@@ -270,34 +261,17 @@ export function WorkspaceSectionSettings({
                     />
                   )}
                   {widget.type === "observation_chart" && (
-                    <ObservationChartPicker
-                      plot={
-                        typeof activeConfig.plot === "string"
-                          ? activeConfig.plot
-                          : undefined
-                      }
-                      groups={chartGroups}
+                    <ObservationChartsEditor
+                      config={activeConfig}
                       disabled={disabled || jsonError}
-                      onChange={({ plot, groups }) => {
-                        const nextConfig = { ...activeConfig };
-                        if (plot) nextConfig.plot = plot;
-                        else delete nextConfig.plot;
-                        if (groups?.length) nextConfig.groups = groups;
-                        else delete nextConfig.groups;
-                        updateConfig(nextConfig);
-                      }}
+                      onChange={updateConfig}
                     />
                   )}
                   {widget.type === "vitals" && (
-                    <VitalsCodePicker
-                      value={selectedCodes}
+                    <VitalsRowsEditor
+                      config={activeConfig}
                       disabled={disabled || jsonError}
-                      onChange={(codes) => {
-                        const nextConfig = { ...activeConfig };
-                        if (codes.length) nextConfig.codes = codes;
-                        else delete nextConfig.codes;
-                        updateConfig(nextConfig);
-                      }}
+                      onChange={updateConfig}
                     />
                   )}
                   {widget.type === "questionnaire_responses" && (
