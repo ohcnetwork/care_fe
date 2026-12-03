@@ -24,16 +24,13 @@ export const ClinicalHistoryLink = () => {
     <ButtonHrefLink
       variant="outline"
       size="sm"
-      className="h-8 shrink-0 rounded-lg border-gray-300 bg-white px-2 text-gray-950 shadow-none hover:bg-gray-50 @min-[28rem]/encounter-bar:px-3"
+      className="h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
       href={`${patientPath}/history/${historyTab}?sourceUrl=${encodeURIComponent(sourceUrl)}`}
-      aria-label={t("clinical_history")}
       // It opens the workspace's first history tab, so wait for the workspace.
       disabled={isLoading}
     >
       <Stethoscope aria-hidden="true" className="size-4" strokeWidth={1.75} />
-      <span className="hidden @min-[28rem]/encounter-bar:inline">
-        {t("clinical_history")}
-      </span>
+      {t("clinical_history")}
       <ShortcutBadge actionId="clinical-history" alwaysShow={false} />
     </ButtonHrefLink>
   );

@@ -62,7 +62,7 @@ export default function EncounterDetailsHeader({
     <section
       aria-label={t("encounter")}
       className={cn(
-        "@container/encounter-bar rounded-xl border px-3 py-2",
+        "rounded-xl border px-3 py-2",
         isHistorical
           ? "border-amber-300 bg-amber-50"
           : "border-gray-200 bg-white",
