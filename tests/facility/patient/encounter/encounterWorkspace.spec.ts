@@ -1695,13 +1695,17 @@ test.describe("Encounter workspace rendering", () => {
     await expect(
       page.getByRole("heading", { name: "Ward rounds", exact: true }),
     ).toBeVisible();
-    // Custom tabs replace the Overview, so they carry its clinical history link.
-    await expect(
-      page.getByRole("link", { name: "Clinical History", exact: true }),
-    ).toHaveAttribute(
+    // The encounter bar carries the only clinical history link, on every tab.
+    const clinicalHistory = page
+      .getByRole("region", { name: "Encounter", exact: true })
+      .getByRole("link", { name: "Clinical History", exact: true });
+    await expect(clinicalHistory).toHaveAttribute(
       "href",
       `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/rounds`)}`,
     );
+    await expect(
+      page.getByRole("link", { name: "Clinical History", exact: true }),
+    ).toHaveCount(1);
     await page.keyboard.press("h");
     await expect(page).toHaveURL((url) =>
       url.pathname.endsWith("/history/responses"),
@@ -1910,6 +1914,9 @@ test.describe("Encounter workspace rendering", () => {
           .getByText("Fever today 15", { exact: true })
           .filter({ visible: true }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Clinical History", exact: true }),
+      ).toHaveCount(1);
       await page.evaluate(() =>
         window.scrollTo({ top: 0, behavior: "instant" }),
       );
@@ -2005,6 +2012,23 @@ test.describe("Encounter workspace rendering", () => {
     await expect(
       page.getByText("No prescriptions", { exact: true }),
     ).toBeVisible();
+    // A system tab of a past encounter: Back returns to the same tab and encounter.
+    await expect(clinicalHistory).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/medicines?selectedEncounter=${fixture.pastEncounter.id}`)}`,
+    );
+    await page.keyboard.press("h");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await page
+      .getByRole("button", { name: "Back to Encounter", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname.endsWith("/medicines") &&
+        url.searchParams.get("selectedEncounter") === fixture.pastEncounter.id,
+    );
     await page
       .getByRole("button", { name: "Back to current encounter", exact: true })
       .click();
@@ -4625,7 +4649,9 @@ test("one workspace selection configures encounter and clinical history layouts"
     ]);
   // H opens the layout's own first history tab, not Responses.
   await expect(
-    page.getByRole("link", { name: "Clinical History", exact: true }),
+    page
+      .getByRole("region", { name: "Encounter", exact: true })
+      .getByRole("link", { name: "Clinical History", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("h");
   await expect(page).toHaveURL((url) =>
