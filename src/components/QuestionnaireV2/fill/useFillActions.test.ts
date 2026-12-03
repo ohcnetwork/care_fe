@@ -12,6 +12,7 @@ import type { Question } from "@/types/questionnaire/question";
 import type { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 
 import type { FillFormEntry } from "./formSession";
+import { serializeResponseValues } from "./submit/serializeValues";
 import { applySetResponse, listFormsSummary } from "./useFillActions";
 
 const code = (value: string) => ({
@@ -47,6 +48,12 @@ const questions: Question[] = [
     type: "choice",
     repeats: true,
     answer_value_set: { slug: "system-condition-code" },
+  },
+  {
+    id: "qty_free",
+    link_id: "qty_free",
+    text: "Dose, no default unit",
+    type: "quantity",
   },
   {
     id: "qty",
@@ -260,6 +267,20 @@ test("response.set stores value-set codes like ValueSetSelect", async () => {
   const fixed = await set({ link_id: "fixed", values: [code("a")] });
   assert.ok(!fixed.ok && /expects plain values/.test(fixed.error));
   assert.deepEqual(responses().vs.values[0].coding, code("1"));
+});
+
+test("a quantity sent with only a coding keeps its number on submit", async () => {
+  const { set, responses } = setup();
+  assert.deepEqual(
+    await set({ link_id: "qty_free", values: [{ value: 5, coding: kg }] }),
+    { ok: true },
+  );
+  assert.deepEqual(responses().qty_free.values, [
+    { type: "quantity", value: 5, unit: kg, coding: kg },
+  ]);
+  assert.deepEqual(serializeResponseValues(responses().qty_free.values), [
+    { value: "5", unit: kg, coding: kg },
+  ]);
 });
 
 test("response.set stores quantities like QuantityInput", async () => {

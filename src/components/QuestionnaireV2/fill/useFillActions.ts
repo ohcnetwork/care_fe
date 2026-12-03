@@ -156,9 +156,10 @@ function coerceCodedChoice(question: Question, raw: RawValue): CoercionResult {
   return { ok: true, value: { type: "string", value: coding.display, coding } };
 }
 
-/** A quantity stores what `QuantityInput` writes: the unit (the question's
- *  default when none is given) and a `coding` mirroring it unless one is
- *  sent, since the backend checks `coding` against the unit value set. */
+/** A quantity stores what `QuantityInput` writes: `unit` and `coding`
+ *  each default to the other, and `unit` then to the question's default.
+ *  The backend checks `coding` against the unit value set, and the
+ *  serializer only sends the number when `unit` is set. */
 function coerceQuantity(question: Question, raw: RawValue): CoercionResult {
   const parsed =
     typeof raw === "object" ? quantitySchema.safeParse(raw) : undefined;
@@ -169,7 +170,7 @@ function coerceQuantity(question: Question, raw: RawValue): CoercionResult {
     };
   }
   const { value, coding } = parsed.data;
-  const unit = parsed.data.unit ?? question.unit;
+  const unit = parsed.data.unit ?? question.unit ?? coding;
   return {
     ok: true,
     value: { type: "quantity", value, unit, coding: coding ?? unit },
