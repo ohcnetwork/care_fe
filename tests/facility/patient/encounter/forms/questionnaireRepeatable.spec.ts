@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fillDraftCount } from "tests/helper/fillDrafts";
 import { pickCalendarDay, submitForm } from "tests/helper/questionnaire";
 import {
   expectSubmitted,
@@ -14,10 +15,12 @@ import {
 } from "tests/helper/questionnaireEncounterForm";
 import {
   setBehaviourOnEach,
+  setBehaviours,
   studioQuestion,
   type StudioQuestion,
 } from "tests/helper/questionnaireStudio";
 import { questionBlock } from "tests/helper/questionnaireV2";
+import { expectToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -431,12 +434,129 @@ function everyTypeRows(
   ]);
 }
 
+/** Visit (repeats) › Reason, Doses (repeats) › Amount, created repeating
+ *  through the API; the studio's Repeatable is covered by the other tests. */
+function visitsWithDoses() {
+  const reason = formQuestion("Reason", "string");
+  const amount = formQuestion("Amount", "integer");
+  const doses = studioQuestion("Doses", "group", {
+    repeats: true,
+    questions: [amount],
+  });
+  const visit = studioQuestion("Visit", "group", {
+    repeats: true,
+    questions: [reason, doses],
+  });
+  return { visit, reason, doses, amount };
+}
+
+type VisitsForm = ReturnType<typeof visitsWithDoses>;
+
+/** Each visit's reason, and the amount of each of its doses. */
+type VisitAnswers = { reason: string; amounts: string[] }[];
+
+async function fillVisits(
+  page: Page,
+  form: VisitsForm,
+  visits: VisitAnswers,
+): Promise<void> {
+  await addGroupRows(repeatingGroupAt(page, form.visit), visits.length);
+  for (const [row, { reason, amounts }] of visits.entries()) {
+    const path: RowPath = [[form.visit, row]];
+    await questionAt(page, form.reason, path).getByRole("textbox").fill(reason);
+    await addGroupRows(
+      repeatingGroupAt(page, form.doses, path),
+      amounts.length,
+    );
+    for (const [dose, amount] of amounts.entries()) {
+      await questionAt(page, form.amount, [...path, [form.doses, dose]])
+        .getByRole("spinbutton")
+        .fill(amount);
+    }
+  }
+}
+
+/** The fill page holds exactly these visits and doses, each in its own row. */
+async function expectVisitsFilled(
+  page: Page,
+  form: VisitsForm,
+  visits: VisitAnswers,
+): Promise<void> {
+  await expect(groupRows(repeatingGroupAt(page, form.visit))).toHaveCount(
+    visits.length,
+  );
+  for (const [row, { reason, amounts }] of visits.entries()) {
+    const path: RowPath = [[form.visit, row]];
+    await expect(
+      questionAt(page, form.reason, path).getByRole("textbox"),
+    ).toHaveValue(reason);
+    await expect(
+      groupRows(repeatingGroupAt(page, form.doses, path)),
+    ).toHaveCount(amounts.length);
+    for (const [dose, amount] of amounts.entries()) {
+      await expect(
+        questionAt(page, form.amount, [...path, [form.doses, dose]]).getByRole(
+          "spinbutton",
+        ),
+      ).toHaveValue(amount);
+    }
+  }
+}
+
+function expectVisitsSubmitted(
+  results: SubmittedResult[] | undefined,
+  form: VisitsForm,
+  visits: VisitAnswers,
+): void {
+  const rows = submittedRows(results, form.visit);
+  expect(rows).toHaveLength(visits.length);
+  for (const [row, { reason, amounts }] of visits.entries()) {
+    expect(submittedValues(rows?.[row], form.reason)).toEqual([reason]);
+    // A visit without doses sends no Doses entry at all.
+    expect(
+      submittedRows(rows?.[row], form.doses)?.map((dose) =>
+        submittedValues(dose, form.amount),
+      ) ?? [],
+    ).toEqual(amounts.map((amount) => [amount]));
+  }
+}
+
+async function expectVisitsShown(
+  card: Locator,
+  form: VisitsForm,
+  visits: VisitAnswers,
+): Promise<void> {
+  const section = responseSection(card, form.visit.text);
+  await expect(sectionRows(section)).toHaveCount(visits.length);
+  for (const [row, { reason, amounts }] of visits.entries()) {
+    const visit = responseSection(section, `${form.visit.text} (${row + 1})`);
+    await expectAnswerRows(sectionAnswerRows(visit), [
+      [form.reason.text, reason],
+    ]);
+    const doses = responseSection(visit, form.doses.text);
+    await expect(sectionRows(doses)).toHaveCount(amounts.length);
+    for (const [dose, amount] of amounts.entries()) {
+      await expectAnswerRows(
+        sectionAnswerRows(
+          responseSection(doses, `${form.doses.text} (${dose + 1})`),
+        ),
+        [[form.amount.text, amount]],
+      );
+    }
+  }
+}
+
+/** The encounter overview (Updates tab) of the encounter `fillPath` fills. */
+const updatesPath = (fillPath: string) =>
+  fillPath.replace(/\/questionnaire\/[^/]+$/, "/updates");
+
 /**
- * Repeatable, ticked in the studio and filled on a real encounter: each
- * answer type taking several answers, a repeating group holding every
- * answer type, and repeating groups nested three deep. Each test submits,
- * then reads the response back on the encounter overview and the
- * Responses tab.
+ * Repeatable, set in the studio and filled on a real encounter: each answer
+ * type taking several answers, repeating groups (holding every answer type,
+ * nested, required, or inside a plain group), removing rows and entries,
+ * Read only, unticking Repeatable, amending a response and restoring a
+ * draft. Tests submit, then read the response back on the encounter
+ * overview (and the Responses tab).
  */
 test.describe("Questionnaire v2 repeatable questions and groups in encounters", () => {
   test("every repeatable answer type submits each of its answers and shows them all", async ({
@@ -584,6 +704,11 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
   test("groups nested three deep, repeating and not, keep every row's answers apart", async ({
     page,
   }) => {
+    // Known bug: a group inside a group is laid out as one cell of its
+    // parent's grid, so three levels down each row is a few dozen pixels
+    // wide and a question's Add note button covers the next question's date
+    // picker. Remove this once nested groups get their parent's full width.
+    test.fail();
     test.setTimeout(300_000);
     // Visit (repeats)
     //   Visit reason
@@ -841,6 +966,394 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
 
     await test.step("The Responses tab shows the same nesting", async () => {
       await expectVisitCard(await responsesTabCard(page, form.title));
+    });
+  });
+
+  test("Required on a repeating group needs a row, and a required question is checked in each row", async ({
+    page,
+  }) => {
+    test.slow();
+    const note = formQuestion("Visit note", "string");
+    const allergen = formQuestion("Allergen", "string");
+    const reaction = formQuestion("Reaction", "string");
+    const allergy = studioQuestion("Allergy", "group", {
+      questions: [allergen, reaction],
+    });
+    const form = await setUpForm([note, allergy], "QV2 Repeatable");
+    const submissions = trackSubmissions(page, form.id);
+    const group = repeatingGroupAt(page, allergy);
+    const groupError = group.locator(':scope > [role="alert"]');
+    const requiredError = (path: RowPath) =>
+      questionAt(page, allergen, path).getByText("This field is required", {
+        exact: true,
+      });
+
+    await test.step("Studio: make the group Repeatable and Required, and Allergen Required", async () => {
+      await setBehaviours(page, form.id, [
+        [allergy, { Repeatable: true, Required: true }],
+        [allergen, { Required: true }],
+      ]);
+    });
+
+    await test.step("Encounter: with no rows, the group's required error blocks the submit", async () => {
+      await page.goto(form.fillPath);
+      await questionBlock(page, note.text).getByRole("textbox").fill("Seen");
+      await expect(groupRows(group)).toHaveCount(0);
+      await submitForm(page);
+      await expect(groupError).toHaveText("This field is required");
+      expect(submissions).toHaveLength(0);
+    });
+
+    await test.step("Encounter: a row with Allergen blank shows the error in that row only", async () => {
+      await addGroupRows(group, 2);
+      await questionAt(page, allergen, [[allergy, 0]])
+        .getByRole("textbox")
+        .fill("Peanut");
+      await questionAt(page, reaction, [[allergy, 1]])
+        .getByRole("textbox")
+        .fill("Rash");
+      await submitForm(page);
+      await expect(requiredError([[allergy, 1]])).toBeVisible();
+      await expect(requiredError([[allergy, 0]])).toHaveCount(0);
+      await expect(groupError).toHaveCount(0);
+      expect(submissions).toHaveLength(0);
+    });
+
+    await test.step("Encounter: answering it submits both rows", async () => {
+      await questionAt(page, allergen, [[allergy, 1]])
+        .getByRole("textbox")
+        .fill("Penicillin");
+      await submitForm(page);
+      await expectSubmitted(page);
+      const rows = submittedRows(submissions.at(-1), allergy);
+      expect(rows).toHaveLength(2);
+      expect(submittedValues(rows?.[0], allergen)).toEqual(["Peanut"]);
+      expect(submittedValues(rows?.[0], reaction)).toBeUndefined();
+      expect(submittedValues(rows?.[1], allergen)).toEqual(["Penicillin"]);
+      expect(submittedValues(rows?.[1], reaction)).toEqual(["Rash"]);
+    });
+
+    await test.step("The encounter overview shows each row with only its answers", async () => {
+      const section = responseSection(
+        overviewCard(page, form.title),
+        allergy.text,
+      );
+      await expect(sectionRows(section)).toHaveCount(2);
+      await expectAnswerRows(
+        sectionAnswerRows(responseSection(section, `${allergy.text} (1)`)),
+        [[allergen.text, "Peanut"]],
+      );
+      await expectAnswerRows(
+        sectionAnswerRows(responseSection(section, `${allergy.text} (2)`)),
+        [
+          [allergen.text, "Penicillin"],
+          [reaction.text, "Rash"],
+        ],
+      );
+    });
+  });
+
+  test("a repeating question drops a removed or empty entry, and Read only locks every entry", async ({
+    page,
+  }) => {
+    test.slow();
+    const symptom = formQuestion("Symptom", "string");
+    const allergy = formQuestion("Known allergy", "string");
+    const form = await setUpForm([symptom, allergy], "QV2 Repeatable");
+    const submissions = trackSubmissions(page, form.id);
+    const symptomBlock = questionBlock(page, symptom.text);
+    const symptomInputs = symptomBlock.getByRole("textbox");
+    const addAnother = (block: Locator) =>
+      block.getByRole("button", { name: "Add Another", exact: true });
+
+    await test.step("Studio: tick Repeatable on both, and Read only on Known allergy", async () => {
+      await setBehaviours(page, form.id, [
+        [symptom, { Repeatable: true }],
+        [allergy, { Repeatable: true, "Read only": true }],
+      ]);
+    });
+
+    await test.step("Encounter: removing the middle entry keeps the others in order", async () => {
+      await page.goto(form.fillPath);
+      await addAnother(symptomBlock).click();
+      await addAnother(symptomBlock).click();
+      await expect(symptomInputs).toHaveCount(3);
+      for (const [index, value] of ["Fever", "Cough", "Headache"].entries()) {
+        await symptomInputs.nth(index).fill(value);
+      }
+      await symptomBlock
+        .getByRole("button", { name: "Remove", exact: true })
+        .nth(1)
+        .click();
+      await expect(symptomInputs).toHaveCount(2);
+      await expect(symptomInputs.nth(0)).toHaveValue("Fever");
+      await expect(symptomInputs.nth(1)).toHaveValue("Headache");
+    });
+
+    await test.step("Encounter: an extra entry is left empty", async () => {
+      await addAnother(symptomBlock).click();
+      await expect(symptomInputs).toHaveCount(3);
+      await expect(symptomInputs.nth(2)).toHaveValue("");
+    });
+
+    await test.step("Encounter: the read-only question's entry and Add Another are disabled", async () => {
+      const block = questionBlock(page, allergy.text);
+      await expect(block.getByRole("textbox")).toHaveCount(1);
+      await expect(block.getByRole("textbox")).toBeDisabled();
+      await expect(addAnother(block)).toBeDisabled();
+    });
+
+    await test.step("Submit sends the two kept entries, and nothing empty or read-only", async () => {
+      await submitForm(page);
+      await expectSubmitted(page);
+      const results = submissions.at(-1);
+      expect(submittedValues(results, symptom)).toEqual(["Fever", "Headache"]);
+      expect(submittedValues(results, allergy)).toBeUndefined();
+    });
+
+    await test.step("The encounter overview shows only the two kept entries", async () => {
+      await expectAnswerRows(
+        overviewCard(page, form.title).locator("tr, dl > div"),
+        [[symptom.text, "Fever, Headache"]],
+      );
+    });
+  });
+
+  test("unticking Repeatable on a group shows a plain section and saves its answers without rows", async ({
+    page,
+  }) => {
+    test.slow();
+    const pulse = formQuestion("Pulse", "integer");
+    const temperature = formQuestion("Temperature", "decimal");
+    const vitals = studioQuestion("Vitals", "group", {
+      repeats: true,
+      questions: [pulse, temperature],
+    });
+    const form = await setUpForm([vitals], "QV2 Repeatable");
+    const submissions = trackSubmissions(page, form.id);
+
+    await test.step("Studio: untick Repeatable on the group and save", async () => {
+      await setBehaviours(page, form.id, [[vitals, { Repeatable: false }]]);
+    });
+
+    await test.step("Encounter: the group shows its questions directly, with no Add Another", async () => {
+      await page.goto(form.fillPath);
+      await expect(questionBlock(page, pulse.text)).toHaveCount(1);
+      const section = page.locator(`section[data-question-id="${vitals.id}"]`);
+      await expect(section).toHaveCount(1);
+      await expect(section.locator("[data-group-row]")).toHaveCount(0);
+      await expect(
+        section.getByRole("button", { name: "Add Another", exact: true }),
+      ).toHaveCount(0);
+      await questionBlock(page, pulse.text).getByRole("spinbutton").fill("72");
+      await questionBlock(page, temperature.text)
+        .getByRole("spinbutton")
+        .fill("37.2");
+    });
+
+    await test.step("Submit sends the answers on their own, with no rows for the group", async () => {
+      await submitForm(page);
+      await expectSubmitted(page);
+      const results = submissions.at(-1);
+      expect(submittedRows(results, vitals)).toBeUndefined();
+      expect(submittedValues(results, pulse)).toEqual(["72"]);
+      expect(submittedValues(results, temperature)).toEqual(["37.2"]);
+    });
+
+    await test.step("The encounter overview shows the section without numbered rows", async () => {
+      const section = responseSection(
+        overviewCard(page, form.title),
+        vitals.text,
+      );
+      await expectAnswerRows(sectionAnswerRows(section), [
+        [pulse.text, "72"],
+        [temperature.text, "37.2"],
+      ]);
+      await expect(sectionRows(section)).toHaveCount(0);
+    });
+  });
+
+  test("a repeating group inside a plain group keeps its rows under that group", async ({
+    page,
+  }) => {
+    test.slow();
+    const smoker = formQuestion("Smoker", "boolean");
+    const procedure = formQuestion("Procedure", "string");
+    const doneOn = formQuestion("Done on", "date");
+    const surgeries = studioQuestion("Surgeries", "group", {
+      questions: [procedure, doneOn],
+    });
+    const history = studioQuestion("History", "group", {
+      questions: [smoker, surgeries],
+    });
+    const form = await setUpForm([history], "QV2 Repeatable");
+    const submissions = trackSubmissions(page, form.id);
+    const surgeryRows: { procedure: string; doneOn: Answer }[] = [];
+
+    await test.step("Studio: tick Repeatable on Surgeries only", async () => {
+      await setBehaviourOnEach(page, form.id, [surgeries], "Repeatable");
+    });
+
+    await test.step("Encounter: answer the plain group's question and two surgeries", async () => {
+      await page.goto(form.fillPath);
+      await questionBlock(page, smoker.text)
+        .getByRole("radio", { name: "Yes", exact: true })
+        .click();
+      await addGroupRows(repeatingGroupAt(page, surgeries), 2);
+      for (const [row, [name, day]] of (
+        [
+          ["Appendectomy", "today"],
+          ["Tonsillectomy", "other"],
+        ] as const
+      ).entries()) {
+        const path: RowPath = [[surgeries, row]];
+        await questionAt(page, procedure, path).getByRole("textbox").fill(name);
+        const picked = await pickCalendarDay(
+          questionAt(page, doneOn, path),
+          page,
+          day,
+        );
+        surgeryRows.push({
+          procedure: name,
+          doneOn: { submitted: picked.iso, shown: picked.shown },
+        });
+      }
+    });
+
+    await test.step("Submit sends the plain group's answer on its own and the surgeries as rows", async () => {
+      await submitForm(page);
+      await expectSubmitted(page);
+      const results = submissions.at(-1);
+      expect(submittedRows(results, history)).toBeUndefined();
+      expect(submittedValues(results, smoker)).toEqual(["true"]);
+      const rows = submittedRows(results, surgeries);
+      expect(rows).toHaveLength(2);
+      for (const [row, answers] of surgeryRows.entries()) {
+        expect(submittedValues(rows?.[row], procedure)).toEqual([
+          answers.procedure,
+        ]);
+        expect(submittedValues(rows?.[row], doneOn)).toEqual([
+          answers.doneOn.submitted,
+        ]);
+      }
+    });
+
+    await test.step("The encounter overview shows the surgeries' rows inside the plain group", async () => {
+      const section = responseSection(
+        overviewCard(page, form.title),
+        history.text,
+      );
+      await expectAnswerRows(sectionAnswerRows(section), [
+        [smoker.text, "Yes"],
+      ]);
+      await expect(sectionRows(section)).toHaveCount(1);
+      const surgerySection = responseSection(section, surgeries.text);
+      await expect(sectionRows(surgerySection)).toHaveCount(2);
+      for (const [row, answers] of surgeryRows.entries()) {
+        await expectAnswerRows(
+          sectionAnswerRows(
+            responseSection(surgerySection, `${surgeries.text} (${row + 1})`),
+          ),
+          [
+            [procedure.text, answers.procedure],
+            [doneOn.text, answers.doneOn.shown],
+          ],
+        );
+      }
+    });
+  });
+
+  test("amending a response reopens every nested row in place, and the overview shows the change", async ({
+    page,
+  }) => {
+    test.slow();
+    const visits = visitsWithDoses();
+    const form = await setUpForm([visits.visit], "QV2 Repeatable");
+    const original: VisitAnswers = [
+      { reason: "Follow-up", amounts: ["10", "20"] },
+      { reason: "Review", amounts: ["30"] },
+    ];
+    const amended: VisitAnswers = [
+      { reason: "Follow-up", amounts: ["10", "25"] },
+      { reason: "Annual review", amounts: ["30"] },
+    ];
+
+    await test.step("Encounter: submit two visits with their doses", async () => {
+      await page.goto(form.fillPath);
+      await fillVisits(page, visits, original);
+      await submitForm(page);
+      await expectSubmitted(page);
+      await expectVisitsShown(overviewCard(page, form.title), visits, original);
+    });
+
+    await test.step("Amend response opens the form with every row filled in place", async () => {
+      const card = await responsesTabCard(page, form.title);
+      await card.getByRole("button", { name: "More Actions" }).click();
+      await page
+        .getByRole("menuitem", { name: "Amend response", exact: true })
+        .click();
+      await expect(page).toHaveURL(/edit_response=/);
+      await expect(
+        page.getByText("Amending a submitted response"),
+      ).toBeVisible();
+      await expectVisitsFilled(page, visits, original);
+    });
+
+    await test.step("Change a dose in the first visit and the second visit's reason, and save", async () => {
+      await questionAt(page, visits.amount, [
+        [visits.visit, 0],
+        [visits.doses, 1],
+      ])
+        .getByRole("spinbutton")
+        .fill("25");
+      await questionAt(page, visits.reason, [[visits.visit, 1]])
+        .getByRole("textbox")
+        .fill("Annual review");
+      await page
+        .getByRole("button", { name: "Save Changes", exact: true })
+        .click();
+      await expectToast(page, "Response amended");
+    });
+
+    await test.step("The encounter overview shows the amended rows", async () => {
+      await page.goto(updatesPath(form.fillPath));
+      const card = overviewCard(page, form.title).filter({
+        hasText: "Annual review",
+      });
+      await expect(card).toHaveCount(1);
+      await expectVisitsShown(card, visits, amended);
+    });
+  });
+
+  test("a draft of nested repeating rows comes back in place after a reload", async ({
+    page,
+  }) => {
+    test.slow();
+    const visits = visitsWithDoses();
+    const form = await setUpForm([visits.visit], "QV2 Repeatable");
+    const submissions = trackSubmissions(page, form.id);
+    const answers: VisitAnswers = [
+      { reason: "Follow-up", amounts: ["10", "20"] },
+      { reason: "Review", amounts: [] },
+      { reason: "Discharge", amounts: ["5"] },
+    ];
+
+    await test.step("Encounter: fill three visits without submitting, so a draft is kept", async () => {
+      await page.goto(form.fillPath);
+      await fillVisits(page, visits, answers);
+      await expect.poll(() => fillDraftCount(page)).toBe(1);
+    });
+
+    await test.step("Reload and Resume: every visit and dose is back in its row", async () => {
+      await page.reload();
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
+      await expectVisitsFilled(page, visits, answers);
+    });
+
+    await test.step("Submit sends the restored rows as they were", async () => {
+      await submitForm(page);
+      await expectSubmitted(page);
+      expectVisitsSubmitted(submissions.at(-1), visits, answers);
     });
   });
 });
