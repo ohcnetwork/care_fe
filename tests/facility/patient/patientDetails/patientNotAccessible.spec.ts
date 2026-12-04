@@ -114,6 +114,8 @@ async function expectNotFoundState(page: Page) {
     page.getByText(NOT_FOUND_DESCRIPTION, { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Go Back" })).toBeVisible();
+  // The page explains the 404 itself, so no error toast shows.
+  await expect(page.getByText("Not Found", { exact: true })).toHaveCount(0);
   // The page must not offer a retry: the request did not fail, the patient
   // is only out of reach.
   await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);

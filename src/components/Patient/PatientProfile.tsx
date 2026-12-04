@@ -72,6 +72,8 @@ const PatientProfileContent = (props: PatientProfileProps) => {
         id,
       },
       queryParams: { facility: facilityId },
+      // The page explains a missing or inaccessible patient itself.
+      silent: (response) => response.status === 404 || response.status === 403,
     }),
     enabled: !!id,
   });
