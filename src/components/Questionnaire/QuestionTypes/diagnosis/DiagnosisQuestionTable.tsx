@@ -219,7 +219,7 @@ export function DiagnosisQuestionTable({
   return (
     <div
       ref={gridRef}
-      className="@container @max-5xl:[&_[data-slot=table-container]]:overflow-visible @max-5xl:[&_[data-slot=table-container]]:border-0"
+      className="@container @max-4xl:[&_[data-slot=table-container]]:overflow-visible @max-4xl:[&_[data-slot=table-container]]:border-0"
       onFocusCapture={(event) => {
         const col = (event.target as Element).closest<HTMLElement>("[data-col]")
           ?.dataset.col as Column | undefined;
@@ -277,18 +277,27 @@ export function DiagnosisQuestionTable({
         cell.querySelector<HTMLElement>(FOCUSABLE)?.focus();
       }}
     >
-      <Table className="table-fixed @max-5xl:block">
-        <TableHeader className="@max-5xl:hidden">
+      <Table className="table-fixed @max-4xl:block">
+        <TableHeader className="@max-4xl:hidden">
           <TableRow>
-            <TableHead className="w-10 border-r text-center">
+            {/* Below a 72rem table the number moves in front of the name,
+                leaving the diagnosis room from a 960px screen up. */}
+            <TableHead className="w-10 border-r text-center @max-6xl:hidden">
               {t("sl_no")}
             </TableHead>
             <TableHead className="border-r">{t("diagnosis")}</TableHead>
-            <TableHead className="w-44 border-r">{t("body_site")}</TableHead>
-            <TableHead className="w-36 border-r">{t("status")}</TableHead>
-            <TableHead className="w-34 border-r">{t("onset")}</TableHead>
+            <TableHead className="w-40 border-r @6xl:w-44">
+              {t("body_site")}
+            </TableHead>
+            {/* Room for "Recurrence" beside its dot. */}
+            <TableHead className="w-38 border-r">{t("status")}</TableHead>
+            <TableHead className="w-32 border-r @6xl:w-34">
+              {t("onset")}
+            </TableHead>
             <TableHead className="w-30 border-r">{t("severity")}</TableHead>
-            <TableHead className="w-36 border-r">{t("verification")}</TableHead>
+            <TableHead className="w-32 border-r @6xl:w-36">
+              {t("verification")}
+            </TableHead>
             <TableHead className="w-14">
               <span className="sr-only">{t("actions")}</span>
             </TableHead>
@@ -326,7 +335,7 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
     <span
       id={id}
       aria-hidden="true"
-      className="mb-1 hidden text-xs font-medium text-muted-foreground @max-5xl:block"
+      className="mb-1 hidden text-xs font-medium text-muted-foreground @max-4xl:block"
     >
       {children}
     </span>
@@ -335,7 +344,7 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
 
 /** Cells are bordered between columns; stacked, they lose the borders. */
 const cellClassName =
-  "border-r align-top @max-5xl:block @max-5xl:border-r-0 @max-5xl:p-0";
+  "border-r align-top @max-4xl:block @max-4xl:border-r-0 @max-4xl:p-0";
 
 function DiagnosisTableRow({
   rowKey,
@@ -378,12 +387,12 @@ function DiagnosisTableRow({
       data-row-key={rowKey}
       data-active={active || undefined}
       className={cn(
-        "not-last:border-b @max-5xl:relative @max-5xl:block @max-5xl:rounded-lg @max-5xl:border @max-5xl:not-last:mb-3",
+        "not-last:border-b @max-4xl:relative @max-4xl:block @max-4xl:rounded-lg @max-4xl:border @max-4xl:not-last:mb-3",
         "data-active:bg-primary-50 data-active:outline-2 data-active:-outline-offset-3 data-active:outline-primary",
         disabled && "pointer-events-none opacity-40",
       )}
     >
-      <TableRow className="@max-5xl:grid @max-5xl:grid-cols-2 @max-5xl:gap-3 @max-5xl:border-0 @max-5xl:p-3">
+      <TableRow className="@max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:border-0 @max-4xl:p-3">
         {/* The number and the name span the note row below them. */}
         <TableCell
           data-row-head
@@ -392,7 +401,7 @@ function DiagnosisTableRow({
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer outline-none py-3 text-center text-muted-foreground tabular-nums @max-5xl:hidden",
+            "cursor-pointer outline-none py-3 text-center text-muted-foreground tabular-nums @max-6xl:hidden",
           )}
         >
           {number}.
@@ -404,11 +413,11 @@ function DiagnosisTableRow({
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer outline-none whitespace-normal @max-5xl:col-span-full @max-5xl:pr-12",
+            "cursor-pointer outline-none whitespace-normal @max-4xl:col-span-full @max-4xl:pr-12",
           )}
         >
           <p className="py-1 font-semibold wrap-anywhere">
-            <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-5xl:inline">
+            <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-6xl:inline">
               {number}.
             </span>
             {diagnosis.code.display}
@@ -418,7 +427,7 @@ function DiagnosisTableRow({
         <TableCell
           ref={siteCellRef}
           data-col="site"
-          className={cn(cellClassName, "@max-5xl:col-span-full")}
+          className={cn(cellClassName, "@max-4xl:col-span-full")}
           // The picker renders in a portal; its keys still pass through here.
           // Tab in it closes it and focuses the field, as Esc does, instead of
           // moving into the picker's buttons or out of the page.
@@ -572,7 +581,7 @@ function DiagnosisTableRow({
 
         <TableCell
           data-col="actions"
-          className="text-center align-top @max-5xl:absolute @max-5xl:top-2 @max-5xl:right-2 @max-5xl:p-0"
+          className="text-center align-top @max-4xl:absolute @max-4xl:top-2 @max-4xl:right-2 @max-4xl:p-0"
         >
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -596,11 +605,11 @@ function DiagnosisTableRow({
       </TableRow>
 
       {showNote && (
-        <TableRow className="border-0 @max-5xl:block @max-5xl:px-3 @max-5xl:pb-3">
+        <TableRow className="border-0 @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
           <TableCell
             data-col="note"
             colSpan={6}
-            className="p-2 whitespace-normal @max-5xl:block @max-5xl:p-0"
+            className="p-2 whitespace-normal @max-4xl:block @max-4xl:p-0"
           >
             <NoteField
               name={diagnosis.code.display ?? ""}
