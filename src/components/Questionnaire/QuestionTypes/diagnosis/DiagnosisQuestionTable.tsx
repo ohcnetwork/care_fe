@@ -110,7 +110,8 @@ export function DiagnosisQuestionTable({
 }: DiagnosisQuestionTableProps) {
   const { t } = useTranslation();
   const gridRef = useRef<HTMLDivElement>(null);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  // The table mounts with the first diagnosis added, already active.
+  const [activeKey, setActiveKey] = useState<string | null>(openSiteFor);
   const [focusTarget, setFocusTarget] = useState<{
     key: string;
     col: Column;
@@ -368,6 +369,7 @@ function DiagnosisTableRow({
   const id = useId();
   // A new row mounts with its body site picker open; Esc or a pick closes it.
   const [siteOpen, setSiteOpen] = useState(openSite);
+  const siteCellRef = useRef<HTMLTableCellElement>(null);
   const saved = !!diagnosis.id;
   const onset = onsetDate(diagnosis);
   // The note is a field on the active row and text on others; a row without
@@ -413,8 +415,30 @@ function DiagnosisTableRow({
         </TableCell>
 
         <TableCell
+          ref={siteCellRef}
           data-col="site"
           className={cn(cellClassName, "@max-5xl:col-span-full")}
+          // The picker renders in a portal; its keys still pass through here.
+          // Tab in it closes it and focuses the field, as Esc does, instead of
+          // moving into the picker's buttons or out of the page.
+          onKeyDownCapture={(event) => {
+            if (
+              event.key !== "Tab" ||
+              !siteOpen ||
+              siteCellRef.current?.contains(event.target as Node)
+            ) {
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            setSiteOpen(false);
+            onSiteClosed();
+            requestAnimationFrame(() =>
+              siteCellRef.current
+                ?.querySelector<HTMLElement>(FOCUSABLE)
+                ?.focus(),
+            );
+          }}
         >
           <StackedLabel>{t("body_site")}</StackedLabel>
           <BodySiteSelect
