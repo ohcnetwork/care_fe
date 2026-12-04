@@ -45,6 +45,11 @@ interface Props {
   drawerChildren?: React.ReactNode;
   /** Always render the drawer, even at widths where this would be a popover. */
   drawerOnly?: boolean;
+  /** Desktop popover only. Pass false so a click outside closes it and still
+   *  reaches its target, e.g. the next field in a table row. */
+  modal?: boolean;
+  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. */
+  starShortcut?: boolean;
 }
 
 export default function ValueSetSelect({
@@ -64,6 +69,8 @@ export default function ValueSetSelect({
   mobileTrigger,
   drawerChildren,
   drawerOnly = false,
+  modal = true,
+  starShortcut = false,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -100,6 +107,7 @@ export default function ValueSetSelect({
       searchPostFix={searchPostFix}
       showCode={showCode}
       title={title}
+      starShortcut={starShortcut}
     />
   );
 
@@ -147,7 +155,7 @@ export default function ValueSetSelect({
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen} modal={true}>
+      <Popover open={open} onOpenChange={setOpen} modal={modal}>
         <PopoverTrigger asChild>
           <Button
             type="button"

@@ -1,7 +1,7 @@
 import { Spinner } from "@/components/ui/spinner";
 import { Star as StarFilledIcon, Star as StarIcon } from "lucide-react";
-import { useState, type Ref } from "react";
-import { useTranslation } from "react-i18next";
+import { useState, type KeyboardEvent, type Ref } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
@@ -23,6 +24,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
+import { isAppleDevice } from "@/Utils/utils";
 
 import { useValueSetPreferences } from "./useValueSetPreferences";
 import { useValueSetSearchResults } from "./useValueSetSearchResults";
@@ -98,6 +100,8 @@ interface Props {
   title?: string;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. */
+  starShortcut?: boolean;
 }
 
 interface ItemProps {
@@ -126,6 +130,7 @@ const Item = ({
     <div className="hidden items-center gap-2 has-[[data-slot=command-item]]:flex">
       <CommandItem
         value={`${option.display} ${option.code}`}
+        data-code={option.code}
         onSelect={onSelect}
         className="min-w-0 flex-1 cursor-pointer"
       >
@@ -175,6 +180,7 @@ export default function ValueSetSearchContent({
   placeholder,
   title,
   inputRef,
+  starShortcut = false,
 }: Props) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(0);
@@ -239,6 +245,28 @@ export default function ValueSetSearchContent({
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
   };
+  // Alt+F (⌥F) stars the highlighted option, never Shift+Enter: Enter picks.
+  const handleStarShortcut = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      !starShortcut ||
+      !event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.code !== "KeyF"
+    ) {
+      return;
+    }
+    // On macOS ⌥F types "ƒ"; keep it out of the search.
+    event.preventDefault();
+    const code = event.currentTarget.querySelector<HTMLElement>(
+      '[data-slot="command-item"][data-selected="true"]',
+    )?.dataset.code;
+    const option = [
+      ...(favouritesQuery.data ?? []),
+      ...resultsWithRecents,
+    ].find((candidate) => candidate.code === code);
+    if (option) handleFavourite(option);
+  };
   const handleSelect = (option: CodeConceptMinimal, matchSearch: boolean) => {
     const display = matchSearch
       ? getBestMatchDisplay(option, search).primary
@@ -252,7 +280,7 @@ export default function ValueSetSearchContent({
   };
 
   return (
-    <Command filter={() => 1}>
+    <Command filter={() => 1} onKeyDown={handleStarShortcut}>
       <div className="p-2 border-b border-gray-200 flex justify-between items-center md:hidden">
         {title && <h3 className="text-base font-semibold">{title}</h3>}
         <Tabs
@@ -279,6 +307,7 @@ export default function ValueSetSearchContent({
           onValueChange={onSearchChange}
           value={search}
           autoFocus={!isMobile}
+          aria-keyshortcuts={starShortcut ? "Alt+F" : undefined}
         />
       </div>
       <CommandList
@@ -376,6 +405,22 @@ export default function ValueSetSearchContent({
           </div>
         </div>
       </CommandList>
+
+      {starShortcut && (
+        <p className="hidden items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground md:flex">
+          <Trans
+            i18nKey="valueset_star_shortcut_hint"
+            components={{
+              keys: (
+                <KbdGroup>
+                  <Kbd>{isAppleDevice ? "⌥" : "Alt"}</Kbd>
+                  <Kbd>F</Kbd>
+                </KbdGroup>
+              ),
+            }}
+          />
+        </p>
+      )}
 
       {/* Slug-addressed pickers inside a facility may have more than one
           candidate set (the instance one, a facility override); the user's

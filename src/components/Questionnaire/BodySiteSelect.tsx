@@ -18,6 +18,9 @@ export function BodySiteSelect({
   disabled,
   compact = false,
   clearable = true,
+  open,
+  onOpenChange,
+  modal,
 }: {
   value?: Code | null;
   onChange: (value: Code | null) => void;
@@ -26,6 +29,11 @@ export function BodySiteSelect({
   /** The backend keeps a saved site when an update sends `null`, so saved
    *  records pass false: their site can be changed but not removed. */
   clearable?: boolean;
+  /** Controls the picker, e.g. to open it as soon as a row is added. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** See `ValueSetSelect`'s `modal`. */
+  modal?: boolean;
 }) {
   const { t } = useTranslation();
   const site = isCodePresent(value) ? value : undefined;
@@ -51,6 +59,9 @@ export function BodySiteSelect({
       onSelect={onChange}
       disabled={disabled}
       size={compact ? "xs" : undefined}
+      open={open}
+      onOpenChange={onOpenChange}
+      modal={modal}
     />
   );
   // Comboboxes are full width by default; a `w-fit` parent sizes this one to

@@ -3,9 +3,7 @@ import { format } from "date-fns";
 import {
   ChevronsDownUp,
   ChevronsUpDown,
-  EllipsisVertical as DotsVerticalIcon,
   CircleMinus as MinusCircledIcon,
-  Pencil as Pencil2Icon,
 } from "lucide-react";
 import React, { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,13 +18,6 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,19 +27,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
+import { DiagnosisQuestionTable } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionTable";
+import { diagnosisKey } from "@/components/Questionnaire/QuestionTypes/diagnosis/diagnosisDisplay";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -370,6 +355,8 @@ export function DiagnosisQuestion({
     onset: { onset_datetime: dateQueryString(new Date()) },
   });
   const [showDiagnosisSelection, setShowDiagnosisSelection] = useState(false);
+  // A row added on desktop opens its body site picker, the field most often set.
+  const [openSiteFor, setOpenSiteFor] = useState<string | null>(null);
   const isMobile = useBreakpoints({ default: true, md: false });
 
   // Sort diagnoses by date
@@ -440,6 +427,7 @@ export function DiagnosisQuestion({
     } else {
       // Not `newDiagnosis`: until re-render it can hold an unconfirmed mobile sheet.
       addNewDiagnosis(code, draft);
+      setOpenSiteFor(diagnosisKey({ ...draft, code } as DiagnosisRequest));
     }
   };
 
@@ -532,6 +520,11 @@ export function DiagnosisQuestion({
       questionnaireResponse.question_id,
     );
   };
+
+  const rowDisabled = (index: number) =>
+    !!disabled ||
+    patientDiagnoses?.results[index]?.verification_status ===
+      "entered_in_error";
 
   const addDiagnosisPlaceholder = t("add_diagnosis", {
     count: sortedDiagnoses.length + 1,
@@ -688,51 +681,16 @@ export function DiagnosisQuestion({
       </div>
 
       {sortedDiagnoses.length > 0 && (
-        <div className="md:rounded-lg md:border">
-          {/* Desktop View - Table */}
+        <div>
           {!isMobile && (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-gray-50">
-                  <TableHead className="w-[30%]">{t("diagnosis")}</TableHead>
-                  <TableHead className="w-[15%] text-center">
-                    {t("onset_date")}
-                  </TableHead>
-                  <TableHead className="w-[15%] text-center">
-                    {t("status")}
-                  </TableHead>
-                  <TableHead className="w-[15%] text-center">
-                    {t("severity")}
-                  </TableHead>
-                  <TableHead className="w-[15%] text-center">
-                    {t("verification")}
-                  </TableHead>
-                  <TableHead className="w-[5%] text-center">
-                    {t("action")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedDiagnoses.map((diagnosis, index) => (
-                  <DiagnosisTableRow
-                    key={
-                      diagnosis.id ||
-                      `diagnosis-${diagnosis.code.code}-${index}`
-                    }
-                    diagnosis={diagnosis}
-                    disabled={
-                      disabled ||
-                      patientDiagnoses?.results[index]?.verification_status ===
-                        "entered_in_error"
-                    }
-                    onUpdate={(updates) =>
-                      handleUpdateDiagnosis(index, updates)
-                    }
-                    onRemove={() => handleRemoveDiagnosis(index)}
-                  />
-                ))}
-              </TableBody>
-            </Table>
+            <DiagnosisQuestionTable
+              diagnoses={sortedDiagnoses}
+              rowDisabled={rowDisabled}
+              openSiteFor={openSiteFor}
+              onSiteOpenHandled={() => setOpenSiteFor(null)}
+              onUpdate={handleUpdateDiagnosis}
+              onRemove={handleRemoveDiagnosis}
+            />
           )}
 
           {/* Mobile View */}
@@ -743,11 +701,7 @@ export function DiagnosisQuestion({
                   diagnosis.id || `diagnosis-${diagnosis.code.code}-${index}`
                 }
                 diagnosis={diagnosis}
-                disabled={
-                  disabled ||
-                  patientDiagnoses?.results[index]?.verification_status ===
-                    "entered_in_error"
-                }
+                disabled={rowDisabled(index)}
                 onUpdate={(updates) => handleUpdateDiagnosis(index, updates)}
                 onRemove={() => handleRemoveDiagnosis(index)}
               />
@@ -781,6 +735,7 @@ export function DiagnosisQuestion({
           placeholder={addDiagnosisPlaceholder}
           onSelect={handleCodeSelect}
           disabled={disabled}
+          starShortcut
         />
       )}
     </div>
@@ -793,135 +748,6 @@ interface DiagnosisItemProps {
   onUpdate?: (diagnosis: Partial<DiagnosisRequest>) => void;
   onRemove?: () => void;
 }
-
-const DiagnosisTableRow = ({
-  diagnosis,
-  disabled,
-  onUpdate,
-  onRemove,
-}: DiagnosisItemProps) => {
-  const [showNotes, setShowNotes] = useState(Boolean(diagnosis.note));
-  const { t } = useTranslation();
-  return (
-    <>
-      <TableRow className={cn(disabled && "opacity-40 pointer-events-none")}>
-        <TableCell className="py-1">
-          <div className="flex items-center space-x-2 min-w-0">
-            <div
-              className="font-medium text-sm truncate max-w-[12rem]"
-              title={diagnosis.code.display}
-            >
-              {diagnosis.code.display}
-            </div>
-            <div className="text-xs px-2 py-0.5 rounded-full shrink-0 bg-gray-100 text-gray-700">
-              {t(`Diagnosis_${diagnosis.category}__title`)}
-            </div>
-          </div>
-          <div className="mt-1">
-            <BodySiteSelect
-              compact
-              value={diagnosis.body_site}
-              clearable={!diagnosis.id}
-              onChange={(body_site) => onUpdate?.({ body_site })}
-              disabled={disabled}
-            />
-          </div>
-        </TableCell>
-        <TableCell className="py-1">
-          <CombinedDatePicker
-            value={
-              diagnosis.onset?.onset_datetime
-                ? new Date(diagnosis.onset.onset_datetime)
-                : undefined
-            }
-            onChange={(date) =>
-              onUpdate?.({
-                onset: { onset_datetime: dateQueryString(date) },
-              })
-            }
-            disabled={disabled || !!diagnosis.id}
-            blockDate={(date) => date > new Date()}
-            buttonClassName="h-8 md:h-9 w-full justify-start font-normal"
-          />
-        </TableCell>
-        <TableCell className="py-1">
-          <ClinicalStatusSelect
-            status={diagnosis.clinical_status}
-            onValueChange={(value) =>
-              onUpdate?.({
-                clinical_status: value as DiagnosisRequest["clinical_status"],
-              })
-            }
-            disabled={disabled}
-          />
-        </TableCell>
-        <TableCell className="py-1">
-          <DiagnosisSeveritySelect
-            severity={diagnosis.severity}
-            onValueChange={(value) => onUpdate?.({ severity: value })}
-            disabled={disabled}
-          />
-        </TableCell>
-        <TableCell className="py-1">
-          <VerificationStatusSelect
-            status={diagnosis.verification_status}
-            onValueChange={(value) =>
-              onUpdate?.({
-                verification_status:
-                  value as DiagnosisRequest["verification_status"],
-              })
-            }
-            isExistingRecord={!!diagnosis.id}
-            disabled={disabled}
-          />
-        </TableCell>
-        <TableCell className="py-1 text-center">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={disabled}
-                className="size-9"
-              >
-                <DotsVerticalIcon className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setShowNotes(!showNotes)}>
-                <Pencil2Icon className="size-4 mr-2" />
-                {showNotes
-                  ? t("hide_notes")
-                  : diagnosis.note
-                    ? t("show_notes")
-                    : t("add_notes")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={onRemove}
-              >
-                <MinusCircledIcon className="size-4 mr-2" />
-                {t("remove_diagnosis")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </TableCell>
-      </TableRow>
-      {showNotes && (
-        <TableRow>
-          <TableCell colSpan={6} className="px-4 py-2">
-            <DiagnosisNotesInput
-              note={diagnosis.note}
-              onChange={(e) => onUpdate?.({ note: e.target.value })}
-              disabled={disabled}
-            />
-          </TableCell>
-        </TableRow>
-      )}
-    </>
-  );
-};
 
 // Keep the original DiagnosisItem component for mobile view
 const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
