@@ -57,9 +57,8 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
     facilityId === encounter.facility.id;
 
   // The cards hold the list response; completing needs the full encounter
-  // (its appointment and token). Load it while the menu is open so a click
-  // completes without a wait, and uses the encounter as it is now. Scoped to the facility, like the encounter page's query under the
-  // same key.
+  // (its appointment and token). Scoped to the facility, like the encounter
+  // page's query under the same key.
   const {
     data: fullEncounter,
     isFetching: isLoadingEncounter,
@@ -122,8 +121,6 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
       refreshEncounterViews(queryClient, encounter.facility.id);
       return;
     }
-    // Also closes its open appointment and token. An inpatient encounter
-    // goes to the discharge form instead.
     completeEverything(loaded);
   };
 

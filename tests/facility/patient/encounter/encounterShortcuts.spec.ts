@@ -27,7 +27,6 @@ async function openNewEncounter(page: Page, encounterClass: "amb" | "imp") {
 }
 
 async function markEncounterAsComplete(page: Page) {
-  // Completes at once, without a confirmation dialog.
   await page.keyboard.press("m");
   await page.keyboard.press("c");
 

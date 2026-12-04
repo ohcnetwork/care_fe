@@ -42,7 +42,6 @@ test.describe("Complete an encounter from its card", () => {
     await openPatientHome(page, patientId);
 
     await page.getByRole("button", { name: "Encounter Actions" }).click();
-    // Completes at once, without a confirmation dialog.
     await page.getByRole("menuitem", { name: "Complete Encounter" }).click();
 
     await expectToast(page, "Encounter Completed");
@@ -60,6 +59,10 @@ test.describe("Complete an encounter from its card", () => {
       await createQuestionnaireEncounter(getFacilityId());
     await openPatientHome(page, patientId);
 
+    await page.getByRole("button", { name: "Encounter Actions" }).click();
+    const complete = page.getByRole("menuitem", { name: "Complete Encounter" });
+    await expect(complete).toBeEnabled();
+
     // A user whose access to the patient came through this encounter loses
     // it once the encounter closes, so the list's refetch is refused.
     await page.route(
@@ -72,8 +75,7 @@ test.describe("Complete an encounter from its card", () => {
           json: { detail: "User cannot access patient" },
         }),
     );
-    await page.getByRole("button", { name: "Encounter Actions" }).click();
-    await page.getByRole("menuitem", { name: "Complete Encounter" }).click();
+    await complete.click();
 
     await expectToast(page, "Encounter Completed");
     await expect.poll(() => getEncounterStatus(encounterId)).toBe("completed");

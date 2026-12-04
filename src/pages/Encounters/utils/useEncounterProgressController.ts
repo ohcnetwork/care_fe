@@ -23,14 +23,12 @@ export const encounterRequiresDischarge = (
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
 
-/** Whether completing the encounter would also close its appointment or token. */
 export const hasOpenAppointmentOrToken = ({ appointment }: EncounterRead) =>
   (!!appointment?.id &&
     !AppointmentFinalStatuses.includes(appointment.status)) ||
   (!!appointment?.token?.id &&
     TokenActiveStatuses.includes(appointment.token.status));
 
-/** An inpatient encounter is completed through the discharge form. */
 export const navigateToDischarge = (
   encounter: Pick<EncounterRead, "id" | "facility" | "patient">,
 ) =>
@@ -90,12 +88,10 @@ export function refreshEncounterViews(
 export function useEncounterProgressController({
   encounter: defaultEncounter,
 }: {
-  /** The encounter the actions use when they are called without one. */
   encounter?: EncounterRead;
 } = {}) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  // The encounter of the batch in flight, for its success handler.
   const target = useRef<EncounterRead | undefined>(defaultEncounter);
 
   const { mutate: executeBatch, isPending } = useBatchRequest({
@@ -125,17 +121,11 @@ export function useEncounterProgressController({
   });
 
   const run = (encounter: EncounterRead, requests: BatchRequestObject[]) => {
-    // One batch at a time: a second click or shortcut press while the first
-    // is in flight would send the same updates again.
     if (!requests.length || isPending) return;
     target.current = encounter;
     executeBatch(requests);
   };
 
-  /**
-   * Completes the encounter, and closes its open appointment and token.
-   * An inpatient encounter goes to the discharge form instead.
-   */
   const completeEverything = (encounter = defaultEncounter) => {
     if (!encounter) return;
     if (encounterRequiresDischarge(encounter)) {
@@ -148,7 +138,6 @@ export function useEncounterProgressController({
     ]);
   };
 
-  /** Completes only the encounter. */
   const completeEncounter = (encounter = defaultEncounter) => {
     if (!encounter) return;
     if (encounterRequiresDischarge(encounter)) {
