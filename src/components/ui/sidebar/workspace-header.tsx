@@ -38,6 +38,10 @@ export function WorkspaceHeader({
     "/responsibilities/:responsibilityId",
   );
   const facility = user?.facilities.find((item) => item.id === facilityId);
+  // In a facility, the search finds patients first.
+  const searchLabel = facilityId
+    ? t("search_patients_and_actions")
+    : t("search_page_actions");
   const organization = user?.organizations.find(
     (item) => item.id === organizationId,
   );
@@ -77,7 +81,7 @@ export function WorkspaceHeader({
             variant="ghost"
             size="icon"
             onClick={onSearch}
-            aria-label={t("search_page_actions")}
+            aria-label={searchLabel}
             aria-haspopup="dialog"
             className="md:hidden"
           >
@@ -89,13 +93,13 @@ export function WorkspaceHeader({
               size="sm"
               data-slot="input-group-control"
               onClick={onSearch}
-              aria-label={t("search_page_actions")}
+              aria-label={searchLabel}
               aria-haspopup="dialog"
               className="h-full min-w-0 w-full justify-start gap-2 rounded-[inherit] border-0 px-2 text-muted-foreground font-normal shadow-none"
             >
               <Search className="size-4" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate text-left">
-                {t("search")}
+                {facilityId ? t("search_patients") : t("search")}
               </span>
               <ShortcutBadge actionId="show-shortcuts" />
             </Button>

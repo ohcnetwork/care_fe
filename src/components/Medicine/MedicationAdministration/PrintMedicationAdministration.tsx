@@ -296,7 +296,6 @@ export const PrintMedicationAdministration = (props: {
       facility={facility}
       templateSlug={PrintTemplateType.medication_administration}
       landscape
-      defaultMargin={6}
       toolbar={printOptions}
     />
   );

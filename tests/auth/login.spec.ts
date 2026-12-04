@@ -1,11 +1,47 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Login", () => {
+  test("should scroll the footer with the page on mobile after the viewport shrinks", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/login");
+
+    const username = page.getByRole("textbox", { name: /username/i });
+    await expect(username).toBeVisible();
+    await username.focus();
+    await page.setViewportSize({ width: 390, height: 420 });
+
+    const footer = page.getByRole("link", {
+      name: /open healthcare network/i,
+    });
+    await expect(footer).not.toBeInViewport();
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeInViewport();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+  });
+
+  test("should keep the footer visible on a short desktop viewport", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.goto("/login");
+
+    await expect(
+      page.getByRole("textbox", { name: /username/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /open healthcare network/i }),
+    ).toBeInViewport();
+  });
+
   test("should navigate to login page", async ({ page }) => {
     await page.goto("/");
 
     // Navigate to login
-    await page.getByRole("button", { name: /staff sign-in/i }).click();
+    await page.getByRole("link", { name: /staff sign-in/i }).click();
 
     // Verify we're on the login page
     await expect(page).toHaveURL(/.*login/);

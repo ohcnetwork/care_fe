@@ -36,6 +36,7 @@ import { getWidgetRequirements } from "@/types/workspace/widgetAvailability";
 import { getCoreWidgetConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
 import { ObservationChartPicker } from "./ObservationChartPicker";
+import { ResponsesFormPicker } from "./ResponsesFormPicker";
 import { VitalsCodePicker } from "./VitalsCodePicker";
 import {
   CORE_WIDGET_CATALOG,
@@ -60,6 +61,8 @@ import {
 interface WorkspaceSectionSettingsProps {
   widget: EncounterWorkspaceWidget;
   surface?: WorkspaceSurface;
+  /** The workspace's facility; unset for instance workspaces. */
+  facilityId?: string;
   disabled?: boolean;
   onChange: (widget: EncounterWorkspaceWidget) => void;
   onRemove: () => void;
@@ -79,6 +82,7 @@ function parseConfig(text: string): Record<string, unknown> | undefined {
 export function WorkspaceSectionSettings({
   widget,
   surface = "encounter",
+  facilityId,
   disabled = false,
   onChange,
   onRemove,
@@ -148,16 +152,22 @@ export function WorkspaceSectionSettings({
   const selectedStatuses = new Set(statuses);
   // These options get purpose-built pickers instead of the generic schema form.
   const customFields: Partial<Record<string, readonly string[]>> = {
-    questionnaire_responses: ["role"],
+    questionnaire_responses: ["questionnaire", "questionnaire_slug", "role"],
     vitals: ["codes"],
     observation_chart: ["plot", "groups"],
   };
   const customFieldNames = new Set(
     Object.hasOwn(customFields, widget.type) ? customFields[widget.type] : [],
   );
+  // History pages already list every encounter.
+  const surfaceHiddenField =
+    surface === "patient_history" && widget.type === "questionnaire_responses"
+      ? "include_other_encounters"
+      : undefined;
   const fields =
     preparedSchema?.fieldMetadata.filter(
-      (field) => !customFieldNames.has(field.name),
+      (field) =>
+        !customFieldNames.has(field.name) && field.name !== surfaceHiddenField,
     ) ?? [];
   const hasSettings = fields.length > 0 || customFieldNames.size > 0;
   const activeConfig = editedConfig ?? config;
@@ -260,6 +270,33 @@ export function WorkspaceSectionSettings({
                   <h4 className="text-xs font-semibold tracking-wide text-soft-foreground uppercase">
                     {t("workspace_studio_section_options")}
                   </h4>
+                  {widget.type === "questionnaire_responses" && (
+                    <ResponsesFormPicker
+                      questionnaireId={
+                        typeof activeConfig.questionnaire === "string"
+                          ? activeConfig.questionnaire
+                          : undefined
+                      }
+                      slug={
+                        typeof activeConfig.questionnaire_slug === "string"
+                          ? activeConfig.questionnaire_slug
+                          : undefined
+                      }
+                      facilityId={facilityId}
+                      disabled={disabled || jsonError}
+                      onChange={(form) => {
+                        const nextConfig = { ...activeConfig };
+                        if (form) {
+                          nextConfig.questionnaire = form.id;
+                          nextConfig.questionnaire_slug = form.slug;
+                        } else {
+                          delete nextConfig.questionnaire;
+                          delete nextConfig.questionnaire_slug;
+                        }
+                        updateConfig(nextConfig);
+                      }}
+                    />
+                  )}
                   {fields.length > 0 && (
                     <WorkspaceSchemaFields
                       config={editedConfig ?? config}

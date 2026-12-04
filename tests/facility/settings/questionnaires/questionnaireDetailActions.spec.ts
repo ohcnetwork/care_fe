@@ -140,7 +140,7 @@ test.describe("Questionnaire v2 detail page actions", () => {
     const id = await getQuestionnaireIdBySlug(KITCHEN_SINK_FACILITY_SLUG);
     await page.goto(`/facility/${facilityId}/settings/questionnaires/${id}`);
 
-    await page.getByRole("button", { name: "Preview questionnaire" }).click();
+    await page.getByRole("link", { name: "Preview questionnaire" }).click();
     await page.waitForURL(/\/edit\?mode=preview$/);
 
     // The builder opened straight into the renderer, not the editor.

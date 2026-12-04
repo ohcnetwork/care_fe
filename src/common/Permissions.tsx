@@ -135,6 +135,9 @@ export const PERMISSION_READ_ACCOUNT = "can_read_account";
 // Charge Item Permissions
 export const PERMISSION_CREATE_CHARGE_ITEM = "can_create_charge_item";
 
+// Specimen Permissions
+export const PERMISSION_WRITE_SPECIMEN = "can_write_specimen";
+
 // Payment Reconciliation Permissions
 export const PERMISSION_WRITE_PAYMENT_RECONCILIATION =
   "can_write_payment_reconciliation";
@@ -149,11 +152,19 @@ export const PERMISSION_CREATE_REFERRAL = "can_create_referral";
 export const PERMISSION_READ_REFERRAL = "can_read_referral";
 export const PERMISSION_WRITE_REFERRAL = "can_write_referral";
 
+// Detected Issue Permissions
+export const PERMISSION_READ_DETECTED_ISSUE = "can_read_detected_issue";
+export const PERMISSION_WRITE_DETECTED_ISSUE = "can_write_detected_issue";
+
 export interface Permissions {
   canManageReferralAvailability: boolean;
   canCreateReferral: boolean;
   canReadReferral: boolean;
   canWriteReferral: boolean;
+  /** Permission slug: "can_read_detected_issue" */
+  canReadDetectedIssue: boolean;
+  /** Permission slug: "can_write_detected_issue" */
+  canWriteDetectedIssue: boolean;
   // Patient Permissions
   /** Permission slug: "can_create_patient" */
   canCreatePatient: boolean;
@@ -335,6 +346,9 @@ export interface Permissions {
   /** Permission slug: "can_create_charge_item" */
   canCreateChargeItem: boolean;
 
+  /** Permission slug: "can_write_specimen" */
+  canWriteSpecimen: boolean;
+
   /** Permission slug: "can_write_payment_reconciliation" */
   canWritePaymentReconciliation: boolean;
 
@@ -359,6 +373,14 @@ export function getPermissions(
     canCreateReferral: hasPermission(PERMISSION_CREATE_REFERRAL, permissions),
     canReadReferral: hasPermission(PERMISSION_READ_REFERRAL, permissions),
     canWriteReferral: hasPermission(PERMISSION_WRITE_REFERRAL, permissions),
+    canReadDetectedIssue: hasPermission(
+      PERMISSION_READ_DETECTED_ISSUE,
+      permissions,
+    ),
+    canWriteDetectedIssue: hasPermission(
+      PERMISSION_WRITE_DETECTED_ISSUE,
+      permissions,
+    ),
     // Patients
     canCreatePatient: hasPermission(PERMISSION_CREATE_PATIENT, permissions),
     canWritePatient: hasPermission(PERMISSION_WRITE_PATIENT, permissions),
@@ -608,6 +630,9 @@ export function getPermissions(
       PERMISSION_CREATE_CHARGE_ITEM,
       permissions,
     ),
+
+    // Specimen
+    canWriteSpecimen: hasPermission(PERMISSION_WRITE_SPECIMEN, permissions),
 
     // Payment Reconciliation
     canWritePaymentReconciliation: hasPermission(

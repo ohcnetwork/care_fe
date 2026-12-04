@@ -38,17 +38,17 @@ test.describe("Medication return create", () => {
 
     await test.step("Select the patient", async () => {
       await sheet
-        .getByRole("textbox", { name: "Patient Phone Number" })
-        .fill(patient.phone_number.replace(/^\+91/, ""));
-      await sheet.getByRole("option", { name: patient.name }).click();
+        .getByRole("combobox", { name: "Select Patient", exact: true })
+        .pressSequentially(patient.phone_number.replace(/^\+91/, ""), {
+          delay: 50,
+        });
+      await page.getByRole("option", { name: patient.name }).click();
 
-      const verify = page.getByRole("dialog", {
-        name: "Verify Patient Identity",
-      });
-      await verify
-        .getByRole("textbox", { name: "Year of Birth (YYYY)" })
+      // A phone search finds a partial record: confirm the year of birth.
+      await page
+        .getByRole("textbox", { name: /year of birth/i })
         .fill(String(patient.year_of_birth));
-      await verify.getByRole("button", { name: "Verify" }).click();
+      await page.getByRole("button", { name: "Verify" }).click();
     });
 
     const nameField = sheet.getByRole("textbox", { name: "Name", exact: true });

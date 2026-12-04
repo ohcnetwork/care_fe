@@ -135,6 +135,7 @@ File name rules:
 | Link to a known page                                               | `<Link to="/facility/$facilityId/overview" params={{ facilityId }}>` from `@tanstack/react-router`      |
 | Navigate in an event handler or a callback                         | `navigate({ to, params, search, replace })` from `@/lib/router/navigate`                                |
 | Link or navigate to a URL built at runtime (from the API, a param) | `<HrefLink href={url}>` from `@/lib/router/HrefLink`, or `navigate({ href: url })`                      |
+| Link that looks like a button                                      | `<ButtonLink variant to params>` (`@/components/Common/ButtonLink`), or `<ButtonHrefLink href>`         |
 | Redirect while the component renders                               | `<Navigate to="…" params={…} replace />` from `@tanstack/react-router`                                  |
 | Read path params in a shared component                             | `useParams({ strict: false })`, or `useRouteParams("/facility/:facilityId")` (`@/hooks/useRouteParams`) |
 | Read or write the query string                                     | `useQueryParams()` from `@/lib/router/queryParams`. For list filters and pages, `useFilters`            |
@@ -154,7 +155,7 @@ TypeScript checks `to`, `params` and `search` against the route tree, so `tsc` f
 
 ### Debug
 
-- The dev server shows the TanStack Router devtools (a button at the bottom right of the page).
+- The dev server shows the TanStack Router devtools (a button at the bottom right of the page) when `REACT_ENABLED_DEV_TOOLS` includes `tanstack-router` (add `tanstack-query` for the TanStack Query devtools).
 - In the browser console, `__TSR_ROUTER__.state.matches.map((m) => m.routeId)` shows the routes that match the current URL.
 
 ## Git Workflow

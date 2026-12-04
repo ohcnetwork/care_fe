@@ -25,6 +25,7 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { goBack } from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
 import { Code } from "@/types/base/code/code";
 import { ConditionOperationSummary } from "@/types/base/condition/condition";
@@ -315,18 +316,14 @@ export default function ObservationDefinitionView({
                 {t("delete")}
               </Button>
             )}
-            <Button
+            <ButtonLink
               variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/observation_definitions/$observationSlug/edit",
-                  params: { facilityId, observationSlug: definition.slug },
-                })
-              }
+              to="/facility/$facilityId/settings/observation_definitions/$observationSlug/edit"
+              params={{ facilityId, observationSlug: definition.slug }}
             >
               <CareIcon icon="l-pen" className="mr-2 size-4" />
               {t("edit")}
-            </Button>
+            </ButtonLink>
           </div>
         </div>
 

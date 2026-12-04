@@ -16,6 +16,7 @@ import {
   TagResource,
 } from "@/types/emr/tagConfig/tagConfig";
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
+import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import locationApi from "@/types/location/locationApi";
 import scheduleApis from "@/types/scheduling/scheduleApi";
 
@@ -36,7 +37,8 @@ export type TagEntityType =
   | "request_order"
   | "account"
   | "charge_item_definition"
-  | "location";
+  | "location"
+  | "product_knowledge";
 
 // Mapping from entity types to tag resources
 const ENTITY_TO_RESOURCE_MAP = {
@@ -50,6 +52,7 @@ const ENTITY_TO_RESOURCE_MAP = {
   account: TagResource.ACCOUNT,
   charge_item_definition: TagResource.CHARGE_ITEM_DEFINITION,
   location: TagResource.LOCATION,
+  product_knowledge: TagResource.PRODUCT_KNOWLEDGE,
 } as const;
 
 // Configuration for different entity types using their respective API files
@@ -106,6 +109,11 @@ const ENTITY_CONFIG = {
     setTagsApi: locationApi.setTags,
     removeTagsApi: locationApi.removeTags,
     displayName: "location",
+  },
+  product_knowledge: {
+    setTagsApi: productKnowledgeApi.setTags,
+    removeTagsApi: productKnowledgeApi.removeTags,
+    displayName: "product_knowledge",
   },
   // TODO: Add more entity configurations here
 
@@ -276,8 +284,10 @@ export default function TagAssignmentSheet({
       toast.success(t("tags_updated_successfully"));
     } catch (error) {
       console.error("Tag operation failed:", error);
-      // Revert local state on error
+      // Revert local state on error, and reload the entity: an earlier call
+      // in the sequence may already have changed its tags.
       setSelectedTags(currentTags);
+      onUpdate();
     }
   };
 

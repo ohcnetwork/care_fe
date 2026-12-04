@@ -17,12 +17,12 @@ import { JSDOM } from "jsdom";
 import { marked } from "marked";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
-import { autoRegisterComponents } from "./plugins/autoRegisterComponents";
-import { careConsoleArt } from "./plugins/careConsoleArt";
-import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson";
-import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons";
-import { typstCompilerWasm } from "./plugins/typstCompilerWasm";
-import validateEnv from "./scripts/validate-env";
+import { autoRegisterComponents } from "./plugins/autoRegisterComponents.ts";
+import { careConsoleArt } from "./plugins/careConsoleArt.ts";
+import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson.ts";
+import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons.ts";
+import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
+import validateEnv from "./scripts/validate-env.ts";
 
 const LOCAL_PLUGIN_MODULE_ID = "virtual:care-local-plugins";
 const RESOLVED_LOCAL_PLUGIN_MODULE_ID = `\0${LOCAL_PLUGIN_MODULE_ID}`;
@@ -519,9 +519,9 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     ],
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
-        "@careConfig": path.resolve(__dirname, "./care.config.ts"),
-        "@core": path.resolve(__dirname, "src/"),
+        "@": path.resolve(import.meta.dirname, "./src"),
+        "@careConfig": path.resolve(import.meta.dirname, "./care.config.ts"),
+        "@core": path.resolve(import.meta.dirname, "src/"),
       },
       // Dedupe shared packages so locally-served plugin source (apps/*) resolves
       // these from the main app's node_modules instead of the plugin's own copy.
@@ -553,9 +553,6 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       target: "es2022",
       outDir: "build",
       sourcemap: mode !== "production",
-    },
-    esbuild: {
-      target: "es2022",
     },
     server: {
       port: Number(process.env.PORT) || 4000,

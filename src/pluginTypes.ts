@@ -297,6 +297,12 @@ export type PluginManifest = {
   billingNavItems?: NavigationLink[];
   userNavItems?: NavigationLink[];
   adminNavItems?: NavigationLink[];
+  /**
+   * Ids of sidebar links to hide (`NavigationLink.id`, e.g. `facility.billing`).
+   * An item is hidden if any enabled plugin lists it. Hiding only removes the
+   * link: the page stays reachable by URL.
+   */
+  hiddenNavItems?: readonly string[];
   organizationTabs?: PluginOrganizationTab[];
   components?: PluginComponentMap;
   encounterTabs?: Record<

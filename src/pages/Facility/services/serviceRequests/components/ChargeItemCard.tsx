@@ -11,9 +11,8 @@ import {
 import ChargeItemPriceDisplay from "@/components/Billing/ChargeItem/ChargeItemPriceDisplay";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import { Button } from "@/components/ui/button";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
-import { navigate } from "@/lib/router/navigate";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
   CHARGE_ITEM_STATUS_COLORS,
@@ -35,7 +34,7 @@ export function ChargeItemCard({ chargeItem, sourceUrl }: ChargeItemCardProps) {
     : null;
 
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <div className="flex flex-col gap-2 px-4 py-3 @sm:flex-row @sm:items-center @sm:justify-between @sm:gap-3">
       <div className="flex min-w-0 flex-row items-center gap-2 text-sm text-muted-foreground">
         <span className="text-sm text-foreground font-medium text-wrap">
           {chargeItem.title}
@@ -46,7 +45,7 @@ export function ChargeItemCard({ chargeItem, sourceUrl }: ChargeItemCardProps) {
           </span>
         )}
       </div>
-      <div className="flex flex-row items-center gap-2 sm:shrink-0">
+      <div className="flex flex-row items-center gap-2 @sm:shrink-0">
         <div className="font-semibold text-sm flex items-center">
           <span className="items-center">
             <MonetaryDisplay amount={chargeItem.total_price} />
@@ -68,14 +67,10 @@ export function ChargeItemCard({ chargeItem, sourceUrl }: ChargeItemCardProps) {
           )}
         </div>
         {invoiceUrl ? (
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => navigate({ href: invoiceUrl })}
-          >
+          <ButtonHrefLink variant="outline" href={invoiceUrl}>
             {t("invoice")}
             <CareIcon icon="l-external-link-alt" className="size-6" />
-          </Button>
+          </ButtonHrefLink>
         ) : (
           <Badge variant={CHARGE_ITEM_STATUS_COLORS[chargeItem.status]}>
             {t(chargeItem.status)}

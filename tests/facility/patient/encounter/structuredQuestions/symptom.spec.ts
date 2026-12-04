@@ -1,6 +1,15 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import {
+  BODY_SITES,
+  changeBodySite,
+  savedBodySite,
+  setBodySite,
+} from "tests/helper/conditionBodySite";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
 import { valueSetColumn } from "tests/helper/ui";
 import { firstValueSetDisplay } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
@@ -39,23 +48,14 @@ async function selectSymptom(page: Page, name: string) {
 
 test.describe("Symptom Questionnaire", () => {
   let questionnaireUrl: string;
+  let patientId: string;
+  let encounterId: string;
   let symptomName: string;
   let status: string;
   let verification: string;
   let severity: string;
 
-  test.beforeEach(async ({ page }) => {
-    const facilityId = getFacilityId();
-    const { patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId);
-    symptomName = await firstValueSetDisplay("system-symptom-code", facilityId);
-
-    status = faker.helpers.arrayElement(SYMPTOM_CLINICAL_STATUS);
-    verification = faker.helpers.arrayElement(SYMPTOM_VERIFICATION_STATUS);
-    severity = faker.helpers.arrayElement(SYMPTOM_SEVERITY);
-
-    questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/symptom`;
-
+  async function openForm(page: Page) {
     // The form seeds its rows from this encounter's saved symptoms; wait for
     // that list so every test edits a fully loaded form.
     const savedSymptoms = page.waitForResponse((response) => {
@@ -67,6 +67,20 @@ test.describe("Symptom Questionnaire", () => {
     });
     await page.goto(questionnaireUrl);
     await savedSymptoms;
+  }
+
+  test.beforeEach(async ({ page }) => {
+    const facilityId = getFacilityId();
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
+    symptomName = await firstValueSetDisplay("system-symptom-code", facilityId);
+
+    status = faker.helpers.arrayElement(SYMPTOM_CLINICAL_STATUS);
+    verification = faker.helpers.arrayElement(SYMPTOM_VERIFICATION_STATUS);
+    severity = faker.helpers.arrayElement(SYMPTOM_SEVERITY);
+
+    questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/symptom`;
+    await openForm(page);
   });
 
   test("should add symptom with all fields", async ({ page }) => {
@@ -133,5 +147,55 @@ test.describe("Symptom Questionnaire", () => {
         .getByRole("listitem")
         .filter({ hasText: "Symptom already exists!" }),
     ).toBeVisible();
+  });
+
+  test("records and changes a body site", async ({ page }) => {
+    const [firstSite, secondSite] = BODY_SITES;
+    const bodySite = () =>
+      savedBodySite("symptom", patientId, encounterId, symptomName);
+    const symptomRow = page.getByRole("row", { name: symptomName });
+
+    await test.step("Record a body site", async () => {
+      await selectSymptom(page, symptomName);
+      await setBodySite(page, symptomRow, firstSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(firstSite);
+    });
+
+    await test.step("Change the saved body site", async () => {
+      await openForm(page);
+      // The backend can't clear a saved site, so it offers no remove button.
+      await expect(
+        symptomRow.getByRole("button", { name: "Remove", exact: true }),
+      ).toHaveCount(0);
+      await changeBodySite(page, symptomRow, firstSite, secondSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(secondSite);
+    });
+  });
+
+  test("records a body site from the mobile add sheet", async ({ page }) => {
+    const [site] = BODY_SITES;
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    await test.step("Pick a body site in the add sheet and save", async () => {
+      await selectSymptom(page, symptomName);
+      const sheet = page.getByRole("dialog", { name: symptomName });
+      await setBodySite(page, sheet, site);
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await submitAndExpectSuccess(page);
+      await expect
+        .poll(() =>
+          savedBodySite("symptom", patientId, encounterId, symptomName),
+        )
+        .toBe(site);
+    });
+
+    await test.step("Show the site on the saved card after reload", async () => {
+      await openForm(page);
+      await expect(
+        page.getByText(new RegExp(`^${site} · Onset`)),
+      ).toBeVisible();
+    });
   });
 });

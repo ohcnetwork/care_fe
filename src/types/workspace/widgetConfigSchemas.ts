@@ -74,6 +74,8 @@ export const observationChartConfigSchema = z.strictObject({
 export const encounterSummaryConfigSchema = tabsSchema(ENCOUNTER_SUMMARY_TABS);
 
 export const responsesConfigSchema = z.strictObject({
+  questionnaire: z.uuid().optional(),
+  // Kept with the id so a copied workspace can find the form again.
   questionnaire_slug: z
     .string()
     .trim()
@@ -81,6 +83,7 @@ export const responsesConfigSchema = z.strictObject({
     // JSON Schema cannot express trimming; require a non-whitespace character.
     .meta({ pattern: "\\S" })
     .optional(),
+  include_other_encounters: z.boolean().optional(),
   only_unstructured: z.boolean().optional(),
   role: z.uuid().optional(),
   authored_by: z.enum(["anyone", "me"]).optional(),
@@ -98,6 +101,10 @@ export const referralsConfigSchema = z.strictObject({
   limit: widgetLimitSchema,
 });
 
+export const detectedIssuesConfigSchema = z.strictObject({
+  limit: widgetLimitSchema,
+});
+
 // These validators use only object, string, boolean, integer, array, and enum
 // keywords, all supported by CARE's JSON Schema form contract.
 function toJsonSchema(schema: z.ZodType): JSONSchema2020 {
@@ -109,6 +116,7 @@ function toJsonSchema(schema: z.ZodType): JSONSchema2020 {
 const responsesJsonSchema = toJsonSchema(responsesConfigSchema);
 const serviceRequestsJsonSchema = toJsonSchema(serviceRequestsConfigSchema);
 const referralsJsonSchema = toJsonSchema(referralsConfigSchema);
+const detectedIssuesJsonSchema = toJsonSchema(detectedIssuesConfigSchema);
 const vitalsJsonSchema = toJsonSchema(vitalsConfigSchema);
 const outstandingOrdersJsonSchema = toJsonSchema(outstandingOrdersConfigSchema);
 const currentMedicationsJsonSchema = toJsonSchema(
@@ -174,10 +182,18 @@ function responsesSchema(t: TFunction): JSONSchema2020 {
     ...responsesJsonSchema,
     title: t("questionnaire_responses"),
     properties: {
+      questionnaire: {
+        ...properties.questionnaire,
+        title: t("workspace_widget_form"),
+      },
       questionnaire_slug: {
         ...properties.questionnaire_slug,
         title: t("workspace_widget_form_slug"),
-        description: t("workspace_widget_form_slug_hint"),
+      },
+      include_other_encounters: {
+        ...properties.include_other_encounters,
+        title: t("workspace_widget_include_other_encounters"),
+        description: t("workspace_widget_include_other_encounters_hint"),
       },
       only_unstructured: {
         ...properties.only_unstructured,
@@ -417,6 +433,20 @@ function referralsSchema(t: TFunction): JSONSchema2020 {
   };
 }
 
+function detectedIssuesSchema(t: TFunction): JSONSchema2020 {
+  const properties = detectedIssuesJsonSchema.properties!;
+  return {
+    ...detectedIssuesJsonSchema,
+    title: t("detected_issues"),
+    properties: {
+      limit: {
+        ...limitProperty(properties.limit, t),
+        description: t("workspace_widget_detected_issue_limit_hint"),
+      },
+    },
+  };
+}
+
 const coreConfigSchemas = {
   allergies: noConfigSchema,
   symptoms: noConfigSchema,
@@ -429,6 +459,7 @@ const coreConfigSchemas = {
   current_medications: currentMedicationsSchema,
   recent_encounters: recentEncountersSchema,
   referrals: referralsSchema,
+  detected_issues: detectedIssuesSchema,
   quick_actions: noConfigSchema,
   favorite_forms: noConfigSchema,
   draft_forms: noConfigSchema,

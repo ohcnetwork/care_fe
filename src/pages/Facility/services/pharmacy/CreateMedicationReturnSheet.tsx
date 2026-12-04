@@ -169,7 +169,6 @@ export function CreateMedicationReturnSheet({
         <SheetBody>
           <div className="space-y-6">
             <PatientIdentifierSelector
-              facilityId={facilityId}
               selectedPatient={selectedPatient}
               onPatientSelect={handlePatientSelect}
               onClearPatient={handleClearPatient}

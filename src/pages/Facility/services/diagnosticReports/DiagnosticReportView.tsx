@@ -16,9 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import BackButton from "@/components/Common/BackButton";
 import { FileListTable } from "@/components/Files/FileListTable";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
 import { DiagnosticReportSummary } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportSummary";
 import { ObservationHistorySheet } from "@/pages/Facility/services/serviceRequests/components/ObservationHistorySheet";
@@ -88,16 +88,15 @@ export default function DiagnosticReportView({
           <ArrowLeft />
           <span>{t("back")}</span>
         </BackButton>
-        <Button variant="outline" asChild>
-          <HrefLink
-            href={`/facility/${facilityId}/patient/${report.encounter.patient.id}/diagnostic_reports/${diagnosticReportId}/print`}
-            className="flex items-center gap-2"
-          >
-            <Printer className="size-4 mr-2" />
-            {t("print")}
-            <ShortcutBadge actionId="print-report" />
-          </HrefLink>
-        </Button>
+        <ButtonHrefLink
+          variant="outline"
+          href={`/facility/${facilityId}/patient/${report.encounter.patient.id}/diagnostic_reports/${diagnosticReportId}/print`}
+          className="flex items-center gap-2"
+        >
+          <Printer className="size-4 mr-2" />
+          {t("print")}
+          <ShortcutBadge actionId="print-report" />
+        </ButtonHrefLink>
       </div>
 
       <div className="space-y-6">

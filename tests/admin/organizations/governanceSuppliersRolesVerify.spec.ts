@@ -396,7 +396,7 @@ test.describe("Organization directory compatibility", () => {
     await openGovtOrgDetailByName(page, "Updated child", "govt");
     await page
       .locator('[data-slot="breadcrumb"]')
-      .getByRole("button", { name: root.name })
+      .getByRole("link", { name: root.name })
       .click();
     await expect(page).toHaveURL(parentUrl);
     await expect(govtOrgCard(page, "Updated child")).toBeVisible();
@@ -630,7 +630,7 @@ test.describe("Admin organization lists", () => {
     const breadcrumb = page.locator('[data-slot="breadcrumb"]');
     await expect(breadcrumb).toBeVisible();
 
-    const organizationsLink = breadcrumb.getByRole("button", {
+    const organizationsLink = breadcrumb.getByRole("link", {
       name: /organizations/i,
     });
     await expect(organizationsLink).toBeVisible();
@@ -665,9 +665,9 @@ test.describe("Admin organization lists", () => {
       await page.reload();
       await openGovtOrgDetailByName(page, rootName, DEFAULT_ORG_TYPE);
       const breadcrumb = page.locator('[data-slot="breadcrumb"]');
-      await expect(breadcrumb.getByRole("button")).toHaveCount(1);
+      await expect(breadcrumb.getByRole("link")).toHaveCount(1);
       await expect(
-        breadcrumb.getByRole("button", { name: /^organizations$/i }),
+        breadcrumb.getByRole("link", { name: /^organizations$/i }),
       ).toBeVisible();
       await expect(
         breadcrumb.getByText(rootName, { exact: true }),
@@ -714,7 +714,7 @@ test.describe("Admin organization lists", () => {
       await expect(
         breadcrumb.getByText(childName, { exact: true }),
       ).toBeVisible();
-      const parentButton = breadcrumb.getByRole("button", {
+      const parentButton = breadcrumb.getByRole("link", {
         name: rootOrgName,
         exact: true,
       });
@@ -763,7 +763,7 @@ test.describe("Admin organization lists", () => {
       await page.reload();
       const parentButton = page
         .locator('[data-slot="breadcrumb"]')
-        .getByRole("button", { name: rootOrgName, exact: true });
+        .getByRole("link", { name: rootOrgName, exact: true });
       await expect(parentButton).toBeVisible();
       await parentButton.click();
       await expect(page).toHaveURL(parentUrl);
