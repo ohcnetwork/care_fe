@@ -1,0 +1,737 @@
+import { format, subDays, subMonths, subWeeks, subYears } from "date-fns";
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleMinus,
+  Lock,
+  Plus,
+} from "lucide-react";
+import {
+  type ComponentProps,
+  Fragment,
+  type ReactNode,
+  useId,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Indicator } from "@/components/ui/indicator";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+
+import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
+import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+
+import { dateQueryString, parseLocalDate } from "@/Utils/utils";
+import { cn } from "@/lib/utils";
+import { Code, isCodePresent } from "@/types/base/code/code";
+import {
+  DIAGNOSIS_CLINICAL_STATUS,
+  DIAGNOSIS_VERIFICATION_STATUS,
+  DiagnosisRequest,
+  DiagnosisSeverity,
+} from "@/types/emr/diagnosis/diagnosis";
+
+import { OnsetDatePanel } from "./OnsetDatePanel";
+import {
+  DIAGNOSIS_SEVERITY_ORDER,
+  DIAGNOSIS_STATUS_TONE,
+  ONSET_DATE_FORMAT,
+  diagnosisKey,
+  onsetDate,
+} from "./diagnosisDisplay";
+
+type Picker = "status" | "verification" | "onset";
+
+interface DiagnosisQuestionMobileProps {
+  diagnoses: DiagnosisRequest[];
+  rowDisabled: (index: number) => boolean;
+  disabled?: boolean;
+  /** Key of the diagnosis shown in the card drawer, or null when closed. */
+  openKey: string | null;
+  onOpenKeyChange: (key: string | null) => void;
+  onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
+  onRemove: (index: number) => void;
+  addPlaceholder: string;
+  onAdd: (code: Code) => void;
+}
+
+/**
+ * Mobile diagnoses: a text-only list. Tapping one opens it as a full-height
+ * bottom drawer card whose fields open their pickers as nested drawers.
+ */
+export function DiagnosisQuestionMobile({
+  diagnoses,
+  rowDisabled,
+  disabled,
+  openKey,
+  onOpenKeyChange,
+  onUpdate,
+  onRemove,
+  addPlaceholder,
+  onAdd,
+}: DiagnosisQuestionMobileProps) {
+  const { t } = useTranslation();
+  // The card keeps its diagnosis until the drawer has slid away.
+  const [cardKey, setCardKey] = useState(openKey);
+  if (openKey && openKey !== cardKey) setCardKey(openKey);
+  const cardIndex = diagnoses.findIndex((d) => diagnosisKey(d) === cardKey);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {diagnoses.length > 0 && (
+        <div
+          role="list"
+          aria-label={t("diagnoses")}
+          className="overflow-hidden rounded-lg border bg-card"
+        >
+          {diagnoses.map((diagnosis, index) => {
+            const key = diagnosisKey(diagnosis);
+            return (
+              <div role="listitem" key={key}>
+                {index > 0 && <Separator />}
+                <DiagnosisListRow
+                  diagnosis={diagnosis}
+                  onOpen={() => onOpenKeyChange(key)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <AddDiagnosisSearch
+        placeholder={addPlaceholder}
+        disabled={disabled}
+        onSelect={onAdd}
+      />
+
+      <Drawer
+        open={!!openKey && cardIndex >= 0}
+        onOpenChange={(open) => {
+          if (!open) onOpenKeyChange(null);
+        }}
+        onOpenChangeComplete={(open) => {
+          if (!open) setCardKey(null);
+        }}
+      >
+        <DrawerContent className="h-dvh">
+          {cardIndex >= 0 && (
+            <DiagnosisCard
+              key={cardKey}
+              diagnosis={diagnoses[cardIndex]}
+              disabled={rowDisabled(cardIndex)}
+              searchDisabled={disabled}
+              addPlaceholder={addPlaceholder}
+              onAdd={onAdd}
+              onClose={() => onOpenKeyChange(null)}
+              onUpdate={(updates) => onUpdate(cardIndex, updates)}
+              onRemove={() => {
+                onOpenKeyChange(null);
+                onRemove(cardIndex);
+              }}
+            />
+          )}
+        </DrawerContent>
+      </Drawer>
+    </div>
+  );
+}
+
+function StatusLabel({ diagnosis }: { diagnosis: DiagnosisRequest }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Indicator
+        variant="outlined"
+        tone={DIAGNOSIS_STATUS_TONE[diagnosis.clinical_status]}
+      />
+      {t(diagnosis.clinical_status)}
+    </span>
+  );
+}
+
+function DiagnosisListRow({
+  diagnosis,
+  onOpen,
+}: {
+  diagnosis: DiagnosisRequest;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const enteredInError = diagnosis.verification_status === "entered_in_error";
+  const onset = onsetDate(diagnosis);
+  const details = [
+    isCodePresent(diagnosis.body_site) && diagnosis.body_site.display,
+    onset && t("onset_on_date", { date: format(onset, ONSET_DATE_FORMAT) }),
+    diagnosis.note?.trim() && t("note"),
+  ].filter(Boolean);
+
+  return (
+    <Item asChild className="flex-nowrap items-start rounded-none text-left">
+      <button type="button" aria-haspopup="dialog" onClick={onOpen}>
+        <ItemContent className="min-w-0 gap-0.5">
+          <ItemTitle
+            className={cn(
+              "text-base font-semibold",
+              enteredInError && "text-muted-foreground line-through",
+            )}
+          >
+            {diagnosis.code.display}
+          </ItemTitle>
+          {!enteredInError && (
+            <ItemDescription>
+              {[
+                diagnosis.severity && t(diagnosis.severity),
+                t(diagnosis.verification_status),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </ItemDescription>
+          )}
+          {details.length > 0 && (
+            <ItemDescription className="text-xs">
+              {details.map((detail, index) => (
+                <Fragment key={index}>
+                  {index > 0 && " · "}
+                  <span>{detail}</span>
+                </Fragment>
+              ))}
+            </ItemDescription>
+          )}
+        </ItemContent>
+        <span
+          className={cn(
+            "shrink-0 text-sm font-semibold",
+            enteredInError && "text-destructive",
+          )}
+        >
+          {enteredInError ? (
+            t("entered_in_error")
+          ) : (
+            <StatusLabel diagnosis={diagnosis} />
+          )}
+        </span>
+      </button>
+    </Item>
+  );
+}
+
+/** The "Add another diagnosis" search, opening the value set drawer. */
+function AddDiagnosisSearch({
+  placeholder,
+  disabled,
+  onSelect,
+}: {
+  placeholder: string;
+  disabled?: boolean;
+  onSelect: (code: Code) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ValueSetSelect
+      system="system-condition-code"
+      placeholder={placeholder}
+      title={t("select_diagnosis")}
+      onSelect={onSelect}
+      drawerOnly
+      mobileTrigger={
+        <Button
+          variant="outline"
+          role="combobox"
+          disabled={disabled}
+          className="w-full justify-start border-primary text-base font-normal text-primary-700"
+        >
+          <Plus aria-hidden="true" />
+          {placeholder}
+        </Button>
+      }
+    />
+  );
+}
+
+/** A labelled field in the card: name on the left, value on the right. */
+function SettingRow({
+  label,
+  value,
+  sub,
+  className,
+  ...props
+}: Omit<ComponentProps<"button">, "value"> & {
+  label: string;
+  value: ReactNode;
+  sub?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      className={cn(
+        "flex min-h-16 w-full items-center gap-3 border-t px-1 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60",
+        className,
+      )}
+      {...props}
+    >
+      <span className="w-24 shrink-0 text-sm text-muted-foreground">
+        {label}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col items-end text-right">
+        <span className="text-base font-medium">{value}</span>
+        {sub && <span className="text-sm text-muted-foreground">{sub}</span>}
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-5 shrink-0 text-muted-foreground"
+      />
+    </button>
+  );
+}
+
+function DiagnosisCard({
+  diagnosis,
+  disabled,
+  searchDisabled,
+  addPlaceholder,
+  onAdd,
+  onClose,
+  onUpdate,
+  onRemove,
+}: {
+  diagnosis: DiagnosisRequest;
+  disabled: boolean;
+  searchDisabled?: boolean;
+  addPlaceholder: string;
+  onAdd: (code: Code) => void;
+  onClose: () => void;
+  onUpdate: (updates: Partial<DiagnosisRequest>) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const saved = !!diagnosis.id;
+  const enteredInError = diagnosis.verification_status === "entered_in_error";
+  const site = isCodePresent(diagnosis.body_site)
+    ? diagnosis.body_site
+    : undefined;
+  const onset = onsetDate(diagnosis);
+  const onsetText = onset ? format(onset, ONSET_DATE_FORMAT) : "-";
+
+  const openPicker = (next: Picker) => {
+    setPicker(next);
+    setPickerOpen(true);
+  };
+  const closePicker = () => setPickerOpen(false);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center border-b px-1.5 pb-1">
+        <Button
+          type="button"
+          variant="ghost"
+          className="gap-0.5 px-2 text-base font-semibold text-primary"
+          onClick={onClose}
+        >
+          <ChevronLeft aria-hidden="true" className="size-5" />
+          {t("all_diagnoses")}
+        </Button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
+        <DrawerTitle
+          className={cn(
+            "text-lg leading-snug font-bold",
+            enteredInError && "text-muted-foreground line-through",
+          )}
+        >
+          {diagnosis.code.display}
+        </DrawerTitle>
+        <div className="mt-1 mb-3 flex flex-wrap items-center gap-1.5">
+          <Badge variant="secondary" size="sm">
+            {t(`Diagnosis_${diagnosis.category}__title`)}
+          </Badge>
+          {enteredInError && (
+            <Badge variant="destructive" size="sm">
+              {t("entered_in_error")}
+            </Badge>
+          )}
+        </div>
+
+        <BodySiteSelect
+          value={diagnosis.body_site}
+          clearable={!saved}
+          onChange={(body_site) => onUpdate({ body_site })}
+          trigger={
+            <SettingRow
+              label={t("body_site")}
+              disabled={disabled}
+              value={
+                site?.display ?? (
+                  <span className="font-normal text-muted-foreground">
+                    {t("add_body_site")}
+                  </span>
+                )
+              }
+            />
+          }
+        />
+        <SettingRow
+          label={t("status")}
+          disabled={disabled}
+          value={<StatusLabel diagnosis={diagnosis} />}
+          onClick={() => openPicker("status")}
+        />
+        {saved ? (
+          // Saved onsets can't change, so this is text rather than a field.
+          <div className="flex min-h-16 items-center gap-3 border-t px-1 py-2">
+            <span className="w-24 shrink-0 text-sm text-muted-foreground">
+              {t("onset")}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col items-end text-right">
+              <span className="text-base font-medium">{onsetText}</span>
+              <span className="text-sm text-muted-foreground">
+                {t("diagnosis_onset_locked")}
+              </span>
+            </span>
+            <Lock
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </div>
+        ) : (
+          <SettingRow
+            label={t("onset")}
+            disabled={disabled}
+            value={onsetText}
+            onClick={() => openPicker("onset")}
+          />
+        )}
+
+        <div className="flex flex-col gap-2 border-t px-1 pt-3 pb-4">
+          <span id={`${id}-severity`} className="text-sm text-muted-foreground">
+            {t("severity")}
+          </span>
+          {/* Three cards across, the dot above the label so they fit at 320px. */}
+          <RadioGroup
+            aria-labelledby={`${id}-severity`}
+            disabled={disabled}
+            className="grid-cols-3 gap-2"
+            value={diagnosis.severity ?? ""}
+            onValueChange={(severity: DiagnosisSeverity) =>
+              onUpdate({ severity })
+            }
+          >
+            {DIAGNOSIS_SEVERITY_ORDER.map((severity) => (
+              <FieldLabel
+                key={severity}
+                htmlFor={`${id}-severity-${severity}`}
+                className="w-full"
+              >
+                <Field
+                  orientation="horizontal"
+                  data-disabled={disabled}
+                  className="flex-col items-start"
+                >
+                  <RadioGroupItem
+                    value={severity}
+                    id={`${id}-severity-${severity}`}
+                  />
+                  {t(severity)}
+                </Field>
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        </div>
+
+        <SettingRow
+          label={t("verification")}
+          disabled={disabled}
+          value={
+            <span className={cn(enteredInError && "text-destructive")}>
+              {t(diagnosis.verification_status)}
+            </span>
+          }
+          onClick={() => openPicker("verification")}
+        />
+
+        <div className="border-t px-1 pt-3">
+          <Label
+            htmlFor={`${id}-note`}
+            className="mb-1.5 text-sm font-normal text-muted-foreground"
+          >
+            {t("note")}
+          </Label>
+          <Textarea
+            id={`${id}-note`}
+            className="min-h-20 text-base"
+            placeholder={t("additional_notes")}
+            value={diagnosis.note || ""}
+            onChange={(e) => onUpdate({ note: e.target.value })}
+            disabled={disabled}
+          />
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-4 w-full text-destructive"
+          disabled={disabled || enteredInError}
+          onClick={onRemove}
+        >
+          <CircleMinus aria-hidden="true" />
+          {t("remove_diagnosis")}
+        </Button>
+      </div>
+
+      {/* Pinned under the scroll area, so it stays above the keyboard. */}
+      <div className="shrink-0 border-t bg-background px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+        <AddDiagnosisSearch
+          placeholder={addPlaceholder}
+          disabled={searchDisabled}
+          onSelect={onAdd}
+        />
+      </div>
+
+      {/* Rendered inside the card's drawer, so it nests on top of it. */}
+      <Drawer
+        open={pickerOpen}
+        onOpenChange={(open) => {
+          if (!open) closePicker();
+        }}
+        onOpenChangeComplete={(open) => {
+          if (!open) setPicker(null);
+        }}
+      >
+        <DrawerContent>
+          {picker === "status" && (
+            <OptionPicker
+              title={t("status")}
+              value={diagnosis.clinical_status}
+              options={DIAGNOSIS_CLINICAL_STATUS.map((status) => ({
+                value: status,
+                label: t(status),
+                indicator: DIAGNOSIS_STATUS_TONE[status],
+              }))}
+              onPick={(clinical_status) => {
+                onUpdate({ clinical_status });
+                closePicker();
+              }}
+            />
+          )}
+          {picker === "verification" && (
+            <OptionPicker
+              title={t("verification")}
+              value={diagnosis.verification_status}
+              options={DIAGNOSIS_VERIFICATION_STATUS.filter(
+                (status) => saved || status !== "entered_in_error",
+              ).map((status) => ({ value: status, label: t(status) }))}
+              onPick={(verification_status) => {
+                onUpdate({ verification_status });
+                closePicker();
+              }}
+            />
+          )}
+          {picker === "onset" && (
+            <OnsetPicker
+              value={diagnosis.onset?.onset_datetime}
+              onPick={(onset_datetime) => {
+                onUpdate({ onset: { onset_datetime } });
+                closePicker();
+              }}
+            />
+          )}
+        </DrawerContent>
+      </Drawer>
+    </div>
+  );
+}
+
+interface Option<T extends string> {
+  value: T;
+  label: string;
+  /** Shown on the right, e.g. the date a quick pick stands for. */
+  detail?: string;
+  indicator?: ComponentProps<typeof Indicator>["tone"];
+}
+
+function OptionList<T extends string>({
+  value,
+  options,
+  onPick,
+}: {
+  value?: string;
+  options: Option<T>[];
+  onPick: (value: T) => void;
+}) {
+  return (
+    <ItemGroup className="gap-0.5">
+      {options.map((option) => {
+        const checked = option.value === value;
+        return (
+          <Item
+            key={option.value}
+            asChild
+            size="sm"
+            className={cn(
+              "min-h-14 flex-nowrap text-left text-base active:bg-muted",
+              checked && "bg-primary/5",
+            )}
+          >
+            <button
+              type="button"
+              aria-pressed={checked}
+              onClick={() => onPick(option.value)}
+            >
+              <ItemContent className="min-w-0">
+                <ItemTitle className="text-base font-medium">
+                  {option.indicator && (
+                    <Indicator variant="outlined" tone={option.indicator} />
+                  )}
+                  {option.label}
+                </ItemTitle>
+              </ItemContent>
+              {option.detail && (
+                <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+                  {option.detail}
+                </span>
+              )}
+              <Check
+                aria-hidden="true"
+                className={cn(
+                  "size-5 shrink-0 text-primary",
+                  !checked && "invisible",
+                )}
+              />
+            </button>
+          </Item>
+        );
+      })}
+    </ItemGroup>
+  );
+}
+
+function OptionPicker<T extends string>({
+  title,
+  ...props
+}: {
+  title: string;
+  value?: string;
+  options: Option<T>[];
+  onPick: (value: T) => void;
+}) {
+  return (
+    <>
+      <DrawerHeader className="pb-2">
+        <DrawerTitle className="text-lg">{title}</DrawerTitle>
+      </DrawerHeader>
+      <div className="min-h-0 overflow-y-auto px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+        <OptionList {...props} />
+      </div>
+    </>
+  );
+}
+
+/** Quick picks for the onset, each date shown once on the right; "Other
+ *  date" swaps them for a full date picker in the same drawer. */
+function OnsetPicker({
+  value,
+  onPick,
+}: {
+  /** The onset as stored, "YYYY-MM-DD". */
+  value?: string;
+  onPick: (onset: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [view, setView] = useState<"picks" | "calendar">("picks");
+  const today = new Date();
+
+  if (view === "calendar") {
+    return (
+      <>
+        <DrawerTitle className="sr-only">{t("onset_date")}</DrawerTitle>
+        <OnsetDatePanel
+          title={t("onset_date")}
+          value={parseLocalDate(value)}
+          maxDate={today}
+          onBack={() => setView("picks")}
+          onApply={(date) => onPick(dateQueryString(date))}
+        />
+      </>
+    );
+  }
+
+  const ago = new Intl.RelativeTimeFormat(i18n.language, {
+    numeric: "always",
+  });
+  const presets = [
+    { label: t("today"), date: today },
+    { label: t("yesterday"), date: subDays(today, 1) },
+    { label: ago.format(-3, "day"), date: subDays(today, 3) },
+    { label: ago.format(-1, "week"), date: subWeeks(today, 1) },
+    { label: ago.format(-1, "month"), date: subMonths(today, 1) },
+    { label: ago.format(-6, "month"), date: subMonths(today, 6) },
+    { label: ago.format(-1, "year"), date: subYears(today, 1) },
+  ].map(({ label, date }) => ({
+    value: dateQueryString(date),
+    label,
+    detail: format(date, ONSET_DATE_FORMAT),
+  }));
+  // An onset that isn't a quick pick stays listed, so it shows as chosen.
+  const options =
+    value && !presets.some((preset) => preset.value === value)
+      ? [
+          {
+            value,
+            label: t("diagnosis_onset_current"),
+            detail: format(parseLocalDate(value) ?? today, ONSET_DATE_FORMAT),
+          },
+          ...presets,
+        ]
+      : presets;
+
+  return (
+    <>
+      <DrawerHeader className="pb-2">
+        <DrawerTitle className="text-lg">{t("onset_date")}</DrawerTitle>
+      </DrawerHeader>
+      <div className="min-h-0 overflow-y-auto px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+        <OptionList value={value} options={options} onPick={onPick} />
+        <Separator className="my-1.5" />
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-12 w-full justify-start gap-3 px-3 text-base"
+          onClick={() => setView("calendar")}
+        >
+          <CalendarDays aria-hidden="true" className="size-5" />
+          {t("other_date")}
+          <ChevronRight
+            aria-hidden="true"
+            className="ms-auto size-5 text-muted-foreground"
+          />
+        </Button>
+      </div>
+    </>
+  );
+}

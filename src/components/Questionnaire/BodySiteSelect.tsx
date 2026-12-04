@@ -1,6 +1,8 @@
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
+import FilterFooter from "@/components/ui/multi-filter/filterFooter";
 
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -11,7 +13,9 @@ export const CONDITION_BODY_SITE_SYSTEM = "system-body-site-observation";
 
 /** One body site. When `clearable`, a picked site shows as a removable badge;
  *  otherwise the picker shows it and picking another replaces it.
- *  `compact` renders a small inline picker for table rows. */
+ *  `compact` renders a small inline picker for table rows. With `trigger`,
+ *  that element opens the picker as a drawer at every width, and a clearable
+ *  site is cleared from the drawer's footer. */
 export function BodySiteSelect({
   value,
   onChange,
@@ -21,6 +25,7 @@ export function BodySiteSelect({
   open,
   onOpenChange,
   modal,
+  trigger,
 }: {
   value?: Code | null;
   onChange: (value: Code | null) => void;
@@ -34,9 +39,43 @@ export function BodySiteSelect({
   onOpenChange?: (open: boolean) => void;
   /** See `ValueSetSelect`'s `modal`. */
   modal?: boolean;
+  /** Opens the picker in place of the field, e.g. a row in a mobile card. */
+  trigger?: ReactNode;
 }) {
   const { t } = useTranslation();
   const site = isCodePresent(value) ? value : undefined;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+
+  if (trigger) {
+    const isOpen = open ?? uncontrolledOpen;
+    const setOpen = onOpenChange ?? setUncontrolledOpen;
+    return (
+      <ValueSetSelect
+        system={CONDITION_BODY_SITE_SYSTEM}
+        value={site}
+        placeholder={t("select_body_site")}
+        title={t("body_site")}
+        onSelect={onChange}
+        open={isOpen}
+        onOpenChange={setOpen}
+        drawerOnly
+        mobileTrigger={trigger}
+        drawerChildren={
+          clearable &&
+          site && (
+            <FilterFooter
+              multiple={false}
+              selectedCount={1}
+              onClear={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+            />
+          )
+        }
+      />
+    );
+  }
 
   if (site && clearable) {
     return (
