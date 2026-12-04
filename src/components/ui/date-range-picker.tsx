@@ -34,6 +34,7 @@ import {
   useCalendarNavigation,
   useDateLabel,
 } from "@/components/ui/date-picker-parts";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import FilterHeader from "@/components/ui/multi-filter/filterHeader";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { SegmentedDateInput } from "@/components/ui/segmented-date-input";
@@ -403,13 +404,10 @@ function RangePanel({
       ) : null}
       <div className="grid gap-2 px-3 pt-3 md:grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]">
         {(["from", "to"] as const).map((edge) => (
-          <div key={edge} className="min-w-0">
-            <label
-              htmlFor={`${id}-${edge}`}
-              className="mb-1 block text-xs font-medium text-muted-foreground"
-            >
+          <Field key={edge} data-invalid={!!errors[edge]} className="min-w-0">
+            <FieldLabel htmlFor={`${id}-${edge}`}>
               {t(edge === "from" ? "start_date" : "end_date")}
-            </label>
+            </FieldLabel>
             <SegmentedDateInput
               inputRef={edge === "from" ? fromRef : toRef}
               id={`${id}-${edge}`}
@@ -449,14 +447,9 @@ function RangePanel({
               }}
             />
             {errors[edge] && (
-              <p
-                id={`${id}-${edge}-error`}
-                className="mt-1 text-xs text-destructive"
-              >
-                {errors[edge]}
-              </p>
+              <FieldError id={`${id}-${edge}-error`}>{errors[edge]}</FieldError>
             )}
-          </div>
+          </Field>
         ))}
       </div>
       <DatePickerCalendar

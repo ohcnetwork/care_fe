@@ -31,10 +31,6 @@ const YEARS_PER_PAGE = 12;
 export const DATE_PICKER_POPOVER_CLASS =
   "max-h-(--available-height) w-80 max-w-[calc(100vw-1rem)] gap-0 overflow-y-auto p-0";
 
-/** The small label above a picker's typed date. */
-export const DATE_FIELD_LABEL_CLASS =
-  "mb-1 block text-xs font-medium text-muted-foreground";
-
 /** A day the picker shows without having picked it yet. */
 export const PREVIEW_DAY_CLASS = "bg-primary/10";
 

@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/date-input-parser";
 import {
   CALENDAR_DAYS_PROPS,
-  DATE_FIELD_LABEL_CLASS,
   DATE_PICKER_POPOVER_CLASS,
   DatePickerCalendar,
   DatePickerFooter,
@@ -29,6 +28,12 @@ import {
   useCalendarNavigation,
   useDateLabel,
 } from "@/components/ui/date-picker-parts";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
 import { InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import FilterHeader from "@/components/ui/multi-filter/filterHeader";
@@ -375,14 +380,14 @@ function SinglePanel({
         </>
       ) : (
         <>
-          <div className="px-3 pt-3">
-            <label htmlFor={`${id}-input`} className={DATE_FIELD_LABEL_CLASS}>
+          <Field data-invalid={!!error} className="px-3 pt-3">
+            <FieldLabel htmlFor={`${id}-input`}>
               {t(
                 allowRelativeInput
                   ? "date_input_label_relative"
                   : "date_input_label",
               )}
-            </label>
+            </FieldLabel>
             <InputGroup>
               <InputGroupInput
                 ref={inputRef}
@@ -412,34 +417,35 @@ function SinglePanel({
                 }}
               />
             </InputGroup>
-            <p
-              id={hintId}
-              aria-live="polite"
-              className={cn(
-                "mt-1 min-h-5 text-xs",
-                error ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
-              {preview ? (
-                <span className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">
-                    {formatDate(preview, { weekday: true })} ·{" "}
-                    {relative(preview)}
-                  </span>
-                  <Kbd aria-hidden="true">{t("key_enter")}</Kbd>
-                  <span className="sr-only">{t("date_input_press_enter")}</span>
-                </span>
-              ) : error ? (
-                errorText(error)
+            {/* One live region, so a hint replacing an error (or the other way)
+                is announced; the error itself is not an alert per keystroke. */}
+            <div id={hintId} aria-live="polite" className="min-h-6">
+              {error ? (
+                <FieldError role={undefined}>{errorText(error)}</FieldError>
               ) : (
-                t(
-                  allowRelativeInput
-                    ? "date_input_example_relative"
-                    : "date_input_example",
-                )
+                <FieldDescription className="flex items-center gap-2">
+                  {preview ? (
+                    <>
+                      <span className="min-w-0 flex-1 truncate">
+                        {formatDate(preview, { weekday: true })} ·{" "}
+                        {relative(preview)}
+                      </span>
+                      <Kbd aria-hidden="true">{t("key_enter")}</Kbd>
+                      <span className="sr-only">
+                        {t("date_input_press_enter")}
+                      </span>
+                    </>
+                  ) : (
+                    t(
+                      allowRelativeInput
+                        ? "date_input_example_relative"
+                        : "date_input_example",
+                    )
+                  )}
+                </FieldDescription>
               )}
-            </p>
-          </div>
+            </div>
+          </Field>
           <FilterSurfaceContext.Provider value="popup">
             <div
               role="menu"

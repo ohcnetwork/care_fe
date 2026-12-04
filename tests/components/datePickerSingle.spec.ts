@@ -51,7 +51,7 @@ const trigger = (page: Page) => page.getByRole("button", { name: /^Onset/ });
 const input = (page: Page) =>
   page.getByRole("textbox", { name: "Type a date or how long ago" });
 const panel = (page: Page) => page.locator('[data-slot="date-picker-single"]');
-const hint = (page: Page) => panel(page).locator("p[aria-live]");
+const hint = (page: Page) => panel(page).locator('[id$="-hint"]');
 const rows = (page: Page) =>
   panel(page).getByRole("menu", { name: "Quick picks" }).getByRole("menuitem");
 const row = (page: Page, name: string) =>
@@ -75,6 +75,10 @@ test("opens on the input, then preset rows with their dates and Custom Date", as
   page,
 }) => {
   await open(page);
+  // Care UI's field label: the body text size and colour, not a muted caption.
+  const label = panel(page).locator('[data-slot="field-label"]');
+  await expect(label).toHaveText("Type a date or how long ago");
+  await expect(label).toHaveCSS("font-size", "14px");
   await expect(input(page)).toHaveAttribute(
     "placeholder",
     "14/11/2026 or 3 weeks ago",
@@ -149,7 +153,11 @@ test("impossible, future and unknown input explain themselves", async ({
   ]) {
     await input(page).fill(text);
     await expect(hint(page), text).toHaveText(message);
-    await expect(hint(page)).toHaveClass(/text-destructive/);
+    // Care UI's field error, and the field's label turns red with it.
+    await expect(hint(page).locator('[data-slot="field-error"]')).toBeVisible();
+    await expect(
+      panel(page).locator('[data-slot="field"][data-invalid="true"]'),
+    ).toBeVisible();
     await expect(input(page)).toHaveAttribute("aria-invalid", "true");
     // Enter does nothing with an invalid date.
     await input(page).press("Enter");
@@ -158,6 +166,9 @@ test("impossible, future and unknown input explain themselves", async ({
   // Part of a date is not an error yet.
   await input(page).fill("14/11/");
   await expect(input(page)).toHaveAttribute("aria-invalid", "false");
+  await expect(
+    hint(page).locator('[data-slot="field-description"]'),
+  ).toBeVisible();
   await expect(saved(page)).toHaveText('{"count":0}');
 });
 
