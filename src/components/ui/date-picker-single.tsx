@@ -1,5 +1,5 @@
 import { isSameDay, startOfDay, subDays, subMonths, subYears } from "date-fns";
-import { Check, ChevronRight } from "lucide-react";
+import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import {
   type AriaAttributes,
   type KeyboardEvent,
@@ -474,6 +474,10 @@ function SinglePanel({
                 className={rowClass}
                 onSelect={() => showView("calendar")}
               >
+                <CalendarDays
+                  aria-hidden="true"
+                  className="text-muted-foreground"
+                />
                 {t("custom_date")}
                 {customSelected && value && (
                   <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
