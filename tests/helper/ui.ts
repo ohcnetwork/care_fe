@@ -44,6 +44,42 @@ export async function selectFromLocationMultiSelect(
   }
 }
 
+/**
+ * Opens a combobox and clicks an option inside the popup that it opened.
+ *
+ * `page.getByRole("option").first()` is unsafe right after another select
+ * closes: Radix keeps the closed listbox mounted while its exit animation
+ * runs, so the query can resolve to a stale option from the previous picker,
+ * which then unmounts and the click times out. Radix triggers point at their
+ * popup with `aria-controls`, so scope the option query to that popup, and
+ * wait for that popup to close before returning.
+ *
+ * @example
+ * await selectComboboxOption(page.getByRole("combobox", { name: "Facility" }));
+ * await selectComboboxOption(statusCombobox, { name: "Active", exact: true });
+ */
+export async function selectComboboxOption(
+  trigger: Locator,
+  { name, exact }: { name?: string | RegExp; exact?: boolean } = {},
+): Promise<void> {
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    trigger,
+    "combobox trigger has no aria-controls",
+  ).toHaveAttribute("aria-controls", /.+/);
+  const popupId = await trigger.getAttribute("aria-controls");
+  const popup = trigger.page().locator(`[id="${popupId}"]`);
+  const options =
+    name === undefined
+      ? popup.getByRole("option")
+      : popup.getByRole("option", { name, exact });
+  await options.first().click();
+  // Wait on the popup, not the trigger: a trigger located by its placeholder
+  // text stops matching once it shows the selection.
+  await expect(popup).toBeHidden();
+}
+
 export async function closeAnyOpenPopovers(page: Page) {
   const poppers = page.locator("[data-radix-popper-content-wrapper]");
   for (let i = 0; i < 3; i += 1) {
@@ -58,6 +94,20 @@ export async function closeAnyOpenPopovers(page: Page) {
       .waitFor({ state: "hidden" })
       .catch(() => {});
   }
+}
+
+/**
+ * Waits for the request a debounced picker search sends, matched by the
+ * search term in its query string. Pickers name that parameter differently
+ * (`title`, `name`, `search_text`), so any parameter may carry it. Start it
+ * before typing; the debounce delays the request, so nothing is missed.
+ */
+function waitForSearchResponse(page: Page, search: string) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      [...new URL(response.url()).searchParams.values()].includes(search),
+  );
 }
 
 interface SelectFromRequirementsOptions {
@@ -105,8 +155,9 @@ export async function selectFromRequirements(
     const input = scope.locator('[data-slot="command-input"]').first();
     if (await input.isVisible().catch(() => false)) {
       await input.fill("");
+      const searchResponse = waitForSearchResponse(page, search);
       await input.fill(search);
-      await page.waitForTimeout(500); // Wait for debounced search
+      await searchResponse;
     }
   }
 
@@ -123,18 +174,44 @@ export async function selectFromRequirements(
   const targetOption = options.nth(itemIndex);
   const plusButton = targetOption.locator("button:has(svg.lucide-plus)");
 
+  // The picker stays open (multi-select) and lists each pick as a chip
+  // with an X remove button at its top, so one more chip means it landed.
+  const removeChipButtons = scope.locator("button:has(svg.lucide-x)");
+  const chipsBefore = await removeChipButtons.count();
+
   // Wait for the plus button and click it
   await plusButton.waitFor({ state: "visible" });
   await plusButton.click();
-
-  // Wait for selection to register (multi-select, so it stays open)
-  await page.waitForTimeout(300);
+  await expect(removeChipButtons).toHaveCount(chipsBefore + 1);
 }
 
 interface SelectFromValueSetOptions {
   search?: string;
   itemIndex?: number;
   tab?: "search" | "starred";
+}
+
+/**
+ * One column of a ValueSetSearchContent picker: search results or starred.
+ *
+ * Scope option queries to a column. Both columns render role=option, and
+ * the starred column stays mounted while a search is in flight, so an
+ * unscoped query can resolve against a starred entry instead of a search
+ * result. Each column's list is a cmdk group (role=group) and only the
+ * starred one carries the "Starred" label. The search input's wrappers are
+ * role=group too, so only groups inside the listbox count. While a search
+ * is in flight the results column shows a spinner instead of its group, so
+ * the search locator matches nothing until the results arrive.
+ */
+export function valueSetColumn(
+  scope: Locator,
+  column: "search" | "starred",
+): Locator {
+  const starredLabel = scope.page().getByText("Starred", { exact: true });
+  const groups = scope.getByRole("listbox").getByRole("group");
+  return column === "starred"
+    ? groups.filter({ has: starredLabel })
+    : groups.filter({ hasNot: starredLabel });
 }
 
 /**
@@ -178,7 +255,7 @@ export async function selectFromValueSet(
     const starredTab = scope.getByRole("tab", { name: /starred/i });
     if (await starredTab.isVisible().catch(() => false)) {
       await starredTab.click();
-      await page.waitForTimeout(200);
+      await expect(starredTab).toHaveAttribute("aria-selected", "true");
     }
   }
 
@@ -197,13 +274,7 @@ export async function selectFromValueSet(
     }
   }
 
-  // Scope to the requested column. Both columns render role=option, and the
-  // starred column stays mounted while a search is in flight, so an unscoped
-  // query can resolve against a starred entry instead of a search result.
-  const column = scope.getByTestId(
-    tab === "starred" ? "valueset-starred" : "valueset-search-results",
-  );
-  const options = column.getByRole("option");
+  const options = valueSetColumn(scope, tab).getByRole("option");
   await options.first().waitFor({ state: "visible" });
 
   const count = await options.count();
@@ -233,6 +304,8 @@ interface SelectFromCommandOptions {
  * - Uses CommandInput with data-slot="command-input" for search
  * - Options are directly clickable CommandItems
  * - Works with both Popover (desktop) and Drawer (mobile)
+ * - `search` must send a GET request carrying the term (a debounced
+ *   server-side search, as both of the selectors above do)
  *
  * @example
  * await selectFromCommand(page, trigger, {
@@ -269,16 +342,17 @@ export async function selectFromCommand(
 
     if (isInputVisible) {
       await input.fill("");
+      const searchResponse = waitForSearchResponse(page, search);
       await input.fill(search);
-      // Wait for search results to update
-      await page.waitForTimeout(500);
+      await searchResponse;
     } else {
       // Fallback for custom inputs
       const placeholderInput = scope.getByPlaceholder(/search/i).first();
       if (await placeholderInput.isVisible().catch(() => false)) {
         await placeholderInput.fill("");
+        const searchResponse = waitForSearchResponse(page, search);
         await placeholderInput.fill(search);
-        await page.waitForTimeout(500);
+        await searchResponse;
       }
     }
   }
@@ -438,6 +512,25 @@ export async function expectToast(
 }
 
 /**
+ * Asserts a toast is shown, then closes it and waits until it is gone.
+ *
+ * Use it when the same action (and so the same toast text) can follow in
+ * the same test: a toast stays for seconds, so without closing it the next
+ * assertion could match the earlier toast, or both of them.
+ */
+export async function expectAndDismissToast(page: Page, text: string | RegExp) {
+  const toast = page.locator("li[data-sonner-toast]").filter({ hasText: text });
+  await expect(toast).toBeVisible();
+  // Best effort: the toast can auto-dismiss (4s) before the click lands.
+  // The count check below is the real postcondition.
+  await toast
+    .getByRole("button", { name: "Close toast", exact: true })
+    .click({ timeout: 2000 })
+    .catch(() => {});
+  await expect(toast).toHaveCount(0);
+}
+
+/**
  * Gets a card element by its title
  * @param page - Playwright page object
  * @param title - Card title to search for (can be string or RegExp)
@@ -513,7 +606,17 @@ export async function applyTableFilter(
   await page.locator('[data-slot="table-body"]').waitFor({ state: "visible" });
 
   await selectFromFilterSelect(page, filterLabel, filterValue);
-  await page.waitForLoadState("networkidle");
+  // The trigger reads its value from the page URL, as the list query does,
+  // so the render that shows the picked value also swaps the old rows for
+  // the new filter's query: a loading skeleton (no table body) until its
+  // results arrive. Once the trigger shows it, the table body waited for
+  // below can only hold the filtered rows.
+  const filterTrigger = page
+    .locator('[data-slot="filter-select"]')
+    .getByRole("button")
+    .filter({ hasText: filterLabel })
+    .first();
+  await expect(filterTrigger).toContainText(new RegExp(filterValue, "i"));
 
   const tableBody = page.locator('[data-slot="table-body"]');
   await tableBody.waitFor({ state: "visible" });
@@ -607,4 +710,43 @@ export async function clickTabOrMenuItem(
   throw new Error(
     `Tab "${tabName}" not found as visible tab or in dropdown menu`,
   );
+}
+
+/**
+ * Opens an overlay (sheet, dialog or alert dialog) from a dropdown menu item,
+ * and asserts that the menu closes instead of staying open behind the overlay.
+ *
+ * A menu that stays open behind a modal overlay is hidden from the
+ * accessibility tree, so `getByRole("menu")` does not find it. Count the
+ * `[role="menu"]` elements instead.
+ *
+ * @param page - Playwright page instance
+ * @param trigger - The button that opens the dropdown menu
+ * @param itemName - Name of the menu item that opens the overlay
+ * @param overlay - Locator for the overlay that the menu item opens
+ */
+export async function openOverlayFromMenu(
+  page: Page,
+  trigger: Locator,
+  itemName: string | RegExp,
+  overlay: Locator,
+) {
+  await trigger.click();
+  await page.getByRole("menuitem", { name: itemName, exact: true }).click();
+  await expect(overlay).toBeVisible();
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+}
+
+/**
+ * Closes an overlay with Escape and asserts that focus returns to the control
+ * that opened it. For an overlay opened from a menu, that is the menu trigger.
+ */
+export async function expectEscapeRestoresFocus(
+  page: Page,
+  overlay: Locator,
+  trigger: Locator,
+) {
+  await page.keyboard.press("Escape");
+  await expect(overlay).toBeHidden();
+  await expect(trigger).toBeFocused();
 }
