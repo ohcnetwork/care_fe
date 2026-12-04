@@ -150,32 +150,53 @@ export function DiagnosisQuestionTable({
     };
   }, [focusTarget]);
 
+  // Changing the active row shows or hides note lines, moving the rows below.
+  // While a pointer is down, the change waits for its release, so the
+  // layout doesn't move under a click.
+  const pointerDownRef = useRef(false);
+  const pendingKeyRef = useRef<string | null | undefined>(undefined);
+  const activate = useCallback((key: string | null) => {
+    if (pointerDownRef.current) pendingKeyRef.current = key;
+    else setActiveKey(key);
+  }, []);
+
   // Focus or a click outside the table and its popups ends the active row.
   useEffect(() => {
-    const handleOutside = (event: Event) => {
-      const target = event.target as Element | null;
+    const isOutside = (target: Element | null) =>
+      !!target &&
+      !gridRef.current?.contains(target) &&
+      !target.closest?.('[data-slot$="-content"]');
+    const handlePointerDown = (event: PointerEvent) => {
+      pointerDownRef.current = true;
+      pendingKeyRef.current = undefined;
       if (
-        !target ||
-        gridRef.current?.contains(target) ||
-        target.closest?.('[data-slot$="-content"]')
+        isOutside(event.target as Element) &&
+        // A click that closes a popup keeps its row active.
+        !gridRef.current?.querySelector('[aria-expanded="true"]')
       ) {
-        return;
+        pendingKeyRef.current = null;
       }
-      if (
-        event.type === "pointerdown" &&
-        gridRef.current?.querySelector('[aria-expanded="true"]')
-      ) {
-        return;
-      }
-      setActiveKey(null);
     };
-    window.addEventListener("pointerdown", handleOutside, true);
-    document.addEventListener("focusin", handleOutside);
+    const handlePointerUp = () => {
+      pointerDownRef.current = false;
+      const pending = pendingKeyRef.current;
+      pendingKeyRef.current = undefined;
+      if (pending !== undefined) setActiveKey(pending);
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      if (isOutside(event.target as Element)) activate(null);
+    };
+    window.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("pointerup", handlePointerUp, true);
+    window.addEventListener("pointercancel", handlePointerUp, true);
+    document.addEventListener("focusin", handleFocusIn);
     return () => {
-      window.removeEventListener("pointerdown", handleOutside, true);
-      document.removeEventListener("focusin", handleOutside);
+      window.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("pointerup", handlePointerUp, true);
+      window.removeEventListener("pointercancel", handlePointerUp, true);
+      document.removeEventListener("focusin", handleFocusIn);
     };
-  }, []);
+  }, [activate]);
 
   const remove = (index: number) => {
     const target = diagnoses[index + 1] ?? diagnoses[index - 1];
@@ -205,7 +226,7 @@ export function DiagnosisQuestionTable({
         if (col) lastColRef.current = col;
         if ((event.target as Element).closest("[data-note-preview]")) return;
         const key = rowKeyOf(event.target);
-        if (key) setActiveKey(key);
+        if (key) activate(key);
       }}
       // Capture: a Select opens on Alt+Arrow before a bubbling handler runs.
       onKeyDownCapture={(event) => {
@@ -251,7 +272,7 @@ export function DiagnosisQuestionTable({
         const key = rowKeyOf(cell);
         if (!key) return;
         setActiveKey(key);
-        if (cell.hasAttribute("rowspan")) {
+        if (cell.hasAttribute("data-row-head")) {
           setFocusTarget({ key, col: "site" });
           return;
         }
@@ -262,10 +283,10 @@ export function DiagnosisQuestionTable({
       <Table className="table-fixed @max-4xl:block">
         <TableHeader className="@max-4xl:hidden">
           <TableRow>
-            <TableHead className="w-12 border-r text-center">
+            <TableHead className="w-10 border-r text-center">
               {t("sl_no")}
             </TableHead>
-            <TableHead className="w-1/8 border-r">{t("diagnosis")}</TableHead>
+            <TableHead className="w-1/6 border-r">{t("diagnosis")}</TableHead>
             <TableHead className="border-r">{t("body_site")}</TableHead>
             <TableHead className="w-36 border-r">{t("status")}</TableHead>
             <TableHead className="w-34 border-r">{t("onset")}</TableHead>
@@ -349,6 +370,9 @@ function DiagnosisTableRow({
   const [siteOpen, setSiteOpen] = useState(openSite);
   const saved = !!diagnosis.id;
   const onset = onsetDate(diagnosis);
+  // The note is a field on the active row and text on others; a row without
+  // one has no second line until it's active.
+  const showNote = active || !!diagnosis.note;
 
   return (
     <TableBody
@@ -363,7 +387,8 @@ function DiagnosisTableRow({
       <TableRow className="@max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:border-0 @max-4xl:p-3">
         {/* The number and the name span the note row below them. */}
         <TableCell
-          rowSpan={2}
+          data-row-head
+          rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
             "cursor-pointer py-3 text-center text-muted-foreground tabular-nums @max-4xl:hidden",
@@ -372,7 +397,8 @@ function DiagnosisTableRow({
           {number}.
         </TableCell>
         <TableCell
-          rowSpan={2}
+          data-row-head
+          rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
             "cursor-pointer whitespace-normal @max-4xl:col-span-full @max-4xl:pr-12",
@@ -386,7 +412,7 @@ function DiagnosisTableRow({
               {diagnosis.code.display}
             </p>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm wrap-anywhere text-muted-foreground">
                 {diagnosis.code.code}
               </span>
               <Badge variant="secondary" size="sm">
@@ -556,28 +582,30 @@ function DiagnosisTableRow({
         </TableCell>
       </TableRow>
 
-      <TableRow className="border-0 @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
-        <TableCell
-          data-col="note"
-          colSpan={6}
-          className="p-2 whitespace-normal @max-4xl:block @max-4xl:p-0"
-        >
-          <NoteField
-            name={diagnosis.code.display ?? ""}
-            note={diagnosis.note}
-            active={active}
-            disabled={disabled}
-            onActivate={onActivate}
-            onChange={(note) => onUpdate({ note })}
-          />
-        </TableCell>
-      </TableRow>
+      {showNote && (
+        <TableRow className="border-0 @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
+          <TableCell
+            data-col="note"
+            colSpan={6}
+            className="p-2 whitespace-normal @max-4xl:block @max-4xl:p-0"
+          >
+            <NoteField
+              name={diagnosis.code.display ?? ""}
+              note={diagnosis.note}
+              active={active}
+              disabled={disabled}
+              onActivate={onActivate}
+              onChange={(note) => onUpdate({ note })}
+            />
+          </TableCell>
+        </TableRow>
+      )}
     </TableBody>
   );
 }
 
-/** The active row's note is a field; other rows show "Note: …" when they
- *  have one, in the same box so activating a row doesn't move the rows below. */
+/** The active row's note is a field; other rows show it as "Note: …" text,
+ *  which opens the field with the caret at the end. */
 function NoteField({
   name,
   note,
@@ -607,7 +635,7 @@ function NoteField({
         type="button"
         data-note-preview
         disabled={disabled}
-        className="flex min-h-10 w-full cursor-text items-center rounded-md border border-transparent px-2.5 py-2 text-left text-sm whitespace-normal outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex w-full cursor-text items-center rounded-sm px-2.5 py-0.5 text-left text-sm whitespace-normal outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         onClick={() => {
           setFocusOnMount(true);
           onActivate();
