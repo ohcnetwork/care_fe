@@ -6367,6 +6367,7 @@
   "workspace_widget_chart_groups_hint": "Leave every chart checked to show the whole set.",
   "workspace_widget_chart_height": "Chart height",
   "workspace_widget_chart_height_hint": "Height in pixels, between {{minimum}} and {{maximum}}.",
+  "workspace_widget_chart_include_other_encounters_hint": "Also chart the patient's readings from their other encounters.",
   "workspace_widget_chart_plot": "Chart set",
   "workspace_widget_chart_plot_hint": "Chart sets come from the observation charts configuration.",
   "workspace_widget_config_json": "Widget configuration (JSON)",

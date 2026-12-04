@@ -2682,6 +2682,7 @@ test("history screens reject encounter status filters and offer to clear them", 
               },
               { type: "allergies", title: "Allergy history" },
               { type: "questionnaire_responses", title: "Earlier notes" },
+              { type: "observation_chart", title: "Pulse history" },
             ],
           },
         ],
@@ -2712,6 +2713,17 @@ test("history screens reject encounter status filters and offer to clear them", 
       name: "Form responses only",
       exact: true,
     }),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Include other encounters",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await closeSectionSettings(page);
+  await openSectionSettings(page, "Pulse history");
+  await expect(
+    settings.getByRole("spinbutton", { name: "Chart height", exact: true }),
   ).toBeVisible();
   await expect(
     settings.getByRole("checkbox", {
@@ -2788,6 +2800,7 @@ test("history screens reject encounter status filters and offer to clear them", 
                 { type: "diagnosis", title: "Past diagnoses" },
                 { type: "allergies", title: "Allergy history" },
                 { type: "questionnaire_responses", title: "Earlier notes" },
+                { type: "observation_chart", title: "Pulse history" },
               ],
             },
           ],
@@ -2951,6 +2964,9 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
   await expect(
     charts.getByRole("checkbox", { name: "PH", exact: true }),
   ).toBeDisabled();
+  await drawer
+    .getByRole("checkbox", { name: "Include other encounters", exact: true })
+    .check();
   await closeSectionSettings(page);
 
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
@@ -2968,7 +2984,11 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
                 {
                   type: "observation_chart",
                   title: "Vital trends",
-                  config: { plot: "abg-analysis", groups: ["PH"] },
+                  config: {
+                    plot: "abg-analysis",
+                    groups: ["PH"],
+                    include_other_encounters: true,
+                  },
                 },
               ],
             },
@@ -3002,7 +3022,7 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
         };
       }
     ).template.pages[0].columns[0].widgets[0].config,
-  ).toEqual({ plot: "abg-analysis" });
+  ).toEqual({ plot: "abg-analysis", include_other_encounters: true });
 });
 
 test("studio explains the tab limit beside Add tab and clears it after removal", async ({
