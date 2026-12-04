@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
+import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/diagnosis/OnsetDateField";
 
 import { dateQueryString } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
@@ -489,7 +489,7 @@ function DiagnosisTableRow({
         </TableCell>
 
         <TableCell data-col="onset" className={cellClassName}>
-          <StackedLabel>{t("onset")}</StackedLabel>
+          <StackedLabel id={`${id}-onset`}>{t("onset")}</StackedLabel>
           {saved ? (
             // Saved onsets can't change, so this is text rather than a field.
             <p className="flex h-10 min-w-0 items-center gap-2 px-1 text-sm text-muted-foreground">
@@ -500,7 +500,7 @@ function DiagnosisTableRow({
               </span>
             </p>
           ) : (
-            <CombinedDatePicker
+            <OnsetDateField
               value={onset}
               onChange={(date) =>
                 onUpdate({ onset: { onset_datetime: dateQueryString(date) } })
@@ -508,7 +508,7 @@ function DiagnosisTableRow({
               disabled={disabled}
               blockDate={(date) => date > new Date()}
               dateFormat={ONSET_DATE_FORMAT}
-              buttonClassName="w-full justify-start font-normal"
+              labelId={`${id}-onset`}
             />
           )}
         </TableCell>
