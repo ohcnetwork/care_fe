@@ -459,6 +459,9 @@ export function DiagnosisQuestion({
             onSelect={handleCodeSelect}
             disabled={disabled}
             starShortcut
+            // Like the rows' pickers: a click on a row's field closes this
+            // and opens that field in one go.
+            modal={false}
           />
         </>
       )}
