@@ -122,7 +122,7 @@ test("configured ranges apply only in the configured unit", () => {
 
   const same = resolveReadingReference({
     configuredRanges,
-    readingUnit: { system: "", code: "cel", display: "" },
+    readingUnit: { system: "", code: "Cel", display: "" },
     configuredUnit: celsius,
   });
   assert.equal(same.source, "config");
@@ -134,6 +134,12 @@ test("configured ranges apply only in the configured unit", () => {
   assert.equal(none.source, "config");
 
   assert.ok(unitsMatch({ system: "", code: "", display: "°C" }, celsius));
+  // UCUM codes are case-sensitive, and codes outrank displays.
+  const millilitres = { system: "", code: "mL", display: "mL" };
+  assert.ok(
+    !unitsMatch({ system: "", code: "ML", display: "mL" }, millilitres),
+  );
+  assert.ok(!unitsMatch({ system: "", code: "cel", display: "" }, celsius));
   assert.deepEqual(resolveReadingReference({ configuredRanges: [] }), {
     bands: [],
   });

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import Loading from "@/components/Common/Loading";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { defaultPlotWindow } from "@/components/Plots/plotData";
 import { PlotsBoard } from "@/components/Plots/PlotsBoard";
 
@@ -28,11 +29,17 @@ export const EncounterPlotsTab = () => {
 
   const plotColumns = useBreakpoints({ default: 1, lg: 2 });
 
-  const { data, isLoading } = useQuery(plotsConfigQueryOptions);
+  const { data, isError, isFetching, refetch } = useQuery(
+    plotsConfigQueryOptions,
+  );
 
-  // The default window depends on the encounter class, so wait for it.
-  if (isLoading || !data || isSelectedEncounterLoading) {
-    return <Loading />;
+  if (!data && isError) {
+    return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
+  }
+  // The default window depends on the encounter class, so wait for it. The
+  // wait is the tab's own, so the encounter's controls stay usable.
+  if (!data || isSelectedEncounterLoading) {
+    return <Loading holdLoadingScreen={false} />;
   }
 
   const currentTab = data.find((tab) => tab.id === qParams.plot) ?? data[0];

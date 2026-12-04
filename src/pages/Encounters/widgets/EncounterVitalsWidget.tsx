@@ -49,6 +49,7 @@ import {
   normalBand,
   resolveReadingReference,
   toBands,
+  unitsMatch,
 } from "@/components/Plots/referenceRange";
 
 interface EncounterVitalsWidgetProps {
@@ -300,13 +301,19 @@ function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
         columns.set(key, { key, time: observation.effective_datetime });
     }
     const latest = readings[0];
+    const latestUnit = latest?.value.unit ?? latest?.component?.[0]?.value.unit;
     return {
       code,
       codes,
       label: spec.label || code.display || code.code,
       unit: (latest ? readingValue(latest).unit : undefined) ?? spec.unit?.code,
+      // The row's own ranges are in its unit, so they are not shown beside a
+      // reading in another unit.
       range:
-        (latest ? rangeText(latest) : undefined) ?? configuredRangeText(spec),
+        (latest ? rangeText(latest) : undefined) ??
+        (unitsMatch(latestUnit, spec.unit)
+          ? configuredRangeText(spec)
+          : undefined),
       cells,
     };
   });

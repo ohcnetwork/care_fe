@@ -139,14 +139,18 @@ export function classifyValue(
 const sameText = (a?: string, b?: string) =>
   !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Readings without a unit are taken to be in the configured unit. */
+/**
+ * Readings without a unit are taken to be in the configured unit. When both
+ * units have a code, the codes decide, case and all: in UCUM "mL" is millilitres
+ * and "ML" megalitres. Displays are compared only when a code is missing.
+ */
 export function unitsMatch(readingUnit?: Code, configuredUnit?: Code) {
   if (!readingUnit?.code && !readingUnit?.display) return true;
   if (!configuredUnit?.code && !configuredUnit?.display) return true;
-  return (
-    sameText(readingUnit.code, configuredUnit.code) ||
-    sameText(readingUnit.display, configuredUnit.display)
-  );
+  const readingCode = readingUnit.code?.trim();
+  const configuredCode = configuredUnit.code?.trim();
+  if (readingCode && configuredCode) return readingCode === configuredCode;
+  return sameText(readingUnit.display, configuredUnit.display);
 }
 
 /**

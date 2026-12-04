@@ -1,5 +1,5 @@
 import { ChartLine, Circle, Table2, Triangle } from "lucide-react";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDetailSheet";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 
+import { cn } from "@/lib/utils";
+
 import type { Period } from "@/types/emr/encounter/encounter";
+import type { ObservationListRead } from "@/types/emr/observation/observation";
 import {
   PLOT_WINDOWS,
   type PlotGroup,
@@ -23,7 +26,12 @@ import { timeDomain, timeTicks } from "./plotAxis";
 import { buildBalance } from "./plotBalance";
 import { PlotCard } from "./PlotCard";
 import type { PlotMarker } from "./PlotChart";
-import { autoPlotWindow, buildPlotSeries, plotWindowStart } from "./plotData";
+import {
+  autoPlotWindow,
+  buildPlotSeries,
+  drawableReadings,
+  plotWindowStart,
+} from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
 import { PlotsTable } from "./PlotsTable";
 import { usePlotObservations } from "./usePlotObservations";
@@ -87,7 +95,14 @@ export function PlotsBoard({
       (candidate !== "encounter" || !!encounterId) &&
       (candidate !== "all" || canReadPatientHistory || !encounterId),
   );
-  // A picked window is never the encounter, so it loads the patient's readings.
+  // Without patient history there is no All window, but every window keeps to
+  // the encounter, so the whole encounter takes its place.
+  const pickWindow = (firstPage: ObservationListRead[]) => {
+    const picked = autoPlotWindow(firstPage, anchor);
+    return picked === "all" && !windows.includes("all") ? "encounter" : picked;
+  };
+  // A window picked from the patient's readings starts by loading them all,
+  // so it is the encounter only without patient history.
   const scopedToEncounter =
     !!encounterId && (window === "encounter" || !canReadPatientHistory);
 
@@ -108,21 +123,28 @@ export function PlotsBoard({
     codes,
     // The first page decides a picked window, so it is never loaded twice.
     windowStart: (first) =>
-      plotWindowStart(window ?? autoPlotWindow(first, anchor), anchor),
+      plotWindowStart(window ?? pickWindow(first), anchor),
   });
 
-  const shownWindow =
-    window ?? (firstPage ? autoPlotWindow(firstPage, anchor) : undefined);
+  const shownWindow = window ?? (firstPage ? pickWindow(firstPage) : undefined);
   const windowStart = shownWindow && plotWindowStart(shownWindow, anchor);
   const widened =
     window === undefined && shownWindow !== "72h" ? shownWindow : undefined;
 
-  const charts = groups.map((group) => ({
-    group,
-    data: buildPlotSeries(group, observations, windowStart),
-  }));
-  const filled = charts.filter(({ data }) =>
-    data.some((series) => series.points.length),
+  const charts = groups.map((group) => {
+    const all = buildPlotSeries(group, observations, windowStart);
+    // A balance adds up the readings in its configured unit by itself.
+    const drawable =
+      group.type === "balance"
+        ? { unit: group.unit, data: all, left: [] }
+        : drawableReadings(group, all);
+    return { group, all, ...drawable };
+  });
+  // A balance has something to draw once a reading in its unit fills a period.
+  const filled = charts.filter(({ group, data }) =>
+    group.type === "balance"
+      ? buildBalance(data, group.bucketHours, group.unit).length > 0
+      : data.some((series) => series.points.length),
   );
   const empty = charts.filter((chart) => !filled.includes(chart));
 
@@ -167,13 +189,19 @@ export function PlotsBoard({
         ].filter((marker): marker is PlotMarker => !!marker)
       : [];
 
+  // More than one chart per row only where the board is wide enough, so a
+  // narrow workspace column keeps one whatever its setting.
+  const grid = cn(
+    "grid grid-cols-1 gap-4",
+    columns > 1 && "@2xl:grid-cols-(--plot-columns)",
+  );
   const gridStyle = {
-    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-  };
+    "--plot-columns": `repeat(${columns}, minmax(0, 1fr))`,
+  } as CSSProperties;
 
   return (
     <PlotHoverContext.Provider value={hoverStore}>
-      <div className="space-y-3">
+      <div className="@container space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {/* The same tabs as the chart sets above and the files tab. */}
           <Tabs
@@ -218,9 +246,13 @@ export function PlotsBoard({
 
         {widened && (
           <p className="text-xs text-muted-foreground" role="status">
-            {widened === "7d"
-              ? t("plot_window_auto_7d")
-              : t("plot_window_auto_all")}
+            {t(
+              widened === "7d"
+                ? "plot_window_auto_7d"
+                : widened === "encounter"
+                  ? "plot_window_auto_encounter"
+                  : "plot_window_auto_all",
+            )}
           </p>
         )}
 
@@ -233,7 +265,7 @@ export function PlotsBoard({
         )}
 
         {isLoading ? (
-          <div className="grid gap-4" style={gridStyle} role="status">
+          <div className={grid} style={gridStyle} role="status">
             {groups.slice(0, 4).map((group) => (
               <Card key={group.id} className="space-y-3 p-4">
                 <Skeleton className="h-4 w-32" />
@@ -246,15 +278,20 @@ export function PlotsBoard({
         ) : (
           <>
             {filled.length > 0 && view === "table" && (
-              <PlotsTable charts={filled} />
+              // The table lists readings in every unit, each with its own.
+              <PlotsTable
+                charts={filled.map(({ group, all }) => ({ group, data: all }))}
+              />
             )}
             {filled.length > 0 && view === "chart" && (
-              <div className="grid gap-4" style={gridStyle}>
-                {filled.map(({ group, data }) => (
+              <div className={grid} style={gridStyle}>
+                {filled.map(({ group, data, unit, left }) => (
                   <PlotCard
                     key={group.id}
                     group={group}
                     data={data}
+                    unit={unit}
+                    left={left}
                     timeDomain={axis.domain}
                     timeTicks={axis.ticks}
                     patientId={patientId}

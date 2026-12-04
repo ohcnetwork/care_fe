@@ -8,7 +8,11 @@ import {
 } from "@/types/emr/observation/plotConfig";
 
 import type { VitalRowSpec } from "./standardVitals";
-import type { ChartConfig, VitalsRowConfig } from "./widgetConfigSchemas";
+import {
+  type ChartConfig,
+  chartConfigSchema,
+  type VitalsRowConfig,
+} from "./widgetConfigSchemas";
 
 /** Leaves out keys whose value is undefined, as JSON would. */
 function compact<T extends object>(value: T): T {
@@ -32,7 +36,12 @@ const rangesToConfig = (ranges: PlotRange[]) =>
           interpretation: compact({
             display: range.interpretation.display,
             highlight: range.interpretation.highlight,
-            code: range.interpretation.code,
+            code:
+              range.interpretation.code &&
+              withDisplay(
+                range.interpretation.code,
+                range.interpretation.display,
+              ),
           }),
         }),
       )
@@ -136,7 +145,8 @@ const isPlot = (item: unknown) =>
 /**
  * Charts from an imported file: a widget's export (`{ charts }`), a list of
  * charts, or a plots.json (a list of plots), whose charts are all copied.
- * Charts that are not valid or have no codes are skipped and counted.
+ * Charts that a widget could not save (not valid, no codes, too many) are
+ * skipped and counted.
  */
 export function chartsFromImport(input: unknown): {
   charts: ChartConfig[];
@@ -156,6 +166,7 @@ export function chartsFromImport(input: unknown): {
   }
   const charts = chartsFromConfig(items as ChartConfig[])
     .filter((group) => group.series.length)
-    .map(chartToConfig);
+    .map(chartToConfig)
+    .filter((chart) => chartConfigSchema.safeParse(chart).success);
   return { charts, skipped: items.length - charts.length };
 }

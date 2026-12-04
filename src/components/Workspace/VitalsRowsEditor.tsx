@@ -25,6 +25,8 @@ import {
   vitalRowsFromCodes,
 } from "@/types/workspace/standardVitals";
 import {
+  isCodesDraft,
+  isVitalsRowsDraft,
   VITALS_MAX_CODES,
   type VitalsRowConfig,
 } from "@/types/workspace/widgetConfigSchemas";
@@ -72,18 +74,32 @@ export function VitalsRowsEditor({
   const { data: plots } = useQuery(plotsConfigQueryOptions);
   const [added, setAdded] = useState<number>();
 
-  const rows = Array.isArray(config.rows)
-    ? (config.rows as VitalsRowConfig[])
-    : undefined;
-  const codes = Array.isArray(config.codes)
-    ? (config.codes as Code[])
-    : undefined;
+  const rows = isVitalsRowsDraft(config.rows) ? config.rows : undefined;
+  const codes = isCodesDraft(config.codes) ? config.codes : undefined;
 
   const setRows = (next: VitalsRowConfig[]) => {
     const nextConfig: Record<string, unknown> = { ...config, rows: next };
     delete nextConfig.codes;
     onChange(nextConfig);
   };
+
+  // Rows or codes in a shape the editor cannot read (typed in the advanced
+  // JSON) are fixed there; the draft and its errors stay as they are.
+  if (
+    (config.rows !== undefined && !rows) ||
+    (config.codes !== undefined && !codes)
+  ) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm font-medium">
+          {t("workspace_widget_vital_rows")}
+        </p>
+        <p className="rounded-lg border border-dashed border-border p-3 text-xs leading-5 text-soft-foreground">
+          {t("workspace_widget_draft_unreadable")}
+        </p>
+      </div>
+    );
+  }
 
   if (!rows) {
     const current = codes

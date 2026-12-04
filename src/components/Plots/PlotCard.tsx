@@ -12,6 +12,7 @@ import {
 import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDetailSheet";
 
 import { cn } from "@/lib/utils";
+import type { Code } from "@/types/base/code/code";
 import {
   type PlotGroup,
   plotGroupCodes,
@@ -32,13 +33,25 @@ import {
   type PlotSelection,
   SERIES_SWATCH,
 } from "./PlotChart";
-import type { PlotPoint, PlotSeriesData } from "./plotData";
+import { type PlotPoint, type PlotSeriesData, rangeEnds } from "./plotData";
 import { PlotFlagChip } from "./PlotFlagChip";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import { PlotReadingDetails } from "./PlotReadingDetails";
 import { normalBand, type ReadingFlag, unitsMatch } from "./referenceRange";
 
 const SEVERITY_RANK = { normal: 0, abnormal: 1, critical: 2 } as const;
+
+/** The most severe flag out of the normal range, if any. */
+const worstFlag = (flags: (ReadingFlag | undefined)[]) =>
+  flags.reduce<ReadingFlag | undefined>(
+    (worst, next) =>
+      next &&
+      next.severity !== "normal" &&
+      SEVERITY_RANK[next.severity] > SEVERITY_RANK[worst?.severity ?? "normal"]
+        ? next
+        : worst,
+    undefined,
+  );
 
 interface Reading {
   label: string;
@@ -63,7 +76,12 @@ const signed = (value: number, precision?: number) =>
 
 interface PlotCardProps {
   group: PlotGroup;
+  /** The readings drawn, all in {@link unit}. */
   data: PlotSeriesData[];
+  /** The unit the chart draws in. */
+  unit?: Code;
+  /** Readings in other units, which the chart leaves out. */
+  left?: PlotPoint[];
   timeDomain: Domain;
   timeTicks: number[];
   patientId: string;
@@ -86,6 +104,8 @@ function bucketLabel(bucket: BalanceBucket, bucketHours = 24) {
 export function PlotCard({
   group,
   data,
+  unit: chartUnit = group.unit,
+  left = [],
   timeDomain,
   timeTicks,
   patientId,
@@ -112,19 +132,26 @@ export function PlotCard({
   const hovered = hover !== undefined && times.includes(hover.time);
   const focusTime = hovered ? hover.time : times.at(-1);
   const focusBucket = buckets?.find((bucket) => bucket.time === focusTime);
-  const readings = readingsAt(data, focusTime);
+  // A range chart's header shows the ends its bars join: high, then low.
+  const ends = rangeEnds(data);
+  const readings = readingsAt(
+    group.type === "range"
+      ? [ends.high, ends.low].filter((series) => !!series)
+      : data,
+    focusTime,
+  );
   const shown = readings.filter((reading) => reading.point);
   const firstPoint = shown[0]?.point;
 
-  // The focused reading's own unit; the configured name of it when they match.
-  // A balance adds up readings in the configured unit only.
+  // Every drawn reading is in the chart's unit; a balance adds up readings in
+  // the configured unit only.
+  const unitCode = buckets ? group.unit : chartUnit;
   const unit =
-    !buckets && firstPoint?.unit && !unitsMatch(firstPoint.unit, group.unit)
-      ? firstPoint.unit.display || firstPoint.unit.code
-      : group.unit?.display ||
-        firstPoint?.unit?.display ||
-        firstPoint?.unit?.code ||
-        "";
+    unitCode?.display ||
+    unitCode?.code ||
+    firstPoint?.unit?.display ||
+    firstPoint?.unit?.code ||
+    "";
 
   const value = buckets
     ? focusBucket
@@ -142,18 +169,13 @@ export function PlotCard({
         ? formatValue(firstPoint.value, group.precision)
         : "–";
 
-  const flag = shown
-    .map((reading) => reading.point?.flag)
-    .reduce<ReadingFlag | undefined>(
-      (worst, next) =>
-        next &&
-        next.severity !== "normal" &&
-        SEVERITY_RANK[next.severity] >
-          SEVERITY_RANK[worst?.severity ?? "normal"]
-          ? next
-          : worst,
-      undefined,
-    );
+  // The flag of the reading the headline shows. A range headline shows both
+  // ends, so it takes the worse of their flags.
+  const flag = worstFlag(
+    group.type === "range"
+      ? shown.map((reading) => reading.point?.flag)
+      : [firstPoint?.flag],
+  );
 
   const deltas = (group.type === "range" ? readings : readings.slice(0, 1)).map(
     (reading) =>
@@ -184,6 +206,9 @@ export function PlotCard({
       : latestReference(rangeSeries);
   const normal = normalBand(reference?.bands ?? []);
   const lastRangePoint = rangePoint;
+  const leftUnits = [
+    ...new Set(left.map((point) => point.unit?.display || point.unit?.code)),
+  ].join(", ");
   const referenceText = buckets
     ? focusBucket
       ? t("plot_balance_running", {
@@ -291,8 +316,16 @@ export function PlotCard({
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {referenceText}
           </p>
+          {left.length > 0 && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t("plot_readings_other_unit", {
+                count: left.length,
+                unit: leftUnits,
+              })}
+            </p>
+          )}
         </div>
-        <div className="shrink-0 text-right" aria-live="polite">
+        <div className="shrink-0 text-right" role="status">
           <div className="flex items-baseline justify-end gap-1">
             <span className="text-xl leading-tight font-semibold tabular-nums">
               {value}
@@ -354,7 +387,10 @@ export function PlotCard({
       {!buckets && data.length > 1 && group.type !== "range" && (
         <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {readings.map((reading, index) => (
-            <li key={data[index].series.id} className="flex items-center gap-1">
+            <li
+              key={data[index].series.id}
+              className="flex h-[18px] items-center gap-1"
+            >
               <span
                 className={cn(
                   "size-2 rounded-full",
@@ -368,6 +404,10 @@ export function PlotCard({
                   {formatValue(reading.point.value, group.precision)}
                 </span>
               )}
+              {/* Each series' own flag; the header flags the reading it shows. */}
+              {reading.point !== firstPoint && (
+                <PlotFlagChip flag={reading.point?.flag} />
+              )}
             </li>
           ))}
         </ul>
@@ -379,6 +419,9 @@ export function PlotCard({
         aria-label={summary}
         className="relative mt-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onKeyDown={(event) => {
+          // Keys pressed in the details popover, which React bubbles up to
+          // here, belong to the popover.
+          if (event.target !== event.currentTarget) return;
           const keys: Record<string, () => void> = {
             ArrowLeft: () => step(-1),
             ArrowRight: () => step(1),

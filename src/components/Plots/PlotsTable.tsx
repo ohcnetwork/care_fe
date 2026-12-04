@@ -7,7 +7,7 @@ import dayjs from "@/Utils/dayjs";
 
 import { formatRange, formatValue } from "./plotAxis";
 import { latestReference } from "./PlotChart";
-import type { PlotPoint, PlotSeriesData } from "./plotData";
+import { type PlotPoint, type PlotSeriesData, rangePairs } from "./plotData";
 import {
   flagLabelKey,
   normalBand,
@@ -74,17 +74,15 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
       : undefined;
 
   if (group.type === "range") {
-    // One row for both ends: "120/80".
-    const high =
-      data.find((series) => series.series.role === "high") ?? data[0];
-    const low = data.find((series) => series !== high);
-    const highs = byMinute(high?.points ?? []);
-    const lows = byMinute(low?.points ?? []);
+    // One row for both ends: "120/80". The ends pair by reading time, as on
+    // the chart, so ends of different readings in one minute never combine.
+    const { high, pairs } = rangePairs(data);
     const cells = new Map<number, Cell>();
-    for (const minute of new Set([...highs.keys(), ...lows.keys()])) {
-      const ends = [highs.get(minute), lows.get(minute)];
+    // Pairs are oldest first, so a later reading in the same minute wins.
+    for (const pair of pairs) {
+      const ends = [pair.high, pair.low];
       const flag = worst(ends.map((point) => point?.flag));
-      cells.set(minute, {
+      cells.set(minuteOf(pair.time), {
         text: ends.map((point) => (point ? format(point) : "–")).join("/"),
         flag,
         interpretation: flag?.interpretation?.display,

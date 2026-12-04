@@ -26,7 +26,10 @@ import {
   type PlotChartType,
   type PlotSeriesRole,
 } from "@/types/emr/observation/plotConfig";
-import type { ChartConfig } from "@/types/workspace/widgetConfigSchemas";
+import {
+  type ChartConfig,
+  isChartsDraft,
+} from "@/types/workspace/widgetConfigSchemas";
 import {
   chartsFromImport,
   chartToConfig,
@@ -100,9 +103,8 @@ export function ObservationChartsEditor({
   const [added, setAdded] = useState<number>();
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const charts = Array.isArray(config.charts)
-    ? (config.charts as ChartConfig[])
-    : undefined;
+  const draft = config.charts;
+  const charts = isChartsDraft(draft) ? draft : undefined;
   const plotId = typeof config.plot === "string" ? config.plot : undefined;
   const groupIds = Array.isArray(config.groups)
     ? config.groups.filter(
@@ -142,12 +144,12 @@ export function ObservationChartsEditor({
       }
       setCharts(imported);
       toast.success(
-        skipped
-          ? t("workspace_charts_imported_skipped", {
-              count: imported.length,
-              skipped,
-            })
-          : t("workspace_charts_imported", { count: imported.length }),
+        [
+          t("workspace_charts_imported", { count: imported.length }),
+          skipped && t("workspace_charts_import_skipped", { count: skipped }),
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
     } catch (error) {
       toast.error(
@@ -200,6 +202,19 @@ export function ObservationChartsEditor({
       />
     </div>
   );
+
+  // Charts in a shape the cards cannot read (typed in the advanced JSON) are
+  // fixed there; the draft and its errors stay as they are.
+  if (draft !== undefined && !charts) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
+        <p className="rounded-lg border border-dashed border-border p-3 text-xs leading-5 text-soft-foreground">
+          {t("workspace_widget_draft_unreadable")}
+        </p>
+      </div>
+    );
+  }
 
   if (!charts) {
     const selectedPlot = startPlot ?? plotId ?? plots?.[0]?.id;

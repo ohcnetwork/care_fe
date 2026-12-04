@@ -3023,6 +3023,59 @@ test("studio customises a widget's charts and saves them in its settings", async
   });
 });
 
+test("studio keeps a chart draft its cards cannot read for fixing", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "trends",
+        title: "Trends",
+        columns: [
+          {
+            span: 12,
+            widgets: [{ type: "observation_chart", title: "Vital trends" }],
+          },
+        ],
+      },
+    ],
+  };
+  await mockWorkspaceApi(page, { records: [record] });
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Vital trends");
+  const drawer = sectionSettings(page);
+
+  await test.step("Enter charts the cards cannot read", async () => {
+    await drawer.getByText("Advanced configuration", { exact: true }).click();
+    await drawer
+      .getByRole("textbox", {
+        name: "Widget configuration (JSON)",
+        exact: true,
+      })
+      .fill(JSON.stringify({ charts: [{}] }));
+  });
+
+  await test.step("Verify the draft stays for fixing, without a crash", async () => {
+    await expect(
+      drawer.getByText(
+        "These settings can’t be shown here until the advanced configuration below is fixed.",
+      ),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("textbox", {
+        name: "Widget configuration (JSON)",
+        exact: true,
+      }),
+    ).toHaveValue(JSON.stringify({ charts: [{}] }));
+    expect(pageErrors).toEqual([]);
+  });
+});
+
 test("studio imports a widget's charts from a file and exports them", async ({
   page,
 }) => {
@@ -3053,7 +3106,7 @@ test("studio imports a widget's charts from a file and exports them", async ({
     display: "Pulse",
   };
 
-  await test.step("Import charts, skipping one that is not valid", async () => {
+  await test.step("Import charts, skipping those a widget cannot save", async () => {
     await drawer.locator('input[type="file"]').setInputFiles({
       name: "charts.json",
       mimeType: "application/json",
@@ -3077,12 +3130,24 @@ test("studio imports a widget's charts from a file and exports them", async ({
               ],
             },
             { title: "Broken" },
+            // A widget allows five codes per measurement.
+            {
+              title: "Too many codes",
+              series: [
+                {
+                  codes: Array.from({ length: 6 }, (_, index) => ({
+                    ...pulse,
+                    code: `8867-${index}`,
+                  })),
+                },
+              ],
+            },
           ],
         }),
       ),
     });
     await expect(
-      page.getByText("Imported 1 chart. Skipped 1 that were not valid."),
+      page.getByText("Imported 1 chart. Skipped 2 invalid charts."),
     ).toBeVisible();
     await expect(
       drawer

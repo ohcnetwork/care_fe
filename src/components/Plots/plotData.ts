@@ -18,6 +18,7 @@ import {
   type ReadingFlag,
   type ReadingReference,
   resolveReadingReference,
+  unitsMatch,
 } from "./referenceRange";
 
 const WINDOW_HOURS: Partial<Record<PlotWindow, number>> = {
@@ -182,6 +183,80 @@ export function buildPlotSeries(
       return point ? [point] : [];
     });
     points.sort((a, b) => a.time - b.time);
-    return { series, points };
+    // One reading per time, so the chart, its header, its details and the
+    // table all show the same one. The list is most recently modified first
+    // and the sort keeps that order, so a reading entered twice keeps its
+    // latest edit.
+    return {
+      series,
+      points: points.filter(
+        (point, index) => index === 0 || point.time !== points[index - 1].time,
+      ),
+    };
   });
+}
+
+/** The high and low ends of a range chart (systolic and diastolic). */
+export function rangeEnds(data: PlotSeriesData[]) {
+  const high = data.find((series) => series.series.role === "high") ?? data[0];
+  const low =
+    data.find((series) => series.series.role === "low") ??
+    data.find((series) => series !== high);
+  return { high, low };
+}
+
+export interface RangePair {
+  time: number;
+  high?: PlotPoint;
+  low?: PlotPoint;
+}
+
+/** The ends of a range chart paired by reading time, oldest first. */
+export function rangePairs(data: PlotSeriesData[]) {
+  const { high, low } = rangeEnds(data);
+  const pairs = new Map<number, RangePair>();
+  for (const [end, series] of [
+    ["high", high],
+    ["low", low],
+  ] as const) {
+    for (const point of series?.points ?? []) {
+      pairs.set(point.time, {
+        ...pairs.get(point.time),
+        time: point.time,
+        [end]: point,
+      });
+    }
+  }
+  return {
+    high,
+    low,
+    pairs: [...pairs.values()].sort((a, b) => a.time - b.time),
+  };
+}
+
+/**
+ * Leaves out the readings that a chart cannot draw on its value axis, as
+ * values are not converted between units. A chart draws in its configured
+ * unit, or in the latest reading's unit when no reading uses the configured
+ * one (or none is configured). Readings without a unit fit any.
+ */
+export function drawableReadings(group: PlotGroup, data: PlotSeriesData[]) {
+  const points = data.flatMap((series) => series.points);
+  const latest = points.reduce<PlotPoint | undefined>(
+    (last, point) => (!last || point.time > last.time ? point : last),
+    undefined,
+  );
+  const unit =
+    group.unit && points.some((point) => unitsMatch(point.unit, group.unit))
+      ? group.unit
+      : (latest?.unit ?? group.unit);
+  const fits = (point: PlotPoint) => unitsMatch(point.unit, unit);
+  return {
+    unit,
+    data: data.map((series) => ({
+      ...series,
+      points: series.points.filter(fits),
+    })),
+    left: points.filter((point) => !fits(point)),
+  };
 }

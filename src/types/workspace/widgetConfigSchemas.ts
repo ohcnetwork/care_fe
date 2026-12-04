@@ -120,6 +120,66 @@ export const chartConfigSchema = z.strictObject({
 });
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
 
+// The shape the chart and vitals editors read, without the rules a finished
+// config must also follow (a title, one to five codes…), so a draft that
+// breaks only those rules stays editable in them.
+const draftText = z.string().optional();
+const draftNumber = z.number().optional();
+const draftCode = z.looseObject({
+  system: draftText,
+  code: draftText,
+  display: draftText,
+});
+const draftMeasurement = {
+  label: draftText,
+  codes: z.array(draftCode),
+  ranges: z
+    .array(
+      z.looseObject({
+        min: draftNumber,
+        max: draftNumber,
+        interpretation: z.looseObject({
+          display: draftText,
+          highlight: z.boolean().optional(),
+          code: draftCode.optional(),
+        }),
+      }),
+    )
+    .optional(),
+};
+const chartsDraftSchema = z.array(
+  z.looseObject({
+    title: draftText,
+    type: draftText,
+    unit: draftCode.optional(),
+    precision: draftNumber,
+    bucketHours: draftNumber,
+    yAxis: z.looseObject({ min: draftNumber, max: draftNumber }).optional(),
+    series: z.array(z.looseObject({ ...draftMeasurement, role: draftText })),
+  }),
+);
+const vitalsRowsDraftSchema = z.array(
+  z.looseObject({
+    ...draftMeasurement,
+    unit: draftCode.optional(),
+    precision: draftNumber,
+  }),
+);
+
+/** Whether the chart editor can show a draft's charts. */
+export const isChartsDraft = (value: unknown): value is ChartConfig[] =>
+  chartsDraftSchema.safeParse(value).success;
+
+/** Whether the vitals editor can show a draft's rows. */
+export const isVitalsRowsDraft = (value: unknown): value is VitalsRowConfig[] =>
+  vitalsRowsDraftSchema.safeParse(value).success;
+
+/** Whether the vitals editor can show a draft's codes. */
+export const isCodesDraft = (
+  value: unknown,
+): value is z.infer<typeof observationCodeSchema>[] =>
+  z.array(draftCode).safeParse(value).success;
+
 export const observationChartConfigSchema = z.strictObject({
   /** Charts defined by the widget. They replace `plot` and `groups`. */
   charts: z.array(chartConfigSchema).min(1).max(20).optional(),

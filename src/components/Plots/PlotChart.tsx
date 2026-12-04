@@ -25,7 +25,7 @@ import {
   valueAxis,
 } from "./plotAxis";
 import { type BalanceBucket, buildBalance } from "./plotBalance";
-import type { PlotPoint, PlotSeriesData } from "./plotData";
+import { type PlotPoint, type PlotSeriesData, rangePairs } from "./plotData";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import type { RangeSeverity, ReadingFlag } from "./referenceRange";
 
@@ -321,7 +321,7 @@ function PlotLayers({
   const showDays = timeDomain[1] - timeDomain[0] <= 14 * 24 * 60 * 60 * 1000;
 
   // The reading time nearest to the pointer, along the time axis.
-  const nearestTime = (event: React.PointerEvent<SVGRectElement>) => {
+  const nearestTime = (event: React.MouseEvent<SVGRectElement>) => {
     const svg = event.currentTarget.ownerSVGElement;
     if (!svg || !times.length) return undefined;
     const px = event.clientX - svg.getBoundingClientRect().left;
@@ -337,7 +337,7 @@ function PlotLayers({
     if (time !== undefined) hoverStore.set({ time, groupId: group.id });
   };
 
-  const onClick = (event: React.PointerEvent<SVGRectElement>) => {
+  const onClick = (event: React.MouseEvent<SVGRectElement>) => {
     const time = nearestTime(event);
     if (time === undefined || !onSelect) return;
     const bucket = buckets?.find((candidate) => candidate.time === time);
@@ -473,7 +473,8 @@ function PlotLayers({
         onPointerMove={onPointer}
         onPointerDown={onPointer}
         onPointerLeave={() => hoverStore.set(undefined)}
-        onPointerUp={onClick}
+        // A click, so only the primary button opens a reading's details.
+        onClick={onClick}
         className={onSelect ? "cursor-pointer" : undefined}
       />
     </g>
@@ -617,40 +618,6 @@ function LineSeries({ group, data, x, y, hoverTime }: SeriesProps) {
       })}
     </g>
   );
-}
-
-interface RangePair {
-  time: number;
-  high?: PlotPoint;
-  low?: PlotPoint;
-}
-
-/** Pairs the high and low series (systolic and diastolic) by reading time. */
-function rangePairs(data: PlotSeriesData[]) {
-  const high = data.find((series) => series.series.role === "high") ?? data[0];
-  const low =
-    data.find((series) => series.series.role === "low") ??
-    data.find((series) => series !== high);
-  const pairs = new Map<number, RangePair>();
-  for (const point of high?.points ?? []) {
-    pairs.set(point.time, {
-      ...pairs.get(point.time),
-      time: point.time,
-      high: point,
-    });
-  }
-  for (const point of low?.points ?? []) {
-    pairs.set(point.time, {
-      ...pairs.get(point.time),
-      time: point.time,
-      low: point,
-    });
-  }
-  return {
-    high,
-    low,
-    pairs: [...pairs.values()].sort((a, b) => a.time - b.time),
-  };
 }
 
 /**

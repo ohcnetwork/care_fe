@@ -6,6 +6,9 @@ import { normalizePlotConfig } from "@/types/emr/observation/plotConfig";
 
 import { standardVitalRows } from "./standardVitals";
 import {
+  chartConfigSchema,
+  isChartsDraft,
+  isVitalsRowsDraft,
   observationChartConfigSchema,
   vitalsConfigSchema,
 } from "./widgetConfigSchemas";
@@ -133,10 +136,71 @@ test("charts import from a widget export, a list of charts or plots.json", (t) =
     skipped: 1,
   });
 
+  // A widget allows five codes per measurement.
+  const sixCodes = Array.from({ length: 6 }, (_, index) => ({
+    ...code,
+    code: `8867-${index}`,
+  }));
+  assert.deepEqual(
+    chartsFromImport([chart, { title: "Many", series: [{ codes: sixCodes }] }])
+      .skipped,
+    1,
+  );
+
   const fromPlots = chartsFromImport(
     JSON.parse(readFileSync("public/config/plots.json", "utf8")),
   );
   assert.ok(fromPlots.charts.length > 20);
   assert.ok(fromPlots.skipped > 0);
   assert.throws(() => chartsFromImport({ title: "Pulse" }));
+});
+
+test("a copied range gets a display on its interpretation code", () => {
+  const [{ groups }] = normalizePlotConfig([
+    {
+      id: "custom",
+      name: "Custom",
+      groups: [
+        {
+          id: "pulse",
+          title: "Pulse",
+          series: [
+            {
+              codes: [{ system: "http://loinc.org", code: "8867-4" }],
+              ranges: [
+                {
+                  min: 50,
+                  max: 90,
+                  interpretation: {
+                    display: "Normal",
+                    code: {
+                      system:
+                        "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                      code: "N",
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  const chart = chartToConfig(groups[0]);
+  assert.ok(chartConfigSchema.safeParse(chart).success);
+  assert.equal(
+    chart.series[0].ranges?.[0].interpretation.code?.display,
+    "Normal",
+  );
+});
+
+test("the editors read drafts that break only the rules of a finished config", () => {
+  assert.ok(isChartsDraft([{ title: "", series: [{ codes: [] }] }]));
+  assert.ok(!isChartsDraft([{}]));
+  assert.ok(!isChartsDraft([{ series: [{ codes: [{}], ranges: [{}] }] }]));
+  assert.ok(!isChartsDraft({ series: [] }));
+  assert.ok(isVitalsRowsDraft([{ codes: [] }]));
+  assert.ok(!isVitalsRowsDraft([{}]));
+  assert.ok(!isVitalsRowsDraft([{ codes: [{ display: 5 }] }]));
 });

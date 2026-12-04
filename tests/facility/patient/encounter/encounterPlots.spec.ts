@@ -42,6 +42,11 @@ const SYSTOLIC = loinc("8480-6", "Systolic");
 const DIASTOLIC = loinc("8462-4", "Diastolic");
 const TEMPERATURE = loinc("8310-5", "Temperature");
 const GRBS = loinc("2339-0", "GRBS");
+const ucum = (code: string, display: string) => ({
+  code,
+  system: "http://unitsofmeasure.org",
+  display,
+});
 
 const VITALS = [
   reading(PULSE, "112", 2),
@@ -206,17 +211,18 @@ test.describe("Encounter Plots Tab", () => {
     const chart = pulse.getByRole("group", { name: /^Pulse: 3 readings/ });
 
     await test.step("Move back to the reading before the latest", async () => {
+      await expect(pulse.getByRole("status")).toContainText("112");
       await chart.focus();
       await page.keyboard.press("ArrowLeft");
-      await expect(
-        pulse.getByText("108", { exact: true }).first(),
-      ).toBeVisible();
+      await expect(pulse.getByRole("status")).toContainText("108");
     });
 
     await test.step("Verify other charts follow the cursor", async () => {
-      await expect(
-        chartCard(page, "Temperature").getByText("37.2").first(),
-      ).toBeVisible();
+      // Under the cursor, a header shows when the reading was taken and by
+      // whom, instead of how long ago.
+      const temperature = chartCard(page, "Temperature").getByRole("status");
+      await expect(temperature).toContainText("37.2");
+      await expect(temperature).toContainText("Test Doctor");
       await page.keyboard.press("Home");
       await expect(
         chartCard(page, "Blood Pressure").getByText("128/82").first(),
@@ -250,7 +256,15 @@ test.describe("Encounter Plots Tab", () => {
       await expect(details).toContainText("Default range 50–90");
       await expect(details).toContainText("Recheck after the fluid bolus");
       await expect(details).toContainText("Entered by Test Doctor");
+    });
+
+    await test.step("Verify keys in the details stay with the details", async () => {
+      await page.keyboard.press("ArrowLeft");
+      await expect(chartCard(page, "Pulse").getByRole("status")).toContainText(
+        "112",
+      );
       await page.keyboard.press("Escape");
+      const details = page.getByRole("dialog");
       await expect(details).toHaveCount(0);
     });
   });
@@ -361,6 +375,62 @@ test.describe("Encounter Plots Tab", () => {
       await expect(
         page.getByRole("tab", { name: "24h", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
+    });
+  });
+
+  test("leaves readings in another unit off the chart", async ({ page }) => {
+    await stubObservationList(page, [
+      {
+        ...reading(TEMPERATURE, "98.6", 1),
+        value: { value: "98.6", unit: ucum("[degF]", "°F") },
+      },
+      {
+        ...reading(TEMPERATURE, "37.2", 8),
+        value: { value: "37.2", unit: ucum("Cel", "°C") },
+      },
+    ]);
+    await page.goto(plotsUrl);
+    const temperature = chartCard(page, "Temperature");
+
+    await test.step("Verify the chart keeps to its own unit and says so", async () => {
+      await expect(temperature.getByRole("status")).toContainText("37.2");
+      await expect(
+        temperature.getByText(
+          "1 reading in °F is not drawn, as it is in another unit. The table lists it.",
+        ),
+      ).toBeVisible();
+    });
+
+    await test.step("Verify the table lists the reading with its unit", async () => {
+      await page.getByRole("tab", { name: "Table", exact: true }).click();
+      const latest = page
+        .getByRole("table")
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name: /^Temperature/ }) })
+        .getByRole("cell")
+        .first();
+      await expect(latest).toContainText("98.6");
+      await expect(latest).toContainText("°F");
+    });
+  });
+
+  test("lists a fluid balance with no readings in its unit", async ({
+    page,
+  }) => {
+    await stubObservationList(page, [
+      {
+        ...reading(loinc("8975-5", "IV"), "1", 1),
+        value: { value: "1", unit: ucum("L", "L") },
+      },
+    ]);
+    await page.goto(`${plotsUrl}?plot=nutrition&window=24h`);
+
+    await test.step("Verify the balance is listed without a chart", async () => {
+      await expect(page.getByText("No readings in this window:")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Fluid balance", exact: true }),
+      ).toBeVisible();
+      await expect(chartCard(page, "Fluid balance")).toHaveCount(0);
     });
   });
 });
