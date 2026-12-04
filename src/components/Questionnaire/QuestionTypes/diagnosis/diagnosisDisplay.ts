@@ -19,6 +19,15 @@ export const DIAGNOSIS_STATUS_TONE: Record<
 };
 
 /** Severity choices from mildest to most severe, as the pickers list them. */
+/** Statuses grouped as the pickers list them: still going, then over. */
+export const DIAGNOSIS_STATUS_GROUPS = [
+  { label: "ongoing", statuses: ["active", "recurrence", "relapse"] },
+  { label: "ended", statuses: ["inactive", "remission", "resolved"] },
+] as const satisfies readonly {
+  label: string;
+  statuses: readonly DiagnosisClinicalStatus[];
+}[];
+
 export const DIAGNOSIS_SEVERITY_ORDER = ["mild", "moderate", "severe"] as const;
 
 /** Short date for a field, e.g. "4 Dec 2026". */

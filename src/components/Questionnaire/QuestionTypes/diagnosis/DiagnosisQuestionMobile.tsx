@@ -8,6 +8,7 @@ import {
 } from "date-fns";
 import type { TFunction } from "i18next";
 import {
+  Ban,
   CalendarDays,
   Check,
   ChevronDown,
@@ -59,7 +60,6 @@ import { cn } from "@/lib/utils";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   DIAGNOSIS_VERIFICATION_STATUS,
-  DiagnosisClinicalStatus,
   DiagnosisRequest,
   DiagnosisSeverity,
 } from "@/types/emr/diagnosis/diagnosis";
@@ -68,6 +68,7 @@ import { AddDiagnosisTrigger } from "./AddDiagnosisTrigger";
 import { OnsetDatePanel } from "./OnsetDatePanel";
 import {
   DIAGNOSIS_SEVERITY_ORDER,
+  DIAGNOSIS_STATUS_GROUPS,
   DIAGNOSIS_STATUS_TONE,
   ONSET_DATE_FORMAT,
   diagnosisKey,
@@ -77,13 +78,6 @@ import {
 type Picker = "status" | "verification" | "onset" | "actions";
 
 /** The status picker's groups: still present, then no longer present. */
-const DIAGNOSIS_STATUS_GROUPS = [
-  { label: "ongoing", statuses: ["active", "recurrence", "relapse"] },
-  { label: "ended", statuses: ["inactive", "remission", "resolved"] },
-] as const satisfies readonly {
-  label: string;
-  statuses: readonly DiagnosisClinicalStatus[];
-}[];
 
 interface DiagnosisQuestionMobileProps {
   diagnoses: DiagnosisRequest[];
@@ -476,6 +470,9 @@ function DiagnosisCard({
           size="icon"
           aria-label={t("more_actions")}
           aria-haspopup="dialog"
+          // A saved diagnosis already marked has nothing left to do here;
+          // its Verification field can take the mark back.
+          disabled={disabled || (saved && enteredInError)}
           onClick={() => openPicker("actions")}
         >
           <Ellipsis aria-hidden="true" />
@@ -706,18 +703,41 @@ function DiagnosisCard({
                 </DrawerTitle>
               </DrawerHeader>
               <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                {/* A saved diagnosis can't be deleted, only marked entered
+                    in error; a new one is removed. */}
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-12 w-full justify-start gap-3 px-3 text-base text-destructive"
-                  disabled={disabled || enteredInError}
+                  className="h-auto min-h-14 w-full items-start justify-start gap-3 px-3 py-2.5 text-left text-destructive"
+                  disabled={disabled}
                   onClick={() => {
                     closePicker();
-                    onRemove();
+                    if (saved) {
+                      onUpdate({ verification_status: "entered_in_error" });
+                    } else {
+                      onRemove();
+                    }
                   }}
                 >
-                  <CircleMinus aria-hidden="true" className="size-5" />
-                  {t("remove_diagnosis")}
+                  {saved ? (
+                    <Ban aria-hidden="true" className="mt-0.5 size-5" />
+                  ) : (
+                    <CircleMinus aria-hidden="true" className="mt-0.5 size-5" />
+                  )}
+                  <span className="flex min-w-0 flex-col gap-0.5 whitespace-normal">
+                    <span className="text-base font-medium">
+                      {t(
+                        saved ? "mark_as_entered_in_error" : "remove_diagnosis",
+                      )}
+                    </span>
+                    <span className="text-sm font-normal">
+                      {t(
+                        saved
+                          ? "mark_as_entered_in_error_description"
+                          : "remove_diagnosis_description",
+                      )}
+                    </span>
+                  </span>
                 </Button>
               </div>
             </>

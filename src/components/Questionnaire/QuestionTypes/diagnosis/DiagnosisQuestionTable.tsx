@@ -1,4 +1,4 @@
-import { CircleMinus, Ellipsis, Lock } from "lucide-react";
+import { Ban, CircleMinus, Ellipsis, Lock } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +13,10 @@ import { Indicator } from "@/components/ui/indicator";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -34,7 +37,6 @@ import { useDateLabel } from "@/components/ui/date-picker-parts";
 import { dateQueryString } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
 import {
-  DIAGNOSIS_CLINICAL_STATUS,
   DIAGNOSIS_VERIFICATION_STATUS,
   DiagnosisClinicalStatus,
   DiagnosisRequest,
@@ -44,6 +46,7 @@ import {
 
 import {
   DIAGNOSIS_SEVERITY_ORDER,
+  DIAGNOSIS_STATUS_GROUPS,
   DIAGNOSIS_STATUS_TONE,
   diagnosisKey,
   onsetDate,
@@ -378,6 +381,10 @@ function DiagnosisTableRow({
   const siteCellRef = useRef<HTMLTableCellElement>(null);
   const saved = !!diagnosis.id;
   const onset = onsetDate(diagnosis);
+  // A saved diagnosis can't be deleted, only marked entered in error; a new
+  // one is removed. Once marked, the Verification field can take it back.
+  const canMarkInError =
+    saved && diagnosis.verification_status !== "entered_in_error";
   // The note is a field on the active row and text on others; a row without
   // one has no second line until it's active.
   const showNote = active || !!diagnosis.note;
@@ -483,15 +490,25 @@ function DiagnosisTableRow({
               <SelectValue id={`${id}-status-value`} />
             </SelectTrigger>
             <SelectContent>
-              {DIAGNOSIS_CLINICAL_STATUS.map((status) => (
-                <SelectItem key={status} value={status} textValue={t(status)}>
-                  <Indicator
-                    variant="outlined"
-                    tone={DIAGNOSIS_STATUS_TONE[status]}
-                    className="self-center"
-                  />
-                  {t(status)}
-                </SelectItem>
+              {DIAGNOSIS_STATUS_GROUPS.map(({ label, statuses }) => (
+                <SelectGroup key={label}>
+                  <SelectLabel>{t(label)}</SelectLabel>
+                  {statuses.map((status) => (
+                    <SelectItem
+                      key={status}
+                      value={status}
+                      textValue={t(status)}
+                      description={t(`diagnosis_status_${status}_description`)}
+                    >
+                      <Indicator
+                        variant="outlined"
+                        tone={DIAGNOSIS_STATUS_TONE[status]}
+                        className="self-center"
+                      />
+                      {t(status)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>
@@ -569,12 +586,35 @@ function DiagnosisTableRow({
             </SelectTrigger>
             <SelectContent>
               {DIAGNOSIS_VERIFICATION_STATUS.filter(
-                (status) => saved || status !== "entered_in_error",
+                (status) => status !== "entered_in_error",
               ).map((status) => (
-                <SelectItem key={status} value={status}>
+                <SelectItem
+                  key={status}
+                  value={status}
+                  textValue={t(status)}
+                  description={t(
+                    `diagnosis_verification_${status}_description`,
+                  )}
+                >
                   {t(status)}
                 </SelectItem>
               ))}
+              {/* Only a saved diagnosis can be marked entered in error. */}
+              {saved && (
+                <>
+                  <SelectSeparator />
+                  <SelectItem
+                    value="entered_in_error"
+                    textValue={t("entered_in_error")}
+                    description={t(
+                      "diagnosis_verification_entered_in_error_description",
+                    )}
+                    className="text-destructive focus:text-destructive **:data-[slot=select-item-description]:text-destructive"
+                  >
+                    {t("entered_in_error")}
+                  </SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
         </TableCell>
@@ -588,17 +628,29 @@ function DiagnosisTableRow({
               <Button
                 variant="ghost"
                 size="icon"
-                disabled={disabled}
+                disabled={disabled || (saved && !canMarkInError)}
                 aria-label={t("actions")}
               >
                 <Ellipsis aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                <CircleMinus aria-hidden="true" />
-                {t("remove_diagnosis")}
-              </DropdownMenuItem>
+              {saved ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() =>
+                    onUpdate({ verification_status: "entered_in_error" })
+                  }
+                >
+                  <Ban aria-hidden="true" />
+                  {t("mark_as_entered_in_error")}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem variant="destructive" onClick={onRemove}>
+                  <CircleMinus aria-hidden="true" />
+                  {t("remove_diagnosis")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </TableCell>
