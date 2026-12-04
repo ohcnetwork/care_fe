@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { valueSetColumn } from "tests/helper/ui";
 import { firstValueSetDisplay } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

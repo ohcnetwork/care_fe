@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

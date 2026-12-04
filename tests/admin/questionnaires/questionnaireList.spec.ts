@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { atPath } from "tests/helper/history";
 import {
   createQuestionnaire,
@@ -10,6 +9,7 @@ import {
 } from "tests/helper/questionnaireV2";
 import { queryParam, withSearch } from "tests/helper/searchParams";
 import { expectAndDismissToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

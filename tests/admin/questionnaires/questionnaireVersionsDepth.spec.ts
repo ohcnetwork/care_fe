@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import {
   VERSIONED_SLUG,
   getQuestionnaireIdBySlug,
 } from "tests/helper/questionnaireV2";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

@@ -1,10 +1,10 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { type APIRequestContext, expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

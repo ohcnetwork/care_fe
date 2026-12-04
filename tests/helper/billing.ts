@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, type Page } from "tests/test";
 
 /**
  * API seeding helpers for billing specs (accounts, charge items, invoices,

@@ -67,6 +67,20 @@ npm run playwright:db-reset      # Creates snapshot with fixtures
 npm run playwright:test           # Tests run against clean DB, auto-restores on next run
 ```
 
+## Code coverage
+
+CI builds the app with `COVERAGE=true`, which instruments `src/` with Istanbul (`vite-plugin-istanbul`). The fixtures in `tests/test.ts` collect `window.__coverage__` from every page: before each full page load, when a page or context closes, and when the test ends. Each Playwright worker writes its coverage to `.nyc_output/`. Each shard turns it into `coverage/lcov.info`, and the `report` job uploads the reports of all shards to Codecov in one upload, so Codecov comments on the PR once. `codecov.yml` configures Codecov.
+
+To collect coverage locally:
+
+```bash
+COVERAGE=true npm run build
+npx playwright test tests/auth/
+npx nyc report --reporter=html --reporter=text-summary   # coverage/index.html
+```
+
+Against a normal build the fixtures do nothing. Delete `.nyc_output/` before a new run, or the next report includes the earlier runs.
+
 ## Test structure
 
 - `tests/setup/` — Authentication & fixture setup (runs before tests)
@@ -78,6 +92,8 @@ npm run playwright:test           # Tests run against clean DB, auto-restores on
 - `tests/support/` — ID management (facility, patient, encounter IDs)
 
 ## Writing new tests
+
+- Import `test` and `expect` from `tests/test`, not from `@playwright/test` (ESLint enforces it), so the test reports code coverage
 
 - Use `faker` for data generation — avoid hardcoded names/slugs that collide on re-run
 - Use `Date.now()` or `faker.string.alphanumeric()` for unique identifiers

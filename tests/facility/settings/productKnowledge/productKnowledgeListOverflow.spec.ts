@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, Locator, Page, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Locator, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

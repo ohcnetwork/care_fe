@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   dischargeDispositionCombobox,
   encounterStatusCombobox,
@@ -11,6 +10,7 @@ import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

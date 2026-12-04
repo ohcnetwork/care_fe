@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 // The split view needs a wide screen; the last test covers the narrow one.
 test.use({

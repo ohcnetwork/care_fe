@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Browser, type Page } from "@playwright/test";
 import { expectToast } from "tests/helper/ui";
 import {
   createDisposableUserViaUi,
   DEFAULT_DISPOSABLE_USER_PASSWORD,
 } from "tests/helper/user";
+import { expect, test, type Browser, type Page } from "tests/test";
 
 const LOCAL_OTP = "45612";
 

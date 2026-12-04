@@ -24,8 +24,8 @@ Every test file follows this exact structure:
 
 ```typescript
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // REQUIRED: Use authenticated storage state
 test.use({ storageState: "tests/.auth/user.json" });

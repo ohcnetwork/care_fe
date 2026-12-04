@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Request } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Request } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
