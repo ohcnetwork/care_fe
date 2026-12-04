@@ -9,6 +9,7 @@ import { countLeafQuestions } from "@/components/QuestionnaireV2/shared/question
 
 import type { Question } from "@/types/questionnaire/question";
 
+import { CardHandle } from "./CardHandle";
 import { useFormChrome } from "./chrome";
 import { useFormRenderer } from "./FormContext";
 import { QuestionBlock } from "./QuestionBlock";
@@ -61,15 +62,12 @@ export function SectionCard({
       <section
         data-question-id={question.id}
         className={cn(
-          "rounded-xl border border-border bg-background p-3.5",
+          "relative rounded-xl border border-border bg-background p-3.5",
           decorationClasses,
         )}
       >
+        <CardHandle />
         <div className="mb-3 flex items-center gap-2">
-          <span
-            aria-hidden
-            className="h-4 w-1 shrink-0 rounded-full bg-primary-600"
-          />
           <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
           <Badge variant="outline">{t("group")}</Badge>
           <span className="ml-auto text-xs text-gray-400">

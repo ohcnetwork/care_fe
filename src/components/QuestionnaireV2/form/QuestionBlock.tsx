@@ -11,6 +11,7 @@ import {
 import type { Question } from "@/types/questionnaire/question";
 
 import { RegisteredGroupSlot } from "@/components/QuestionnaireV2/groups/RegisteredGroupSlot";
+import { CardHandle } from "./CardHandle";
 import { useFormChrome } from "./chrome";
 import { useResponseScope } from "./engine/responseScope";
 import { useFormRenderer } from "./FormContext";
@@ -98,7 +99,7 @@ function LeafBlock({
 
   const containerClassName = cn(
     "space-y-1.5",
-    depth <= 1 && "rounded-lg border border-gray-200 bg-white p-3.5",
+    depth <= 1 && "relative rounded-lg border border-gray-200 bg-white p-3.5",
     sanitizeStylingClasses(question.styling_metadata?.containerClasses),
   );
 
@@ -126,11 +127,14 @@ function LeafBlock({
       data-response-path={JSON.stringify(path)}
       className={containerClassName}
     >
+      {depth <= 1 && <CardHandle />}
       <div className="flex items-start gap-2">
-        <span
-          aria-hidden
-          className="mt-1 h-3.5 w-0.5 shrink-0 rounded-full bg-primary-600"
-        />
+        {depth > 1 && (
+          <span
+            aria-hidden
+            className="mt-1 h-3.5 w-0.5 shrink-0 rounded-full bg-primary-600"
+          />
+        )}
         <label
           id={labelId}
           htmlFor={inputId}
@@ -148,7 +152,9 @@ function LeafBlock({
         )}
       </div>
       {question.description && (
-        <p className="pl-2.5 text-xs text-gray-500">{question.description}</p>
+        <p className={cn("text-xs text-gray-500", depth > 1 && "pl-2.5")}>
+          {question.description}
+        </p>
       )}
       {QuestionAnnotation && <QuestionAnnotation question={question} />}
       <div inert={inert || undefined}>
