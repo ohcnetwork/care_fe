@@ -371,129 +371,134 @@ export function DiagnosisQuestion({
     );
   };
 
+  const history = (
+    <HistoricalRecordSelector<DiagnosisRequest>
+      title={t("past_diagnoses")}
+      structuredTypes={[
+        {
+          type: t("diagnoses"),
+          converter: convertToDiagnosisRequest,
+          displayFields: [
+            {
+              key: "code",
+              label: t("diagnosis"),
+              render: (code: Code) => code?.display || "-",
+            },
+            {
+              key: "body_site",
+              label: t("body_site"),
+              render: (bodySite?: Code | null) =>
+                isCodePresent(bodySite) ? bodySite.display : "-",
+            },
+            {
+              key: "clinical_status",
+              label: t("status"),
+              render: (status: string) => (
+                <Badge
+                  variant={
+                    DIAGNOSIS_CLINICAL_STATUS_COLORS[
+                      status as keyof typeof DIAGNOSIS_CLINICAL_STATUS_COLORS
+                    ]
+                  }
+                >
+                  {t(status)}
+                </Badge>
+              ),
+            },
+            {
+              key: "verification_status",
+              label: t("verification"),
+              render: (verification_status: string) => (
+                <Badge
+                  variant={
+                    DIAGNOSIS_VERIFICATION_STATUS_COLORS[
+                      verification_status as keyof typeof DIAGNOSIS_VERIFICATION_STATUS_COLORS
+                    ]
+                  }
+                >
+                  {t(verification_status)}
+                </Badge>
+              ),
+            },
+            {
+              key: "severity",
+              label: t("severity"),
+              render: (severity: DiagnosisSeverity | null) => (
+                <Badge
+                  variant={
+                    DIAGNOSIS_SEVERITY_COLORS[
+                      severity as keyof typeof DIAGNOSIS_SEVERITY_COLORS
+                    ]
+                  }
+                >
+                  {severity ? t(severity) : "-"}
+                </Badge>
+              ),
+            },
+            {
+              key: "created_by",
+              label: t("recorded_by"),
+              render: (created_by) => (
+                <div className="flex items-center gap-2">
+                  <Avatar
+                    imageUrl={created_by?.profile_picture_url}
+                    name={formatName(created_by, true)}
+                    className="size-6"
+                  />
+                  <span className="text-sm truncate">
+                    {formatName(created_by)}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              key: "onset",
+              label: t("onset_date"),
+              render: (onset) =>
+                onset?.onset_datetime
+                  ? format(new Date(onset.onset_datetime), "dd MMM yyyy")
+                  : "",
+            },
+          ],
+          expandableFields: [
+            {
+              key: "note",
+              label: t("notes"),
+              render: (note) => note,
+            },
+          ],
+          queryKey: ["diagnoses_and_chronic_conditions", patientId],
+          queryFn: async (
+            limit: number,
+            offset: number,
+            signal: AbortSignal,
+          ) => {
+            const response = await query(diagnosisApi.listDiagnosis, {
+              pathParams: { patientId },
+              queryParams: {
+                offset,
+                limit,
+                exclude_verification_status: "entered_in_error",
+                category: "encounter_diagnosis,chronic_condition",
+              },
+            })({ signal });
+            return response;
+          },
+        },
+      ]}
+      buttonLabel={t("diagnosis_history")}
+      onAddSelected={handleAddHistoricalDiagnoses}
+      disableAPI={isPreview}
+      disabled={disabled}
+      compact={isMobile}
+    />
+  );
+
   return (
     <div className="min-w-0 w-full space-y-4">
-      <QuestionHeaderAction>
-        <HistoricalRecordSelector<DiagnosisRequest>
-          title={t("past_diagnoses")}
-          structuredTypes={[
-            {
-              type: t("diagnoses"),
-              converter: convertToDiagnosisRequest,
-              displayFields: [
-                {
-                  key: "code",
-                  label: t("diagnosis"),
-                  render: (code: Code) => code?.display || "-",
-                },
-                {
-                  key: "body_site",
-                  label: t("body_site"),
-                  render: (bodySite?: Code | null) =>
-                    isCodePresent(bodySite) ? bodySite.display : "-",
-                },
-                {
-                  key: "clinical_status",
-                  label: t("status"),
-                  render: (status: string) => (
-                    <Badge
-                      variant={
-                        DIAGNOSIS_CLINICAL_STATUS_COLORS[
-                          status as keyof typeof DIAGNOSIS_CLINICAL_STATUS_COLORS
-                        ]
-                      }
-                    >
-                      {t(status)}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: "verification_status",
-                  label: t("verification"),
-                  render: (verification_status: string) => (
-                    <Badge
-                      variant={
-                        DIAGNOSIS_VERIFICATION_STATUS_COLORS[
-                          verification_status as keyof typeof DIAGNOSIS_VERIFICATION_STATUS_COLORS
-                        ]
-                      }
-                    >
-                      {t(verification_status)}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: "severity",
-                  label: t("severity"),
-                  render: (severity: DiagnosisSeverity | null) => (
-                    <Badge
-                      variant={
-                        DIAGNOSIS_SEVERITY_COLORS[
-                          severity as keyof typeof DIAGNOSIS_SEVERITY_COLORS
-                        ]
-                      }
-                    >
-                      {severity ? t(severity) : "-"}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: "created_by",
-                  label: t("recorded_by"),
-                  render: (created_by) => (
-                    <div className="flex items-center gap-2">
-                      <Avatar
-                        imageUrl={created_by?.profile_picture_url}
-                        name={formatName(created_by, true)}
-                        className="size-6"
-                      />
-                      <span className="text-sm truncate">
-                        {formatName(created_by)}
-                      </span>
-                    </div>
-                  ),
-                },
-                {
-                  key: "onset",
-                  label: t("onset_date"),
-                  render: (onset) =>
-                    onset?.onset_datetime
-                      ? format(new Date(onset.onset_datetime), "dd MMM yyyy")
-                      : "",
-                },
-              ],
-              expandableFields: [
-                {
-                  key: "note",
-                  label: t("notes"),
-                  render: (note) => note,
-                },
-              ],
-              queryKey: ["diagnoses_and_chronic_conditions", patientId],
-              queryFn: async (
-                limit: number,
-                offset: number,
-                signal: AbortSignal,
-              ) => {
-                const response = await query(diagnosisApi.listDiagnosis, {
-                  pathParams: { patientId },
-                  queryParams: {
-                    offset,
-                    limit,
-                    exclude_verification_status: "entered_in_error",
-                    category: "encounter_diagnosis,chronic_condition",
-                  },
-                })({ signal });
-                return response;
-              },
-            },
-          ]}
-          buttonLabel={t("diagnosis_history")}
-          onAddSelected={handleAddHistoricalDiagnoses}
-          disableAPI={isPreview}
-          disabled={disabled}
-        />
-      </QuestionHeaderAction>
+      {/* Desktop puts it in the question's title row; mobile beside the
+          add field. */}
+      {!isMobile && <QuestionHeaderAction>{history}</QuestionHeaderAction>}
 
       {isMobile ? (
         <DiagnosisQuestionMobile
@@ -505,6 +510,7 @@ export function DiagnosisQuestion({
           onUpdate={handleUpdateDiagnosis}
           onRemove={handleRemoveDiagnosis}
           addPlaceholder={addDiagnosisPlaceholder}
+          addAction={history}
           addedCodes={addedCodes}
           onAdd={handleCodeSelect}
         />

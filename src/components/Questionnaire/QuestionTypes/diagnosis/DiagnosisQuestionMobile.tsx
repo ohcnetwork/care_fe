@@ -95,6 +95,8 @@ interface DiagnosisQuestionMobileProps {
   onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
   onRemove: (index: number) => void;
   addPlaceholder: string;
+  /** Shown beside the add field, at its end (the history button). */
+  addAction?: ReactNode;
   addedCodes: ReadonlySet<string>;
   onAdd: (code: Code) => void;
 }
@@ -112,6 +114,7 @@ export function DiagnosisQuestionMobile({
   onUpdate,
   onRemove,
   addPlaceholder,
+  addAction,
   addedCodes,
   onAdd,
 }: DiagnosisQuestionMobileProps) {
@@ -150,12 +153,17 @@ export function DiagnosisQuestionMobile({
         </p>
       )}
 
-      <AddDiagnosisSearch
-        placeholder={addPlaceholder}
-        addedCodes={addedCodes}
-        disabled={disabled}
-        onSelect={onAdd}
-      />
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <AddDiagnosisSearch
+            placeholder={addPlaceholder}
+            addedCodes={addedCodes}
+            disabled={disabled}
+            onSelect={onAdd}
+          />
+        </div>
+        {addAction}
+      </div>
 
       <Drawer
         open={!!openKey && cardIndex >= 0}
