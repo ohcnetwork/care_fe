@@ -603,6 +603,31 @@ test("questionnaire-response access admits only the history widgets that show re
   );
 });
 
+test("response sections that include other encounters need the patient's response grant", () => {
+  const widget = {
+    type: "questionnaire_responses",
+    config: { include_other_encounters: true },
+  };
+  const encounterOnly = {
+    ...active,
+    canReadPatientHistory: false,
+    canReadPatientResponses: false,
+  };
+  assert.equal(getWidgetAvailability(widget, encounterOnly).state, "denied");
+  assert.equal(
+    getWidgetAvailability(widget, {
+      ...encounterOnly,
+      canReadPatientResponses: true,
+    }).state,
+    "visible",
+  );
+  assert.equal(
+    getWidgetAvailability({ type: "questionnaire_responses" }, encounterOnly)
+      .state,
+    "visible",
+  );
+});
+
 test("the extension slot hides and collapses when no installed app adds encounter content", () => {
   const slot = { type: "encounter_extensions" };
   assert.deepEqual(

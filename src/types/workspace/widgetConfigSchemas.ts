@@ -74,6 +74,8 @@ export const observationChartConfigSchema = z.strictObject({
 export const encounterSummaryConfigSchema = tabsSchema(ENCOUNTER_SUMMARY_TABS);
 
 export const responsesConfigSchema = z.strictObject({
+  questionnaire: z.uuid().optional(),
+  // Kept with the id so a copied workspace can find the form again.
   questionnaire_slug: z
     .string()
     .trim()
@@ -81,6 +83,7 @@ export const responsesConfigSchema = z.strictObject({
     // JSON Schema cannot express trimming; require a non-whitespace character.
     .meta({ pattern: "\\S" })
     .optional(),
+  include_other_encounters: z.boolean().optional(),
   only_unstructured: z.boolean().optional(),
   role: z.uuid().optional(),
   authored_by: z.enum(["anyone", "me"]).optional(),
@@ -179,10 +182,18 @@ function responsesSchema(t: TFunction): JSONSchema2020 {
     ...responsesJsonSchema,
     title: t("questionnaire_responses"),
     properties: {
+      questionnaire: {
+        ...properties.questionnaire,
+        title: t("workspace_widget_form"),
+      },
       questionnaire_slug: {
         ...properties.questionnaire_slug,
         title: t("workspace_widget_form_slug"),
-        description: t("workspace_widget_form_slug_hint"),
+      },
+      include_other_encounters: {
+        ...properties.include_other_encounters,
+        title: t("workspace_widget_include_other_encounters"),
+        description: t("workspace_widget_include_other_encounters_hint"),
       },
       only_unstructured: {
         ...properties.only_unstructured,

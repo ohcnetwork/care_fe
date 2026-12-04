@@ -169,6 +169,8 @@ const ScheduleTemplateEditor = ({
   const savedCareTeam = templateDetail?.care_team ?? [];
   const savedEncounterType =
     (templateDetail ?? template).encounter_type ?? null;
+  const savedQuestionnaireId =
+    (templateDetail ?? template).questionnaire_id ?? null;
   // Keep the stored option available so an unsaved change can be undone.
   const encounterTypeOptions =
     savedEncounterType &&
@@ -187,6 +189,7 @@ const ScheduleTemplateEditor = ({
       }),
       is_public: z.boolean(),
       encounter_type: z.enum(encounterTypeOptions).nullable(),
+      questionnaire_id: z.string().nullable(),
       organizations: z.array(z.string()),
       care_team: z.array(z.custom<CareTeamResponse>()),
     })
@@ -206,6 +209,7 @@ const ScheduleTemplateEditor = ({
       valid_to: new Date(template.valid_to),
       is_public: template.is_public,
       encounter_type: template.encounter_type ?? null,
+      questionnaire_id: template.questionnaire_id ?? null,
       organizations: [],
       care_team: [],
     },
@@ -215,14 +219,15 @@ const ScheduleTemplateEditor = ({
       valid_to: new Date(templateDetail.valid_to),
       is_public: templateDetail.is_public,
       encounter_type: savedEncounterType,
+      questionnaire_id: savedQuestionnaireId,
       organizations: savedOrganizations.map(({ id }) => id),
       care_team: savedCareTeam,
     },
     resetOptions: { keepDirtyValues: true },
   });
-  const [encounterType, organizations, careTeam] = useWatch({
+  const [encounterType, questionnaireId, organizations, careTeam] = useWatch({
     control: form.control,
-    name: ["encounter_type", "organizations", "care_team"],
+    name: ["encounter_type", "questionnaire_id", "organizations", "care_team"],
   });
 
   const { mutate: updateTemplate, isPending: isUpdating } = useMutation({
@@ -266,6 +271,10 @@ const ScheduleTemplateEditor = ({
       templateDetail &&
       form.getFieldState("encounter_type").isDirty &&
       values.encounter_type !== savedEncounterType;
+    const questionnaireChanged =
+      templateDetail &&
+      form.getFieldState("questionnaire_id").isDirty &&
+      values.questionnaire_id !== savedQuestionnaireId;
     updateTemplate({
       name: values.name,
       valid_from: dateQueryString(values.valid_from),
@@ -273,6 +282,9 @@ const ScheduleTemplateEditor = ({
       is_public: values.is_public,
       ...(encounterTypeChanged && {
         encounter_type: values.encounter_type,
+      }),
+      ...(questionnaireChanged && {
+        questionnaire_id: values.questionnaire_id,
       }),
       ...(organizationsChanged && { organizations: values.organizations }),
       ...(careTeamChanged && { care_team: careTeamMembers }),
@@ -355,6 +367,10 @@ const ScheduleTemplateEditor = ({
             careTeam={careTeam}
             onCareTeamChange={(value) =>
               form.setValue("care_team", value, { shouldDirty: true })
+            }
+            questionnaireId={questionnaireId}
+            onQuestionnaireChange={(value) =>
+              form.setValue("questionnaire_id", value, { shouldDirty: true })
             }
             // Until the saved defaults load, an edit here would replace them.
             disabled={isProcessing || !templateDetail}
