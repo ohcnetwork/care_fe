@@ -86,6 +86,16 @@ export default function ValueSetSelect({
   const setOpen = onControlledOpenChange ?? setUncontrolledOpen;
   const isMobile = useBreakpoints({ default: true, sm: false }) || drawerOnly;
   const inputRef = useRef<HTMLInputElement>(null);
+  // Each opening starts a fresh search. Counting openings, rather than keying
+  // on `open`, keeps a closing picker from remounting its search: the new
+  // search would autofocus and pull focus from a picker opened meanwhile,
+  // closing both.
+  const [session, setSession] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSession(session + 1);
+  }
 
   useEffect(() => {
     if (open && isMobile) {
@@ -97,7 +107,7 @@ export default function ValueSetSelect({
   }, [open, isMobile]);
   const searchContent = (
     <ValueSetPickerSearch
-      key={String(open)}
+      key={session}
       inputRef={inputRef}
       system={system}
       valuesetId={valuesetId}
