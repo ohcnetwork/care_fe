@@ -157,7 +157,7 @@ export default function ValueSetSelect({
               role="combobox"
               className={cn(
                 "w-full flex justify-between whitespace-normal text-left font-normal border-gray-300 shadow-xs",
-                !value?.display && "text-gray-500 hover:bg-white",
+                !value?.display && "text-placeholder-foreground hover:bg-white",
               )}
               {...props}
             >
@@ -199,7 +199,7 @@ export default function ValueSetSelect({
               role="combobox"
               className={cn(
                 "flex justify-between truncate font-normal border-gray-300 shadow-xs",
-                !value?.display && "text-gray-500 hover:bg-white",
+                !value?.display && "text-placeholder-foreground hover:bg-white",
               )}
               {...props}
             >

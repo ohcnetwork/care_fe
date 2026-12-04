@@ -323,7 +323,7 @@ function AddDiagnosisSearch({
             variant="outline"
             role="combobox"
             disabled={disabled}
-            className="h-12 w-full justify-start bg-muted/50 text-base font-normal text-muted-foreground"
+            className="h-12 w-full justify-start bg-muted/50 text-base font-normal text-placeholder-foreground"
           >
             <Search aria-hidden="true" />
             {placeholder}
@@ -501,7 +501,7 @@ function DiagnosisCard({
               disabled={disabled}
               value={
                 site?.display ?? (
-                  <span className="font-normal text-muted-foreground">
+                  <span className="font-normal text-placeholder-foreground">
                     {t("add_body_site")}
                   </span>
                 )

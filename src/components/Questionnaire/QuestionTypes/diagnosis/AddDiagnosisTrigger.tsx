@@ -21,7 +21,7 @@ export function AddDiagnosisTrigger({
       {...props}
       className={cn(
         fieldTriggerLayout,
-        "w-full min-w-0 justify-start gap-2 rounded-md border border-primary bg-muted-background/20 font-normal text-muted-foreground shadow-sm transition-colors outline-none",
+        "w-full min-w-0 justify-start gap-2 rounded-md border border-primary bg-muted-background/20 font-normal text-placeholder-foreground shadow-sm transition-colors outline-none",
         "hover:bg-muted-background/50 aria-expanded:bg-muted-background/50",
         "focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30",
         "disabled:pointer-events-none disabled:opacity-50",
