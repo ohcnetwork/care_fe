@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
+import { AddDiagnosisTrigger } from "@/components/Questionnaire/QuestionTypes/diagnosis/AddDiagnosisTrigger";
 import { DiagnosisQuestionMobile } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionMobile";
 import { DiagnosisQuestionTable } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionTable";
 import { diagnosisKey } from "@/components/Questionnaire/QuestionTypes/diagnosis/diagnosisDisplay";
@@ -465,11 +466,16 @@ export function DiagnosisQuestion({
             />
           )}
           <ValueSetSelect
-            id={addSearchId}
             system="system-condition-code"
             placeholder={addDiagnosisPlaceholder}
             onSelect={handleCodeSelect}
-            disabled={disabled}
+            trigger={
+              <AddDiagnosisTrigger
+                id={addSearchId}
+                label={addDiagnosisPlaceholder}
+                disabled={disabled}
+              />
+            }
             // Like the rows' pickers: a click on a row's field closes this
             // and opens that field in one go.
             modal={false}

@@ -17,7 +17,6 @@ import {
   CircleMinus,
   Ellipsis,
   Lock,
-  Plus,
   Search,
 } from "lucide-react";
 import {
@@ -65,6 +64,7 @@ import {
   DiagnosisSeverity,
 } from "@/types/emr/diagnosis/diagnosis";
 
+import { AddDiagnosisTrigger } from "./AddDiagnosisTrigger";
 import { OnsetDatePanel } from "./OnsetDatePanel";
 import {
   DIAGNOSIS_SEVERITY_ORDER,
@@ -329,15 +329,11 @@ function AddDiagnosisSearch({
             {placeholder}
           </Button>
         ) : (
-          <Button
-            variant="outline"
-            role="combobox"
+          <AddDiagnosisTrigger
+            label={placeholder}
             disabled={disabled}
-            className="h-12 w-full justify-start border-primary text-base font-normal text-primary-700"
-          >
-            <Plus aria-hidden="true" />
-            {placeholder}
-          </Button>
+            className="text-base"
+          />
         )
       }
     />
