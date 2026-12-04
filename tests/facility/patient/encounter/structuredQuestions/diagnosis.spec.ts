@@ -67,11 +67,15 @@ async function addDiagnosis(
   severity?: string,
   { duplicate = false } = {},
 ) {
-  await page
-    .getByRole("combobox")
-    .filter({ hasText: /Add (another )?Diagnosis/i })
-    .click();
-  await page.getByPlaceholder(/Add (another )?Diagnosis/i).fill(diagnosisName);
+  const search = page.getByPlaceholder(/Add (another )?Diagnosis/i);
+  // An empty form on desktop has already opened the picker.
+  if (!(await search.isVisible())) {
+    await page
+      .getByRole("combobox")
+      .filter({ hasText: /Add (another )?Diagnosis/i })
+      .click();
+  }
+  await search.fill(diagnosisName);
   await valueSetColumn(page.locator("body"), "search")
     .getByRole("option", { name: diagnosisName, exact: true })
     .click();
@@ -111,6 +115,17 @@ test.describe("Diagnosis", () => {
 
     questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/diagnosis`;
     await openForm(page);
+    // The new encounter has no diagnoses, so the add picker opens by itself.
+    await expect(page.getByPlaceholder(/Add Diagnosis/i)).toBeFocused();
+  });
+
+  test("opens the add picker on an empty form", async ({ page }) => {
+    // Escape closes it and leaves focus on the add field.
+    await page.keyboard.press("Escape");
+    await expect(page.getByPlaceholder(/Add Diagnosis/i)).toBeHidden();
+    await expect(
+      page.getByRole("combobox").filter({ hasText: /Add Diagnosis/i }),
+    ).toBeFocused();
   });
 
   test("should add diagnosis with all fields and verify it appears in diagnosis history", async ({

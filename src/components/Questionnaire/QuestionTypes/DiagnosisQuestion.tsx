@@ -1,6 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -48,6 +55,12 @@ interface DiagnosisQuestionProps {
   initializeQuestionnaireResponseCB?: (values: ResponseValue[]) => void;
   disabled?: boolean;
   question: Question;
+  /**
+   * Opens the add diagnosis picker when the question first shows with no
+   * diagnoses, on desktop, saving the click. The host sets it where that
+   * is the next step, such as the first question of a form being filled.
+   */
+  autoOpenAdd?: boolean;
 }
 
 const DIAGNOSIS_INITIAL_VALUE: Omit<DiagnosisRequest, "encounter"> = {
@@ -88,6 +101,20 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
   };
 }
 
+/** Focus in a field, or in an open dialog or popup: someone is busy there. */
+function isBusyElsewhere() {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return false;
+  // A popup that is closing (such as the questionnaire picker that just
+  // added this form) is done with.
+  if (active.closest("[data-closed], [data-ending-style]")) return false;
+  return (
+    active.isContentEditable ||
+    active.matches("input, textarea, select") ||
+    !!active.closest('[role="dialog"], [role="alertdialog"]')
+  );
+}
+
 function checkForDuplicateDiagnosis(
   existingDiagnoses: DiagnosisRequest[],
   newDiagnosis: Pick<DiagnosisRequest, "code"> | Code,
@@ -111,6 +138,7 @@ export function DiagnosisQuestion({
   updateQuestionnaireResponseCB,
   initializeQuestionnaireResponseCB,
   disabled,
+  autoOpenAdd,
 }: DiagnosisQuestionProps) {
   const { t } = useTranslation();
 
@@ -124,6 +152,7 @@ export function DiagnosisQuestion({
   const [cardKey, setCardKey] = useState<string | null>(null);
   const isMobile = useBreakpoints({ default: true, md: false });
   const addSearchId = useId();
+  const [addOpen, setAddOpen] = useState(false);
 
   // Sort diagnoses by date
   const sortedDiagnoses = useMemo(() => {
@@ -184,6 +213,32 @@ export function DiagnosisQuestion({
 
   useEffect(() => {
     initializeResponse();
+  }, [patientDiagnoses]);
+
+  // Decided once, when the encounter's diagnoses have loaded: an empty
+  // question opens its add picker, unless someone is busy elsewhere.
+  const autoOpenDecided = useRef(false);
+  const autoOpen = useEffectEvent(() => {
+    if (autoOpenDecided.current || !patientDiagnoses) return;
+    autoOpenDecided.current = true;
+    if (!autoOpenAdd || disabled || isMobile || isPreview) return;
+    if (patientDiagnoses.results.length > 0 || sortedDiagnoses.length > 0) {
+      return;
+    }
+    if (isBusyElsewhere()) return;
+    const trigger = document.getElementById(addSearchId);
+    if (!trigger) return;
+    // A form added at the end of the page may be out of view.
+    const { top, bottom } = trigger.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) {
+      trigger.scrollIntoView({ block: "center" });
+    }
+    setAddOpen(true);
+  });
+  useEffect(() => {
+    // After this frame, so a picker that just added the form has let go.
+    const frame = requestAnimationFrame(() => autoOpen());
+    return () => cancelAnimationFrame(frame);
   }, [patientDiagnoses]);
 
   const handleCodeSelect = (code: Code) => {
@@ -470,6 +525,8 @@ export function DiagnosisQuestion({
             system="system-condition-code"
             placeholder={addDiagnosisPlaceholder}
             onSelect={handleCodeSelect}
+            open={addOpen}
+            onOpenChange={setAddOpen}
             trigger={
               <AddDiagnosisTrigger
                 id={addSearchId}
