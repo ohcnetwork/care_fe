@@ -197,7 +197,7 @@ export function PatientHeader({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col gap-4 md:flex-row md:flex-wrap xl:items-center xl:gap-x-8">
+      <div className="flex min-w-0 flex-col gap-4 md:grow md:flex-row md:flex-wrap xl:items-center xl:gap-x-8">
         <div className="flex min-w-0 max-w-full">
           <PatientHoverCard
             key={`${patient.id}:${isPatientPage || !showDetails}`}
@@ -209,25 +209,35 @@ export function PatientHeader({
         {(identifiers.length > 0 || hasTags) && (
           <div
             className={cn(
-              "flex flex-wrap xl:gap-5 gap-2 md:flex-1 md:min-w-64",
+              "md:grow",
               // Identifiers are hidden from md to xl, so without tags there is nothing to show.
               !hasTags && "md:max-xl:hidden",
             )}
           >
-            {identifiers.map((identifier) => (
-              <div
-                key={identifier.config.id}
-                className="flex flex-col gap-1 items-start md:hidden xl:flex"
-              >
-                <span className="text-xs text-gray-700 md:w-auto">
-                  {identifier.config.config.display}:{" "}
-                </span>
-                <span className="text-sm font-semibold">
-                  {identifier.value}
-                </span>
-              </div>
-            ))}
-            <PatientTagsDisplay patient={patient} className="text-xs flex-1" />
+            {/*
+              The max-width caps what this box asks for beside the name at
+              its content width, up to 16rem. The min-width (a percentage, so
+              it does not count toward that ask) then lets it fill the box.
+            */}
+            <div className="flex flex-wrap xl:gap-5 gap-2 md:max-w-96 md:min-w-full">
+              {identifiers.map((identifier) => (
+                <div
+                  key={identifier.config.id}
+                  className="flex flex-col gap-1 items-start md:hidden xl:flex"
+                >
+                  <span className="text-xs text-gray-700 md:w-auto">
+                    {identifier.config.config.display}:{" "}
+                  </span>
+                  <span className="text-sm font-semibold">
+                    {identifier.value}
+                  </span>
+                </div>
+              ))}
+              <PatientTagsDisplay
+                patient={patient}
+                className="text-xs flex-1"
+              />
+            </div>
           </div>
         )}
       </div>

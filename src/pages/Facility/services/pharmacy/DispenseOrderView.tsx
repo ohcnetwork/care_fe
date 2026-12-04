@@ -451,7 +451,7 @@ export function DispenseOrderView({
         <PatientHeader
           patient={dispenseOrder.patient}
           facilityId={facilityId}
-          className="p-0"
+          className="p-0 md:grow"
         />
 
         {isOrderCancelled ? (
