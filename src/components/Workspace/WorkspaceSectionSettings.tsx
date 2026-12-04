@@ -111,7 +111,7 @@ export function WorkspaceSectionSettings({
     (item) => item.type === widget.type,
   );
   const Icon = catalogItem?.icon ?? Puzzle;
-  const name = workspaceWidgetLabel(widget.type, t);
+  const name = workspaceWidgetLabel(widget.type, pluginWidgets, t);
   const requirements = getWidgetRequirements(widget.type, plugin);
   const configText =
     configDraft &&
@@ -225,7 +225,9 @@ export function WorkspaceSectionSettings({
               <SheetDescription>
                 {catalogItem
                   ? t(catalogItem.descriptionKey)
-                  : t("workspace_widget_plugin_description")}
+                  : plugin?.description
+                    ? widgetSchemaText(plugin.description, t)
+                    : t("workspace_widget_plugin_description")}
               </SheetDescription>
             </div>
           </div>

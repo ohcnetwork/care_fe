@@ -67,7 +67,7 @@ export function workspaceWidgetIssues(
         const plugin = plugins.get(widget.type);
         const schema =
           getCoreWidgetConfigSchema(widget.type, t) ?? plugin?.configSchema;
-        const name = `${page.title}: ${widget.title ?? workspaceWidgetLabel(widget.type, t)}`;
+        const name = `${page.title}: ${widget.title ?? workspaceWidgetLabel(widget.type, plugins, t)}`;
         if (history) {
           // Unknown or unloaded plugin widgets stay saveable; they already
           // auto-hide wherever their requirements cannot be met.
