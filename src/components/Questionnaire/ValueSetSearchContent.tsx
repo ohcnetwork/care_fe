@@ -222,20 +222,13 @@ const Item = ({
   );
 };
 
-/** A group's name, with an optional action at its end. */
-function GroupLabel({
-  children,
-  action,
-}: {
-  children: string;
-  action?: ReactNode;
-}) {
+/** A group's name. */
+function GroupLabel({ children }: { children: string }) {
   return (
-    <div className="flex min-h-8 items-center justify-between gap-2 px-2">
+    <div className="flex min-h-8 items-center px-2">
       <span className="text-xs font-medium text-muted-foreground">
         {children}
       </span>
-      {action}
     </div>
   );
 }
@@ -279,13 +272,10 @@ export default function ValueSetSearchContent({
     recentsQuery,
     addFavouriteMutation,
     removeFavouriteMutation,
-    clearFavouritesMutation,
     addRecentMutation,
     canMutatePreferences,
     itemToRemove,
     setItemToRemove,
-    showBulkClearConfirm,
-    setShowBulkClearConfirm,
   } = useValueSetPreferences({
     system,
     pinnedValuesetId,
@@ -368,21 +358,7 @@ export default function ValueSetSearchContent({
   const groups = [
     favourites.length > 0 && (
       <CommandGroup key="starred" data-testid="valueset-starred">
-        <GroupLabel
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!canMutatePreferences}
-              onClick={() => setShowBulkClearConfirm(true)}
-              className="h-6 px-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              {t("clear")}
-            </Button>
-          }
-        >
-          {t("starred")}
-        </GroupLabel>
+        <GroupLabel>{t("starred")}</GroupLabel>
         {favourites.map((option) => (
           <Item
             key={option.code}
@@ -542,7 +518,7 @@ export default function ValueSetSearchContent({
 
       {/* Individual Item Removal Confirmation */}
       <ConfirmActionDialog
-        open={!!itemToRemove && !showBulkClearConfirm}
+        open={!!itemToRemove}
         onOpenChange={(open) => {
           if (!open) {
             setItemToRemove(null);
@@ -560,25 +536,6 @@ export default function ValueSetSearchContent({
           if (itemToRemove) {
             removeFavouriteMutation.mutate(itemToRemove);
           }
-        }}
-      />
-
-      {/* Bulk Clear Confirmation */}
-      <ConfirmActionDialog
-        open={showBulkClearConfirm && !itemToRemove}
-        onOpenChange={(open) => {
-          if (!open) {
-            setShowBulkClearConfirm(false);
-          }
-        }}
-        title={t("are_you_sure")}
-        description={t("are_you_sure_clear_starred")}
-        confirmText={t("confirm")}
-        cancelText={t("cancel")}
-        variant="destructive"
-        disabled={clearFavouritesMutation.isPending}
-        onConfirm={() => {
-          clearFavouritesMutation.mutate();
         }}
       />
     </Command>

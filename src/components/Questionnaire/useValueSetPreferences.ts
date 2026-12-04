@@ -24,7 +24,6 @@ export function useValueSetPreferences({
   const [itemToRemove, setItemToRemove] = useState<CodeConceptMinimal | null>(
     null,
   );
-  const [showBulkClearConfirm, setShowBulkClearConfirm] = useState(false);
   // Keyed by whichever identifier addressed the read, so a pinned picker and a
   // slug picker of the same valueset hold separate entries.
   const favouritesKey = [
@@ -76,19 +75,6 @@ export function useValueSetPreferences({
     },
   });
 
-  const clearFavouritesMutation = useMutation({
-    mutationFn: mutate(valueSetApi.clearFavourites, {
-      pathParams: { id: valuesetId ?? "" },
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: favouritesKey });
-      setShowBulkClearConfirm(false);
-    },
-    onError: () => {
-      setShowBulkClearConfirm(false);
-    },
-  });
-
   const recentsQuery = useQuery({
     queryKey: recentsKey,
     queryFn: pinnedValuesetId
@@ -120,12 +106,9 @@ export function useValueSetPreferences({
     recentsQuery,
     addFavouriteMutation,
     removeFavouriteMutation,
-    clearFavouritesMutation,
     addRecentMutation,
     canMutatePreferences,
     itemToRemove,
     setItemToRemove,
-    showBulkClearConfirm,
-    setShowBulkClearConfirm,
   };
 }
