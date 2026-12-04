@@ -91,8 +91,9 @@ function rowKeyOf(target: EventTarget | null) {
 
 /**
  * Desktop diagnoses: one table row per diagnosis, with its note on a second
- * row. In a narrow container each diagnosis stacks into a bordered card with
- * a two-column grid.
+ * row. Diagnosis takes the space the fixed-width columns leave; in a container
+ * under 64rem (where it would get less than about 13rem) each diagnosis
+ * stacks into a bordered card with a two-column grid.
  *
  * Focus works on rows: focusing or clicking any part of a diagnosis makes it
  * the active row (tinted and outlined), whose note becomes a field.
@@ -219,7 +220,7 @@ export function DiagnosisQuestionTable({
   return (
     <div
       ref={gridRef}
-      className="@container @max-4xl:[&_[data-slot=table-container]]:overflow-visible @max-4xl:[&_[data-slot=table-container]]:border-0"
+      className="@container @max-5xl:[&_[data-slot=table-container]]:overflow-visible @max-5xl:[&_[data-slot=table-container]]:border-0"
       onFocusCapture={(event) => {
         const col = (event.target as Element).closest<HTMLElement>("[data-col]")
           ?.dataset.col as Column | undefined;
@@ -280,14 +281,14 @@ export function DiagnosisQuestionTable({
         cell.querySelector<HTMLElement>(FOCUSABLE)?.focus();
       }}
     >
-      <Table className="table-fixed @max-4xl:block">
-        <TableHeader className="@max-4xl:hidden">
+      <Table className="table-fixed @max-5xl:block">
+        <TableHeader className="@max-5xl:hidden">
           <TableRow>
             <TableHead className="w-10 border-r text-center">
               {t("sl_no")}
             </TableHead>
-            <TableHead className="w-1/6 border-r">{t("diagnosis")}</TableHead>
-            <TableHead className="border-r">{t("body_site")}</TableHead>
+            <TableHead className="border-r">{t("diagnosis")}</TableHead>
+            <TableHead className="w-44 border-r">{t("body_site")}</TableHead>
             <TableHead className="w-36 border-r">{t("status")}</TableHead>
             <TableHead className="w-34 border-r">{t("onset")}</TableHead>
             <TableHead className="w-30 border-r">{t("severity")}</TableHead>
@@ -329,7 +330,7 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
     <span
       id={id}
       aria-hidden="true"
-      className="mb-1 hidden text-xs font-medium text-muted-foreground @max-4xl:block"
+      className="mb-1 hidden text-xs font-medium text-muted-foreground @max-5xl:block"
     >
       {children}
     </span>
@@ -338,7 +339,7 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
 
 /** Cells are bordered between columns; stacked, they lose the borders. */
 const cellClassName =
-  "border-r align-top @max-4xl:block @max-4xl:border-r-0 @max-4xl:p-0";
+  "border-r align-top @max-5xl:block @max-5xl:border-r-0 @max-5xl:p-0";
 
 function DiagnosisTableRow({
   rowKey,
@@ -379,19 +380,19 @@ function DiagnosisTableRow({
       data-row-key={rowKey}
       data-active={active || undefined}
       className={cn(
-        "not-last:border-b @max-4xl:relative @max-4xl:block @max-4xl:rounded-lg @max-4xl:border @max-4xl:not-last:mb-3",
+        "not-last:border-b @max-5xl:relative @max-5xl:block @max-5xl:rounded-lg @max-5xl:border @max-5xl:not-last:mb-3",
         "data-active:bg-primary-50 data-active:outline-2 data-active:-outline-offset-3 data-active:outline-primary",
         disabled && "pointer-events-none opacity-40",
       )}
     >
-      <TableRow className="@max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:border-0 @max-4xl:p-3">
+      <TableRow className="@max-5xl:grid @max-5xl:grid-cols-2 @max-5xl:gap-3 @max-5xl:border-0 @max-5xl:p-3">
         {/* The number and the name span the note row below them. */}
         <TableCell
           data-row-head
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer py-3 text-center text-muted-foreground tabular-nums @max-4xl:hidden",
+            "cursor-pointer py-3 text-center text-muted-foreground tabular-nums @max-5xl:hidden",
           )}
         >
           {number}.
@@ -401,12 +402,12 @@ function DiagnosisTableRow({
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer whitespace-normal @max-4xl:col-span-full @max-4xl:pr-12",
+            "cursor-pointer whitespace-normal @max-5xl:col-span-full @max-5xl:pr-12",
           )}
         >
           <div className="flex min-w-0 flex-col items-start gap-1 py-1">
             <p className="font-semibold wrap-anywhere">
-              <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-4xl:inline">
+              <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-5xl:inline">
                 {number}.
               </span>
               {diagnosis.code.display}
@@ -424,7 +425,7 @@ function DiagnosisTableRow({
 
         <TableCell
           data-col="site"
-          className={cn(cellClassName, "@max-4xl:col-span-full")}
+          className={cn(cellClassName, "@max-5xl:col-span-full")}
         >
           <StackedLabel>{t("body_site")}</StackedLabel>
           <BodySiteSelect
@@ -559,7 +560,7 @@ function DiagnosisTableRow({
 
         <TableCell
           data-col="actions"
-          className="text-center align-top @max-4xl:absolute @max-4xl:top-2 @max-4xl:right-2 @max-4xl:p-0"
+          className="text-center align-top @max-5xl:absolute @max-5xl:top-2 @max-5xl:right-2 @max-5xl:p-0"
         >
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -583,11 +584,11 @@ function DiagnosisTableRow({
       </TableRow>
 
       {showNote && (
-        <TableRow className="border-0 @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
+        <TableRow className="border-0 @max-5xl:block @max-5xl:px-3 @max-5xl:pb-3">
           <TableCell
             data-col="note"
             colSpan={6}
-            className="p-2 whitespace-normal @max-4xl:block @max-4xl:p-0"
+            className="p-2 whitespace-normal @max-5xl:block @max-5xl:p-0"
           >
             <NoteField
               name={diagnosis.code.display ?? ""}
