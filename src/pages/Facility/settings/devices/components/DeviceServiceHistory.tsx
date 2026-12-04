@@ -140,7 +140,7 @@ export default function DeviceServiceHistory({
             />
           </div>
         ) : (
-          <div>
+          <div className="[&>[data-slot=table-container]]:rounded-none [&>[data-slot=table-container]]:border-0">
             <Table aria-label={t("service_history")}>
               <TableHeader className="bg-neutral-50">
                 <TableRow className="border-neutral-200 hover:bg-transparent">
