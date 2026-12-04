@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
 
 import useAuthUser from "@/hooks/useAuthUser";
 
@@ -17,7 +16,6 @@ export function ClinicalHistoryWorkspaceSwitcher({
 }: {
   patientId: string;
 }) {
-  const { t } = useTranslation();
   const user = useAuthUser();
   const queryClient = useQueryClient();
   const currentPatient = useRef<string | undefined>(patientId);
@@ -69,7 +67,6 @@ export function ClinicalHistoryWorkspaceSwitcher({
       onUseStandard={() => select(null)}
       isSaving={save.isPending}
       saveError={save.isError && save.variables?.patientId === patientId}
-      standardName={t("encounter_workspace_standard_history")}
     />
   );
 }

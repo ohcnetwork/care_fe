@@ -38,8 +38,6 @@ interface EncounterWorkspacePickerProps {
   saveError: boolean;
   /** Clears the saved choice so the standard screens apply again. */
   onUseStandard?: () => void;
-  /** Names the standard screens when no workspace is chosen. */
-  standardName?: string;
 }
 
 export function EncounterWorkspacePicker({
@@ -52,7 +50,6 @@ export function EncounterWorkspacePicker({
   isSaving,
   saveError,
   onUseStandard,
-  standardName,
 }: EncounterWorkspacePickerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -61,7 +58,7 @@ export function EncounterWorkspacePicker({
   const label = t("encounter_workspace");
   const currentName = workspaceId
     ? (currentWorkspace?.name ?? t("encounter_workspace_unavailable"))
-    : (standardName ?? t("encounter_workspace_standard"));
+    : t("encounter_workspace_standard");
   const currentLabel = t("encounter_workspace_current", { name: currentName });
   const busy = isLoading || isError || isSaving;
   const showReset = !!onUseStandard && workspaceId !== undefined;

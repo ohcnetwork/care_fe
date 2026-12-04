@@ -1695,13 +1695,17 @@ test.describe("Encounter workspace rendering", () => {
     await expect(
       page.getByRole("heading", { name: "Ward rounds", exact: true }),
     ).toBeVisible();
-    // Custom tabs replace the Overview, so they carry its clinical history link.
-    await expect(
-      page.getByRole("link", { name: "Clinical History", exact: true }),
-    ).toHaveAttribute(
+    // The encounter bar carries the only clinical history link, on every tab.
+    const clinicalHistory = page
+      .getByRole("region", { name: "Encounter", exact: true })
+      .getByRole("link", { name: "Clinical History", exact: true });
+    await expect(clinicalHistory).toHaveAttribute(
       "href",
       `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/rounds`)}`,
     );
+    await expect(
+      page.getByRole("link", { name: "Clinical History", exact: true }),
+    ).toHaveCount(1);
     await page.keyboard.press("h");
     await expect(page).toHaveURL((url) =>
       url.pathname.endsWith("/history/responses"),
@@ -1910,6 +1914,9 @@ test.describe("Encounter workspace rendering", () => {
           .getByText("Fever today 15", { exact: true })
           .filter({ visible: true }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Clinical History", exact: true }),
+      ).toHaveCount(1);
       await page.evaluate(() =>
         window.scrollTo({ top: 0, behavior: "instant" }),
       );
@@ -2005,6 +2012,23 @@ test.describe("Encounter workspace rendering", () => {
     await expect(
       page.getByText("No prescriptions", { exact: true }),
     ).toBeVisible();
+    // A system tab of a past encounter: Back returns to the same tab and encounter.
+    await expect(clinicalHistory).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/medicines?selectedEncounter=${fixture.pastEncounter.id}`)}`,
+    );
+    await page.keyboard.press("h");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await page
+      .getByRole("button", { name: "Back to Encounter", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname.endsWith("/medicines") &&
+        url.searchParams.get("selectedEncounter") === fixture.pastEncounter.id,
+    );
     await page
       .getByRole("button", { name: "Back to current encounter", exact: true })
       .click();
@@ -2099,7 +2123,7 @@ test.describe("Encounter workspace rendering", () => {
       const picker = await openPicker();
       await expect(
         picker.getByRole("heading", {
-          name: "Standard encounter",
+          name: "Standard workspace",
           exact: true,
         }),
       ).toBeVisible();
@@ -2304,7 +2328,7 @@ test.describe("Encounter workspace rendering", () => {
       );
       await expect(
         picker.getByRole("heading", {
-          name: "Standard encounter",
+          name: "Standard workspace",
           exact: true,
         }),
       ).toBeVisible();
@@ -2388,7 +2412,7 @@ test.describe("Encounter workspace rendering", () => {
         page.getByRole("tab", { name: "Ward rounds", exact: true }),
       ).toHaveCount(0);
       await expect(header).toHaveAccessibleName(
-        "Workspace: Standard encounter",
+        "Workspace: Standard workspace",
       );
       expect(fixture.defaultWrites.slice(writesBefore)).toEqual([
         {
@@ -2446,7 +2470,7 @@ test.describe("Encounter workspace rendering", () => {
     const picker = page.getByRole("dialog", { name: "Workspace", exact: true });
     await expect(
       picker.getByRole("heading", {
-        name: "Standard encounter",
+        name: "Standard workspace",
         exact: true,
       }),
     ).toBeVisible();
@@ -3632,6 +3656,13 @@ test.describe("Encounter workspace rendering", () => {
       const pendingConfig =
         '{"opaque_metadata":{"nested":["keep",5]},"caption":"Draft review","pending_schema":';
       try {
+        // Until the app loads, the sheet can only name the widget by its type.
+        await expect(
+          drawer.getByRole("heading", {
+            name: `${remote.config.slug}.review`,
+            exact: true,
+          }),
+        ).toBeVisible();
         await showAdvanced();
         await configJson.fill(pendingConfig);
         await expect(configJson).toHaveValue(pendingConfig);
@@ -3642,6 +3673,16 @@ test.describe("Encounter workspace rendering", () => {
       }
       await expect(
         drawer.getByRole("textbox", { name: "Review caption", exact: true }),
+      ).toBeVisible();
+      // The manifest's title is a translation key in the app's namespace; its
+      // description is literal text.
+      await expect(
+        drawer.getByRole("heading", { name: "Revue clinique", exact: true }),
+      ).toBeVisible();
+      await expect(
+        drawer.getByText("Consultant notes and sign-off for this encounter.", {
+          exact: true,
+        }),
       ).toBeVisible();
       await showAdvanced();
       await expect(configJson).toHaveValue(pendingConfig);
@@ -3706,6 +3747,33 @@ test.describe("Encounter workspace rendering", () => {
       await expect(labels.nth(1)).toHaveValue("discharge");
       await closeDrawer();
       await expect(save).toBeEnabled();
+
+      // The picker lists app widgets by their manifest title and description,
+      // and by type with the generic hint when the manifest sets neither.
+      await page
+        .getByRole("button", { name: /^Add a section to/ })
+        .first()
+        .click();
+      const picker = page.getByRole("dialog", { name: "Add a section" });
+      const titledWidget = picker.getByRole("button", {
+        name: "Revue clinique",
+        exact: true,
+      });
+      const untitledWidget = picker.getByRole("button", {
+        name: `${remote.config.slug}.unstable`,
+        exact: true,
+      });
+      await expect(titledWidget).toContainText(
+        "Consultant notes and sign-off for this encounter.",
+      );
+      await expect(untitledWidget).toContainText("Provided by an enabled app.");
+      await picker
+        .getByRole("textbox", { name: "Search sections", exact: true })
+        .fill(`${remote.config.slug}.review`);
+      await expect(titledWidget).toBeVisible();
+      await expect(untitledWidget).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
 
       await openSettings("Missing extension");
       await showAdvanced();
@@ -4714,7 +4782,9 @@ test("one workspace selection configures encounter and clinical history layouts"
     ]);
   // H opens the layout's own first history tab, not Responses.
   await expect(
-    page.getByRole("link", { name: "Clinical History", exact: true }),
+    page
+      .getByRole("region", { name: "Encounter", exact: true })
+      .getByRole("link", { name: "Clinical History", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("h");
   await expect(page).toHaveURL((url) =>
@@ -4764,7 +4834,7 @@ test("one workspace selection configures encounter and clinical history layouts"
       })
       .click();
     await expect(picker).toBeHidden();
-    await expect(header).toHaveAccessibleName("Workspace: Standard history");
+    await expect(header).toHaveAccessibleName("Workspace: Standard workspace");
     await expect(page).toHaveURL((url) =>
       url.pathname.endsWith("/history/responses"),
     );
@@ -4795,7 +4865,7 @@ test("one workspace selection configures encounter and clinical history layouts"
       })
       .click();
     await expect(picker).toBeHidden();
-    await expect(header).toHaveAccessibleName("Workspace: Standard encounter");
+    await expect(header).toHaveAccessibleName("Workspace: Standard workspace");
     await expect(page).toHaveURL((url) => url.pathname.endsWith("/updates"));
     expect(fixture.defaultWrites.at(-1)).toEqual({
       workspaceId: history.id,

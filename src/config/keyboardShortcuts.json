@@ -125,7 +125,9 @@
     { "key": "s", "action": "scan-button", "description": "Scan the QR code" },
     { "key": "c", "action": "collect-specimen", "description": "Collect Specimen" },
     { "key": "m", "action": "mark-as-complete", "description": "Mark as Complete" },
-    { "key": "r", "action": "view-report", "description": "View Report" },
+    { "key": "r", "action": "view-report", "description": "View Report" }
+  ],
+  "facility:service:report": [
     { "key": "p", "action": "print-report", "description": "Print Report" }
   ],
 
