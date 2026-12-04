@@ -1,10 +1,17 @@
 import { Spinner } from "@/components/ui/spinner";
-import { Star as StarFilledIcon, Star as StarIcon } from "lucide-react";
-import { useState, type KeyboardEvent, type Ref } from "react";
+import { Star } from "lucide-react";
+import {
+  Fragment,
+  useId,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -13,9 +20,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVariantChooser";
@@ -102,6 +109,14 @@ interface Props {
   inputRef?: Ref<HTMLInputElement>;
   /** Alt+F (⌥F) stars the highlighted option, with a footer hint. */
   starShortcut?: boolean;
+  /** Shown before each option, e.g. an icon for the kind of code. */
+  optionIcon?: ReactNode;
+  /** Codes already chosen, marked "Already added". Picking one still calls
+   *  `onSelect`, so the caller decides what a repeat pick does. */
+  addedCodes?: ReadonlySet<string>;
+  /** The footer's hint for Enter, an i18n key with a `<keys/>` component.
+   *  The footer shows when this or `starShortcut` is set. */
+  enterHintKey?: string;
 }
 
 interface ItemProps {
@@ -112,6 +127,8 @@ interface ItemProps {
   onSelect: () => void;
   showCode: boolean;
   search: string;
+  icon?: ReactNode;
+  added: boolean;
 }
 
 const Item = ({
@@ -122,26 +139,63 @@ const Item = ({
   isFavourite,
   showCode,
   search,
+  icon,
+  added,
 }: ItemProps) => {
   const { t } = useTranslation();
+  const id = useId();
   const { primary, secondary } = getBestMatchDisplay(option, search);
+  // Named by its label alone, so finding an option by name doesn't depend on
+  // whether its code or "Already added" shows; those describe it instead.
+  const labelIds = [`${id}-name`, secondary && `${id}-secondary`];
+  const descriptionIds = [showCode && `${id}-code`, added && `${id}-added`];
 
   return (
-    <div className="hidden items-center gap-2 has-[[data-slot=command-item]]:flex">
+    <div className="hidden items-center gap-1 has-[[data-slot=command-item]]:flex">
       <CommandItem
         value={`${option.display} ${option.code}`}
         data-code={option.code}
         onSelect={onSelect}
-        className="min-w-0 flex-1 cursor-pointer"
+        aria-labelledby={labelIds.filter(Boolean).join(" ")}
+        aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
+        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5"
       >
-        <div className="flex flex-col">
-          <span>
-            {primary} {showCode && `(${option.code})`}
+        {icon && (
+          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+            {icon}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span id={`${id}-name`} className="font-medium">
+            {primary}
           </span>
           {secondary && (
-            <span className="text-xs text-gray-500">{secondary}</span>
+            <span
+              id={`${id}-secondary`}
+              className="text-xs text-muted-foreground"
+            >
+              {secondary}
+            </span>
           )}
-        </div>
+          {showCode && (
+            <span
+              id={`${id}-code`}
+              className="font-mono text-xs text-muted-foreground"
+            >
+              {option.code}
+            </span>
+          )}
+        </span>
+        {added && (
+          <Badge
+            id={`${id}-added`}
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+          >
+            {t("already_added")}
+          </Badge>
+        )}
       </CommandItem>
       <Button
         type="button"
@@ -160,13 +214,31 @@ const Item = ({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
-        className="shrink-0 text-secondary-900 hover:text-primary-500"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
       >
-        {isFavourite ? <StarFilledIcon fill="currentColor" /> : <StarIcon />}
+        <Star className={cn(isFavourite && "fill-current text-warning-500")} />
       </Button>
     </div>
   );
 };
+
+/** A group's name, with an optional action at its end. */
+function GroupLabel({
+  children,
+  action,
+}: {
+  children: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-8 items-center justify-between gap-2 px-2">
+      <span className="text-xs font-medium text-muted-foreground">
+        {children}
+      </span>
+      {action}
+    </div>
+  );
+}
 
 export default function ValueSetSearchContent({
   system,
@@ -181,9 +253,11 @@ export default function ValueSetSearchContent({
   title,
   inputRef,
   starShortcut = false,
+  optionIcon,
+  addedCodes,
+  enterHintKey,
 }: Props) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState(0);
   const isMobile = useBreakpoints({ default: true, sm: false });
 
   // Outside a facility route this is undefined, and the backend falls back to
@@ -218,28 +292,30 @@ export default function ValueSetSearchContent({
     valuesetId,
   });
 
-  const seenCodes = new Set<string>();
   const searchResults = searchQuery.data?.results || [];
   const searchLower = search.toLowerCase();
-  const recents =
-    search.length >= 3
-      ? (recentsQuery.data || []).filter(
-          (r) =>
-            r.display?.toLowerCase().includes(searchLower) ||
-            r.code?.toLowerCase().includes(searchLower),
-        )
-      : recentsQuery.data || [];
-  const resultsWithRecents = [...recents, ...searchResults].filter((item) => {
-    if (seenCodes.has(item.code)) return false;
-    seenCodes.add(item.code);
-    return true;
-  });
-  // Filter favourites based on search
-  const favourites = favouritesQuery.data?.filter((favourite) =>
-    favourite.display?.toLowerCase().includes(searchLower),
-  );
-
+  const matchesSearch = (option: CodeConceptMinimal) =>
+    option.display?.toLowerCase().includes(searchLower) ||
+    option.code?.toLowerCase().includes(searchLower);
   const favouriteCodes = new Set(favouritesQuery.data?.map(({ code }) => code));
+
+  // One list in three groups: starred, recently used, then the value set's
+  // results. An option shows once, in the first group it belongs to.
+  const favourites = (favouritesQuery.data ?? []).filter(matchesSearch);
+  const seenCodes = new Set(favourites.map(({ code }) => code));
+  const takeUnseen = (options: CodeConceptMinimal[]) =>
+    options.filter((option) => {
+      if (seenCodes.has(option.code)) return false;
+      seenCodes.add(option.code);
+      return true;
+    });
+  const recents = takeUnseen(
+    search.length >= 3
+      ? (recentsQuery.data ?? []).filter(matchesSearch)
+      : (recentsQuery.data ?? []),
+  );
+  const results = searchQuery.isFetching ? [] : takeUnseen(searchResults);
+  const resultsWithRecents = [...recents, ...results];
   const handleFavourite = (option: CodeConceptMinimal) => {
     if (!canMutatePreferences) return;
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
@@ -279,27 +355,88 @@ export default function ValueSetSearchContent({
     if (canMutatePreferences) addRecentMutation.mutate(option);
   };
 
+  const itemProps = (option: CodeConceptMinimal) => ({
+    option,
+    showCode,
+    search,
+    icon: optionIcon,
+    added: !!addedCodes?.has(option.code),
+    disableFavourite: !canMutatePreferences,
+    onFavourite: () => handleFavourite(option),
+    isFavourite: favouriteCodes.has(option.code),
+  });
+  const groups = [
+    favourites.length > 0 && (
+      <CommandGroup key="starred" data-testid="valueset-starred">
+        <GroupLabel
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!canMutatePreferences}
+              onClick={() => setShowBulkClearConfirm(true)}
+              className="h-6 px-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              {t("clear")}
+            </Button>
+          }
+        >
+          {t("starred")}
+        </GroupLabel>
+        {favourites.map((option) => (
+          <Item
+            key={option.code}
+            {...itemProps(option)}
+            onSelect={() => handleSelect(option, false)}
+          />
+        ))}
+      </CommandGroup>
+    ),
+    recents.length > 0 && (
+      <CommandGroup key="recent" data-testid="valueset-search-results">
+        <GroupLabel>{t("recently_used")}</GroupLabel>
+        {recents.map((option) => (
+          <Item
+            key={option.code}
+            {...itemProps(option)}
+            onSelect={() => handleSelect(option, true)}
+          />
+        ))}
+      </CommandGroup>
+    ),
+    searchQuery.isFetching ? (
+      <div
+        key="searching"
+        role="status"
+        className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
+      >
+        <Spinner className="size-4 animate-spin" />
+        {t("searching")}
+      </div>
+    ) : (
+      results.length > 0 && (
+        <CommandGroup key="results" data-testid="valueset-search-results">
+          <GroupLabel>{t("results")}</GroupLabel>
+          {results.map((option) => (
+            <Item
+              key={option.code}
+              {...itemProps(option)}
+              onSelect={() => handleSelect(option, true)}
+            />
+          ))}
+        </CommandGroup>
+      )
+    ),
+  ].filter(Boolean);
+  const showFooter = !isMobile && (starShortcut || !!enterHintKey);
+
   return (
     <Command filter={() => 1} onKeyDown={handleStarShortcut}>
-      <div className="p-2 border-b border-gray-200 flex justify-between items-center md:hidden">
-        {title && <h3 className="text-base font-semibold">{title}</h3>}
-        <Tabs
-          value={activeTab.toString()}
-          onValueChange={(value) => {
-            setActiveTab(Number(value));
-          }}
-          className={cn("md:hidden", !title && "w-full")}
-        >
-          <TabsList className="flex w-full">
-            <TabsTrigger value={"0"} className="flex-1">
-              {t("search")}
-            </TabsTrigger>
-            <TabsTrigger value={"1"} className="flex-1">
-              {t("starred")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+      {title && (
+        <div className="border-b border-border p-2 md:hidden">
+          <h3 className="text-base font-semibold">{title}</h3>
+        </div>
+      )}
       <div className="border-b shadow-2xs">
         <CommandInput
           ref={inputRef}
@@ -312,7 +449,7 @@ export default function ValueSetSearchContent({
       </div>
       <CommandList
         className={cn(
-          "overflow-y-auto",
+          "overflow-y-auto p-1",
           isMobile ? "min-h-0 flex-1" : "max-h-[35dvh] lg:max-h-[40dvh]",
         )}
       >
@@ -321,104 +458,36 @@ export default function ValueSetSearchContent({
             <p className="p-4 text-sm text-gray-500">{t("no_results_found")}</p>
           </CommandEmpty>
         )}
-        <div className={cn("flex", !isMobile && "min-h-40")}>
-          <div
-            data-testid="valueset-search-results"
-            className={cn(
-              activeTab === 0 ? "block" : "hidden",
-              "md:block flex-1",
-            )}
-          >
-            {searchQuery.isFetching ? (
-              <div className="h-72 flex justify-center items-center py-6 text-gray-500">
-                <Spinner className="h-5 w-5 animate-spin mr-2" />
-                {t("searching")}
-              </div>
-            ) : (
-              <CommandGroup>
-                {resultsWithRecents.map((option) => (
-                  <Item
-                    key={option.code}
-                    option={option}
-                    showCode={showCode}
-                    search={search}
-                    onSelect={() => handleSelect(option, true)}
-                    disableFavourite={!canMutatePreferences}
-                    onFavourite={() => handleFavourite(option)}
-                    isFavourite={favouriteCodes.has(option.code)}
-                  />
-                ))}
-              </CommandGroup>
-            )}
-          </div>
-
-          <div
-            data-testid="valueset-starred"
-            className={cn(
-              activeTab === 1 ? "block" : "hidden",
-              "md:block flex-1",
-              (search.length < 3 && !searchQuery.isFetching) ||
-                (!favourites?.length && !resultsWithRecents.length)
-                ? ""
-                : "md:border-l",
-              "border-gray-200",
-            )}
-          >
-            <CommandGroup>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-normal text-gray-700 p-1">
-                  {t("starred")}
-                </span>
-                {favouritesQuery.data && favouritesQuery.data.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!canMutatePreferences}
-                    onClick={() => setShowBulkClearConfirm(true)}
-                    className="h-6 px-1 text-xs text-gray-500 hover:text-gray-700"
-                  >
-                    {t("clear")}
-                  </Button>
-                )}
-              </div>
-              {favouritesQuery.isFetched &&
-                favouritesQuery.data?.length === 0 && (
-                  <div className="flex items-center flex-col justify-center py-6 text-xs text-gray-500">
-                    {t("no_starred", {
-                      star: "☆",
-                    })}
-                  </div>
-                )}
-              {favourites?.map((option) => (
-                <Item
-                  key={option.code}
-                  option={option}
-                  showCode={showCode}
-                  search={search}
-                  onSelect={() => handleSelect(option, false)}
-                  disableFavourite={!canMutatePreferences}
-                  onFavourite={() => handleFavourite(option)}
-                  isFavourite={favouriteCodes.has(option.code)}
-                />
-              ))}
-            </CommandGroup>
-          </div>
-        </div>
+        {groups.map((group, index) => (
+          <Fragment key={index}>
+            {index > 0 && <CommandSeparator alwaysRender className="my-1" />}
+            {group}
+          </Fragment>
+        ))}
       </CommandList>
 
-      {starShortcut && (
-        <p className="hidden items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground md:flex">
+      {showFooter && (
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
           <Trans
-            i18nKey="valueset_star_shortcut_hint"
-            components={{
-              keys: (
-                <KbdGroup>
-                  <Kbd>{isAppleDevice ? "⌥" : "Alt"}</Kbd>
-                  <Kbd>F</Kbd>
-                </KbdGroup>
-              ),
-            }}
+            i18nKey={enterHintKey ?? "valueset_enter_hint"}
+            components={{ keys: <Kbd>Enter</Kbd> }}
           />
+          {starShortcut && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Trans
+                i18nKey="valueset_star_shortcut_hint"
+                components={{
+                  keys: (
+                    <KbdGroup>
+                      <Kbd>{isAppleDevice ? "⌥" : "Alt"}</Kbd>
+                      <Kbd>F</Kbd>
+                    </KbdGroup>
+                  ),
+                }}
+              />
+            </>
+          )}
         </p>
       )}
 

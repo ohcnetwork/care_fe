@@ -55,6 +55,12 @@ interface Props {
   starShortcut?: boolean;
   /** Rendered below the search in the popover and the drawer alike. */
   footer?: React.ReactNode;
+  /** See `ValueSetSearchContent`. */
+  optionIcon?: React.ReactNode;
+  /** See `ValueSetSearchContent`. */
+  addedCodes?: ReadonlySet<string>;
+  /** See `ValueSetSearchContent`. */
+  enterHintKey?: string;
 }
 
 export default function ValueSetSelect({
@@ -78,6 +84,9 @@ export default function ValueSetSelect({
   modal = true,
   starShortcut = false,
   footer,
+  optionIcon,
+  addedCodes,
+  enterHintKey,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -125,6 +134,9 @@ export default function ValueSetSelect({
       showCode={showCode}
       title={title}
       starShortcut={starShortcut}
+      optionIcon={optionIcon}
+      addedCodes={addedCodes}
+      enterHintKey={enterHintKey}
     />
   );
 
@@ -197,7 +209,8 @@ export default function ValueSetSelect({
           )}
         </PopoverTrigger>
         <PopoverContent
-          className="transition-all w-150 p-0 overflow-clip"
+          // One column of options: as wide as the field, within limits.
+          className="w-(--anchor-width) min-w-96 max-w-2xl overflow-clip p-0 transition-all"
           align="start"
         >
           {searchContent}

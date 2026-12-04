@@ -217,12 +217,13 @@ export function valueSetColumn(
 /**
  * Helper for ValueSetSelect component (single-select with search and favorites)
  *
- * This component uses ValueSetSearchContent with Command + Tabs (Search/Starred).
- * It's used for code selection like body site, diagnostic codes, etc.
+ * This component uses ValueSetSearchContent: one Command list grouped into
+ * Starred, Recently Used and Results. It's used for code selection like body
+ * site, diagnostic codes, etc.
  *
  * Key behavior:
  * - Single selection (auto-closes after select)
- * - Has Search and Starred tabs (mobile)
+ * - `tab: "starred"` picks from the Starred group; "search" from the others
  * - Options are directly clickable CommandItems
  * - Shows "Searching..." state while loading
  *
