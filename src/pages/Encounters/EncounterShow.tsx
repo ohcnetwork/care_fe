@@ -34,6 +34,7 @@ import { Card } from "@/components/ui/card";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { useCareAppTabs } from "@/hooks/useCareApps";
 import { cn } from "@/lib/utils";
+import { ClinicalHistoryLink } from "@/pages/Encounters/ClinicalHistoryLink";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
 import { EncounterTab } from "@/pages/Encounters/EncounterNavigation";
 import { EncounterProgressAction } from "@/pages/Encounters/EncounterProgressAction";
@@ -370,6 +371,7 @@ export const EncounterShow = (props: Props) => {
           isLoading={isSelectedEncounterLoading}
           isHistorical={selectedEncounterId !== primaryEncounterId}
           onReturnToCurrent={() => setSelectedEncounter(null)}
+          leadingActions={canReadClinicalData && <ClinicalHistoryLink />}
           actions={
             selectedEncounterId === primaryEncounterId &&
             !primaryEncounter.appointment?.id &&
