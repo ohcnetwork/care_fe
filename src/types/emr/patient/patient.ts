@@ -114,21 +114,6 @@ export function getPartialId(patient: PartialPatientModel | PatientListRead) {
  * The backend can list the same config in both arrays (its instance cache is
  * not filtered by facility), so entries are de-duplicated by config id.
  */
-export function getPatientTags(
-  patient:
-    | Partial<Pick<PatientRead, "instance_tags" | "facility_tags">>
-    | PatientListRead
-    | PublicPatientRead
-    | null
-    | undefined,
-): TagConfig[] {
-  if (!patient) return [];
-  return [
-    ...("instance_tags" in patient ? (patient.instance_tags ?? []) : []),
-    ...("facility_tags" in patient ? (patient.facility_tags ?? []) : []),
-  ];
-}
-
 export function getPatientIdentifiers(
   patient:
     | Partial<
@@ -158,6 +143,21 @@ export function getPatientIdentifiers(
       !config.config.auto_maintained &&
       (!options.use || config.config.use === options.use),
   );
+}
+
+export function getPatientTags(
+  patient:
+    | Partial<Pick<PatientRead, "instance_tags" | "facility_tags">>
+    | PatientListRead
+    | PublicPatientRead
+    | null
+    | undefined,
+): TagConfig[] {
+  if (!patient) return [];
+  return [
+    ...("instance_tags" in patient ? (patient.instance_tags ?? []) : []),
+    ...("facility_tags" in patient ? (patient.facility_tags ?? []) : []),
+  ];
 }
 
 export interface PublicPatientRead {
