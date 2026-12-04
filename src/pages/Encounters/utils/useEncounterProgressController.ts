@@ -13,6 +13,7 @@ import { TokenActiveStatuses, TokenStatus } from "@/types/tokens/token/token";
 import tokenApi from "@/types/tokens/token/tokenApi";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -87,15 +88,20 @@ export function refreshEncounterViews(
 }
 
 export function useEncounterProgressController({
-  encounter,
+  encounter: defaultEncounter,
 }: {
-  encounter: EncounterRead;
-}) {
+  /** The encounter the actions use when they are called without one. */
+  encounter?: EncounterRead;
+} = {}) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
+  // The encounter of the batch in flight, for its success handler.
+  const target = useRef<EncounterRead | undefined>(defaultEncounter);
 
   const { mutate: executeBatch, isPending } = useBatchRequest({
     onSuccess: ({ results }) => {
+      const encounter = target.current;
+      if (!encounter) return;
       const closed = results.find((r) => r.reference_id === "encounter-closed");
       if (closed) {
         queryClient.invalidateQueries({
@@ -118,98 +124,43 @@ export function useEncounterProgressController({
     },
   });
 
-  const addEncounterCloseRequestToBatch = () => {
-    return {
-      api: encounterApi.update,
-      referenceId: "encounter-closed",
-      pathParams: { id: encounter.id },
-      body: {
-        ...encounter,
-        status: EncounterStatus.COMPLETED,
-        period: {
-          start: encounter.period.start,
-          end: encounter.period.end || new Date().toISOString(),
-        },
-      },
-    };
+  const run = (encounter: EncounterRead, requests: BatchRequestObject[]) => {
+    // One batch at a time: a second click or shortcut press while the first
+    // is in flight would send the same updates again.
+    if (!requests.length || isPending) return;
+    target.current = encounter;
+    executeBatch(requests);
   };
 
-  const addAppointmentCloseRequestsToBatch = () => {
-    const appointment = encounter.appointment;
-
-    if (
-      appointment?.id &&
-      !AppointmentFinalStatuses.includes(appointment.status)
-    ) {
-      return {
-        api: scheduleApi.appointments.update,
-        referenceId: "appointment-closed",
-        pathParams: {
-          facilityId: encounter.facility.id,
-          id: appointment.id,
-        },
-        body: {
-          status: AppointmentStatus.FULFILLED,
-          note: appointment.note,
-        },
-      };
-    }
-  };
-
-  const addTokenCloseRequestToBatch = () => {
-    const appointment = encounter.appointment;
-    if (
-      appointment?.token?.id &&
-      TokenActiveStatuses.includes(appointment.token.status)
-    ) {
-      return {
-        api: tokenApi.update,
-        referenceId: "token-closed",
-        pathParams: {
-          facility_id: encounter.facility.id,
-          queue_id: appointment.token.queue.id,
-          id: appointment.token.id,
-        },
-        body: {
-          ...appointment.token,
-          note: appointment.token.note,
-          sub_queue: appointment.token.sub_queue?.id || null,
-          status: TokenStatus.FULFILLED,
-        },
-      };
-    }
-  };
-
-  const addAppointmentAndTokenCloseRequests = () => {
-    const requests: BatchRequestObject[] = [];
-    const appointmentRequest = addAppointmentCloseRequestsToBatch();
-    if (appointmentRequest) requests.push(appointmentRequest);
-    const tokenRequest = addTokenCloseRequestToBatch();
-    if (tokenRequest) requests.push(tokenRequest);
-    return requests;
-  };
-
-  const completeEverything = () => {
+  /**
+   * Completes the encounter, and closes its open appointment and token.
+   * An inpatient encounter goes to the discharge form instead.
+   */
+  const completeEverything = (encounter = defaultEncounter) => {
+    if (!encounter) return;
     if (encounterRequiresDischarge(encounter)) {
       navigateToDischarge(encounter);
       return;
     }
-    executeBatch([
-      addEncounterCloseRequestToBatch(),
-      ...addAppointmentAndTokenCloseRequests(),
+    run(encounter, [
+      encounterCloseRequest(encounter),
+      ...appointmentAndTokenCloseRequests(encounter),
     ]);
   };
 
-  const completeEncounter = () => {
+  /** Completes only the encounter. */
+  const completeEncounter = (encounter = defaultEncounter) => {
+    if (!encounter) return;
     if (encounterRequiresDischarge(encounter)) {
       navigateToDischarge(encounter);
       return;
     }
-    executeBatch([addEncounterCloseRequestToBatch()]);
+    run(encounter, [encounterCloseRequest(encounter)]);
   };
 
-  const completeAppointment = () => {
-    executeBatch(addAppointmentAndTokenCloseRequests());
+  const completeAppointment = (encounter = defaultEncounter) => {
+    if (!encounter) return;
+    run(encounter, appointmentAndTokenCloseRequests(encounter));
   };
 
   return {
@@ -218,4 +169,68 @@ export function useEncounterProgressController({
     completeEncounter,
     isPending,
   };
+}
+
+function encounterCloseRequest(encounter: EncounterRead): BatchRequestObject {
+  return {
+    api: encounterApi.update,
+    referenceId: "encounter-closed",
+    pathParams: { id: encounter.id },
+    body: {
+      ...encounter,
+      status: EncounterStatus.COMPLETED,
+      period: {
+        start: encounter.period.start,
+        end: encounter.period.end || new Date().toISOString(),
+      },
+    },
+  };
+}
+
+function appointmentAndTokenCloseRequests(
+  encounter: EncounterRead,
+): BatchRequestObject[] {
+  const requests: BatchRequestObject[] = [];
+  const appointment = encounter.appointment;
+
+  if (
+    appointment?.id &&
+    !AppointmentFinalStatuses.includes(appointment.status)
+  ) {
+    requests.push({
+      api: scheduleApi.appointments.update,
+      referenceId: "appointment-closed",
+      pathParams: {
+        facilityId: encounter.facility.id,
+        id: appointment.id,
+      },
+      body: {
+        status: AppointmentStatus.FULFILLED,
+        note: appointment.note,
+      },
+    });
+  }
+
+  if (
+    appointment?.token?.id &&
+    TokenActiveStatuses.includes(appointment.token.status)
+  ) {
+    requests.push({
+      api: tokenApi.update,
+      referenceId: "token-closed",
+      pathParams: {
+        facility_id: encounter.facility.id,
+        queue_id: appointment.token.queue.id,
+        id: appointment.token.id,
+      },
+      body: {
+        ...appointment.token,
+        note: appointment.token.note,
+        sub_queue: appointment.token.sub_queue?.id || null,
+        status: TokenStatus.FULFILLED,
+      },
+    });
+  }
+
+  return requests;
 }

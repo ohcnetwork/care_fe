@@ -15,12 +15,10 @@ import {
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import { navigate } from "@/lib/router/navigate";
-import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
 import {
   encounterRequiresDischarge,
-  hasOpenAppointmentOrToken,
-  navigateToDischarge,
   refreshEncounterViews,
+  useEncounterProgressController,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
@@ -43,7 +41,8 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
   const { hasPermission } = usePermissions();
   const { facilityId, facility } = useCurrentFacilitySilently();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isCompleteDialogOpen, setIsCompleteDialogOpen] = useState(false);
+  const { completeEverything, isPending: isCompleting } =
+    useEncounterProgressController();
 
   const isCompleted = encounter.status === EncounterStatus.COMPLETED;
   const { canWriteEncounter } = getPermissions(
@@ -58,9 +57,8 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
     facilityId === encounter.facility.id;
 
   // The cards hold the list response; completing needs the full encounter
-  // (its appointment and token). Load it while the menu is open so the
-  // dialog opens without a wait, and so a click uses the encounter as it is
-  // now. Scoped to the facility, like the encounter page's query under the
+  // (its appointment and token). Load it while the menu is open so a click
+  // completes without a wait, and uses the encounter as it is now. Scoped to the facility, like the encounter page's query under the
   // same key.
   const {
     data: fullEncounter,
@@ -73,7 +71,7 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
       pathParams: { id: encounter.id },
       queryParams: { facility: encounter.facility.id },
     }),
-    enabled: canComplete && (isMenuOpen || isCompleteDialogOpen),
+    enabled: canComplete && isMenuOpen,
   });
   // The loaded encounter can be newer than the card's.
   const requiresDischarge = encounterRequiresDischarge(
@@ -124,11 +122,9 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
       refreshEncounterViews(queryClient, encounter.facility.id);
       return;
     }
-    if (encounterRequiresDischarge(loaded)) {
-      navigateToDischarge(loaded);
-      return;
-    }
-    setIsCompleteDialogOpen(true);
+    // Also closes its open appointment and token. An inpatient encounter
+    // goes to the discharge form instead.
+    completeEverything(loaded);
   };
 
   // Only show actions dropdown if there are any actions available
@@ -137,53 +133,42 @@ export function EncounterActions({ encounter }: EncounterActionsProps) {
   }
 
   return (
-    <>
-      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-gray-500 hover:text-gray-700"
-            aria-label={t("encounter_actions")}
+    <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-gray-500 hover:text-gray-700"
+          aria-label={t("encounter_actions")}
+          disabled={isRestarting || isCompleting}
+        >
+          <Settings2 className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {isCompleted && (
+          <DropdownMenuItem
+            onClick={handleRestart}
             disabled={isRestarting}
+            className="cursor-pointer"
           >
-            <Settings2 className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {isCompleted && (
-            <DropdownMenuItem
-              onClick={handleRestart}
-              disabled={isRestarting}
-              className="cursor-pointer"
-            >
-              <RotateCcw className="mr-2 size-4" />
-              {t("restart_encounter")}
-            </DropdownMenuItem>
-          )}
-          {canComplete && (
-            <DropdownMenuItem
-              onClick={handleComplete}
-              disabled={isLoadingEncounter}
-              className="cursor-pointer"
-            >
-              <CircleCheck className="mr-2 size-4" />
-              {requiresDischarge
-                ? t("mark_for_discharge")
-                : t("complete_encounter")}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {/* Mounted only while open: one card's dialog at a time. */}
-      {isCompleteDialogOpen && fullEncounter && (
-        <MarkEncounterAsCompletedDialog
-          open
-          onOpenChange={setIsCompleteDialogOpen}
-          encounter={fullEncounter}
-          completeEverythingToMark={hasOpenAppointmentOrToken(fullEncounter)}
-        />
-      )}
-    </>
+            <RotateCcw className="mr-2 size-4" />
+            {t("restart_encounter")}
+          </DropdownMenuItem>
+        )}
+        {canComplete && (
+          <DropdownMenuItem
+            onClick={handleComplete}
+            disabled={isLoadingEncounter}
+            className="cursor-pointer"
+          >
+            <CircleCheck className="mr-2 size-4" />
+            {requiresDischarge
+              ? t("mark_for_discharge")
+              : t("complete_encounter")}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

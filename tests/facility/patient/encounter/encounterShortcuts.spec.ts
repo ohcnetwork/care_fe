@@ -26,30 +26,15 @@ async function openNewEncounter(page: Page, encounterClass: "amb" | "imp") {
   await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
 }
 
-async function markEncounterAsComplete(
-  page: Page,
-  confirmWith: "click" | "shortcut" = "click",
-) {
+async function markEncounterAsComplete(page: Page) {
+  // Completes at once, without a confirmation dialog.
   await page.keyboard.press("m");
   await page.keyboard.press("c");
 
-  const dialog = page.getByRole("alertdialog", { name: "Complete Encounter" });
-  await expect(dialog).toBeVisible();
-  // Without an appointment or token there is nothing else to close, so the
-  // dialog asks for confirmation instead of offering the two options.
-  await expect(dialog).toContainText(
-    "Are you sure you would like to mark this encounter as complete?",
-  );
-  await expect(dialog.getByRole("radio")).toHaveCount(0);
-
-  if (confirmWith === "shortcut") {
-    await page.keyboard.press("Shift+Enter");
-  } else {
-    await dialog.getByRole("button", { name: /^Complete Encounter/ }).click();
-  }
   await expect(
     page.getByText("Encounter Completed", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 }
 
 test.describe("Encounter Keyboard Shortcuts", () => {
@@ -194,12 +179,6 @@ test.describe("Mark as Completed Shortcut ('m c')", () => {
     await openNewEncounter(page, "amb");
 
     await markEncounterAsComplete(page);
-  });
-
-  test("should confirm the dialog with Shift+Enter", async ({ page }) => {
-    await openNewEncounter(page, "amb");
-
-    await markEncounterAsComplete(page, "shortcut");
   });
 
   test("should navigate to update encounter page with Discharged status for an Inpatient encounter", async ({

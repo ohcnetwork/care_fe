@@ -196,14 +196,10 @@ test.describe("Planned Encounter Status Transition", () => {
 
       if (status === "discharged") {
         await test.step("Complete the discharged encounter without changing its end date", async () => {
-          // A discharged encounter without an appointment is completed from
-          // the Complete button in the encounter header.
+          await page.getByRole("tab", { name: "Actions", exact: true }).click();
           await page
-            .getByRole("button", { name: "Complete", exact: true })
-            .click();
-          await page
-            .getByRole("alertdialog", { name: "Complete Encounter" })
-            .getByRole("button", { name: /^Complete Encounter/ })
+            .getByRole("tabpanel", { name: "Actions", exact: true })
+            .getByRole("button", { name: "Complete Encounter", exact: true })
             .click();
           await expect(
             page.getByText("Encounter Completed", { exact: true }),

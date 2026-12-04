@@ -1,4 +1,4 @@
-import { NotebookPen } from "lucide-react";
+import { CheckIcon, NotebookPen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
+import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { PLUGIN_Component } from "@/PluginEngine";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { Account } from "./summary-panel-details-tab/account";
@@ -28,7 +29,13 @@ export const SummaryPanelActionsTab = ({
   const { t } = useTranslation();
 
   const {
-    actions: { assignLocation, manageDepartments, manageCareTeam, dispense },
+    actions: {
+      assignLocation,
+      manageDepartments,
+      manageCareTeam,
+      dispense,
+      markAsCompleted,
+    },
     selectedEncounter,
   } = useEncounter();
 
@@ -132,6 +139,28 @@ export const SummaryPanelActionsTab = ({
             <DepartmentsAndTeams />
             <HospitalizationDetails />
             <DischargeDetails />
+          </div>
+        )}
+        {selectedEncounter && (
+          <div
+            className={cn(
+              "flex flex-col gap-2 border-t border-gray-300 border-dashed pt-3 mt-3",
+              !embedded && "sm:@sm:flex-1 sm:@sm:border-none sm:@sm:pt-0",
+            )}
+          >
+            <Button
+              variant="outline_primary"
+              className={cn(
+                "h-auto min-h-9 justify-start whitespace-normal",
+                !embedded && "sm:@sm:justify-center",
+              )}
+              onClick={() => markAsCompleted(true)}
+            >
+              <CheckIcon />
+              {encounterRequiresDischarge(selectedEncounter)
+                ? t("mark_for_discharge")
+                : t("complete_encounter")}
+            </Button>
           </div>
         )}
       </div>

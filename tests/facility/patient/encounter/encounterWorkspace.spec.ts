@@ -2660,13 +2660,13 @@ test.describe("Encounter workspace rendering", () => {
       await expect(page).toHaveURL(
         (url) => url.pathname === `${fixture.basePath}/rounds`,
       );
-      // Completing the encounter moved to the encounter header's Complete
-      // button, so the actions widget no longer offers it.
+      // Complete closes the encounter at once, which the steps below need
+      // open, so only check that it is offered.
       await expect(
         page
           .getByRole("region", { name: "Visit actions", exact: true })
-          .getByRole("button", { name: /^(Mark as Completed|Complete)$/ }),
-      ).toHaveCount(0);
+          .getByRole("button", { name: "Complete Encounter", exact: true }),
+      ).toBeVisible();
       await page
         .getByRole("region", { name: "Pending ward forms", exact: true })
         .getByRole("link", {
