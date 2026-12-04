@@ -45,6 +45,33 @@ async function currentUserId(request: APIRequestContext) {
   return ((await response.json()) as { id: string }).id;
 }
 
+/** The users with a schedule here. The API rejects any other practitioner. */
+async function scheduledUsers(request: APIRequestContext, facilityId: string) {
+  const response = await request.get(
+    `${getApiUrl()}/api/v1/facility/${facilityId}/appointments/available_users/`,
+    { headers: getApiHeaders() },
+  );
+  expect(response.ok()).toBe(true);
+  const { users } = (await response.json()) as {
+    users: { id: string; username: string }[];
+  };
+  return users;
+}
+
+async function scheduledPractitionerId(
+  request: APIRequestContext,
+  facilityId: string,
+) {
+  const practitioner = (await scheduledUsers(request, facilityId)).find(
+    (user) => user.username === "care-doctor",
+  );
+  expect(
+    practitioner,
+    "The scheduled care-doctor fixture must be available",
+  ).toBeDefined();
+  return practitioner!.id;
+}
+
 // The page has one switch, next to its "Auto Refresh" label.
 const autoRefreshSwitch = (page: Page) => page.getByRole("switch");
 
@@ -88,7 +115,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledPractitionerId(request, facilityId);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -122,7 +149,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledPractitionerId(request, facilityId);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -157,7 +184,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledPractitionerId(request, facilityId);
     const listRequests: URLSearchParams[] = [];
     page.on("request", (req) => {
       const url = new URL(req.url());
@@ -206,6 +233,61 @@ test.describe("Appointment list search params", () => {
       await expect(page).not.toHaveURL(/date_from=bogus/);
       await expect(page).not.toHaveURL(/page=abc/);
       await expect(page).not.toHaveURL(/autoRefresh=bogus/);
+    });
+  });
+
+  test("does not request appointments of a practitioner without a schedule", async ({
+    page,
+    request,
+  }) => {
+    // The page selects the current user by default; admin has no schedule.
+    const userId = await currentUserId(request);
+    const scheduled = await scheduledUsers(request, facilityId);
+    expect(
+      scheduled.map((user) => user.id),
+      "The admin fixture must not have a schedule",
+    ).not.toContain(userId);
+    const doctorId = await scheduledPractitionerId(request, facilityId);
+
+    const failed: string[] = [];
+    const unscheduled: string[] = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (!/\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname))
+        return;
+      if (!response.ok()) failed.push(response.url());
+      if (url.searchParams.get("resource_ids")?.includes(userId))
+        unscheduled.push(response.url());
+    });
+
+    await test.step("Shows the empty list for the current user", async () => {
+      await page.goto(listUrl());
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get("practitioners") === userId,
+      );
+      await listTab(page).click();
+      await expect(
+        page.getByText("No appointments found").first(),
+      ).toBeVisible();
+      expect(unscheduled).toHaveLength(0);
+      expect(failed).toHaveLength(0);
+    });
+
+    await test.step("Lists only the scheduled one of a bookmarked pair", async () => {
+      const listRequest = appointmentListRequest(
+        page,
+        (params) => params.get("resource_ids") === doctorId,
+      );
+      await page.goto(
+        listUrl({
+          practitioners: `${userId},${doctorId}`,
+          date_from: "2026-01-01",
+          date_to: "2026-01-20",
+        }),
+      );
+      expect((await listRequest).ok()).toBe(true);
+      expect(unscheduled).toHaveLength(0);
+      expect(failed).toHaveLength(0);
     });
   });
 

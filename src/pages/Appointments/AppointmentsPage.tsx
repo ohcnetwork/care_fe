@@ -229,8 +229,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const practitioners = schedulableUserResources?.filter((r) =>
     practitionerIds.includes(r.id),
   );
-  const resourceIds =
-    resourceId ?? practitioners?.map((p) => p.id).join(",") ?? "";
+  // The URL may name users without a schedule here (the default is the current
+  // user), and the API rejects those, so only query the schedulable ones.
+  const schedulablePractitionerIds = practitioners?.map((p) => p.id) ?? [];
+  const resourceIds = resourceId ?? schedulablePractitionerIds.join(",");
 
   // Enabled only if filtered by a practitioner and a single day
   const slotsFilterEnabled =
@@ -485,7 +487,9 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                 statusGroup={statusGroup}
                 slot={slot?.id}
                 resourceType={resourceType}
-                resourceIds={resourceId ? [resourceId] : practitionerIds}
+                resourceIds={
+                  resourceId ? [resourceId] : schedulablePractitionerIds
+                }
                 date_from={qParams.date_from}
                 date_to={qParams.date_to}
                 canViewAppointments={canViewAppointments}
@@ -514,7 +518,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           tags_behavior={qParams.tags_behavior}
           patient={qParams.patient}
           resourceType={resourceType}
-          resourceIds={resourceId ? [resourceId] : practitionerIds}
+          resourceIds={resourceId ? [resourceId] : schedulablePractitionerIds}
           autoRefresh={shouldAutoRefresh}
         />
       )}
