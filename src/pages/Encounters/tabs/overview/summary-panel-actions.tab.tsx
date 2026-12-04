@@ -154,7 +154,7 @@ export const SummaryPanelActionsTab = ({
                 "h-auto min-h-9 justify-start whitespace-normal",
                 !embedded && "sm:@sm:justify-center",
               )}
-              onClick={() => markAsCompleted(true)}
+              onClick={() => markAsCompleted()}
             >
               <CheckIcon />
               {encounterRequiresDischarge(selectedEncounter)
