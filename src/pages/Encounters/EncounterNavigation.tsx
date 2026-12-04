@@ -15,7 +15,6 @@ export interface EncounterTab {
   icon: LucideIcon;
   component: React.ReactNode;
   hideTitle?: boolean;
-  titleAction?: React.ReactNode;
   shortcutId?: string;
   visible?: boolean;
 }
@@ -87,12 +86,9 @@ export default function EncounterNavigation({
         <TabsContent key={key} value={key} className="@container min-w-0">
           <PageTitle title={tab.label} />
           {!tab.hideTitle && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                {tab.label}
-              </h1>
-              {tab.titleAction}
-            </div>
+            <h1 className="mb-3 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {tab.label}
+            </h1>
           )}
           {tab.component}
         </TabsContent>

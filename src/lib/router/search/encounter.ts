@@ -76,6 +76,9 @@ export const plotsSearch = z.object({
 
 /** The responses tab, of an encounter or in the patient history. */
 export const responseListSearch = z.object({
+  /** The id of the form; its earlier versions' responses are included. */
+  questionnaire: searchString(),
+  /** Links saved before forms were filtered by id. */
   questionnaireSlug: searchString(),
   questionnaireTitle: searchString(),
   responseId: searchString(),
