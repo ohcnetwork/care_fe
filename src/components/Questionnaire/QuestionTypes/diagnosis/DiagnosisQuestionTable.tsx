@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { CircleMinus, Ellipsis, Lock } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/diagnosis/OnsetDateField";
+import { useDateLabel } from "@/components/ui/date-picker-parts";
 
 import { dateQueryString } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,6 @@ import {
 import {
   DIAGNOSIS_SEVERITY_ORDER,
   DIAGNOSIS_STATUS_TONE,
-  ONSET_DATE_FORMAT,
   diagnosisKey,
   onsetDate,
 } from "./diagnosisDisplay";
@@ -363,6 +362,7 @@ function DiagnosisTableRow({
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const formatDate = useDateLabel();
   const id = useId();
   // A new row mounts with its body site picker open; Esc or a pick closes it.
   const [siteOpen, setSiteOpen] = useState(openSite);
@@ -495,7 +495,7 @@ function DiagnosisTableRow({
             <p className="flex h-10 min-w-0 items-center gap-2 px-1 text-sm text-muted-foreground">
               <Lock aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">
-                {onset ? format(onset, ONSET_DATE_FORMAT) : "-"}
+                {onset ? formatDate(onset) : "-"}
                 <span className="sr-only">, {t("diagnosis_onset_locked")}</span>
               </span>
             </p>
@@ -503,11 +503,13 @@ function DiagnosisTableRow({
             <OnsetDateField
               value={onset}
               onChange={(date) =>
-                onUpdate({ onset: { onset_datetime: dateQueryString(date) } })
+                onUpdate({
+                  onset: date
+                    ? { onset_datetime: dateQueryString(date) }
+                    : undefined,
+                })
               }
               disabled={disabled}
-              blockDate={(date) => date > new Date()}
-              dateFormat={ONSET_DATE_FORMAT}
               labelId={`${id}-onset`}
             />
           )}
