@@ -1,20 +1,10 @@
 import {
-  addMonths,
   differenceInCalendarDays,
   format,
   isSameMonth,
   isValid,
-  parse,
   startOfDay,
-  startOfMonth,
-  subDays,
 } from "date-fns";
-import {
-  CalendarIcon,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
 import {
   type AriaAttributes,
   type Ref,
@@ -30,12 +20,22 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import FilterHeader from "@/components/ui/multi-filter/filterHeader";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  EARLIEST_DATE,
+  parseDateInput,
+} from "@/components/ui/date-input-parser";
+import {
+  CALENDAR_DAYS_PROPS,
+  DATE_PICKER_POPOVER_CLASS,
+  DatePickerCalendar,
+  DatePickerFooter,
+  DatePickerTrigger,
+  PREVIEW_DAY_CLASS,
+  useCalendarNavigation,
+  useDateLabel,
+} from "@/components/ui/date-picker-parts";
+import FilterHeader from "@/components/ui/multi-filter/filterHeader";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { SegmentedDateInput } from "@/components/ui/segmented-date-input";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +77,6 @@ export interface DateRangePickerHandle {
 
 type Edge = "from" | "to";
 type FieldText = Record<Edge, string>;
-const YEARS_PER_PAGE = 12;
 
 const fieldDate = (date?: Date) => (date ? format(date, "dd/MM/yyyy") : "");
 const localDate = (date?: Date) =>
@@ -85,28 +84,13 @@ const localDate = (date?: Date) =>
 const sameDay = (a?: Date, b?: Date) =>
   localDate(a)?.getTime() === localDate(b)?.getTime();
 
+/** The numeric forms only: no month names, dates without a year, or durations. */
 function parseDate(text: string): Date | undefined {
-  const value = text.trim().toLowerCase();
-  if (value === "t" || value === "today") return startOfDay(new Date());
-  if (value === "y" || value === "yesterday") {
-    return startOfDay(subDays(new Date(), 1));
-  }
-  const patterns = [
-    { expression: /^\d{1,2}\/\d{1,2}\/\d{4}$/, pattern: "d/M/yyyy" },
-    { expression: /^\d{1,2}-\d{1,2}-\d{4}$/, pattern: "d-M-yyyy" },
-    { expression: /^\d{1,2}\.\d{1,2}\.\d{4}$/, pattern: "d.M.yyyy" },
-    { expression: /^\d{8}$/, pattern: "ddMMyyyy" },
-    { expression: /^\d{1,2}\/\d{1,2}\/\d{2}$/, pattern: "d/M/yy" },
-    { expression: /^\d{1,2}-\d{1,2}-\d{2}$/, pattern: "d-M-yy" },
-    { expression: /^\d{1,2}\.\d{1,2}\.\d{2}$/, pattern: "d.M.yy" },
-    { expression: /^\d{6}$/, pattern: "ddMMyy" },
-  ];
-  for (const { expression, pattern } of patterns) {
-    if (!expression.test(value)) continue;
-    const date = parse(value, pattern, new Date());
-    if (isValid(date) && date.getFullYear() >= 1900) return startOfDay(date);
-  }
-  return undefined;
+  const result = parseDateInput(text, new Date(), {
+    relative: false,
+    loose: false,
+  });
+  return "date" in result ? result.date : undefined;
 }
 
 function maskDate(next: string, previous: string) {
@@ -148,7 +132,7 @@ export function DateRangePicker({
   ref,
   ...props
 }: DateRangePickerProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<DateRangePickerHandle>(null);
@@ -161,13 +145,8 @@ export function DateRangePicker({
     }),
     [],
   );
-  const valueId = useId();
-  const dateLabel = (date: Date, year = true) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      day: "numeric",
-      month: "short",
-      ...(year ? { year: "numeric" } : {}),
-    }).format(date);
+  const formatDate = useDateLabel();
+  const dateLabel = (date: Date, year = true) => formatDate(date, { year });
   const { from, to } = props.value ?? {};
   const label =
     from && to
@@ -201,23 +180,15 @@ export function DateRangePicker({
         setOpen(next);
       }}
     >
-      <PopoverTrigger
-        appearance="field"
+      <DatePickerTrigger
         id={id}
-        aria-labelledby={labelledBy && `${labelledBy} ${valueId}`}
+        label={label}
+        empty={!from && !to}
+        aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-invalid={invalid}
-        className={cn(
-          "max-w-full justify-start font-normal",
-          !from && !to && "text-placeholder-foreground",
-          className,
-        )}
-      >
-        <CalendarIcon aria-hidden="true" className="size-4 shrink-0" />
-        <span id={valueId} className="truncate">
-          {label}
-        </span>
-      </PopoverTrigger>
+        className={className}
+      />
       <PopoverContent
         ref={contentRef}
         align="start"
@@ -226,7 +197,7 @@ export function DateRangePicker({
             'input[data-range-edge="from"]',
           ) ?? false
         }
-        className="max-h-(--available-height) w-80 max-w-[calc(100vw-1rem)] gap-0 overflow-y-auto p-0"
+        className={DATE_PICKER_POPOVER_CLASS}
       >
         {open && panel}
       </PopoverContent>
@@ -246,12 +217,12 @@ function RangePanel({
   className,
   ref,
 }: Omit<DateRangePickerProps, "variant" | "placeholder">) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const formatDate = useDateLabel();
   const id = useId();
   const fromRef = useRef<HTMLInputElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
   const applyRef = useRef<HTMLButtonElement>(null);
-  const captionRef = useRef<HTMLButtonElement>(null);
   const initial = { from: localDate(value?.from), to: localDate(value?.to) };
   const [range, setRange] = useState<DateRangeValue>(initial);
   // A commit can trigger another field's blur commit within one event,
@@ -289,44 +260,17 @@ function RangePanel({
     [minimum, maximum],
   );
   const today = startOfDay(new Date());
-  const firstMonth = startOfMonth(bounds.min ?? new Date(1900, 0, 1));
-  const lastMonth = bounds.max && startOfMonth(bounds.max);
-  const clampMonth = (date: Date) => {
-    const month = startOfMonth(date);
-    if (month < firstMonth) return firstMonth;
-    if (lastMonth && month > lastMonth) return lastMonth;
-    return month;
-  };
-  const [month, setMonth] = useState(() =>
-    clampMonth(initial.from ?? initial.to ?? today),
-  );
-  const [view, setView] = useState<"days" | "years" | "months">("days");
-  const [year, setYear] = useState(month.getFullYear());
-  const firstYear = year - (YEARS_PER_PAGE / 2 - 1);
-  const lastYear = firstYear + YEARS_PER_PAGE - 1;
-  const gridRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const target =
-      grid.querySelector<HTMLButtonElement>(
-        'button[aria-pressed="true"]:enabled',
-      ) ?? grid.querySelector<HTMLButtonElement>("button:enabled");
-    target?.focus({ preventScroll: true });
-  }, [view]);
-  const showDate = (date: Date) => {
-    setMonth(clampMonth(date));
-    setView("days");
-  };
+  const nav = useCalendarNavigation({
+    initial: initial.from ?? initial.to ?? today,
+    min: bounds.min,
+    max: bounds.max,
+  });
+  const { month, view, showDate } = nav;
   // Set while a day click moves focus to End, so the calendar stays put.
   const keepMonth = useRef(false);
 
   const dateLabel = (date: Date, includeYear = true) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      day: "numeric",
-      month: "short",
-      ...(includeYear ? { year: "numeric" } : {}),
-    }).format(date);
+    formatDate(date, { year: includeYear });
   const validate = (input: string) => {
     if (!input.trim()) return "";
     const date = parseDate(input);
@@ -438,49 +382,9 @@ function RangePanel({
         }
       : undefined;
   const disabled = [
-    { before: bounds.min ?? new Date(1900, 0, 1) },
+    { before: bounds.min ?? EARLIEST_DATE },
     ...(bounds.max ? [{ after: bounds.max }] : []),
   ];
-  const closeNavigation = (date: Date) => {
-    showDate(date);
-    captionRef.current?.focus({ preventScroll: true });
-  };
-  const yearLabel = (value: number) =>
-    value.toLocaleString(i18n.language, { useGrouping: false });
-  const yearRangeLabel = (start: number) =>
-    `${yearLabel(start)} – ${yearLabel(start + YEARS_PER_PAGE - 1)}`;
-  const navigationStep = (direction: -1 | 1) => {
-    const previous = direction === -1;
-    if (view === "days") {
-      const next = addMonths(month, direction);
-      return {
-        label: t(previous ? "previous_month" : "next_month"),
-        disabled: next < firstMonth || !!(lastMonth && next > lastMonth),
-        navigate: () => {
-          setMonth(next);
-          setHovered(undefined);
-        },
-      };
-    }
-    if (view === "years") {
-      const nextStart = firstYear + direction * YEARS_PER_PAGE;
-      return {
-        label: `${t(previous ? "previous" : "next")}: ${yearRangeLabel(nextStart)}`,
-        disabled: previous
-          ? firstYear <= firstMonth.getFullYear()
-          : !!lastMonth && lastYear >= lastMonth.getFullYear(),
-        navigate: () => setYear(year + direction * YEARS_PER_PAGE),
-      };
-    }
-    return {
-      label: t(previous ? "previous_year" : "next_year"),
-      disabled: previous
-        ? year <= firstMonth.getFullYear()
-        : !!lastMonth && year >= lastMonth.getFullYear(),
-      navigate: () => setYear(year + direction),
-    };
-  };
-
   return (
     <div
       data-slot="date-range-picker"
@@ -555,193 +459,51 @@ function RangePanel({
           </div>
         ))}
       </div>
-      {/* Paint above the calendar's positioned grid so focus outlines aren't clipped. */}
-      <div className="relative z-10 flex items-center px-3 pt-2">
-        <Button
-          ref={captionRef}
-          type="button"
-          variant="ghost"
-          size="default"
-          className="min-w-0 shrink"
-          aria-expanded={view !== "days"}
-          aria-controls={`${id}-calendar`}
-          onClick={() => {
-            if (view === "days") setYear(month.getFullYear());
-            setView(view === "years" ? "days" : "years");
-            setHovered(undefined);
+      <DatePickerCalendar
+        nav={nav}
+        markedDates={[range.from, range.to]}
+        onNavigate={() => setHovered(undefined)}
+        onMouseLeave={() => setHovered(undefined)}
+      >
+        <Calendar
+          mode="range"
+          month={month}
+          onMonthChange={nav.setMonth}
+          selected={{ from: range.from, to: range.to }}
+          // onSelect (not onDayClick) keeps DayPicker's selection controlled by this draft.
+          onSelect={(_, day) => handleDay(day)}
+          onDayMouseEnter={(day, modifiers) => {
+            if (!modifiers.disabled) setHovered(startOfDay(day));
           }}
-        >
-          {view === "days" ? (
-            <span className="flex min-w-0 whitespace-pre">
-              {new Intl.DateTimeFormat(i18n.language, {
-                month: "short",
-                year: "numeric",
-              })
-                .formatToParts(month)
-                .map(({ type, value }, index) => (
-                  <span
-                    key={index}
-                    className={type === "month" ? "truncate" : "shrink-0"}
-                  >
-                    {value}
-                  </span>
-                ))}
-            </span>
-          ) : (
-            <span className="whitespace-nowrap tabular-nums">
-              {view === "years" ? yearRangeLabel(firstYear) : yearLabel(year)}
-            </span>
-          )}
-          <ChevronDown
-            aria-hidden="true"
-            data-icon="inline-end"
-            className="size-3.5"
-          />
-        </Button>
-        <div className="ms-auto flex shrink-0 items-center">
-          {!isSameMonth(month, today) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="default"
-              className="underline underline-offset-4"
-              onClick={() => closeNavigation(today)}
-            >
-              {t("today")}
-            </Button>
-          )}
-          {([-1, 1] as const).map((direction) => {
-            const step = navigationStep(direction);
-            return (
-              <Button
-                key={direction}
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={step.label}
-                disabled={step.disabled}
-                onClick={step.navigate}
-              >
-                {direction === -1 ? (
-                  <ChevronLeft aria-hidden="true" />
-                ) : (
-                  <ChevronRight aria-hidden="true" />
-                )}
-              </Button>
-            );
-          })}
-        </div>
-      </div>
-      <div id={`${id}-calendar`} onMouseLeave={() => setHovered(undefined)}>
-        {view === "years" ? (
-          <div ref={gridRef} className="grid grid-cols-4 gap-2 px-3 pb-2">
-            {Array.from({ length: YEARS_PER_PAGE }, (_, index) => {
-              const option = firstYear + index;
-              const shown = option === month.getFullYear();
-              return (
-                <Button
-                  key={option}
-                  type="button"
-                  variant={shown ? "primary" : "ghost"}
-                  aria-pressed={shown}
-                  disabled={
-                    option < firstMonth.getFullYear() ||
-                    !!(lastMonth && option > lastMonth.getFullYear())
-                  }
-                  onClick={() => {
-                    setYear(option);
-                    setView("months");
-                  }}
-                >
-                  {yearLabel(option)}
-                </Button>
-              );
-            })}
-          </div>
-        ) : view === "months" ? (
-          <div ref={gridRef} className="grid grid-cols-3 gap-2 px-3 pb-2">
-            {Array.from({ length: 12 }, (_, index) => {
-              const date = new Date(year, index, 1);
-              const shown = isSameMonth(date, month);
-              const current = isSameMonth(date, today);
-              const containsEdge = [range.from, range.to].some(
-                (edge) => edge && isSameMonth(edge, date),
-              );
-              return (
-                <Button
-                  key={index}
-                  type="button"
-                  variant={shown ? "primary" : current ? "outline" : "ghost"}
-                  size="default"
-                  className="relative min-w-0"
-                  aria-pressed={shown}
-                  disabled={
-                    date < firstMonth || !!(lastMonth && date > lastMonth)
-                  }
-                  onClick={() => closeNavigation(date)}
-                >
-                  {new Intl.DateTimeFormat(i18n.language, {
-                    month: "short",
-                  }).format(date)}
-                  {containsEdge && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-1 size-1 rounded-full bg-current"
-                    />
-                  )}
-                </Button>
-              );
-            })}
-          </div>
-        ) : (
-          <Calendar
-            mode="range"
-            month={month}
-            onMonthChange={setMonth}
-            selected={{ from: range.from, to: range.to }}
-            // onSelect (not onDayClick) keeps DayPicker's selection controlled by this draft.
-            onSelect={(_, day) => handleDay(day)}
-            onDayMouseEnter={(day, modifiers) => {
-              if (!modifiers.disabled) setHovered(startOfDay(day));
-            }}
-            disabled={disabled}
-            startMonth={bounds.min}
-            endMonth={bounds.max}
-            numberOfMonths={1}
-            fixedWeeks
-            hideNavigation
-            showYearSwitcher={false}
-            monthCaptionClassName="hidden"
-            monthGridClassName="mt-0"
-            weekClassName="mt-0"
-            weekdaysClassName="h-8 items-center"
-            className="w-full px-3 pt-0 pb-2 [--cell-size:--spacing(10)]"
-            modifiers={{
-              preview: (day) =>
-                !!preview && day >= preview.from && day <= preview.to,
-            }}
-            modifiersClassNames={{ preview: "bg-primary/10" }}
-            // Outlined, as the month view marks the current month; the
-            // calendar's muted fill alone reads like hover.
-            todayClassName="[&>button]:font-semibold [&>button]:ring-1 [&>button]:ring-primary [&>button]:ring-inset [&:not([data-selected])>button]:bg-transparent [&:not([data-selected])>button]:text-primary"
-          />
-        )}
-      </div>
-      <div className="sticky bottom-0 z-10 flex shrink-0 items-center gap-2 border-t bg-background p-3">
-        <div aria-live="polite" className="min-w-0 flex-1 text-xs">
-          <div>{summary}</div>
-          {range.from && range.to ? (
-            <div className="mt-0.5 text-muted-foreground">
-              {t("count_days", {
-                count: differenceInCalendarDays(range.to, range.from) + 1,
-              })}
-            </div>
-          ) : range.from ? (
-            <div className="mt-0.5 text-muted-foreground">
-              {t("pick_end_date")}
-            </div>
-          ) : null}
-        </div>
+          disabled={disabled}
+          startMonth={bounds.min}
+          endMonth={bounds.max}
+          {...CALENDAR_DAYS_PROPS}
+          modifiers={{
+            preview: (day) =>
+              !!preview && day >= preview.from && day <= preview.to,
+          }}
+          modifiersClassNames={{ preview: PREVIEW_DAY_CLASS }}
+        />
+      </DatePickerCalendar>
+      <DatePickerFooter
+        summary={
+          <>
+            <div>{summary}</div>
+            {range.from && range.to ? (
+              <div className="mt-0.5 text-muted-foreground">
+                {t("count_days", {
+                  count: differenceInCalendarDays(range.to, range.from) + 1,
+                })}
+              </div>
+            ) : range.from ? (
+              <div className="mt-0.5 text-muted-foreground">
+                {t("pick_end_date")}
+              </div>
+            ) : null}
+          </>
+        }
+      >
         <Button
           ref={applyRef}
           type="button"
@@ -754,7 +516,7 @@ function RangePanel({
         >
           {t("apply")}
         </Button>
-      </div>
+      </DatePickerFooter>
     </div>
   );
 }
