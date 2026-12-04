@@ -25,6 +25,19 @@ import {
   isSingleSelectFilter,
 } from "./utils/Utils";
 
+// Pickers with a search box that shares its text with the menu.
+const SEARCHABLE_FILTER_TYPES = new Set<string>([
+  "command",
+  "tag",
+  "department",
+  "location",
+  "care_team",
+  "facility_user",
+  "questionnaire",
+  "organization",
+  "activity_definition",
+]);
+
 interface DomainFilterValueProps {
   state: FilterState;
   values: CareFilterValue[];
@@ -140,15 +153,7 @@ export function DomainFilterValue({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  return filter.type === "command" ||
-    filter.type === "tag" ||
-    filter.type === "department" ||
-    filter.type === "location" ||
-    filter.type === "care_team" ||
-    filter.type === "facility_user" ||
-    filter.type === "questionnaire" ||
-    filter.type === "organization" ||
-    filter.type === "activity_definition" ? (
+  return SEARCHABLE_FILTER_TYPES.has(filter.type) ? (
     <FilterMenuSearchProvider>{menu}</FilterMenuSearchProvider>
   ) : (
     menu

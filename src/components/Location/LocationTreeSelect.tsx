@@ -53,6 +53,8 @@ interface ChildrenPage {
   items: LocationRead[];
   count: number;
   loading: boolean;
+  /** The last load failed; a retry loads the same offset again. */
+  failed: boolean;
 }
 
 interface MutableNode {
@@ -64,8 +66,8 @@ interface MutableNode {
 
 const PAGE_LIMIT = 20;
 
-function getAncestors(location: LocationSource) {
-  const ancestors: LocationSource[] = [];
+function getAncestors<L extends { id: string; parent?: L }>(location: L) {
+  const ancestors: L[] = [];
   for (let parent = location.parent; parent?.id; parent = parent.parent) {
     ancestors.unshift(parent);
   }
@@ -143,6 +145,7 @@ function useChildPages(facilityId: string, status: "active" | undefined) {
         items: [],
         count: 0,
         loading: false,
+        failed: false,
       };
       return { ...previous, [parentId]: { ...page, ...change(page) } };
     });
@@ -152,7 +155,7 @@ function useChildPages(facilityId: string, status: "active" | undefined) {
     const current = pages[parentId];
     if (current && current.items.length >= current.count) return;
     inFlight.current.add(parentId);
-    update(parentId, () => ({ loading: true }));
+    update(parentId, () => ({ loading: true, failed: false }));
     const offset = current?.items.length ?? 0;
     try {
       const result = await queryClient.query({
@@ -181,11 +184,8 @@ function useChildPages(facilityId: string, status: "active" | undefined) {
         loading: false,
       }));
     } catch {
-      // Stop paging this level so a failing request is not retried endlessly.
-      update(parentId, (page) => ({
-        count: page.items.length,
-        loading: false,
-      }));
+      // The count stays, so the retry resumes at the failed offset.
+      update(parentId, () => ({ loading: false, failed: true }));
     } finally {
       inFlight.current.delete(parentId);
     }
@@ -245,11 +245,17 @@ export default function LocationTreeSelect<T extends LocationValue>(
   );
   const tree = buildTree([...records, ...fetchedLocations, ...placeholders]);
 
-  const locationsById = new Map<string, T | LocationRead>(
-    [...records, ...fetchedLocations].map(
-      (location): [string, LocationRead] => [location.id, location],
-    ),
-  );
+  // Ancestors come first so a listed record of the same id replaces them.
+  const locationsById = new Map<string, T | LocationRead>();
+  const loadedLocations = [...records, ...fetchedLocations];
+  for (const location of loadedLocations) {
+    for (const ancestor of getAncestors(location)) {
+      locationsById.set(ancestor.id, ancestor);
+    }
+  }
+  for (const location of loadedLocations) {
+    locationsById.set(location.id, location);
+  }
   for (const location of value) locationsById.set(location.id, location);
 
   const pagination: TreeSelectPagination = {
@@ -263,8 +269,14 @@ export default function LocationTreeSelect<T extends LocationValue>(
       parentId === null
         ? root.isFetching || root.isFetchingNextPage
         : !!children.pages[parentId]?.loading,
+    hasFailed: (parentId) =>
+      parentId === null
+        ? root.isError && !root.isFetching
+        : !search && !!children.pages[parentId]?.failed,
     loadMore: (parentId) => {
       if (parentId !== null) void children.load(parentId);
+      // A failed first page has no next page to fetch, so load it again.
+      else if (root.isError && !root.isFetchNextPageError) void root.refetch();
       else if (root.hasNextPage && !root.isFetchingNextPage)
         void root.fetchNextPage();
     },
