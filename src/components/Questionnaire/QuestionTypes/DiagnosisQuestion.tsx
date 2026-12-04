@@ -58,7 +58,7 @@ interface DiagnosisQuestionProps {
   /**
    * Opens the add diagnosis picker when the question first shows with no
    * diagnoses, on desktop, saving the click. The host sets it where that
-   * is the next step, such as the first question of a form being filled.
+   * is the next step, such as a diagnosis form being filled.
    */
   autoOpenAdd?: boolean;
 }
