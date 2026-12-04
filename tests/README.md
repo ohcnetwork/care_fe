@@ -155,7 +155,7 @@ npx playwright show-trace trace.zip
 
 See `playwright.config.ts` for configuration options:
 
-- **baseURL**: http://localhost:4000
+- **baseURL**: http://localhost:4000. Set `PLAYWRIGHT_PORT` to serve the preview build on another port, for example to run two checkouts at once.
 - **Browsers**: Runs tests on Chromium by default (as configured in `playwright.config.ts`)
 - **Retries**: 2 on CI, 0 locally
 - **Trace**: Captured on first retry
