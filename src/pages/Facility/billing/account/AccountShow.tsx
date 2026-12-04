@@ -80,7 +80,6 @@ import {
   isAccountBillingClosed,
 } from "@/pages/Facility/billing/account/utils";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
-import { getPatientIdentifiers } from "@/types/emr/patient/patient";
 import { ReportType } from "@/types/emr/report/report";
 import AccountSheet from "./AccountSheet";
 import TransferPaymentSheet from "./TransferPaymentSheet";
@@ -388,12 +387,6 @@ function AccountShow({
     },
   };
 
-  const hasPatientTags =
-    account.patient.instance_tags.length > 0 ||
-    !!account.patient.facility_tags?.length;
-  const hasPatientIdentifiers =
-    getPatientIdentifiers(account.patient).length > 0;
-
   return (
     <div className="space-y-3">
       <BackButton size="xs">
@@ -404,15 +397,7 @@ function AccountShow({
         <PatientHeader
           patient={account.patient}
           facilityId={facilityId}
-          className={cn(
-            "min-w-0 p-0 bg-transparent shadow-none md:grow",
-            // Identifiers only show from xl, so they need the room only there.
-            hasPatientTags
-              ? "md:basis-[44rem]"
-              : hasPatientIdentifiers
-                ? "md:basis-auto xl:basis-[44rem]"
-                : "md:basis-auto",
-          )}
+          className="min-w-0 p-0 bg-transparent shadow-none md:grow md:basis-auto"
         />
         <div className="flex gap-2 md:ml-auto">
           {isAccountBillableAndActive && (

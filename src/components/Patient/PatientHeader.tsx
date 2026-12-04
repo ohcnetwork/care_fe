@@ -18,6 +18,7 @@ import { PatientHoverCard } from "@/pages/Facility/services/serviceRequests/Pati
 import {
   BloodGroupChoices,
   getPatientIdentifiers,
+  getPatientTags,
   PatientListRead,
   PatientRead,
   PublicPatientRead,
@@ -187,9 +188,7 @@ export function PatientHeader({
   }
 
   const identifiers = getPatientIdentifiers(patient);
-  const hasTags =
-    ("instance_tags" in patient && patient.instance_tags.length > 0) ||
-    ("facility_tags" in patient && !!patient.facility_tags?.length);
+  const hasTags = getPatientTags(patient).length > 0;
 
   return (
     <div
@@ -210,7 +209,7 @@ export function PatientHeader({
         {(identifiers.length > 0 || hasTags) && (
           <div
             className={cn(
-              "flex flex-wrap xl:gap-5 gap-2 md:flex-1 md:basis-64",
+              "flex flex-wrap xl:gap-5 gap-2 md:flex-1 md:min-w-64",
               // Identifiers are hidden from md to xl, so without tags there is nothing to show.
               !hasTags && "md:max-xl:hidden",
             )}
