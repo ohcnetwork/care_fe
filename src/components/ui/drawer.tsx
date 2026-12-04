@@ -373,13 +373,14 @@ function DrawerContent({
               "data-[swipe-direction=right]:rounded-l-[min(var(--radius-xl),24px)] data-[swipe-direction=right]:rounded-r-none",
               "text-popover-foreground text-sm shadow-xl outline-none select-none",
               "transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
-              "[--drawer-bleed-background:transparent] [--drawer-inset:0px]",
+              "[--drawer-inset:0px]",
               "[--drawer-stacked-shadow:0_-20px_25px_-5px_rgb(0_0_0/0.1),0_-8px_10px_-6px_rgb(0_0_0/0.1)]",
               "[interpolate-size:allow-keywords]",
               "dark:border-border data-[swipe-direction=down]:data-nested-drawer-open:shadow-(--drawer-stacked-shadow)",
               // Nested
               "data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95",
-              // Bleed
+              // Bleed: the popup's background continues past its edge, so
+              // Safari's bottom bar and overscroll show the drawer, not the page.
               "after:pointer-events-none after:absolute after:bg-(--drawer-bleed-background,var(--color-popover))",
               "data-[swipe-axis=x]:after:inset-y-0 data-[swipe-axis=x]:after:w-(--bleed)",
               "data-[swipe-axis=y]:after:inset-x-0 data-[swipe-axis=y]:after:h-(--bleed)",
@@ -391,7 +392,8 @@ function DrawerContent({
               "data-[swipe-axis=y]:data-snap-points:[--drawer-content-height:100dvh]",
               "data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]",
               // Stack
-              "[--bleed:3rem] [--peek:1rem]",
+              // --bleed matches the backdrop's iOS overshoot (-inset-y-24).
+              "[--bleed:6rem] [--peek:1rem]",
               "[--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))]",
               "[--stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--stack-progress))*var(--peek)))]",
               "[--stack-progress:clamp(0,var(--drawer-swipe-progress),1)]",
@@ -446,8 +448,10 @@ function DrawerContent({
                     // Callers override the popup's max-height, so the room left
                     // above the keyboard is enforced on the content instead.
                     "group-data-[swipe-axis=y]/drawer-popup:max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-3rem)]",
-                    // max-height follows the keyboard inset on the spacer's curve.
-                    "[transition:opacity_300ms_cubic-bezier(0.45,1.005,0,1.005),max-height_450ms_cubic-bezier(0.22,1,0.36,1)] select-text motion-reduce:transition-opacity",
+                    // Max-height follows the keyboard inset without a transition:
+                    // Base UI measures right after setting the inset, and a
+                    // half-grown layout reads as overlap it pads for.
+                    "transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text",
                     "group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100",
                     "group-data-swiping/drawer-popup:select-none",
                   )}
@@ -457,12 +461,12 @@ function DrawerContent({
               </DrawerContentSizeContext.Provider>
             </InsideDrawerContext.Provider>
             {swipeDirection === "down" && (
-              // Base UI sets the inset as the keyboard starts to rise, so the
-              // spacer grows on the popup's own curve instead of at once.
+              // Reserves the keyboard inset inside the panel, so its edge
+              // stays put. Not animated, for the same reason as max-height.
               <div
                 aria-hidden="true"
                 data-slot="drawer-keyboard-spacer"
-                className="h-(--drawer-keyboard-inset,0px) shrink-0 transition-[height] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                className="h-(--drawer-keyboard-inset,0px) shrink-0"
               />
             )}
           </DrawerPrimitive.Popup>
