@@ -114,7 +114,6 @@ export function getPartialId(patient: PartialPatientModel | PatientListRead) {
  * The backend can list the same config in both arrays (its instance cache is
  * not filtered by facility), so entries are de-duplicated by config id.
  */
-/** All tags of a patient: instance tags first, then facility tags. */
 export function getPatientTags(
   patient:
     | Partial<Pick<PatientRead, "instance_tags" | "facility_tags">>

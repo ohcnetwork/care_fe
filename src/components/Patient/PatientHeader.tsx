@@ -207,18 +207,7 @@ export function PatientHeader({
           />
         </div>
         {(identifiers.length > 0 || hasTags) && (
-          <div
-            className={cn(
-              "md:grow",
-              // Identifiers are hidden from md to xl, so without tags there is nothing to show.
-              !hasTags && "md:max-xl:hidden",
-            )}
-          >
-            {/*
-              The max-width caps what this box asks for beside the name at
-              its content width, up to 16rem. The min-width (a percentage, so
-              it does not count toward that ask) then lets it fill the box.
-            */}
+          <div className={cn("md:grow", !hasTags && "md:max-xl:hidden")}>
             <div className="flex flex-wrap xl:gap-5 gap-2 md:max-w-96 md:min-w-full">
               {identifiers.map((identifier) => (
                 <div
@@ -233,10 +222,14 @@ export function PatientHeader({
                   </span>
                 </div>
               ))}
-              <PatientTagsDisplay
-                patient={patient}
-                className="text-xs flex-1"
-              />
+              {hasTags && (
+                <div className="flex-1 max-md:basis-auto">
+                  <PatientTagsDisplay
+                    patient={patient}
+                    className="text-xs max-md:max-w-56 max-md:min-w-full"
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}
