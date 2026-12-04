@@ -52,6 +52,10 @@ const input = (page: Page) =>
   page.getByRole("textbox", { name: "Type a date or how long ago" });
 const panel = (page: Page) => page.locator('[data-slot="date-picker-single"]');
 const hint = (page: Page) => panel(page).locator("p[aria-live]");
+const rows = (page: Page) =>
+  panel(page).getByRole("menu", { name: "Quick picks" }).getByRole("menuitem");
+const row = (page: Page, name: string) =>
+  panel(page).getByRole("menuitem", { name: new RegExp(`^${name}`) });
 const day = (page: Page, date: string) => page.locator(`[data-day="${date}"]`);
 const saved = (page: Page) => page.getByLabel("Saved onset");
 
@@ -61,7 +65,13 @@ async function open(page: Page, query = "") {
   await expect(input(page)).toBeFocused();
 }
 
-test("opens on the input with an example, and a blocked-future note when empty", async ({
+async function openCalendar(page: Page, query = "") {
+  await open(page, query);
+  await row(page, "Custom Date").click();
+  await expect(panel(page).getByRole("button", { name: "Back" })).toBeVisible();
+}
+
+test("opens on the input, then preset rows with their dates and Custom Date", async ({
   page,
 }) => {
   await open(page);
@@ -72,24 +82,35 @@ test("opens on the input with an example, and a blocked-future note when empty",
   await expect(hint(page)).toHaveText(
     "Also 14/11, 12 Mar 2025, 2w or yesterday",
   );
-  await expect(panel(page)).toContainText("Future dates are blocked for onset");
-  await expect(
-    panel(page).getByRole("button", { name: "Clear" }),
-  ).toBeDisabled();
+  await expect(rows(page)).toHaveText([
+    "Today4 Dec 2026",
+    "Yesterday3 Dec 2026",
+    "1 week ago27 Nov 2026",
+    "1 month ago4 Nov 2026",
+    "6 months ago4 Jun 2026",
+    "1 year ago4 Dec 2025",
+    "Custom Date",
+  ]);
+  // Onset is required: no Clear.
+  await expect(panel(page).getByRole("button", { name: "Clear" })).toHaveCount(
+    0,
+  );
 });
 
-test("a typed duration previews on the calendar and Enter saves it", async ({
+test("a typed duration saves on Enter, and previews on the calendar", async ({
   page,
 }) => {
   await open(page);
   await input(page).fill("3w");
   await expect(hint(page)).toContainText("Fri, 13 Nov, 2026 · 3 weeks ago");
   await expect(input(page)).toHaveAttribute("aria-invalid", "false");
+  await row(page, "Custom Date").click();
   await expect(panel(page)).toContainText("Nov 2026");
   await expect(day(page, "2026-11-13")).toHaveClass(/bg-primary\/10/);
   // A preview isn't saved.
   await expect(saved(page)).toHaveText('{"count":0}');
 
+  await panel(page).getByRole("button", { name: "Back" }).click();
   await input(page).press("Enter");
   await expect(panel(page)).toHaveCount(0);
   await expect(saved(page)).toHaveText('{"onset":"2026-11-13","count":1}');
@@ -149,35 +170,39 @@ test("Escape closes without saving and returns focus", async ({ page }) => {
   await expect(saved(page)).toHaveText('{"onset":"2026-11-20","count":0}');
 });
 
-test("a quick pick saves, closes, and shows as active", async ({ page }) => {
+test("a preset saves and closes, and is checked when it is the onset", async ({
+  page,
+}) => {
   await open(page);
-  const picks = panel(page).getByRole("group", { name: "Quick picks" });
-  await expect(picks.getByRole("button")).toHaveText([
-    "Today",
-    "Yesterday",
-    "1 week ago",
-    "1 month ago",
-    "6 months ago",
-    "1 year ago",
-  ]);
-  await picks.getByRole("button", { name: "1 month ago" }).click();
+  await row(page, "1 month ago").click();
   await expect(panel(page)).toHaveCount(0);
   await expect(saved(page)).toHaveText('{"onset":"2026-11-04","count":1}');
 
   await trigger(page).click();
-  await expect(
-    picks.getByRole("button", { name: "1 month ago" }),
-  ).toHaveAttribute("aria-current", "date");
-  await expect(
-    picks.getByRole("button", { name: "Today" }),
-  ).not.toHaveAttribute("aria-current");
-  await expect(panel(page)).toContainText("Selected 4 Nov 2026 · 1 month ago");
+  await expect(row(page, "1 month ago")).toHaveAttribute(
+    "aria-current",
+    "date",
+  );
+  await expect(row(page, "Today")).not.toHaveAttribute("aria-current");
+  await expect(row(page, "Custom Date")).not.toHaveAttribute("aria-current");
+});
+
+test("an onset that isn't a preset checks Custom Date and shows its date", async ({
+  page,
+}) => {
+  await open(page, "value");
+  await expect(row(page, "Custom Date")).toHaveAttribute(
+    "aria-current",
+    "date",
+  );
+  await expect(row(page, "Custom Date")).toContainText("20 Nov 2026");
 });
 
 test("a calendar day saves and closes; future days and months are blocked", async ({
   page,
 }) => {
-  await open(page);
+  await openCalendar(page);
+  await expect(panel(page)).toContainText("Future dates are blocked for onset");
   await expect(day(page, "2026-12-05").getByRole("button")).toBeDisabled();
   await expect(
     panel(page).getByRole("button", { name: "Next month" }),
@@ -188,17 +213,15 @@ test("a calendar day saves and closes; future days and months are blocked", asyn
 });
 
 test("the year view runs from 1900 to this year", async ({ page }) => {
-  await open(page);
+  await openCalendar(page);
   await panel(page).getByRole("button", { name: "Dec 2026" }).click();
   await expect(
     panel(page).getByRole("button", { name: "2027" }),
   ).toBeDisabled();
   await panel(page).getByRole("button", { name: "2026" }).click();
-  await expect(panel(page).getByRole("button", { name: "Dec" })).toBeEnabled();
-  await expect(panel(page).getByRole("button", { name: "Nov" })).toBeEnabled();
   await panel(page).getByRole("button", { name: "Nov" }).click();
   await panel(page).getByRole("button", { name: "Nov 2026" }).click();
-  for (let page_ = 0; page_ < 12; page_++) {
+  for (let index = 0; index < 12; index++) {
     const previous = panel(page).getByRole("button", { name: /^Previous:/ });
     if (await previous.isDisabled()) break;
     await previous.click();
@@ -209,76 +232,104 @@ test("the year view runs from 1900 to this year", async ({ page }) => {
   await expect(year("1899")).toBeDisabled();
 });
 
-test("Tab goes input, quick picks, calendar, then Clear", async ({ page }) => {
+test("arrow keys move from the input through the rows; Custom Date and Back keep focus", async ({
+  page,
+}) => {
   await open(page, "value");
-  await page.keyboard.press("Tab");
-  await expect(
-    panel(page).getByRole("button", { name: "Today" }).first(),
-  ).toBeFocused();
-  for (let index = 0; index < 5; index++) await page.keyboard.press("Tab");
-  await expect(
-    panel(page).getByRole("button", { name: "1 year ago" }),
-  ).toBeFocused();
-  // The calendar: its caption, Today, previous and next month, then the days.
+  await page.keyboard.press("ArrowDown");
+  await expect(row(page, "Today")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(row(page, "Yesterday")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(input(page)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(row(page, "Custom Date")).toBeFocused();
+
+  // Enter opens the calendar on the onset's day; arrows move through days.
+  await page.keyboard.press("Enter");
+  await expect(day(page, "2026-11-20").getByRole("button")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(day(page, "2026-11-19").getByRole("button")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(saved(page)).toHaveText('{"onset":"2026-11-19","count":1}');
+
+  await trigger(page).click();
+  await expect(input(page)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await panel(page).getByRole("button", { name: "Back" }).click();
+  await expect(row(page, "Custom Date")).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(saved(page)).toHaveText('{"onset":"2026-12-04","count":2}');
+});
+
+test("Tab in the calendar goes Back, caption, Today, months, then the days", async ({
+  page,
+}) => {
+  await openCalendar(page, "value");
+  await panel(page).getByRole("button", { name: "Back" }).focus();
   for (const name of ["Nov 2026", "Today", "Previous month", "Next month"]) {
     await page.keyboard.press("Tab");
     await expect(
-      panel(page).getByRole("button", { name, exact: true }).last(),
+      panel(page).getByRole("button", { name, exact: true }),
     ).toBeFocused();
   }
   await page.keyboard.press("Tab");
-  const focusedDay = page.locator("[data-day] button:focus");
-  await expect(focusedDay).toHaveCount(1);
-  // Arrow keys still move through the days.
-  await page.keyboard.press("ArrowLeft");
-  await expect(focusedDay).toHaveCount(1);
-  await page.keyboard.press("Tab");
-  await expect(
-    panel(page).getByRole("button", { name: "Clear" }),
-  ).toBeFocused();
+  await expect(day(page, "2026-11-20").getByRole("button")).toBeFocused();
 });
 
-test("Clear removes the onset and keeps the picker open", async ({ page }) => {
-  await open(page, "value");
+test("a clearable picker clears and stays open", async ({ page }) => {
+  await open(page, "value&generic");
   await expect(panel(page)).toContainText("Selected 20 Nov 2026 · 2 weeks ago");
   await panel(page).getByRole("button", { name: "Clear" }).click();
   await expect(saved(page)).toHaveText('{"count":1}');
-  await expect(panel(page)).toContainText("Future dates are blocked for onset");
+  await expect(panel(page)).toContainText("No date selected");
+  await expect(
+    panel(page).getByRole("button", { name: "Clear" }),
+  ).toBeDisabled();
   await expect(input(page)).toBeFocused();
 });
 
-test("matches the range picker's popover and control sizes, also on a phone", async ({
+test("matches the range filter's rows and the range picker's controls, also on a phone", async ({
   page,
 }) => {
-  for (const [width, height] of [
-    [375, 48],
-    [1280, 40],
+  for (const [width, height, rowHeight] of [
+    [375, 48, 44],
+    [1280, 40, 40],
   ]) {
     await page.setViewportSize({ width, height: 900 });
-    await open(page, "value");
+    await open(page, "value&generic");
     const box = await page
       .locator('[data-slot="popover-content"]')
       .boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     expect(box!.width).toBeLessThanOrEqual(320);
-    // The range picker's input, buttons and calendar caption.
     await expect(panel(page).locator('[data-slot="input-group"]')).toHaveCSS(
       "height",
       `${height}px`,
     );
-    for (const name of ["Clear", "Nov 2026"]) {
-      await expect(
-        panel(page).getByRole("button", { name, exact: true }),
-      ).toHaveCSS("height", `${height}px`);
+    await expect(panel(page).getByRole("button", { name: "Clear" })).toHaveCSS(
+      "height",
+      `${height}px`,
+    );
+    for (const name of ["Today", "Custom Date"]) {
+      // Layout height: the popover may still be scaling in.
+      expect(await row(page, name).evaluate((el) => el.offsetHeight)).toBe(
+        rowHeight,
+      );
     }
+    await row(page, "Custom Date").click();
+    await expect(
+      panel(page).getByRole("button", { name: "Nov 2026", exact: true }),
+    ).toHaveCSS("height", `${height}px`);
     await expect(
       panel(page).getByRole("button", { name: "Next month", exact: true }),
     ).toHaveCSS("width", `${height}px`);
-    // Quick picks are small, but no smaller than the calendar's days on a phone.
-    await expect(
-      panel(page).getByRole("button", { name: "Yesterday" }),
-    ).toHaveCSS("height", width < 768 ? "40px" : "36px");
     await page.keyboard.press("Escape");
   }
 });

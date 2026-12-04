@@ -503,11 +503,7 @@ function DiagnosisTableRow({
             <OnsetDateField
               value={onset}
               onChange={(date) =>
-                onUpdate({
-                  onset: date
-                    ? { onset_datetime: dateQueryString(date) }
-                    : undefined,
-                })
+                onUpdate({ onset: { onset_datetime: dateQueryString(date) } })
               }
               disabled={disabled}
               labelId={`${id}-onset`}

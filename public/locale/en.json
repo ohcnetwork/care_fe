@@ -1314,6 +1314,7 @@
   "current_year_yy_help": "Current year (2 digits)",
   "current_year_yyyy_help": "Current year (4 digits)",
   "custom": "Custom",
+  "custom_date": "Custom Date",
   "custom_date_range": "Custom Date Range",
   "custom_options": "Custom Options",
   "custom_valueset_interpretations": "Custom valueset interpretations",

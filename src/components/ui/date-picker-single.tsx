@@ -1,5 +1,13 @@
 import { isSameDay, startOfDay, subDays, subMonths, subYears } from "date-fns";
-import { type AriaAttributes, useId, useRef, useState } from "react";
+import { Check, ChevronRight } from "lucide-react";
+import {
+  type AriaAttributes,
+  type KeyboardEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +31,12 @@ import {
 } from "@/components/ui/date-picker-parts";
 import { InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
+import FilterHeader from "@/components/ui/multi-filter/filterHeader";
+import {
+  FILTER_DRAWER_ITEM_SELECTOR,
+  FilterMenuItem,
+  FilterSurfaceContext,
+} from "@/components/ui/multi-filter/filterSurface";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +50,7 @@ export interface DatePickerSingleProps {
   value?: Date;
   /** Called with the picked day (local start of day), or undefined on Clear. */
   onChange: (date: Date | undefined) => void;
-  /** Quick picks under the input. Defaults to today back to a year ago. */
+  /** Rows under the input. Defaults to today back to a year ago. */
   presets?: DatePreset[];
   disableFuture?: boolean;
   disablePast?: boolean;
@@ -45,7 +59,7 @@ export interface DatePickerSingleProps {
   placeholder?: string;
   /** Accept durations such as "3 weeks ago" in the input. Default true. */
   allowRelativeInput?: boolean;
-  /** Show Clear in the footer. Default true. */
+  /** Show Clear in the footer. Default true; turn it off for a required date. */
   clearable?: boolean;
   disabled?: boolean;
   /** Replaces "Date can't be in the future", e.g. to name the field. */
@@ -75,10 +89,10 @@ function useDefaultPresets(): DatePreset[] {
 }
 
 /**
- * One date, from DateRangePicker's parts: the same field, popover, calendar
- * and footer, with a typed date ("14/11/2026", "12 Mar 2025", "3 weeks
- * ago") and quick picks above the calendar. A typed date previews on the
- * calendar until Enter; a quick pick or a day saves and closes.
+ * One date, laid out like the date range filter: a typed date ("14/11/2026",
+ * "12 Mar 2025", "3 weeks ago") that Enter saves, then preset rows, then
+ * "Custom Date", which opens DateRangePicker's calendar in the same popover.
+ * A preset or a calendar day saves and closes.
  */
 export function DatePickerSingle({
   value,
@@ -158,9 +172,12 @@ function SinglePanel({
   const { t, i18n } = useTranslation();
   const formatDate = useDateLabel();
   const id = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const customRef = useRef<HTMLDivElement>(null);
   const defaultPresets = useDefaultPresets();
   const presets = customPresets ?? defaultPresets;
+  const [view, setView] = useState<"options" | "calendar">("options");
 
   const today = startOfDay(new Date());
   const latest = (...dates: (Date | false | undefined)[]) =>
@@ -182,13 +199,14 @@ function SinglePanel({
     max: bounds.max,
   });
   const [text, setText] = useState("");
-  const result = parseDateInput(text, today, {
+  const parseOptions = {
     relative: allowRelativeInput,
     disableFuture,
     disablePast,
     minDate: bounds.min,
     maxDate: bounds.max,
-  });
+  };
+  const result = parseDateInput(text, today, parseOptions);
   const preview = "date" in result ? result.date : undefined;
   const error: DateInputError | undefined =
     "error" in result &&
@@ -196,6 +214,25 @@ function SinglePanel({
     result.error !== "incomplete"
       ? result.error
       : undefined;
+
+  // Opening the calendar focuses its selected (or current) day; going back
+  // focuses Custom Date.
+  const viewChanged = useRef(false);
+  useLayoutEffect(() => {
+    if (!viewChanged.current) return;
+    viewChanged.current = false;
+    if (view === "options") {
+      customRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    rootRef.current
+      ?.querySelector<HTMLButtonElement>('[data-day] button[tabindex="0"]')
+      ?.focus({ preventScroll: true });
+  }, [view]);
+  const showView = (next: "options" | "calendar") => {
+    viewChanged.current = true;
+    setView(next);
+  };
 
   const relative = (date: Date) => {
     const { value: amount, unit } = relativeDistance(date, today);
@@ -226,167 +263,242 @@ function SinglePanel({
     }
   };
 
-  const hintId = `${id}-hint`;
-  const hint = preview ? (
-    <span className="flex items-center gap-2">
-      <span className="min-w-0 flex-1 truncate">
-        {formatDate(preview, { weekday: true })} · {relative(preview)}
-      </span>
-      <Kbd aria-hidden="true">{t("key_enter")}</Kbd>
-      <span className="sr-only">{t("date_input_press_enter")}</span>
-    </span>
-  ) : error ? (
-    errorText(error)
-  ) : (
-    t(allowRelativeInput ? "date_input_example_relative" : "date_input_example")
+  const presetDates = presets.map((preset) => startOfDay(preset.date(today)));
+  const customSelected =
+    !!value && !presetDates.some((date) => isSameDay(date, value));
+  const selectedSummary = value
+    ? t("date_picker_selected", {
+        date: formatDate(value),
+        relative: relative(value),
+      })
+    : (emptySummaryText ??
+      t(
+        disableFuture
+          ? "date_picker_future_blocked"
+          : "date_picker_none_selected",
+      ));
+
+  // The rows step with the arrow keys, as the date range filter's do;
+  // ArrowDown from the input enters them and ArrowUp from the first leaves.
+  const moveThroughRows = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const fromInput = event.target === inputRef.current;
+    if (fromInput && event.key !== "ArrowDown") return;
+    const rows = Array.from(
+      rootRef.current?.querySelectorAll<HTMLElement>(
+        FILTER_DRAWER_ITEM_SELECTOR,
+      ) ?? [],
+    );
+    const index = rows.indexOf(event.target as HTMLElement);
+    if (!fromInput && index < 0) return;
+    event.preventDefault();
+    if (event.key === "ArrowUp" && index === 0) {
+      inputRef.current?.focus();
+      return;
+    }
+    const next =
+      fromInput || event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? rows.length - 1
+          : Math.min(
+              rows.length - 1,
+              Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)),
+            );
+    rows[next]?.focus();
+  };
+
+  const clearButton = clearable && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="default"
+      disabled={!value}
+      onClick={() => {
+        setText("");
+        onClear();
+        if (view === "options") inputRef.current?.focus();
+      }}
+    >
+      {t("clear")}
+    </Button>
   );
 
-  const disabledDays = [
-    { before: bounds.min },
-    ...(bounds.max ? [{ after: bounds.max }] : []),
-  ];
+  const hintId = `${id}-hint`;
+  const rowClass = "w-full justify-start px-3 text-sm font-medium";
 
   return (
     <div
+      ref={rootRef}
       data-slot="date-picker-single"
       className="flex max-w-full flex-col bg-background text-foreground md:w-80"
       // Keys stay in the picker; Escape still closes it.
       onKeyDown={(event) => {
         if (event.key !== "Escape") event.stopPropagation();
+        if (view === "options") moveThroughRows(event);
       }}
     >
-      <div className="px-3 pt-3">
-        <label htmlFor={`${id}-input`} className={DATE_FIELD_LABEL_CLASS}>
-          {t(
-            allowRelativeInput
-              ? "date_input_label_relative"
-              : "date_input_label",
-          )}
-        </label>
-        <InputGroup>
-          <InputGroupInput
-            ref={inputRef}
-            id={`${id}-input`}
-            data-date-input=""
-            type="text"
-            autoComplete="off"
-            placeholder={t(
-              allowRelativeInput
-                ? "date_input_placeholder_relative"
-                : "date_input_placeholder",
-            )}
-            aria-invalid={!!error}
-            aria-describedby={hintId}
-            value={text}
-            onChange={(event) => {
-              const next = event.target.value;
-              setText(next);
-              const parsed = parseDateInput(next, today, {
-                relative: allowRelativeInput,
-                disableFuture,
-                disablePast,
-                minDate: bounds.min,
-                maxDate: bounds.max,
-              });
-              if ("date" in parsed) nav.showDate(parsed.date);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              if (preview) onPick(preview);
-            }}
+      {view === "calendar" ? (
+        <>
+          <FilterHeader
+            label={t("custom_date")}
+            onBack={() => showView("options")}
           />
-        </InputGroup>
-        <p
-          id={hintId}
-          aria-live="polite"
-          className={cn(
-            "mt-1 min-h-5 text-xs",
-            error ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {hint}
-        </p>
-      </div>
-
-      <div
-        role="group"
-        aria-label={t("date_picker_quick_picks")}
-        className="flex flex-wrap gap-1.5 px-3 pt-2"
-      >
-        {presets.map((preset) => {
-          const date = startOfDay(preset.date(today));
-          const active = !!value && isSameDay(date, value);
-          return (
-            <Button
-              key={preset.label}
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-current={active ? "date" : undefined}
-              data-active={active || undefined}
-              disabled={!inBounds(date)}
-              className="max-md:h-10 data-active:border-primary data-active:bg-primary/5 data-active:text-primary"
-              onClick={() => onPick(date)}
-            >
-              {preset.label}
-            </Button>
-          );
-        })}
-      </div>
-
-      <DatePickerCalendar nav={nav} markedDates={[value, preview]}>
-        <Calendar
-          mode="single"
-          month={nav.month}
-          onMonthChange={nav.setMonth}
-          selected={value}
-          // The clicked day, even when it is already selected.
-          onSelect={(_, day) => onPick(startOfDay(day))}
-          disabled={disabledDays}
-          startMonth={bounds.min}
-          endMonth={bounds.max}
-          {...CALENDAR_DAYS_PROPS}
-          modifiers={{
-            preview: (day) => !!preview && isSameDay(day, preview),
-          }}
-          modifiersClassNames={{ preview: PREVIEW_DAY_CLASS }}
-        />
-      </DatePickerCalendar>
-
-      <DatePickerFooter
-        summary={
-          <span className="text-muted-foreground">
-            {value
-              ? t("date_picker_selected", {
-                  date: formatDate(value),
-                  relative: relative(value),
-                })
-              : (emptySummaryText ??
-                t(
-                  disableFuture
-                    ? "date_picker_future_blocked"
-                    : "date_picker_none_selected",
-                ))}
-          </span>
-        }
-      >
-        {clearable && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="default"
-            disabled={!value}
-            onClick={() => {
-              setText("");
-              onClear();
-              inputRef.current?.focus();
-            }}
+          <DatePickerCalendar nav={nav} markedDates={[value, preview]}>
+            <Calendar
+              mode="single"
+              month={nav.month}
+              onMonthChange={nav.setMonth}
+              selected={value}
+              // The clicked day, even when it is already selected.
+              onSelect={(_, day) => onPick(startOfDay(day))}
+              disabled={[
+                { before: bounds.min },
+                ...(bounds.max ? [{ after: bounds.max }] : []),
+              ]}
+              startMonth={bounds.min}
+              endMonth={bounds.max}
+              {...CALENDAR_DAYS_PROPS}
+              modifiers={{
+                preview: (day) => !!preview && isSameDay(day, preview),
+              }}
+              modifiersClassNames={{ preview: PREVIEW_DAY_CLASS }}
+            />
+          </DatePickerCalendar>
+          <DatePickerFooter
+            summary={
+              <span className="text-muted-foreground">{selectedSummary}</span>
+            }
           >
-            {t("clear")}
-          </Button>
-        )}
-      </DatePickerFooter>
+            {clearButton}
+          </DatePickerFooter>
+        </>
+      ) : (
+        <>
+          <div className="px-3 pt-3">
+            <label htmlFor={`${id}-input`} className={DATE_FIELD_LABEL_CLASS}>
+              {t(
+                allowRelativeInput
+                  ? "date_input_label_relative"
+                  : "date_input_label",
+              )}
+            </label>
+            <InputGroup>
+              <InputGroupInput
+                ref={inputRef}
+                id={`${id}-input`}
+                data-date-input=""
+                type="text"
+                autoComplete="off"
+                placeholder={t(
+                  allowRelativeInput
+                    ? "date_input_placeholder_relative"
+                    : "date_input_placeholder",
+                )}
+                aria-invalid={!!error}
+                aria-describedby={hintId}
+                aria-keyshortcuts="ArrowDown"
+                value={text}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setText(next);
+                  const parsed = parseDateInput(next, today, parseOptions);
+                  if ("date" in parsed) nav.showDate(parsed.date);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  if (preview) onPick(preview);
+                }}
+              />
+            </InputGroup>
+            <p
+              id={hintId}
+              aria-live="polite"
+              className={cn(
+                "mt-1 min-h-5 text-xs",
+                error ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {preview ? (
+                <span className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate">
+                    {formatDate(preview, { weekday: true })} ·{" "}
+                    {relative(preview)}
+                  </span>
+                  <Kbd aria-hidden="true">{t("key_enter")}</Kbd>
+                  <span className="sr-only">{t("date_input_press_enter")}</span>
+                </span>
+              ) : error ? (
+                errorText(error)
+              ) : (
+                t(
+                  allowRelativeInput
+                    ? "date_input_example_relative"
+                    : "date_input_example",
+                )
+              )}
+            </p>
+          </div>
+          <FilterSurfaceContext.Provider value="popup">
+            <div
+              role="menu"
+              aria-label={t("date_picker_quick_picks")}
+              className="flex flex-col gap-1 p-2"
+            >
+              {presets.map((preset, index) => {
+                const date = presetDates[index];
+                const active = !!value && isSameDay(date, value);
+                return (
+                  <FilterMenuItem
+                    key={preset.label}
+                    disabled={!inBounds(date)}
+                    aria-current={active ? "date" : undefined}
+                    className={rowClass}
+                    onSelect={() => onPick(date)}
+                  >
+                    {preset.label}
+                    <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+                      {formatDate(date)}
+                    </span>
+                    <Check
+                      aria-hidden="true"
+                      className={cn(!active && "invisible")}
+                    />
+                  </FilterMenuItem>
+                );
+              })}
+              <FilterMenuItem
+                ref={customRef}
+                aria-current={customSelected ? "date" : undefined}
+                className={rowClass}
+                onSelect={() => showView("calendar")}
+              >
+                {t("custom_date")}
+                {customSelected && value && (
+                  <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+                    {formatDate(value)}
+                  </span>
+                )}
+                {customSelected && <Check aria-hidden="true" />}
+                <ChevronRight
+                  aria-hidden="true"
+                  className={cn(!customSelected && "ms-auto")}
+                />
+              </FilterMenuItem>
+            </div>
+          </FilterSurfaceContext.Provider>
+          {clearButton && (
+            <DatePickerFooter
+              summary={
+                <span className="text-muted-foreground">{selectedSummary}</span>
+              }
+            >
+              {clearButton}
+            </DatePickerFooter>
+          )}
+        </>
+      )}
     </div>
   );
 }

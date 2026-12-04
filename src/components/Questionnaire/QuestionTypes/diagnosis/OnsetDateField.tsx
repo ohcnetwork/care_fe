@@ -4,7 +4,8 @@ import { DatePickerSingle } from "@/components/ui/date-picker-single";
 
 /**
  * The onset date in a diagnosis row: DatePickerSingle with future dates
- * blocked, opened from a field trigger like the Selects beside it.
+ * blocked, opened from a field trigger like the Selects beside it. A new
+ * diagnosis starts with today's onset and keeps one, so there is no Clear.
  */
 export function OnsetDateField({
   value,
@@ -13,8 +14,7 @@ export function OnsetDateField({
   labelId,
 }: {
   value?: Date;
-  /** The picked day, or undefined when Clear removes the onset. */
-  onChange: (date: Date | undefined) => void;
+  onChange: (date: Date) => void;
   disabled?: boolean;
   /** The field's label; the trigger is named "<label> <date>". */
   labelId?: string;
@@ -23,9 +23,10 @@ export function OnsetDateField({
   return (
     <DatePickerSingle
       value={value}
-      onChange={onChange}
+      onChange={(date) => date && onChange(date)}
       disabled={disabled}
       disableFuture
+      clearable={false}
       futureErrorText={t("onset_cant_be_future")}
       emptySummaryText={t("onset_future_blocked")}
       aria-labelledby={labelId}
