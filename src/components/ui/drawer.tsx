@@ -285,6 +285,82 @@ function DrawerSwipeHandle({
   );
 }
 
+/** Text entry: where the on-screen keyboard opens. */
+function isTextField(element: Element) {
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (element instanceof HTMLInputElement) {
+    return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(
+      element.type,
+    );
+  }
+  return element instanceof HTMLElement && element.isContentEditable;
+}
+
+// Room kept between a revealed field and the edge of its scroll area.
+const REVEAL_MARGIN = 12;
+
+/**
+ * Keeps the focused field in view when the browser resizes the page for the
+ * on-screen keyboard (Android Chrome with `interactive-widget=resizes-content`,
+ * newer Chrome on iOS). Base UI's keyboard provider handles a keyboard that
+ * overlays the page; when the page shrinks instead it sees no overlap, and the
+ * shrunken drawer can leave the field below its scroll area. This scrolls only
+ * that scroll area, never the locked page.
+ */
+function useRevealFocusedField(popup: HTMLElement | null, enabled: boolean) {
+  React.useEffect(() => {
+    const win = popup?.ownerDocument.defaultView;
+    if (!popup || !enabled || !win) return;
+    const viewport = win.visualViewport;
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      // After layout has followed the resize.
+      frame = requestAnimationFrame(() => {
+        const field = popup.ownerDocument.activeElement;
+        if (!field || !popup.contains(field) || !isTextField(field)) return;
+        // A keyboard overlaying the page is the keyboard provider's.
+        if (viewport && win.innerHeight - viewport.height > 64) return;
+        let scroller = field.parentElement;
+        while (
+          scroller &&
+          popup.contains(scroller) &&
+          !(
+            /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+            scroller.scrollHeight > scroller.clientHeight
+          )
+        ) {
+          scroller = scroller.parentElement;
+        }
+        if (!scroller || !popup.contains(scroller)) return;
+        const area = scroller.getBoundingClientRect();
+        const top = Math.max(area.top, viewport?.offsetTop ?? 0);
+        const bottom = Math.min(
+          area.bottom,
+          viewport ? viewport.offsetTop + viewport.height : win.innerHeight,
+        );
+        const box = field.getBoundingClientRect();
+        if (box.bottom > bottom) {
+          // A field taller than the room shows its top.
+          scroller.scrollTop += Math.min(
+            box.bottom - bottom + REVEAL_MARGIN,
+            box.top - top - REVEAL_MARGIN,
+          );
+        } else if (box.top < top) {
+          scroller.scrollTop -= top - box.top + REVEAL_MARGIN;
+        }
+      });
+    };
+    viewport?.addEventListener("resize", reveal);
+    win.addEventListener("resize", reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", reveal);
+      win.removeEventListener("resize", reveal);
+    };
+  }, [popup, enabled]);
+}
+
 // ---------------------------------------------------------------------------
 // DrawerContent — upstream Viewport + Popup + Content structure
 // Local additions: size prop, showSwipeHandle from context
@@ -317,8 +393,13 @@ function DrawerContent({
     repositionInputs,
   } = useDrawer();
   const insideDrawer = React.useContext(InsideDrawerContext);
+  const [popupElement, setPopupElement] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+  useRevealFocusedField(popupElement, repositionInputs);
   const setPopupRef = React.useCallback(
     (popup: HTMLDivElement | null) => {
+      setPopupElement(popup);
       focusDrawerSearchInput(popup);
       if (typeof ref === "function") return ref(popup);
       if (ref) ref.current = popup;
