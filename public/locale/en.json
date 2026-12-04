@@ -5385,7 +5385,6 @@
   "specimen_history": "Specimen History",
   "specimen_history_empty_description": "No specimens have been recorded for this service request yet.",
   "specimen_id": "Specimen ID",
-  "specimen_id_used_for": "Already used for {{name}}",
   "specimen_not_found": "Specimen not found",
   "specimen_requirements": "Specimen Requirements",
   "specimen_requirements_description": "Specimens that are required to be collected.",
