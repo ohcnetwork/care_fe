@@ -83,7 +83,6 @@ export function BodySiteSelect({
         onOpenChange={setOpen}
         modal={modal}
         drawerOnly={!!trigger}
-        starShortcut
         trigger={
           trigger ?? (
             // Looks and focuses like the Select triggers beside it.

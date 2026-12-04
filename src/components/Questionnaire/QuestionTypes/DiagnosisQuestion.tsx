@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Stethoscope } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -471,11 +470,9 @@ export function DiagnosisQuestion({
             placeholder={addDiagnosisPlaceholder}
             onSelect={handleCodeSelect}
             disabled={disabled}
-            starShortcut
             // Like the rows' pickers: a click on a row's field closes this
             // and opens that field in one go.
             modal={false}
-            optionIcon={<Stethoscope />}
             addedCodes={addedCodes}
             enterHintKey="diagnosis_add_enter_hint"
           />

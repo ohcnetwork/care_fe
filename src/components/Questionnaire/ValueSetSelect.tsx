@@ -51,12 +51,11 @@ interface Props {
   /** Desktop popover only. Pass false so a click outside closes it and still
    *  reaches its target, e.g. the next field in a table row. */
   modal?: boolean;
-  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. */
+  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. On by
+   *  default; pass false where Alt+F means something else. */
   starShortcut?: boolean;
   /** Rendered below the search in the popover and the drawer alike. */
   footer?: React.ReactNode;
-  /** See `ValueSetSearchContent`. */
-  optionIcon?: React.ReactNode;
   /** See `ValueSetSearchContent`. */
   addedCodes?: ReadonlySet<string>;
   /** See `ValueSetSearchContent`. */
@@ -82,9 +81,8 @@ export default function ValueSetSelect({
   drawerChildren,
   drawerOnly = false,
   modal = true,
-  starShortcut = false,
+  starShortcut = true,
   footer,
-  optionIcon,
   addedCodes,
   enterHintKey,
   ...props
@@ -134,7 +132,6 @@ export default function ValueSetSelect({
       showCode={showCode}
       title={title}
       starShortcut={starShortcut}
-      optionIcon={optionIcon}
       addedCodes={addedCodes}
       enterHintKey={enterHintKey}
     />
@@ -209,8 +206,9 @@ export default function ValueSetSelect({
           )}
         </PopoverTrigger>
         <PopoverContent
-          // One column of options: as wide as the field, within limits.
-          className="w-(--anchor-width) min-w-96 max-w-2xl overflow-clip p-0 transition-all"
+          // One column of options: as wide as the field, within limits, and
+          // no taller than the space left on screen.
+          className="max-h-(--available-height) w-(--anchor-width) max-w-2xl min-w-96 overflow-clip p-0 transition-all"
           align="start"
         >
           {searchContent}

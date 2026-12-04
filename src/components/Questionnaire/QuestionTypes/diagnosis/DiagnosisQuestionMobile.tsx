@@ -19,7 +19,6 @@ import {
   Lock,
   Plus,
   Search,
-  Stethoscope,
 } from "lucide-react";
 import {
   type ComponentProps,
@@ -316,7 +315,6 @@ function AddDiagnosisSearch({
       placeholder={placeholder}
       title={t("select_diagnosis")}
       onSelect={onSelect}
-      optionIcon={<Stethoscope />}
       addedCodes={addedCodes}
       drawerOnly
       mobileTrigger={

@@ -107,10 +107,9 @@ interface Props {
   title?: string;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
-  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. */
+  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. On by
+   *  default; pass false where Alt+F means something else. */
   starShortcut?: boolean;
-  /** Shown before each option, e.g. an icon for the kind of code. */
-  optionIcon?: ReactNode;
   /** Codes already chosen, marked "Already added". Picking one still calls
    *  `onSelect`, so the caller decides what a repeat pick does. */
   addedCodes?: ReadonlySet<string>;
@@ -127,7 +126,6 @@ interface ItemProps {
   onSelect: () => void;
   showCode: boolean;
   search: string;
-  icon?: ReactNode;
   added: boolean;
 }
 
@@ -139,7 +137,6 @@ const Item = ({
   isFavourite,
   showCode,
   search,
-  icon,
   added,
 }: ItemProps) => {
   const { t } = useTranslation();
@@ -160,11 +157,6 @@ const Item = ({
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
         className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5"
       >
-        {icon && (
-          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
-            {icon}
-          </span>
-        )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={`${id}-name`} className="font-medium">
             {primary}
@@ -252,8 +244,7 @@ export default function ValueSetSearchContent({
   placeholder,
   title,
   inputRef,
-  starShortcut = false,
-  optionIcon,
+  starShortcut = true,
   addedCodes,
   enterHintKey,
 }: Props) {
@@ -359,7 +350,6 @@ export default function ValueSetSearchContent({
     option,
     showCode,
     search,
-    icon: optionIcon,
     added: !!addedCodes?.has(option.code),
     disableFavourite: !canMutatePreferences,
     onFavourite: () => handleFavourite(option),
@@ -431,7 +421,11 @@ export default function ValueSetSearchContent({
   const showFooter = !isMobile && (starShortcut || !!enterHintKey);
 
   return (
-    <Command filter={() => 1} onKeyDown={handleStarShortcut}>
+    <Command
+      filter={() => 1}
+      onKeyDown={handleStarShortcut}
+      className="min-h-0"
+    >
       {title && (
         <div className="border-b border-border p-2 md:hidden">
           <h3 className="text-base font-semibold">{title}</h3>
@@ -450,7 +444,9 @@ export default function ValueSetSearchContent({
       <CommandList
         className={cn(
           "overflow-y-auto p-1",
-          isMobile ? "min-h-0 flex-1" : "max-h-[35dvh] lg:max-h-[40dvh]",
+          // As tall as its options, up to 24rem, and less when the popover
+          // has less room (it is capped at the space left on screen).
+          isMobile ? "min-h-0 flex-1" : "max-h-96 min-h-0",
         )}
       >
         {!searchQuery.isFetching && (
