@@ -316,7 +316,6 @@ function AddDiagnosisSearch({
       placeholder={placeholder}
       title={t("select_diagnosis")}
       onSelect={onSelect}
-      showCode
       optionIcon={<Stethoscope />}
       addedCodes={addedCodes}
       drawerOnly

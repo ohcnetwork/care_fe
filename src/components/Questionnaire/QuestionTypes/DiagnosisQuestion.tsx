@@ -475,7 +475,6 @@ export function DiagnosisQuestion({
             // Like the rows' pickers: a click on a row's field closes this
             // and opens that field in one go.
             modal={false}
-            showCode
             optionIcon={<Stethoscope />}
             addedCodes={addedCodes}
             enterHintKey="diagnosis_add_enter_hint"
