@@ -265,18 +265,15 @@ export function DiagnosisQuestionTable({
         }
       }}
       onClick={(event) => {
-        // A click on a cell's padding focuses its field; on the number or the
-        // name, the row's body site.
+        // A click on a cell's padding focuses its field. The number and the
+        // name take focus themselves, so the next Tab reaches the body site.
         const target = event.target as Element;
         const cell = target.closest("td");
         if (!cell || !event.currentTarget.contains(cell)) return;
         const key = rowKeyOf(cell);
         if (!key) return;
         setActiveKey(key);
-        if (cell.hasAttribute("data-row-head")) {
-          setFocusTarget({ key, col: "site" });
-          return;
-        }
+        if (cell.hasAttribute("data-row-head")) return;
         if (target.closest(`${FOCUSABLE}, [role="combobox"], a`)) return;
         cell.querySelector<HTMLElement>(FOCUSABLE)?.focus();
       }}
@@ -390,20 +387,24 @@ function DiagnosisTableRow({
         {/* The number and the name span the note row below them. */}
         <TableCell
           data-row-head
+          // Focusable by click only; the row's outline shows the focus.
+          tabIndex={-1}
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer py-3 text-center text-muted-foreground tabular-nums @max-5xl:hidden",
+            "cursor-pointer outline-none py-3 text-center text-muted-foreground tabular-nums @max-5xl:hidden",
           )}
         >
           {number}.
         </TableCell>
         <TableCell
           data-row-head
+          // Focusable by click only; the row's outline shows the focus.
+          tabIndex={-1}
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer whitespace-normal @max-5xl:col-span-full @max-5xl:pr-12",
+            "cursor-pointer outline-none whitespace-normal @max-5xl:col-span-full @max-5xl:pr-12",
           )}
         >
           <p className="py-1 font-semibold wrap-anywhere">
