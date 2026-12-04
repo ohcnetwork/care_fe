@@ -1,14 +1,7 @@
-import { Ban, CircleMinus, Ellipsis, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Indicator } from "@/components/ui/indicator";
 import {
   Select,
@@ -44,6 +37,7 @@ import {
   DiagnosisVerificationStatus,
 } from "@/types/emr/diagnosis/diagnosis";
 
+import { DiagnosisActionsMenu } from "./DiagnosisActionsMenu";
 import {
   DIAGNOSIS_SEVERITY_ORDER,
   DIAGNOSIS_STATUS_GROUPS,
@@ -381,10 +375,6 @@ function DiagnosisTableRow({
   const siteCellRef = useRef<HTMLTableCellElement>(null);
   const saved = !!diagnosis.id;
   const onset = onsetDate(diagnosis);
-  // A saved diagnosis can't be deleted, only marked entered in error; a new
-  // one is removed. Once marked, the Verification field can take it back.
-  const canMarkInError =
-    saved && diagnosis.verification_status !== "entered_in_error";
   // The note is a field on the active row and text on others; a row without
   // one has no second line until it's active.
   const showNote = active || !!diagnosis.note;
@@ -623,36 +613,18 @@ function DiagnosisTableRow({
           data-col="actions"
           className="text-center align-top @max-4xl:absolute @max-4xl:top-2 @max-4xl:right-2 @max-4xl:p-0"
         >
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={disabled || (saved && !canMarkInError)}
-                aria-label={t("actions")}
-              >
-                <Ellipsis aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {saved ? (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() =>
-                    onUpdate({ verification_status: "entered_in_error" })
-                  }
-                >
-                  <Ban aria-hidden="true" />
-                  {t("mark_as_entered_in_error")}
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                  <CircleMinus aria-hidden="true" />
-                  {t("remove_diagnosis")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <DiagnosisActionsMenu
+            saved={saved}
+            enteredInError={
+              diagnosis.verification_status === "entered_in_error"
+            }
+            disabled={disabled}
+            label={t("actions")}
+            onMarkInError={() =>
+              onUpdate({ verification_status: "entered_in_error" })
+            }
+            onRemove={onRemove}
+          />
         </TableCell>
       </TableRow>
 

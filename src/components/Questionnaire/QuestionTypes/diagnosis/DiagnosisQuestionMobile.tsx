@@ -8,15 +8,12 @@ import {
 } from "date-fns";
 import type { TFunction } from "i18next";
 import {
-  Ban,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  CircleMinus,
-  Ellipsis,
   Lock,
   Search,
 } from "lucide-react";
@@ -65,6 +62,7 @@ import {
 } from "@/types/emr/diagnosis/diagnosis";
 
 import { AddDiagnosisTrigger } from "./AddDiagnosisTrigger";
+import { DiagnosisActionsMenu } from "./DiagnosisActionsMenu";
 import { OnsetDatePanel } from "./OnsetDatePanel";
 import {
   DIAGNOSIS_SEVERITY_ORDER,
@@ -75,7 +73,7 @@ import {
   onsetDate,
 } from "./diagnosisDisplay";
 
-type Picker = "status" | "verification" | "onset" | "actions";
+type Picker = "status" | "verification" | "onset";
 
 /** The status picker's groups: still present, then no longer present. */
 
@@ -432,13 +430,8 @@ function DiagnosisCard({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-0.5 border-b px-1.5 pb-1">
-        <Button
-          type="button"
-          variant="ghost"
-          className="gap-0.5 px-2 text-base font-semibold text-primary"
-          onClick={onClose}
-        >
-          <ChevronLeft aria-hidden="true" className="size-5" />
+        <Button type="button" variant="ghost" onClick={onClose}>
+          <ChevronLeft aria-hidden="true" data-icon="inline-start" />
           {t("all_diagnoses")}
         </Button>
         <span className="ms-auto px-1 text-sm text-muted-foreground tabular-nums">
@@ -464,19 +457,16 @@ function DiagnosisCard({
         >
           <ChevronDown aria-hidden="true" />
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t("more_actions")}
-          aria-haspopup="dialog"
-          // A saved diagnosis already marked has nothing left to do here;
-          // its Verification field can take the mark back.
-          disabled={disabled || (saved && enteredInError)}
-          onClick={() => openPicker("actions")}
-        >
-          <Ellipsis aria-hidden="true" />
-        </Button>
+        <DiagnosisActionsMenu
+          saved={saved}
+          enteredInError={enteredInError}
+          disabled={disabled}
+          label={t("more_actions")}
+          onMarkInError={() =>
+            onUpdate({ verification_status: "entered_in_error" })
+          }
+          onRemove={onRemove}
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
@@ -691,56 +681,6 @@ function DiagnosisCard({
                 closePicker();
               }}
             />
-          )}
-          {picker === "actions" && (
-            <>
-              <DrawerHeader
-                showCloseButton
-                className="items-start px-4 pt-2 pb-2"
-              >
-                <DrawerTitle className="text-lg leading-snug">
-                  {name}
-                </DrawerTitle>
-              </DrawerHeader>
-              <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                {/* A saved diagnosis can't be deleted, only marked entered
-                    in error; a new one is removed. */}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto min-h-14 w-full items-start justify-start gap-3 px-3 py-2.5 text-left text-destructive"
-                  disabled={disabled}
-                  onClick={() => {
-                    closePicker();
-                    if (saved) {
-                      onUpdate({ verification_status: "entered_in_error" });
-                    } else {
-                      onRemove();
-                    }
-                  }}
-                >
-                  {saved ? (
-                    <Ban aria-hidden="true" className="mt-0.5 size-5" />
-                  ) : (
-                    <CircleMinus aria-hidden="true" className="mt-0.5 size-5" />
-                  )}
-                  <span className="flex min-w-0 flex-col gap-0.5 whitespace-normal">
-                    <span className="text-base font-medium">
-                      {t(
-                        saved ? "mark_as_entered_in_error" : "remove_diagnosis",
-                      )}
-                    </span>
-                    <span className="text-sm font-normal">
-                      {t(
-                        saved
-                          ? "mark_as_entered_in_error_description"
-                          : "remove_diagnosis_description",
-                      )}
-                    </span>
-                  </span>
-                </Button>
-              </div>
-            </>
           )}
         </DrawerContent>
       </Drawer>
