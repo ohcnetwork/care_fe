@@ -88,6 +88,7 @@ import {
   MedicationRequestRead,
   MedicationRequestTemplateSpec,
   parseMedicationStringToRequest,
+  startsBeforeToday,
   sumManSlots,
   timingBoundsToRepeat,
   validateTimingBounds,
@@ -1384,6 +1385,15 @@ export function MedicationRequestQuestion({
 
                                               {formatDuration(di) &&
                                                 ` · ${formatDuration(di)}`}
+                                              {!medication.id &&
+                                                !disabled &&
+                                                startsBeforeToday(
+                                                  di?.timing?.repeat,
+                                                ) && (
+                                                  <div className="text-amber-700">
+                                                    {t("past_start_date")}
+                                                  </div>
+                                                )}
                                             </div>
                                           );
                                         },
@@ -1932,6 +1942,11 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
           const bounds = getTimingBounds(di?.timing?.repeat);
+          const pastStart =
+            !disabled &&
+            !isReadOnly &&
+            !hasError(fieldKey) &&
+            startsBeforeToday(di?.timing?.repeat);
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -1990,6 +2005,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                   disabled || isReadOnly || (di?.as_needed_boolean && !bounds)
                 }
                 hasError={hasError(fieldKey)}
+                className={cn(pastStart && "border-amber-500")}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -1997,6 +2013,11 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 errors={errors}
                 index={index}
               />
+              {pastStart && (
+                <p className="mt-1 text-sm text-amber-700">
+                  {t("past_start_date")}
+                </p>
+              )}
             </div>
           );
         })}

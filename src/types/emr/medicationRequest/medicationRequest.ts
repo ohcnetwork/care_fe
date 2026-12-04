@@ -209,6 +209,17 @@ function periodBoundToLocalDate(iso: string, endOfDay = false): Date {
   return new Date(`${dateOnly(iso)}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
 }
 
+/** True when fixed dates start before today (local calendar). */
+export function startsBeforeToday(
+  repeat?: RepeatBoundFields,
+  now = new Date(),
+): boolean {
+  const bounds = getTimingBounds(repeat);
+  if (bounds?.type !== "period" || !bounds.value.start) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return periodBoundToLocalDate(bounds.value.start) < today;
+}
+
 function formatBoundDate(iso?: string): string {
   if (!iso) return "—";
   return periodBoundToLocalDate(iso).toLocaleDateString("en-US", {

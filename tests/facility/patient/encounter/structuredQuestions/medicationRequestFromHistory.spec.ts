@@ -16,6 +16,8 @@ const IBUPROFEN = {
 
 type Medicine = typeof ASPIRIN;
 
+const PAST_START = "The start date is in the past";
+
 interface Bounds {
   bounds_duration?: { value: string; unit: string };
   bounds_period?: { start: string; end: string };
@@ -282,7 +284,7 @@ test.describe("Re-prescribing from medication history", () => {
     expect(durationOf(DOXEPIN)).toEqual({ value: "5", unit: "d" });
   });
 
-  test("copied past dates save as they are, from history and a template", async ({
+  test("copied past dates get a warning and save as they are, from history and a template", async ({
     page,
   }) => {
     const period = { start: periodDate(30), end: periodDate(23, true) };
@@ -294,8 +296,10 @@ test.describe("Re-prescribing from medication history", () => {
       }),
     ]);
     const templateName = `E2E Fixed dates ${faker.string.alphanumeric(8)}`;
+    const pastStart = page.getByText(PAST_START);
 
     await addFromHistory(page, [IBUPROFEN]);
+    await expect(pastStart).toHaveCount(1);
 
     await test.step("Save the copy as a new template", async () => {
       await page.getByRole("button", { name: "Medication actions" }).click();
@@ -316,6 +320,7 @@ test.describe("Re-prescribing from medication history", () => {
       await expect(page.getByRole("textbox", { name: "Duration" })).toHaveCount(
         2,
       );
+      await expect(pastStart).toHaveCount(2);
     });
 
     await save(page);
@@ -362,6 +367,8 @@ test.describe("Re-prescribing from medication history", () => {
       await popover.getByRole("button", { name: "Apply" }).click();
     });
 
+    await expect(page.getByText(PAST_START)).toBeVisible();
+
     await save(page);
 
     const [copy] = (await listOrders(patientId, encounterId)).filter(
@@ -401,8 +408,8 @@ test.describe("Re-prescribing from medication history", () => {
     expect(copy.status_reason ?? null).toBeNull();
   });
 
-  test("an as-needed copy's dates can be changed", async ({ page }) => {
-    const period = { start: periodDate(2), end: periodDate(-5, true) };
+  test("an as-needed copy saves with its past dates kept", async ({ page }) => {
+    const period = { start: periodDate(30), end: periodDate(23, true) };
     const seeded = await seedOrders(patientId, encounterId, [
       order(IBUPROFEN, {
         status: "active",
@@ -413,6 +420,35 @@ test.describe("Re-prescribing from medication history", () => {
     ]);
 
     await addFromHistory(page, [IBUPROFEN]);
+    await expect(page.getByRole("textbox", { name: "Duration" })).toBeEnabled();
+    await expect(page.getByText(PAST_START)).toBeVisible();
+
+    await save(page);
+
+    const [copy] = (await listOrders(patientId, encounterId)).filter(
+      (o) => !seeded.includes(o.id),
+    );
+    const [instruction] = copy.dosage_instruction;
+    expect(instruction.as_needed_boolean).toBe(true);
+    const { bounds_period } = instruction.timing.repeat;
+    expect(bounds_period?.start.slice(0, 10)).toBe(period.start.slice(0, 10));
+    expect(bounds_period?.end.slice(0, 10)).toBe(period.end.slice(0, 10));
+  });
+
+  test("an as-needed copy's dates can be changed", async ({ page }) => {
+    const period = { start: periodDate(2), end: periodDate(-5, true) };
+    const seeded = await seedOrders(patientId, encounterId, [
+      order(IBUPROFEN, {
+        status: "active",
+        authoredOn: daysAgo(30),
+        bounds: { bounds_period: period },
+        asNeeded: true,
+      }),
+    ]);
+    const pastStart = page.getByText(PAST_START);
+
+    await addFromHistory(page, [IBUPROFEN]);
+    await expect(pastStart).toBeVisible();
 
     await test.step("Replace the dates with a duration", async () => {
       const duration = page.getByRole("textbox", { name: "Duration" });
@@ -423,6 +459,7 @@ test.describe("Re-prescribing from medication history", () => {
         .locator('[data-slot="popover-content"]')
         .getByRole("button", { name: "7 days", exact: true })
         .click();
+      await expect(pastStart).toHaveCount(0);
     });
 
     await save(page);

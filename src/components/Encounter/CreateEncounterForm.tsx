@@ -68,6 +68,7 @@ import {
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import { ScheduleEncounterDefaults } from "@/types/scheduling/schedule";
+import dayjs from "@/Utils/dayjs";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { formatName } from "@/Utils/utils";
 
@@ -350,6 +351,11 @@ export default function CreateEncounterForm({
                           />
                         </div>
                         <FormMessage />
+                        {dayjs(date).isBefore(dayjs(), "day") && (
+                          <p className="text-sm text-amber-700">
+                            {t("past_start_date")}
+                          </p>
+                        )}
                       </FormItem>
                     );
                   }}

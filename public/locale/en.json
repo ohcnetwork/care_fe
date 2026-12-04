@@ -3755,6 +3755,7 @@
   "past_prescriptions": "Past Prescriptions",
   "past_procedures": "Past Procedures",
   "past_revision": "Past revision",
+  "past_start_date": "The start date is in the past",
   "past_symptoms": "Past Symptoms",
   "paste_questionnaire_json_url": "Paste a questionnaire JSON URL",
   "patient": "Patient",

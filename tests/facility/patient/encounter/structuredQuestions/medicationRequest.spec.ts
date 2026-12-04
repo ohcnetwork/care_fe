@@ -302,6 +302,63 @@ test.describe("Medication Request Questionnaire", () => {
     await expect(medicationRow).toBeVisible();
   });
 
+  test("past dates show a warning but do not block saving", async ({
+    page,
+  }) => {
+    await page
+      .getByRole("combobox")
+      .filter({ hasText: /Add Medication/i })
+      .click();
+    await page.getByRole("tab", { name: "Medication" }).click();
+    await page.getByPlaceholder(/Search Medications/i).fill(medicationName);
+    await page
+      .getByRole("option", { name: medicationName, exact: true })
+      .click();
+
+    await page
+      .locator('input[placeholder="Enter a number..."]:not([disabled])')
+      .fill(dosageQuantity.toString());
+    await page
+      .getByRole("option", {
+        name: `${dosageQuantity} ${dosageUnit}`,
+        exact: true,
+      })
+      .click();
+
+    await page
+      .locator('button[role="combobox"]:not([disabled])')
+      .filter({ hasText: "eg. 1-0-1" })
+      .click();
+    await page.getByPlaceholder("Type eg. 1-0-1").fill(frequencyData.input);
+    await page.getByRole("option", { name: frequencyData.display }).click();
+
+    const pastStart = page.getByText("The start date is in the past");
+    await expect(pastStart).toHaveCount(0);
+
+    await test.step("Pick the 3rd to the 12th of last month", async () => {
+      await page.getByRole("textbox", { name: "Duration" }).click();
+      const popover = page.locator('[data-slot="popover-content"]');
+      await popover
+        .getByRole("button", { name: "Set fixed start & end dates" })
+        .click();
+      await popover.getByRole("button", { name: "Previous month" }).click();
+      const now = new Date();
+      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const prefix = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}`;
+      for (const day of ["03", "12"]) {
+        await popover.locator(`[data-day="${prefix}-${day}"] button`).click();
+      }
+      await popover.getByRole("button", { name: "Apply" }).click();
+    });
+
+    await expect(pastStart).toBeVisible();
+
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expect(
+      page.getByText("Questionnaire submitted successfully"),
+    ).toBeVisible();
+  });
+
   test("should show validation errors when required fields are missing", async ({
     page,
   }) => {
