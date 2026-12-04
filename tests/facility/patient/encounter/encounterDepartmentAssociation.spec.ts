@@ -21,7 +21,12 @@ test.describe("Manage departments/teams association to an encounter", () => {
 
   async function openDepartmentsDialog(page: Page) {
     await page.getByRole("tab", { name: "Actions" }).click();
-    await page.getByRole("button", { name: "Update Department" }).click();
+    // The page also renders an sr-only "Update Department" button as its
+    // keyboard-shortcut target; click the one in the Actions tab.
+    await page
+      .getByRole("tabpanel", { name: "Actions", exact: true })
+      .getByRole("button", { name: "Update Department" })
+      .click();
   }
 
   async function deleteOrganization(page: Page) {
