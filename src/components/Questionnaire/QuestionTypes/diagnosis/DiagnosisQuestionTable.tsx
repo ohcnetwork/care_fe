@@ -1,6 +1,6 @@
 import { format } from "date-fns";
-import { CircleMinus, EllipsisVertical, Lock, NotebookPen } from "lucide-react";
-import { useId, useState } from "react";
+import { CircleMinus, Ellipsis, Lock } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -10,11 +10,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Indicator } from "@/components/ui/indicator";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -30,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 
@@ -60,11 +59,45 @@ interface DiagnosisQuestionTableProps {
   onSiteOpenHandled: () => void;
   onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
   onRemove: (index: number) => void;
+  /** Esc, or removing the last row, hands focus back, e.g. to the search. */
+  onLeave: () => void;
+}
+
+/** A cell's column, marked on the cell as `data-col`. */
+type Column =
+  | "site"
+  | "status"
+  | "onset"
+  | "severity"
+  | "verification"
+  | "actions"
+  | "note";
+
+const FOCUSABLE = "button:not(:disabled), textarea:not(:disabled), input";
+
+function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName))
+  );
+}
+
+/** The row key of the diagnosis an element sits in. */
+function rowKeyOf(target: EventTarget | null) {
+  return target instanceof Element
+    ? target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey
+    : undefined;
 }
 
 /**
  * Desktop diagnoses: one table row per diagnosis, with its note on a second
- * row. In a narrow container each diagnosis stacks into a two-column grid.
+ * row. In a narrow container each diagnosis stacks into a bordered card with
+ * a two-column grid.
+ *
+ * Focus works on rows: focusing or clicking any part of a diagnosis makes it
+ * the active row (tinted and outlined), whose note becomes a field.
+ * Alt+↑/↓ moves to the same field in the row above or below, Alt+Backspace
+ * removes the row, and Esc leaves the table.
  */
 export function DiagnosisQuestionTable({
   diagnoses,
@@ -73,19 +106,171 @@ export function DiagnosisQuestionTable({
   onSiteOpenHandled,
   onUpdate,
   onRemove,
+  onLeave,
 }: DiagnosisQuestionTableProps) {
   const { t } = useTranslation();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{
+    key: string;
+    col: Column;
+  } | null>(null);
+  const lastColRef = useRef<Column>("site");
+
+  // A just-added row is the active one.
+  const [addedKey, setAddedKey] = useState(openSiteFor);
+  if (openSiteFor !== addedKey) {
+    setAddedKey(openSiteFor);
+    if (openSiteFor) setActiveKey(openSiteFor);
+  }
+
+  // Wait two frames, so a closing popup doesn't take focus back.
+  useEffect(() => {
+    if (!focusTarget) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        const row = gridRef.current?.querySelector(
+          `[data-row-key="${CSS.escape(focusTarget.key)}"]`,
+        );
+        const control =
+          row?.querySelector<HTMLElement>(
+            `[data-col="${focusTarget.col}"] :is(${FOCUSABLE})`,
+          ) ??
+          row?.querySelector<HTMLElement>(
+            `[data-col="site"] :is(${FOCUSABLE})`,
+          );
+        control?.focus();
+        control?.scrollIntoView({ block: "nearest" });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [focusTarget]);
+
+  // Focus or a click outside the table and its popups ends the active row.
+  useEffect(() => {
+    const handleOutside = (event: Event) => {
+      const target = event.target as Element | null;
+      if (
+        !target ||
+        gridRef.current?.contains(target) ||
+        target.closest?.('[data-slot$="-content"]')
+      ) {
+        return;
+      }
+      if (
+        event.type === "pointerdown" &&
+        gridRef.current?.querySelector('[aria-expanded="true"]')
+      ) {
+        return;
+      }
+      setActiveKey(null);
+    };
+    window.addEventListener("pointerdown", handleOutside, true);
+    document.addEventListener("focusin", handleOutside);
+    return () => {
+      window.removeEventListener("pointerdown", handleOutside, true);
+      document.removeEventListener("focusin", handleOutside);
+    };
+  }, []);
+
+  const remove = (index: number) => {
+    const target = diagnoses[index + 1] ?? diagnoses[index - 1];
+    onRemove(index);
+    // A saved diagnosis stays as entered in error, so focus moves on to the
+    // same field of the next row, as it does when a new one is deleted.
+    if (!target) {
+      setActiveKey(null);
+      onLeave();
+      return;
+    }
+    const key = diagnosisKey(target);
+    setActiveKey(key);
+    setFocusTarget({
+      key,
+      col: lastColRef.current === "note" ? "actions" : lastColRef.current,
+    });
+  };
+
   return (
-    <div className="@container">
+    <div
+      ref={gridRef}
+      className="@container @max-4xl:[&_[data-slot=table-container]]:overflow-visible @max-4xl:[&_[data-slot=table-container]]:border-0"
+      onFocusCapture={(event) => {
+        const col = (event.target as Element).closest<HTMLElement>("[data-col]")
+          ?.dataset.col as Column | undefined;
+        if (col) lastColRef.current = col;
+        if ((event.target as Element).closest("[data-note-preview]")) return;
+        const key = rowKeyOf(event.target);
+        if (key) setActiveKey(key);
+      }}
+      // Capture: a Select opens on Alt+Arrow before a bubbling handler runs.
+      onKeyDownCapture={(event) => {
+        const key = rowKeyOf(event.target);
+        const index = diagnoses.findIndex((d) => diagnosisKey(d) === key);
+        if (index < 0 || !event.altKey || event.metaKey || event.ctrlKey) {
+          return;
+        }
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          event.stopPropagation();
+          const target = diagnoses[index + (event.key === "ArrowUp" ? -1 : 1)];
+          if (!target) return;
+          const col =
+            (event.target as Element).closest<HTMLElement>("[data-col]")
+              ?.dataset.col ?? "site";
+          setActiveKey(diagnosisKey(target));
+          setFocusTarget({ key: diagnosisKey(target), col: col as Column });
+        } else if (
+          event.key === "Backspace" &&
+          !isTypingTarget(event.target) &&
+          !rowDisabled(index)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          remove(index);
+        }
+      }}
+      onKeyDown={(event) => {
+        // Popups render in portals; their keys still bubble here through React.
+        if (!gridRef.current?.contains(event.target as Node)) return;
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          setActiveKey(null);
+          onLeave();
+        }
+      }}
+      onClick={(event) => {
+        // A click on a cell's padding focuses its field; on the number or the
+        // name, the row's body site.
+        const target = event.target as Element;
+        const cell = target.closest("td");
+        if (!cell || !event.currentTarget.contains(cell)) return;
+        const key = rowKeyOf(cell);
+        if (!key) return;
+        setActiveKey(key);
+        if (cell.hasAttribute("rowspan")) {
+          setFocusTarget({ key, col: "site" });
+          return;
+        }
+        if (target.closest(`${FOCUSABLE}, [role="combobox"], a`)) return;
+        cell.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      }}
+    >
       <Table className="table-fixed @max-4xl:block">
         <TableHeader className="@max-4xl:hidden">
-          <TableRow className="bg-gray-50">
-            <TableHead className="w-1/5">{t("diagnosis")}</TableHead>
-            <TableHead className="w-1/5">{t("body_site")}</TableHead>
-            <TableHead>{t("status")}</TableHead>
-            <TableHead>{t("onset")}</TableHead>
-            <TableHead>{t("severity")}</TableHead>
-            <TableHead>{t("verification")}</TableHead>
+          <TableRow>
+            <TableHead className="w-12 border-r text-center">
+              {t("sl_no")}
+            </TableHead>
+            <TableHead className="w-1/8 border-r">{t("diagnosis")}</TableHead>
+            <TableHead className="border-r">{t("body_site")}</TableHead>
+            <TableHead className="w-36 border-r">{t("status")}</TableHead>
+            <TableHead className="w-34 border-r">{t("onset")}</TableHead>
+            <TableHead className="w-30 border-r">{t("severity")}</TableHead>
+            <TableHead className="w-36 border-r">{t("verification")}</TableHead>
             <TableHead className="w-14">
               <span className="sr-only">{t("actions")}</span>
             </TableHead>
@@ -96,14 +281,18 @@ export function DiagnosisQuestionTable({
           return (
             <DiagnosisTableRow
               key={key}
+              rowKey={key}
+              number={index + 1}
               diagnosis={diagnosis}
               disabled={rowDisabled(index)}
+              active={activeKey === key}
+              onActivate={() => setActiveKey(key)}
               openSite={openSiteFor === key}
               onSiteClosed={() => {
                 if (openSiteFor === key) onSiteOpenHandled();
               }}
               onUpdate={(updates) => onUpdate(index, updates)}
-              onRemove={() => onRemove(index)}
+              onRemove={() => remove(index)}
             />
           );
         })}
@@ -126,18 +315,29 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
   );
 }
 
-const cellClassName = "align-top @max-4xl:block @max-4xl:p-0";
+/** Cells are bordered between columns; stacked, they lose the borders. */
+const cellClassName =
+  "border-r align-top @max-4xl:block @max-4xl:border-r-0 @max-4xl:p-0";
 
 function DiagnosisTableRow({
+  rowKey,
+  number,
   diagnosis,
   disabled,
+  active,
+  onActivate,
   openSite,
   onSiteClosed,
   onUpdate,
   onRemove,
 }: {
+  rowKey: string;
+  number: number;
   diagnosis: DiagnosisRequest;
   disabled: boolean;
+  /** The row being worked on: tinted, outlined, its note a field. */
+  active: boolean;
+  onActivate: () => void;
   openSite: boolean;
   onSiteClosed: () => void;
   onUpdate: (updates: Partial<DiagnosisRequest>) => void;
@@ -145,7 +345,6 @@ function DiagnosisTableRow({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [showNotes, setShowNotes] = useState(Boolean(diagnosis.note));
   // A new row mounts with its body site picker open; Esc or a pick closes it.
   const [siteOpen, setSiteOpen] = useState(openSite);
   const saved = !!diagnosis.id;
@@ -153,31 +352,57 @@ function DiagnosisTableRow({
 
   return (
     <TableBody
+      data-row-key={rowKey}
+      data-active={active || undefined}
       className={cn(
-        "border-b last:border-b-0 @max-4xl:relative @max-4xl:block",
+        "not-last:border-b @max-4xl:relative @max-4xl:block @max-4xl:rounded-lg @max-4xl:border @max-4xl:not-last:mb-3",
+        "data-active:bg-primary-50 data-active:outline-2 data-active:-outline-offset-3 data-active:outline-primary",
         disabled && "pointer-events-none opacity-40",
       )}
     >
-      <TableRow className="border-0 @max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:p-3">
+      <TableRow className="@max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:border-0 @max-4xl:p-3">
+        {/* The number and the name span the note row below them. */}
         <TableCell
+          rowSpan={2}
           className={cn(
             cellClassName,
-            "whitespace-normal @max-4xl:col-span-full @max-4xl:pr-12",
+            "cursor-pointer py-3 text-center text-muted-foreground tabular-nums @max-4xl:hidden",
           )}
         >
-          <div className="flex min-w-0 flex-col items-start gap-1 py-1.5">
-            <span className="font-medium wrap-anywhere">
+          {number}.
+        </TableCell>
+        <TableCell
+          rowSpan={2}
+          className={cn(
+            cellClassName,
+            "cursor-pointer whitespace-normal @max-4xl:col-span-full @max-4xl:pr-12",
+          )}
+        >
+          <div className="flex min-w-0 flex-col items-start gap-1 py-1">
+            <p className="font-semibold wrap-anywhere">
+              <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-4xl:inline">
+                {number}.
+              </span>
               {diagnosis.code.display}
+            </p>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-sm text-muted-foreground">
+                {diagnosis.code.code}
+              </span>
+              <Badge variant="secondary" size="sm">
+                {t(`Diagnosis_${diagnosis.category}__title`)}
+              </Badge>
             </span>
-            <Badge variant="secondary" size="sm">
-              {t(`Diagnosis_${diagnosis.category}__title`)}
-            </Badge>
           </div>
         </TableCell>
 
-        <TableCell className={cn(cellClassName, "@max-4xl:col-span-full")}>
+        <TableCell
+          data-col="site"
+          className={cn(cellClassName, "@max-4xl:col-span-full")}
+        >
           <StackedLabel>{t("body_site")}</StackedLabel>
           <BodySiteSelect
+            field
             value={diagnosis.body_site}
             clearable={!saved}
             onChange={(body_site) => onUpdate({ body_site })}
@@ -191,7 +416,7 @@ function DiagnosisTableRow({
           />
         </TableCell>
 
-        <TableCell className={cellClassName}>
+        <TableCell data-col="status" className={cellClassName}>
           <StackedLabel id={`${id}-status`}>{t("status")}</StackedLabel>
           <Select
             modal={false}
@@ -222,7 +447,7 @@ function DiagnosisTableRow({
           </Select>
         </TableCell>
 
-        <TableCell className={cellClassName}>
+        <TableCell data-col="onset" className={cellClassName}>
           <StackedLabel>{t("onset")}</StackedLabel>
           {saved ? (
             // Saved onsets can't change, so this is text rather than a field.
@@ -247,7 +472,7 @@ function DiagnosisTableRow({
           )}
         </TableCell>
 
-        <TableCell className={cellClassName}>
+        <TableCell data-col="severity" className={cellClassName}>
           <StackedLabel id={`${id}-severity`}>{t("severity")}</StackedLabel>
           <Select
             modal={false}
@@ -276,7 +501,7 @@ function DiagnosisTableRow({
           </Select>
         </TableCell>
 
-        <TableCell className={cellClassName}>
+        <TableCell data-col="verification" className={cellClassName}>
           <StackedLabel id={`${id}-verification`}>
             {t("verification")}
           </StackedLabel>
@@ -306,7 +531,10 @@ function DiagnosisTableRow({
           </Select>
         </TableCell>
 
-        <TableCell className="text-center align-top @max-4xl:absolute @max-4xl:top-2 @max-4xl:right-2 @max-4xl:p-0">
+        <TableCell
+          data-col="actions"
+          className="text-center align-top @max-4xl:absolute @max-4xl:top-2 @max-4xl:right-2 @max-4xl:p-0"
+        >
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
@@ -315,19 +543,10 @@ function DiagnosisTableRow({
                 disabled={disabled}
                 aria-label={t("actions")}
               >
-                <EllipsisVertical aria-hidden="true" />
+                <Ellipsis aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setShowNotes(!showNotes)}>
-                <NotebookPen aria-hidden="true" />
-                {showNotes
-                  ? t("hide_notes")
-                  : diagnosis.note
-                    ? t("show_notes")
-                    : t("add_notes")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={onRemove}>
                 <CircleMinus aria-hidden="true" />
                 {t("remove_diagnosis")}
@@ -337,23 +556,82 @@ function DiagnosisTableRow({
         </TableCell>
       </TableRow>
 
-      {showNotes && (
-        <TableRow className="border-0 @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
-          <TableCell
-            colSpan={7}
-            className="px-2 pt-0 pb-2 @max-4xl:block @max-4xl:p-0"
-          >
-            <Input
-              type="text"
-              aria-label={t("notes")}
-              placeholder={t("additional_notes")}
-              value={diagnosis.note || ""}
-              onChange={(e) => onUpdate({ note: e.target.value })}
-              disabled={disabled}
-            />
-          </TableCell>
-        </TableRow>
-      )}
+      <TableRow className="border-0 @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
+        <TableCell
+          data-col="note"
+          colSpan={6}
+          className="p-2 whitespace-normal @max-4xl:block @max-4xl:p-0"
+        >
+          <NoteField
+            name={diagnosis.code.display ?? ""}
+            note={diagnosis.note}
+            active={active}
+            disabled={disabled}
+            onActivate={onActivate}
+            onChange={(note) => onUpdate({ note })}
+          />
+        </TableCell>
+      </TableRow>
     </TableBody>
+  );
+}
+
+/** The active row's note is a field; other rows show "Note: …" when they
+ *  have one, in the same box so activating a row doesn't move the rows below. */
+function NoteField({
+  name,
+  note,
+  active,
+  disabled,
+  onActivate,
+  onChange,
+}: {
+  name: string;
+  note?: string;
+  active: boolean;
+  disabled: boolean;
+  onActivate: () => void;
+  onChange: (note: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [focusOnMount, setFocusOnMount] = useState(false);
+  const focusAtEnd = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+
+  if (!active && note) {
+    return (
+      <button
+        type="button"
+        data-note-preview
+        disabled={disabled}
+        className="flex min-h-10 w-full cursor-text items-center rounded-md border border-transparent px-2.5 py-2 text-left text-sm whitespace-normal outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        onClick={() => {
+          setFocusOnMount(true);
+          onActivate();
+        }}
+      >
+        <span className="flex-1 wrap-anywhere">
+          <span className="font-medium">{t("note")}:</span> {note}
+        </span>
+        <span className="sr-only">{t("note_for", { name })}</span>
+      </button>
+    );
+  }
+
+  return (
+    <Textarea
+      rows={1}
+      aria-label={t("note_for", { name })}
+      placeholder={t("add_note")}
+      value={note || ""}
+      ref={focusOnMount ? focusAtEnd : undefined}
+      onBlur={() => setFocusOnMount(false)}
+      onChange={(e) => onChange(e.target.value)}
+      disabled={disabled}
+      className="min-h-10 resize-none bg-background"
+    />
   );
 }

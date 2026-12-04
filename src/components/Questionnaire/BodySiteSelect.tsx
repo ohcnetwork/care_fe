@@ -1,11 +1,18 @@
+import { ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
+import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
 import FilterFooter from "@/components/ui/multi-filter/filterFooter";
 
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
+import { cn } from "@/lib/utils";
 import { Code, isCodePresent } from "@/types/base/code/code";
 
 /** The value set the backend binds `body_site` on symptoms and diagnoses to. */
@@ -13,9 +20,10 @@ export const CONDITION_BODY_SITE_SYSTEM = "system-body-site-observation";
 
 /** One body site. When `clearable`, a picked site shows as a removable badge;
  *  otherwise the picker shows it and picking another replaces it.
- *  `compact` renders a small inline picker for table rows. With `trigger`,
- *  that element opens the picker as a drawer at every width, and a clearable
- *  site is cleared from the drawer's footer. */
+ *  `compact` renders a small inline picker for table rows. `field` shows the
+ *  site in a select-like field, and with `trigger` that element opens the
+ *  picker as a drawer at every width. In both, a clearable site is cleared
+ *  from the picker's footer. */
 export function BodySiteSelect({
   value,
   onChange,
@@ -26,6 +34,7 @@ export function BodySiteSelect({
   onOpenChange,
   modal,
   trigger,
+  field = false,
 }: {
   value?: Code | null;
   onChange: (value: Code | null) => void;
@@ -41,14 +50,28 @@ export function BodySiteSelect({
   modal?: boolean;
   /** Opens the picker in place of the field, e.g. a row in a mobile card. */
   trigger?: ReactNode;
+  /** A full-width field that shows the site, as a select does. */
+  field?: boolean;
 }) {
   const { t } = useTranslation();
   const site = isCodePresent(value) ? value : undefined;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
 
-  if (trigger) {
-    const isOpen = open ?? uncontrolledOpen;
-    const setOpen = onOpenChange ?? setUncontrolledOpen;
+  const isOpen = open ?? uncontrolledOpen;
+  const setOpen = onOpenChange ?? setUncontrolledOpen;
+  // A clearable site is cleared from the picker's footer.
+  const clearFooter = clearable && site && (
+    <FilterFooter
+      multiple={false}
+      selectedCount={1}
+      onClear={() => {
+        onChange(null);
+        setOpen(false);
+      }}
+    />
+  );
+
+  if (trigger || field) {
     return (
       <ValueSetSelect
         system={CONDITION_BODY_SITE_SYSTEM}
@@ -58,21 +81,38 @@ export function BodySiteSelect({
         onSelect={onChange}
         open={isOpen}
         onOpenChange={setOpen}
-        drawerOnly
-        mobileTrigger={trigger}
-        drawerChildren={
-          clearable &&
-          site && (
-            <FilterFooter
-              multiple={false}
-              selectedCount={1}
-              onClear={() => {
-                onChange(null);
-                setOpen(false);
-              }}
-            />
+        modal={modal}
+        drawerOnly={!!trigger}
+        trigger={
+          trigger ?? (
+            // Looks and focuses like the Select triggers beside it.
+            <button
+              type="button"
+              role="combobox"
+              disabled={disabled}
+              className={cn(
+                fieldTriggerLayout,
+                fieldTriggerSurface,
+                triggerFocus,
+                "w-full min-w-0 justify-between font-normal",
+              )}
+            >
+              <span
+                className={cn(
+                  "truncate",
+                  !site && "text-placeholder-foreground",
+                )}
+              >
+                {site?.display ?? t("add_body_site")}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </button>
           )
         }
+        footer={clearFooter}
       />
     );
   }

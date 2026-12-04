@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -121,6 +121,7 @@ export function DiagnosisQuestion({
   // On mobile, the diagnosis open in the card drawer; adding one opens it.
   const [cardKey, setCardKey] = useState<string | null>(null);
   const isMobile = useBreakpoints({ default: true, md: false });
+  const addSearchId = useId();
 
   // Sort diagnoses by date
   const sortedDiagnoses = useMemo(() => {
@@ -448,9 +449,11 @@ export function DiagnosisQuestion({
               onSiteOpenHandled={() => setOpenSiteFor(null)}
               onUpdate={handleUpdateDiagnosis}
               onRemove={handleRemoveDiagnosis}
+              onLeave={() => document.getElementById(addSearchId)?.focus()}
             />
           )}
           <ValueSetSelect
+            id={addSearchId}
             system="system-condition-code"
             placeholder={addDiagnosisPlaceholder}
             onSelect={handleCodeSelect}

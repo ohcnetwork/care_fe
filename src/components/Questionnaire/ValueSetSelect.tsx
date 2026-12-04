@@ -41,6 +41,9 @@ interface Props {
   title?: string;
   closeOnSelect?: boolean;
   mobileTrigger?: React.ReactNode;
+  /** Replaces the default trigger in the popover and, unless
+   *  `mobileTrigger` is given, in the drawer. */
+  trigger?: React.ReactNode;
   /** Mobile only: rendered inside the drawer content, so a drawer it holds nests on top. */
   drawerChildren?: React.ReactNode;
   /** Always render the drawer, even at widths where this would be a popover. */
@@ -50,6 +53,8 @@ interface Props {
   modal?: boolean;
   /** Alt+F (⌥F) stars the highlighted option, with a footer hint. */
   starShortcut?: boolean;
+  /** Rendered below the search in the popover and the drawer alike. */
+  footer?: React.ReactNode;
 }
 
 export default function ValueSetSelect({
@@ -67,10 +72,12 @@ export default function ValueSetSelect({
   showCode = false,
   title,
   mobileTrigger,
+  trigger,
   drawerChildren,
   drawerOnly = false,
   modal = true,
   starShortcut = false,
+  footer,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -115,8 +122,8 @@ export default function ValueSetSelect({
     return (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>
-          {mobileTrigger ? (
-            mobileTrigger
+          {(mobileTrigger ?? trigger) ? (
+            (mobileTrigger ?? trigger)
           ) : (
             <Button
               variant="white"
@@ -143,6 +150,7 @@ export default function ValueSetSelect({
             {title || t("select_value")}
           </DrawerTitle>
           {searchContent}
+          {footer}
           {drawerChildren}
         </DrawerContent>
       </Drawer>
@@ -157,30 +165,33 @@ export default function ValueSetSelect({
     <>
       <Popover open={open} onOpenChange={setOpen} modal={modal}>
         <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="white"
-            role="combobox"
-            className={cn(
-              "flex justify-between truncate font-normal border-gray-300 shadow-xs",
-              !value?.display && "text-gray-500 hover:bg-white",
-            )}
-            {...props}
-          >
-            <span className="truncate">
-              {value?.display || placeholder}
-              {value?.display && showCode && (
-                <span className="text-xs ml-1">({value?.code})</span>
+          {trigger ?? (
+            <Button
+              type="button"
+              variant="white"
+              role="combobox"
+              className={cn(
+                "flex justify-between truncate font-normal border-gray-300 shadow-xs",
+                !value?.display && "text-gray-500 hover:bg-white",
               )}
-            </span>
-            <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
-          </Button>
+              {...props}
+            >
+              <span className="truncate">
+                {value?.display || placeholder}
+                {value?.display && showCode && (
+                  <span className="text-xs ml-1">({value?.code})</span>
+                )}
+              </span>
+              <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent
           className="transition-all w-150 p-0 overflow-clip"
           align="start"
         >
           {searchContent}
+          {footer}
         </PopoverContent>
       </Popover>
     </>
