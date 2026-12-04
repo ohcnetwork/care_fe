@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   BODY_SITES,
   changeBodySite,
@@ -57,7 +57,16 @@ async function openForm(page: Page) {
   await savedDiagnoses;
 }
 
-async function addDiagnosis(page: Page, severity?: string) {
+/** The row's Status, Severity or Verification picker, named "<field> <value>". */
+function rowField(row: Locator, field: "Status" | "Severity" | "Verification") {
+  return row.getByRole("combobox", { name: new RegExp(`^${field}\\b`) });
+}
+
+async function addDiagnosis(
+  page: Page,
+  severity?: string,
+  { duplicate = false } = {},
+) {
   await page
     .getByRole("combobox")
     .filter({ hasText: /Add (another )?Diagnosis/i })
@@ -66,11 +75,21 @@ async function addDiagnosis(page: Page, severity?: string) {
   await valueSetColumn(page.locator("body"), "search")
     .getByRole("option", { name: diagnosisName, exact: true })
     .click();
+  if (duplicate) return;
+
+  // On desktop, the new row's body site picker opens; Esc dismisses it.
+  // (Mobile opens the diagnosis's card instead.)
+  if ((page.viewportSize()?.width ?? 1280) >= 768) {
+    const siteSearch = page.getByPlaceholder("Select Body Site");
+    await expect(siteSearch).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(siteSearch).toBeHidden();
+  }
 
   const diagnosisRow = page.getByRole("row", { name: diagnosisName });
 
   if (severity) {
-    await diagnosisRow.getByRole("cell").nth(3).click();
+    await rowField(diagnosisRow, "Severity").click();
     await page.getByRole("option", { name: severity }).click();
     await page.getByRole("button", { name: "Save Changes" }).click();
   }
@@ -101,15 +120,15 @@ test.describe("Diagnosis", () => {
 
     const diagnosisRow = page.getByRole("row", { name: diagnosisName });
 
-    await diagnosisRow.getByRole("cell").nth(2).click();
+    await rowField(diagnosisRow, "Status").click();
     await page.getByRole("option", { name: status, exact: true }).click();
 
-    await diagnosisRow.getByRole("cell").nth(3).click();
+    await rowField(diagnosisRow, "Severity").click();
     await page.getByRole("option", { name: severity, exact: true }).click();
 
-    await diagnosisRow.getByRole("cell").nth(4).click();
+    await rowField(diagnosisRow, "Verification").click();
     await page.getByRole("option", { name: verification, exact: true }).click();
-    await expect(diagnosisRow.getByRole("cell").nth(4)).toContainText(
+    await expect(rowField(diagnosisRow, "Verification")).toContainText(
       verification,
     );
 
@@ -154,7 +173,7 @@ test.describe("Diagnosis", () => {
     // the existing row to compare against.
     await expect(page.getByRole("row", { name: diagnosisName })).toBeVisible();
 
-    await addDiagnosis(page);
+    await addDiagnosis(page, undefined, { duplicate: true });
 
     await expect(
       page
@@ -214,15 +233,22 @@ test.describe("Diagnosis", () => {
     });
   });
 
-  test("records a body site from the mobile add sheet", async ({ page }) => {
+  test("records a body site from the mobile card", async ({ page }) => {
     const [site] = BODY_SITES;
     await page.setViewportSize({ width: 375, height: 812 });
 
-    await test.step("Pick a body site in the add sheet and save", async () => {
+    await test.step("Pick a body site in the new diagnosis's card and save", async () => {
+      // Adding a diagnosis on mobile opens its card.
       await addDiagnosis(page);
-      const sheet = page.getByRole("dialog", { name: diagnosisName });
-      await setBodySite(page, sheet, site);
-      await sheet.getByRole("button", { name: "Done" }).click();
+      const card = page.getByRole("dialog", { name: diagnosisName });
+      await card.getByRole("button", { name: /^Body Site/ }).click();
+      await page.getByPlaceholder("Select Body Site").fill(site);
+      await valueSetColumn(page.locator("body"), "search")
+        .getByRole("option", { name: site, exact: true })
+        .click();
+      await expect(card.getByText(site, { exact: true })).toBeVisible();
+      await card.getByRole("button", { name: "All diagnoses" }).click();
+      await expect(card).toBeHidden();
       await submitAndExpectSuccess(page);
       await expect
         .poll(() =>
