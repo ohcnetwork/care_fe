@@ -3,6 +3,8 @@ import { Star } from "lucide-react";
 import {
   Fragment,
   useId,
+  useLayoutEffect,
+  useRef,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -116,6 +118,9 @@ interface Props {
   /** The footer's hint for Enter, an i18n key with a `<keys/>` component.
    *  The footer shows when this or `starShortcut` is set. */
   enterHintKey?: string;
+  /** Caps the desktop list at 16rem instead of 24rem, for pickers opened
+   *  from a table cell, where a shorter popover fits below its field. */
+  compactList?: boolean;
 }
 
 interface ItemProps {
@@ -247,6 +252,7 @@ export default function ValueSetSearchContent({
   starShortcut = true,
   addedCodes,
   enterHintKey,
+  compactList = false,
 }: Props) {
   const { t } = useTranslation();
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -420,6 +426,27 @@ export default function ValueSetSearchContent({
   ].filter(Boolean);
   const showFooter = !isMobile && (starShortcut || !!enterHintKey);
 
+  // While the picker is open the desktop list keeps its tallest height:
+  // shrinking with fewer results would let the popover flip above, below or
+  // beside its field as you type. The list also grows inside cmdk, without
+  // a render here, so it is watched. Each opening mounts this afresh.
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || isMobile) return;
+    let tallest = 0;
+    const hold = () => {
+      const height = list.offsetHeight;
+      if (height <= tallest) return;
+      tallest = height;
+      list.style.minHeight = `${height}px`;
+    };
+    hold();
+    const observer = new ResizeObserver(hold);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [isMobile]);
+
   return (
     <Command
       filter={() => 1}
@@ -442,11 +469,15 @@ export default function ValueSetSearchContent({
         />
       </div>
       <CommandList
+        ref={listRef}
         className={cn(
           "overflow-y-auto p-1",
-          // As tall as its options, up to 24rem, and less when the popover
-          // has less room (it is capped at the space left on screen).
-          isMobile ? "min-h-0 flex-1" : "max-h-96 min-h-0",
+          // As tall as its options, up to 24rem (16rem compact), and less
+          // when the popover has less room (it is capped at the space left
+          // on screen).
+          isMobile
+            ? "min-h-0 flex-1"
+            : cn("min-h-0", compactList ? "max-h-64" : "max-h-96"),
         )}
       >
         {!searchQuery.isFetching && (

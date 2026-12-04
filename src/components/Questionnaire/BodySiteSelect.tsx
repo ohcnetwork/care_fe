@@ -82,6 +82,7 @@ export function BodySiteSelect({
         open={isOpen}
         onOpenChange={setOpen}
         modal={modal}
+        compactList
         drawerOnly={!!trigger}
         trigger={
           trigger ?? (
@@ -141,6 +142,7 @@ export function BodySiteSelect({
       open={open}
       onOpenChange={onOpenChange}
       modal={modal}
+      compactList
     />
   );
   // Comboboxes are full width by default; a `w-fit` parent sizes this one to

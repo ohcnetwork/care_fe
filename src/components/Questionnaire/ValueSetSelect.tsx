@@ -60,6 +60,8 @@ interface Props {
   addedCodes?: ReadonlySet<string>;
   /** See `ValueSetSearchContent`. */
   enterHintKey?: string;
+  /** See `ValueSetSearchContent`. */
+  compactList?: boolean;
 }
 
 export default function ValueSetSelect({
@@ -85,6 +87,7 @@ export default function ValueSetSelect({
   footer,
   addedCodes,
   enterHintKey,
+  compactList,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -134,6 +137,7 @@ export default function ValueSetSelect({
       starShortcut={starShortcut}
       addedCodes={addedCodes}
       enterHintKey={enterHintKey}
+      compactList={compactList}
     />
   );
 
