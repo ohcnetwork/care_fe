@@ -128,7 +128,9 @@ function SelectContent({
   children,
   side = "bottom",
   sideOffset = 4,
-  align = "center",
+  // A popup wider than its trigger lines up with the trigger's start edge,
+  // and Base UI flips it to the end edge when the start side lacks room.
+  align = "start",
   alignOffset = 0,
   position = "popper",
   alignItemWithTrigger = position === "item-aligned",
