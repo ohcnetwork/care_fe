@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { Stethoscope } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -137,6 +138,17 @@ export function DiagnosisQuestion({
       return dateA.getTime() - dateB.getTime();
     });
   }, [questionnaireResponse.values]);
+  // The add picker marks these "Already added": the codes a pick would
+  // duplicate (an entered-in-error diagnosis can be added again).
+  const addedCodes = useMemo(
+    () =>
+      new Set(
+        sortedDiagnoses
+          .filter((d) => d.verification_status !== "entered_in_error")
+          .map((d) => d.code.code),
+      ),
+    [sortedDiagnoses],
+  );
   const { data: patientDiagnoses } = useQuery({
     queryKey: ["diagnoses", patientId, encounterId],
     queryFn: query(diagnosisApi.listDiagnosis, {
@@ -437,6 +449,7 @@ export function DiagnosisQuestion({
           onUpdate={handleUpdateDiagnosis}
           onRemove={handleRemoveDiagnosis}
           addPlaceholder={addDiagnosisPlaceholder}
+          addedCodes={addedCodes}
           onAdd={handleCodeSelect}
         />
       ) : (
@@ -462,6 +475,10 @@ export function DiagnosisQuestion({
             // Like the rows' pickers: a click on a row's field closes this
             // and opens that field in one go.
             modal={false}
+            showCode
+            optionIcon={<Stethoscope />}
+            addedCodes={addedCodes}
+            enterHintKey="diagnosis_add_enter_hint"
           />
         </>
       )}

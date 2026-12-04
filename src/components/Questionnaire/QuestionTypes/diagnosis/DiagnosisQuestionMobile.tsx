@@ -19,6 +19,7 @@ import {
   Lock,
   Plus,
   Search,
+  Stethoscope,
 } from "lucide-react";
 import {
   type ComponentProps,
@@ -95,6 +96,7 @@ interface DiagnosisQuestionMobileProps {
   onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
   onRemove: (index: number) => void;
   addPlaceholder: string;
+  addedCodes: ReadonlySet<string>;
   onAdd: (code: Code) => void;
 }
 
@@ -111,6 +113,7 @@ export function DiagnosisQuestionMobile({
   onUpdate,
   onRemove,
   addPlaceholder,
+  addedCodes,
   onAdd,
 }: DiagnosisQuestionMobileProps) {
   const { t } = useTranslation();
@@ -150,6 +153,7 @@ export function DiagnosisQuestionMobile({
 
       <AddDiagnosisSearch
         placeholder={addPlaceholder}
+        addedCodes={addedCodes}
         disabled={disabled}
         onSelect={onAdd}
       />
@@ -177,6 +181,7 @@ export function DiagnosisQuestionMobile({
               disabled={rowDisabled(cardIndex)}
               searchDisabled={disabled}
               addPlaceholder={addPlaceholder}
+              addedCodes={addedCodes}
               onAdd={onAdd}
               onClose={() => onOpenKeyChange(null)}
               onUpdate={(updates) => onUpdate(cardIndex, updates)}
@@ -294,11 +299,13 @@ function AddDiagnosisSearch({
   placeholder,
   disabled,
   onSelect,
+  addedCodes,
   searchField = false,
 }: {
   placeholder: string;
   disabled?: boolean;
   onSelect: (code: Code) => void;
+  addedCodes: ReadonlySet<string>;
   /** Look like a search field, as under the card; otherwise a button. */
   searchField?: boolean;
 }) {
@@ -309,6 +316,9 @@ function AddDiagnosisSearch({
       placeholder={placeholder}
       title={t("select_diagnosis")}
       onSelect={onSelect}
+      showCode
+      optionIcon={<Stethoscope />}
+      addedCodes={addedCodes}
       drawerOnly
       mobileTrigger={
         searchField ? (
@@ -382,6 +392,7 @@ function DiagnosisCard({
   disabled,
   searchDisabled,
   addPlaceholder,
+  addedCodes,
   onAdd,
   onClose,
   onUpdate,
@@ -395,6 +406,7 @@ function DiagnosisCard({
   disabled: boolean;
   searchDisabled?: boolean;
   addPlaceholder: string;
+  addedCodes: ReadonlySet<string>;
   onAdd: (code: Code) => void;
   onClose: () => void;
   onUpdate: (updates: Partial<DiagnosisRequest>) => void;
@@ -606,6 +618,7 @@ function DiagnosisCard({
         <AddDiagnosisSearch
           searchField
           placeholder={addPlaceholder}
+          addedCodes={addedCodes}
           disabled={searchDisabled}
           onSelect={onAdd}
         />
