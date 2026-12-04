@@ -62,6 +62,8 @@ interface Props {
   enterHintKey?: string;
   /** See `ValueSetSearchContent`. */
   compactList?: boolean;
+  /** See `ValueSetSearchContent`. */
+  footerAction?: React.ReactNode;
 }
 
 export default function ValueSetSelect({
@@ -88,6 +90,7 @@ export default function ValueSetSelect({
   addedCodes,
   enterHintKey,
   compactList,
+  footerAction,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -138,6 +141,7 @@ export default function ValueSetSelect({
       addedCodes={addedCodes}
       enterHintKey={enterHintKey}
       compactList={compactList}
+      footerAction={footerAction}
     />
   );
 

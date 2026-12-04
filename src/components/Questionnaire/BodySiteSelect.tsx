@@ -3,12 +3,12 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   fieldTriggerLayout,
   fieldTriggerSurface,
   triggerFocus,
 } from "@/components/ui/field-trigger-styles";
-import FilterFooter from "@/components/ui/multi-filter/filterFooter";
 
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -59,16 +59,21 @@ export function BodySiteSelect({
 
   const isOpen = open ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
-  // A clearable site is cleared from the picker's footer.
-  const clearFooter = clearable && site && (
-    <FilterFooter
-      multiple={false}
-      selectedCount={1}
-      onClear={() => {
+  // A clearable site is cleared from the picker's footer, after its hints.
+  const clearAction = clearable && site && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      // A touch-sized target in the mobile drawer, where it stands alone.
+      className="text-muted-foreground max-sm:h-11"
+      onClick={() => {
         onChange(null);
         setOpen(false);
       }}
-    />
+    >
+      {t("clear")}
+    </Button>
   );
 
   if (trigger || field) {
@@ -113,7 +118,7 @@ export function BodySiteSelect({
             </button>
           )
         }
-        footer={clearFooter}
+        footerAction={clearAction}
       />
     );
   }

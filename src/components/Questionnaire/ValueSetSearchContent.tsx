@@ -121,6 +121,9 @@ interface Props {
   /** Caps the desktop list at 16rem instead of 24rem, for pickers opened
    *  from a table cell, where a shorter popover fits below its field. */
   compactList?: boolean;
+  /** An action at the end of the footer, after the keyboard hints (Clear,
+   *  say). On mobile, where there are no hints, it sits alone in the footer. */
+  footerAction?: ReactNode;
 }
 
 interface ItemProps {
@@ -253,6 +256,7 @@ export default function ValueSetSearchContent({
   addedCodes,
   enterHintKey,
   compactList = false,
+  footerAction,
 }: Props) {
   const { t } = useTranslation();
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -493,29 +497,36 @@ export default function ValueSetSearchContent({
         ))}
       </CommandList>
 
-      {showFooter && (
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
-          <Trans
-            i18nKey={enterHintKey ?? "valueset_enter_hint"}
-            components={{ keys: <Kbd>Enter</Kbd> }}
-          />
-          {starShortcut && (
-            <>
-              <span aria-hidden="true">·</span>
+      {(showFooter || footerAction) && (
+        <div className="flex items-center gap-2 border-t px-3 py-2">
+          {showFooter && (
+            <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
               <Trans
-                i18nKey="valueset_star_shortcut_hint"
-                components={{
-                  keys: (
-                    <KbdGroup>
-                      <Kbd>{isAppleDevice ? "⌥" : "Alt"}</Kbd>
-                      <Kbd>F</Kbd>
-                    </KbdGroup>
-                  ),
-                }}
+                i18nKey={enterHintKey ?? "valueset_enter_hint"}
+                components={{ keys: <Kbd>Enter</Kbd> }}
               />
-            </>
+              {starShortcut && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <Trans
+                    i18nKey="valueset_star_shortcut_hint"
+                    components={{
+                      keys: (
+                        <KbdGroup>
+                          <Kbd>{isAppleDevice ? "⌥" : "Alt"}</Kbd>
+                          <Kbd>F</Kbd>
+                        </KbdGroup>
+                      ),
+                    }}
+                  />
+                </>
+              )}
+            </p>
           )}
-        </p>
+          {footerAction && (
+            <div className="ms-auto shrink-0">{footerAction}</div>
+          )}
+        </div>
       )}
 
       {/* Slug-addressed pickers inside a facility may have more than one
