@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
-import { ButtonLink } from "@/components/Common/ButtonLink";
+import BackButton from "@/components/Common/BackButton";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import RelativeDateTooltip from "@/components/Common/RelativeDateTooltip";
@@ -96,7 +96,9 @@ const PatientProfileContent = (props: PatientProfileProps) => {
 
   if (!patientData) {
     const isMissing =
-      !error || (error instanceof HTTPError && error.status === 404);
+      !error ||
+      (error instanceof HTTPError &&
+        (error.status === 404 || error.status === 403));
     return (
       <EmptyState
         className="my-4 min-h-64"
@@ -107,26 +109,29 @@ const PatientProfileContent = (props: PatientProfileProps) => {
             <TriangleAlert aria-hidden="true" className="size-6 text-red-600" />
           )
         }
-        title={t(isMissing ? "patient_not_found" : "something_went_wrong")}
+        title={t(
+          isMissing ? "patient_not_found_or_no_access" : "something_went_wrong",
+        )}
+        description={
+          isMissing
+            ? t("patient_not_found_or_no_access_description")
+            : undefined
+        }
         action={
-          (!isMissing || facilityId) && (
-            <div className="flex flex-wrap justify-center gap-2">
-              {!isMissing && (
-                <Button variant="outline" onClick={() => refetch()}>
-                  {t("retry")}
-                </Button>
-              )}
-              {facilityId && (
-                <ButtonLink
-                  variant="outline"
-                  to="/facility/$facilityId/overview"
-                  params={{ facilityId }}
-                >
-                  {t("back_to_facility")}
-                </ButtonLink>
-              )}
-            </div>
-          )
+          <div className="flex flex-wrap justify-center gap-2">
+            {!isMissing && (
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("retry")}
+              </Button>
+            )}
+            <BackButton
+              fallback={
+                facilityId ? `/facility/${facilityId}/overview` : undefined
+              }
+            >
+              {t("go_back")}
+            </BackButton>
+          </div>
         }
       />
     );

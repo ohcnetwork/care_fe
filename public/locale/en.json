@@ -3794,6 +3794,8 @@
   "patient_name": "Patient Name",
   "patient_next_location": "Patient's Next Location",
   "patient_not_found": "Patient Not Found",
+  "patient_not_found_or_no_access": "Patient not found or not accessible",
+  "patient_not_found_or_no_access_description": "This patient may not exist, or may not have an active encounter in any of your departments.",
   "patient_prep": "Patient Prep",
   "patient_preparation": "Patient Preparation",
   "patient_profile_created_by": "Patient profile created by",
