@@ -1,4 +1,4 @@
-import { memo, useId } from "react";
+import { memo, useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -7,6 +7,8 @@ import {
   useQuestionEnabled,
   useQuestionErrors,
 } from "@/components/QuestionnaireV2/form/engine/store";
+
+import { QuestionHeaderSlotContext } from "@/components/Questionnaire/QuestionHeaderAction";
 
 import type { Question } from "@/types/questionnaire/question";
 
@@ -96,6 +98,7 @@ function LeafBlock({
     : "";
   const inputId = `question-input-${question.id}${suffix}`;
   const labelId = `question-label-${question.id}${suffix}`;
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
 
   const containerClassName = cn(
     "space-y-1.5",
@@ -128,7 +131,7 @@ function LeafBlock({
       className={containerClassName}
     >
       {depth <= 1 && <CardHandle />}
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-4">
         {depth > 1 && (
           <span
             aria-hidden
@@ -138,7 +141,10 @@ function LeafBlock({
         <label
           id={labelId}
           htmlFor={inputId}
-          className="text-sm font-medium text-gray-800"
+          className={cn(
+            "font-medium text-gray-900",
+            depth <= 1 ? "text-base" : "text-sm",
+          )}
         >
           {question.text}
         </label>
@@ -150,6 +156,19 @@ function LeafBlock({
         {question.unit?.code && (
           <span className="text-sm text-gray-500">({question.unit.code})</span>
         )}
+        {/* A question's header action (its history button) is put here.
+            Pulled up to centre a desktop button on the title's first line
+            (a taller touch button keeps clear of the card's top); it wraps
+            below a title too long to share the row, and the row gap clears
+            the pull. */}
+        <div
+          ref={setHeaderSlot}
+          inert={inert || undefined}
+          className={cn(
+            "ms-auto flex shrink-0 items-center gap-2 empty:hidden",
+            depth <= 1 ? "-mt-2" : "-mt-2.5",
+          )}
+        />
       </div>
       {question.description && (
         <p className={cn("text-xs text-gray-500", depth > 1 && "pl-2.5")}>
@@ -158,14 +177,16 @@ function LeafBlock({
       )}
       {QuestionAnnotation && <QuestionAnnotation question={question} />}
       <div inert={inert || undefined}>
-        <QuestionAnswerInput
-          question={question}
-          disabled={effectiveDisabled}
-          locked={locked}
-          inputId={inputId}
-          labelId={labelId}
-          errorId={errorId}
-        />
+        <QuestionHeaderSlotContext.Provider value={headerSlot}>
+          <QuestionAnswerInput
+            question={question}
+            disabled={effectiveDisabled}
+            locked={locked}
+            inputId={inputId}
+            labelId={labelId}
+            errorId={errorId}
+          />
+        </QuestionHeaderSlotContext.Provider>
       </div>
       {errors.length > 0 && (
         <div id={errorId} className="space-y-1">

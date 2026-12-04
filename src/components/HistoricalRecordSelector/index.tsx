@@ -361,15 +361,9 @@ export function HistoricalRecordSelector<T extends BaseRecord>({
       }}
     >
       <SheetTrigger asChild>
-        <Button
-          variant="outline"
-          className="h-8 rounded-md px-3 text-xs gap-2"
-          disabled={disabled}
-        >
-          <Clock className="size-4" />
-          <span className="font-semibold">
-            {buttonLabel || t("view_history")}
-          </span>
+        <Button variant="outline" disabled={disabled}>
+          <Clock aria-hidden="true" data-icon="inline-start" />
+          {buttonLabel || t("view_history")}
         </Button>
       </SheetTrigger>
       <SheetContent size="xl" className="overflow-hidden">

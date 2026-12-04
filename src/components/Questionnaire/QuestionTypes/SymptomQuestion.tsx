@@ -49,6 +49,7 @@ import {
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
+import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -847,7 +848,7 @@ export function SymptomQuestion({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-end">
+      <QuestionHeaderAction>
         <HistoricalRecordSelector<SymptomRequest>
           title={t("past_symptoms")}
           structuredTypes={[
@@ -966,7 +967,7 @@ export function SymptomQuestion({
           disableAPI={isPreview}
           disabled={disabled}
         />
-      </div>
+      </QuestionHeaderAction>
       {symptoms.length > 0 && (
         <>
           {/* Desktop View - Table */}

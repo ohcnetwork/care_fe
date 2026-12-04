@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
+import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
 import { AddDiagnosisTrigger } from "@/components/Questionnaire/QuestionTypes/diagnosis/AddDiagnosisTrigger";
 import { DiagnosisQuestionMobile } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionMobile";
@@ -317,7 +318,7 @@ export function DiagnosisQuestion({
 
   return (
     <div className="min-w-0 w-full space-y-4">
-      <div className="flex flex-wrap items-center justify-end">
+      <QuestionHeaderAction>
         <HistoricalRecordSelector<DiagnosisRequest>
           title={t("past_diagnoses")}
           structuredTypes={[
@@ -437,7 +438,7 @@ export function DiagnosisQuestion({
           disableAPI={isPreview}
           disabled={disabled}
         />
-      </div>
+      </QuestionHeaderAction>
 
       {isMobile ? (
         <DiagnosisQuestionMobile

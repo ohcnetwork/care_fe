@@ -68,7 +68,7 @@ export function SectionCard({
       >
         <CardHandle />
         <div className="mb-3 flex items-center gap-2">
-          <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+          <h3 className="text-base font-semibold text-gray-900">{title}</h3>
           <Badge variant="outline">{t("group")}</Badge>
           <span className="ml-auto text-xs text-gray-400">
             {t("n_questions", { count: sectionQuestionCount })}
