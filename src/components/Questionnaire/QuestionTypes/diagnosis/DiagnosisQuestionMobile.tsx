@@ -564,7 +564,7 @@ function DiagnosisCard({
                   orientation="horizontal"
                   data-disabled={disabled}
                   // index.css centres radio cards; these read left to right.
-                  className="flex-col items-start! gap-3"
+                  className="flex-col items-start! gap-1.5"
                 >
                   <RadioGroupItem
                     value={severity}

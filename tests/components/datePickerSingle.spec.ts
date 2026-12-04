@@ -333,3 +333,19 @@ test("matches the range filter's rows and the range picker's controls, also on a
     await page.keyboard.press("Escape");
   }
 });
+
+test("rows highlight under the pointer, as menu rows do", async ({ page }) => {
+  await open(page);
+  const background = (name: string) =>
+    row(page, name).evaluate((el) => getComputedStyle(el).backgroundColor);
+  const resting = await background("Yesterday");
+  await row(page, "Yesterday").hover();
+  await expect.poll(() => background("Yesterday")).not.toBe(resting);
+  // The input keeps focus, so typing still works while pointing at a row.
+  await expect(input(page)).toBeFocused();
+  await row(page, "Custom Date").hover();
+  await expect.poll(() => background("Yesterday")).toBe(resting);
+  await page.screenshot({
+    path: process.env.SHOT ?? "test-results/date-single-hover.png",
+  });
+});
