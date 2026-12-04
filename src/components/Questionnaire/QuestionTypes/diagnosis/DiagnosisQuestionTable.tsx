@@ -3,7 +3,6 @@ import { CircleMinus, Ellipsis, Lock } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
 import {
@@ -405,22 +404,12 @@ function DiagnosisTableRow({
             "cursor-pointer whitespace-normal @max-5xl:col-span-full @max-5xl:pr-12",
           )}
         >
-          <div className="flex min-w-0 flex-col items-start gap-1 py-1">
-            <p className="font-semibold wrap-anywhere">
-              <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-5xl:inline">
-                {number}.
-              </span>
-              {diagnosis.code.display}
-            </p>
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sm wrap-anywhere text-muted-foreground">
-                {diagnosis.code.code}
-              </span>
-              <Badge variant="secondary" size="sm">
-                {t(`Diagnosis_${diagnosis.category}__title`)}
-              </Badge>
+          <p className="py-1 font-semibold wrap-anywhere">
+            <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-5xl:inline">
+              {number}.
             </span>
-          </div>
+            {diagnosis.code.display}
+          </p>
         </TableCell>
 
         <TableCell

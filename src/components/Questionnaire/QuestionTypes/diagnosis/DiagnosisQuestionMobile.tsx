@@ -217,9 +217,6 @@ function DiagnosisListRow({
   const { t } = useTranslation();
   const enteredInError = diagnosis.verification_status === "entered_in_error";
   const details = [
-    <span key="code" className="font-mono">
-      {diagnosis.code.code}
-    </span>,
     isCodePresent(diagnosis.body_site) && (
       <span key="site">{diagnosis.body_site.display}</span>
     ),
@@ -264,14 +261,16 @@ function DiagnosisListRow({
                 .join(" · ")}
             </ItemDescription>
           )}
-          <ItemDescription className="text-xs">
-            {details.map((detail, index) => (
-              <Fragment key={index}>
-                {index > 0 && " · "}
-                {detail}
-              </Fragment>
-            ))}
-          </ItemDescription>
+          {details.length > 0 && (
+            <ItemDescription className="text-xs">
+              {details.map((detail, index) => (
+                <Fragment key={index}>
+                  {index > 0 && " · "}
+                  {detail}
+                </Fragment>
+              ))}
+            </ItemDescription>
+          )}
         </ItemContent>
         <span
           className={cn(
@@ -471,21 +470,15 @@ function DiagnosisCard({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
-        <DrawerTitle
-          className={cn(
-            "text-lg leading-snug font-bold",
-            enteredInError && "text-muted-foreground line-through",
-          )}
-        >
-          {name}
-        </DrawerTitle>
-        <div className="mt-1 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-mono text-sm text-muted-foreground">
-            {diagnosis.code.code}
-          </span>
-          <Badge variant="secondary" size="sm">
-            {t(`Diagnosis_${diagnosis.category}__title`)}
-          </Badge>
+        <div className="mb-3 flex flex-col items-start gap-1">
+          <DrawerTitle
+            className={cn(
+              "text-lg leading-snug font-bold",
+              enteredInError && "text-muted-foreground line-through",
+            )}
+          >
+            {name}
+          </DrawerTitle>
           {enteredInError && (
             <Badge variant="destructive" size="sm">
               {t("entered_in_error")}
@@ -697,9 +690,6 @@ function DiagnosisCard({
                 <DrawerTitle className="text-lg leading-snug">
                   {name}
                 </DrawerTitle>
-                <DrawerDescription className="font-mono">
-                  {diagnosis.code.code}
-                </DrawerDescription>
               </DrawerHeader>
               <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 <Button
