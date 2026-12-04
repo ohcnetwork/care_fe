@@ -56,11 +56,11 @@ function dayOfPastMonth(monthsBack: number, day: number): string {
   return `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-/** "November 2026": the calendar caption for a period bound's month. */
+/** "Nov 2026": the date range picker's caption for a period bound's month. */
 function monthLabel(periodBound: string): string {
   return new Date(`${periodBound.slice(0, 10)}T00:00:00`).toLocaleString(
     "en-US",
-    { month: "long", year: "numeric" },
+    { month: "short", year: "numeric" },
   );
 }
 
@@ -348,15 +348,18 @@ test.describe("Re-prescribing from medication history", () => {
 
     await addFromHistory(page, [IBUPROFEN]);
 
-    await test.step("Move the end date to another past day", async () => {
+    await test.step("Pick other past dates", async () => {
       await page.getByRole("textbox", { name: "Duration" }).click();
       const popover = page.locator('[data-slot="popover-content"]');
       // The calendar opens on the copied dates, not on today's month.
       await expect(popover.getByText(monthLabel(period.start))).toBeVisible();
-      await popover
-        .locator(`[data-day="${dayOfPastMonth(2, 12)}"] button`)
-        .click();
-      await popover.getByRole("button", { name: "Done" }).click();
+      // The first click sets the start, the second the end.
+      for (const day of [3, 12]) {
+        await popover
+          .locator(`[data-day="${dayOfPastMonth(2, day)}"] button`)
+          .click();
+      }
+      await popover.getByRole("button", { name: "Apply" }).click();
     });
 
     await save(page);
@@ -365,7 +368,7 @@ test.describe("Re-prescribing from medication history", () => {
       (o) => !seeded.includes(o.id),
     );
     const { bounds_period } = copy.dosage_instruction[0].timing.repeat;
-    expect(bounds_period?.start.slice(0, 10)).toBe(dayOfPastMonth(2, 1));
+    expect(bounds_period?.start.slice(0, 10)).toBe(dayOfPastMonth(2, 3));
     expect(bounds_period?.end.slice(0, 10)).toBe(dayOfPastMonth(2, 12));
   });
 
