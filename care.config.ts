@@ -84,6 +84,7 @@ const careConfig = {
   stateLogo: logo(env.REACT_STATE_LOGO),
   customLogo: logo(env.REACT_CUSTOM_LOGO),
   customLogoAlt: logo(env.REACT_CUSTOM_LOGO_ALT),
+  valuesetSearchLanguages: env.REACT_VALUESET_SEARCH_LANGUAGES || "en-gb",
   availableLocales: (env.REACT_ALLOWED_LOCALES || "")
     .split(",")
     .map((l) => l.trim()),

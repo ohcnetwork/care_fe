@@ -33,6 +33,8 @@ const EXCLUDED_USE_CODES = new Set([
   "FullySpecifiedName", // LOINC Fully specified name
 ]);
 
+// No language filter: the server only matches in the configured search languages,
+// and a synonym is shown only when it matches the typed text.
 function getSynonyms(option: CodeConceptMinimal): string[] {
   if (!option.designation?.length) return [];
   return option.designation
@@ -40,9 +42,6 @@ function getSynonyms(option: CodeConceptMinimal): string[] {
       (d: Designation) =>
         d.value &&
         d.value !== option.display &&
-        // TO DO: If local language supported is added to loinc/snomed value set api,
-        // we should switch this to use i18n.language
-        (!d.language || d.language.startsWith("en")) &&
         (!d.use?.code || !EXCLUDED_USE_CODES.has(d.use.code)),
     )
     .map((d: Designation) => d.value!)

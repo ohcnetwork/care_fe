@@ -212,6 +212,7 @@ export const envSchema = z
     REACT_ALLOWED_LOCALES: z.string().optional(),
     REACT_PATIENT_REG_MIN_GEO_ORG_LEVELS_REQUIRED: numberAsString.optional(),
     REACT_DEFAULT_ENCOUNTER_TYPE: z.string().optional(),
+    REACT_VALUESET_SEARCH_LANGUAGES: z.string().optional(),
     REACT_DEFAULT_DISCHARGE_DISPOSITION: z.string().optional(),
     REACT_PATIENT_REGISTRATION_DEFAULT_GEO_ORG: z.uuid().optional(),
     REACT_CUSTOM_REMOTE_I18N_URL: z.url().optional(),

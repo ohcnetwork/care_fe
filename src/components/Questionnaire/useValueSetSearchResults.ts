@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import valueSetApi from "@/types/valueSet/valueSetApi";
 import query from "@/Utils/request/query";
+import careConfig from "@careConfig";
 
 interface ValueSetSearchResultsOptions {
   system: string;
@@ -35,6 +36,7 @@ export function useValueSetSearchResults({
       body: {
         count,
         search: search + searchPostFix,
+        display_language: careConfig.valuesetSearchLanguages,
       },
     }),
     enabled: !!pinnedValuesetId,
@@ -56,6 +58,7 @@ export function useValueSetSearchResults({
         facility: facilityId,
         count,
         search: search + searchPostFix,
+        display_language: careConfig.valuesetSearchLanguages,
       },
     }),
     enabled: !pinnedValuesetId && !!system,

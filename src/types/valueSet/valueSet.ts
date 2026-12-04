@@ -144,6 +144,7 @@ export interface ValueSetUpdate extends ValueSetBase {
 export interface ExpandRequest {
   search: string;
   count: number;
+  display_language?: string;
 }
 
 export interface ExpandSlugRequest extends ExpandRequest {
