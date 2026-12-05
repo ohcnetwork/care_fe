@@ -34,7 +34,7 @@ env:
   # care backend ref to test against. `develop` uses the published
   # ghcr.io/ohcnetwork/care:latest image; any other branch, tag or commit is
   # built from source. Override per run with the `backend_ref` input.
-  CARE_BACKEND_REF: develop
+  CARE_BACKEND_REF: demo/care-3-1-seed
   # Backend stack: care's db/redis/minio plus the CI backend services.
   COMPOSE_FILE: care/docker-compose.yaml:.github/runner-files/docker-compose.ci.yaml
 
