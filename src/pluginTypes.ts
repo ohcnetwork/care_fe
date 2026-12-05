@@ -74,10 +74,6 @@ export type PatientInfoCardQuickActionsComponentType = React.FC<{
   className?: string;
 }>;
 
-export type PatientInfoCardMarkAsCompleteComponentType = React.FC<{
-  encounter: EncounterRead;
-}>;
-
 export type FacilityHomeActionsComponentType = React.FC<{
   facility: FacilityRead;
   className?: string;
@@ -175,7 +171,6 @@ export type SupportedPluginComponents = {
   PatientHomeActions: PatientHomeActionsComponentType;
   PatientInfoCardQuickActions: PatientInfoCardQuickActionsComponentType;
   EncounterActions: EncounterActionsComponentType;
-  PatientInfoCardMarkAsComplete: PatientInfoCardMarkAsCompleteComponentType;
   FacilityHomeActions: FacilityHomeActionsComponentType;
   PatientRegistrationForm: PatientRegistrationFormComponentType;
   PatientDetailsTabDemographyGeneralInfo: PatientDetailsTabDemographyGeneralInfoComponentType;

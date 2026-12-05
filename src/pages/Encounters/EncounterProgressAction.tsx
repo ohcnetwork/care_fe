@@ -11,6 +11,7 @@ import {
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 
 export function EncounterProgressAction({
@@ -68,6 +69,7 @@ export function EncounterProgressAction({
       {encounterRequiresDischarge(encounter)
         ? t("mark_for_discharge")
         : t("complete")}
+      <ShortcutBadge actionId="mark-as-completed" alwaysShow={false} />
     </Button>
   );
 }

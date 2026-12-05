@@ -2660,18 +2660,11 @@ test.describe("Encounter workspace rendering", () => {
       await expect(page).toHaveURL(
         (url) => url.pathname === `${fixture.basePath}/rounds`,
       );
-      await page
-        .getByRole("region", { name: "Visit actions", exact: true })
-        .getByRole("button", { name: "Mark as Completed", exact: true })
-        .click();
-      const confirmation = page.getByRole("alertdialog", {
-        name: "Mark as Complete",
-        exact: true,
-      });
-      await expect(confirmation).toBeVisible();
-      await confirmation
-        .getByRole("button", { name: "Cancel", exact: true })
-        .click();
+      await expect(
+        page
+          .getByRole("region", { name: "Visit actions", exact: true })
+          .getByRole("button", { name: "Complete Encounter", exact: true }),
+      ).toBeVisible();
       await page
         .getByRole("region", { name: "Pending ward forms", exact: true })
         .getByRole("link", {

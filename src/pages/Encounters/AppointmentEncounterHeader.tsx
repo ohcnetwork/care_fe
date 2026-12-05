@@ -27,12 +27,14 @@ import { navigate } from "@/lib/router/navigate";
 import { CallNextTokenAction } from "@/pages/Encounters/CallNextTokenAction";
 import {
   encounterRequiresDischarge,
+  hasOpenAppointmentOrToken,
   useEncounterProgressController,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
 import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import patientApi from "@/types/emr/patient/patientApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { dateQueryString } from "@/Utils/utils";
@@ -187,9 +189,7 @@ export const AppointmentEncounterHeader = ({
   const queryClient = useQueryClient();
 
   const { completeEverything, completeAppointment, isPending } =
-    useEncounterProgressController({
-      encounter,
-    });
+    useEncounterProgressController({ encounter });
 
   const { mutate: startEncounter, isPending: isStarting } = useMutation({
     mutationFn: mutate(encounterApi.update, {
@@ -223,8 +223,8 @@ export const AppointmentEncounterHeader = ({
     <AppointmentEncounterHeaderActions
       encounter={encounter}
       onStart={handleStartEncounter}
-      onComplete={completeEverything}
-      onCloseAppointment={completeAppointment}
+      onComplete={() => completeEverything()}
+      onCloseAppointment={() => completeAppointment()}
       isPending={isPending || isStarting}
       asMenuItems={isCompact}
     />
@@ -424,6 +424,7 @@ const AppointmentEncounterHeaderActions = ({
         >
           <CheckCircle aria-hidden="true" />
           {requiresDischarge ? t("mark_for_discharge") : t("complete")}
+          <ShortcutBadge actionId="mark-as-completed" alwaysShow={false} />
         </Button>
         {encounter.status !== EncounterStatus.COMPLETED && (
           <DropdownMenu>
@@ -471,7 +472,9 @@ const AppointmentEncounterHeaderActions = ({
                   <span className="text-sm font-medium text-black">
                     {requiresDischarge
                       ? t("mark_for_discharge")
-                      : t("mark_as_complete")}
+                      : hasOpenAppointmentOrToken(encounter)
+                        ? t("mark_all_as_complete")
+                        : t("complete_encounter")}
                   </span>
                   <p className="text-xs text-gray-700">
                     {requiresDischarge
