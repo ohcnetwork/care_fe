@@ -1,4 +1,8 @@
 import { expect, Page } from "@playwright/test";
+import {
+  locationTrigger,
+  selectFromLocationMultiSelect,
+} from "tests/helper/ui";
 
 export async function createHealthcareService(
   page: Page,
@@ -14,16 +18,9 @@ export async function createHealthcareService(
     .filter({ hasText: "Select Internal Type" })
     .click();
   await page.getByRole("option", { name: "Pharmacy" }).click();
-  await page
-    .getByRole("combobox")
-    .filter({ hasText: "Select locations" })
-    .click();
-  await page.getByPlaceholder("Search locations...").fill("Pharmacy");
-  await page
-    .getByRole("dialog")
-    .getByRole("button")
-    .filter({ hasText: /^$/ })
-    .click();
+  await selectFromLocationMultiSelect(page, locationTrigger(page), {
+    search: "Pharmacy",
+  });
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByText(serviceName)).toBeVisible();
   await page.goto(servicesUrl);
