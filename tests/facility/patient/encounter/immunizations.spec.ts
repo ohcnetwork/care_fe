@@ -6,8 +6,11 @@ import {
   Request,
   test,
 } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
+import { rowBadge } from "tests/helper/immunizationUi";
+import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
-import { getEncounterId } from "tests/support/encounterId";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
 
@@ -215,10 +218,12 @@ test.describe("Encounter immunizations", () => {
   let encounterId: string;
   let tabUrl: string;
 
-  test.beforeEach(() => {
+  // A patient per test: the policy tests save real recommendations, which
+  // would otherwise pile up on the shared fixture patient.
+  test.beforeEach(async () => {
     facilityId = getFacilityId();
-    patientId = getPatientId();
-    encounterId = getEncounterId();
+    patientId = await createTestPatient("Immunizations");
+    encounterId = await createTestEncounter(facilityId, patientId);
     tabUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/immunizations`;
   });
 
@@ -268,6 +273,7 @@ test.describe("Encounter immunizations", () => {
       dialog.getByRole("button", { name: "Add 20 recommendations" }).click(),
     ]);
     expect(response.ok()).toBeTruthy();
+    await expectToast(page, "Immunization policy applied");
     await expect(dialog).toBeHidden();
     expect(writes).toHaveLength(1);
     const body =
@@ -367,6 +373,10 @@ test.describe("Encounter immunizations", () => {
     expect(failure.results[0].status_code).toBeGreaterThanOrEqual(200);
     expect(failure.results[0].status_code).toBeLessThan(300);
     expect(failure.results[1].status_code).toBe(400);
+    await expectAndDismissToast(
+      page,
+      "The policy could not be applied. Please try again.",
+    );
     expect(
       await savedPolicyRecommendations(request, patientId, series),
     ).toEqual([]);
@@ -383,6 +393,7 @@ test.describe("Encounter immunizations", () => {
       apply.click(),
     ]);
     expect(retried.ok()).toBeTruthy();
+    await expectToast(page, "Immunization policy applied");
     await expect(dialog).toBeHidden();
     expect(attempts).toBe(2);
     const saved = await savedPolicyRecommendations(request, patientId, series);
@@ -464,11 +475,27 @@ test.describe("Encounter immunizations", () => {
     expect(new URL(update!.url()).pathname).toBe(
       `/api/v1/patient/${patientId}/immunization/recommendation/${selected.id}/`,
     );
+    await expectToast(page, "Immunization recorded");
     await expect(
       page
         .getByRole("list", { name: "Administered" })
         .getByRole("listitem", { name: nextVaccine.display }),
     ).toContainText("Completed");
+    const schedule = page.getByRole("list", { name: "Schedule" });
+    const completed = schedule.getByRole("listitem", {
+      name: nextVaccine.display,
+    });
+    await expect(rowBadge(completed)).toHaveText("Complete");
+    await expect(
+      completed.getByRole("button", {
+        name: `Record dose of ${nextVaccine.display}`,
+      }),
+    ).toHaveCount(0);
+    // Settled recommendations sort after the active ones.
+    await expect(schedule.getByRole("listitem").last()).toHaveAccessibleName(
+      nextVaccine.display,
+    );
+    await expect(rowBadge(item)).toHaveText("Due");
     await expect(
       item.getByRole("button", { name: `Record dose of ${vaccine.display}` }),
     ).toBeVisible();
@@ -603,6 +630,225 @@ test.describe("Encounter immunizations", () => {
       expect(body).not.toHaveProperty(field);
     }
   });
+
+  test("renders every schedule and record state", async ({ page }) => {
+    const coding = (display: string, code: string) => ({
+      ...vaccine,
+      code,
+      display,
+    });
+    // Dates far from today keep each derived status stable.
+    const overdue = recommendation({
+      codes: [coding("Overdue vaccine", "01")],
+      diseases: [],
+      due_date: "2024-01-01",
+      overdue_date: "2024-02-01",
+    });
+    const due = recommendation({
+      earliest_date: "2020-01-01",
+      due_date: "2098-01-01",
+      description: "Give with the 6 week visit",
+    });
+    const upcoming = recommendation({
+      codes: [coding("Upcoming vaccine", "02")],
+      diseases: [],
+      series: null,
+      dose_number: "2",
+      series_number: null,
+      earliest_date: "2099-01-01",
+      due_date: null,
+    });
+    const settled = (
+      [
+        ["complete", "Complete vaccine", "2023-01-01"],
+        ["immune", "Immune vaccine", "2023-02-01"],
+      ] as const
+    ).map(([forecast_status, display, due_date], index) =>
+      recommendation({
+        forecast_status,
+        codes: [coding(display, `1${index}`)],
+        diseases: [],
+        earliest_date: null,
+        due_date,
+      }),
+    );
+    const unspecified = recommendation({
+      forecast_status: "contraindicated",
+      codes: [],
+      diseases: [],
+      series: null,
+      dose_number: null,
+      earliest_date: null,
+      due_date: null,
+    });
+    const group = recommendation({
+      is_group: true,
+      codes: [],
+      series: "Childhood schedule",
+    });
+    const record = (
+      display: string,
+      fields: Partial<ImmunizationRead>,
+    ): ImmunizationRead => ({
+      id: faker.string.uuid(),
+      status: "completed",
+      code: coding(display, faker.string.numeric(3)),
+      occurrence: "2025-01-01T09:30:00Z",
+      primary_source: true,
+      ...fields,
+    });
+    const records = [
+      record("Entered in error vaccine", {
+        status: "entered_in_error",
+        occurrence: "2025-01-01T09:30:00Z",
+      }),
+      record("Given vaccine", {
+        occurrence: "2025-03-01T09:30:00Z",
+        dose_quantity: {
+          value: "0.5",
+          unit: {
+            code: "mL",
+            display: "milliliter",
+            system: "http://unitsofmeasure.org",
+          },
+        },
+        route: coding("Intramuscular route", "78421000"),
+        site: coding("Structure of deltoid muscle", "35259002"),
+        note: "Tolerated well",
+      }),
+      record("Undated vaccine", { occurrence: null }),
+      record("Not given vaccine", {
+        status: "not_done",
+        reason: "OSTOCK",
+        occurrence: "2025-02-01T09:30:00Z",
+      }),
+      record("Draft vaccine", {
+        status: "draft",
+        occurrence: "2024-12-01T09:30:00Z",
+      }),
+      record("Subpotent vaccine", {
+        occurrence: "2024-11-01T09:30:00Z",
+        primary_source: false,
+        is_subpotent: true,
+        subpotent_reason: "Cold chain broken",
+      }),
+    ];
+    await routeImmunizations(page, patientId, {
+      recommendations: [unspecified, ...settled, group, upcoming, due, overdue],
+      records,
+    });
+    await page.goto(tabUrl);
+
+    await test.step("The schedule lists active rows by date, then the settled ones, without groups", async () => {
+      const rows = page
+        .getByRole("list", { name: "Schedule" })
+        .getByRole("listitem");
+      await expect(rows).toHaveCount(6);
+      const expected = [
+        ["Overdue vaccine", "Overdue"],
+        [vaccine.display, "Due"],
+        ["Upcoming vaccine", "Upcoming"],
+        ["Complete vaccine", "Complete"],
+        ["Immune vaccine", "Immune"],
+        ["Vaccine not specified", "Contraindicated"],
+      ];
+      for (const [index, [name, status]] of expected.entries()) {
+        await expect(rows.nth(index)).toHaveAccessibleName(name);
+        await expect(rowBadge(rows.nth(index))).toHaveText(status);
+      }
+      await expect(rows.nth(1)).toContainText(
+        "Hepatitis B primary series · Dose 1 of 3 · Protects against Hepatitis B",
+      );
+      await expect(rows.nth(1)).toContainText(/Earliest:\s*01 Jan 2020/);
+      await expect(rows.nth(1)).toContainText(/Due:\s*01 Jan 2098/);
+      await expect(rows.nth(1)).toContainText("Give with the 6 week visit");
+      await expect(rows.nth(0)).toContainText(/Overdue:\s*01 Feb 2024/);
+      await expect(rows.nth(2)).toContainText("Dose 2");
+      await expect(rows.nth(2)).not.toContainText("Dose 2 of");
+      await expect(
+        page.getByRole("list", { name: "Schedule" }),
+      ).not.toContainText("Childhood schedule");
+      await expect(page.getByText("1 overdue", { exact: true })).toBeVisible();
+      await expect(page.getByText("1 due", { exact: true })).toBeVisible();
+      // Record dose only on active rows; Status on every row.
+      for (const index of [0, 1, 2]) {
+        await expect(
+          rows.nth(index).getByRole("button", { name: /^Record dose of / }),
+        ).toBeVisible();
+      }
+      for (const index of [3, 4, 5]) {
+        await expect(
+          rows.nth(index).getByRole("button", { name: /^Record dose of / }),
+        ).toHaveCount(0);
+      }
+      await expect(
+        page.getByRole("button", { name: /^Update status of / }),
+      ).toHaveCount(6);
+    });
+
+    await test.step("The records list newest first with each status and detail", async () => {
+      const rows = page
+        .getByRole("list", { name: "Administered" })
+        .getByRole("listitem");
+      await expect(rows).toHaveCount(6);
+      const expected = [
+        ["Given vaccine", "Completed"],
+        ["Not given vaccine", "Not given"],
+        ["Entered in error vaccine", "Entered in error"],
+        ["Draft vaccine", "Draft"],
+        ["Subpotent vaccine", "Completed"],
+        ["Undated vaccine", "Completed"],
+      ];
+      for (const [index, [name, status]] of expected.entries()) {
+        await expect(rows.nth(index)).toHaveAccessibleName(name);
+        await expect(rowBadge(rows.nth(index))).toHaveText(status);
+      }
+      await expect(rows.nth(0)).toContainText(
+        "0.5 milliliter · Intramuscular route · Structure of deltoid muscle",
+      );
+      await expect(rows.nth(0)).toContainText("Tolerated well");
+      await expect(rows.nth(1)).toContainText(
+        "Not given: Vaccine out of stock",
+      );
+      await expect(rows.nth(4)).toContainText("Reported");
+      await expect(rows.nth(4)).toContainText("Subpotent");
+      await expect(rows.nth(4)).toContainText("Cold chain broken");
+      await expect(rows.nth(5)).toContainText("Date not recorded");
+
+      const enteredInError = rows.nth(2);
+      await expect(
+        enteredInError.getByText("Entered in error vaccine", { exact: true }),
+      ).toHaveCSS("text-decoration-line", "line-through");
+      await expect(enteredInError.getByRole("button")).toHaveCount(0);
+      await expect(
+        page
+          .getByRole("list", { name: "Administered" })
+          .getByRole("button", { name: /^Edit / }),
+      ).toHaveCount(5);
+    });
+  });
+
+  test("opens the Immunizations tab with G then I", async ({ page }) => {
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
+    );
+    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.keyboard.press("g");
+    await page.keyboard.press("i");
+    await expect(
+      page.getByRole("tab", { name: "Immunizations" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(tabUrl);
+    await expect(
+      page.getByText("No recommendations scheduled", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Apply policy" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("Patient immunization history", () => {
@@ -659,6 +905,8 @@ test.describe("Patient immunization history", () => {
       "Apply policy",
       "Record immunization",
       `Record dose of ${vaccine.display}`,
+      `Update status of ${vaccine.display}`,
+      "Update status of MMR vaccine",
       `Edit ${vaccine.display}`,
     ]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
