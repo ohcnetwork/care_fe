@@ -3,9 +3,20 @@ import {
   expect,
   test,
   type APIResponse,
+  type Locator,
   type Page,
   type Response,
 } from "@playwright/test";
+import {
+  createChargeItemDefinition,
+  listChargeItems,
+} from "tests/helper/billing";
+import {
+  chargeItemRow,
+  expectRowCells,
+  inr,
+  setChargeItemDefinitionTags,
+} from "tests/helper/chargeItems";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
@@ -24,6 +35,10 @@ let definitionTitle: string;
 let accountId: string;
 let groupId: string;
 let packageId: string;
+let comboName: string;
+let comboId: string;
+let comboGroupId: string;
+let comboOnlyTitle: string;
 
 test.beforeAll(async ({ request }) => {
   const facilityId = getFacilityId();
@@ -71,12 +86,34 @@ test.beforeAll(async ({ request }) => {
       },
     ),
   );
-  await read(
-    await request.post(
-      `${api}/api/v1/facility/${facilityId}/charge_item_definition/${definition.slug}/set_tags/`,
-      { headers, data: { tags: [{ tag: pack.id }] } },
-    ),
+  // A package of a second group holds the keyboard charge and a ₹30 charge,
+  // so the two packages share one definition. (A definition can carry only
+  // one package of each group.)
+  const comboGroup = await read<{ id: string }>(
+    await request.post(`${api}/api/v1/tag_config/`, {
+      headers,
+      data: { ...tag, display: `Combo group ${stamp}` },
+    }),
   );
+  comboGroupId = comboGroup.id;
+  comboName = `Combo package ${stamp}`;
+  const combo = await read<{ id: string }>(
+    await request.post(`${api}/api/v1/tag_config/`, {
+      headers,
+      data: { ...tag, display: comboName, parent: comboGroup.id },
+    }),
+  );
+  comboId = combo.id;
+  comboOnlyTitle = `Combo charge ${stamp}`;
+  const comboOnly = await createChargeItemDefinition(facilityId, {
+    title: comboOnlyTitle,
+    amount: "30",
+  });
+  await setChargeItemDefinitionTags(facilityId, definition.slug, [
+    pack.id,
+    combo.id,
+  ]);
+  await setChargeItemDefinitionTags(facilityId, comboOnly.slug, [combo.id]);
 });
 
 test.beforeEach(async ({ request }) => {
@@ -100,7 +137,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test.afterAll(async ({ request }) => {
-  for (const id of [packageId, groupId]) {
+  for (const id of [packageId, comboId, groupId, comboGroupId]) {
     if (!id) continue;
     const tag = await read<Record<string, unknown>>(
       await request.get(`${getApiUrl()}/api/v1/tag_config/${id}/`, {
@@ -317,5 +354,130 @@ test.describe("Quick Add network recovery", () => {
     );
     expect(saved.results).toHaveLength(1);
     expect(Number(saved.results[0].quantity)).toBe(2);
+  });
+});
+
+test.describe("Quick Add packages", () => {
+  async function openQuickAddSheet(page: Page) {
+    await page.goto(
+      `/facility/${getFacilityId()}/billing/account/${accountId}/charge_items`,
+    );
+    await page.getByRole("button", { name: "Quick Add", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Quick Add", exact: true });
+    await expect(
+      sheet.getByText("Select a package to add all items to the cart"),
+    ).toBeVisible();
+    return sheet;
+  }
+
+  const estimatedTotal = (sheet: Locator) =>
+    sheet.getByText("Estimated Total", { exact: true }).locator("..");
+
+  test("a package adds every tagged definition with an estimated total", async ({
+    page,
+  }) => {
+    const sheet = await openQuickAddSheet(page);
+    const combo = sheet.getByRole("button", { name: new RegExp(comboName) });
+    const keyboard = sheet.getByRole("button", {
+      name: new RegExp(packageName),
+    });
+    const quantities = sheet.getByRole("spinbutton", { name: "Quantity" });
+    const add = sheet.getByRole("button", { name: /^Add Items/ });
+
+    await test.step("The package lists its item count and price", async () => {
+      await expect(combo).toBeEnabled();
+      await expect(combo).toContainText("2 items");
+      await expect(combo).toContainText(inr(42));
+    });
+
+    await test.step("Selecting the package adds both of its items", async () => {
+      await combo.click();
+      await expect(sheet.getByText("Items to Add")).toBeVisible();
+      await expect(quantities).toHaveCount(2);
+      await expect(
+        sheet.getByText(definitionTitle, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText(comboOnlyTitle, { exact: true }),
+      ).toBeVisible();
+      await expect(estimatedTotal(sheet)).toContainText(inr(42));
+      await expect(add).toHaveText(/^Add Items \(2\)/);
+    });
+
+    await test.step("A second package with a shared item raises its quantity", async () => {
+      await keyboard.click();
+      await expect(quantities).toHaveCount(2);
+      await expect(sheet.getByText(`${inr(12)} × 2`)).toBeVisible();
+      await expect(sheet.getByText(`${inr(30)} × 1`)).toBeVisible();
+      await expect(estimatedTotal(sheet)).toContainText(inr(54));
+      await expect(add).toHaveText(/^Add Items \(2\)/);
+    });
+
+    await test.step("Add Items saves both items without a performer", async () => {
+      await add.click();
+      await expectToast(page, "Charge Items added successfully");
+      await expect(sheet).toHaveCount(0);
+      const panel = page.getByRole("tabpanel", { name: "Charge Items" });
+      const table = panel.getByRole("table");
+      await expectRowCells(table, chargeItemRow(panel, definitionTitle), {
+        Quantity: "2.00",
+        Total: inr(24),
+        Performer: "-",
+        Status: "Billable",
+      });
+      await expectRowCells(table, chargeItemRow(panel, comboOnlyTitle), {
+        Quantity: "1.00",
+        Total: inr(30),
+        Performer: "-",
+        Status: "Billable",
+      });
+      const saved = (await listChargeItems(getFacilityId(), accountId)) as {
+        title: string;
+        performer_actor?: unknown;
+      }[];
+      expect(saved.map((item) => item.title).sort()).toEqual(
+        [comboOnlyTitle, definitionTitle].sort(),
+      );
+      expect(saved.every((item) => !item.performer_actor)).toBe(true);
+    });
+  });
+
+  test("re-selecting a package removes its items and Clear all empties the list", async ({
+    page,
+  }) => {
+    let posts = 0;
+    page.on("request", (sent) => {
+      if (
+        sent.method() === "POST" &&
+        sent.url().endsWith("/charge_item/apply_charge_item_defs/")
+      )
+        posts++;
+    });
+    const sheet = await openQuickAddSheet(page);
+    const combo = sheet.getByRole("button", { name: new RegExp(comboName) });
+    const quantities = sheet.getByRole("spinbutton", { name: "Quantity" });
+    const add = sheet.getByRole("button", { name: /^Add Items/ });
+
+    await combo.click();
+    await expect(quantities).toHaveCount(2);
+    await expect(sheet.getByText("(1 selected)")).toBeVisible();
+    await combo.click();
+    await expect(sheet.getByText("Items to Add")).toBeHidden();
+    await expect(sheet.getByText("(1 selected)")).toBeHidden();
+    await expect(add).toHaveText(/^Add Items \(0\)/);
+    await expect(add).toBeDisabled();
+
+    await combo.click();
+    await expect(quantities).toHaveCount(2);
+    await sheet.getByRole("button", { name: "Clear all" }).click();
+    await expect(quantities).toHaveCount(0);
+    await expect(sheet.getByText("Estimated Total")).toBeHidden();
+    await expect(sheet.getByText("(1 selected)")).toBeHidden();
+    await expect(add).toBeDisabled();
+
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await expect(sheet).toHaveCount(0);
+    expect(posts).toBe(0);
+    expect(await listChargeItems(getFacilityId(), accountId)).toHaveLength(0);
   });
 });

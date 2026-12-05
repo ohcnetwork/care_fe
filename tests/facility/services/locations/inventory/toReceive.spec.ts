@@ -42,6 +42,11 @@ test.describe("Facility To-Receive Orders Inventory Flow", () => {
 
   test("raise new stock request and mark as approved", async ({ page }) => {
     orderName = faker.lorem.words(5);
+    await expect(
+      page.getByText(
+        "These items have been requested from other stores and are pending dispatch.",
+      ),
+    ).toBeVisible();
     await page.getByRole("link", { name: "Raise Stock Request" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill(orderName);
     await page
@@ -53,17 +58,47 @@ test.describe("Facility To-Receive Orders Inventory Flow", () => {
     await page.getByRole("button", { name: "Create" }).click();
     const heading = page.getByRole("heading", { name: orderName });
     await expect(heading).toBeVisible();
+    const approveButton = page.getByRole("button", {
+      name: /^Mark as Approved/,
+    });
     await page.getByRole("combobox").filter({ hasText: "Add Item" }).click();
     await page.getByRole("option", { name: "Medication" }).click();
     await page.getByRole("option", { name: "Paracetamol" }).click();
     await page.getByRole("spinbutton").fill("5");
+    // A second row can be added and removed before saving; the request
+    // cannot be approved while rows are unsaved.
+    await page.getByRole("combobox").filter({ hasText: "Add Item" }).click();
+    await page.getByRole("option", { name: "Medication" }).click();
+    await page.getByRole("option", { name: "Ibuprofen" }).click();
+    await expect(page.getByRole("spinbutton")).toHaveCount(2);
+    await expect(approveButton).toHaveCount(0);
+    await page
+      .getByRole("row")
+      .filter({ hasText: "Ibuprofen" })
+      .getByRole("button", { name: "Remove" })
+      .click();
+    await expect(page.getByRole("spinbutton")).toHaveCount(1);
     await page.getByRole("button", { name: "Save List" }).click();
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Supply requests created successfully" }),
+    ).toBeVisible();
     let tableRow1 = page.locator("table tbody tr").nth(0);
     await expect(tableRow1).toContainText("Paracetamol");
     await expect(tableRow1).toContainText("5");
-    await waitForOrderUpdate(page, "pending", () =>
-      page.getByRole("button", { name: "Mark as Approved" }).click(),
-    );
+    await expect(tableRow1).toContainText("Active");
+    await expect(page.locator("table tbody tr")).toHaveCount(1);
+    await expect(
+      page.getByText("Review and finalise this request order"),
+    ).toBeVisible();
+    await waitForOrderUpdate(page, "pending", () => approveButton.click());
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Order updated successfully" }),
+    ).toBeVisible();
+    await expect(page.getByText("Pending", { exact: true })).toBeVisible();
     await page.goto(bioChembasePath + "/inventory/internal/receive");
     // verify item appears in table
     const orderRow = page

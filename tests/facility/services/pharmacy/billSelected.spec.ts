@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -66,4 +67,13 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
   expect(invoiceResponse.ok(), await invoiceResponse.text()).toBe(true);
   await expect(page).toHaveURL(/medication_dispense\/order\//);
   expect(invoiceCreates).toHaveLength(1);
+
+  // What the pharmacist sees: the toast, the In Progress order with the
+  // medicine, and the payment sheet for the issued invoice
+  await expectToast(page, "Medications billed successfully");
+  await expect(page.getByText(/^Status: /)).toHaveText("Status: In Progress");
+  await expect(
+    page.getByRole("dialog", { name: "Collect Payment" }),
+  ).toBeVisible();
+  await expect(page.getByText("Paracetamol", { exact: true })).toBeVisible();
 });

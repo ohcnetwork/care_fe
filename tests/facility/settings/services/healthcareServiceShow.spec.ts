@@ -1,8 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { APIRequestContext, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
 
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import {
+  createDepartment,
+  createHealthcareService,
+} from "tests/helper/facilitySeed";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -12,53 +15,24 @@ test.describe("Healthcare Service details - managing organization", () => {
   let serviceWithOrg: { id: string; name: string };
   let organizationName: string;
 
-  async function createService(
-    request: APIRequestContext,
-    managingOrganization: string | null,
-  ) {
-    const name = `Show ${faker.string.alphanumeric(8)}`;
-    const response = await request.post(
-      `${getApiUrl()}/api/v1/facility/${facilityId}/healthcare_service/`,
-      {
-        headers: getApiHeaders(),
-        data: {
-          name,
-          extra_details: "",
-          styling_metadata: {},
-          locations: [],
-          managing_organization: managingOrganization,
-        },
-      },
-    );
-    expect(response.ok(), await response.text()).toBeTruthy();
-    return { id: (await response.json()).id as string, name };
-  }
-
   test.beforeAll(async ({ playwright }) => {
     facilityId = getFacilityId();
     organizationName = `Org ${faker.string.alphanumeric(6)}`;
 
     const request = await playwright.request.newContext();
-    const organizationResponse = await request.post(
-      `${getApiUrl()}/api/v1/facility/${facilityId}/organizations/`,
-      {
-        headers: getApiHeaders(),
-        data: {
-          name: organizationName,
-          description: "Healthcare service managing organization",
-          org_type: "dept",
-          facility: facilityId,
-        },
-      },
-    );
-    expect(
-      organizationResponse.ok(),
-      await organizationResponse.text(),
-    ).toBeTruthy();
-    const organization = await organizationResponse.json();
+    const organization = await createDepartment(request, facilityId, {
+      name: organizationName,
+      description: "Healthcare service managing organization",
+    });
 
-    serviceWithoutOrg = await createService(request, null);
-    serviceWithOrg = await createService(request, organization.id);
+    const serviceName = () => `Show ${faker.string.alphanumeric(8)}`;
+    serviceWithoutOrg = await createHealthcareService(request, facilityId, {
+      name: serviceName(),
+    });
+    serviceWithOrg = await createHealthcareService(request, facilityId, {
+      name: serviceName(),
+      managingOrganization: organization.id,
+    });
     await request.dispose();
   });
 

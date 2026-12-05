@@ -1,33 +1,12 @@
 import { faker } from "@faker-js/faker";
+import { expect, test, type Locator } from "@playwright/test";
 import {
-  expect,
-  test,
-  type APIResponse,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
-
-import type { ChargeItemDefinitionRead } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
-import type { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
+  createExternalDeliveryDraft,
+  responseData,
+  type ProductFixture,
+} from "tests/helper/inventory";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-interface ProductFixture {
-  id: string;
-  product_knowledge: { id: string; slug: string; name: string };
-  charge_item_definition?: {
-    slug: string;
-    category?: { slug: string };
-    price_components?: Record<string, unknown>[];
-    [key: string]: unknown;
-  } | null;
-  purchase_price?: string | null;
-  batch?: { lot_number?: string } | null;
-  expiration_date?: string | null;
-  extensions?: Record<string, unknown>;
-}
 
 interface DeliveryItem {
   id: string;
@@ -39,11 +18,6 @@ interface DeliveryItem {
   supply_request?: { id: string };
 }
 
-async function responseData<T>(response: APIResponse): Promise<T> {
-  expect(response.ok(), await response.text()).toBeTruthy();
-  return response.json();
-}
-
 async function scrollTableRight(table: Locator) {
   await table.scrollIntoViewIfNeeded();
   const scrollLeft = await table.evaluate((element) => {
@@ -53,258 +27,6 @@ async function scrollTableRight(table: Locator) {
     return container.scrollLeft;
   });
   expect(scrollLeft).toBeGreaterThan(0);
-}
-
-async function createExternalDeliveryDraft(
-  page: Page,
-  options: { metadata?: boolean; withoutPricingMetadata?: boolean } = {},
-) {
-  const facilityId = getFacilityId();
-  const apiUrl = getApiUrl();
-  const headers = getApiHeaders();
-  const batch = `edit-${faker.string.alphanumeric(10)}`;
-  const orderName = `Delivery edit ${faker.string.alphanumeric(10)}`;
-
-  const locations = await responseData<{
-    results: { id: string; name: string }[];
-  }>(
-    await page.request.get(
-      `${apiUrl}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
-      { headers },
-    ),
-  );
-  const location = locations.results.find(({ name }) => name === "Pharmacy");
-  expect(
-    location,
-    "The test facility must include its Pharmacy fixture",
-  ).toBeDefined();
-  const locationId = location!.id;
-
-  const products = await responseData<{ results: ProductFixture[] }>(
-    await page.request.get(
-      `${apiUrl}/api/v1/facility/${facilityId}/product/?limit=100`,
-      { headers },
-    ),
-  );
-  const referenceProduct = products.results.find(
-    ({ charge_item_definition }) => charge_item_definition?.category?.slug,
-  );
-  expect(
-    referenceProduct,
-    "The test facility must include a priced product fixture",
-  ).toBeDefined();
-
-  const referenceKnowledge = await responseData<ProductKnowledgeBase>(
-    await page.request.get(
-      `${apiUrl}/api/v1/product_knowledge/${referenceProduct!.product_knowledge.slug}/`,
-      { headers },
-    ),
-  );
-  const productKnowledge = await responseData<ProductKnowledgeBase>(
-    await page.request.post(`${apiUrl}/api/v1/product_knowledge/`, {
-      headers,
-      data: {
-        status: "active",
-        product_type: "consumable",
-        name: `Delivery product ${faker.string.alphanumeric(10)}`,
-        slug_value: faker.string.uuid(),
-        facility: facilityId,
-        base_unit: referenceKnowledge.base_unit,
-        names: [],
-        storage_guidelines: [],
-        definitional: null,
-      },
-    }),
-  );
-  const referenceDefinition = await responseData<ChargeItemDefinitionRead>(
-    await page.request.get(
-      `${apiUrl}/api/v1/facility/${facilityId}/charge_item_definition/${referenceProduct!.charge_item_definition!.slug}/`,
-      { headers },
-    ),
-  );
-  let chargeItemSlug: string | undefined;
-  if (!options.withoutPricingMetadata) {
-    const definition = await responseData<{ slug: string }>(
-      await page.request.post(
-        `${apiUrl}/api/v1/facility/${facilityId}/charge_item_definition/`,
-        {
-          headers,
-          data: {
-            slug_value: faker.string.uuid(),
-            category: referenceDefinition.category?.slug ?? null,
-            title: `Metadata pricing ${faker.string.alphanumeric(10)}`,
-            status: "active",
-            can_edit_charge_item: options.metadata
-              ? true
-              : referenceDefinition.can_edit_charge_item,
-            discount_configuration: options.metadata
-              ? { max_applicable: 1, applicability_order: "total_desc" }
-              : referenceDefinition.discount_configuration,
-            derived_from_uri: options.metadata
-              ? "urn:care:delivery-edit:source"
-              : referenceDefinition.derived_from_uri,
-            description: options.metadata
-              ? "Retain the existing pricing description"
-              : referenceDefinition.description,
-            purpose: options.metadata
-              ? "Retain the existing pricing purpose"
-              : referenceDefinition.purpose,
-            price_components: options.metadata
-              ? [
-                  {
-                    monetary_component_type: "base",
-                    amount: "10.123456",
-                    code: {
-                      system: "urn:care:delivery-edit",
-                      code: "base-reference",
-                      display: "Base reference",
-                    },
-                  },
-                  {
-                    monetary_component_type: "surcharge",
-                    amount: "2.5",
-                    code: {
-                      system: "urn:care:delivery-edit",
-                      code: "handling-fee",
-                      display: "Handling fee",
-                    },
-                  },
-                  {
-                    monetary_component_type: "tax",
-                    factor: "18",
-                    code: {
-                      system: "urn:care:delivery-edit",
-                      code: "tax-reference",
-                      display: "Tax reference",
-                    },
-                  },
-                  {
-                    monetary_component_type: "discount",
-                    factor: "5",
-                    code: {
-                      system: "urn:care:delivery-edit",
-                      code: "discount-reference",
-                      display: "Discount reference",
-                    },
-                  },
-                ]
-              : [{ monetary_component_type: "base", amount: "10" }],
-          },
-        },
-      ),
-    );
-    chargeItemSlug = definition.slug;
-  }
-  if (options.metadata) {
-    const tag = await responseData<{ id: string }>(
-      await page.request.post(`${apiUrl}/api/v1/tag_config/`, {
-        headers,
-        data: {
-          display: `Metadata tag ${faker.string.alphanumeric(10)}`,
-          description: "Preserve the source pricing tag when cloning",
-          category: "admin",
-          status: "active",
-          resource: "charge_item_definition",
-          facility: facilityId,
-        },
-      }),
-    );
-    await responseData(
-      await page.request.post(
-        `${apiUrl}/api/v1/facility/${facilityId}/charge_item_definition/${chargeItemSlug}/set_tags/`,
-        { headers, data: { tags: [{ tag: tag.id }] } },
-      ),
-    );
-  }
-
-  const product = await responseData<ProductFixture>(
-    await page.request.post(
-      `${apiUrl}/api/v1/facility/${facilityId}/product/`,
-      {
-        headers,
-        data: {
-          status: "active",
-          product_knowledge: productKnowledge.slug,
-          charge_item_definition: options.withoutPricingMetadata
-            ? null
-            : chargeItemSlug,
-          ...(!options.withoutPricingMetadata && {
-            batch: { lot_number: batch },
-            expiration_date: "2031-01-31",
-          }),
-          standard_pack_size: 5,
-          purchase_price: options.withoutPricingMetadata ? null : "2.5",
-          extensions: options.metadata
-            ? { core: { audit_marker: "preserve-product-metadata" } }
-            : {},
-        },
-      },
-    ),
-  );
-  const supplier = await responseData<{ id: string }>(
-    await page.request.post(`${apiUrl}/api/v1/organization/`, {
-      headers,
-      data: {
-        name: `Delivery supplier ${faker.string.alphanumeric(10)}`,
-        org_type: "product_supplier",
-      },
-    }),
-  );
-  const order = await responseData<{ id: string }>(
-    await page.request.post(
-      `${apiUrl}/api/v1/facility/${facilityId}/order/delivery/`,
-      {
-        headers,
-        data: {
-          name: orderName,
-          status: "draft",
-          supplier: supplier.id,
-          destination: locationId,
-          extensions: {},
-        },
-      },
-    ),
-  );
-  const deliveryPayload = {
-    supplied_item_type: "product",
-    supplied_item_condition: "normal",
-    supplied_item: product.id,
-    supplied_item_pack_quantity: 2,
-    supplied_item_pack_size: 5,
-    supplied_item_quantity: "10",
-    total_purchase_price: "12.5",
-    order: order.id,
-    extensions: {},
-  };
-  const original = await responseData<{ id: string }>(
-    await page.request.post(`${apiUrl}/api/v1/supply_delivery/`, {
-      headers,
-      data: { ...deliveryPayload, status: "in_progress" },
-    }),
-  );
-  for (const status of ["abandoned", "entered_in_error"]) {
-    await responseData(
-      await page.request.post(`${apiUrl}/api/v1/supply_delivery/`, {
-        headers,
-        data: { ...deliveryPayload, status },
-      }),
-    );
-  }
-
-  const deliveryUrl = `/facility/${facilityId}/locations/${locationId}/inventory/external/deliveries/outgoing/${order.id}`;
-  return {
-    facilityId,
-    apiUrl,
-    headers,
-    batch,
-    orderName,
-    locationId,
-    product,
-    supplier,
-    order,
-    original,
-    deliveryUrl,
-  };
 }
 
 test.describe("External delivery cancellation", () => {
@@ -1440,6 +1162,107 @@ test.describe("External delivery draft items", () => {
     expect(active).toHaveLength(1);
     expect(Number(active[0].supplied_item_quantity)).toBe(15);
     expect(errors).toEqual([]);
+  });
+
+  test("saves and cancels draft items with visible confirmations", async ({
+    page,
+  }) => {
+    const fixture = await createExternalDeliveryDraft(page);
+    const productName = fixture.product.product_knowledge.name;
+    const activeRows = page.locator("table tbody tr").filter({
+      has: page.getByRole("link", { name: productName, exact: true }),
+    });
+    const form = page.getByRole("form", {
+      name: "Pending changes",
+      exact: true,
+    });
+    const listItems = async () =>
+      (
+        await responseData<{ results: DeliveryItem[] }>(
+          await page.request.get(
+            `${fixture.apiUrl}/api/v1/supply_delivery/?order=${fixture.order.id}&facility=${fixture.facilityId}&ordering=created_date`,
+            { headers: fixture.headers },
+          ),
+        )
+      ).results;
+    await page.goto(fixture.deliveryUrl);
+    await expect(activeRows).toHaveCount(1);
+
+    await test.step("Saving an item from an existing batch confirms it and lists it In Progress", async () => {
+      await page.getByRole("button", { name: /^Add Item\b/ }).click();
+      await page.getByPlaceholder("Search Product Knowledge").fill(productName);
+      await page
+        .getByRole("option")
+        .filter({ has: page.getByText(productName, { exact: true }) })
+        .first()
+        .click();
+      await expect(form.getByPlaceholder("Batch #")).toHaveValue(fixture.batch);
+      await form
+        .getByRole("spinbutton", { name: "Pack Qty", exact: true })
+        .fill("1");
+      await form.getByRole("button", { name: /^Save Changes\b/ }).click();
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "1 item created successfully" }),
+      ).toBeVisible();
+      await expect(form).toBeHidden();
+      await expect(activeRows).toHaveCount(2);
+      const added = activeRows.last();
+      await expect(added).toContainText("In Progress");
+      await expect(added).toContainText("Normal");
+      // Requested Qty. is "-" for an item that answers no purchase order line.
+      await expect(added.getByRole("cell").nth(4)).toHaveText("-");
+    });
+
+    await test.step("Mark as Abandoned on an item confirms it and moves it behind the history toggle", async () => {
+      await activeRows
+        .last()
+        .getByRole("button", { name: "Actions", exact: true })
+        .click();
+      await page
+        .getByRole("menuitem", { name: "Mark as Abandoned", exact: true })
+        .click();
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "Status updated successfully" }),
+      ).toBeVisible();
+      await expect(activeRows).toHaveCount(1);
+      await page
+        .getByRole("button", { name: "Show cancelled items (3)" })
+        .click();
+      await expect(activeRows).toHaveCount(4);
+      await expect(activeRows.filter({ hasText: "Abandoned" })).toHaveCount(2);
+      await page.getByRole("button", { name: "Hide cancelled items" }).click();
+      const statuses = (await listItems()).map(({ status }) => status);
+      expect(statuses.filter((status) => status === "in_progress")).toEqual([
+        "in_progress",
+      ]);
+      expect(statuses.filter((status) => status === "abandoned")).toHaveLength(
+        2,
+      );
+    });
+
+    await test.step("Editing a saved item waits until the new row is saved or discarded", async () => {
+      await page.getByRole("button", { name: /^Add Item\b/ }).click();
+      await page.keyboard.press("Escape");
+      await expect(form).toBeVisible();
+      await activeRows
+        .first()
+        .getByRole("button", { name: "Actions", exact: true })
+        .click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await expect(
+        page.locator("li[data-sonner-toast]").filter({
+          hasText:
+            "Save or discard your item changes before updating this order.",
+        }),
+      ).toBeVisible();
+      await expect(activeRows.first()).not.toContainText("Editing");
+      await expect(form.getByPlaceholder("Batch #")).toHaveCount(1);
+      await expect(form.getByPlaceholder("Batch #")).toHaveValue("");
+    });
   });
 
   for (const withoutPricingMetadata of [false, true]) {

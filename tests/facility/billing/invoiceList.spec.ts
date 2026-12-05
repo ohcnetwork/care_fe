@@ -9,6 +9,12 @@ import {
 } from "date-fns";
 
 import {
+  addDefinitionChargeItems,
+  chargeItemTitle,
+  createBillingPatient,
+  createDraftInvoice,
+} from "tests/helper/invoices";
+import {
   applyCustomDateFilterRange,
   applyDateFilterPreset,
   applyFacilityUserMineFilter,
@@ -70,8 +76,15 @@ async function expectInvoiceDatesWithinRange(
 test.describe("Invoice List", () => {
   let facilityId: string;
 
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
     facilityId = getFacilityId();
+    // An invoice created today (by admin), so the list and the date filters
+    // up to today have a row without relying on other specs' data.
+    const patient = await createBillingPatient(facilityId, "Invoice List");
+    const [item] = await addDefinitionChargeItems(facilityId, patient, [
+      { title: chargeItemTitle("Invoice list"), amount: "100" },
+    ]);
+    await createDraftInvoice(facilityId, patient.account.id, [item.id]);
   });
 
   const listUrl = (params: Record<string, string> = {}) => {

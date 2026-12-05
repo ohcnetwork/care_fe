@@ -1,115 +1,16 @@
 import { faker } from "@faker-js/faker";
 import { Page, expect, test } from "@playwright/test";
+import {
+  createAccount,
+  createPayment,
+  getAccount,
+  updateAccount,
+  type SeededAccount,
+} from "tests/helper/billing";
 import { createTestPatient } from "tests/helper/patient";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-interface AccountInfo {
-  id: string;
-  name: string;
-  status: string;
-  billing_status: string;
-  total_paid?: string;
-  patient?: string;
-}
-
-async function createAccount(
-  facilityId: string,
-  patientId: string,
-  opts: { name: string; status: string; billing_status: string },
-): Promise<AccountInfo> {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/account/`,
-    {
-      method: "POST",
-      headers: getApiHeaders(),
-      body: JSON.stringify({
-        name: opts.name,
-        status: opts.status,
-        billing_status: opts.billing_status,
-        patient: patientId,
-        service_period: { start: new Date().toISOString() },
-      }),
-    },
-  );
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to create account: ${res.status} — ${text}`);
-  }
-  return (await res.json()) as AccountInfo;
-}
-
-async function updateAccount(
-  facilityId: string,
-  account: AccountInfo,
-  updates: Partial<{ name: string; status: string; billing_status: string }>,
-): Promise<AccountInfo> {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/account/${account.id}/`,
-    {
-      method: "PUT",
-      headers: getApiHeaders(),
-      body: JSON.stringify({
-        ...account,
-        ...updates,
-        patient: account.patient ?? undefined,
-        service_period: { start: new Date().toISOString() },
-      }),
-    },
-  );
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to update account: ${res.status} — ${text}`);
-  }
-  return (await res.json()) as AccountInfo;
-}
-
-async function getAccount(
-  facilityId: string,
-  accountId: string,
-): Promise<AccountInfo> {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/account/${accountId}/`,
-    { headers: getApiHeaders() },
-  );
-  if (!res.ok) throw new Error(`Failed to get account: ${res.status}`);
-  return (await res.json()) as AccountInfo;
-}
-
-async function recordPayment(
-  facilityId: string,
-  accountId: string,
-  amount: string,
-): Promise<void> {
-  const now = new Date().toISOString().slice(0, 16);
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/payment_reconciliation/`,
-    {
-      method: "POST",
-      headers: getApiHeaders(),
-      body: JSON.stringify({
-        account: accountId,
-        reconciliation_type: "payment",
-        status: "active",
-        kind: "deposit",
-        issuer_type: "patient",
-        outcome: "complete",
-        method: "cash",
-        payment_datetime: now,
-        amount,
-        tendered_amount: amount,
-        returned_amount: "0",
-        is_credit_note: false,
-      }),
-    },
-  );
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to record payment: ${res.status} — ${text}`);
-  }
-}
 
 const moreOptionsSelector =
   "[data-slot='dropdown-menu-trigger']:has(svg.lucide-ellipsis-vertical)";
@@ -122,10 +23,10 @@ async function openTransferPaymentSheet(page: Page) {
 
 async function deactivateAccount(
   facilityId: string,
-  account: AccountInfo,
+  account: SeededAccount,
 ): Promise<void> {
   try {
-    await updateAccount(facilityId, account, { status: "inactive" });
+    await updateAccount(facilityId, account.id, { status: "inactive" });
   } catch {
     // ignore — account may already be inactive or deleted
   }
@@ -135,10 +36,10 @@ test.describe("Account Transfer Payment", () => {
   const facilityId = getFacilityId();
   let patientId: string;
 
-  let sourceAccount: AccountInfo;
-  let targetAccount: AccountInfo;
-  let billingAccount: AccountInfo;
-  let nonActiveAccounts: AccountInfo[];
+  let sourceAccount: SeededAccount;
+  let targetAccount: SeededAccount;
+  let billingAccount: SeededAccount;
+  let nonActiveAccounts: SeededAccount[];
 
   test.beforeAll(async () => {
     // Create a dedicated patient so we don't interfere with other tests
@@ -223,7 +124,11 @@ test.describe("Account Transfer Payment", () => {
     }
 
     // Record a payment on the source account so total_paid > 0
-    await recordPayment(facilityId, sourceAccount.id, "500");
+    await createPayment(facilityId, {
+      accountId: sourceAccount.id,
+      amount: "500",
+      reconciliationType: "payment",
+    });
   });
 
   test.afterAll(async () => {

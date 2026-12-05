@@ -1,5 +1,12 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { getFieldErrorMessage } from "tests/helper/error";
+import {
+  createOrganization,
+  type OrganizationRead,
+} from "tests/helper/governanceApi";
+import { setManagingResponsibility } from "tests/helper/responsibility";
+import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -78,6 +85,35 @@ function detailDescription(page: Page, name: string) {
   return page
     .getByRole("heading", { name, exact: true })
     .locator("xpath=following-sibling::p");
+}
+
+/** The "Who can manage <name>?" section of the open responsibility. */
+function managedBySection(page: Page) {
+  return page.locator("section").filter({
+    has: page.getByRole("heading", { name: /^who can manage/i }),
+  });
+}
+
+/** Opens a link section's responsibility list and searches it. */
+async function searchLinkOptions(
+  page: Page,
+  section: Locator,
+  term: string,
+): Promise<Locator> {
+  await section.getByRole("combobox").click();
+  const picker = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("listbox") });
+  await picker.getByRole("combobox", { name: "Search" }).fill(term);
+  return picker;
+}
+
+/** The ids of the responsibilities that manage `id`, from the API. */
+async function managingIds(id: string): Promise<string[]> {
+  const organization = await apiRequest<{
+    managing_organizations: { id: string }[];
+  }>(`/api/v1/organization/${id}/`);
+  return organization.managing_organizations.map((item) => item.id);
 }
 
 test.describe("Admin Responsibilities Page", () => {
@@ -305,5 +341,157 @@ test.describe("Admin Responsibilities Page", () => {
     await confirmationDialog.getByRole("button", { name: /remove/i }).click();
     await expectToast(page, /managed responsibility removed successfully/i);
     await expect(manageSection.getByText(managedName)).toBeHidden();
+  });
+
+  test("refuses a blank or duplicate responsibility title", async ({
+    page,
+  }) => {
+    const existing = await createOrganization({ org_type: "role" });
+
+    await page.getByRole("button", { name: /new responsibility/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByText("You can set who manages it right after creating."),
+    ).toBeVisible();
+    const title = dialog.getByRole("textbox", { name: /title/i });
+
+    await test.step("A title of only spaces is required", async () => {
+      await title.fill("   ");
+      await dialog.getByRole("button", { name: /^create$/i }).click();
+      await expect(getFieldErrorMessage(title)).toHaveText(
+        "This field is required",
+      );
+      await expect(dialog).toBeVisible();
+    });
+
+    await test.step("A title already in use is refused", async () => {
+      await title.fill(existing.name);
+      await dialog.getByRole("button", { name: /^create$/i }).click();
+      await expectToast(page, "Organization already exists with same name");
+      await expect(dialog).toBeVisible();
+    });
+
+    await test.step("Cancel closes the form without saving", async () => {
+      await dialog.getByRole("button", { name: /^cancel$/i }).click();
+      await expect(dialog).toBeHidden();
+      await searchResponsibility(page, existing.name);
+      await expect(listRow(page, existing.name)).toHaveCount(1);
+    });
+  });
+
+  test("adds and removes a managing responsibility and hides ineligible options", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const managed: OrganizationRead = await createOrganization({
+      org_type: "role",
+    });
+    const manager: OrganizationRead = await createOrganization({
+      org_type: "role",
+    });
+    await gotoResponsibilities(page);
+    await selectResponsibility(page, managed.name);
+    const section = managedBySection(page);
+
+    await test.step("The section starts empty", async () => {
+      await expect(section).toContainText(
+        `No one manages ${managed.name} yet - it's a top-level role.`,
+      );
+    });
+
+    await test.step("The list leaves out the open responsibility", async () => {
+      const picker = await searchLinkOptions(page, section, managed.name);
+      await expect(
+        picker.getByText("No responsibilities available"),
+      ).toBeVisible();
+      await expect(
+        picker.getByRole("button", { name: "New Responsibility" }),
+      ).toBeVisible();
+      await expect(picker.getByRole("option")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
+    });
+
+    await test.step("Add a managing responsibility", async () => {
+      const picker = await searchLinkOptions(page, section, manager.name);
+      await picker
+        .getByRole("option", { name: manager.name, exact: true })
+        .click();
+      await expectAndDismissToast(
+        page,
+        "Managing organization added successfully",
+      );
+      await expect(
+        section.getByText(manager.name, { exact: true }),
+      ).toBeVisible();
+      expect(await managingIds(managed.id)).toEqual([manager.id]);
+    });
+
+    await test.step("The list leaves out a responsibility already linked", async () => {
+      const picker = await searchLinkOptions(page, section, manager.name);
+      await expect(
+        picker.getByText("No responsibilities available"),
+      ).toBeVisible();
+      await expect(picker.getByRole("option")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
+    });
+
+    await test.step("View opens the linked responsibility, which manages this one", async () => {
+      await section.getByRole("link", { name: manager.name }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/admin/organizations/role/${manager.id}$`),
+      );
+      await expect(
+        page.getByRole("heading", { name: manager.name, exact: true }),
+      ).toBeVisible();
+      const manages = page.locator("section").filter({
+        has: page.getByRole("heading", { name: /^what responsibilities can/i }),
+      });
+      await expect(
+        manages.getByText(managed.name, { exact: true }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(
+        page.getByRole("heading", { name: managed.name, exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("Remove the managing responsibility", async () => {
+      await section.getByRole("button", { name: "Remove" }).click();
+      const confirm = page.getByRole("alertdialog", {
+        name: `Remove ${manager.name}`,
+      });
+      await expect(confirm).toBeVisible();
+      await confirm.getByRole("button", { name: "Remove" }).click();
+      await expectToast(page, "Managing organization removed successfully");
+      await expect(
+        section.getByText(manager.name, { exact: true }),
+      ).toHaveCount(0);
+      await expect(section).toContainText(`No one manages ${managed.name} yet`);
+      expect(await managingIds(managed.id)).toEqual([]);
+    });
+  });
+
+  test.fixme("the confirmation to remove a link names the responsibility, not a patient", async ({
+    page,
+  }) => {
+    // Expected: the dialog asks to remove the link between responsibilities.
+    // Actual: it reuses `are_you_sure_want_to_remove` ("… from the patient?
+    // This action cannot be undone"), src/pages/Organization/components/RoleOrganizationConnections.tsx:106.
+    const managed = await createOrganization({ org_type: "role" });
+    const manager = await createOrganization({ org_type: "role" });
+    await setManagingResponsibility(managed.id, manager.id);
+    await gotoResponsibilities(page);
+    await selectResponsibility(page, managed.name);
+
+    await managedBySection(page)
+      .getByRole("button", { name: "Remove" })
+      .click();
+    const confirm = page.getByRole("alertdialog", {
+      name: `Remove ${manager.name}`,
+    });
+    await expect(confirm).toContainText(manager.name);
+    await expect(confirm).not.toContainText("patient");
   });
 });

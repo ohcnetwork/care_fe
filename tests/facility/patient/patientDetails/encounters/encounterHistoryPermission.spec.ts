@@ -1,6 +1,10 @@
 import { type Browser, expect, test } from "@playwright/test";
 import { createPatient } from "tests/helper/patient";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import {
+  apiRequest,
+  setOrganizationRole,
+  userIdByUsername,
+} from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -15,29 +19,9 @@ import { getFacilityId } from "tests/support/facilityId";
  * permissions, so no request stub is necessary.
  */
 
-interface ApiListResponse<T> {
-  results: T[];
-}
-
-async function api<T>(
-  path: string,
-  init?: { method?: string; body?: unknown },
-): Promise<T> {
-  const response = await fetch(`${getApiUrl()}${path}`, {
-    method: init?.method ?? "GET",
-    headers: getApiHeaders(),
-    body: init?.body ? JSON.stringify(init.body) : undefined,
-  });
-  if (!response.ok) {
-    throw new Error(
-      `${init?.method ?? "GET"} ${path} failed: ${response.status} — ${await response.text()}`,
-    );
-  }
-  return (await response.json()) as T;
-}
-
+/** The first government organization, where new test patients also go. */
 async function getGeoOrganizationId(): Promise<string> {
-  const { results } = await api<ApiListResponse<{ id: string }>>(
+  const { results } = await apiRequest<{ results: { id: string }[] }>(
     "/api/v1/organization/?org_type=govt&limit=1",
   );
   const id = results[0]?.id;
@@ -45,54 +29,21 @@ async function getGeoOrganizationId(): Promise<string> {
   return id;
 }
 
-async function getRoleId(name: string): Promise<string> {
-  const { results } = await api<ApiListResponse<{ id: string; name: string }>>(
-    `/api/v1/role/?name=${encodeURIComponent(name)}`,
-  );
-  const role = results.find((item) => item.name === name);
-  if (!role) throw new Error(`Role not found: ${name}`);
-  return role.id;
-}
-
-async function getUserId(username: string): Promise<string> {
-  const user = await api<{ id: string }>(`/api/v1/users/${username}/`);
-  return user.id;
-}
-
 /**
  * Give the user a role on the organization, so object permissions apply.
- * The function is idempotent, because a test run can repeat on the same
+ * The helper is idempotent, because a test run can repeat on the same
  * database.
  */
 async function assignOrganizationRole(
   organizationId: string,
   username: string,
-  roleName: string,
+  role: string,
 ) {
-  const userId = await getUserId(username);
-  const roleId = await getRoleId(roleName);
-  const path = `/api/v1/organization/${organizationId}/users/`;
-
-  const { results } = await api<
-    ApiListResponse<{
-      id: string;
-      user: { id: string };
-      role: { id: string };
-    }>
-  >(`${path}?limit=100`);
-  const existing = results.find((item) => item.user.id === userId);
-
-  if (!existing) {
-    await api(path, { method: "POST", body: { user: userId, role: roleId } });
-    return;
-  }
-
-  if (existing.role.id !== roleId) {
-    await api(`${path}${existing.id}/`, {
-      method: "PUT",
-      body: { user: userId, role: roleId },
-    });
-  }
+  await setOrganizationRole({
+    userId: await userIdByUsername(username),
+    role,
+    organizationId,
+  });
 }
 
 test.describe("Encounter history create button permission", () => {

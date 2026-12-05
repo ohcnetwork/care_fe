@@ -8,13 +8,14 @@ import {
 } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
-import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
 import {
-  DEFAULT_DISPOSABLE_USER_PASSWORD,
-  signIn,
-  type StorageState,
-} from "tests/helper/user";
+  apiRequest,
+  apiStorageState,
+  createRoleUser,
+  rolePermissionSlugs,
+} from "tests/helper/roleUser";
+import { expectToast } from "tests/helper/ui";
+import { type StorageState } from "tests/helper/user";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -36,13 +37,6 @@ import { getFacilityId } from "tests/support/facilityId";
  * needed.
  */
 
-interface RoleRead {
-  id: string;
-  name: string;
-  contexts: string[];
-  permissions: { slug: string }[];
-}
-
 /** Permission slugs that only read data. */
 const READ_ONLY_PERMISSION = /^can_(read|list|view)_/;
 
@@ -51,80 +45,18 @@ const PERMISSION_DENIED = "You do not have permission to update encounter";
 
 const PNG = "tests/fixtures/images/sample_img1.png";
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${apiBaseUrl()}${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: adminApiHeaders(),
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new Error(
-      `${body === undefined ? "GET" : "POST"} ${path} failed: ${response.status} — ${await response.text()}`,
-    );
-  }
-  return (await response.json()) as T;
-}
-
-/** Create a facility role with the Doctor role's read-only permissions. */
-async function createReadOnlyRole(suffix: string): Promise<string> {
-  const { results } = await api<{ results: RoleRead[] }>(
-    "/api/v1/role/?name=Doctor&limit=100",
+/** The facility Doctor role's read-only permissions. */
+async function readOnlyDoctorPermissions(): Promise<string[]> {
+  const permissions = (await rolePermissionSlugs("Doctor", "FACILITY")).filter(
+    (slug) => READ_ONLY_PERMISSION.test(slug),
   );
-  const doctor = results.find(
-    (role) => role.name === "Doctor" && role.contexts.includes("FACILITY"),
-  );
-  if (!doctor) throw new Error("The seeded facility Doctor role is required");
-
-  const permissions = doctor.permissions
-    .map((permission) => permission.slug)
-    .filter((slug) => READ_ONLY_PERMISSION.test(slug));
   // The premise of the suite: the role can read encounter clinical data.
   if (!permissions.includes("can_read_encounter_clinical_data")) {
     throw new Error(
       "The Doctor role no longer has can_read_encounter_clinical_data",
     );
   }
-
-  const role = await api<{ id: string }>("/api/v1/role/", {
-    name: `Consent Read Only ${suffix}`,
-    description: "E2E: reads encounters without write access",
-    contexts: doctor.contexts,
-    permissions,
-  });
-  return role.id;
-}
-
-/** Create a user with the role on the facility root organization. */
-async function createFacilityUser(
-  facilityId: string,
-  roleId: string,
-  suffix: string,
-) {
-  const username = `consent-readonly-${suffix}`;
-  const user = await api<{ id: string }>("/api/v1/users/", {
-    username,
-    password: DEFAULT_DISPOSABLE_USER_PASSWORD,
-    first_name: "Consent",
-    last_name: `Reader ${suffix}`,
-    email: `${username}@example.test`,
-    phone_number: `+91${faker.helpers.fromRegExp(/[6-9][0-9]{9}/)}`,
-    gender: "non_binary",
-    role_orgs: [],
-  });
-
-  const roots = await api<{ results: { id: string }[] }>(
-    `/api/v1/facility/${facilityId}/organizations/?org_type=root`,
-  );
-  if (roots.results.length !== 1) {
-    throw new Error(
-      `Expected one root organization, found ${roots.results.length}`,
-    );
-  }
-  await api(
-    `/api/v1/facility/${facilityId}/organizations/${roots.results[0].id}/users/`,
-    { user: user.id, role: roleId },
-  );
-  return { username, password: DEFAULT_DISPOSABLE_USER_PASSWORD };
+  return permissions;
 }
 
 /** Create an active Treatment consent with a note, as the admin. */
@@ -133,16 +65,18 @@ async function createConsent(
   encounterId: string,
   note: string,
 ) {
-  const consent = await api<{ id: string }>(
+  const consent = await apiRequest<{ id: string }>(
     `/api/v1/patient/${patientId}/consent/`,
     {
-      encounter: encounterId,
-      status: "active",
-      category: "treatment",
-      decision: "permit",
-      date: new Date().toISOString(),
-      period: {},
-      note,
+      body: {
+        encounter: encounterId,
+        status: "active",
+        category: "treatment",
+        decision: "permit",
+        date: new Date().toISOString(),
+        period: {},
+        note,
+      },
     },
   );
   return consent.id;
@@ -170,17 +104,22 @@ test.describe("Consent access for a read-only user", () => {
   let context: BrowserContext;
   let page: Page;
 
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async () => {
     const suffix = faker.string.alphanumeric(8).toLowerCase();
     const facilityId = getFacilityId();
-    const roleId = await createReadOnlyRole(suffix);
-    const user = await createFacilityUser(facilityId, roleId, suffix);
+    const user = await createRoleUser({
+      permissions: await readOnlyDoctorPermissions(),
+      customRoleName: `Consent Read Only ${suffix}`,
+      username: `consent-readonly-${suffix}`,
+      firstName: "Consent",
+      lastName: `Reader ${suffix}`,
+    });
     patientId = await createTestPatient("Consent Read Only");
     const encounterId = await createTestEncounter(facilityId, patientId);
     seededNote = `Seeded note ${suffix}`;
     consentId = await createConsent(patientId, encounterId, seededNote);
     consentsUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/consents`;
-    readOnlyState = await signIn(browser, user);
+    readOnlyState = await apiStorageState(user);
   });
 
   test.beforeEach(async ({ browser }) => {
@@ -234,6 +173,8 @@ test.describe("Consent access for a read-only user", () => {
       await sheet.getByRole("button", { name: "Save" }).click();
       expect((await createResponse).status()).toBe(403);
       await expectToast(page, PERMISSION_DENIED);
+      await expectToast(page, "Error creating consent");
+      await expect(sheet).toBeVisible();
     });
 
     await test.step("After reload, only the seeded consent is listed", async () => {
@@ -262,6 +203,8 @@ test.describe("Consent access for a read-only user", () => {
       await sheet.getByRole("button", { name: "Save" }).click();
       expect((await updateResponse).status()).toBe(403);
       await expectToast(page, PERMISSION_DENIED);
+      await expectToast(page, "Error updating consent");
+      await expect(sheet).toBeVisible();
     });
 
     await test.step("After reload, the note is still the seeded one", async () => {
@@ -303,5 +246,87 @@ test.describe("Consent access for a read-only user", () => {
       ).toBeVisible();
       await expect(page.getByText(fileName)).toHaveCount(0);
     });
+  });
+});
+
+/**
+ * "Can Read encounter related clinical data" lists an encounter's consents,
+ * but only "Can view clinical data about patients" (through a role on the
+ * patient) opens one: the consent detail API checks the patient permission,
+ * since it reads the consent without the encounter filter. This user has the
+ * Doctor role's read-only permissions except that one.
+ */
+test.describe("Consent access for a user who reads only the encounter's clinical data", () => {
+  test('the Consents tab lists the consent, but its details show "Consent not found"', async ({
+    browser,
+  }) => {
+    const suffix = faker.string.alphanumeric(8).toLowerCase();
+    const facilityId = getFacilityId();
+    const permissions = await readOnlyDoctorPermissions();
+    // The premise of the test: the role loses only the patient permission.
+    expect(permissions).toContain("can_view_clinical_data");
+    const user = await createRoleUser({
+      permissions: permissions.filter(
+        (slug) => slug !== "can_view_clinical_data",
+      ),
+      customRoleName: `Consent Encounter Reader ${suffix}`,
+      username: `consent-encreader-${suffix}`,
+      firstName: "Consent",
+      lastName: `Encounter Reader ${suffix}`,
+    });
+    const patientId = await createTestPatient("Consent Encounter Reader");
+    const encounterId = await createTestEncounter(facilityId, patientId);
+    const note = `Hidden note ${suffix}`;
+    const consentId = await createConsent(patientId, encounterId, note);
+    const consentsUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/consents`;
+
+    const context = await browser.newContext({
+      storageState: await apiStorageState(user),
+    });
+    const page = await context.newPage();
+    try {
+      const card = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByRole("link", { name: "See Details" }) });
+
+      await test.step("The Consents tab lists the consent", async () => {
+        await page.goto(consentsUrl);
+        await expect(card).toHaveCount(1);
+        await expect(
+          card.getByText("TREATMENT", { exact: true }),
+        ).toBeVisible();
+        await expect(card.getByText("Active", { exact: true })).toBeVisible();
+      });
+
+      await test.step('See Details shows "Consent not found"', async () => {
+        const retrieve = waitForApi(
+          page,
+          "GET",
+          `/api/v1/patient/${patientId}/consent/${consentId}/`,
+        );
+        await card.getByRole("link", { name: "See Details" }).click();
+        expect((await retrieve).status()).toBe(403);
+        await expect(
+          page.getByRole("heading", { name: "Consent not found" }),
+        ).toBeVisible();
+        await expect(
+          page.getByText(
+            "The requested consent document could not be found or you don't have permission to view it.",
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Consent Details" }),
+        ).toHaveCount(0);
+        await expect(page.getByText(note)).toHaveCount(0);
+      });
+
+      await test.step("Back returns to the Consents tab", async () => {
+        await page.getByRole("link", { name: "Back" }).click();
+        await expect(page).toHaveURL(new RegExp(`${consentsUrl}$`));
+        await expect(card).toHaveCount(1);
+      });
+    } finally {
+      await context.close();
+    }
   });
 });
