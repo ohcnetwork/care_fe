@@ -110,3 +110,25 @@ test.describe("User Management in Departments", () => {
     ).toBeChecked();
   });
 });
+
+test.describe("Department users without create permission", () => {
+  test.use({ storageState: "tests/.auth/staff.json" });
+
+  test("staff without create permission see no Add User", async ({ page }) => {
+    // care-staff holds Staff in "Administration", a role without
+    // "Can create User in care" or the manage-users permission.
+    await page.goto(`/facility/${getFacilityId()}/settings/departments`);
+    await page.getByText("Administration", { exact: true }).click();
+    await page.getByRole("tab", { name: "Users" }).click();
+
+    await expect(
+      page.locator('[data-slot="card"]').filter({ hasText: "care-staff" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add User", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Link User", exact: true }),
+    ).toHaveCount(0);
+  });
+});
