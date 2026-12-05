@@ -163,7 +163,9 @@ const Item = ({
         onSelect={onSelect}
         aria-labelledby={labelIds.filter(Boolean).join(" ")}
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
-        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5"
+        // CommandItem ends in a check for checked items, which this list never
+        // marks; hidden, it would leave a gap after the badge.
+        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 [&>svg:last-child]:hidden"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={`${id}-name`} className="font-medium">
@@ -200,7 +202,7 @@ const Item = ({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
         aria-label={t(
           isFavourite ? "remove_from_favorites" : "add_to_favorites",
         )}
