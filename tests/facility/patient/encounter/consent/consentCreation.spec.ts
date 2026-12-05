@@ -1,76 +1,37 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
 import { addDays, format, subDays } from "date-fns";
+import {
+  consentCards,
+  consentDetailValue,
+  createConsentEncounter,
+  goToConsentsTab,
+  openConsentDetail,
+} from "tests/helper/consent";
 import { expectToast } from "tests/helper/ui";
-import { getEncounterId } from "tests/support/encounterId";
-import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// Every test here creates consents in one shared fixture encounter, so "newest
-// consent" is only well-defined if they don't run concurrently. Opt out of the
-// project's fullyParallel setting: run this file's tests sequentially on a
-// single worker (failures stay independent, unlike serial mode).
-test.describe.configure({ mode: "default" });
-
-// Set once in beforeAll from deterministic fixture ids (tests/support/*) and
-// only read afterwards. Playwright isolates by worker, so this module state is
-// not shared across parallel workers — safe to keep at module scope.
-let facilityId: string;
-let patientId: string;
-let encounterId: string;
-
-test.beforeAll(() => {
-  facilityId = getFacilityId();
-  patientId = getPatientId();
-  encounterId = getEncounterId();
+// Each test gets its own patient and encounter, so the consent it creates is
+// the only card on the Consents tab.
+test.beforeEach(async ({ page }) => {
+  const { consentsUrl } = await createConsentEncounter("Consent Creation");
+  await goToConsentsTab(page, consentsUrl);
 });
 
-/** Navigate to the Consents tab for the test encounter */
-async function goToConsentsTab(page: Page) {
-  await page.goto(
-    `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/consents`,
-  );
-  // Wait for a specific ready signal instead of the flaky networkidle
-  await expect(
-    page.getByRole("button", { name: /add.*consent/i }),
-  ).toBeVisible();
+/**
+ * The card of the consent the test just created. Saving shows its toast
+ * before the list has refetched, so wait until the card is listed.
+ */
+async function createdConsentCard(page: Page) {
+  const card = consentCards(page);
+  await expect(card).toHaveCount(1);
+  return card;
 }
 
-/**
- * The detail card renders each field as a heading followed by its value
- * paragraph. Return that value paragraph so assertions target the actual value
- * (e.g. Status → "Active"), not any matching text elsewhere on the page.
- */
-function detailFieldValue(page: Page, heading: string) {
-  return page
-    .getByRole("heading", { name: heading, exact: true })
-    .locator("xpath=following-sibling::p");
-}
-
-/**
- * The consents list is newest-first, so a just-created consent is the first
- * consent card. Filter to cards that carry a "See Details" action (other cards
- * on the page also use data-slot="card"), then take the newest. Scoping here
- * avoids an unscoped page-wide getByText matching consents accumulated by
- * earlier tests in this shared encounter.
- */
-function firstConsentCard(page: Page) {
-  return page
-    .locator('[data-slot="card"]')
-    .filter({ has: page.getByRole("link", { name: "See Details" }) })
-    .first();
-}
-
-/**
- * Saving shows its toast before the invalidated consents list has refetched,
- * so right after a save the first card can still be the previous consent.
- * Reload the tab to read the list fresh, then open the newest consent.
- */
+/** Open the details of the consent the test just created. */
 async function openNewestConsentDetails(page: Page) {
-  await goToConsentsTab(page);
-  await page.getByRole("link", { name: "See Details" }).first().click();
+  await openConsentDetail(page, await createdConsentCard(page));
 }
 
 /** Open the "Add Consent" sheet */
@@ -90,7 +51,6 @@ test.describe("Consent Creation", () => {
   test("create consent with defaults → card shows active, treatment, permit", async ({
     page,
   }) => {
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Just click save with defaults (permit, treatment, active)
@@ -98,16 +58,15 @@ test.describe("Consent Creation", () => {
     await expectToast(page, /consent created successfully/i);
 
     // Verify the newly created card shows its default badges
-    const card = firstConsentCard(page);
-    await expect(card.getByText("TREATMENT")).toBeVisible();
-    await expect(card.getByText("Permitted")).toBeVisible();
-    await expect(card.getByText("Active")).toBeVisible();
+    const card = await createdConsentCard(page);
+    await expect(card.getByText("TREATMENT", { exact: true })).toBeVisible();
+    await expect(card.getByText("Permitted", { exact: true })).toBeVisible();
+    await expect(card.getByText("Active", { exact: true })).toBeVisible();
   });
 
   test("create consent → See Details → sidebar shows correct fields", async ({
     page,
   }) => {
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     await clickSave(page);
@@ -121,16 +80,26 @@ test.describe("Consent Creation", () => {
     await expect(
       page.getByRole("heading", { name: "Consent Details" }),
     ).toBeVisible();
-    await expect(detailFieldValue(page, "Category")).toHaveText("Treatment");
-    await expect(detailFieldValue(page, "Consent Given On")).not.toBeEmpty();
-    await expect(detailFieldValue(page, "Decision")).toHaveText("Permitted");
-    await expect(detailFieldValue(page, "Status")).toHaveText("Active");
+    // The form fills in the current date and time for Consent Given On and
+    // Consent Valid From, and leaves Consent Valid Until empty.
+    const today = format(new Date(), "MMMM d, yyyy");
+    // Valid Period has two spaces after the comma; a RegExp does not
+    // collapse whitespace as a string does.
+    const nowOnDetails = `${today} ,\\s+\\d{1,2}:\\d{2} [AP]M`;
+    await expect(consentDetailValue(page, "Category")).toHaveText("Treatment");
+    await expect(consentDetailValue(page, "Consent Given On")).toHaveText(
+      new RegExp(`^${nowOnDetails}$`),
+    );
+    await expect(consentDetailValue(page, "Valid Period")).toHaveText(
+      new RegExp(`^${nowOnDetails} - N/A$`),
+    );
+    await expect(consentDetailValue(page, "Decision")).toHaveText("Permitted");
+    await expect(consentDetailValue(page, "Status")).toHaveText("Active");
   });
 
   test("create consent with Deny decision → card shows Denied badge", async ({
     page,
   }) => {
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Select Deny decision
@@ -140,7 +109,9 @@ test.describe("Consent Creation", () => {
     await expectToast(page, /consent created successfully/i);
 
     // Verify the newly created card shows Denied
-    await expect(firstConsentCard(page).getByText("Denied")).toBeVisible();
+    await expect(
+      (await createdConsentCard(page)).getByText("Denied", { exact: true }),
+    ).toBeVisible();
   });
 
   const consentCategories = [
@@ -156,7 +127,6 @@ test.describe("Consent Creation", () => {
     test(`create consent with ${value} category → ${badge} badge on card`, async ({
       page,
     }) => {
-      await goToConsentsTab(page);
       await openAddConsentSheet(page);
 
       // Open category dropdown and select
@@ -173,7 +143,9 @@ test.describe("Consent Creation", () => {
       await expectToast(page, /consent created successfully/i);
 
       // Verify the newly created card shows the category badge
-      await expect(firstConsentCard(page).getByText(badge)).toBeVisible();
+      await expect(
+        (await createdConsentCard(page)).getByText(badge, { exact: true }),
+      ).toBeVisible();
     });
   }
 
@@ -182,7 +154,6 @@ test.describe("Consent Creation", () => {
   }) => {
     const noteText = `Test note ${faker.string.alphanumeric(10)}`;
 
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Fill note
@@ -201,7 +172,6 @@ test.describe("Consent Creation", () => {
   test("create consent without note → See Details → no note section", async ({
     page,
   }) => {
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Leave note empty, just save
@@ -221,7 +191,6 @@ test.describe("Consent Creation", () => {
     const validFrom = addDays(new Date(), 1);
     const validUntil = addDays(new Date(), 30);
 
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Fill Valid From
@@ -240,7 +209,7 @@ test.describe("Consent Creation", () => {
     // Go to detail page and verify both dates saved (rendered, not N/A)
     await openNewestConsentDetails(page);
 
-    const validPeriod = detailFieldValue(page, "Valid Period");
+    const validPeriod = consentDetailValue(page, "Valid Period");
     await expect(validPeriod).toContainText(format(validFrom, "MMMM d, yyyy"));
     await expect(validPeriod).toContainText(format(validUntil, "MMMM d, yyyy"));
   });
@@ -252,7 +221,6 @@ test.describe("Consent Creation", () => {
     const validFrom = addDays(now, 10);
     const validUntil = addDays(now, 1); // Before Valid From
 
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Fill Valid From (after consent date)
@@ -267,10 +235,10 @@ test.describe("Consent Creation", () => {
 
     await clickSave(page);
 
-    // Should show validation error. The product string is misspelled
-    // ("Untill"); `untill?` tolerates a future correction to "until".
+    // Should show validation error (only its i18n key,
+    // valid_from_after_valid_untill, is misspelled)
     await expect(
-      page.getByText(/valid from must be before valid untill?/i),
+      page.getByText("Valid From must be before Valid Until", { exact: true }),
     ).toBeVisible();
   });
 
@@ -280,7 +248,6 @@ test.describe("Consent Creation", () => {
     const consentDate = new Date();
     const validFrom = subDays(consentDate, 5); // Before consent given on
 
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Fill Valid From to a date before consent date
@@ -301,7 +268,6 @@ test.describe("Consent Editing", () => {
   test("create consent → See Details → Edit → only Status and Note visible", async ({
     page,
   }) => {
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
     await clickSave(page);
     await expectToast(page, /consent created successfully/i);
@@ -333,7 +299,6 @@ test.describe("Consent Editing", () => {
     const originalNote = `Original ${faker.string.alphanumeric(8)}`;
     const updatedNote = `Updated ${faker.string.alphanumeric(8)}`;
 
-    await goToConsentsTab(page);
     await openAddConsentSheet(page);
 
     // Create with original note
@@ -370,7 +335,6 @@ test.describe("Consent Editing", () => {
     test(`edit status to ${status} → saves and shows on detail`, async ({
       page,
     }) => {
-      await goToConsentsTab(page);
       await openAddConsentSheet(page);
       await clickSave(page);
       await expectToast(page, /consent created successfully/i);
@@ -395,7 +359,7 @@ test.describe("Consent Editing", () => {
 
       // Sheet closes after save; the detail Status value reflects the change
       await expect(editSheet).toBeHidden();
-      await expect(detailFieldValue(page, "Status")).toHaveText(status);
+      await expect(consentDetailValue(page, "Status")).toHaveText(status);
     });
   }
 });

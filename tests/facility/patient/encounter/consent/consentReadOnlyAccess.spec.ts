@@ -173,6 +173,8 @@ test.describe("Consent access for a read-only user", () => {
       await sheet.getByRole("button", { name: "Save" }).click();
       expect((await createResponse).status()).toBe(403);
       await expectToast(page, PERMISSION_DENIED);
+      await expectToast(page, "Error creating consent");
+      await expect(sheet).toBeVisible();
     });
 
     await test.step("After reload, only the seeded consent is listed", async () => {
@@ -201,6 +203,8 @@ test.describe("Consent access for a read-only user", () => {
       await sheet.getByRole("button", { name: "Save" }).click();
       expect((await updateResponse).status()).toBe(403);
       await expectToast(page, PERMISSION_DENIED);
+      await expectToast(page, "Error updating consent");
+      await expect(sheet).toBeVisible();
     });
 
     await test.step("After reload, the note is still the seeded one", async () => {
@@ -242,5 +246,87 @@ test.describe("Consent access for a read-only user", () => {
       ).toBeVisible();
       await expect(page.getByText(fileName)).toHaveCount(0);
     });
+  });
+});
+
+/**
+ * "Can Read encounter related clinical data" lists an encounter's consents,
+ * but only "Can view clinical data about patients" (through a role on the
+ * patient) opens one: the consent detail API checks the patient permission,
+ * since it reads the consent without the encounter filter. This user has the
+ * Doctor role's read-only permissions except that one.
+ */
+test.describe("Consent access for a user who reads only the encounter's clinical data", () => {
+  test('the Consents tab lists the consent, but its details show "Consent not found"', async ({
+    browser,
+  }) => {
+    const suffix = faker.string.alphanumeric(8).toLowerCase();
+    const facilityId = getFacilityId();
+    const permissions = await readOnlyDoctorPermissions();
+    // The premise of the test: the role loses only the patient permission.
+    expect(permissions).toContain("can_view_clinical_data");
+    const user = await createRoleUser({
+      permissions: permissions.filter(
+        (slug) => slug !== "can_view_clinical_data",
+      ),
+      customRoleName: `Consent Encounter Reader ${suffix}`,
+      username: `consent-encreader-${suffix}`,
+      firstName: "Consent",
+      lastName: `Encounter Reader ${suffix}`,
+    });
+    const patientId = await createTestPatient("Consent Encounter Reader");
+    const encounterId = await createTestEncounter(facilityId, patientId);
+    const note = `Hidden note ${suffix}`;
+    const consentId = await createConsent(patientId, encounterId, note);
+    const consentsUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/consents`;
+
+    const context = await browser.newContext({
+      storageState: await apiStorageState(user),
+    });
+    const page = await context.newPage();
+    try {
+      const card = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByRole("link", { name: "See Details" }) });
+
+      await test.step("The Consents tab lists the consent", async () => {
+        await page.goto(consentsUrl);
+        await expect(card).toHaveCount(1);
+        await expect(
+          card.getByText("TREATMENT", { exact: true }),
+        ).toBeVisible();
+        await expect(card.getByText("Active", { exact: true })).toBeVisible();
+      });
+
+      await test.step('See Details shows "Consent not found"', async () => {
+        const retrieve = waitForApi(
+          page,
+          "GET",
+          `/api/v1/patient/${patientId}/consent/${consentId}/`,
+        );
+        await card.getByRole("link", { name: "See Details" }).click();
+        expect((await retrieve).status()).toBe(403);
+        await expect(
+          page.getByRole("heading", { name: "Consent not found" }),
+        ).toBeVisible();
+        await expect(
+          page.getByText(
+            "The requested consent document could not be found or you don't have permission to view it.",
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Consent Details" }),
+        ).toHaveCount(0);
+        await expect(page.getByText(note)).toHaveCount(0);
+      });
+
+      await test.step("Back returns to the Consents tab", async () => {
+        await page.getByRole("link", { name: "Back" }).click();
+        await expect(page).toHaveURL(new RegExp(`${consentsUrl}$`));
+        await expect(card).toHaveCount(1);
+      });
+    } finally {
+      await context.close();
+    }
   });
 });
