@@ -1,146 +1,44 @@
-import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
-import { selectComboboxOption } from "tests/helper/ui";
+import { expect, type Page, test } from "@playwright/test";
+import {
+  addressInput,
+  basicsSection,
+  emergencyPhoneInput,
+  expectPatientHome,
+  fieldError,
+  fillAdditionalDetails,
+  fillBasicInfo,
+  fillDateOfBirth,
+  fillRequiredFieldsAndSubmit,
+  formatPhone,
+  generatePatientData,
+  nameInput,
+  phoneInput,
+  phoneValue,
+  pincodeInput,
+  registerButton,
+  selectBloodGroup,
+  startRegistration,
+  submitRegistration,
+} from "tests/helper/patientForm";
+import {
+  archiveTagConfig,
+  createPatientTagConfig,
+  createSeededPatient,
+  getPatient,
+} from "tests/helper/patientSeed";
+import { expectToast, selectComboboxOption } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
 
-/**
- * Test data generator for patient registration
- */
-function generatePatientData() {
-  return {
-    name: faker.person.fullName(),
-    phoneNumber: `${faker.helpers.arrayElement([7, 8, 9])}${faker.string.numeric(9)}`,
-    gender: faker.helpers.arrayElement([
-      "Male",
-      "Female",
-      "Transgender",
-      "Non-binary",
-    ]),
-    dateOfBirth: {
-      day: faker.number.int({ min: 1, max: 28 }).toString().padStart(2, "0"),
-      month: faker.number.int({ min: 1, max: 12 }).toString().padStart(2, "0"),
-      year: faker.number.int({ min: 1950, max: 2009 }).toString(),
-    },
-    bloodGroup: faker.helpers.arrayElement([
-      "A+",
-      "A-",
-      "B+",
-      "B-",
-      "O+",
-      "O-",
-      "AB+",
-      "AB-",
-    ]),
-    pincode: `${faker.number.int({ min: 1, max: 9 })}${faker.string.numeric(5)}`,
-    address: faker.location.streetAddress({ useFullAddress: true }),
-    emergencyContact: {
-      name: faker.person.fullName(),
-      phoneNumber: `${faker.helpers.arrayElement([7, 8, 9])}${faker.string.numeric(9)}`,
-    },
-  };
-}
+const UNSAVED_CHANGES =
+  "You have unsaved changes. Are you sure you want to leave?";
 
-type PatientData = ReturnType<typeof generatePatientData>;
-
-async function startRegistration(page: Page) {
-  await page
-    .getByRole("combobox", { name: "Search patients", exact: true })
-    .press("Shift+Enter");
-}
-
-async function fillBasicInfo(
-  page: Page,
-  data: { name: string; phoneNumber: string; gender: string },
-) {
-  await test.step("Fill patient basic information", async () => {
-    await page.getByRole("textbox", { name: /name.*\*/i }).fill(data.name);
-    await page
-      .getByRole("textbox", { name: /phone number.*\*/i })
-      .fill(data.phoneNumber);
-    await page.getByRole("radio", { name: data.gender, exact: true }).click();
-  });
-}
-
-async function fillDateOfBirth(
-  page: Page,
-  dob: { day: string; month: string; year: string },
-) {
-  await test.step("Fill date of birth", async () => {
-    await page.getByPlaceholder("DD", { exact: true }).fill(dob.day);
-    await page.getByPlaceholder("MM", { exact: true }).fill(dob.month);
-    await page.getByPlaceholder("YYYY", { exact: true }).fill(dob.year);
-  });
-}
-
-async function selectBloodGroup(page: Page, bloodGroup: string) {
-  await test.step("Select blood group", async () => {
-    await page.getByRole("combobox", { name: /blood group/i }).click();
-    await page.getByRole("option", { name: bloodGroup, exact: true }).click();
-  });
-}
-
-/**
- * Fills the "Additional Details" section: address, PIN code, and state.
- * TODO: Update state selection to a specific state once fixtures support it.
- */
-async function fillAdditionalDetails(
-  page: Page,
-  data: { address: string; pincode: string },
-) {
-  await test.step("Fill additional details", async () => {
-    const additionalDetailsSection = page.getByRole("button", {
-      name: "Additional Details",
-    });
-    const additionalDetailsSectionText =
-      await additionalDetailsSection.textContent();
-
-    if (additionalDetailsSectionText?.toLowerCase().includes("optional")) {
-      await additionalDetailsSection.click();
-    }
-
-    await page.getByRole("textbox", { name: "Address" }).fill(data.address);
-    await page.getByRole("spinbutton", { name: "PIN Code" }).fill(data.pincode);
-
-    await page
-      .getByRole("button", { name: /register patient/i })
-      .scrollIntoViewIfNeeded();
-
-    // Geo org levels cascade: selecting an organization with children adds
-    // the next level's combobox in the same render, so once a pick's popup
-    // has closed the count of comboboxes is final for that pick.
-    const geoRegion = page.getByRole("region", { name: "Additional Details" });
-    const comboboxes = geoRegion.getByRole("combobox");
-    for (let filled = 0; filled < (await comboboxes.count()); filled++) {
-      await selectComboboxOption(comboboxes.nth(filled));
-    }
-  });
-}
-
-async function submitRegistration(page: Page) {
-  await test.step("Submit patient registration", async () => {
-    await page.getByRole("button", { name: /register patient/i }).click();
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText(/patient registered successfully/i),
-    ).toBeVisible({ timeout: 15000 });
-  });
-}
-
-/**
- * Fills all standard required fields and submits.
- * Useful for tests where registration is setup, not the focus.
- */
-async function fillRequiredFieldsAndSubmit(page: Page, data: PatientData) {
-  await fillBasicInfo(page, data);
-  await fillDateOfBirth(page, data.dateOfBirth);
-  await selectBloodGroup(page, data.bloodGroup);
-  await fillAdditionalDetails(page, data);
-  await submitRegistration(page);
-}
+const successToast = (page: Page) =>
+  page
+    .locator("li[data-sonner-toast]")
+    .getByText(/patient registered successfully/i);
 
 test.describe("Patient Registration", () => {
   test.beforeEach(async ({ page }) => {
@@ -152,50 +50,313 @@ test.describe("Patient Registration", () => {
   }) => {
     const patientData = generatePatientData();
     await startRegistration(page);
-    await fillRequiredFieldsAndSubmit(page, patientData);
+    const patientId = await fillRequiredFieldsAndSubmit(page, patientData);
+
+    await expectPatientHome(page, patientData.name);
+    // With the box unticked, the phone number is the emergency number too.
+    const saved = await getPatient(patientId);
+    expect(saved.phone_number).toBe(`+91${patientData.phoneNumber}`);
+    expect(saved.emergency_phone_number).toBe(saved.phone_number);
   });
 
   test("should handle emergency contact information", async ({ page }) => {
     const patientData = generatePatientData();
+    const emergencyPhone = `+91${patientData.emergencyContact.phoneNumber}`;
     await startRegistration(page);
     await fillBasicInfo(page, patientData);
     await fillDateOfBirth(page, patientData.dateOfBirth);
 
-    await test.step("Configure emergency contact", async () => {
-      const emergencyCheckbox = page.getByRole("checkbox", {
-        name: /use a different emergency/i,
-      });
-      if (await emergencyCheckbox.isVisible()) {
-        await emergencyCheckbox.check();
-      }
+    await test.step("Enter a different emergency number", async () => {
+      await expect(emergencyPhoneInput(page)).toHaveCount(0);
+      await page
+        .getByRole("checkbox", { name: /use a different emergency/i })
+        .check();
+      // The field starts with the phone number.
+      await expect(emergencyPhoneInput(page)).toHaveValue(
+        phoneValue(patientData.phoneNumber),
+      );
+      await emergencyPhoneInput(page).fill(
+        patientData.emergencyContact.phoneNumber,
+      );
     });
 
     await selectBloodGroup(page, patientData.bloodGroup);
     await fillAdditionalDetails(page, patientData);
-    await submitRegistration(page);
+    const patientId = await submitRegistration(page);
+    await expectPatientHome(page, patientData.name);
+
+    await test.step("The profile shows the emergency number", async () => {
+      expect((await getPatient(patientId)).emergency_phone_number).toBe(
+        emergencyPhone,
+      );
+      await page.goto(
+        `/facility/${getFacilityId()}/patient/${patientId}/demography`,
+      );
+      await expect(page.locator("#general-info")).toContainText(
+        `Emergency Contact${formatPhone(emergencyPhone)}`,
+      );
+    });
   });
 
   test("should validate phone number format", async ({ page }) => {
     await startRegistration(page);
 
     await test.step("Test invalid phone number", async () => {
-      await page
-        .getByRole("textbox", { name: /name.*\*/i })
-        .fill("Test Patient");
-      await page
-        .getByRole("textbox", { name: /phone number.*\*/i })
-        .fill("123");
+      await nameInput(page).fill("Test Patient");
+      await phoneInput(page).fill("123");
       await page.getByRole("radio", { name: "Male", exact: true }).click();
 
       await page.getByPlaceholder("DD", { exact: true }).fill("16");
       await page.getByPlaceholder("MM", { exact: true }).fill("06");
       await page.getByPlaceholder("YYYY", { exact: true }).fill("2009");
 
-      await page.getByRole("button", { name: /register patient/i }).click();
+      await registerButton(page).click();
 
-      await expect(
-        page.getByText(/entered phone number is not valid/i).first(),
-      ).toBeVisible();
+      await expect(fieldError(page, "Phone Number")).toHaveText(
+        "Entered phone number is not valid",
+      );
+    });
+  });
+
+  test("requires name, sex, date of birth and address and stays on the form", async ({
+    page,
+  }) => {
+    const patientData = generatePatientData();
+    await startRegistration(page);
+
+    await test.step("Register Patient is available only after a change", async () => {
+      await expect(registerButton(page)).toBeDisabled();
+      await phoneInput(page).fill(patientData.phoneNumber);
+      await expect(registerButton(page)).toBeEnabled();
+    });
+
+    await test.step("Name, sex and address are required", async () => {
+      await registerButton(page).click();
+      // A text field never typed in shows "Required" (src/lib/zod.ts), one
+      // typed in and cleared "This field is required".
+      await expect(fieldError(page, "Name")).toHaveText("Required");
+      await expect(fieldError(page, "Address")).toHaveText("Required");
+      await expect(fieldError(page, "Sex")).toHaveText(
+        "This field is required",
+      );
+      await expect(fieldError(page, "Phone Number")).toHaveCount(0);
+      await nameInput(page).fill(patientData.name);
+      await nameInput(page).clear();
+      await registerButton(page).click();
+      await expect(fieldError(page, "Name")).toHaveText(
+        "This field is required",
+      );
+    });
+
+    await test.step("The date of birth or age is required", async () => {
+      await fillBasicInfo(page, patientData);
+      await fillAdditionalDetails(page, patientData);
+      await registerButton(page).click();
+      await expect(fieldError(page, "Date of Birth/Age")).toHaveText(
+        "This field is required",
+      );
+      await expect(fieldError(page, "Name")).toHaveCount(0);
+    });
+
+    await expect(page).toHaveURL(/\/patient\/create$/);
+    await expect(successToast(page)).toHaveCount(0);
+  });
+
+  test("flags a missing date of birth together with the other missing fields", async ({
+    page,
+  }) => {
+    test.fixme(
+      true,
+      "A missing date of birth is flagged only once every other field is valid (expected with the first errors): the check is a superRefine, which zod skips while fields fail (PatientRegistration.tsx:1152-1167).",
+    );
+    await startRegistration(page);
+    await phoneInput(page).fill(generatePatientData().phoneNumber);
+    await registerButton(page).click();
+    await expect(fieldError(page, "Name")).toBeVisible();
+    await expect(fieldError(page, "Date of Birth/Age")).toHaveText(
+      "This field is required",
+    );
+  });
+
+  test("validates the PIN code and refuses an empty emergency number", async ({
+    page,
+  }) => {
+    const patientData = generatePatientData();
+    await startRegistration(page);
+    await fillBasicInfo(page, patientData);
+    await fillDateOfBirth(page, patientData.dateOfBirth);
+    await fillAdditionalDetails(page, { ...patientData, pincode: "12345" });
+
+    await test.step("A PIN code of five digits", async () => {
+      await registerButton(page).click();
+      await expect(fieldError(page, "PIN Code")).toHaveText(
+        "Pincode must be 6 digits",
+      );
+    });
+
+    await test.step("A ticked emergency box with an empty number", async () => {
+      await pincodeInput(page).fill(patientData.pincode);
+      await page
+        .getByRole("checkbox", { name: /use a different emergency/i })
+        .check();
+      await emergencyPhoneInput(page).clear();
+      const create = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          new URL(response.url()).pathname === "/api/v1/patient/",
+      );
+      await registerButton(page).click();
+      // The form lets the empty number through; the server refuses it.
+      expect((await create).status()).toBe(400);
+      await expectToast(page, "value is not a valid phone number");
+    });
+
+    await expect(page).toHaveURL(/\/patient\/create$/);
+    await expect(successToast(page)).toHaveCount(0);
+  });
+
+  test("offers the existing record when the phone number is already registered", async ({
+    page,
+  }) => {
+    const existing = await createSeededPatient();
+    const patientData = {
+      ...generatePatientData(),
+      phoneNumber: existing.phone_number.slice(3),
+    };
+    await startRegistration(page);
+    await phoneInput(page).fill(patientData.phoneNumber);
+
+    const dialog = page.getByRole("dialog", { name: "Patient Records Found" });
+    const continueButton = dialog.getByRole("button", { name: "Continue" });
+
+    await test.step("The dialog lists the patient with that number", async () => {
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText(
+        "It appears that there are patient records that contain the same phone number as the one you just entered.",
+      );
+      await expect(dialog.getByRole("table")).toContainText(existing.name);
+      await expect(continueButton).toBeDisabled();
+    });
+
+    await test.step("Escape does not close it", async () => {
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+    });
+
+    await test.step("Confirm the patient is not on the list", async () => {
+      await dialog
+        .getByRole("radio", {
+          name: "I confirm that the patient I want to create is not on the list.",
+        })
+        .check();
+      await expect(continueButton).toBeEnabled();
+      await continueButton.click();
+      await expect(dialog).toHaveCount(0);
+    });
+
+    await test.step("Finish the registration", async () => {
+      await fillBasicInfo(page, patientData);
+      await fillDateOfBirth(page, patientData.dateOfBirth);
+      await fillAdditionalDetails(page, patientData);
+      // The dialog is not shown again for this form.
+      await expect(dialog).toHaveCount(0);
+      await submitRegistration(page);
+      await expectPatientHome(page, patientData.name);
+    });
+  });
+
+  test("the duplicate dialog can open Search patients with the phone number", async ({
+    page,
+  }) => {
+    const existing = await createSeededPatient();
+    await startRegistration(page);
+    await phoneInput(page).fill(existing.phone_number.slice(3));
+
+    const dialog = page.getByRole("dialog", { name: "Patient Records Found" });
+    await dialog
+      .getByRole("radio", {
+        name: "Admit the patient record to your facility by adding the year of birth",
+      })
+      .check();
+    await dialog.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(
+        `/facility/${getFacilityId()}/patients\\?phone_number=${encodeURIComponent(existing.phone_number).replace("+", "\\+")}$`,
+      ),
+    );
+    await expect(
+      page.locator("#patient-search-results").getByText(existing.name),
+    ).toBeVisible();
+  });
+
+  test("registers with a tag and opens Patient Home", async ({ page }) => {
+    // The form offers only deployment-wide tags.
+    const tag = await createPatientTagConfig();
+    try {
+      const patientData = generatePatientData();
+      await startRegistration(page);
+      await expect(registerButton(page)).toBeDisabled();
+
+      await test.step("Choose a patient tag", async () => {
+        await basicsSection(page)
+          .getByRole("button", { name: "Add Tags" })
+          .click();
+        await page
+          .getByRole("menu")
+          .getByPlaceholder("Search tags")
+          .fill(tag.display);
+        await page.getByRole("menuitemcheckbox", { name: tag.display }).click();
+        await page.keyboard.press("Escape");
+        await expect(
+          basicsSection(page).locator('[data-slot="badge"]', {
+            hasText: tag.display,
+          }),
+        ).toBeVisible();
+      });
+
+      await fillRequiredFieldsAndSubmit(page, patientData);
+
+      await test.step("Patient Home shows the patient with the tag", async () => {
+        await expectPatientHome(page, patientData.name);
+        await expect(
+          page.locator('[data-slot="badge"]', { hasText: tag.display }),
+        ).toBeVisible();
+        await expect(page.getByText("No tags assigned")).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "Manage Tags" }),
+        ).toBeVisible();
+      });
+    } finally {
+      await archiveTagConfig(tag);
+    }
+  });
+
+  test("asks before leaving with unsaved changes", async ({ page }) => {
+    const patientData = generatePatientData();
+    await startRegistration(page);
+    await nameInput(page).fill(patientData.name);
+
+    await test.step("Dismissing the prompt stays on the form", async () => {
+      const message = new Promise<string>((resolve) =>
+        page.once("dialog", (prompt) => {
+          resolve(prompt.message());
+          void prompt.dismiss();
+        }),
+      );
+      await page.getByRole("button", { name: "Back" }).click();
+      expect(await message).toBe(UNSAVED_CHANGES);
+      await expect(page).toHaveURL(/\/patient\/create$/);
+      await expect(nameInput(page)).toHaveValue(patientData.name);
+    });
+
+    await test.step("Confirming leaves the form", async () => {
+      page.once("dialog", (prompt) => void prompt.accept());
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/facility/${getFacilityId()}/patients$`),
+      );
+      await expect(addressInput(page)).toHaveCount(0);
     });
   });
 
@@ -219,32 +380,21 @@ test.describe("Patient Registration", () => {
         await additionalDetailsSection.click();
       }
 
-      await page
-        .getByRole("textbox", { name: "Address" })
-        .fill(patientData.address);
-      await page
-        .getByRole("spinbutton", { name: "PIN Code" })
-        .fill(patientData.pincode);
+      await addressInput(page).fill(patientData.address);
+      await pincodeInput(page).fill(patientData.pincode);
 
-      await page
-        .getByRole("button", { name: /register patient/i })
-        .scrollIntoViewIfNeeded();
+      await registerButton(page).scrollIntoViewIfNeeded();
 
-      // Select only the first geo org level
+      // Select only the first geo org level. Pick from that combobox's own
+      // popup: the blood group options can still be in the page.
       const geoRegion = page.getByRole("region", {
         name: "Additional Details",
       });
-      const firstCombobox = geoRegion.getByRole("combobox").first();
-      await firstCombobox.waitFor({ state: "visible" });
-      await firstCombobox.click();
-
-      const option = page.getByRole("option").first();
-      await option.waitFor({ state: "visible" });
-      await option.click();
+      await selectComboboxOption(geoRegion.getByRole("combobox").first());
     });
 
     await test.step("Submit and verify validation error", async () => {
-      await page.getByRole("button", { name: /register patient/i }).click();
+      await registerButton(page).click();
 
       await expect(
         page
@@ -253,11 +403,7 @@ test.describe("Patient Registration", () => {
       ).toBeVisible();
 
       // Should NOT show success toast
-      await expect(
-        page
-          .locator("li[data-sonner-toast]")
-          .getByText(/patient registered successfully/i),
-      ).toBeHidden();
+      await expect(successToast(page)).toBeHidden();
     });
   });
 
@@ -276,17 +422,15 @@ test.describe("Patient Registration", () => {
 
     await startRegistration(page);
 
-    await page.getByRole("textbox", { name: /name.*\*/i }).fill(patientName);
-    await page
-      .getByRole("textbox", { name: /phone number.*\*/i })
-      .fill(phoneNumber);
+    await nameInput(page).fill(patientName);
+    await phoneInput(page).fill(phoneNumber);
     await page.getByRole("radio", { name: "Male", exact: true }).click();
 
     await page.getByRole("tab", { name: "Age" }).click();
     await page.getByPlaceholder("Age").fill(patientAge.toString());
 
     await expect(
-      page.locator(`text=Year of Birth: ${expectedYearOfBirth}`),
+      page.getByText(`Year of Birth: ${expectedYearOfBirth}`),
     ).toBeVisible();
 
     await selectBloodGroup(page, "A+");
@@ -349,15 +493,11 @@ test.describe("DOB timezone validation", () => {
     // Resume clock before submit so form submission and toast work
     await page.clock.resume();
 
-    await page.getByRole("button", { name: /register patient/i }).click();
+    await registerButton(page).click();
 
     await expect(
       page.getByText(/date cannot be in the future/i).first(),
     ).toBeVisible();
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText(/patient registered successfully/i),
-    ).toBeHidden();
+    await expect(successToast(page)).toBeHidden();
   });
 });
