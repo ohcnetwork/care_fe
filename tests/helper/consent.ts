@@ -5,6 +5,12 @@ import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
+import type {
+  ConsentCategory,
+  ConsentDecision,
+  ConsentStatus,
+} from "@/types/consent/consent";
+
 export interface ConsentEncounter {
   patientId: string;
   encounterId: string;
@@ -35,28 +41,50 @@ export async function createConsentEncounter(
   };
 }
 
+export interface TestConsentOptions {
+  status?: ConsentStatus;
+  category?: ConsentCategory;
+  decision?: ConsentDecision;
+  /** ISO date-time of the consent. Defaults to now. */
+  date?: string;
+  /** Defaults to starting at `date`, with no end; the start may not be before `date`. */
+  period?: { start?: string; end?: string };
+  note?: string;
+}
+
 /**
- * Creates an active, permitted treatment consent (without files) through the
- * API. Use it for setup that isn't the behaviour under test, e.g. filling a
- * list past its page size.
+ * Creates a consent (without files) through the API: by default an active,
+ * permitted treatment consent dated now, with an open period from now. Use
+ * it for setup that isn't the behaviour under test, e.g. filling a list
+ * past its page size or a consent to edit.
  */
-export async function createTestConsent({
-  patientId,
-  encounterId,
-}: ConsentEncounter): Promise<string> {
-  const now = new Date().toISOString();
+export async function createTestConsent(
+  {
+    patientId,
+    encounterId,
+  }: Pick<ConsentEncounter, "patientId" | "encounterId">,
+  {
+    status = "active",
+    category = "treatment",
+    decision = "permit",
+    date = new Date().toISOString(),
+    period = { start: date },
+    note,
+  }: TestConsentOptions = {},
+): Promise<string> {
   const response = await fetch(
     `${apiBaseUrl()}/api/v1/patient/${patientId}/consent/`,
     {
       method: "POST",
       headers: adminApiHeaders(),
       body: JSON.stringify({
-        status: "active",
-        category: "treatment",
-        decision: "permit",
-        date: now,
-        period: { start: now },
+        status,
+        category,
+        decision,
+        date,
+        period,
         encounter: encounterId,
+        ...(note !== undefined ? { note } : {}),
       }),
     },
   );

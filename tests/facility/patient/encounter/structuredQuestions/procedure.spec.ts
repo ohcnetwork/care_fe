@@ -1,21 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { listProcedures, seedProcedures } from "tests/helper/procedure";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-interface ProcedureRecord {
-  id: string;
-  status: string;
-  outcome: string | null;
-  note: string | null;
-  code: { display: string };
-  occurrence: { occurrence_string?: string | null };
-  body_site: { display: string }[];
-}
 
 // Each test draws from its own codes so rows never collide across tests;
 // the form lists the newest record first, so `.first()` is this run's row.
@@ -30,45 +20,21 @@ const SNOMED_CODES: Record<string, string> = {
   "Extraction of cataract": "54885007",
 };
 
-async function listProcedures(patientId: string, encounterId: string) {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/patient/${patientId}/procedure/?encounter=${encounterId}&limit=100`,
-    { headers: getApiHeaders() },
-  );
-  if (!res.ok) throw new Error(`Failed to list procedures: ${res.status}`);
-  return ((await res.json()) as { results: ProcedureRecord[] }).results;
-}
-
+/** Seeds one procedure from this file's codes, described as "Around 2015". */
 async function seedProcedure(
   patientId: string,
   encounterId: string,
   display: string,
   note: string,
 ) {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/patient/${patientId}/procedure/upsert/`,
+  const [procedure] = await seedProcedures(patientId, encounterId, [
     {
-      method: "POST",
-      headers: getApiHeaders(),
-      body: JSON.stringify({
-        datapoints: [
-          {
-            encounter: encounterId,
-            status: "completed",
-            code: {
-              system: "http://snomed.info/sct",
-              code: SNOMED_CODES[display],
-              display,
-            },
-            occurrence: { occurrence_string: "Around 2015" },
-            note,
-          },
-        ],
-      }),
+      code: { code: SNOMED_CODES[display], display },
+      occurrence: { occurrence_string: "Around 2015" },
+      note,
     },
-  );
-  if (!res.ok) throw new Error(`Failed to seed procedure: ${res.status}`);
-  return ((await res.json()) as ProcedureRecord[])[0];
+  ]);
+  return procedure;
 }
 
 async function saveForm(page: Page) {

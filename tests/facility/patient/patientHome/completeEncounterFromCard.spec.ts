@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { openPatientHome } from "tests/helper/patientHome";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
@@ -8,23 +9,6 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 // The gear on an encounter card (EncounterActions) completes an active
 // encounter, as Mark as Complete does on the encounter page.
-
-async function openPatientHome(page: Page, patientId: string) {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/patient/${patientId}/`, {
-    headers: adminApiHeaders(),
-  });
-  expect(response.ok).toBe(true);
-  const patient = (await response.json()) as {
-    phone_number: string;
-    date_of_birth: string;
-  };
-  const search = new URLSearchParams({
-    phone_number: patient.phone_number,
-    year_of_birth: patient.date_of_birth.slice(0, 4),
-    partial_id: patientId.slice(0, 5),
-  });
-  await page.goto(`/facility/${getFacilityId()}/patients/home?${search}`);
-}
 
 async function getEncounterStatus(encounterId: string) {
   const response = await fetch(
@@ -39,7 +23,7 @@ test.describe("Complete an encounter from its card", () => {
   test("completes an active encounter from patient home", async ({ page }) => {
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(getFacilityId());
-    await openPatientHome(page, patientId);
+    await openPatientHome(page, getFacilityId(), patientId);
 
     await page.getByRole("button", { name: "Encounter Actions" }).click();
     await page.getByRole("menuitem", { name: "Complete Encounter" }).click();
@@ -63,7 +47,7 @@ test.describe("Complete an encounter from its card", () => {
   }) => {
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(getFacilityId());
-    await openPatientHome(page, patientId);
+    await openPatientHome(page, getFacilityId(), patientId);
 
     await page.getByRole("button", { name: "Encounter Actions" }).click();
     await page.getByRole("menuitem", { name: "Complete Encounter" }).click();
@@ -103,7 +87,7 @@ test.describe("Complete an encounter from its card", () => {
       getFacilityId(),
       { encounterClass: "imp" },
     );
-    await openPatientHome(page, patientId);
+    await openPatientHome(page, getFacilityId(), patientId);
 
     await page.getByRole("button", { name: "Encounter Actions" }).click();
     await expect(
