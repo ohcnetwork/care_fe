@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Check,
   Download,
+  Eraser,
   LayoutList,
   MoreHorizontal,
   Upload,
@@ -226,6 +227,8 @@ export function ObservationChartsEditor({
   const atLimit = charts.length >= MAX_CHARTS;
   const addChart = (chart: ChartConfig) => {
     if (atLimit) return;
+    // The new one opens, ready to name; the others close.
+    openCharts.reset();
     openCharts.setOpen(charts.length, true);
     setCharts([...charts, chart]);
   };
@@ -283,6 +286,16 @@ export function ObservationChartsEditor({
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <DropdownMenuItem
+              disabled={!charts.length}
+              onSelect={() => {
+                openCharts.reset();
+                setCharts([]);
+              }}
+            >
+              <Eraser className="size-4" />
+              {t("workspace_charts_remove_all")}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
               <Upload className="size-4" />
@@ -313,6 +326,10 @@ export function ObservationChartsEditor({
           <Skeleton className="h-11 w-full" />
           <Skeleton className="h-11 w-full" />
         </div>
+      ) : !charts.length ? (
+        <p className="rounded-lg border border-dashed border-border p-3 text-xs leading-5 text-soft-foreground">
+          {t("workspace_charts_empty")}
+        </p>
       ) : (
         <ul className="space-y-2" aria-label={t("workspace_widget_charts")}>
           {charts.map((chart, index) => (
@@ -450,7 +467,7 @@ function ChartCard({
       count={count}
       onMove={onMove}
       onRemove={onRemove}
-      canRemove={count > 1}
+      canRemove
       disabled={disabled}
       open={open}
       onOpenChange={onOpenChange}

@@ -5412,7 +5412,35 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
           },
           {
             span: 6,
-            widgets: [{ type: "current_medications", title: "Medication" }],
+            widgets: [
+              {
+                // A chart the observation charts do not have.
+                type: "observation_chart",
+                title: "Growth",
+                config: {
+                  charts: [
+                    {
+                      title: "Head circumference",
+                      unit: {
+                        system: "http://unitsofmeasure.org",
+                        code: "cm",
+                        display: "cm",
+                      },
+                      series: [
+                        {
+                          codes: [
+                            loinc(
+                              "9843-4",
+                              "Head Occipital-frontal circumference",
+                            ),
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
           },
           {
             span: 3,
@@ -5442,6 +5470,30 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
       },
     ],
   };
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  await page.route(
+    /\/api\/v1\/patient\/[^/]+\/observation\/\?/,
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("codes") !== "9843-4") return route.fallback();
+      await route.fulfill({
+        json: {
+          count: 2,
+          results: [34.2, 35.5].map((value, index) => ({
+            id: `head-circumference-${index}`,
+            status: "final",
+            main_code: loinc("9843-4", "Head Occipital-frontal circumference"),
+            effective_datetime: hoursAgo(index ? 10 : 40),
+            value: {
+              value: String(value),
+              unit: { system: "http://unitsofmeasure.org", code: "cm" },
+            },
+          })),
+        },
+      });
+    },
+  );
   const vitals = page.getByRole("region", { name: "Ward vitals", exact: true });
   const vitalRow = (name: string) =>
     vitals.getByRole("row").filter({
@@ -5504,6 +5556,16 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
     expect(frame!.x + frame!.width).toBeLessThanOrEqual(
       panel!.x + panel!.width,
     );
+  });
+
+  await test.step("Verify a chart the observation charts do not have draws its readings", async () => {
+    await expect(
+      page
+        .getByRole("region", { name: "Growth", exact: true })
+        .getByRole("group", {
+          name: /^Head circumference: 2 readings, latest 35\.5 cm/,
+        }),
+    ).toBeVisible();
   });
 
   expect(fixture.writes).toEqual([]);

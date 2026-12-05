@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { MoreHorizontal, RotateCcw, X } from "lucide-react";
+import { Eraser, MoreHorizontal, RotateCcw, X } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -128,6 +128,8 @@ export function VitalsRowsEditor({
   const atLimit = codeCount >= VITALS_MAX_CODES;
   const addRow = (row: VitalsRowConfig) => {
     if (atLimit) return;
+    // The new one opens, ready to name; the others close.
+    openRows.reset();
     openRows.setOpen(rows.length, true);
     setRows([...rows, row]);
   };
@@ -157,28 +159,36 @@ export function VitalsRowsEditor({
             </p>
           )}
         </div>
-        {!standard && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8 text-soft-foreground"
-                aria-label={t("workspace_vitals_actions")}
-                disabled={disabled}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem onSelect={reset}>
-                <RotateCcw className="size-4" />
-                {t("workspace_vitals_reset_standard")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-soft-foreground"
+              aria-label={t("workspace_vitals_actions")}
+              disabled={disabled}
+            >
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuItem
+              disabled={!rows.length}
+              onSelect={() => {
+                openRows.reset();
+                setRows([]);
+              }}
+            >
+              <Eraser className="size-4" />
+              {t("workspace_vitals_remove_all")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={standard} onSelect={reset}>
+              <RotateCcw className="size-4" />
+              {t("workspace_vitals_reset_standard")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {standard && isLoading ? (
@@ -186,6 +196,10 @@ export function VitalsRowsEditor({
           <Skeleton className="h-11 w-full" />
           <Skeleton className="h-11 w-full" />
         </div>
+      ) : !rows.length ? (
+        <p className="rounded-lg border border-dashed border-border p-3 text-xs leading-5 text-soft-foreground">
+          {t("workspace_vitals_empty")}
+        </p>
       ) : (
         <ul className="space-y-2" aria-label={t("workspace_widget_vital_rows")}>
           {rows.map((row, index) => (
@@ -286,7 +300,7 @@ function RowCard({
       count={count}
       onMove={onMove}
       onRemove={onRemove}
-      canRemove={count > 1}
+      canRemove
       disabled={disabled}
       open={open}
       onOpenChange={onOpenChange}

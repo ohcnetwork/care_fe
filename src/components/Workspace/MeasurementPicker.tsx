@@ -41,7 +41,8 @@ interface MeasurementPickerProps {
 
 /**
  * Adds a measurement: one of the observation charts' ready-made ones (with
- * their units and ranges), or, searching further, any observation code.
+ * their units and ranges), or any observation code, for charts that the
+ * observation charts do not have. What is typed carries over between them.
  */
 export function MeasurementPicker({
   label,
@@ -85,7 +86,10 @@ export function MeasurementPicker({
         className="w-(--anchor-width) min-w-80 overflow-clip p-0"
       >
         {searchAll ? (
-          <div>
+          // Sized like the list of charts, so it opens below the button in a
+          // narrow settings sheet: a shorter list, and the results without
+          // the starred column beside them.
+          <div className="[&_[data-slot=command-list]]:max-h-64 [&_[data-testid=valueset-search-results]]:min-h-0 [&_[data-testid=valueset-starred]]:hidden">
             <Button
               type="button"
               variant="ghost"
@@ -152,7 +156,13 @@ export function MeasurementPicker({
                 onClick={() => setSearchAll(true)}
               >
                 <Search aria-hidden="true" />
-                {t("workspace_picker_search_all")}
+                <span className="truncate">
+                  {search.trim()
+                    ? t("workspace_picker_search_all_for", {
+                        search: search.trim(),
+                      })
+                    : t("workspace_picker_search_all")}
+                </span>
               </Button>
             </div>
           </Command>

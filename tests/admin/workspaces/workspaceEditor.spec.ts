@@ -2933,8 +2933,18 @@ test("studio customises vitals rows with names and ranges, keeping the rest", as
     ]);
   });
 
-  await test.step("Reset to the standard vital signs", async () => {
+  await test.step("Start from no rows, then reset to the standard vital signs", async () => {
     await openSectionSettings(page, "Latest vitals");
+    await drawer
+      .getByRole("button", { name: "More row options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Remove all rows", exact: true })
+      .click();
+    await expect(drawer.getByText(/^No rows yet/)).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeDisabled();
     await drawer
       .getByRole("button", { name: "More row options", exact: true })
       .click();
@@ -3093,6 +3103,141 @@ test("studio picks a widget's charts and saves them in its settings", async ({
       unit: { code: "/min" },
       series: [{ codes: [{ code: "8867-4" }] }],
     });
+  });
+});
+
+test("studio builds a growth chart widget from measurements outside the observation charts", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "growth",
+        title: "Growth",
+        columns: [
+          {
+            span: 12,
+            widgets: [{ type: "observation_chart", title: "Growth chart" }],
+          },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  // Measurements the observation charts do not have, from the value set.
+  const measurements = [
+    {
+      system: "http://loinc.org",
+      code: "9843-4",
+      display: "Head Occipital-frontal circumference",
+    },
+    {
+      system: "http://loinc.org",
+      code: "8306-3",
+      display: "Body height --lying",
+    },
+  ];
+  await page.route("**/api/v1/valueset/expand_slug/", async (route) => {
+    const { search = "" } = route.request().postDataJSON() as {
+      search?: string;
+    };
+    await route.fulfill({
+      json: {
+        valueset: {
+          id: "observation-valueset",
+          slug: "system-observation",
+          name: "Observation",
+        },
+        results: measurements.filter((code) =>
+          code.display.toLowerCase().includes(search.toLowerCase()),
+        ),
+      },
+    });
+  });
+  await page.route(
+    /\/api\/v1\/valueset\/(favourites|recent_views)_by_slug\//,
+    (route) => route.fulfill({ json: [] }),
+  );
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Growth chart");
+  const drawer = sectionSettings(page);
+  const charts = drawer.getByRole("list", { name: "Charts", exact: true });
+  const done = drawer.getByRole("button", { name: "Done", exact: true });
+
+  await test.step("Start from no charts", async () => {
+    await drawer
+      .getByRole("button", { name: "More chart options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Remove all charts", exact: true })
+      .click();
+    await expect(drawer.getByText(/^No charts yet/)).toBeVisible();
+    await expect(done).toBeDisabled();
+  });
+
+  const addMeasurement = async (search: string, display: RegExp) => {
+    await drawer
+      .getByRole("button", { name: "Add a chart", exact: true })
+      .click();
+    await page
+      .getByRole("combobox", { name: "Search the observation charts" })
+      .fill(search);
+    await page
+      .getByRole("button", {
+        name: `Search all measurements for “${search}”`,
+        exact: true,
+      })
+      .click();
+    await page.getByRole("option", { name: display }).click();
+  };
+
+  await test.step("Add a chart for any measurement and name it", async () => {
+    await addMeasurement("head", /^Head Occipital-frontal circumference/);
+    await expect(charts.locator(":scope > li")).toHaveCount(1);
+    // The new chart opens, ready to name.
+    const title = charts.getByRole("textbox", {
+      name: "Chart title",
+      exact: true,
+    });
+    await expect(title).toHaveValue("Head Occipital-frontal circumference");
+    await title.fill("Head circumference");
+    await addMeasurement("lying", /^Body height --lying/);
+    await expect(charts.locator(":scope > li")).toHaveCount(2);
+    await expect(done).toBeEnabled();
+  });
+
+  await closeSectionSettings(page);
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(
+    page.getByText("Workspace updated", { exact: true }),
+  ).toBeVisible();
+
+  await test.step("Verify the widget saves its own charts", async () => {
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    expect(config).not.toHaveProperty("plot");
+    expect(config.charts).toEqual([
+      {
+        title: "Head circumference",
+        type: "line",
+        series: [{ codes: [measurements[0]] }],
+      },
+      {
+        title: "Body height --lying",
+        type: "line",
+        series: [{ codes: [measurements[1]] }],
+      },
+    ]);
   });
 });
 
