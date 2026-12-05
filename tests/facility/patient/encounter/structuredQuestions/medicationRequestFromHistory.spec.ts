@@ -1,6 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
+import {
+  prescribeViaApi,
+  type MedicationRequestStatus,
+  type OrderOptions,
+} from "tests/helper/medication";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
@@ -68,50 +73,24 @@ function order(
     bounds,
     asNeeded = false,
   }: {
-    status: string;
+    status: MedicationRequestStatus;
     statusReason?: string;
     authoredOn: string;
     bounds: Bounds;
     /** An as-needed (SOS) order: no frequency code, but still a course. */
     asNeeded?: boolean;
   },
-) {
+): OrderOptions {
+  // Twice a day, one tablet a dose
   return {
+    medication: medicine,
     status,
-    status_reason: statusReason,
-    intent: "order",
-    category: "inpatient",
-    priority: "routine",
-    do_not_perform: false,
-    medication: { system: "http://snomed.info/sct", ...medicine },
-    authored_on: authoredOn,
-    dosage_instruction: [
-      {
-        as_needed_boolean: asNeeded,
-        timing: {
-          ...(!asNeeded && {
-            code: {
-              system:
-                "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
-              code: "BID",
-              display: "Two times a day",
-            },
-          }),
-          repeat: { frequency: 2, period: "1", period_unit: "d", ...bounds },
-        },
-        dose_and_rate: {
-          type: "ordered",
-          dose_quantity: {
-            value: "1",
-            unit: {
-              system: "http://unitsofmeasure.org",
-              code: "{tbl}",
-              display: "tablets",
-            },
-          },
-        },
-      },
-    ],
+    statusReason,
+    authoredOn,
+    bounds,
+    asNeeded,
+    frequency: "BID",
+    dose: { value: "1" },
   };
 }
 
@@ -119,30 +98,18 @@ function order(
 async function seedOrders(
   patientId: string,
   encounterId: string,
-  orders: ReturnType<typeof order>[],
+  orders: OrderOptions[],
 ): Promise<string[]> {
-  const response = await fetch(
-    `${apiBaseUrl()}/api/v1/patient/${patientId}/medication/request/upsert/`,
-    {
-      method: "POST",
-      headers: adminApiHeaders(),
-      body: JSON.stringify({
-        datapoints: orders.map((o) => ({
-          ...o,
-          encounter: encounterId,
-          create_prescription: {
-            alternate_identifier: `E2E-${faker.string.alphanumeric(10)}`,
-          },
-        })),
-      }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(
-      `Failed to seed orders: ${response.status} — ${await response.text()}`,
-    );
+  const ids: string[] = [];
+  for (const options of orders) {
+    const { id } = await prescribeViaApi({
+      patientId,
+      encounterId,
+      ...options,
+    });
+    ids.push(id);
   }
-  return ((await response.json()) as { id: string }[]).map((o) => o.id);
+  return ids;
 }
 
 async function listOrders(

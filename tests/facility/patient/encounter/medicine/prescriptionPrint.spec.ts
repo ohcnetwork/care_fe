@@ -1,7 +1,9 @@
-import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import {
+  findMedicationProduct,
+  prescribeViaApi,
+} from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
-import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -11,52 +13,13 @@ async function createPrescription(
   patientId: string,
   encounterId: string,
 ): Promise<string> {
-  const headers = adminApiHeaders();
-
-  const productsResponse = await fetch(
-    `${apiBaseUrl()}/api/v1/product_knowledge/?product_type=medication&limit=1`,
-    { headers },
-  );
-  const products = (await productsResponse.json()) as {
-    results: { id: string }[];
-  };
-  const productId = products.results[0]?.id;
-  if (!productId) throw new Error("No medication product to prescribe");
-
-  const response = await fetch(
-    `${apiBaseUrl()}/api/v1/patient/${patientId}/medication/request/upsert/`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        datapoints: [
-          {
-            status: "active",
-            intent: "order",
-            category: "inpatient",
-            priority: "routine",
-            do_not_perform: false,
-            requested_product: productId,
-            encounter: encounterId,
-            authored_on: new Date().toISOString(),
-            create_prescription: {
-              alternate_identifier: faker.string.alphanumeric(12),
-            },
-            dosage_instruction: [{ as_needed_boolean: false }],
-          },
-        ],
-      }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(
-      `Failed to create prescription: ${response.status} — ${await response.text()}`,
-    );
-  }
-  const [request] = (await response.json()) as {
-    prescription: { id: string };
-  }[];
-  return request.prescription.id;
+  const product = await findMedicationProduct();
+  const { prescriptionId } = await prescribeViaApi({
+    patientId,
+    encounterId,
+    productId: product.id,
+  });
+  return prescriptionId;
 }
 
 async function openPrescriptions(

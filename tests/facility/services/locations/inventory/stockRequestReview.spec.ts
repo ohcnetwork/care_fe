@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Request } from "@playwright/test";
+import { createStockRequest } from "tests/helper/inventory";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -35,34 +36,12 @@ test("an internal stock request shows requested quantities without retired API f
     (item) => item.product_knowledge.name === "Paracetamol",
   )!.product_knowledge;
   expect(product).toBeDefined();
-  const created = await request.post(
-    `${api}/api/v1/facility/${facilityId}/order/request/`,
-    {
-      headers,
-      data: {
-        name: `Stock review ${faker.string.alphanumeric(8)}`,
-        status: "draft",
-        origin: origin.id,
-        destination: destination.id,
-        intent: "order",
-        category: "nonstock",
-        priority: "routine",
-        reason: "ward_stock",
-      },
-    },
-  );
-  expect(created.ok(), await created.text()).toBe(true);
-  const order = (await created.json()) as { id: string; name: string };
-  const added = await request.post(`${api}/api/v1/supply_request/`, {
-    headers,
-    data: {
-      order: order.id,
-      item: product.id,
-      status: "active",
-      quantity: "5",
-    },
+  const order = await createStockRequest({
+    name: `Stock review ${faker.string.alphanumeric(8)}`,
+    origin: origin.id,
+    destination: destination.id,
+    items: [{ productKnowledgeId: product.id, quantity: 5 }],
   });
-  expect(added.ok(), await added.text()).toBe(true);
   // Delivery reads the page starts; their responses are checked below.
   const deliveryReads: Request[] = [];
   page.on("request", (request) => {
