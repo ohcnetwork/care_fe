@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
   Clock,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -48,6 +49,7 @@ interface DurationInputProps {
   disabled?: boolean;
   hasError?: boolean;
   className?: string;
+  "aria-describedby"?: string;
 }
 
 // The dropdown shows duration suggestions, or hosts the range / period editors.
@@ -79,6 +81,7 @@ export function DurationInput({
   disabled = false,
   hasError = false,
   className,
+  "aria-describedby": describedBy,
 }: DurationInputProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -209,6 +212,12 @@ export function DurationInput({
   };
 
   const BoundIcon = value && !typing ? BOUND_ICONS[value.type] : null;
+  const fieldClassName = cn(
+    "text-sm",
+    BoundIcon && "pl-9",
+    hasError && "border-red-500",
+    className,
+  );
 
   return (
     <ComboboxInput
@@ -227,6 +236,7 @@ export function DurationInput({
       disabled={disabled}
       aria-invalid={hasError}
       aria-label={t("duration")}
+      aria-describedby={describedBy}
       drawerOnMobile
       title={t("duration")}
       onFocus={() => inputRef.current?.select()}
@@ -236,12 +246,29 @@ export function DurationInput({
           ? "w-80 max-h-(--available-height) overflow-y-auto"
           : "w-72",
       )}
-      className={cn(
-        "text-sm",
-        BoundIcon && "pl-9",
-        hasError && "border-red-500",
-        className,
-      )}
+      className={fieldClassName}
+      // The default phone trigger, plus the field's description.
+      mobileTrigger={
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          disabled={disabled}
+          aria-label={t("duration")}
+          aria-invalid={hasError}
+          aria-describedby={describedBy}
+          className={cn(
+            "w-full min-w-0 justify-between font-normal",
+            !inputValue && "text-muted-foreground",
+            fieldClassName,
+          )}
+        >
+          <span className="truncate">
+            {inputValue || t("duration_placeholder")}
+          </span>
+          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+        </Button>
+      }
       startAdornment={
         BoundIcon ? (
           <BoundIcon className="pointer-events-none absolute ml-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

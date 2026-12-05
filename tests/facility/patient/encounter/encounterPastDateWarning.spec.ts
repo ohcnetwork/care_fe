@@ -13,8 +13,8 @@ test.describe("Encounter past date warning", () => {
   }) => {
     await openCreateEncounterDialog(page);
     await selectRandomEncounterClass(page);
-    const pastStart = page.getByText("The start date is in the past");
-    await expect(pastStart).toHaveCount(0);
+    const pastDate = page.getByText("This date is in the past");
+    await expect(pastDate).toHaveCount(0);
 
     await test.step("Pick a day of last month", async () => {
       await page
@@ -32,9 +32,15 @@ test.describe("Encounter past date warning", () => {
         .click();
     });
 
-    await expect(pastStart).toBeVisible();
-
+    await expect(pastDate).toBeVisible();
     const dialog = getEncounterCreateDialog(page);
+    await expect(
+      dialog.getByRole("group", { name: "Date and Time" }),
+    ).toHaveAccessibleDescription("This date is in the past");
+    await expect(
+      dialog.locator('input[type="time"]'),
+    ).toHaveAccessibleDescription("This date is in the past");
+
     await dialog.getByRole("button", { name: /^Create Encounter/ }).click();
     await expect(dialog).toBeHidden();
     await expect(

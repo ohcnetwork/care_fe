@@ -300,6 +300,9 @@ test.describe("Re-prescribing from medication history", () => {
 
     await addFromHistory(page, [IBUPROFEN]);
     await expect(pastStart).toHaveCount(1);
+    await expect(
+      page.getByRole("textbox", { name: "Duration" }),
+    ).toHaveAccessibleDescription(PAST_START);
 
     await test.step("Save the copy as a new template", async () => {
       await page.getByRole("button", { name: "Medication actions" }).click();
@@ -406,6 +409,37 @@ test.describe("Re-prescribing from medication history", () => {
     const [copy] = await listOrders(patientId, encounterId);
     expect(copy.status).toBe("active");
     expect(copy.status_reason ?? null).toBeNull();
+  });
+
+  test("on a phone, a collapsed copy shows the warning too", async ({
+    page,
+  }) => {
+    const period = { start: periodDate(30), end: periodDate(23, true) };
+    await seedOrders(
+      patientId,
+      encounterId,
+      [IBUPROFEN, ASPIRIN].map((medicine) =>
+        order(medicine, {
+          status: "active",
+          authoredOn: daysAgo(30),
+          bounds: { bounds_period: period },
+        }),
+      ),
+    );
+
+    await addFromHistory(page, [IBUPROFEN, ASPIRIN]);
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    // Only the first copy opens; the other one shows a summary.
+    const collapsedCard = page
+      .getByRole("button", { name: "Expand medication" })
+      .locator('xpath=ancestor::*[@data-slot="card"][1]');
+    await expect(collapsedCard).toHaveCount(1);
+    await expect(collapsedCard.getByText(PAST_START)).toBeVisible();
+    // The open copy's Duration is a button on a phone.
+    await expect(
+      page.getByRole("combobox", { name: "Duration" }),
+    ).toHaveAccessibleDescription(PAST_START);
   });
 
   test("an as-needed copy saves with its past dates kept", async ({ page }) => {

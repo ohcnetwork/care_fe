@@ -1330,6 +1330,7 @@
   "date_and_time_of_death": "Date and Time of Death",
   "date_cannot_be_future": "Date cannot be in the future",
   "date_format_hint_dd_mm_yyyy": "Enter a valid date as DD/MM/YYYY",
+  "date_in_past": "This date is in the past",
   "date_of_birth": "Date of Birth",
   "date_of_birth_age": "Date of Birth / Age",
   "date_of_birth_or_age": "Date of Birth/Age",

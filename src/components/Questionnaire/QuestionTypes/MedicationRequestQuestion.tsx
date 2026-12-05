@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import React, { useEffect, useEffectEvent, useState } from "react";
+import React, { useEffect, useEffectEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -1566,6 +1566,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
   const desktopLayout = useBreakpoints({ lg: true, default: false });
   const isReadOnly = !!medication.id;
   const { hasError } = useFieldError(questionId, errors, index);
+  const pastStartId = useId();
 
   const handleUpdateDosageInstruction = (
     dosageIndex: number,
@@ -1947,6 +1948,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
             !isReadOnly &&
             !hasError(fieldKey) &&
             startsBeforeToday(di?.timing?.repeat);
+          const pastStartWarningId = `${pastStartId}-${dIdx}`;
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -2006,6 +2008,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 }
                 hasError={hasError(fieldKey)}
                 className={cn(pastStart && "border-amber-500")}
+                aria-describedby={pastStart ? pastStartWarningId : undefined}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -2014,7 +2017,10 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 index={index}
               />
               {pastStart && (
-                <p className="mt-1 text-sm text-amber-700">
+                <p
+                  id={pastStartWarningId}
+                  className="mt-1 text-sm text-amber-700"
+                >
                   {t("past_start_date")}
                 </p>
               )}
