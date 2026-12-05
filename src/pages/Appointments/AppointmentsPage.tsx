@@ -346,7 +346,8 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
   const isPrintDisabled =
     !qParams.date_from ||
-    differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31;
+    differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31 ||
+    (practitionerFilterEnabled && !schedulablePractitionerIds.length);
 
   return (
     <Page
@@ -456,7 +457,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                   <Link
                     to="/facility/$facilityId/appointments/print"
                     params={{ facilityId }}
-                    search={qParams}
+                    search={{
+                      ...qParams,
+                      practitioners: schedulablePractitionerIds.join(","),
+                    }}
                   />
                 )
               }
@@ -477,7 +481,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
         </div>
       </div>
 
-      {schedulableUsersQuery.isError ? (
+      {practitionerFilterEnabled && schedulableUsersQuery.isError ? (
         // Without the practitioner list, an empty result would read as
         // "no appointments", so say the page failed to load instead.
         <Alert variant="destructive">
