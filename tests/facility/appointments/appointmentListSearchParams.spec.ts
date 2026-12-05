@@ -290,31 +290,26 @@ test.describe("Appointment list search params", () => {
     });
   });
 
-  test("still requests a practitioner's appointments when the practitioner lookup fails", async ({
+  test("shows an error, not an empty list, when the practitioner lookup fails", async ({
     page,
-    request,
   }) => {
-    const doctorId = await scheduledPractitionerId(request, facilityId);
     await page.route("**/appointments/available_users/**", (route) =>
       route.fulfill({ status: 500, body: "{}" }),
     );
-
-    // Either view asks for the doctor's appointments, so no view switch.
-    const appointmentsRequest = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return (
-        /\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname) &&
-        url.searchParams.get("resource_ids") === doctorId
-      );
+    const appointmentRequests: string[] = [];
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (/\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname))
+        appointmentRequests.push(req.url());
     });
-    await page.goto(
-      listUrl({
-        practitioners: doctorId,
-        date_from: "2026-01-01",
-        date_to: "2026-01-20",
-      }),
-    );
-    expect((await appointmentsRequest).ok()).toBe(true);
+
+    await page.goto(listUrl());
+    await expect(
+      page.getByText("Could not load the practitioners", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByText("No appointments found")).toHaveCount(0);
+    expect(appointmentRequests).toHaveLength(0);
   });
 
   test("writes the auto refresh switch to the URL", async ({
