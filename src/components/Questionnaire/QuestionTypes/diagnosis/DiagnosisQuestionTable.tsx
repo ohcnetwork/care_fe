@@ -426,8 +426,9 @@ function DiagnosisTableRow({
           data-col="site"
           className={cn(cellClassName, "@max-4xl:col-span-full")}
           // The picker renders in a portal; its keys still pass through here.
-          // Tab in it closes it and focuses the field, as Esc does, instead of
-          // moving into the picker's buttons or out of the page.
+          // Tab in it moves from the search to its Clear (an unsaved site),
+          // then closes it and focuses the field, as Esc does, instead of
+          // moving through the picker's other buttons or out of the page.
           onKeyDownCapture={(event) => {
             if (
               event.key !== "Tab" ||
@@ -438,6 +439,13 @@ function DiagnosisTableRow({
             }
             event.preventDefault();
             event.stopPropagation();
+            const clear = (event.target as Element)
+              .closest('[data-slot="popover-content"]')
+              ?.querySelector<HTMLElement>('[data-slot="body-site-clear"]');
+            if (clear && !event.shiftKey && event.target !== clear) {
+              clear.focus();
+              return;
+            }
             setSiteOpen(false);
             onSiteClosed();
             requestAnimationFrame(() =>

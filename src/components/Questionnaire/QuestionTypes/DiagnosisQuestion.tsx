@@ -336,10 +336,16 @@ export function DiagnosisQuestion({
     );
   };
 
-  const rowDisabled = (index: number) =>
-    !!disabled ||
-    patientDiagnoses?.results[index]?.verification_status ===
-      "entered_in_error";
+  // Rows are sorted by onset, so a row finds its saved record by id.
+  const rowDisabled = (index: number) => {
+    if (disabled) return true;
+    const id = sortedDiagnoses[index]?.id;
+    return (
+      !!id &&
+      patientDiagnoses?.results.find((saved) => saved.id === id)
+        ?.verification_status === "entered_in_error"
+    );
+  };
 
   const addDiagnosisPlaceholder = t("add_diagnosis", {
     count: sortedDiagnoses.length + 1,

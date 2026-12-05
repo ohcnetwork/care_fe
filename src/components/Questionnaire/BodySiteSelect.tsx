@@ -67,6 +67,13 @@ export function BodySiteSelect({
       size="sm"
       // A touch-sized target in the mobile drawer, where it stands alone.
       className="text-muted-foreground max-sm:h-11"
+      // Found by the diagnosis table, whose Tab moves from the search to it.
+      data-slot="body-site-clear"
+      // Enter presses this button; the picker's list would take it to pick
+      // its highlighted option.
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.stopPropagation();
+      }}
       onClick={() => {
         onChange(null);
         setOpen(false);

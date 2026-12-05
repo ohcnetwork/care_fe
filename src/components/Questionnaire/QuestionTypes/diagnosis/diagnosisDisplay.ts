@@ -1,3 +1,5 @@
+import { parseISO } from "date-fns";
+
 import type { IndicatorTone } from "@/components/ui/indicator";
 
 import type {
@@ -30,16 +32,33 @@ export const DIAGNOSIS_STATUS_GROUPS = [
 
 export const DIAGNOSIS_SEVERITY_ORDER = ["mild", "moderate", "severe"] as const;
 
-/** Short date for a field, e.g. "4 Dec 2026". */
-export const ONSET_DATE_FORMAT = "d MMM yyyy";
+/** "4 Dec 2026", or "4 Dec" without `year`: the month named in `language`,
+ *  the parts in this order in every language. */
+export function formatOnsetDate(
+  date: Date,
+  language: string,
+  { year = true } = {},
+) {
+  const parts = new Intl.DateTimeFormat(language, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value;
+  return [part("day"), part("month"), year && part("year")]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** A row's identity across re-sorts: codes are unique among unsaved rows. */
 export function diagnosisKey(diagnosis: DiagnosisRequest) {
   return diagnosis.id ?? `new-${diagnosis.code.code}`;
 }
 
+/** Onset as a Date: a date-only value ("2026-12-04") is that local calendar day. */
 export function onsetDate(diagnosis: Partial<DiagnosisRequest>) {
   return diagnosis.onset?.onset_datetime
-    ? new Date(diagnosis.onset.onset_datetime)
+    ? parseISO(diagnosis.onset.onset_datetime)
     : undefined;
 }

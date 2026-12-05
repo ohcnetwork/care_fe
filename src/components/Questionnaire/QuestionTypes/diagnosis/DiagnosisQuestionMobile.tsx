@@ -1,11 +1,4 @@
-import {
-  format,
-  isSameYear,
-  subDays,
-  subMonths,
-  subWeeks,
-  subYears,
-} from "date-fns";
+import { isSameYear, subDays, subMonths, subWeeks, subYears } from "date-fns";
 import type { TFunction } from "i18next";
 import {
   CalendarDays,
@@ -68,8 +61,8 @@ import {
   DIAGNOSIS_SEVERITY_ORDER,
   DIAGNOSIS_STATUS_GROUPS,
   DIAGNOSIS_STATUS_TONE,
-  ONSET_DATE_FORMAT,
   diagnosisKey,
+  formatOnsetDate,
   onsetDate,
 } from "./diagnosisDisplay";
 
@@ -415,7 +408,7 @@ function DiagnosisCard({
     ? diagnosis.body_site
     : undefined;
   const onset = onsetDate(diagnosis);
-  const onsetText = onset ? format(onset, ONSET_DATE_FORMAT) : "-";
+  const onsetText = onset ? formatOnsetDate(onset, i18n.language) : "-";
   const onsetPreset = onsetPresets(t, i18n.language).find(
     (preset) => preset.value === diagnosis.onset?.onset_datetime,
   );
@@ -709,7 +702,7 @@ function OptionList<T extends string>({
   onPick: (value: T) => void;
 }) {
   return (
-    <ItemGroup className="gap-0.5">
+    <ItemGroup role="group" className="gap-0.5">
       {options.map((option) => {
         const checked = option.value === value;
         return (
@@ -846,11 +839,10 @@ function onsetPresets(t: TFunction, language: string) {
 }
 
 /** "4 Dec" this year, "4 Dec 2025" in any other. */
-function shortDate(date: Date) {
-  return format(
-    date,
-    isSameYear(date, new Date()) ? "d MMM" : ONSET_DATE_FORMAT,
-  );
+function shortDate(date: Date, language: string) {
+  return formatOnsetDate(date, language, {
+    year: !isSameYear(date, new Date()),
+  });
 }
 
 /** Quick picks for the onset, each date shown once on the right; "Other
@@ -885,7 +877,11 @@ function OnsetPicker({
   }
 
   const presets = onsetPresets(t, i18n.language).map(
-    ({ value, label, date }) => ({ value, label, detail: shortDate(date) }),
+    ({ value, label, date }) => ({
+      value,
+      label,
+      detail: shortDate(date, i18n.language),
+    }),
   );
   // An onset that isn't a quick pick stays listed, so it shows as chosen.
   const current = parseLocalDate(value);
@@ -895,7 +891,7 @@ function OnsetPicker({
           {
             value,
             label: t("diagnosis_onset_current"),
-            detail: shortDate(current),
+            detail: shortDate(current, i18n.language),
           },
           ...presets,
         ]

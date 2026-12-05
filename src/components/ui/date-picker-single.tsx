@@ -189,12 +189,13 @@ function SinglePanel({
     dates.filter((date): date is Date => !!date).sort((a, b) => +b - +a)[0];
   const earliest = (...dates: (Date | false | undefined)[]) =>
     dates.filter((date): date is Date => !!date).sort((a, b) => +a - +b)[0];
-  const bounds = {
+  const boundsFor = (day: Date) => ({
     min: startOfDay(
-      latest(EARLIEST_DATE, minDate, disablePast && today) ?? EARLIEST_DATE,
+      latest(EARLIEST_DATE, minDate, disablePast && day) ?? EARLIEST_DATE,
     ),
-    max: earliest(maxDate && startOfDay(maxDate), disableFuture && today),
-  };
+    max: earliest(maxDate && startOfDay(maxDate), disableFuture && day),
+  });
+  const bounds = boundsFor(today);
   const inBounds = (date: Date) =>
     date >= bounds.min && (!bounds.max || date <= bounds.max);
 
@@ -204,6 +205,8 @@ function SinglePanel({
     max: bounds.max,
   });
   const [text, setText] = useState("");
+  // A pick that today's bounds no longer allow; see `pick`.
+  const [pickError, setPickError] = useState<DateInputError>();
   const parseOptions = {
     relative: allowRelativeInput,
     disableFuture,
@@ -214,11 +217,34 @@ function SinglePanel({
   const result = parseDateInput(text, today, parseOptions);
   const preview = "date" in result ? result.date : undefined;
   const error: DateInputError | undefined =
-    "error" in result &&
+    ("error" in result &&
     result.error !== "empty" &&
     result.error !== "incomplete"
       ? result.error
-      : undefined;
+      : undefined) ?? pickError;
+
+  // The panel may have stayed open past midnight, so a pick is checked
+  // against the bounds as they are now; one they no longer allow stays open
+  // and says why.
+  const pick = (date: Date) => {
+    const now = startOfDay(new Date());
+    const { min, max } = boundsFor(now);
+    const problem: DateInputError | undefined =
+      date < min
+        ? disablePast && date < now
+          ? "past"
+          : "before_min"
+        : max && date > max
+          ? disableFuture && date > now
+            ? "future"
+            : "after_max"
+          : undefined;
+    if (problem) {
+      setPickError(problem);
+      return;
+    }
+    onPick(date);
+  };
 
   // Opening the calendar focuses its selected (or current) day; going back
   // focuses Custom Date.
@@ -321,6 +347,7 @@ function SinglePanel({
       disabled={!value}
       onClick={() => {
         setText("");
+        setPickError(undefined);
         onClear();
         if (view === "options") inputRef.current?.focus();
       }}
@@ -356,7 +383,7 @@ function SinglePanel({
               onMonthChange={nav.setMonth}
               selected={value}
               // The clicked day, even when it is already selected.
-              onSelect={(_, day) => onPick(startOfDay(day))}
+              onSelect={(_, day) => pick(startOfDay(day))}
               disabled={[
                 { before: bounds.min },
                 ...(bounds.max ? [{ after: bounds.max }] : []),
@@ -372,7 +399,11 @@ function SinglePanel({
           </DatePickerCalendar>
           <DatePickerFooter
             summary={
-              <span className="text-muted-foreground">{selectedSummary}</span>
+              pickError ? (
+                <span className="text-destructive">{errorText(pickError)}</span>
+              ) : (
+                <span className="text-muted-foreground">{selectedSummary}</span>
+              )
             }
           >
             {clearButton}
@@ -407,13 +438,17 @@ function SinglePanel({
                 onChange={(event) => {
                   const next = event.target.value;
                   setText(next);
+                  setPickError(undefined);
                   const parsed = parseDateInput(next, today, parseOptions);
                   if ("date" in parsed) nav.showDate(parsed.date);
+                  // A preview that stops parsing gives the calendar back to
+                  // the saved date, or today; otherwise it stays where it is.
+                  else if (preview) nav.showDate(value ?? today);
                 }}
                 onKeyDown={(event) => {
                   if (event.key !== "Enter") return;
                   event.preventDefault();
-                  if (preview) onPick(preview);
+                  if (preview) pick(preview);
                 }}
               />
             </InputGroup>
@@ -461,7 +496,7 @@ function SinglePanel({
                     disabled={!inBounds(date)}
                     aria-current={active ? "date" : undefined}
                     className={rowClass}
-                    onSelect={() => onPick(date)}
+                    onSelect={() => pick(date)}
                   >
                     {preset.label}
                     <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">

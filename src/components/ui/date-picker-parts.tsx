@@ -191,8 +191,16 @@ export function DatePickerCalendar({
 
   const closeNavigation = (date: Date) => {
     showDate(date);
+    onNavigate?.();
     captionRef.current?.focus({ preventScroll: true });
   };
+  const showYear = (next: number) => {
+    setYear(next);
+    onNavigate?.();
+  };
+  const todayMonth = startOfMonth(today);
+  const todayReachable =
+    todayMonth >= firstMonth && !(lastMonth && todayMonth > lastMonth);
   const yearLabel = (value: number) =>
     value.toLocaleString(i18n.language, { useGrouping: false });
   const yearRangeLabel = (start: number) =>
@@ -217,7 +225,7 @@ export function DatePickerCalendar({
         disabled: previous
           ? firstYear <= firstMonth.getFullYear()
           : !!lastMonth && lastYear >= lastMonth.getFullYear(),
-        navigate: () => setYear(year + direction * YEARS_PER_PAGE),
+        navigate: () => showYear(year + direction * YEARS_PER_PAGE),
       };
     }
     return {
@@ -225,7 +233,7 @@ export function DatePickerCalendar({
       disabled: previous
         ? year <= firstMonth.getFullYear()
         : !!lastMonth && year >= lastMonth.getFullYear(),
-      navigate: () => setYear(year + direction),
+      navigate: () => showYear(year + direction),
     };
   };
 
@@ -275,7 +283,7 @@ export function DatePickerCalendar({
           />
         </Button>
         <div className="ms-auto flex shrink-0 items-center">
-          {!isSameMonth(month, today) && (
+          {todayReachable && !isSameMonth(month, today) && (
             <Button
               type="button"
               variant="ghost"
@@ -327,6 +335,7 @@ export function DatePickerCalendar({
                   onClick={() => {
                     setYear(option);
                     setView("months");
+                    onNavigate?.();
                   }}
                 >
                   {yearLabel(option)}
