@@ -16,6 +16,7 @@ import type {
 import {
   classifyValue,
   interpretationSeverity,
+  type RangeSubject,
   type ReadingFlag,
   type ReadingReference,
   resolveReadingReference,
@@ -153,15 +154,20 @@ function toPoint(
   reading: Reading,
   group: PlotGroup,
   series: PlotSeries,
+  subject: RangeSubject,
 ): PlotPoint | undefined {
   const value = toNumber(reading.value);
   if (value === undefined) return undefined;
   const unit = reading.value?.unit;
+  const time = readingTime(observation);
   const reference = resolveReadingReference({
     recordedRanges: reading.reference_range,
-    configuredRanges: series.ranges,
+    qualifiedRanges: series.qualifiedRanges,
     readingUnit: unit,
     configuredUnit: group.unit,
+    subject,
+    time,
+    readingEncounter: observation.encounter,
   });
   const recorded = reading.interpretation;
   const recordedFlag: ReadingFlag | undefined = recorded?.display
@@ -184,7 +190,7 @@ function toPoint(
         }
       : (classifyValue(value, reference.bands) ?? recordedFlag);
   return {
-    time: readingTime(observation),
+    time,
     value,
     unit,
     reference,
@@ -193,11 +199,15 @@ function toPoint(
   };
 }
 
-/** Builds the numeric readings of each series of a chart, oldest first. */
+/**
+ * Builds the numeric readings of each series of a chart, oldest first. The
+ * subject decides which configured ranges apply to each reading.
+ */
 export function buildPlotSeries(
   group: PlotGroup,
   observations: ObservationListRead[],
   windowStart?: number,
+  subject: RangeSubject = {},
 ): PlotSeriesData[] {
   return group.series.map((series) => {
     const points = observations.flatMap((observation) => {
@@ -206,7 +216,8 @@ export function buildPlotSeries(
       if (Number.isNaN(time)) return [];
       if (windowStart !== undefined && time < windowStart) return [];
       const reading = readingFor(observation, series);
-      const point = reading && toPoint(observation, reading, group, series);
+      const point =
+        reading && toPoint(observation, reading, group, series, subject);
       return point ? [point] : [];
     });
     points.sort((a, b) => a.time - b.time);

@@ -51,7 +51,10 @@ import {
 import { WorkspaceSchemaFields } from "./WorkspaceSchemaFields";
 import { widgetConfigConsistencyIssues } from "./workspaceValidation";
 import { WorkspaceWidgetAvailability } from "./WorkspaceWidgetAvailability";
-import { prepareWidgetConfigSchema } from "./workspaceWidgetSchema";
+import {
+  prepareWidgetConfigSchema,
+  WIDGET_CUSTOM_FIELDS,
+} from "./workspaceWidgetSchema";
 import {
   widgetConfigErrorMessage,
   widgetConfigIssueLabel,
@@ -98,8 +101,9 @@ export function WorkspaceSectionSettings({
     [plugin?.configSchema, t, widget.type],
   );
   const preparedSchema = useMemo(
-    () => (schema ? prepareWidgetConfigSchema(schema, t) : undefined),
-    [schema, t],
+    () =>
+      schema ? prepareWidgetConfigSchema(schema, t, widget.type) : undefined,
+    [schema, t, widget.type],
   );
   const [advancedOpen, setAdvancedOpen] = useState(!preparedSchema);
   const [configDraft, setConfigDraft] = useState<{
@@ -151,13 +155,10 @@ export function WorkspaceSectionSettings({
   const statuses = widget.visible_when?.["encounter.status"];
   const selectedStatuses = new Set(statuses);
   // These options get purpose-built pickers instead of the generic schema form.
-  const customFields: Partial<Record<string, readonly string[]>> = {
-    questionnaire_responses: ["questionnaire", "questionnaire_slug", "role"],
-    vitals: ["rows", "codes"],
-    observation_chart: ["charts", "plot", "groups"],
-  };
   const customFieldNames = new Set(
-    Object.hasOwn(customFields, widget.type) ? customFields[widget.type] : [],
+    Object.hasOwn(WIDGET_CUSTOM_FIELDS, widget.type)
+      ? WIDGET_CUSTOM_FIELDS[widget.type]
+      : [],
   );
   // History pages already list every encounter.
   const surfaceHiddenField =

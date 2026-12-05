@@ -84,6 +84,26 @@ export function widgetConfigConsistencyIssues(
     }
   };
 
+  // Each set of ranges, and the age range of its conditions.
+  const checkSets = (sets: unknown, path: PropertyKey[]) => {
+    if (!Array.isArray(sets)) return;
+    sets.forEach((set: { ranges?: unknown; conditions?: unknown }, index) => {
+      checkRanges(set?.ranges, [...path, index, "ranges"]);
+      if (!Array.isArray(set?.conditions)) return;
+      set.conditions.forEach(
+        (condition: { value?: { min?: unknown; max?: unknown } }, position) => {
+          const { min, max } = condition?.value ?? {};
+          if (typeof min === "number" && typeof max === "number" && min > max)
+            issue(
+              [...path, index, "conditions", position, "value", "max"],
+              t("min_less_max_error"),
+              max,
+            );
+        },
+      );
+    });
+  };
+
   const { charts, rows } = config;
   if (Array.isArray(charts)) {
     charts.forEach(
@@ -96,22 +116,23 @@ export function widgetConfigConsistencyIssues(
           );
         }
         if (Array.isArray(chart?.series)) {
-          chart.series.forEach((series: { ranges?: unknown }, position) =>
-            checkRanges(series?.ranges, [
-              "charts",
-              index,
-              "series",
-              position,
-              "ranges",
-            ]),
+          chart.series.forEach(
+            (series: { qualified_ranges?: unknown }, position) =>
+              checkSets(series?.qualified_ranges, [
+                "charts",
+                index,
+                "series",
+                position,
+                "qualified_ranges",
+              ]),
           );
         }
       },
     );
   }
   if (Array.isArray(rows)) {
-    rows.forEach((row: { ranges?: unknown }, index) =>
-      checkRanges(row?.ranges, ["rows", index, "ranges"]),
+    rows.forEach((row: { qualified_ranges?: unknown }, index) =>
+      checkSets(row?.qualified_ranges, ["rows", index, "qualified_ranges"]),
     );
     // The matrix reads every code of every row in one request.
     const codeCount = rows.reduce(
@@ -176,7 +197,8 @@ export function workspaceWidgetIssues(
           }
         }
         const validator =
-          schema && prepareWidgetConfigSchema(schema, t)?.validator;
+          schema &&
+          prepareWidgetConfigSchema(schema, t, widget.type)?.validator;
         const config = widget.config ?? {};
         if (
           (validator && !validator.safeParse(config).success) ||

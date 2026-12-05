@@ -27,55 +27,71 @@
                 "display": "Systolic"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "max": 90,
-                "interpretation": {
-                  "display": "Critically low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "LL",
-                    "display": "Critically low"
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "min": 90,
-                "max": 110,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "max": 90,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 90,
+                    "max": 110,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 110,
+                    "max": 219,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "min": 219,
+                    "interpretation": {
+                      "display": "Critically high",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "HH",
+                        "display": "Critically high"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 110,
-                "max": 219,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
-                  }
-                }
-              },
-              {
-                "min": 219,
-                "interpretation": {
-                  "display": "Critically high",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "HH",
-                    "display": "Critically high"
-                  }
-                }
+                ]
               }
             ]
           },
@@ -119,68 +135,84 @@
                 "display": "Heart rate by Pulse oximetry"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "max": 40,
-                "interpretation": {
-                  "display": "Critically low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "LL",
-                    "display": "Critically low"
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "min": 40,
-                "max": 50,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "max": 40,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 40,
+                    "max": 50,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 50,
+                    "max": 90,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "min": 90,
+                    "max": 130,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
+                  },
+                  {
+                    "min": 130,
+                    "interpretation": {
+                      "display": "Critically high",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "HH",
+                        "display": "Critically high"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 50,
-                "max": 90,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
-                  }
-                }
-              },
-              {
-                "min": 90,
-                "max": 130,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
-              },
-              {
-                "min": 130,
-                "interpretation": {
-                  "display": "Critically high",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "HH",
-                    "display": "Critically high"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -209,55 +241,71 @@
                 "display": "Temperature"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "max": 35,
-                "interpretation": {
-                  "display": "Critically low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "LL",
-                    "display": "Critically low"
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "min": 35,
-                "max": 36,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "max": 35,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 35,
+                    "max": 36,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 36,
+                    "max": 38,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "min": 38,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 36,
-                "max": 38,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
-                  }
-                }
-              },
-              {
-                "min": 38,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -372,68 +420,84 @@
                 "display": "Respiratory Rate"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "max": 8,
-                "interpretation": {
-                  "display": "Critically low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "LL",
-                    "display": "Critically low"
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "min": 8,
-                "max": 11,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "max": 8,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 8,
+                    "max": 11,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 11,
+                    "max": 20,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "min": 20,
+                    "max": 24,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
+                  },
+                  {
+                    "min": 24,
+                    "interpretation": {
+                      "display": "Critically high",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "HH",
+                        "display": "Critically high"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 11,
-                "max": 20,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
-                  }
-                }
-              },
-              {
-                "min": 20,
-                "max": 24,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
-              },
-              {
-                "min": 24,
-                "interpretation": {
-                  "display": "Critically high",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "HH",
-                    "display": "Critically high"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -473,43 +537,59 @@
                 "display": "Oxygen saturation in blood"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "max": 91,
-                "interpretation": {
-                  "display": "Critically low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "LL",
-                    "display": "Critically low"
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "min": 91,
-                "max": 95,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "max": 91,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 91,
+                    "max": 95,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 95,
+                    "max": 100,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 95,
-                "max": 100,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -610,42 +690,58 @@
                 "display": "pH of blood"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": 7.35,
-                "max": 7.45,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": 7.35,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": 7.35,
+                    "max": 7.45,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": 7.35,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 7.45,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 7.45,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -670,42 +766,58 @@
                 "display": "PCO2"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": 35,
-                "max": 45,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": 35,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": 35,
+                    "max": 45,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": 35,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 45,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 45,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -730,42 +842,58 @@
                 "display": "PO2"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": 80,
-                "max": 100,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": 80,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": 80,
+                    "max": 100,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": 80,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 100,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 100,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -790,42 +918,58 @@
                 "display": "HCO3"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": 22,
-                "max": 26,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": 22,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": 22,
+                    "max": 26,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": 22,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 26,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 26,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -850,42 +994,58 @@
                 "display": "Base Excess"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": -2,
-                "max": 2,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": -2,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": -2,
+                    "max": 2,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": -2,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 2,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 2,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -920,29 +1080,45 @@
                 "display": "Lactate in serum or plasma"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "max": 2,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "min": 2,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
+                ],
+                "ranges": [
+                  {
+                    "max": 2,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "min": 2,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
+                ]
               }
             ]
           }
@@ -972,42 +1148,58 @@
                 "display": "Sodium in blood"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": 135,
-                "max": 145,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": 135,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": 135,
+                    "max": 145,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": 135,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 145,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 145,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }
@@ -1037,42 +1229,58 @@
                 "display": "Potassium in blood"
               }
             ],
-            "ranges": [
+            "qualified_ranges": [
               {
-                "min": 3.5,
-                "max": 5,
-                "interpretation": {
-                  "display": "Normal",
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "N",
-                    "display": "Normal"
+                "title": "Adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
+                    }
                   }
-                }
-              },
-              {
-                "max": 3.5,
-                "interpretation": {
-                  "display": "Low",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "L",
-                    "display": "Low"
+                ],
+                "ranges": [
+                  {
+                    "min": 3.5,
+                    "max": 5,
+                    "interpretation": {
+                      "display": "Normal",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  },
+                  {
+                    "max": 3.5,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 5,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
+                    }
                   }
-                }
-              },
-              {
-                "min": 5,
-                "interpretation": {
-                  "display": "High",
-                  "highlight": true,
-                  "code": {
-                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                    "code": "H",
-                    "display": "High"
-                  }
-                }
+                ]
               }
             ]
           }

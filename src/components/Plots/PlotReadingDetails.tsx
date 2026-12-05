@@ -7,11 +7,10 @@ import type { PlotGroup } from "@/types/emr/observation/plotConfig";
 import dayjs from "@/Utils/dayjs";
 import { formatName } from "@/Utils/utils";
 
-import { formatRange, formatValue } from "./plotAxis";
+import { formatValue, normalRangeText } from "./plotAxis";
 import type { BalanceBucket } from "./plotBalance";
 import type { PlotPoint, PlotSeriesData } from "./plotData";
 import { PlotFlagChip } from "./PlotFlagChip";
-import { normalBand } from "./referenceRange";
 
 interface PlotReadingDetailsProps {
   group: PlotGroup;
@@ -62,14 +61,24 @@ export function PlotReadingDetails({
     if (point.reference.unitMismatch) {
       return t("plot_range_hidden_unit", { unit: unitOf(point) });
     }
-    const normal = normalBand(point.reference.bands);
+    if (point.reference.notForPatient) {
+      return t("plot_range_not_for_patient");
+    }
+    const normal = normalRangeText(point.reference.bands, group.precision);
     if (!normal) return undefined;
-    return t(
+    return [
+      t("plot_range_labelled", {
+        label: normal.label || t("plot_legend_normal"),
+        range: normal.range,
+      }),
       point.reference.source === "observation"
-        ? "plot_range_recorded"
-        : "plot_range_default",
-      { range: formatRange(normal, group.precision) },
-    );
+        ? t("plot_range_source_recorded")
+        : point.reference.title
+          ? t("plot_range_source_default_titled", {
+              title: point.reference.title,
+            })
+          : t("plot_range_source_default"),
+    ].join(" · ");
   };
 
   return (

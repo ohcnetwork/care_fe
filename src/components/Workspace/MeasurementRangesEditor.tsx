@@ -14,7 +14,9 @@ import type { VitalsRowConfig } from "@/types/workspace/widgetConfigSchemas";
 
 import { ConfigNumberInput } from "./ConfigNumberInput";
 
-export type MeasurementRange = NonNullable<VitalsRowConfig["ranges"]>[number];
+export type MeasurementRange = NonNullable<
+  VitalsRowConfig["qualified_ranges"]
+>[number]["ranges"][number];
 
 const INTERPRETATION_SYSTEM =
   "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation";

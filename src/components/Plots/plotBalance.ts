@@ -23,6 +23,10 @@ export interface BalanceBucket {
   net: number;
   /** Intake less output from the first period up to the end of this one. */
   cumulative: number;
+  /** A side the balance records (intake or output) has no entries in it. */
+  incomplete: boolean;
+  /** The running balance counts a period that is incomplete. */
+  cumulativeIncomplete: boolean;
 }
 
 /** The start of the period that holds `time`, counted from local midnight. */
@@ -70,7 +74,10 @@ export function buildBalance(
     }
   }
 
+  // A side is recorded when the chart has a series for it.
+  const roles = new Set(data.map(({ series }) => series.role));
   let cumulative = 0;
+  let cumulativeIncomplete = false;
   return [...buckets.entries()]
     .sort(([a], [b]) => a - b)
     .map(([start, bucket]) => {
@@ -81,6 +88,10 @@ export function buildBalance(
       const totalIn = intake.reduce((sum, part) => sum + part.value, 0);
       const totalOut = output.reduce((sum, part) => sum + part.value, 0);
       cumulative += totalIn - totalOut;
+      const incomplete =
+        (roles.has("intake") && !intake.length) ||
+        (roles.has("output") && !output.length);
+      cumulativeIncomplete ||= incomplete;
       return {
         start,
         end: end.getTime(),
@@ -91,6 +102,8 @@ export function buildBalance(
         totalOut,
         net: totalIn - totalOut,
         cumulative,
+        incomplete,
+        cumulativeIncomplete,
       };
     });
 }

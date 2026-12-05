@@ -184,7 +184,8 @@ test.describe("Encounter Plots Tab", () => {
         pulse.getByText("112", { exact: true }).first(),
       ).toBeVisible();
       await expect(pulse.getByText("High", { exact: true })).toBeVisible();
-      await expect(pulse.getByText("Normal 50–90 bpm")).toBeVisible();
+      // NEWS2's zero band, with the limits readings meet: a pulse of 50 is low.
+      await expect(pulse.getByText("NEWS2 0: 51–90 bpm")).toBeVisible();
       await expect(pulse.getByText("+4", { exact: true })).toBeVisible();
 
       const bloodPressure = chartCard(page, "Blood Pressure");
@@ -255,7 +256,9 @@ test.describe("Encounter Plots Tab", () => {
       await expect(details).toContainText("112");
       await expect(details).toContainText("High");
       await expect(details).toContainText("Amended");
-      await expect(details).toContainText("Default range 50–90");
+      await expect(details).toContainText(
+        "NEWS2 0: 51–90 · default: NEWS2, adults (16 and over)",
+      );
       await expect(details).toContainText("Recheck after the fluid bolus");
       await expect(details).toContainText("Entered by Test Doctor");
     });
@@ -296,6 +299,177 @@ test.describe("Encounter Plots Tab", () => {
     });
   });
 
+  test("marks critical readings apart from others out of range", async ({
+    page,
+  }) => {
+    await stubObservationList(page, VITALS);
+    await page.goto(`${plotsUrl}?view=table`);
+
+    const row = (name: RegExp) =>
+      page
+        .getByRole("table")
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name }) });
+
+    await test.step("Verify a reading out of range has one mark", async () => {
+      const pulse = row(/^Pulse/)
+        .getByRole("cell")
+        .first();
+      await expect(pulse).toContainText("High");
+      await expect(pulse.locator("svg path")).toHaveCount(1);
+    });
+
+    await test.step("Verify a critical reading has two", async () => {
+      // A systolic of 88 is critically low in NEWS2.
+      const bloodPressure = row(/^Blood Pressure/)
+        .getByRole("cell")
+        .first();
+      await expect(bloodPressure).toContainText("Critically low");
+      await expect(bloodPressure.locator("svg path")).toHaveCount(2);
+    });
+  });
+
+  test("shows where readings are missing", async ({ page }) => {
+    await stubObservationList(page, [
+      reading(PULSE, "84", 2),
+      reading(PULSE, "82", 4),
+      reading(PULSE, "80", 6),
+      // Fourteen hours without a reading before this one.
+      reading(PULSE, "78", 20),
+    ]);
+    await page.goto(`${plotsUrl}?window=24h`);
+
+    await test.step("Verify the gap is labelled with its length", async () => {
+      await expect(
+        chartCard(page, "Pulse").getByText("14 h gap"),
+      ).toBeVisible();
+    });
+  });
+
+  test("keeps adult default ranges off a child's readings", async ({
+    page,
+  }) => {
+    await stubObservationList(page, VITALS);
+    const born = new Date(NOW - 8 * 365 * 24 * HOUR);
+    await page.route(
+      /\/api\/v1\/patient\/[0-9a-f-]{36}\/(\?.*)?$/,
+      async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const patient = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            ...patient,
+            date_of_birth: born.toISOString().slice(0, 10),
+            year_of_birth: born.getFullYear(),
+          },
+        });
+      },
+    );
+    await page.goto(plotsUrl);
+
+    await test.step("Verify the defaults are not applied, and why", async () => {
+      const pulse = chartCard(page, "Pulse");
+      await expect(
+        pulse.getByText("112", { exact: true }).first(),
+      ).toBeVisible();
+      await expect(
+        pulse.getByText("No default range for this patient"),
+      ).toBeVisible();
+      await expect(pulse.getByText("High", { exact: true })).toHaveCount(0);
+      await expect(
+        page.getByText(/^No default ranges are set for this patient, so/),
+      ).toBeVisible();
+    });
+  });
+
+  test("applies the ranges configured for a patient tag", async ({ page }) => {
+    const tagId = "6f1c2b9e-0d4a-4c7e-9b8a-3e5f1a2d4c60";
+    await stubObservationList(page, VITALS);
+    // A pregnancy set above the adult one, as a deployment would add it.
+    await page.route("**/config/plots.json*", async (route) => {
+      const response = await route.fetch();
+      const plots = await response.json();
+      const pulse = plots[0].groups.find(
+        (group: { id: string }) => group.id === "pulse",
+      ).series[0];
+      pulse.qualified_ranges.unshift({
+        title: "Pregnancy",
+        conditions: [
+          {
+            metric: "encounter_tag",
+            operation: "has_tag",
+            value: { value: tagId, value_type: "patient" },
+          },
+        ],
+        ranges: [
+          {
+            min: 60,
+            max: 120,
+            interpretation: {
+              display: "Normal",
+              code: {
+                system:
+                  "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                code: "N",
+                display: "Normal",
+              },
+            },
+          },
+        ],
+      });
+      await route.fulfill({ response, json: plots });
+    });
+    await page.route(
+      /\/api\/v1\/patient\/[0-9a-f-]{36}\/(\?.*)?$/,
+      async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const patient = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            ...patient,
+            instance_tags: [
+              ...(patient.instance_tags ?? []),
+              {
+                id: tagId,
+                display: "Pregnant",
+                category: "clinical",
+                description: "",
+                level_cache: 0,
+                cache_expiry: "",
+                metadata: {},
+                priority: 100,
+                status: "active",
+                system_generated: false,
+                has_children: false,
+                resource: "patient",
+              },
+            ],
+          },
+        });
+      },
+    );
+    await page.goto(plotsUrl);
+
+    await test.step("Verify the tag's ranges replace the adult ones", async () => {
+      const pulse = chartCard(page, "Pulse");
+      await expect(
+        pulse.getByText("112", { exact: true }).first(),
+      ).toBeVisible();
+      await expect(pulse.getByText("Normal: 60–120 bpm")).toBeVisible();
+      await expect(pulse.getByText("High", { exact: true })).toHaveCount(0);
+      await expect(
+        page.getByText(
+          "Default ranges: NEWS2, adults (16 and over); Pregnancy. They flag",
+          { exact: false },
+        ),
+      ).toBeVisible();
+    });
+  });
+
   test("draws the fluid balance of the nutrition plot", async ({ page }) => {
     await stubObservationList(page, [
       reading(loinc("8975-5", "IV"), "500", 1),
@@ -307,10 +481,27 @@ test.describe("Encounter Plots Tab", () => {
     const balance = chartCard(page, "Fluid balance");
 
     await test.step("Verify the running balance and its sources", async () => {
-      await expect(balance.getByText("Running balance +350 mL")).toBeVisible();
+      await expect(
+        balance.getByText(/^Running balance since .+: \+350 mL$/),
+      ).toBeVisible();
       await expect(balance.getByText("IV fluids")).toBeVisible();
       await expect(
         balance.getByRole("listitem").filter({ hasText: "Urine" }),
+      ).toBeVisible();
+    });
+  });
+
+  test("marks a fluid side without entries as not recorded", async ({
+    page,
+  }) => {
+    await stubObservationList(page, [reading(loinc("8975-5", "IV"), "500", 1)]);
+    await page.goto(`${plotsUrl}?plot=nutrition&window=24h`);
+
+    await test.step("Verify the missing output is not taken as none", async () => {
+      await expect(
+        chartCard(page, "Fluid balance").getByText(
+          /^In 500 · Out not recorded · /,
+        ),
       ).toBeVisible();
     });
   });
@@ -327,7 +518,9 @@ test.describe("Encounter Plots Tab", () => {
 
     await test.step("Verify the balance counts both entries", async () => {
       await expect(
-        chartCard(page, "Fluid balance").getByText("Running balance +300 mL"),
+        chartCard(page, "Fluid balance").getByText(
+          /^Running balance since .+: \+300 mL$/,
+        ),
       ).toBeVisible();
     });
 
@@ -363,7 +556,9 @@ test.describe("Encounter Plots Tab", () => {
 
     await test.step("Verify the day is not cut at the window's hour", async () => {
       await expect(
-        chartCard(page, "Fluid balance").getByText("Running balance +700 mL"),
+        chartCard(page, "Fluid balance").getByText(
+          /^Running balance since .+: \+700 mL \(incomplete\)$/,
+        ),
       ).toBeVisible();
     });
   });

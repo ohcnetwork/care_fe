@@ -20,7 +20,7 @@ import {
 import dayjs from "@/Utils/dayjs";
 import { formatName, relativeTime } from "@/Utils/utils";
 
-import { type Domain, formatRange, formatValue } from "./plotAxis";
+import { type Domain, formatValue, normalRangeText } from "./plotAxis";
 import { type BalanceBucket, buildBalance } from "./plotBalance";
 import {
   balanceShades,
@@ -37,7 +37,7 @@ import { drawnSeries, type PlotPoint, type PlotSeriesData } from "./plotData";
 import { PlotFlagChip } from "./PlotFlagChip";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import { PlotReadingDetails } from "./PlotReadingDetails";
-import { normalBand, type ReadingFlag, unitsMatch } from "./referenceRange";
+import { type ReadingFlag, unitsMatch } from "./referenceRange";
 
 const SEVERITY_RANK = { normal: 0, abnormal: 1, critical: 2 } as const;
 
@@ -88,6 +88,8 @@ interface PlotCardProps {
   encounterId?: string;
   height?: number;
   markers?: PlotMarker[];
+  /** When the readings were loaded: a period that ends after it is under way. */
+  now?: number;
 }
 
 /** "3 Dec" for a day, "3 Dec, 08:00–16:00" for a shift. */
@@ -112,6 +114,7 @@ export function PlotCard({
   encounterId,
   height = 220,
   markers,
+  now,
 }: PlotCardProps) {
   const { t } = useTranslation();
   const hover = usePlotHover();
@@ -184,57 +187,77 @@ export function PlotCard({
     : undefined;
 
   // The ranges and unit note come from the series that has ranges.
-  const rangeSeries = data.find((series) =>
-    series.points.some(
-      (point) => point.reference.bands.length || point.reference.unitMismatch,
-    ),
-  );
+  const hasNote = (point: PlotPoint) =>
+    !!point.reference.bands.length ||
+    !!point.reference.unitMismatch ||
+    !!point.reference.notForPatient;
+  const rangeSeries = data.find((series) => series.points.some(hasNote));
   // The focused reading's ranges, as they can differ from reading to reading.
   const rangePoint =
     rangeSeries?.points.find((point) => point.time === focusTime) ??
     rangeSeries?.points.at(-1);
   const reference =
-    rangePoint?.reference.bands.length || rangePoint?.reference.unitMismatch
+    rangePoint && hasNote(rangePoint)
       ? rangePoint.reference
       : latestReference(rangeSeries);
-  const normal = normalBand(reference?.bands ?? []);
+  const normal = normalRangeText(reference?.bands ?? [], group.precision);
   const lastRangePoint = rangePoint;
   const leftUnits = [
     ...new Set(left.map((point) => point.unit?.display || point.unit?.code)),
   ].join(", ");
   const referenceText = buckets
     ? focusBucket
-      ? t("plot_balance_running", {
-          value: signed(focusBucket.cumulative, group.precision),
-          unit,
-        })
+      ? t(
+          focusBucket.cumulativeIncomplete
+            ? "plot_balance_running_since_incomplete"
+            : "plot_balance_running_since",
+          {
+            start: dayjs(buckets[0].start).format("D MMM HH:mm"),
+            value: signed(focusBucket.cumulative, group.precision),
+            unit,
+          },
+        )
       : unit
     : lastRangePoint?.reference.unitMismatch
       ? t("plot_range_hidden_unit", {
           unit: lastRangePoint.unit?.display || lastRangePoint.unit?.code,
         })
-      : normal
-        ? data.length > 1
-          ? t("plot_series_normal_range", {
-              series: rangeSeries?.series.label,
-              range: formatRange(normal, group.precision),
-              unit,
-            })
-          : t("plot_normal_range", {
-              range: formatRange(normal, group.precision),
-              unit,
-            })
-        : unit;
+      : lastRangePoint?.reference.notForPatient
+        ? t("plot_range_not_for_patient")
+        : normal
+          ? data.length > 1
+            ? t("plot_series_range_labelled", {
+                series: rangeSeries?.series.label,
+                label: normal.label || t("plot_legend_normal"),
+                range: normal.range,
+                unit,
+              })
+            : t("plot_range_labelled_unit", {
+                label: normal.label || t("plot_legend_normal"),
+                range: normal.range,
+                unit,
+              })
+          : unit;
 
   const enteredBy = firstPoint?.observation.data_entered_by;
   const timeText = focusBucket
     ? [
+        // A side without entries was not recorded, which is not nothing.
         t("plot_balance_in_out", {
-          intake: formatValue(focusBucket.totalIn, group.precision),
-          output: formatValue(focusBucket.totalOut, group.precision),
+          intake: focusBucket.intake.length
+            ? formatValue(focusBucket.totalIn, group.precision)
+            : t("plot_balance_not_recorded"),
+          output: focusBucket.output.length
+            ? formatValue(focusBucket.totalOut, group.precision)
+            : t("plot_balance_not_recorded"),
         }),
         bucketLabel(focusBucket, group.bucketHours),
-      ].join(" · ")
+        now !== undefined && focusBucket.end > now
+          ? t("plot_balance_so_far")
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : focusTime === undefined
       ? undefined
       : hovered
@@ -447,6 +470,7 @@ export function PlotCard({
           onSelect={setSelection}
           scalesRef={scalesRef}
           markers={markers}
+          now={now}
         />
         <Popover
           open={!!selection}

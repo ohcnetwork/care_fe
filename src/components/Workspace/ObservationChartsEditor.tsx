@@ -64,7 +64,7 @@ import {
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import { MeasurementCodesField } from "./MeasurementCodesField";
 import { MeasurementPicker } from "./MeasurementPicker";
-import { RangeThresholdsEditor } from "./RangeThresholdsEditor";
+import { QualifiedRangesEditor, summarySet } from "./QualifiedRangesEditor";
 
 const MAX_CHARTS = 20;
 const MAX_SERIES = 8;
@@ -396,7 +396,9 @@ function rangeSummary(
   unit: string,
   precision?: number,
 ) {
-  const normal = normalBand(toBands(series?.ranges ?? []));
+  const normal = normalBand(
+    toBands(summarySet(series?.qualified_ranges)?.ranges ?? []),
+  );
   return normal
     ? `${formatRange(normal, precision)} ${unit}`.trim()
     : undefined;
@@ -443,14 +445,13 @@ function ChartCard({
         current === position ? series : item,
       ),
     });
-  const setRanges = (position: number, ranges: SeriesConfig["ranges"]) =>
+  const setRanges = (
+    position: number,
+    sets: SeriesConfig["qualified_ranges"],
+  ) =>
     updateSeries(
       position,
-      withField(
-        chart.series[position],
-        "ranges",
-        ranges?.length ? ranges : undefined,
-      ),
+      withField(chart.series[position], "qualified_ranges", sets),
     );
 
   return (
@@ -486,11 +487,11 @@ function ChartCard({
         />
       </fieldset>
       {single && (
-        <RangeThresholdsEditor
-          value={chart.series[0].ranges ?? []}
+        <QualifiedRangesEditor
+          value={chart.series[0].qualified_ranges ?? []}
           unit={unit}
           disabled={disabled}
-          onChange={(ranges) => setRanges(0, ranges)}
+          onChange={(sets) => setRanges(0, sets)}
         />
       )}
 
@@ -730,11 +731,11 @@ function ChartCard({
                 }
               />
               {!single && type !== "balance" && (
-                <RangeThresholdsEditor
-                  value={series.ranges ?? []}
+                <QualifiedRangesEditor
+                  value={series.qualified_ranges ?? []}
                   unit={unit}
                   disabled={disabled}
-                  onChange={(ranges) => setRanges(position, ranges)}
+                  onChange={(sets) => setRanges(position, sets)}
                 />
               )}
             </div>

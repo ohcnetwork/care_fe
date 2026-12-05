@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Code } from "@/types/base/code/code";
+import type { Condition } from "@/types/base/condition/condition";
 import type { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
 
 /** The time spans that the plots can show. */
@@ -33,6 +34,20 @@ export interface PlotRange {
   interpretation: Interpretation;
 }
 
+/**
+ * Ranges for the patients that meet every condition, as in the qualified
+ * ranges of observation definitions: patient age, gender or tags (such as
+ * pregnancy), encounter class or tags. The first set whose conditions all
+ * hold applies; a set without conditions holds for every patient. A set
+ * without ranges leaves the readings of its patients unflagged.
+ */
+export interface PlotQualifiedRange {
+  /** What the set is for, as "NEWS2, ages 16 and over". */
+  title?: string;
+  conditions: Condition[];
+  ranges: PlotRange[];
+}
+
 /** One measurement on a chart. */
 export interface PlotSeries {
   /** The key of the first code. */
@@ -46,7 +61,7 @@ export interface PlotSeries {
    */
   role?: PlotSeriesRole;
   /** Default reference ranges, in the unit of the group. */
-  ranges: PlotRange[];
+  qualifiedRanges: PlotQualifiedRange[];
 }
 
 /** One chart. */
@@ -112,11 +127,47 @@ const rangeSchema = z
     { message: "A range's min cannot be above its max" },
   );
 
+const ageUnit = z.enum(["years", "months", "days"]).default("years");
+
+/** The conditions of observation definitions, as their evaluator reads them. */
+const conditionSchema = z.union([
+  z.object({
+    metric: z.literal("patient_age"),
+    operation: z.literal("in_range"),
+    value: z.object({ min: bound, max: bound, value_type: ageUnit }),
+  }),
+  z.object({
+    metric: z.literal("patient_age"),
+    operation: z.literal("equality"),
+    value: z.object({ value: bound, value_type: ageUnit }),
+  }),
+  z.object({
+    metric: z.enum(["patient_gender", "encounter_class"]),
+    operation: z.literal("equality"),
+    value: z.string().trim().min(1),
+  }),
+  z.object({
+    metric: z.enum(["patient_tag", "encounter_tag"]),
+    operation: z.literal("has_tag"),
+    // Tag ids, comma separated; any one of them holds.
+    value: z.object({
+      value: z.string().trim().min(1),
+      value_type: z.enum(["patient", "encounter"]).optional(),
+    }),
+  }),
+]);
+
+const qualifiedRangeSchema = z.object({
+  title: z.string().trim().optional(),
+  conditions: z.array(conditionSchema).default([]),
+  ranges: z.array(rangeSchema).default([]),
+});
+
 const seriesSchema = z.object({
   label: z.string().trim().optional(),
   codes: z.array(codeSchema).min(1),
   role: z.enum(PLOT_SERIES_ROLES).optional(),
-  ranges: z.array(rangeSchema).default([]),
+  qualified_ranges: z.array(qualifiedRangeSchema).default([]),
 });
 
 const groupSchema = z.object({
@@ -168,10 +219,16 @@ function toSeries(
     label: input.label || codes[0].display || fallbackLabel,
     codes,
     role: input.role,
-    ranges: input.ranges.map((range) => ({
-      min: range.min,
-      max: range.max,
-      interpretation: range.interpretation,
+    qualifiedRanges: input.qualified_ranges.map((set) => ({
+      title: set.title || undefined,
+      // The schema holds the shapes the evaluator reads; the type names its
+      // operations as an enum.
+      conditions: set.conditions as Condition[],
+      ranges: set.ranges.map((range) => ({
+        min: range.min,
+        max: range.max,
+        interpretation: range.interpretation,
+      })),
     })),
   };
 }
@@ -194,7 +251,7 @@ function toGroup(input: unknown): PlotGroup | z.ZodError {
     title,
     type: "line",
     series: codes.flatMap(
-      (code) => toSeries({ codes: [code], ranges: [] }, title) ?? [],
+      (code) => toSeries({ codes: [code], qualified_ranges: [] }, title) ?? [],
     ),
   };
 }

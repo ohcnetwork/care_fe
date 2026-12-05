@@ -3,6 +3,7 @@ import {
   normalizePlotConfig,
   type ObservationPlotConfig,
   type PlotGroup,
+  type PlotQualifiedRange,
   type PlotRange,
   type PlotSeries,
 } from "@/types/emr/observation/plotConfig";
@@ -28,24 +29,46 @@ const withDisplay = (code: Code, fallback?: string): Code => ({
 });
 
 const rangesToConfig = (ranges: PlotRange[]) =>
-  ranges.length
-    ? ranges.map((range) =>
+  ranges.map((range) =>
+    compact({
+      min: range.min,
+      max: range.max,
+      interpretation: compact({
+        display: range.interpretation.display,
+        highlight: range.interpretation.highlight,
+        code:
+          range.interpretation.code &&
+          withDisplay(range.interpretation.code, range.interpretation.display),
+      }),
+    }),
+  );
+
+type QualifiedRangesConfig = NonNullable<VitalsRowConfig["qualified_ranges"]>;
+
+const qualifiedRangesToConfig = (
+  sets: PlotQualifiedRange[],
+): QualifiedRangesConfig | undefined =>
+  sets.length
+    ? sets.map((set) =>
         compact({
-          min: range.min,
-          max: range.max,
-          interpretation: compact({
-            display: range.interpretation.display,
-            highlight: range.interpretation.highlight,
-            code:
-              range.interpretation.code &&
-              withDisplay(
-                range.interpretation.code,
-                range.interpretation.display,
-              ),
-          }),
+          title: set.title,
+          conditions: set.conditions.length
+            ? (set.conditions as QualifiedRangesConfig[number]["conditions"])
+            : undefined,
+          ranges: rangesToConfig(set.ranges),
         }),
       )
     : undefined;
+
+/** A widget's sets of ranges, ready to read. */
+export const qualifiedRangesFromConfig = (
+  sets: QualifiedRangesConfig = [],
+): PlotQualifiedRange[] =>
+  sets.map((set) => ({
+    title: set.title,
+    conditions: (set.conditions ?? []) as PlotQualifiedRange["conditions"],
+    ranges: set.ranges as PlotRange[],
+  }));
 
 /** The charts a widget defines, ready to draw. */
 export function chartsFromConfig(charts: ChartConfig[]): PlotGroup[] {
@@ -69,7 +92,7 @@ export function chartToConfig(group: PlotGroup): ChartConfig {
         label: series.label,
         role: series.role,
         codes: series.codes.map((code) => withDisplay(code, series.label)),
-        ranges: rangesToConfig(series.ranges),
+        qualified_ranges: qualifiedRangesToConfig(series.qualifiedRanges),
       }),
     ),
   });
@@ -83,7 +106,7 @@ export function vitalRowsFromConfig(rows: VitalsRowConfig[]): VitalRowSpec[] {
     label: row.label,
     unit: row.unit,
     precision: row.precision,
-    ranges: (row.ranges ?? []) as PlotRange[],
+    qualifiedRanges: qualifiedRangesFromConfig(row.qualified_ranges),
   }));
 }
 
@@ -94,7 +117,7 @@ export function vitalRowToConfig(row: VitalRowSpec): VitalsRowConfig {
     codes: row.codes.map((code) => withDisplay(code, row.label)),
     unit: row.unit && withDisplay(row.unit),
     precision: row.precision,
-    ranges: rangesToConfig(row.ranges ?? []),
+    qualified_ranges: qualifiedRangesToConfig(row.qualifiedRanges ?? []),
   });
 }
 
@@ -109,7 +132,7 @@ export function seriesToVitalRow(
     label: series.label,
     unit: group.unit,
     precision: group.precision,
-    ranges: series.ranges,
+    qualifiedRanges: series.qualifiedRanges,
   });
 }
 

@@ -5394,14 +5394,18 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
                       label: "Heart rate",
                       codes: [loinc("8867-4", "Pulse")],
                       unit: perMinute,
-                      ranges: pulseRanges,
+                      qualified_ranges: [{ ranges: pulseRanges }],
                     },
                     {
                       codes: [loinc("2708-6", "Oxygen saturation")],
-                      ranges: [
+                      qualified_ranges: [
                         {
-                          max: 98,
-                          interpretation: flag("LL", "Critical low"),
+                          ranges: [
+                            {
+                              max: 98,
+                              interpretation: flag("LL", "Critical low"),
+                            },
+                          ],
                         },
                       ],
                     },
@@ -5457,7 +5461,7 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
                       series: [
                         {
                           codes: [loinc("8867-4", "Pulse")],
-                          ranges: pulseRanges,
+                          qualified_ranges: [{ ranges: pulseRanges }],
                         },
                       ],
                     },

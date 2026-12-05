@@ -2,7 +2,7 @@ import type { Code } from "@/types/base/code/code";
 import type {
   ObservationPlotConfig,
   PlotGroup,
-  PlotRange,
+  PlotQualifiedRange,
 } from "@/types/emr/observation/plotConfig";
 
 /** A vitals matrix row; alias codes for the same vital share it. */
@@ -11,11 +11,11 @@ export interface VitalRowSpec {
   codes: Code[];
   /** The row's name; else the first code's display. */
   label?: string;
-  /** The unit of `ranges`, and of readings that have no unit. */
+  /** The unit of the ranges, and of readings that have no unit. */
   unit?: Code;
   precision?: number;
   /** Flag readings that have no recorded ranges of their own. */
-  ranges?: PlotRange[];
+  qualifiedRanges?: PlotQualifiedRange[];
 }
 
 const LOINC = "http://loinc.org";
@@ -51,7 +51,7 @@ export function standardVitalRows(plots: ObservationPlotConfig) {
   // Each code with the chart and series that plot it, for their unit and ranges.
   const configured = new Map<
     string,
-    { code: Code; group: PlotGroup; ranges: PlotRange[] }
+    { code: Code; group: PlotGroup; qualifiedRanges: PlotQualifiedRange[] }
   >();
   for (const group of plots.find((plot) => plot.id === "primary-parameters")
     ?.groups ?? []) {
@@ -59,7 +59,11 @@ export function standardVitalRows(plots: ObservationPlotConfig) {
       for (const code of series.codes) {
         const key = vitalCodeKey(code);
         if (code.display && !configured.has(key))
-          configured.set(key, { code, group, ranges: series.ranges });
+          configured.set(key, {
+            code,
+            group,
+            qualifiedRanges: series.qualifiedRanges,
+          });
       }
     }
   }
@@ -69,14 +73,14 @@ export function standardVitalRows(plots: ObservationPlotConfig) {
       return match ? [match] : [];
     });
     if (!matches.length) return [];
-    const [{ code, group, ranges }] = matches;
+    const [{ code, group, qualifiedRanges }] = matches;
     return [
       {
         code,
         codes: matches.map((match) => match.code),
         unit: group.unit,
         precision: group.precision,
-        ranges,
+        qualifiedRanges,
       },
     ];
   });

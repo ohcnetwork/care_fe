@@ -43,7 +43,7 @@ import {
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import { MeasurementCodesField } from "./MeasurementCodesField";
 import { MeasurementPicker } from "./MeasurementPicker";
-import { RangeThresholdsEditor } from "./RangeThresholdsEditor";
+import { QualifiedRangesEditor, summarySet } from "./QualifiedRangesEditor";
 
 /** Sets a key, or removes it when the value is undefined or empty. */
 function withField<K extends keyof VitalsRowConfig>(
@@ -285,7 +285,9 @@ function RowCard({
   const name =
     row.label || row.codes[0]?.display || t("workspace_chart_untitled");
   const unit = row.unit?.display || row.unit?.code || "";
-  const normal = normalBand(toBands(row.ranges ?? []));
+  const normal = normalBand(
+    toBands(summarySet(row.qualified_ranges)?.ranges ?? []),
+  );
   return (
     <ConfigItemCard
       title={name}
@@ -319,13 +321,11 @@ function RowCard({
           className="h-8 text-sm shadow-none"
         />
       </fieldset>
-      <RangeThresholdsEditor
-        value={row.ranges ?? []}
+      <QualifiedRangesEditor
+        value={row.qualified_ranges ?? []}
         unit={unit}
         disabled={disabled}
-        onChange={(ranges) =>
-          onChange(withField(row, "ranges", ranges.length ? ranges : undefined))
-        }
+        onChange={(sets) => onChange(withField(row, "qualified_ranges", sets))}
       />
 
       <ConfigMoreOptions>

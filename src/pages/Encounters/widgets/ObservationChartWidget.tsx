@@ -12,6 +12,7 @@ import { PlotsBoard } from "@/components/Plots/PlotsBoard";
 
 import { useEncounterSilently } from "@/pages/Encounters/utils/EncounterProvider";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
+import { usePlotSubject } from "@/pages/Encounters/widgets/usePlotSubject";
 import type { PlotView, PlotWindow } from "@/types/emr/observation/plotConfig";
 import { observationChartConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 import {
@@ -46,6 +47,7 @@ export function ObservationChartWidget({
     columns,
   } = parsedConfig.data ?? {};
   const encounter = useEncounterSilently();
+  const subject = usePlotSubject(patientId, encounterId);
   const [chosenWindow, setChosenWindow] = useState<PlotWindow>();
   const [view, setView] = useState<PlotView>("chart");
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
@@ -104,6 +106,7 @@ export function ObservationChartWidget({
             columns={columns ?? 1}
             height={height ?? 180}
             compact
+            subject={subject}
           />
         )}
       </EncounterAccordionLayout>

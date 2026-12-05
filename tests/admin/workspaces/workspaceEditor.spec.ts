@@ -2920,12 +2920,18 @@ test("studio customises vitals rows with names and ranges, keeping the rest", as
         label: "Heart rate",
         codes: [{ code: "8867-4" }],
         unit: { code: "/min" },
-        ranges: [
-          { min: 50, max: 100, interpretation: { code: { code: "N" } } },
-          { min: 40, max: 50, interpretation: { code: { code: "L" } } },
-          { min: 100, max: 130, interpretation: { code: { code: "H" } } },
-          { max: 40, interpretation: { code: { code: "LL" } } },
-          { min: 130, interpretation: { code: { code: "HH" } } },
+        // The adult set of plots.json, with its condition.
+        qualified_ranges: [
+          {
+            conditions: [{ metric: "patient_age", operation: "in_range" }],
+            ranges: [
+              { min: 50, max: 100, interpretation: { code: { code: "N" } } },
+              { min: 40, max: 50, interpretation: { code: { code: "L" } } },
+              { min: 100, max: 130, interpretation: { code: { code: "H" } } },
+              { max: 40, interpretation: { code: { code: "LL" } } },
+              { min: 130, interpretation: { code: { code: "HH" } } },
+            ],
+          },
         ],
       },
       { codes: [{ code: "8310-5" }] },
@@ -2962,6 +2968,150 @@ test("studio customises vitals rows with names and ranges, keeping the rest", as
       .click();
     await expect(drawer.getByText("The standard vital signs")).toBeVisible();
     await expect(rows.locator(":scope > li")).toHaveCount(6);
+  });
+});
+
+test("studio adds ranges for patients with a tag, above the adult ones", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "summary",
+        title: "Summary",
+        columns: [
+          { span: 12, widgets: [{ type: "vitals", title: "Latest vitals" }] },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const pregnant = {
+    id: faker.string.uuid(),
+    display: "Pregnant",
+    category: "clinical",
+    description: "",
+    level_cache: 0,
+    cache_expiry: "2099-01-01T00:00:00Z",
+    metadata: {},
+    priority: 100,
+    status: "active",
+    system_generated: false,
+    has_children: false,
+    resource: "patient",
+  };
+  // Registered after the workspace mock, so these answer first.
+  await page.route("**/api/v1/observation_definition/metrics/", (route) =>
+    route.fulfill({
+      json: [
+        { name: "patient_age", allowed_operations: ["in_range", "equality"] },
+        { name: "patient_gender", allowed_operations: ["equality"] },
+        { name: "patient_tag", allowed_operations: ["has_tag"] },
+        { name: "encounter_tag", allowed_operations: ["has_tag"] },
+      ].map((metric) => ({ ...metric, verbose_name: metric.name })),
+    }),
+  );
+  await page.route(/\/api\/v1\/tag_config\//, (route) =>
+    route.fulfill({
+      json: new URL(route.request().url()).pathname.endsWith(`/${pregnant.id}/`)
+        ? pregnant
+        : { count: 1, results: [pregnant] },
+    }),
+  );
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Latest vitals");
+  const drawer = sectionSettings(page);
+  const rows = drawer.getByRole("list", { name: "Rows", exact: true });
+  await rows
+    .getByRole("button", { name: /^Pulse/ })
+    .first()
+    .click();
+
+  await test.step("Show the adult ranges with their age condition", async () => {
+    const adults = rows.getByRole("group", { name: "Range set 1" });
+    await expect(adults.getByLabel("Range set name")).toHaveValue(
+      "NEWS2, adults (16 and over)",
+    );
+    await expect(
+      adults.getByText("Patient Age is in range 16 to 150 years"),
+    ).toBeVisible();
+  });
+
+  await test.step("Add a set for the pregnancy tag above them", async () => {
+    await rows
+      .getByRole("button", { name: "Add ranges for some patients" })
+      .click();
+    const pregnancy = rows.getByRole("group", { name: "Range set 1" });
+    await expect(
+      rows
+        .getByRole("group", { name: "Range set 2" })
+        .getByLabel("Range set name"),
+    ).toHaveValue("NEWS2, adults (16 and over)");
+    await pregnancy.getByLabel("Range set name").fill("Pregnancy");
+    await pregnancy.getByRole("button", { name: "Add Condition" }).click();
+    await pregnancy.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: "Patient Tags" }).click();
+    await pregnancy.getByRole("button", { name: "Add tags" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Pregnant" }).click();
+    await page.keyboard.press("Escape");
+    await pregnancy.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(
+      pregnancy.getByText(/patient tag\(s\): Pregnant/),
+    ).toBeVisible();
+    await pregnancy.getByRole("textbox", { name: "Normal from" }).fill("60");
+    await pregnancy.getByRole("textbox", { name: "Normal to" }).fill("120");
+  });
+
+  await closeSectionSettings(page);
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(
+    page.getByText("Workspace updated", { exact: true }),
+  ).toBeVisible();
+
+  await test.step("Verify the sets are saved in order", async () => {
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    const pulse = (
+      config.rows as { codes: { code: string }[]; qualified_ranges?: unknown }[]
+    ).find((row) => row.codes[0].code === "8867-4");
+    expect(pulse?.qualified_ranges).toEqual([
+      {
+        title: "Pregnancy",
+        conditions: [
+          {
+            metric: "patient_tag",
+            operation: "has_tag",
+            value: { value: pregnant.id, value_type: "patient" },
+          },
+        ],
+        // A normal range, with low and high beyond it.
+        ranges: [
+          expect.objectContaining({
+            min: 60,
+            max: 120,
+            interpretation: expect.objectContaining({
+              code: expect.objectContaining({ code: "N" }),
+            }),
+          }),
+          expect.objectContaining({ max: 60 }),
+          expect.objectContaining({ min: 120 }),
+        ],
+      },
+      expect.objectContaining({
+        title: "NEWS2, adults (16 and over)",
+        conditions: [expect.objectContaining({ metric: "patient_age" })],
+      }),
+    ]);
   });
 });
 
@@ -3098,9 +3248,13 @@ test("studio picks a widget's charts and saves them in its settings", async ({
       series: [
         {
           codes: [{ code: "2744-1" }, { code: "11558-4" }],
-          ranges: expect.arrayContaining([
-            expect.objectContaining({ min: 7.35, max: 7.45 }),
-          ]),
+          qualified_ranges: [
+            expect.objectContaining({
+              ranges: expect.arrayContaining([
+                expect.objectContaining({ min: 7.35, max: 7.45 }),
+              ]),
+            }),
+          ],
         },
       ],
     });
@@ -3351,8 +3505,16 @@ test("studio imports a widget's charts from a file and exports them", async ({
               series: [
                 {
                   codes: [pulse],
-                  ranges: [
-                    { min: 50, max: 90, interpretation: { display: "Normal" } },
+                  qualified_ranges: [
+                    {
+                      ranges: [
+                        {
+                          min: 50,
+                          max: 90,
+                          interpretation: { display: "Normal" },
+                        },
+                      ],
+                    },
                   ],
                 },
               ],
@@ -3401,7 +3563,10 @@ test("studio imports a widget's charts from a file and exports them", async ({
           title: "Heart rate",
           unit: { code: "/min" },
           series: [
-            { codes: [{ code: "8867-4" }], ranges: [{ min: 50, max: 90 }] },
+            {
+              codes: [{ code: "8867-4" }],
+              qualified_ranges: [{ ranges: [{ min: 50, max: 90 }] }],
+            },
           ],
         },
       ],

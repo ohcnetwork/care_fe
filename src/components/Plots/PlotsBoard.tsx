@@ -1,5 +1,5 @@
-import { ChartLine, Circle, Table2, Triangle } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import { ChartLine, Table2 } from "lucide-react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -34,8 +34,10 @@ import {
   drawnSeries,
   plotWindowStart,
 } from "./plotData";
+import { markPath } from "./PlotFlagGlyph";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
 import { PlotsTable } from "./PlotsTable";
+import type { RangeSubject } from "./referenceRange";
 import { usePlotObservations } from "./usePlotObservations";
 
 const WINDOW_LABELS: Record<PlotWindow, string> = {
@@ -67,6 +69,8 @@ interface PlotsBoardProps {
   height?: number;
   /** For narrow places such as workspace widgets: leaves out the legend. */
   compact?: boolean;
+  /** Who the readings are of: configured ranges can depend on it. */
+  subject?: RangeSubject;
 }
 
 /**
@@ -86,6 +90,7 @@ export function PlotsBoard({
   columns = 2,
   height,
   compact = false,
+  subject,
 }: PlotsBoardProps) {
   const { t } = useTranslation();
   const [hoverStore] = useState(createPlotHoverStore);
@@ -150,6 +155,7 @@ export function PlotsBoard({
       group,
       observations,
       startFor(group, windowStart),
+      subject,
     );
     const drawable =
       group.type === "balance"
@@ -157,6 +163,29 @@ export function PlotsBoard({
         : drawableReadings(group, all);
     return { group, all, ...drawable };
   });
+  // Where default ranges are drawn, or left out, say what they are for.
+  const references = charts.flatMap(({ all }) =>
+    all.flatMap(({ points }) => points.map((point) => point.reference)),
+  );
+  const titles = [
+    ...new Set(
+      references.flatMap((reference) =>
+        reference.source === "config" && reference.title
+          ? [reference.title]
+          : [],
+      ),
+    ),
+  ];
+  const rangeNote = references.some(
+    (reference) => reference.source === "config",
+  )
+    ? titles.length
+      ? t("plot_defaults_note_titled", { titles: titles.join("; ") })
+      : t("plot_defaults_note")
+    : references.some((reference) => reference.notForPatient)
+      ? t("plot_defaults_not_for_patient")
+      : undefined;
+
   // A balance has something to draw once a reading in its unit fills a
   // period; a range chart once one of its two ends has a reading.
   const filled = charts.filter(({ group, data, unit }) =>
@@ -292,6 +321,10 @@ export function PlotsBoard({
           </p>
         )}
 
+        {!compact && rangeNote && (
+          <p className="text-xs text-muted-foreground">{rangeNote}</p>
+        )}
+
         {(isLoadingMore || isTruncated) && (
           <p className="text-xs text-muted-foreground" role="status">
             {isLoadingMore
@@ -334,6 +367,7 @@ export function PlotsBoard({
                     encounterId={encounterId}
                     height={height}
                     markers={markers}
+                    now={Math.max(anchor, dataUpdatedAt)}
                   />
                 ))}
               </div>
@@ -372,39 +406,97 @@ export function PlotsBoard({
   );
 }
 
-/** What the bands and marks mean. Marks differ by shape, not only colour. */
+/** What the marks and lines mean. Marks differ by shape, not only colour. */
 function PlotLegend() {
   const { t } = useTranslation();
-  const swatch = "inline-block size-2.5 rounded-sm";
+  const mark = (children: ReactNode, width = 14) => (
+    <svg
+      viewBox={`0 0 ${width} 14`}
+      width={width}
+      height={14}
+      aria-hidden="true"
+      className="shrink-0 overflow-visible"
+    >
+      {children}
+    </svg>
+  );
+  const line = (className: string, dash: string, round = false) =>
+    mark(
+      <line
+        x1={1}
+        x2={17}
+        y1={7}
+        y2={7}
+        strokeWidth={1.5}
+        strokeDasharray={dash}
+        strokeLinecap={round ? "round" : undefined}
+        className={className}
+      />,
+      18,
+    );
+  const items: [ReactNode, string][] = [
+    [
+      mark(
+        <circle
+          cx={7}
+          cy={7}
+          r={3.5}
+          strokeWidth={1.75}
+          className="fill-card stroke-blue-700 dark:stroke-blue-400"
+        />,
+      ),
+      "plot_legend_in_range",
+    ],
+    [
+      mark(
+        <path
+          d={markPath(7, 7, 5, "high")}
+          className="fill-plot-abnormal stroke-plot-abnormal-edge"
+        />,
+      ),
+      "plot_legend_above",
+    ],
+    [
+      mark(
+        <path
+          d={markPath(7, 7, 5, "low")}
+          className="fill-plot-abnormal stroke-plot-abnormal-edge"
+        />,
+      ),
+      "plot_legend_below",
+    ],
+    [
+      mark(
+        <>
+          <circle
+            cx={9}
+            cy={7}
+            r={8}
+            fill="none"
+            strokeWidth={1.5}
+            className="stroke-plot-critical"
+          />
+          <path
+            d={markPath(9, 7, 5, "high")}
+            className="fill-plot-critical stroke-card"
+          />
+        </>,
+        18,
+      ),
+      "plot_legend_critical",
+    ],
+    [line("stroke-plot-limit", "4 3"), "plot_legend_limit"],
+    [line("stroke-plot-critical-limit", "4 3"), "plot_legend_critical_limit"],
+    [line("stroke-muted-foreground", "1 4", true), "plot_legend_missing"],
+  ];
   return (
     <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      <li className="flex items-center gap-1">
-        <span className={`${swatch} bg-emerald-500/20`} aria-hidden="true" />
-        {t("plot_legend_normal")}
-      </li>
-      <li className="flex items-center gap-1">
-        <span className={`${swatch} bg-warning-500/25`} aria-hidden="true" />
-        {t("plot_legend_out_of_range")}
-      </li>
-      <li className="flex items-center gap-1">
-        <span className={`${swatch} bg-danger-500/20`} aria-hidden="true" />
-        {t("plot_legend_critical")}
-      </li>
-      <li className="flex items-center gap-1">
-        <Circle className="size-2.5" aria-hidden="true" />
-        {t("plot_legend_in_range")}
-      </li>
-      <li className="flex items-center gap-1">
-        <Triangle className="size-2.5 fill-current" aria-hidden="true" />
-        {t("plot_legend_above")}
-      </li>
-      <li className="flex items-center gap-1">
-        <Triangle
-          className="size-2.5 rotate-180 fill-current"
-          aria-hidden="true"
-        />
-        {t("plot_legend_below")}
-      </li>
+      {items.map(([icon, label]) => (
+        <li key={label} className="flex items-center gap-1">
+          {icon}
+          {t(label)}
+        </li>
+      ))}
     </ul>
   );
 }

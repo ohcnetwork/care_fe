@@ -26,6 +26,7 @@ export const EncounterPlotsTab = () => {
     isSelectedEncounterLoading,
     isPatientLoading,
     canReadPatientHistory,
+    patient,
   } = useEncounter();
 
   const plotColumns = useBreakpoints({ default: 1, lg: 2 });
@@ -90,6 +91,7 @@ export const EncounterPlotsTab = () => {
                 setQParams({ view: next }, { overwrite: false })
               }
               columns={plotColumns}
+              subject={{ patient, encounter: selectedEncounter }}
             />
           </TabsContent>
         ))}

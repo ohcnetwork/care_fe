@@ -1,7 +1,15 @@
 import type { Code } from "@/types/base/code/code";
+import type { Condition } from "@/types/base/condition/condition";
 import type { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
+import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type { ObservationReferenceRange } from "@/types/emr/observation/observation";
-import type { PlotRange } from "@/types/emr/observation/plotConfig";
+import type {
+  PlotQualifiedRange,
+  PlotRange,
+} from "@/types/emr/observation/plotConfig";
+import type { PatientRead } from "@/types/emr/patient/patient";
+import type { TagConfig } from "@/types/emr/tagConfig/tagConfig";
+import dayjs from "@/Utils/dayjs";
 
 export type RangeSeverity = "normal" | "abnormal" | "critical";
 export type RangeDirection = "high" | "low";
@@ -28,8 +36,126 @@ export interface ReadingReference {
   bands: ReferenceBand[];
   /** Where the bands came from; absent when there are none. */
   source?: "observation" | "config";
+  /** The title of the configured set of ranges that applied. */
+  title?: string;
   /** Configured ranges were skipped because the reading is in another unit. */
   unitMismatch?: boolean;
+  /** No configured set of ranges is for this patient. */
+  notForPatient?: boolean;
+}
+
+/** Who the readings are of, for the conditions of configured ranges. */
+export interface RangeSubject {
+  patient?: Pick<
+    PatientRead,
+    | "date_of_birth"
+    | "year_of_birth"
+    | "gender"
+    | "instance_tags"
+    | "facility_tags"
+  >;
+  /** The encounter being viewed. Its conditions hold only for its readings. */
+  encounter?: Pick<EncounterRead, "id" | "encounter_class" | "tags">;
+}
+
+/**
+ * The patient's age at a time in whole years, months or days, counted as the
+ * server counts it for observation definitions: from the date of birth, else
+ * from 1 January of the year of birth. Undefined when neither is known.
+ */
+function ageAt(
+  patient: RangeSubject["patient"],
+  time: number,
+  unit: string = "years",
+) {
+  const born = patient?.date_of_birth
+    ? dayjs(patient.date_of_birth)
+    : patient?.year_of_birth
+      ? dayjs(new Date(patient.year_of_birth, 0, 1))
+      : undefined;
+  if (!born?.isValid()) return undefined;
+  const at = dayjs(time);
+  const years = at.diff(born, "year");
+  const months = at.diff(born, "month");
+  if (unit === "months") return months;
+  if (unit === "days") {
+    const days = at.diff(born.add(months, "month"), "day");
+    return years * 365 + (months - years * 12) * 30 + days;
+  }
+  return years;
+}
+
+/** Whether one of the tags, by id, was on at a time: tags that expire hold until then. */
+const hasTag = (tags: TagConfig[] | undefined, ids: string, time: number) => {
+  const wanted = new Set(ids.split(",").map((id) => id.trim()));
+  return (tags ?? []).some(
+    (tag) =>
+      wanted.has(tag.id) && (!tag.expiry || time <= Date.parse(tag.expiry)),
+  );
+};
+
+function conditionHolds(
+  condition: Condition,
+  subject: RangeSubject,
+  time: number,
+  readingEncounter?: string | null,
+) {
+  const { patient, encounter } = subject;
+  // Encounter conditions are known only for the readings of the encounter
+  // being viewed.
+  const ownEncounter = !!encounter && readingEncounter === encounter.id;
+  const operation: string = condition.operation;
+  const value = condition.value as Record<string, unknown> | string;
+  const field = (key: string) =>
+    typeof value === "object" ? value[key] : undefined;
+  switch (condition.metric) {
+    case "patient_age": {
+      const age = ageAt(patient, time, field("value_type") as string);
+      if (age === undefined) return false;
+      if (operation === "equality") return age === Number(field("value"));
+      return age >= Number(field("min")) && age <= Number(field("max"));
+    }
+    case "patient_gender":
+      return !!patient && patient.gender === value;
+    case "encounter_class":
+      return ownEncounter && encounter.encounter_class === value;
+    case "patient_tag":
+    case "encounter_tag": {
+      const ids = String(field("value") ?? "");
+      const ofPatient =
+        condition.metric === "patient_tag" || field("value_type") === "patient";
+      if (ofPatient) {
+        return hasTag(
+          [
+            ...(patient?.instance_tags ?? []),
+            ...(patient?.facility_tags ?? []),
+          ],
+          ids,
+          time,
+        );
+      }
+      return ownEncounter && hasTag(encounter.tags, ids, time);
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * The first set of ranges whose conditions all hold for a reading, as the
+ * server picks the qualified range of an observation definition.
+ */
+export function matchQualifiedRange(
+  sets: PlotQualifiedRange[],
+  subject: RangeSubject,
+  time: number,
+  readingEncounter?: string | null,
+) {
+  return sets.find((set) =>
+    set.conditions.every((condition) =>
+      conditionHolds(condition, subject, time, readingEncounter),
+    ),
+  );
 }
 
 // FHIR ObservationInterpretation codes (v3).
@@ -181,26 +307,42 @@ export function unitsMatch(readingUnit?: Code, configuredUnit?: Code) {
 /**
  * Picks the ranges for one reading: those recorded on the observation (from
  * its observation definition, which can depend on the patient) first, then
- * the configured defaults when the reading is in the configured unit.
+ * the configured set for the patient at the reading, when the reading is in
+ * the configured unit.
  */
 export function resolveReadingReference({
   recordedRanges,
-  configuredRanges,
+  qualifiedRanges,
   readingUnit,
   configuredUnit,
+  subject,
+  time,
+  readingEncounter,
 }: {
   recordedRanges?: ObservationReferenceRange[];
-  configuredRanges: PlotRange[];
+  qualifiedRanges: PlotQualifiedRange[];
   readingUnit?: Code;
   configuredUnit?: Code;
+  subject: RangeSubject;
+  time: number;
+  readingEncounter?: string | null;
 }): ReadingReference {
   const recorded = toBands(recordedRanges ?? []);
   if (recorded.length) return { bands: recorded, source: "observation" };
-  if (!configuredRanges.length) return { bands: [] };
+  if (!qualifiedRanges.length) return { bands: [] };
+  const set = matchQualifiedRange(
+    qualifiedRanges,
+    subject,
+    time,
+    readingEncounter,
+  );
+  const bands = toBands(set?.ranges ?? []);
+  if (!bands.length)
+    return { bands: [], title: set?.title, notForPatient: true };
   if (!unitsMatch(readingUnit, configuredUnit)) {
     return { bands: [], unitMismatch: true };
   }
-  return { bands: toBands(configuredRanges), source: "config" };
+  return { bands, source: "config", title: set?.title };
 }
 
 /** The translation key of a flag's label, for flags without an interpretation of their own. */
@@ -219,4 +361,57 @@ export function flagLabelKey(flag: ReadingFlag) {
 /** The normal band, for a label such as "Normal 51–90". */
 export function normalBand(bands: ReferenceBand[]) {
   return bands.find((band) => band.severity === "normal");
+}
+
+/**
+ * A band's bounds as readings meet them. Bands share bounds and the first
+ * that holds a value wins, so a bound that an earlier band holds is not the
+ * band's own: in NEWS2, a pulse of 50 is low, and "normal" starts above it.
+ */
+export function effectiveBounds(band: ReferenceBand, bands: ReferenceBand[]) {
+  const owner = (value: number) => bands.find((other) => holds(other, value));
+  return {
+    min: band.min,
+    max: band.max,
+    minExclusive: band.min !== undefined && owner(band.min) !== band,
+    maxExclusive: band.max !== undefined && owner(band.max) !== band,
+  };
+}
+
+/**
+ * Where a chart draws its limit lines: the edges of the normal band, and of
+ * the critical bands, which win where both meet. Bounds only between two
+ * abnormal bands are left out. Each line's label is the first value flagged
+ * beyond it, one step of the precision past a bound that the band inside
+ * holds: NEWS2's systolic line at 219 reads 220, where critical starts.
+ */
+export function limitLines(bands: ReferenceBand[], precision?: number) {
+  const step = precision === undefined ? 0 : 10 ** -precision;
+  const normal = normalBand(bands);
+  const lines = new Map<number, boolean>();
+  for (const band of bands) {
+    if (band.severity === "abnormal") continue;
+    for (const value of [band.min, band.max]) {
+      if (value === undefined) continue;
+      lines.set(value, lines.get(value) || band.severity === "critical");
+    }
+  }
+  return [...lines].map(([value, critical]) => {
+    const above = normal?.max !== undefined && value >= normal.max;
+    const beyond = bands.find(
+      (band) =>
+        band !== normal && (above ? band.min === value : band.max === value),
+    );
+    const edge = beyond && effectiveBounds(beyond, bands);
+    const label = !edge
+      ? value
+      : above
+        ? edge.minExclusive
+          ? value + step
+          : value
+        : edge.maxExclusive
+          ? value - step
+          : value;
+    return { value, critical, label };
+  });
 }

@@ -1,11 +1,11 @@
-import { ArrowDown, ArrowUp, TriangleAlert } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 import type { PlotGroup } from "@/types/emr/observation/plotConfig";
 import dayjs from "@/Utils/dayjs";
 
-import { formatRange, formatValue } from "./plotAxis";
+import { formatValue, normalRangeText } from "./plotAxis";
 import { latestReference } from "./PlotChart";
 import {
   balanceReadings,
@@ -14,22 +14,19 @@ import {
   type PlotSeriesData,
   rangePairs,
 } from "./plotData";
-import {
-  flagLabelKey,
-  normalBand,
-  type ReadingFlag,
-  unitsMatch,
-} from "./referenceRange";
+import { PlotFlagGlyph } from "./PlotFlagGlyph";
+import { flagLabelKey, type ReadingFlag, unitsMatch } from "./referenceRange";
 
 /** Older times are left out past this many columns. */
 const MAX_COLUMNS = 200;
 const MINUTE = 60 * 1000;
 
+// Only critical cells are tinted. Readings out of range are often many (in
+// one study, standard ranges flagged 42% of ICU values), and a grid tinted
+// all over hides the few that matter; the marks still flag every one.
 const CELL_FLAG = {
-  abnormal:
-    "bg-warning-50 font-semibold text-warning-900 dark:bg-warning-900/30 dark:text-warning-200",
-  critical:
-    "bg-danger-50 font-semibold text-danger-900 dark:bg-danger-900/30 dark:text-danger-200",
+  abnormal: "font-semibold text-plot-abnormal-text",
+  critical: "bg-plot-critical-surface font-bold text-plot-critical-text",
 } as const;
 
 interface Cell {
@@ -75,7 +72,7 @@ function sumByMinute(points: PlotPoint[]) {
   return sums;
 }
 
-function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
+function toRows(group: PlotGroup, data: PlotSeriesData[], t: TFunction): Row[] {
   // The unit the chart draws or adds up in, so the table and the chart agree
   // on which readings are in another unit.
   const rowUnit = (
@@ -83,8 +80,16 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
   )(group, data).unit;
   const unit = rowUnit?.display || rowUnit?.code || "";
   const rangeOf = (series?: PlotSeriesData) => {
-    const normal = normalBand(latestReference(series)?.bands ?? []);
-    return normal ? formatRange(normal, group.precision) : undefined;
+    const normal = normalRangeText(
+      latestReference(series)?.bands ?? [],
+      group.precision,
+    );
+    return normal
+      ? t("plot_range_labelled", {
+          label: normal.label || t("plot_legend_normal"),
+          range: normal.range,
+        })
+      : undefined;
   };
   const format = (point: PlotPoint) =>
     formatValue(point.value, group.precision);
@@ -154,7 +159,7 @@ interface PlotsTableProps {
  */
 export function PlotsTable({ charts }: PlotsTableProps) {
   const { t } = useTranslation();
-  const rows = charts.flatMap(({ group, data }) => toRows(group, data));
+  const rows = charts.flatMap(({ group, data }) => toRows(group, data, t));
   const allColumns = [
     ...new Set(rows.flatMap((row) => [...row.cells.keys()])),
   ].sort((a, b) => b - a);
@@ -210,12 +215,7 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                     {row.label}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {[
-                      row.unit,
-                      row.range && t("plot_normal_short", { range: row.range }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {[row.unit, row.range].filter(Boolean).join(" · ")}
                   </span>
                 </th>
                 {columns.map((time, index) => {
@@ -223,12 +223,6 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                   const newDay =
                     index > 0 && !dayjs(time).isSame(columns[index - 1], "day");
                   const flagged = cell?.flag && cell.flag.severity !== "normal";
-                  const Icon =
-                    cell?.flag?.direction === "high"
-                      ? ArrowUp
-                      : cell?.flag?.direction === "low"
-                        ? ArrowDown
-                        : TriangleAlert;
                   return (
                     <td
                       key={time}
@@ -255,7 +249,7 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                           )}
                           {flagged && (
                             <>
-                              <Icon className="size-3.5" aria-hidden="true" />
+                              <PlotFlagGlyph flag={cell.flag} />
                               <span className="sr-only">
                                 {cell.interpretation ??
                                   t(flagLabelKey(cell.flag!))}

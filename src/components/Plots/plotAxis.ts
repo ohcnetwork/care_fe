@@ -1,5 +1,9 @@
 import type { PlotPoint } from "./plotData";
-import { normalBand, type ReferenceBand } from "./referenceRange";
+import {
+  effectiveBounds,
+  normalBand,
+  type ReferenceBand,
+} from "./referenceRange";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -140,8 +144,10 @@ export function valueAxis({
 }
 
 /**
- * Readings further apart than this are not joined by a line: a day, or three
- * times the usual interval when readings are sparser than that.
+ * Readings further apart than this have readings missing between them: twice
+ * the usual interval, as e-observation systems count an observation missed
+ * at twice its interval, and at least an hour, so frequent device readings
+ * do not count every pause.
  */
 export function gapThreshold(times: number[]) {
   const intervals = times
@@ -150,7 +156,7 @@ export function gapThreshold(times: number[]) {
     .filter((interval) => interval > 0)
     .sort((a, b) => a - b);
   const median = intervals[Math.floor(intervals.length / 2)] ?? 0;
-  return Math.max(DAY, median * 3);
+  return Math.max(HOUR, median * 2);
 }
 
 /** Splits time-ordered readings into runs that a line may join. */
@@ -218,15 +224,44 @@ export function formatValue(value: number, precision?: number) {
   );
 }
 
-/** A band's bounds for a label: "50–90", "≤ 2" or "≥ 95". */
+/**
+ * A band's bounds for a label: "50–90", "≤ 2" or "≥ 95". With a precision, a
+ * bound that belongs to the band next to it (see effectiveBounds) moves one
+ * step inside, so NEWS2's pulse of 51 to 90 reads 51–90, not 50–90.
+ */
 export function formatRange(
-  band: { min?: number; max?: number },
+  band: {
+    min?: number;
+    max?: number;
+    minExclusive?: boolean;
+    maxExclusive?: boolean;
+  },
   precision?: number,
 ) {
   const format = (value: number) => formatValue(value, precision);
-  if (band.min !== undefined && band.max !== undefined) {
-    return `${format(band.min)}–${format(band.max)}`;
-  }
-  if (band.max !== undefined) return `≤ ${format(band.max)}`;
-  return band.min !== undefined ? `≥ ${format(band.min)}` : "";
+  const step = precision === undefined ? 0 : 10 ** -precision;
+  const min =
+    band.min === undefined
+      ? undefined
+      : format(band.minExclusive ? band.min + step : band.min);
+  const max =
+    band.max === undefined
+      ? undefined
+      : format(band.maxExclusive ? band.max - step : band.max);
+  if (min !== undefined && max !== undefined) return `${min}–${max}`;
+  if (max !== undefined) return `≤ ${max}`;
+  return min !== undefined ? `≥ ${min}` : "";
+}
+
+/**
+ * The normal band of some ranges as readings meet it, for a label: its name
+ * ("Normal", or "NEWS2 0" for the NEWS2 defaults) and its bounds ("51–90").
+ */
+export function normalRangeText(bands: ReferenceBand[], precision?: number) {
+  const normal = normalBand(bands);
+  if (!normal) return undefined;
+  return {
+    label: normal.interpretation.display.trim(),
+    range: formatRange(effectiveBounds(normal, bands), precision),
+  };
 }

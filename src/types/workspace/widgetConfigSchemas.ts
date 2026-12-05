@@ -55,9 +55,63 @@ const measurementRangeSchema = z.strictObject({
   }),
 });
 
+const ageUnitSchema = z.enum(["years", "months", "days"]);
+
+/**
+ * Who a set of ranges is for, as the conditions of observation definitions
+ * put it: an age range, a gender, an encounter class, or any of some tags
+ * (comma-separated ids), such as pregnancy.
+ */
+const measurementConditionSchema = z.union([
+  z.strictObject({
+    metric: z.literal("patient_age"),
+    operation: z.literal("in_range"),
+    value: z.strictObject({
+      min: z.number().int().min(0),
+      max: z.number().int().min(0),
+      value_type: ageUnitSchema,
+    }),
+  }),
+  z.strictObject({
+    metric: z.literal("patient_age"),
+    operation: z.literal("equality"),
+    value: z.strictObject({
+      value: z.number().int().min(0),
+      value_type: ageUnitSchema,
+    }),
+  }),
+  z.strictObject({
+    metric: z.enum(["patient_gender", "encounter_class"]),
+    operation: z.literal("equality"),
+    value: labelSchema,
+  }),
+  z.strictObject({
+    metric: z.enum(["patient_tag", "encounter_tag"]),
+    operation: z.literal("has_tag"),
+    value: z.strictObject({
+      value: labelSchema,
+      value_type: z.enum(["patient", "encounter"]).optional(),
+    }),
+  }),
+]);
+
 /** The codes that record one measurement; readings of all of them are one. */
 const measurementCodesSchema = z.array(observationCodeSchema).min(1).max(5);
 const measurementRangesSchema = z.array(measurementRangeSchema).max(10);
+
+/**
+ * Sets of ranges, each for the patients that meet all of its conditions, as
+ * the qualified ranges of observation definitions. The first that holds applies.
+ */
+const measurementQualifiedRangesSchema = z
+  .array(
+    z.strictObject({
+      title: labelSchema.optional(),
+      conditions: z.array(measurementConditionSchema).max(5).optional(),
+      ranges: measurementRangesSchema,
+    }),
+  )
+  .max(5);
 const precisionSchema = z.number().int().min(0).max(6);
 
 /** One row of the vitals matrix: what it reads, and how its values are shown and flagged. */
@@ -66,7 +120,7 @@ export const vitalsRowConfigSchema = z.strictObject({
   codes: measurementCodesSchema,
   unit: observationCodeSchema.optional(),
   precision: precisionSchema.optional(),
-  ranges: measurementRangesSchema.optional(),
+  qualified_ranges: measurementQualifiedRangesSchema.optional(),
 });
 export type VitalsRowConfig = z.infer<typeof vitalsRowConfigSchema>;
 
@@ -102,7 +156,7 @@ const chartSeriesConfigSchema = z.strictObject({
   label: labelSchema.optional(),
   role: z.enum(PLOT_SERIES_ROLES).optional(),
   codes: measurementCodesSchema,
-  ranges: measurementRangesSchema.optional(),
+  qualified_ranges: measurementQualifiedRangesSchema.optional(),
 });
 
 /** One chart, in the shape of a plots.json group. */
@@ -133,16 +187,24 @@ const draftCode = z.looseObject({
 const draftMeasurement = {
   label: draftText,
   codes: z.array(draftCode),
-  ranges: z
+  qualified_ranges: z
     .array(
       z.looseObject({
-        min: draftNumber,
-        max: draftNumber,
-        interpretation: z.looseObject({
-          display: draftText,
-          highlight: z.boolean().optional(),
-          code: draftCode.optional(),
-        }),
+        title: draftText,
+        conditions: z
+          .array(z.looseObject({ metric: draftText, operation: draftText }))
+          .optional(),
+        ranges: z.array(
+          z.looseObject({
+            min: draftNumber,
+            max: draftNumber,
+            interpretation: z.looseObject({
+              display: draftText,
+              highlight: z.boolean().optional(),
+              code: draftCode.optional(),
+            }),
+          }),
+        ),
       }),
     )
     .optional(),
