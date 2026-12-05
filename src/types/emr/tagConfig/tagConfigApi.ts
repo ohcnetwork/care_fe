@@ -21,7 +21,7 @@ export default {
     method: HttpMethod.GET,
     TRes: Type<PaginatedResponse<TagConfig>>(),
     defaultQueryParams: {
-      ordering: "priority",
+      ordering: "priority,created_date",
     },
   },
 
