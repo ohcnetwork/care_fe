@@ -14,6 +14,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
@@ -75,6 +80,7 @@ interface GroupedMedicationRowProps {
   ) => void;
   canWrite: boolean;
   productType: AdministrableProductType;
+  encounterId?: string;
 }
 
 // Individual medication row within expanded group
@@ -91,6 +97,7 @@ const IndividualMedicationRow: React.FC<{
   patientId: string;
   canWrite: boolean;
   productType: AdministrableProductType;
+  encounterId?: string;
 }> = ({
   medication,
   visibleSlots,
@@ -101,6 +108,7 @@ const IndividualMedicationRow: React.FC<{
   patientId,
   canWrite,
   productType,
+  encounterId,
 }) => {
   const { t } = useTranslation();
   const isInactive = INACTIVE_MEDICATION_STATUSES.includes(
@@ -110,6 +118,14 @@ const IndividualMedicationRow: React.FC<{
     medication.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
   );
   const activeWindow = getMedicationActiveWindow(medication);
+  const administerLabel =
+    productType === ProductKnowledgeType.medication
+      ? t("administer")
+      : t("record_intake");
+  const administerIcon =
+    productType === ProductKnowledgeType.medication
+      ? "l-syringe"
+      : "l-utensils";
 
   return (
     <React.Fragment>
@@ -164,6 +180,11 @@ const IndividualMedicationRow: React.FC<{
           >
             {t(medication.status)}
           </Badge>
+          {encounterId && medication.encounter !== encounterId && (
+            <Badge variant="amber" className="text-xs">
+              {t("from_another_encounter")}
+            </Badge>
+          )}
         </div>
         <div className="text-xs text-gray-500 mt-0.5 text-wrap wrap-break-word">
           {t("added_on")}:{" "}
@@ -286,13 +307,34 @@ const IndividualMedicationRow: React.FC<{
           isInactive && "opacity-50",
         )}
       >
-        {canWrite && (
-          <MedicationStatusMenu
-            subtle
-            patientId={patientId}
-            medications={[medication]}
-          />
-        )}
+        {canWrite &&
+          (medication.encounter === encounterId ? (
+            <MedicationStatusMenu
+              subtle
+              patientId={patientId}
+              medications={[medication]}
+            />
+          ) : (
+            // Prescriptions of other encounters can only be administered here
+            isActive &&
+            medication.status !== "on_hold" && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className="text-primary-700 border-primary-500 hover:bg-primary-50"
+                    aria-label={administerLabel}
+                    onClick={() => onAdminister(medication)}
+                  >
+                    <CareIcon icon={administerIcon} className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{administerLabel}</TooltipContent>
+              </Tooltip>
+            )
+          ))}
       </div>
     </React.Fragment>
   );
@@ -312,6 +354,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
   patientId,
   canWrite,
   productType,
+  encounterId,
 }) => {
   const { t } = useTranslation();
   const isExpanded = expandedGroups.has(group.productId);
@@ -329,6 +372,11 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
     activeRequests.length > 0 &&
     activeRequests.every((request) => request.status === "on_hold");
 
+  // Only this encounter's prescriptions can be changed from here
+  const thisEncounterRequests = activeRequests.filter(
+    (request) => request.encounter === encounterId,
+  );
+
   // Get the latest active prescription (most recently authored)
   const latestActiveRequest =
     activeRequests.length > 0
@@ -344,6 +392,14 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
       : group.requests[0]; // Fallback to first request if no active ones
 
   const groupWindow = getGroupActiveWindow(group);
+  const administerLabel =
+    productType === ProductKnowledgeType.medication
+      ? t("administer")
+      : t("record_intake");
+  const administerIcon =
+    productType === ProductKnowledgeType.medication
+      ? "l-syringe"
+      : "l-utensils";
 
   return (
     <Collapsible
@@ -458,6 +514,12 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
                     PRN
                   </Badge>
                 )}
+                {encounterId &&
+                  latestActiveRequest?.encounter !== encounterId && (
+                    <Badge variant="amber" className="text-xs">
+                      {t("from_another_encounter")}
+                    </Badge>
+                  )}
               </div>
 
               {/* Last administered */}
@@ -590,13 +652,34 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
 
         {/* Actions column */}
         <div className="flex items-start justify-center border-t border-gray-200 px-1 pt-3">
-          {canWrite && (
-            <MedicationStatusMenu
-              subtle
-              patientId={patientId}
-              medications={activeRequests}
-            />
-          )}
+          {canWrite &&
+            (thisEncounterRequests.length > 0 ? (
+              <MedicationStatusMenu
+                subtle
+                patientId={patientId}
+                medications={thisEncounterRequests}
+              />
+            ) : (
+              // Prescriptions of other encounters can only be administered here
+              group.hasActiveRequests &&
+              !allOnHold && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      className="text-primary-700 border-primary-500 hover:bg-primary-50"
+                      aria-label={administerLabel}
+                      onClick={() => onAdministerGroup(group)}
+                    >
+                      <CareIcon icon={administerIcon} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{administerLabel}</TooltipContent>
+                </Tooltip>
+              )
+            ))}
         </div>
       </div>
 
@@ -614,6 +697,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
             patientId={patientId}
             canWrite={canWrite}
             productType={productType}
+            encounterId={encounterId}
           />
         ))}
       </CollapsibleContent>
