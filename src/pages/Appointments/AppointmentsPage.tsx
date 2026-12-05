@@ -1,7 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { addDays, differenceInDays } from "date-fns";
 import { TFunction } from "i18next";
-import { Check as CheckIcon, FilterIcon, InfoIcon } from "lucide-react";
+import {
+  Check as CheckIcon,
+  CircleAlert,
+  FilterIcon,
+  InfoIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -12,6 +17,7 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagBadge from "@/components/Tags/TagBadge";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -230,10 +236,8 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
     practitionerIds.includes(r.id),
   );
   // The URL may name users without a schedule here (the default is the current
-  // user), and the API rejects those, so only query the schedulable ones. If
-  // that lookup failed, query the URL's ids and let the API decide.
-  const schedulablePractitionerIds =
-    practitioners?.map((p) => p.id) ?? practitionerIds;
+  // user), and the API rejects those, so only query the schedulable ones.
+  const schedulablePractitionerIds = practitioners?.map((p) => p.id) ?? [];
   const resourceIds = resourceId ?? schedulablePractitionerIds.join(",");
 
   // Enabled only if filtered by a practitioner and a single day
@@ -473,7 +477,25 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
         </div>
       </div>
 
-      {activeTab === "board" ? (
+      {schedulableUsersQuery.isError ? (
+        // Without the practitioner list, an empty result would read as
+        // "no appointments", so say the page failed to load instead.
+        <Alert variant="destructive">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>
+            {t("failed_to_load_practitioners")}
+          </AlertDescription>
+          <AlertAction>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void schedulableUsersQuery.refetch()}
+            >
+              {t("retry")}
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : activeTab === "board" ? (
         <ScrollArea
           className={cn(
             "transition-all duration-200",
