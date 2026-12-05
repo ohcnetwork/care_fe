@@ -172,6 +172,15 @@ test.describe("Facility To-Dispatch Orders Inventory Flow", () => {
     await waitForOrderUpdate(page, "pending", () =>
       page.getByRole("button", { name: "Mark as Approved" }).click(),
     );
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Order marked as approved successfully." }),
+    ).toBeVisible();
+    // Only the receiving location can complete the delivery.
+    await expect(
+      page.getByRole("button", { name: /^Mark as Completed/ }),
+    ).toHaveCount(0);
     await page.goto(pharmacybasePath + "/inventory/internal/dispatch");
     await page.getByRole("tab", { name: "Outgoing Deliveries" }).click();
     const deliveryRow = page
@@ -189,16 +198,28 @@ test.describe("Facility To-Dispatch Orders Inventory Flow", () => {
       .first()
       .getByRole("link", { name: "View Details" })
       .click();
-    await page
-      .getByRole("row", { name: "Requested Qty." })
-      .getByRole("checkbox")
-      .check();
+    const itemRow = page
+      .locator("table tbody tr")
+      .filter({ hasText: "Paracetamol" });
+    await expect(
+      page.getByText("Items to Receive", { exact: true }),
+    ).toBeVisible();
+    await expect(itemRow).toContainText("In Progress");
+    // The item to receive is selected when the page opens.
+    await expect(itemRow.getByRole("checkbox")).toBeChecked();
     const receiveButton = page.getByRole("button", {
       name: "Receive & Update Stock",
     });
     await expect(receiveButton).toBeEnabled();
     await receiveButton.click();
     await page.getByRole("button", { name: "Confirm" }).click();
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Supply deliveries updated successfully" }),
+    ).toBeVisible();
+    await expect(itemRow).toContainText("Completed");
+    await expect(itemRow).toContainText("Normal");
     const markAsCompletedButton = page.getByRole("button", {
       name: "Mark as Completed",
     });
@@ -206,6 +227,9 @@ test.describe("Facility To-Dispatch Orders Inventory Flow", () => {
     await waitForOrderUpdate(page, "completed", () =>
       markAsCompletedButton.click(),
     );
+    await expect(
+      page.getByText("Items updated to stock", { exact: true }),
+    ).toBeVisible();
 
     await page.goto(bioChembasePath + "/inventory/internal/receive");
     await page.getByRole("tab", { name: "Incoming Deliveries" }).click();
