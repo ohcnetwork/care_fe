@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { APIRequestContext, Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { getAdminUserId, signInAsPatientApi } from "tests/helper/scheduling";
 import { getFacilityId } from "tests/support/facilityId";
 
 // The patient select and patient registration pages of a public booking read
@@ -10,85 +10,18 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-async function signInAsPatient(page: Page, request: APIRequestContext) {
-  const api = getApiUrl();
-  // Development backends accept this OTP (see `send_otp` in care).
-  const phoneNumber = `+91${faker.helpers.fromRegExp(/[6-9][0-9]{9}/)}`;
-  const sent = await request.post(`${api}/api/v1/otp/send/`, {
-    data: { phone_number: phoneNumber },
-  });
-  expect(sent.ok(), await sent.text()).toBe(true);
-  const login = await request.post(`${api}/api/v1/otp/login/`, {
-    data: { phone_number: phoneNumber, otp: "45612" },
-  });
-  expect(login.ok(), await login.text()).toBe(true);
-  const { access } = (await login.json()) as { access: string };
-
-  await page.addInitScript(
-    ({ token, phone }) => {
-      localStorage.setItem(
-        "care_patient_token",
-        JSON.stringify({
-          token,
-          phoneNumber: phone,
-          createdAt: new Date().toISOString(),
-        }),
-      );
-    },
-    { token: access, phone: phoneNumber },
-  );
-}
-
-async function getStaffId(request: APIRequestContext) {
-  const staff = await request.get(
-    `${getApiUrl()}/api/v1/users/getcurrentuser/`,
-    { headers: getApiHeaders() },
-  );
-  expect(staff.ok()).toBe(true);
-  return ((await staff.json()) as { id: string }).id;
-}
-
 test.describe("Public booking search params", () => {
   test("patient select keeps the slot and the reason for a new patient", async ({
     page,
     request,
   }) => {
     const facilityId = getFacilityId();
-    const api = getApiUrl();
 
     await test.step("Sign in as a patient", async () => {
-      // Development backends accept this OTP (see `send_otp` in care).
-      const phoneNumber = `+91${faker.helpers.fromRegExp(/[6-9][0-9]{9}/)}`;
-      const sent = await request.post(`${api}/api/v1/otp/send/`, {
-        data: { phone_number: phoneNumber },
-      });
-      expect(sent.ok(), await sent.text()).toBe(true);
-      const login = await request.post(`${api}/api/v1/otp/login/`, {
-        data: { phone_number: phoneNumber, otp: "45612" },
-      });
-      expect(login.ok(), await login.text()).toBe(true);
-      const { access } = (await login.json()) as { access: string };
-
-      await page.addInitScript(
-        ({ token, phone }) => {
-          localStorage.setItem(
-            "care_patient_token",
-            JSON.stringify({
-              token,
-              phoneNumber: phone,
-              createdAt: new Date().toISOString(),
-            }),
-          );
-        },
-        { token: access, phone: phoneNumber },
-      );
+      await signInAsPatientApi(page, request);
     });
 
-    const staff = await request.get(`${api}/api/v1/users/getcurrentuser/`, {
-      headers: getApiHeaders(),
-    });
-    expect(staff.ok()).toBe(true);
-    const staffId = ((await staff.json()) as { id: string }).id;
+    const staffId = await getAdminUserId(request);
     const booking = `/facility/${facilityId}/appointments/${staffId}`;
     const search = new URLSearchParams({
       slotId: faker.string.uuid(),
@@ -112,9 +45,9 @@ test.describe("Public booking search params", () => {
   }) => {
     const facilityId = getFacilityId();
 
-    await signInAsPatient(page, request);
+    await signInAsPatientApi(page, request);
 
-    const staffId = await getStaffId(request);
+    const staffId = await getAdminUserId(request);
     const booking = `/facility/${facilityId}/appointments/${staffId}`;
     const search = new URLSearchParams({
       slotId: faker.string.uuid(),
@@ -136,9 +69,9 @@ test.describe("Public booking search params", () => {
   }) => {
     const facilityId = getFacilityId();
 
-    await signInAsPatient(page, request);
+    await signInAsPatientApi(page, request);
 
-    const staffId = await getStaffId(request);
+    const staffId = await getAdminUserId(request);
     const booking = `/facility/${facilityId}/appointments/${staffId}`;
 
     await page.goto(`${booking}/book-appointment`);
