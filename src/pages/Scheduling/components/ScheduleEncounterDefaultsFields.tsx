@@ -18,7 +18,7 @@ import { QuestionnaireSearch } from "@/components/Questionnaire/QuestionnaireSea
 
 import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 import { ReferralDefaultCareTeam } from "@/pages/Facility/settings/referrals/ReferralDefaultCareTeam";
-import { CareTeamResponse } from "@/types/careTeam/careTeam";
+import { CareTeamDraftMember } from "@/types/careTeam/careTeam";
 import { EncounterClass } from "@/types/emr/encounter/encounter";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import questionnaireApi from "@/types/questionnaire/questionnaireApi";
@@ -36,8 +36,9 @@ interface Props {
   onOrganizationsChange: (organizations: string[]) => void;
   /** Records for the saved organization IDs, so the selector can label them. */
   currentOrganizations?: FacilityOrganizationRead[];
-  careTeam: CareTeamResponse[];
-  onCareTeamChange: (careTeam: CareTeamResponse[]) => void;
+  careTeam: CareTeamDraftMember[];
+  onCareTeamChange: (careTeam: CareTeamDraftMember[]) => void;
+  showCareTeamErrors?: boolean;
   questionnaireId: string | null;
   onQuestionnaireChange: (questionnaireId: string | null) => void;
   disabled?: boolean;
@@ -53,6 +54,7 @@ export function ScheduleEncounterDefaultsFields({
   currentOrganizations,
   careTeam,
   onCareTeamChange,
+  showCareTeamErrors,
   questionnaireId,
   onQuestionnaireChange,
   disabled,
@@ -94,6 +96,7 @@ export function ScheduleEncounterDefaultsFields({
         facilityId={facilityId}
         value={careTeam}
         onChange={onCareTeamChange}
+        showErrors={showCareTeamErrors}
         disabled={disabled}
         title={t("care_team")}
         description={t("schedule_default_care_team_help")}
