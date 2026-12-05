@@ -102,7 +102,8 @@ function LeafBlock({
 
   const containerClassName = cn(
     "space-y-1.5",
-    depth <= 1 && "relative rounded-lg border border-gray-200 bg-white p-3.5",
+    depth <= 1 &&
+      "relative rounded-lg border border-border bg-soft-background p-3.5",
     sanitizeStylingClasses(question.styling_metadata?.containerClasses),
   );
 
