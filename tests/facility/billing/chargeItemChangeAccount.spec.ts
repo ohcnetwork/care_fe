@@ -140,9 +140,10 @@ test.describe("Charge item change account", () => {
       await chargeItemRow(page, seed.billed)
         .getByRole("button", { name: "More Actions" })
         .click();
+      // A billed item can't be edited from the account.
       await expect(
         page.getByRole("menuitem", { name: "Edit", exact: true }),
-      ).toBeVisible();
+      ).toBeDisabled();
       await expect(
         page.getByRole("menuitem", { name: "Change Account" }),
       ).toHaveCount(0);
