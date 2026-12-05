@@ -1,6 +1,12 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
+import {
+  pastProcedures,
+  procedureRow,
+} from "tests/facility/patient/encounter/procedures/procedureUi";
+import { visibleText } from "tests/helper/clinicalRecordsUi";
 import { listProcedures, seedProcedures } from "tests/helper/procedure";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
@@ -155,23 +161,28 @@ test.describe("Procedure Questionnaire", () => {
 
   test("lists recorded procedures in clinical history", async ({ page }) => {
     const procedureName = faker.helpers.arrayElement(HISTORY_PROCEDURES);
+    // Its own patient, so the list holds only this run's procedure.
+    const own = await createQuestionnaireEncounter(facilityId);
     await seedProcedure(
-      patientId,
-      encounterId,
+      own.patientId,
+      own.encounterId,
       procedureName,
       `History ${faker.string.alphanumeric(10)}`,
     );
 
     await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/history/procedures`,
+      `/facility/${facilityId}/patient/${own.patientId}/history/procedures`,
     );
 
+    const tab = pastProcedures(page);
     await expect(
-      page.getByRole("heading", { name: "Past Procedures" }),
+      tab.getByRole("heading", { name: "Past Procedures" }),
     ).toBeVisible();
     // Cards and the table both render each row; one is hidden per viewport.
-    await expect(
-      page.getByText(procedureName).filter({ visible: true }).first(),
-    ).toBeVisible();
+    await expect(visibleText(tab, procedureName)).toHaveCount(1);
+    const row = procedureRow(tab, procedureName);
+    await expect(row.status).toHaveText("Completed");
+    await expect(row.outcome).toHaveText("-");
+    await expect(row.date).toHaveText("Around 2015");
   });
 });
