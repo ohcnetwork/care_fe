@@ -332,8 +332,8 @@ test.describe("Medication Request Questionnaire", () => {
     await page.getByPlaceholder("Type eg. 1-0-1").fill(frequencyData.input);
     await page.getByRole("option", { name: frequencyData.display }).click();
 
-    const pastStart = page.getByText("The start date is in the past");
-    await expect(pastStart).toHaveCount(0);
+    const pastDates = page.getByText("These dates are in the past");
+    await expect(pastDates).toHaveCount(0);
 
     await test.step("Pick the 3rd to the 12th of last month", async () => {
       await page.getByRole("textbox", { name: "Duration" }).click();
@@ -351,7 +351,7 @@ test.describe("Medication Request Questionnaire", () => {
       await popover.getByRole("button", { name: "Apply" }).click();
     });
 
-    await expect(pastStart).toBeVisible();
+    await expect(pastDates).toBeVisible();
 
     await page.getByRole("button", { name: "Save Changes" }).click();
     await expect(

@@ -1,3 +1,5 @@
+import { startOfToday } from "date-fns";
+
 import { Code } from "@/types/base/code/code";
 import {
   PrescriptionCreate,
@@ -209,15 +211,16 @@ function periodBoundToLocalDate(iso: string, endOfDay = false): Date {
   return new Date(`${dateOnly(iso)}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
 }
 
-/** True when fixed dates start before today (local calendar). */
-export function startsBeforeToday(
+/** Warning key for fixed dates before today (local calendar), or null. */
+export function getPastPeriodWarning(
   repeat?: RepeatBoundFields,
-  now = new Date(),
-): boolean {
+): "dates_in_past" | "past_start_date" | null {
   const bounds = getTimingBounds(repeat);
-  if (bounds?.type !== "period" || !bounds.value.start) return false;
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return periodBoundToLocalDate(bounds.value.start) < today;
+  if (bounds?.type !== "period" || !bounds.value.start) return null;
+  const today = startOfToday();
+  const { start, end } = bounds.value;
+  if (end && periodBoundToLocalDate(end) < today) return "dates_in_past";
+  return periodBoundToLocalDate(start) < today ? "past_start_date" : null;
 }
 
 function formatBoundDate(iso?: string): string {

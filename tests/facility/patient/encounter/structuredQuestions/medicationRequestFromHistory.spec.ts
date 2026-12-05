@@ -16,6 +16,7 @@ const IBUPROFEN = {
 
 type Medicine = typeof ASPIRIN;
 
+const PAST_DATES = "These dates are in the past";
 const PAST_START = "The start date is in the past";
 
 interface Bounds {
@@ -296,13 +297,13 @@ test.describe("Re-prescribing from medication history", () => {
       }),
     ]);
     const templateName = `E2E Fixed dates ${faker.string.alphanumeric(8)}`;
-    const pastStart = page.getByText(PAST_START);
+    const pastDates = page.getByText(PAST_DATES);
 
     await addFromHistory(page, [IBUPROFEN]);
-    await expect(pastStart).toHaveCount(1);
+    await expect(pastDates).toHaveCount(1);
     await expect(
       page.getByRole("textbox", { name: "Duration" }),
-    ).toHaveAccessibleDescription(PAST_START);
+    ).toHaveAccessibleDescription(PAST_DATES);
 
     await test.step("Save the copy as a new template", async () => {
       await page.getByRole("button", { name: "Medication actions" }).click();
@@ -323,7 +324,7 @@ test.describe("Re-prescribing from medication history", () => {
       await expect(page.getByRole("textbox", { name: "Duration" })).toHaveCount(
         2,
       );
-      await expect(pastStart).toHaveCount(2);
+      await expect(pastDates).toHaveCount(2);
     });
 
     await save(page);
@@ -370,7 +371,7 @@ test.describe("Re-prescribing from medication history", () => {
       await popover.getByRole("button", { name: "Apply" }).click();
     });
 
-    await expect(page.getByText(PAST_START)).toBeVisible();
+    await expect(page.getByText(PAST_DATES)).toBeVisible();
 
     await save(page);
 
@@ -435,11 +436,11 @@ test.describe("Re-prescribing from medication history", () => {
       .getByRole("button", { name: "Expand medication" })
       .locator('xpath=ancestor::*[@data-slot="card"][1]');
     await expect(collapsedCard).toHaveCount(1);
-    await expect(collapsedCard.getByText(PAST_START)).toBeVisible();
+    await expect(collapsedCard.getByText(PAST_DATES)).toBeVisible();
     // The open copy's Duration is a button on a phone.
     await expect(
       page.getByRole("combobox", { name: "Duration" }),
-    ).toHaveAccessibleDescription(PAST_START);
+    ).toHaveAccessibleDescription(PAST_DATES);
   });
 
   test("an as-needed copy saves with its past dates kept", async ({ page }) => {
@@ -455,7 +456,7 @@ test.describe("Re-prescribing from medication history", () => {
 
     await addFromHistory(page, [IBUPROFEN]);
     await expect(page.getByRole("textbox", { name: "Duration" })).toBeEnabled();
-    await expect(page.getByText(PAST_START)).toBeVisible();
+    await expect(page.getByText(PAST_DATES)).toBeVisible();
 
     await save(page);
 

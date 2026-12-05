@@ -79,6 +79,7 @@ import {
   buildTimingForTextDosage,
   displayMedicationName,
   DoseRange,
+  getPastPeriodWarning,
   getTimingBounds,
   INACTIVE_MEDICATION_STATUSES,
   MEDICATION_REQUEST_INTENT,
@@ -88,7 +89,6 @@ import {
   MedicationRequestRead,
   MedicationRequestTemplateSpec,
   parseMedicationStringToRequest,
-  startsBeforeToday,
   sumManSlots,
   timingBoundsToRepeat,
   validateTimingBounds,
@@ -1370,6 +1370,12 @@ export function MedicationRequestQuestion({
                                       {medication.dosage_instruction.map(
                                         (di, dIdx) => {
                                           const freq = formatFrequency(di);
+                                          const pastWarning =
+                                            !medication.id && !disabled
+                                              ? getPastPeriodWarning(
+                                                  di?.timing?.repeat,
+                                                )
+                                              : null;
                                           return (
                                             <div key={dIdx}>
                                               {di?.dose_and_rate
@@ -1385,15 +1391,11 @@ export function MedicationRequestQuestion({
 
                                               {formatDuration(di) &&
                                                 ` · ${formatDuration(di)}`}
-                                              {!medication.id &&
-                                                !disabled &&
-                                                startsBeforeToday(
-                                                  di?.timing?.repeat,
-                                                ) && (
-                                                  <div className="text-amber-700">
-                                                    {t("past_start_date")}
-                                                  </div>
-                                                )}
+                                              {pastWarning && (
+                                                <div className="text-amber-700">
+                                                  {t(pastWarning)}
+                                                </div>
+                                              )}
                                             </div>
                                           );
                                         },
@@ -1566,7 +1568,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
   const desktopLayout = useBreakpoints({ lg: true, default: false });
   const isReadOnly = !!medication.id;
   const { hasError } = useFieldError(questionId, errors, index);
-  const pastStartId = useId();
+  const pastDateId = useId();
 
   const handleUpdateDosageInstruction = (
     dosageIndex: number,
@@ -1943,12 +1945,11 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
           const bounds = getTimingBounds(di?.timing?.repeat);
-          const pastStart =
-            !disabled &&
-            !isReadOnly &&
-            !hasError(fieldKey) &&
-            startsBeforeToday(di?.timing?.repeat);
-          const pastStartWarningId = `${pastStartId}-${dIdx}`;
+          const pastWarning =
+            !disabled && !isReadOnly && !hasError(fieldKey)
+              ? getPastPeriodWarning(di?.timing?.repeat)
+              : null;
+          const pastWarningId = `${pastDateId}-${dIdx}`;
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -2007,8 +2008,8 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                   disabled || isReadOnly || (di?.as_needed_boolean && !bounds)
                 }
                 hasError={hasError(fieldKey)}
-                className={cn(pastStart && "border-amber-500")}
-                aria-describedby={pastStart ? pastStartWarningId : undefined}
+                className={cn(pastWarning && "border-amber-500")}
+                aria-describedby={pastWarning ? pastWarningId : undefined}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -2016,12 +2017,9 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 errors={errors}
                 index={index}
               />
-              {pastStart && (
-                <p
-                  id={pastStartWarningId}
-                  className="mt-1 text-sm text-amber-700"
-                >
-                  {t("past_start_date")}
+              {pastWarning && (
+                <p id={pastWarningId} className="mt-1 text-sm text-amber-700">
+                  {t(pastWarning)}
                 </p>
               )}
             </div>
