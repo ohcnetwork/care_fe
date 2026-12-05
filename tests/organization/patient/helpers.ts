@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 
 /**
  * Get the patient name from the first encounter card on All Encounters.
@@ -22,12 +23,11 @@ export async function getPatientNameFromCard(page: Page): Promise<string> {
  * Navigate to an organization's patient page
  * Goes through: Home -> Governance -> Organization -> Patients -> First Patient
  */
-export async function navigateToOrganizationPatient(page: Page) {
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: /facility with patients/i })
-    .first()
-    .click();
+export async function navigateToOrganizationPatient(
+  page: Page,
+  facilityId: string,
+) {
+  await page.goto(`/facility/${facilityId}/overview`);
 
   // The sidebar may already be expanded; only expand it when collapsed.
   const sidebarToggle = page.getByRole("button", {
@@ -45,16 +45,7 @@ export async function navigateToOrganizationPatient(page: Page) {
   const patientName = await getPatientNameFromCard(page);
 
   // Navigate to organization
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Governance" }).click();
-
-  // Click first organization
-  const orgLink = page
-    .getByRole("link")
-    .filter({ hasText: /Government/i })
-    .first();
-  await orgLink.click();
-  await page.waitForURL(/\/organization\/([^/]+)/);
+  await openFixtureGovernmentOrganization(page);
 
   // Go to Patients section
   await page.getByRole("tab", { name: "Patients" }).click();
