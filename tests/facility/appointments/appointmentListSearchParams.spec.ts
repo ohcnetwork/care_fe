@@ -256,8 +256,7 @@ test.describe("Appointment list search params", () => {
       if (!/\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname))
         return;
       if (!response.ok()) failed.push(response.url());
-      if (url.searchParams.get("resource_ids")?.includes(userId))
-        unscheduled.push(response.url());
+      if (url.search.includes(userId)) unscheduled.push(response.url());
     });
 
     await test.step("Shows the empty list for the current user", async () => {
@@ -289,6 +288,33 @@ test.describe("Appointment list search params", () => {
       expect(unscheduled).toHaveLength(0);
       expect(failed).toHaveLength(0);
     });
+  });
+
+  test("still requests a practitioner's appointments when the practitioner lookup fails", async ({
+    page,
+    request,
+  }) => {
+    const doctorId = await scheduledPractitionerId(request, facilityId);
+    await page.route("**/appointments/available_users/**", (route) =>
+      route.fulfill({ status: 500, body: "{}" }),
+    );
+
+    // Either view asks for the doctor's appointments, so no view switch.
+    const appointmentsRequest = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        /\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname) &&
+        url.searchParams.get("resource_ids") === doctorId
+      );
+    });
+    await page.goto(
+      listUrl({
+        practitioners: doctorId,
+        date_from: "2026-01-01",
+        date_to: "2026-01-20",
+      }),
+    );
+    expect((await appointmentsRequest).ok()).toBe(true);
   });
 
   test("writes the auto refresh switch to the URL", async ({

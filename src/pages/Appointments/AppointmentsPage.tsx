@@ -230,8 +230,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
     practitionerIds.includes(r.id),
   );
   // The URL may name users without a schedule here (the default is the current
-  // user), and the API rejects those, so only query the schedulable ones.
-  const schedulablePractitionerIds = practitioners?.map((p) => p.id) ?? [];
+  // user), and the API rejects those, so only query the schedulable ones. If
+  // that lookup failed, query the URL's ids and let the API decide.
+  const schedulablePractitionerIds =
+    practitioners?.map((p) => p.id) ?? practitionerIds;
   const resourceIds = resourceId ?? schedulablePractitionerIds.join(",");
 
   // Enabled only if filtered by a practitioner and a single day
@@ -505,7 +507,6 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
       ) : (
         <AppointmentRow
           updateQuery={updateQuery}
-          practitioners={qParams.practitioners || null}
           slot={qParams.slot}
           page={qParams.page}
           date_from={qParams.date_from}
@@ -797,7 +798,6 @@ function AppointmentCard({
 
 function AppointmentRow(props: {
   page?: number;
-  practitioners: string | null;
   Pagination: ({
     totalCount,
     noMargin,
@@ -828,7 +828,7 @@ function AppointmentRow(props: {
       facilityId,
       props.status,
       props.page,
-      props.practitioners,
+      props.resourceIds.join(","),
       props.slot,
       props.date_from,
       props.date_to,
@@ -841,7 +841,6 @@ function AppointmentRow(props: {
       queryParams: {
         status: props.status ?? "booked",
         slot: props.slot,
-        user: props.practitioners ?? undefined,
         date_after: props.date_from,
         date_before: props.date_to,
         tags: props.tags,
