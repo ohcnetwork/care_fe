@@ -62,6 +62,7 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
     await expect(
       page.getByRole("dialog", { name: "Collect Payment" }),
     ).toBeVisible();
+    await expect(page.getByText(/^Status: /)).toHaveText("Status: In Progress");
     await expect(page).not.toHaveURL(/autoAdvanceStatus|collectPayment/);
     expect(orderUrls.join("\n")).toMatch(
       /autoAdvanceStatus=true&collectPayment=[0-9a-f-]+/,
