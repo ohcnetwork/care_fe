@@ -1,12 +1,19 @@
-import { expect, test } from "@playwright/test";
-import { format, subDays, subHours } from "date-fns";
+import { expect, test, type Page } from "@playwright/test";
+import { format, set, subDays, subHours } from "date-fns";
+import {
+  openEncounterActions,
+  sidePanelTab,
+} from "tests/facility/patient/encounter/encounterLifecycle";
 import {
   ConsentEncounter,
+  consentCardDateTime,
+  consentCardValue,
   consentCards,
   createConsentEncounter,
   createConsentWithFiles,
   createTestConsent,
   goToConsentsTab,
+  openConsentDetail,
 } from "tests/helper/consent";
 import { expectToast } from "tests/helper/ui";
 
@@ -166,6 +173,152 @@ test.describe("Consent list", () => {
         await expect(cards).toHaveCount(1);
         await expect(cards.getByText(BLOOD_REPORT)).toBeVisible();
       });
+    });
+
+    // fill() sets the whole value at once, so it hides what happens to a
+    // user who types. The first key resets the list to page 1 (updateQuery),
+    // the list query reloads and <Loading/> replaces the tab, so the search
+    // box unmounts and loses focus: the other keys go nowhere.
+    test.fixme(
+      'type "blood" key by key → the box keeps the text and filters',
+      // Expected: the box shows "blood" and one card. Actual: it shows "b"
+      // (src/pages/Encounters/tabs/consents.tsx:183-186 resets the page,
+      // and :188-190 renders <Loading/> in place of the box while the list
+      // reloads).
+      async ({ page }) => {
+        const search = page.getByPlaceholder("Search existing consent");
+
+        await test.step('Type "blood" one key at a time', async () => {
+          await search.click();
+          await search.pressSequentially("blood");
+        });
+
+        await test.step("The box keeps the text and only the match is listed", async () => {
+          await expect(search).toHaveValue("blood");
+          await expect(search).toBeFocused();
+          const cards = consentCards(page);
+          await expect(cards).toHaveCount(1);
+          await expect(cards.getByText(BLOOD_REPORT)).toBeVisible();
+        });
+      },
+    );
+  });
+
+  test("card shows Consent Given On with its time, and N/A for an unset Valid Period date", async ({
+    page,
+  }) => {
+    const given = set(subDays(new Date(), 3), {
+      hours: 15,
+      minutes: 30,
+      seconds: 0,
+      milliseconds: 0,
+    });
+
+    await test.step("Seed a consent with no end, and one with no period", async () => {
+      await createTestConsent(encounter, {
+        category: "research",
+        date: given.toISOString(),
+        period: { start: given.toISOString() },
+      });
+      await createTestConsent(encounter, {
+        category: "dnr",
+        date: given.toISOString(),
+        period: {},
+      });
+      await goToConsentsTab(page, encounter.consentsUrl);
+      await expect(consentCards(page)).toHaveCount(2);
+    });
+
+    await test.step("The open-ended consent shows its start and N/A", async () => {
+      const card = consentCards(page).filter({ hasText: "RESEARCH" });
+      await expect(consentCardValue(card, "Consent Given On")).toHaveText(
+        consentCardDateTime(given),
+      );
+      await expect(consentCardValue(card, "Valid Period")).toHaveText(
+        `${consentCardDateTime(given)} - N/A`,
+      );
+      await expect(card.getByText("Expired", { exact: true })).toHaveCount(0);
+    });
+
+    await test.step("The consent without a period shows N/A for both dates", async () => {
+      const card = consentCards(page).filter({
+        hasText: "DO NOT RESUSCITATE",
+      });
+      await expect(consentCardValue(card, "Consent Given On")).toHaveText(
+        consentCardDateTime(given),
+      );
+      await expect(consentCardValue(card, "Valid Period")).toHaveText(
+        "N/A - N/A",
+      );
+    });
+  });
+
+  test("Consents tab opens from g c, Encounter Actions and Manage Consents, and Back returns from details", async ({
+    page,
+  }) => {
+    const overviewUrl = encounter.consentsUrl.replace(
+      /\/consents$/,
+      "/updates",
+    );
+    const consentsTab = page.getByRole("tab", {
+      name: "Consents",
+      exact: true,
+    });
+
+    /** Open the encounter on its Overview tab. */
+    async function openOverview() {
+      await page.goto(overviewUrl);
+      await expect(
+        page.getByRole("tab", { name: "Overview", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+    }
+
+    /** The Consents tab is open and lists the seeded consent. */
+    async function expectConsentsTab(p: Page) {
+      await expect(p).toHaveURL(new RegExp(`${encounter.consentsUrl}$`));
+      await expect(consentsTab).toHaveAttribute("aria-selected", "true");
+      await expect(consentCards(p)).toHaveCount(1);
+      await expect(
+        p.getByRole("button", { name: "Add Consent", exact: true }),
+      ).toBeVisible();
+    }
+
+    await createTestConsent(encounter, { category: "acd" });
+
+    await test.step("g c on the encounter page", async () => {
+      await openOverview();
+      await page.keyboard.press("g");
+      await page.keyboard.press("c");
+      await expectConsentsTab(page);
+    });
+
+    await test.step("Encounter Actions → Go to → Consents", async () => {
+      await openOverview();
+      const dialog = await openEncounterActions(page);
+      await dialog
+        .getByRole("group", { name: "Go to", exact: true })
+        .getByRole("option", { name: /^Consents/ })
+        .click();
+      await expectConsentsTab(page);
+    });
+
+    await test.step("Overview → Actions → Manage Consents", async () => {
+      await openOverview();
+      await sidePanelTab(page, "Actions").click();
+      await page
+        .getByRole("tabpanel", { name: "Actions", exact: true })
+        .getByRole("button", { name: "Manage Consents" })
+        .click();
+      await expectConsentsTab(page);
+    });
+
+    await test.step("Back on the consent details returns to the Consents tab", async () => {
+      await openConsentDetail(page);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expectConsentsTab(page);
+      await expect(
+        consentCards(page).getByText("ADVANCE DIRECTIVE", { exact: true }),
+      ).toBeVisible();
     });
   });
 });
