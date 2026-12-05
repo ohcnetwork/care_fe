@@ -348,13 +348,24 @@ test.describe("Appointment list search params", () => {
     request,
   }) => {
     const userId = await currentUserId(request);
+    const doctorId = await scheduledPractitionerId(request, facilityId);
+    const filters = {
+      date_from: "2026-01-01",
+      date_to: "2026-01-20",
+      status: "fulfilled",
+    };
+
+    await test.step("Disables print for a practitioner without a schedule", async () => {
+      await page.goto(listUrl({ ...filters, practitioners: userId }));
+      await listTab(page).click();
+      await expect(
+        page.getByRole("button", { name: /^print/i }),
+      ).toBeDisabled();
+    });
+
+    // The bookmarked pair includes admin, who has no schedule.
     await page.goto(
-      listUrl({
-        practitioners: userId,
-        date_from: "2026-01-01",
-        date_to: "2026-01-20",
-        status: "fulfilled",
-      }),
+      listUrl({ ...filters, practitioners: `${userId},${doctorId}` }),
     );
     await listTab(page).click();
 
@@ -365,18 +376,18 @@ test.describe("Appointment list search params", () => {
         url.searchParams.get("status") === "fulfilled" &&
         url.searchParams.get("date_after") === "2026-01-01" &&
         url.searchParams.get("date_before") === "2026-01-20" &&
-        url.searchParams.get("user") === userId &&
+        url.searchParams.get("resource_ids") === doctorId &&
         url.searchParams.get("limit") !== "15"
       );
     });
     await page.getByRole("link", { name: /^print/i }).click();
-    await printRequest;
+    expect((await printRequest).ok()).toBe(true);
 
     await expect(page).toHaveURL(
       (url) =>
         url.pathname === `/facility/${facilityId}/appointments/print` &&
         url.searchParams.get("status") === "fulfilled" &&
-        url.searchParams.get("practitioners") === userId &&
+        url.searchParams.get("practitioners") === doctorId &&
         url.searchParams.get("date_from") === "2026-01-01" &&
         url.searchParams.get("date_to") === "2026-01-20",
     );
