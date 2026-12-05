@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CreateInvoiceSheet } from "@/pages/Facility/billing/account/components/CreateInvoiceSheet";
+import { InvoiceSheet } from "@/pages/Facility/billing/account/components/InvoiceSheet";
 import AddMultipleChargeItemsSheet from "@/pages/Facility/services/serviceRequests/components/AddMultipleChargeItemsSheet";
 import { ChargeItemCard } from "@/pages/Facility/services/serviceRequests/components/ChargeItemCard";
 
@@ -41,6 +42,8 @@ interface ChargeItemsSectionProps {
   viewOnly?: boolean;
   /** One summary line (count, total, payment) that expands to the items. */
   compact?: boolean;
+  /** Show the created invoice in the sheet, to issue and collect payment without leaving the page. */
+  inlineInvoice?: boolean;
   className?: string;
 }
 
@@ -53,6 +56,7 @@ export function ChargeItemsSection({
   encounterId,
   viewOnly = false,
   compact = false,
+  inlineInvoice = false,
   className,
 }: ChargeItemsSectionProps) {
   const { t } = useTranslation();
@@ -62,7 +66,7 @@ export function ChargeItemsSection({
   const [isMultiAddOpen, setIsMultiAddOpen] = useState(false);
   const [isInvoiceSheetOpen, setIsInvoiceSheetOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-
+  const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(null);
   const { data: chargeItems } = useQuery({
     // Every page: the list, total and unpaid count need all items
     queryKey: ["chargeItems", facilityId, resourceId, "all"],
@@ -223,6 +227,7 @@ export function ChargeItemsSection({
                 key={chargeItem.id}
                 chargeItem={chargeItem}
                 sourceUrl={sourceUrl}
+                onOpenInvoice={inlineInvoice ? setOpenInvoiceId : undefined}
               />
             </CardContent>
           ))}
@@ -234,7 +239,13 @@ export function ChargeItemsSection({
           facilityId={facilityId}
           accountId={account?.results[0]?.id ?? ""}
           open={isInvoiceSheetOpen}
-          onOpenChange={() => setIsInvoiceSheetOpen(false)}
+          onOpenChange={() => {
+            // The invoice may have been issued or paid from inside the sheet
+            queryClient.invalidateQueries({
+              queryKey: ["chargeItems", facilityId, resourceId],
+            });
+            setIsInvoiceSheetOpen(false);
+          }}
           scope={{
             kind: "service_resource",
             serviceResource: serviceResourceType,
@@ -247,6 +258,21 @@ export function ChargeItemsSection({
             setIsInvoiceSheetOpen(false);
           }}
           sourceUrl={sourceUrl}
+          showInvoiceAfterCreate={inlineInvoice}
+        />
+      )}
+      {openInvoiceId && (
+        <InvoiceSheet
+          facilityId={facilityId}
+          invoiceId={openInvoiceId}
+          open
+          onOpenChange={() => {
+            // The invoice may have been issued or paid from inside the sheet
+            queryClient.invalidateQueries({
+              queryKey: ["chargeItems", facilityId, resourceId],
+            });
+            setOpenInvoiceId(null);
+          }}
         />
       )}
       {account?.results[0]?.id && (

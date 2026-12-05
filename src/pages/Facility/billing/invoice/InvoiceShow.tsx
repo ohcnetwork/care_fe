@@ -109,14 +109,29 @@ function InvoiceShow({
   facilityId,
   invoiceId,
   paymentType,
+  embedded = false,
+  initialPaymentOpen = false,
 }: {
   facilityId: string;
   invoiceId: string;
   paymentType?: "pay";
+  /** Rendered inside a sheet: no page chrome, and payment opens without routing. */
+  embedded?: boolean;
+  /** When embedded, open the payment sheet on mount. */
+  initialPaymentOpen?: boolean;
 }) {
   const { t } = useTranslation();
   const [qParams] = useQueryParams(invoiceShowSearch);
+  const [isEmbeddedPaymentOpen, setIsEmbeddedPaymentOpen] =
+    useState(initialPaymentOpen);
+  const isPaymentOpen = embedded
+    ? isEmbeddedPaymentOpen
+    : paymentType === "pay";
   const openPaymentSheet = () => {
+    if (embedded) {
+      setIsEmbeddedPaymentOpen(true);
+      return;
+    }
     navigate({
       to: "/facility/$facilityId/billing/invoices/$invoiceId/pay",
       params: { facilityId, invoiceId },
@@ -126,6 +141,10 @@ function InvoiceShow({
     });
   };
   const closePaymentSheet = () => {
+    if (embedded) {
+      setIsEmbeddedPaymentOpen(false);
+      return;
+    }
     navigate({
       to: "/facility/$facilityId/billing/invoices/$invoiceId",
       params: { facilityId, invoiceId },
@@ -369,71 +388,78 @@ function InvoiceShow({
       message={t("loading_medication_details")}
     >
       <div className="space-y-8 relative">
-        <div className="flex items-start justify-between flex-col sm:flex-row gap-4 sm:items-center border-b-3 border-double pb-4">
-          <div className="flex gap-3 sm:gap-6 flex-col md:flex-row">
-            <BackButton variant="link" className="px-0 justify-start">
-              <ChevronLeft />
-              <span>{t("back")}</span>
-            </BackButton>
-            <div className="h-auto w-px bg-gray-300" aria-hidden="true" />
-            <div>
-              <label className="text-gray-700 text-sm font-medium">
-                {t("patient_name")}
-              </label>
-              <Link
-                to="/facility/$facilityId/patients/home"
-                params={{ facilityId }}
-                search={{
-                  phone_number: invoice.account.patient.phone_number,
-                  year_of_birth:
-                    invoice.account.patient.year_of_birth?.toString() || "",
-                  partial_id: invoice.account.patient.id.slice(0, 5),
-                }}
-              >
-                <div className="font-semibold text-gray-950 underline">
-                  {invoice.account.patient.name}
-                  <SquareArrowOutUpRight className="ml-1 size-4 inline" />
-                </div>
-              </Link>
-            </div>
+        <div
+          className={cn(
+            "flex items-start justify-between flex-col sm:flex-row gap-4 sm:items-center",
+            embedded ? "sm:justify-end" : "border-b-3 border-double pb-4",
+          )}
+        >
+          {!embedded && (
+            <div className="flex gap-3 sm:gap-6 flex-col md:flex-row">
+              <BackButton variant="link" className="px-0 justify-start">
+                <ChevronLeft />
+                <span>{t("back")}</span>
+              </BackButton>
+              <div className="h-auto w-px bg-gray-300" aria-hidden="true" />
+              <div>
+                <label className="text-gray-700 text-sm font-medium">
+                  {t("patient_name")}
+                </label>
+                <Link
+                  to="/facility/$facilityId/patients/home"
+                  params={{ facilityId }}
+                  search={{
+                    phone_number: invoice.account.patient.phone_number,
+                    year_of_birth:
+                      invoice.account.patient.year_of_birth?.toString() || "",
+                    partial_id: invoice.account.patient.id.slice(0, 5),
+                  }}
+                >
+                  <div className="font-semibold text-gray-950 underline">
+                    {invoice.account.patient.name}
+                    <SquareArrowOutUpRight className="ml-1 size-4 inline" />
+                  </div>
+                </Link>
+              </div>
 
-            <div>
-              <label className="text-gray-700 text-sm font-medium">
-                {t("account")}
-              </label>
-              <Link
-                to="/facility/$facilityId/billing/account/$accountId"
-                params={{ facilityId, accountId: invoice.account.id }}
-              >
-                <div className="font-semibold text-gray-950 underline">
-                  {invoice.account.name}
-                  <SquareArrowOutUpRight className="ml-1 size-4 inline" />
-                </div>
-              </Link>
-            </div>
-            <div className="flex flex-row gap-6">
               <div>
                 <label className="text-gray-700 text-sm font-medium">
-                  {t("amount_due")}
+                  {t("account")}
                 </label>
-                <div className="font-semibold text-gray-950">
-                  <MonetaryDisplay amount={invoice.account.total_balance} />
-                </div>
+                <Link
+                  to="/facility/$facilityId/billing/account/$accountId"
+                  params={{ facilityId, accountId: invoice.account.id }}
+                >
+                  <div className="font-semibold text-gray-950 underline">
+                    {invoice.account.name}
+                    <SquareArrowOutUpRight className="ml-1 size-4 inline" />
+                  </div>
+                </Link>
               </div>
-              <div>
-                <label className="text-gray-700 text-sm font-medium">
-                  {t("status")}
-                </label>
-                <div className="font-semibold text-gray-950">
-                  <Badge
-                    variant={ACCOUNT_STATUS_COLORS[invoice.account.status]}
-                  >
-                    {t(invoice.account.status)}
-                  </Badge>
+              <div className="flex flex-row gap-6">
+                <div>
+                  <label className="text-gray-700 text-sm font-medium">
+                    {t("amount_due")}
+                  </label>
+                  <div className="font-semibold text-gray-950">
+                    <MonetaryDisplay amount={invoice.account.total_balance} />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-gray-700 text-sm font-medium">
+                    {t("status")}
+                  </label>
+                  <div className="font-semibold text-gray-950">
+                    <Badge
+                      variant={ACCOUNT_STATUS_COLORS[invoice.account.status]}
+                    >
+                      {t(invoice.account.status)}
+                    </Badge>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           <div className="flex gap-2 flex-col sm:flex-row w-full sm:w-auto">
             {invoice?.status === InvoiceStatus.draft && (
@@ -1478,7 +1504,7 @@ function InvoiceShow({
         </div>
 
         <PaymentReconciliationSheet
-          open={paymentType === "pay"}
+          open={isPaymentOpen}
           onOpenChange={(open) => !open && closePaymentSheet()}
           facilityId={facilityId}
           invoice={invoice}
@@ -1588,7 +1614,7 @@ function InvoiceShow({
           </div>
         </div>
 
-        {sourceUrl && (
+        {!embedded && sourceUrl && (
           <Alert className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-2xl w-full mx-auto shadow-lg rounded-lg p-0 bg-white border border-gray-200">
             <AlertTitle className="flex items-center justify-between gap-0">
               <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-l-lg p-4 flex-1">
