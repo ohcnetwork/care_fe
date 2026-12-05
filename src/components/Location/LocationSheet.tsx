@@ -1,4 +1,4 @@
-import dayjs from "dayjs";
+import { isBefore, startOfMinute } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -223,7 +223,10 @@ export function LocationSheet({
 
   const rejectIfBeforeEncounterStart = (start: Date) => {
     // The picker works in whole minutes, so ignore the encounter's seconds.
-    if (!encounterStart || !dayjs(start).isBefore(encounterStart, "minute"))
+    if (
+      !encounterStart ||
+      !isBefore(startOfMinute(start), startOfMinute(encounterStart))
+    )
       return false;
     toast.error(
       t("date_range_before_min", {

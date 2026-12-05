@@ -60,7 +60,7 @@ export function CollectedSpecimenRow({
   const specimenId = specimen.accession_identifier || specimen.id;
   const collectedAt =
     collection?.collected_date_time &&
-    formatDateTime(collection.collected_date_time, "hh:mm A, DD MMM YYYY");
+    formatDateTime(collection.collected_date_time, "hh:mm a, dd MMM yyyy");
   const collectedBy = collection?.collector_object
     ? formatName(collection.collector_object)
     : collection?.collector && t("unknown");

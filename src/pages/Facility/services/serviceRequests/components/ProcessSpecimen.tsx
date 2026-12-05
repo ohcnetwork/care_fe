@@ -135,7 +135,7 @@ export function ProcessSpecimen({
                 : process.description || null;
             const performed = [
               process.time_date_time &&
-                formatDateTime(process.time_date_time, "hh:mm A, DD MMM YYYY"),
+                formatDateTime(process.time_date_time, "hh:mm a, dd MMM yyyy"),
               process.performer_object && formatName(process.performer_object),
             ]
               .filter(Boolean)
