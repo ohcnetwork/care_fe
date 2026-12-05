@@ -1164,6 +1164,107 @@ test.describe("External delivery draft items", () => {
     expect(errors).toEqual([]);
   });
 
+  test("saves and cancels draft items with visible confirmations", async ({
+    page,
+  }) => {
+    const fixture = await createExternalDeliveryDraft(page);
+    const productName = fixture.product.product_knowledge.name;
+    const activeRows = page.locator("table tbody tr").filter({
+      has: page.getByRole("link", { name: productName, exact: true }),
+    });
+    const form = page.getByRole("form", {
+      name: "Pending changes",
+      exact: true,
+    });
+    const listItems = async () =>
+      (
+        await responseData<{ results: DeliveryItem[] }>(
+          await page.request.get(
+            `${fixture.apiUrl}/api/v1/supply_delivery/?order=${fixture.order.id}&facility=${fixture.facilityId}&ordering=created_date`,
+            { headers: fixture.headers },
+          ),
+        )
+      ).results;
+    await page.goto(fixture.deliveryUrl);
+    await expect(activeRows).toHaveCount(1);
+
+    await test.step("Saving an item from an existing batch confirms it and lists it In Progress", async () => {
+      await page.getByRole("button", { name: /^Add Item\b/ }).click();
+      await page.getByPlaceholder("Search Product Knowledge").fill(productName);
+      await page
+        .getByRole("option")
+        .filter({ has: page.getByText(productName, { exact: true }) })
+        .first()
+        .click();
+      await expect(form.getByPlaceholder("Batch #")).toHaveValue(fixture.batch);
+      await form
+        .getByRole("spinbutton", { name: "Pack Qty", exact: true })
+        .fill("1");
+      await form.getByRole("button", { name: /^Save Changes\b/ }).click();
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "1 item created successfully" }),
+      ).toBeVisible();
+      await expect(form).toBeHidden();
+      await expect(activeRows).toHaveCount(2);
+      const added = activeRows.last();
+      await expect(added).toContainText("In Progress");
+      await expect(added).toContainText("Normal");
+      // Requested Qty. is "-" for an item that answers no purchase order line.
+      await expect(added.getByRole("cell").nth(4)).toHaveText("-");
+    });
+
+    await test.step("Mark as Abandoned on an item confirms it and moves it behind the history toggle", async () => {
+      await activeRows
+        .last()
+        .getByRole("button", { name: "Actions", exact: true })
+        .click();
+      await page
+        .getByRole("menuitem", { name: "Mark as Abandoned", exact: true })
+        .click();
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "Status updated successfully" }),
+      ).toBeVisible();
+      await expect(activeRows).toHaveCount(1);
+      await page
+        .getByRole("button", { name: "Show cancelled items (3)" })
+        .click();
+      await expect(activeRows).toHaveCount(4);
+      await expect(activeRows.filter({ hasText: "Abandoned" })).toHaveCount(2);
+      await page.getByRole("button", { name: "Hide cancelled items" }).click();
+      const statuses = (await listItems()).map(({ status }) => status);
+      expect(statuses.filter((status) => status === "in_progress")).toEqual([
+        "in_progress",
+      ]);
+      expect(statuses.filter((status) => status === "abandoned")).toHaveLength(
+        2,
+      );
+    });
+
+    await test.step("Editing a saved item waits until the new row is saved or discarded", async () => {
+      await page.getByRole("button", { name: /^Add Item\b/ }).click();
+      await page.keyboard.press("Escape");
+      await expect(form).toBeVisible();
+      await activeRows
+        .first()
+        .getByRole("button", { name: "Actions", exact: true })
+        .click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await expect(
+        page.locator("li[data-sonner-toast]").filter({
+          hasText:
+            "Save or discard your item changes before updating this order.",
+        }),
+      ).toBeVisible();
+      await expect(activeRows.first()).not.toContainText("Editing");
+      await expect(form.getByPlaceholder("Batch #")).toHaveCount(1);
+      await expect(form.getByPlaceholder("Batch #")).toHaveValue("");
+    });
+  });
+
   for (const withoutPricingMetadata of [false, true]) {
     test(`${withoutPricingMetadata ? "persists a legacy total correction without inventing batch or pricing metadata" : "keeps the product and purchase price after a quantity-only edit for a priced product"}`, async ({
       page,
