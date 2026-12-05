@@ -7,7 +7,13 @@ import dayjs from "@/Utils/dayjs";
 
 import { formatRange, formatValue } from "./plotAxis";
 import { latestReference } from "./PlotChart";
-import { type PlotPoint, type PlotSeriesData, rangePairs } from "./plotData";
+import {
+  balanceReadings,
+  drawableReadings,
+  type PlotPoint,
+  type PlotSeriesData,
+  rangePairs,
+} from "./plotData";
 import {
   flagLabelKey,
   normalBand,
@@ -56,11 +62,26 @@ function byMinute(points: PlotPoint[]) {
   return cells;
 }
 
+/** What the entries of each minute add up to, in the unit of its latest entry. */
+function sumByMinute(points: PlotPoint[]) {
+  const latest = byMinute(points);
+  const sums = new Map<number, number>();
+  for (const point of points) {
+    const minute = minuteOf(point.time);
+    if (unitsMatch(point.unit, latest.get(minute)?.unit)) {
+      sums.set(minute, (sums.get(minute) ?? 0) + point.value);
+    }
+  }
+  return sums;
+}
+
 function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
-  const unit =
-    group.unit?.display ||
-    data.flatMap((series) => series.points)[0]?.unit?.display ||
-    "";
+  // The unit the chart draws or adds up in, so the table and the chart agree
+  // on which readings are in another unit.
+  const rowUnit = (
+    group.type === "balance" ? balanceReadings : drawableReadings
+  )(group, data).unit;
+  const unit = rowUnit?.display || rowUnit?.code || "";
   const rangeOf = (series?: PlotSeriesData) => {
     const normal = normalBand(latestReference(series)?.bands ?? []);
     return normal ? formatRange(normal, group.precision) : undefined;
@@ -69,7 +90,7 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
     formatValue(point.value, group.precision);
   // A reading in another unit keeps it, as values are not converted.
   const otherUnit = (point?: PlotPoint) =>
-    point?.unit && !unitsMatch(point.unit, group.unit)
+    point?.unit && !unitsMatch(point.unit, rowUnit)
       ? point.unit.display || point.unit.code
       : undefined;
 
@@ -96,9 +117,15 @@ function toRows(group: PlotGroup, data: PlotSeriesData[]): Row[] {
 
   return data.map((series) => {
     const cells = new Map<number, Cell>();
+    // A balance counts every entry, so its cells show what each minute adds
+    // up to, as its totals do.
+    const sums =
+      group.type === "balance" ? sumByMinute(series.points) : undefined;
     for (const [minute, point] of byMinute(series.points)) {
+      const sum = sums?.get(minute);
       cells.set(minute, {
-        text: format(point),
+        text:
+          sum === undefined ? format(point) : formatValue(sum, group.precision),
         flag: point.flag,
         interpretation: point.flag?.interpretation?.display,
         unit: otherUnit(point),

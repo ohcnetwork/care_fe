@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ import {
   vitalRowToConfig,
 } from "@/types/workspace/widgetMeasurements";
 
-import { ConfigItemCard, moveItem } from "./ConfigItemCard";
+import { ConfigItemCard, moveItem, useOpenItems } from "./ConfigItemCard";
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import { MeasurementCodesField } from "./MeasurementCodesField";
 import { MeasurementRangesEditor } from "./MeasurementRangesEditor";
@@ -72,7 +72,7 @@ export function VitalsRowsEditor({
   const { t } = useTranslation();
   const id = useId();
   const { data: plots } = useQuery(plotsConfigQueryOptions);
-  const [added, setAdded] = useState<number>();
+  const openRows = useOpenItems();
 
   const rows = isVitalsRowsDraft(config.rows) ? config.rows : undefined;
   const codes = isCodesDraft(config.codes) ? config.codes : undefined;
@@ -141,7 +141,7 @@ export function VitalsRowsEditor({
   const atLimit = codeCount >= VITALS_MAX_CODES;
   const addRow = (row: VitalsRowConfig) => {
     if (atLimit) return;
-    setAdded(rows.length);
+    openRows.setOpen(rows.length, true);
     setRows([...rows, row]);
   };
 
@@ -166,7 +166,8 @@ export function VitalsRowsEditor({
               index={index}
               count={rows.length}
               disabled={disabled}
-              defaultOpen={added === index}
+              open={openRows.isOpen(index)}
+              onOpenChange={(open) => openRows.setOpen(index, open)}
               onChange={(next) =>
                 setRows(
                   rows.map((item, position) =>
@@ -174,10 +175,14 @@ export function VitalsRowsEditor({
                   ),
                 )
               }
-              onMove={(offset) => setRows(moveItem(rows, index, offset))}
-              onRemove={() =>
-                setRows(rows.filter((_, position) => position !== index))
-              }
+              onMove={(offset) => {
+                openRows.moved(index, offset);
+                setRows(moveItem(rows, index, offset));
+              }}
+              onRemove={() => {
+                openRows.removed(index);
+                setRows(rows.filter((_, position) => position !== index));
+              }}
             />
           </li>
         ))}
@@ -251,7 +256,8 @@ interface RowCardProps {
   index: number;
   count: number;
   disabled: boolean;
-  defaultOpen: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChange: (row: VitalsRowConfig) => void;
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
@@ -262,7 +268,8 @@ function RowCard({
   index,
   count,
   disabled,
-  defaultOpen,
+  open,
+  onOpenChange,
   onChange,
   onMove,
   onRemove,
@@ -288,7 +295,8 @@ function RowCard({
       onRemove={onRemove}
       canRemove={count > 1}
       disabled={disabled}
-      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
     >
       <fieldset disabled={disabled} className="space-y-3">
         <div className="space-y-1.5">

@@ -150,7 +150,8 @@ const draftMeasurement = {
 const chartsDraftSchema = z.array(
   z.looseObject({
     title: draftText,
-    type: draftText,
+    // The cards look the type up in their tables, so it must be one they know.
+    type: z.enum(PLOT_CHART_TYPES).optional(),
     unit: draftCode.optional(),
     precision: draftNumber,
     bucketHours: draftNumber,

@@ -103,7 +103,21 @@ const distance = (band: ReferenceBand, value: number) =>
       ? value - band.max
       : 0;
 
-/** Compares a value with the bands. The first band that holds it wins. */
+const isBelow = (band: ReferenceBand, value: number) =>
+  band.max !== undefined && band.max < value;
+
+/** The band closest to a value; of two as close, the first. */
+const nearestBand = (bands: ReferenceBand[], value: number) =>
+  bands.reduce<ReferenceBand | undefined>(
+    (best, band) =>
+      !best || distance(band, value) < distance(best, value) ? band : best,
+    undefined,
+  );
+
+/**
+ * Compares a value with the bands. The first band that holds it wins.
+ * Undefined when the bands do not say what the value means.
+ */
 export function classifyValue(
   value: number,
   bands: ReferenceBand[],
@@ -117,22 +131,33 @@ export function classifyValue(
       interpretation: match.interpretation,
     };
   }
-  // A value in a gap between bands takes the nearest band. A value beyond the
-  // normal band with nothing configured past it is still out of range.
-  const nearest = bands.reduce((best, band) =>
-    distance(band, value) < distance(best, value) ? band : best,
-  );
-  if (nearest.severity !== "normal") {
-    return {
-      severity: nearest.severity,
-      direction: nearest.direction,
-      interpretation: nearest.interpretation,
-    };
+  const nearest = nearestBand(bands, value)!;
+  // The side of the nearest band that the value lies on.
+  const side: RangeDirection = isBelow(nearest, value) ? "high" : "low";
+  // A value beyond the normal band, with or without a band past it, is out of
+  // range.
+  if (nearest.severity === "normal") {
+    return { severity: "abnormal", direction: side };
   }
+  // The closest band on the other side of the value, when it lies in a gap.
+  const across = nearestBand(
+    bands.filter((band) => isBelow(band, value) !== isBelow(nearest, value)),
+    value,
+  );
+  // An out-of-range band also speaks for a value just outside it when the
+  // value is further out than the band (above the last high band), or in a
+  // gap next to the normal band or between two bands of one direction. Any
+  // other value is one the bands say nothing about: bands that list only
+  // what is low or high leave what lies between or before them unflagged.
+  const applies = across
+    ? across.severity === "normal" ||
+      (!!nearest.direction && across.direction === nearest.direction)
+    : nearest.direction === side;
+  if (!applies) return undefined;
   return {
-    severity: "abnormal",
-    direction:
-      nearest.max !== undefined && value > nearest.max ? "high" : "low",
+    severity: nearest.severity,
+    direction: nearest.direction,
+    interpretation: nearest.interpretation,
   };
 }
 

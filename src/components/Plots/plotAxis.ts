@@ -9,7 +9,10 @@ export type Domain = [number, number];
 /**
  * The time axis shared by every chart of a plot: from the window start (or
  * the first reading) to `end`, with a little room so edge readings stay clear
- * of the axes. A single reading gets half a day on either side.
+ * of the axes. It reaches back to anything plotted before the start, such as
+ * the bar of the period that the window or the encounter starts in, which
+ * stands at the middle of that period. A single reading gets half a day on
+ * either side.
  */
 export function timeDomain({
   times,
@@ -21,7 +24,11 @@ export function timeDomain({
   end: number;
 }): Domain {
   const last = times.length ? Math.max(...times) : end;
-  let lo = start ?? (times.length ? Math.min(...times) : end - DAY);
+  const first = times.length ? Math.min(...times) : undefined;
+  let lo =
+    start === undefined
+      ? (first ?? end - DAY)
+      : Math.min(start, first ?? start);
   let hi = Math.max(end, last);
   if (hi - lo < HOUR) {
     const middle = (lo + hi) / 2;
@@ -199,11 +206,16 @@ export function labelledIndices(values: number[], max = 8) {
   return indices;
 }
 
-/** A value at the chart's precision, else with up to two decimals. */
+/**
+ * A value at the chart's precision, else with up to two decimals. Values too
+ * small for two decimals keep two significant digits, so 0.004 is not "0".
+ */
 export function formatValue(value: number, precision?: number) {
-  return precision === undefined
-    ? String(Number(value.toFixed(2)))
-    : value.toFixed(precision);
+  if (precision !== undefined) return value.toFixed(precision);
+  const size = Math.abs(value);
+  return String(
+    Number(size > 0 && size < 0.1 ? value.toPrecision(2) : value.toFixed(2)),
+  );
 }
 
 /** A band's bounds for a label: "50–90", "≤ 2" or "≥ 95". */

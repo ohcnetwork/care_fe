@@ -7,6 +7,7 @@ import type {
   QuestionnaireSubmitResultValue,
 } from "@/types/emr/observation/observation";
 import type {
+  PlotChartType,
   PlotGroup,
   PlotSeries,
   PlotWindow,
@@ -110,7 +111,8 @@ const matches = (code: Code | null | undefined, wanted: Code) =>
   (!wanted.system || !code.system || code.system === wanted.system);
 
 const toNumber = (value?: QuestionnaireSubmitResultValue) => {
-  const text = value?.value?.trim();
+  // The value is text, but a number in its place must not stop the charts.
+  const text = String(value?.value ?? "").trim();
   if (!text) return undefined;
   const number = Number(text);
   return Number.isFinite(number) ? number : undefined;
@@ -135,6 +137,17 @@ function readingFor(
   );
 }
 
+const SECOND = 1000;
+
+/**
+ * The time a reading is charted at: its second. Readings are matched by time
+ * (the two ends of a blood pressure, the cursor across charts), but the server
+ * stamps each observation of one form as it stores it, a moment apart, so
+ * their exact times differ. A reading taken again seconds later stays its own.
+ */
+const readingTime = (observation: ObservationListRead) =>
+  Math.floor(Date.parse(observation.effective_datetime) / SECOND) * SECOND;
+
 function toPoint(
   observation: ObservationListRead,
   reading: Reading,
@@ -151,13 +164,27 @@ function toPoint(
     configuredUnit: group.unit,
   });
   const recorded = reading.interpretation;
-  const flag = reference.bands.length
-    ? classifyValue(value, reference.bands)
-    : recorded?.display
-      ? { ...interpretationSeverity(recorded), interpretation: recorded }
-      : undefined;
+  const recordedFlag: ReadingFlag | undefined = recorded?.display
+    ? { ...interpretationSeverity(recorded), interpretation: recorded }
+    : undefined;
+  // Ranges recorded with a reading come with the server's reading of them (a
+  // value outside every range takes its definition's default), so that
+  // interpretation stands, and takes its direction from its range when its
+  // code has none. Configured ranges are read here; where they do not say
+  // what the value means, a recorded interpretation does.
+  const flag =
+    reference.source === "observation" && recordedFlag
+      ? {
+          ...recordedFlag,
+          direction:
+            recordedFlag.direction ??
+            reference.bands.find(
+              (band) => band.interpretation.display === recorded?.display,
+            )?.direction,
+        }
+      : (classifyValue(value, reference.bands) ?? recordedFlag);
   return {
-    time: Date.parse(observation.effective_datetime),
+    time: readingTime(observation),
     value,
     unit,
     reference,
@@ -183,6 +210,9 @@ export function buildPlotSeries(
       return point ? [point] : [];
     });
     points.sort((a, b) => a.time - b.time);
+    // A balance adds its entries up, and entries recorded for one time (the
+    // rows of one intake and output form) are all part of the total.
+    if (group.type === "balance") return { series, points };
     // One reading per time, so the chart, its header, its details and the
     // table all show the same one. The list is most recently modified first
     // and the sort keeps that order, so a reading entered twice keeps its
@@ -203,6 +233,16 @@ export function rangeEnds(data: PlotSeriesData[]) {
     data.find((series) => series.series.role === "low") ??
     data.find((series) => series !== high);
   return { high, low };
+}
+
+/**
+ * The series whose readings a chart draws and reads out. A range chart has
+ * only its two ends, so a further series does not give it times without a bar.
+ */
+export function drawnSeries(type: PlotChartType, data: PlotSeriesData[]) {
+  if (type !== "range") return data;
+  const { high, low } = rangeEnds(data);
+  return [high, low].filter((series) => !!series);
 }
 
 export interface RangePair {
@@ -231,6 +271,29 @@ export function rangePairs(data: PlotSeriesData[]) {
     high,
     low,
     pairs: [...pairs.values()].sort((a, b) => a.time - b.time),
+  };
+}
+
+/**
+ * The readings a balance adds up: those in its unit, as volumes add up only
+ * in one unit (the unit of its latest entry when none is configured). `left`
+ * has the entries of its intake and output series that are left out.
+ */
+export function balanceReadings(group: PlotGroup, data: PlotSeriesData[]) {
+  const counted = data.filter(
+    ({ series }) => series.role === "intake" || series.role === "output",
+  );
+  const unit = group.unit ?? drawableReadings(group, counted).unit;
+  const fits = (point: PlotPoint) => unitsMatch(point.unit, unit);
+  return {
+    unit,
+    data: data.map((series) => ({
+      ...series,
+      points: series.points.filter(fits),
+    })),
+    left: counted
+      .flatMap((series) => series.points)
+      .filter((point) => !fits(point)),
   };
 }
 

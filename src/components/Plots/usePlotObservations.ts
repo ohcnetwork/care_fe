@@ -79,14 +79,31 @@ export function usePlotObservations({
     enabled: enabled && !!codesParam,
   });
 
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = result;
+  const {
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isError,
+    fetchNextPage,
+  } = result;
 
+  // Not while the loaded pages are being read again: asking for the next
+  // page then would stop that and start it over.
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+    if (hasNextPage && !isFetching && !isError) fetchNextPage();
+  }, [hasNextPage, isFetching, isError, fetchNextPage]);
 
   const pages = result.data?.pages ?? [];
-  const observations = pages.flatMap((page) => page.results);
+  // A reading recorded while the pages load moves the rest down the list, so
+  // one can come on two pages. It is one reading, and counts once in a total.
+  const seen = new Set<string>();
+  const observations = pages
+    .flatMap((page) => page.results)
+    .filter((observation) => {
+      if (seen.has(observation.id)) return false;
+      seen.add(observation.id);
+      return true;
+    });
   const lastPage = pages.at(-1);
   const firstPage = pages[0]?.results;
 

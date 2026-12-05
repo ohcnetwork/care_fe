@@ -33,7 +33,7 @@ import {
   type PlotSelection,
   SERIES_SWATCH,
 } from "./PlotChart";
-import { type PlotPoint, type PlotSeriesData, rangeEnds } from "./plotData";
+import { drawnSeries, type PlotPoint, type PlotSeriesData } from "./plotData";
 import { PlotFlagChip } from "./PlotFlagChip";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import { PlotReadingDetails } from "./PlotReadingDetails";
@@ -124,31 +124,24 @@ export function PlotCard({
     group.type === "balance"
       ? buildBalance(data, group.bucketHours, group.unit)
       : undefined;
+  // A range chart's header shows the ends its bars join: high, then low.
+  const drawn = drawnSeries(group.type, data);
   const times = buckets
     ? buckets.map((bucket) => bucket.time)
     : [
-        ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
+        ...new Set(drawn.flatMap((series) => series.points.map((p) => p.time))),
       ].sort((a, b) => a - b);
   const hovered = hover !== undefined && times.includes(hover.time);
   const focusTime = hovered ? hover.time : times.at(-1);
   const focusBucket = buckets?.find((bucket) => bucket.time === focusTime);
-  // A range chart's header shows the ends its bars join: high, then low.
-  const ends = rangeEnds(data);
-  const readings = readingsAt(
-    group.type === "range"
-      ? [ends.high, ends.low].filter((series) => !!series)
-      : data,
-    focusTime,
-  );
+  const readings = readingsAt(drawn, focusTime);
   const shown = readings.filter((reading) => reading.point);
   const firstPoint = shown[0]?.point;
 
-  // Every drawn reading is in the chart's unit; a balance adds up readings in
-  // the configured unit only.
-  const unitCode = buckets ? group.unit : chartUnit;
+  // Every reading drawn, or added up by a balance, is in the chart's unit.
   const unit =
-    unitCode?.display ||
-    unitCode?.code ||
+    chartUnit?.display ||
+    chartUnit?.code ||
     firstPoint?.unit?.display ||
     firstPoint?.unit?.code ||
     "";
@@ -318,10 +311,12 @@ export function PlotCard({
           </p>
           {left.length > 0 && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {t("plot_readings_other_unit", {
-                count: left.length,
-                unit: leftUnits,
-              })}
+              {t(
+                buckets
+                  ? "plot_balance_other_unit"
+                  : "plot_readings_other_unit",
+                { count: left.length, unit: leftUnits },
+              )}
             </p>
           )}
         </div>

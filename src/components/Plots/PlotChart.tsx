@@ -25,7 +25,12 @@ import {
   valueAxis,
 } from "./plotAxis";
 import { type BalanceBucket, buildBalance } from "./plotBalance";
-import { type PlotPoint, type PlotSeriesData, rangePairs } from "./plotData";
+import {
+  drawnSeries,
+  type PlotPoint,
+  type PlotSeriesData,
+  rangePairs,
+} from "./plotData";
 import { usePlotHover, usePlotHoverStore } from "./plotHover";
 import type { RangeSeverity, ReadingFlag } from "./referenceRange";
 
@@ -199,8 +204,13 @@ export function PlotChart({
       ),
       buckets: undefined,
       yAxis: valueAxis({ values, bands: latestBands, hint }),
+      // The cursor stops where the chart has something drawn.
       times: [
-        ...new Set(data.flatMap((series) => series.points.map((p) => p.time))),
+        ...new Set(
+          drawnSeries(group.type, data).flatMap((series) =>
+            series.points.map((p) => p.time),
+          ),
+        ),
       ].sort((a, b) => a - b),
     };
   }, [

@@ -23,13 +23,15 @@ import {
 } from "@/types/emr/observation/plotConfig";
 
 import { timeDomain, timeTicks } from "./plotAxis";
-import { buildBalance } from "./plotBalance";
+import { bucketStart, buildBalance } from "./plotBalance";
 import { PlotCard } from "./PlotCard";
 import type { PlotMarker } from "./PlotChart";
 import {
   autoPlotWindow,
+  balanceReadings,
   buildPlotSeries,
   drawableReadings,
+  drawnSeries,
   plotWindowStart,
 } from "./plotData";
 import { createPlotHoverStore, PlotHoverContext } from "./plotHover";
@@ -106,6 +108,14 @@ export function PlotsBoard({
   const scopedToEncounter =
     !!encounterId && (window === "encounter" || !canReadPatientHistory);
 
+  // A balance adds up whole periods, so it reads from the start of the
+  // period that a window starts in: a day cut at the window's hour would
+  // still be shown, and counted on, as that whole day.
+  const startFor = (group: PlotGroup, start: number | undefined) =>
+    start !== undefined && group.type === "balance"
+      ? bucketStart(start, group.bucketHours ?? 24)
+      : start;
+
   const codes = groups.flatMap(plotGroupCodes);
   const {
     observations,
@@ -122,8 +132,12 @@ export function PlotsBoard({
     encounterId: scopedToEncounter ? encounterId : undefined,
     codes,
     // The first page decides a picked window, so it is never loaded twice.
-    windowStart: (first) =>
-      plotWindowStart(window ?? pickWindow(first), anchor),
+    windowStart: (first) => {
+      const start = plotWindowStart(window ?? pickWindow(first), anchor);
+      return start === undefined
+        ? undefined
+        : Math.min(start, ...groups.map((group) => startFor(group, start)!));
+    },
   });
 
   const shownWindow = window ?? (firstPage ? pickWindow(firstPage) : undefined);
@@ -132,21 +146,31 @@ export function PlotsBoard({
     window === undefined && shownWindow !== "72h" ? shownWindow : undefined;
 
   const charts = groups.map((group) => {
-    const all = buildPlotSeries(group, observations, windowStart);
-    // A balance adds up the readings in its configured unit by itself.
+    const all = buildPlotSeries(
+      group,
+      observations,
+      startFor(group, windowStart),
+    );
     const drawable =
       group.type === "balance"
-        ? { unit: group.unit, data: all, left: [] }
+        ? balanceReadings(group, all)
         : drawableReadings(group, all);
     return { group, all, ...drawable };
   });
-  // A balance has something to draw once a reading in its unit fills a period.
-  const filled = charts.filter(({ group, data }) =>
+  // A balance has something to draw once a reading in its unit fills a
+  // period; a range chart once one of its two ends has a reading.
+  const filled = charts.filter(({ group, data, unit }) =>
     group.type === "balance"
-      ? buildBalance(data, group.bucketHours, group.unit).length > 0
-      : data.some((series) => series.points.length),
+      ? buildBalance(data, group.bucketHours, unit).length > 0
+      : drawnSeries(group.type, data).some((series) => series.points.length),
   );
-  const empty = charts.filter((chart) => !filled.includes(chart));
+  // The table lists readings in every unit, so it also has the charts whose
+  // readings are all in a unit they cannot draw.
+  const shown =
+    view === "table"
+      ? charts.filter(({ all }) => all.some((series) => series.points.length))
+      : filled;
+  const empty = charts.filter((chart) => !shown.includes(chart));
 
   const axis = (() => {
     const encounterEnd =
@@ -160,10 +184,10 @@ export function PlotsBoard({
     const domain = timeDomain({
       // Balance bars stand at the middle of their period, which can fall
       // outside the readings' span (a short visit and a daily period).
-      times: filled.flatMap(({ group, data }) => [
+      times: filled.flatMap(({ group, data, unit }) => [
         ...data.flatMap((series) => series.points.map((point) => point.time)),
         ...(group.type === "balance"
-          ? buildBalance(data, group.bucketHours, group.unit).map(
+          ? buildBalance(data, group.bucketHours, unit).map(
               (bucket) => bucket.time,
             )
           : []),
@@ -212,14 +236,26 @@ export function PlotsBoard({
               setAnchor(Date.now());
               onWindowChange(next);
             }}
+            className="max-w-full min-w-0"
           >
-            <TabsList aria-label={t("plot_time_window")}>
-              {windows.map((candidate) => (
-                <TabsTrigger key={candidate} value={candidate}>
-                  {t(WINDOW_LABELS[candidate])}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            {/* A narrow workspace column scrolls the windows sideways, as the
+                chart sets do, so they never reach past the widget. */}
+            <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <TabsList aria-label={t("plot_time_window")}>
+                {windows.map((candidate) => (
+                  <TabsTrigger
+                    key={candidate}
+                    value={candidate}
+                    className={cn(
+                      compact &&
+                        "text-xs [--tabs-trigger-pl:--spacing(1.5)] [--tabs-trigger-pr:--spacing(1.5)]",
+                    )}
+                  >
+                    {t(WINDOW_LABELS[candidate])}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
           </Tabs>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {view === "chart" && !compact && <PlotLegend />}
@@ -277,10 +313,10 @@ export function PlotsBoard({
           <ClinicalListError isFetching={isFetching} onRetry={refetch} />
         ) : (
           <>
-            {filled.length > 0 && view === "table" && (
+            {shown.length > 0 && view === "table" && (
               // The table lists readings in every unit, each with its own.
               <PlotsTable
-                charts={filled.map(({ group, all }) => ({ group, data: all }))}
+                charts={shown.map(({ group, all }) => ({ group, data: all }))}
               />
             )}
             {filled.length > 0 && view === "chart" && (
@@ -305,7 +341,7 @@ export function PlotsBoard({
             {empty.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
                 <span className="mr-1">
-                  {filled.length
+                  {shown.length
                     ? t("plot_no_readings_in_window")
                     : t("plot_no_readings_any")}
                 </span>

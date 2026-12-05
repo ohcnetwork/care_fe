@@ -2966,6 +2966,21 @@ test("studio customises a widget's charts and saves them in its settings", async
       .fill("pH");
   });
 
+  await test.step("Move the open chart and keep editing it", async () => {
+    const title = charts.getByRole("textbox", {
+      name: "Chart title",
+      exact: true,
+    });
+    await charts
+      .getByRole("button", { name: "Move pH down", exact: true })
+      .click();
+    await expect(title).toHaveValue("pH");
+    await charts
+      .getByRole("button", { name: "Move pH up", exact: true })
+      .click();
+    await expect(title).toHaveValue("pH");
+  });
+
   await test.step("Copy a chart from the observation charts", async () => {
     await drawer
       .getByRole("combobox", { name: "Or copy one of the observation charts" })
@@ -3050,30 +3065,34 @@ test("studio keeps a chart draft its cards cannot read for fixing", async ({
   await openSectionSettings(page, "Vital trends");
   const drawer = sectionSettings(page);
 
-  await test.step("Enter charts the cards cannot read", async () => {
-    await drawer.getByText("Advanced configuration", { exact: true }).click();
-    await drawer
-      .getByRole("textbox", {
-        name: "Widget configuration (JSON)",
-        exact: true,
-      })
-      .fill(JSON.stringify({ charts: [{}] }));
+  const configuration = drawer.getByRole("textbox", {
+    name: "Widget configuration (JSON)",
+    exact: true,
   });
+  await drawer.getByText("Advanced configuration", { exact: true }).click();
 
-  await test.step("Verify the draft stays for fixing, without a crash", async () => {
-    await expect(
-      drawer.getByText(
-        "These settings can’t be shown here until the advanced configuration below is fixed.",
-      ),
-    ).toBeVisible();
-    await expect(
-      drawer.getByRole("textbox", {
-        name: "Widget configuration (JSON)",
-        exact: true,
-      }),
-    ).toHaveValue(JSON.stringify({ charts: [{}] }));
-    expect(pageErrors).toEqual([]);
-  });
+  // A chart without a title or series, and one of a type the cards do not
+  // know (a name every object has, which a lookup by type would find).
+  const drafts = [
+    { charts: [{}] },
+    { charts: [{ title: "Pulse", type: "toString", series: [{ codes: [] }] }] },
+  ].map((draft) => JSON.stringify(draft));
+
+  for (const draft of drafts) {
+    await test.step(`Enter charts the cards cannot read: ${draft}`, async () => {
+      await configuration.fill(draft);
+    });
+
+    await test.step("Verify the draft stays for fixing, without a crash", async () => {
+      await expect(
+        drawer.getByText(
+          "These settings can’t be shown here until the advanced configuration below is fixed.",
+        ),
+      ).toBeVisible();
+      await expect(configuration).toHaveValue(draft);
+      expect(pageErrors).toEqual([]);
+    });
+  }
 });
 
 test("studio imports a widget's charts from a file and exports them", async ({

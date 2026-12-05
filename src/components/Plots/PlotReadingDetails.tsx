@@ -85,7 +85,7 @@ export function PlotReadingDetails({
           <li key={`${point.observation.id}-${label}`} className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-muted-foreground">
-                {readings.length > 1 ? label : t("plot_reading")}
+                {data.length > 1 ? label : t("plot_reading")}
               </span>
               <span className="font-semibold tabular-nums">
                 {formatValue(point.value, group.precision)}{" "}

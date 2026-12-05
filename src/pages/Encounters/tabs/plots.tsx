@@ -24,6 +24,7 @@ export const EncounterPlotsTab = () => {
     selectedEncounterId: encounterId,
     selectedEncounter,
     isSelectedEncounterLoading,
+    isPatientLoading,
     canReadPatientHistory,
   } = useEncounter();
 
@@ -36,9 +37,11 @@ export const EncounterPlotsTab = () => {
   if (!data && isError) {
     return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
   }
-  // The default window depends on the encounter class, so wait for it. The
-  // wait is the tab's own, so the encounter's controls stay usable.
-  if (!data || isSelectedEncounterLoading) {
+  // The default window depends on the encounter class, and whose readings
+  // load on access to the patient's history, so wait for both instead of
+  // loading the encounter's readings and then the patient's. The wait is the
+  // tab's own, so the encounter's controls stay usable.
+  if (!data || isSelectedEncounterLoading || isPatientLoading) {
     return <Loading holdLoadingScreen={false} />;
   }
 

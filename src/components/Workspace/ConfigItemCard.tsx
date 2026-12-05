@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,8 @@ interface ConfigItemCardProps {
   /** The last item of a list that needs one cannot be removed. */
   canRemove: boolean;
   disabled?: boolean;
-  defaultOpen?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }
 
@@ -33,13 +34,15 @@ export function ConfigItemCard({
   onRemove,
   canRemove,
   disabled = false,
-  defaultOpen = false,
+  open,
+  onOpenChange,
   children,
 }: ConfigItemCardProps) {
   const { t } = useTranslation();
   return (
     <Collapsible
-      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
       className="rounded-lg border border-border bg-card"
     >
       <div className="flex items-center gap-0.5 py-1 pr-1 pl-2">
@@ -93,6 +96,50 @@ export function ConfigItemCard({
       </CollapsibleContent>
     </Collapsible>
   );
+}
+
+/**
+ * Which items of a list are open. The items have no id of their own, so the
+ * positions are kept and follow each item as it is moved or its neighbours
+ * are removed: an open card stays the card that was opened.
+ */
+export function useOpenItems() {
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const remap = (position: (index: number) => number | undefined) =>
+    setOpen(
+      (current) =>
+        new Set(
+          [...current].flatMap((index) => {
+            const next = position(index);
+            return next === undefined ? [] : [next];
+          }),
+        ),
+    );
+  return {
+    isOpen: (index: number) => open.has(index),
+    setOpen: (index: number, value: boolean) =>
+      setOpen((current) => {
+        const next = new Set(current);
+        if (value) next.add(index);
+        else next.delete(index);
+        return next;
+      }),
+    /** After {@link moveItem}: the two items changed places. */
+    moved: (index: number, offset: -1 | 1) =>
+      remap((current) =>
+        current === index
+          ? index + offset
+          : current === index + offset
+            ? index
+            : current,
+      ),
+    removed: (index: number) =>
+      remap((current) =>
+        current === index ? undefined : current > index ? current - 1 : current,
+      ),
+    /** The list was replaced: nothing is open. */
+    reset: () => setOpen(new Set()),
+  };
 }
 
 /** Moves the item at `index` by `offset` places. */

@@ -36,7 +36,7 @@ import {
   presetCharts,
 } from "@/types/workspace/widgetMeasurements";
 
-import { ConfigItemCard, moveItem } from "./ConfigItemCard";
+import { ConfigItemCard, moveItem, useOpenItems } from "./ConfigItemCard";
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import { MeasurementCodesField } from "./MeasurementCodesField";
 import { MeasurementRangesEditor } from "./MeasurementRangesEditor";
@@ -100,7 +100,7 @@ export function ObservationChartsEditor({
   const id = useId();
   const { data: plots } = useQuery(plotsConfigQueryOptions);
   const [startPlot, setStartPlot] = useState<string>();
-  const [added, setAdded] = useState<number>();
+  const openCharts = useOpenItems();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const draft = config.charts;
@@ -142,6 +142,7 @@ export function ObservationChartsEditor({
           t("workspace_charts_import_too_many", { maximum: MAX_CHARTS }),
         );
       }
+      openCharts.reset();
       setCharts(imported);
       toast.success(
         [
@@ -217,12 +218,14 @@ export function ObservationChartsEditor({
   }
 
   if (!charts) {
-    const selectedPlot = startPlot ?? plotId ?? plots?.[0]?.id;
+    // A widget saved without a plot draws the first one.
+    const savedPlot = plotId ?? plots?.[0]?.id;
+    const selectedPlot = startPlot ?? savedPlot;
     // Charts whose codes are still placeholders have nothing to copy.
     const preset = presetCharts(
       plots,
       selectedPlot,
-      selectedPlot === plotId ? groupIds : undefined,
+      selectedPlot === savedPlot ? groupIds : undefined,
     ).filter((group) => group.series.length);
     return (
       <div className="space-y-2">
@@ -279,7 +282,7 @@ export function ObservationChartsEditor({
   const atLimit = charts.length >= MAX_CHARTS;
   const addChart = (chart: ChartConfig) => {
     if (atLimit) return;
-    setAdded(charts.length);
+    openCharts.setOpen(charts.length, true);
     setCharts([...charts, chart]);
   };
 
@@ -305,7 +308,8 @@ export function ObservationChartsEditor({
               index={index}
               count={charts.length}
               disabled={disabled}
-              defaultOpen={added === index}
+              open={openCharts.isOpen(index)}
+              onOpenChange={(open) => openCharts.setOpen(index, open)}
               onChange={(next) =>
                 setCharts(
                   charts.map((item, position) =>
@@ -313,10 +317,14 @@ export function ObservationChartsEditor({
                   ),
                 )
               }
-              onMove={(offset) => setCharts(moveItem(charts, index, offset))}
-              onRemove={() =>
-                setCharts(charts.filter((_, position) => position !== index))
-              }
+              onMove={(offset) => {
+                openCharts.moved(index, offset);
+                setCharts(moveItem(charts, index, offset));
+              }}
+              onRemove={() => {
+                openCharts.removed(index);
+                setCharts(charts.filter((_, position) => position !== index));
+              }}
             />
           </li>
         ))}
@@ -386,7 +394,8 @@ interface ChartCardProps {
   index: number;
   count: number;
   disabled: boolean;
-  defaultOpen: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChange: (chart: ChartConfig) => void;
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
@@ -397,7 +406,8 @@ function ChartCard({
   index,
   count,
   disabled,
-  defaultOpen,
+  open,
+  onOpenChange,
   onChange,
   onMove,
   onRemove,
@@ -426,7 +436,8 @@ function ChartCard({
       onRemove={onRemove}
       canRemove={count > 1}
       disabled={disabled}
-      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
     >
       <fieldset disabled={disabled} className="space-y-3">
         <div className="space-y-1.5">

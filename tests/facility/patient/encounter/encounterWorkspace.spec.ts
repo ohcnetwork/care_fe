@@ -5338,3 +5338,173 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(medication).toBeVisible();
   await expect(orders).toHaveCount(0);
 });
+
+test("vitals rows and charts defined in a widget name, flag and draw their readings", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page, {
+    includeSectionData: true,
+    includeWidgetData: true,
+  });
+  const loinc = (code: string, display: string) => ({
+    system: "http://loinc.org",
+    code,
+    display,
+  });
+  const perMinute = {
+    system: "http://unitsofmeasure.org",
+    code: "/min",
+    display: "/min",
+  };
+  const flag = (code: string, display: string) => ({
+    display,
+    highlight: true,
+    code: {
+      system:
+        "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+      code,
+      display,
+    },
+  });
+  // Ranges that list only what is out of range, as authors often do: a
+  // reading that no range holds is not flagged with the nearest one.
+  const pulseRanges = [
+    { min: 80, max: 100, interpretation: flag("H", "High") },
+    { min: 120, interpretation: flag("HH", "Critical high") },
+  ];
+  fixture.workspace.template = {
+    schema_version: 2,
+    surface: "encounter",
+    pages: [
+      {
+        kind: "custom",
+        key: "summary",
+        title: "Clinical summary",
+        // Quarter-width columns at the sides, as on a bed-side monitor.
+        columns: [
+          {
+            span: 3,
+            widgets: [
+              {
+                type: "vitals",
+                title: "Ward vitals",
+                config: {
+                  rows: [
+                    {
+                      label: "Heart rate",
+                      codes: [loinc("8867-4", "Pulse")],
+                      unit: perMinute,
+                      ranges: pulseRanges,
+                    },
+                    {
+                      codes: [loinc("2708-6", "Oxygen saturation")],
+                      ranges: [
+                        {
+                          max: 98,
+                          interpretation: flag("LL", "Critical low"),
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            span: 6,
+            widgets: [{ type: "current_medications", title: "Medication" }],
+          },
+          {
+            span: 3,
+            widgets: [
+              {
+                type: "observation_chart",
+                title: "Heart rate trend",
+                config: {
+                  charts: [
+                    {
+                      title: "Heart rate",
+                      type: "line",
+                      unit: perMinute,
+                      series: [
+                        {
+                          codes: [loinc("8867-4", "Pulse")],
+                          ranges: pulseRanges,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const vitals = page.getByRole("region", { name: "Ward vitals", exact: true });
+  const vitalRow = (name: string) =>
+    vitals.getByRole("row").filter({
+      has: page.getByRole("button", { name, exact: true }),
+    });
+
+  await page.goto(`${fixture.basePath}/summary`);
+
+  await test.step("Verify the rows use their names and flag by their ranges", async () => {
+    const heartRate = vitalRow("Heart rate");
+    await expect(heartRate.getByRole("cell").first()).toHaveAccessibleName(
+      "82 /min High",
+    );
+    // Below every range, so nothing says it is out of range.
+    await expect(
+      heartRate.getByRole("cell", { name: "76 /min", exact: true }),
+    ).toBeVisible();
+    await expect(
+      vitalRow("Oxygen saturation").getByRole("cell", {
+        name: "97 % Critical low",
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+
+  await test.step("Verify the latest reading shows in a narrow column without scrolling", async () => {
+    const latest = vitalRow("Heart rate").getByRole("cell").first();
+    const [cell, panel] = await Promise.all([
+      latest.boundingBox(),
+      vitals.boundingBox(),
+    ]);
+    expect(cell!.x + cell!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
+  });
+
+  const chart = page.getByRole("region", {
+    name: "Heart rate trend",
+    exact: true,
+  });
+
+  await test.step("Verify the widget draws its own chart with the same flags", async () => {
+    await expect(
+      chart.getByRole("group", {
+        name: /^Heart rate: 3 readings, latest 82 \/min, 1 outside the normal range/,
+      }),
+    ).toBeVisible();
+  });
+
+  await test.step("Verify the time windows stay inside a narrow column", async () => {
+    const windows = chart.getByRole("tablist", {
+      name: "Time window",
+      exact: true,
+    });
+    await expect(
+      windows.getByRole("tab", { name: "All", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    const [frame, panel] = await Promise.all([
+      windows.locator("..").boundingBox(),
+      chart.boundingBox(),
+    ]);
+    expect(frame!.x + frame!.width).toBeLessThanOrEqual(
+      panel!.x + panel!.width,
+    );
+  });
+
+  expect(fixture.writes).toEqual([]);
+});

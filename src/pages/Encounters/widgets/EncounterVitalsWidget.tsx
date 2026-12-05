@@ -248,6 +248,10 @@ function configuredFlag(
     readingUnit: observation.value.unit,
     configuredUnit: spec.unit,
   });
+  // Ranges recorded with a reading come with the server's reading of them,
+  // which did not highlight this one.
+  if (reference.source === "observation" && observation.interpretation?.display)
+    return undefined;
   const flag = classifyValue(value, reference.bands);
   if (!flag || flag.severity === "normal") return undefined;
   return {
@@ -477,7 +481,7 @@ function VitalsMatrix({
             tabIndex={0}
             className="min-w-0 max-w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
+            <table className="w-full border-separate border-spacing-0 text-sm">
               <caption className="sr-only">{title}</caption>
               <thead>
                 <tr>
@@ -532,7 +536,10 @@ function VitalsMatrix({
                       scope="row"
                       className="sticky left-0 z-10 border-b border-soft-border bg-card px-3 py-2 text-left font-normal"
                     >
-                      <div className="flex min-w-36 items-baseline justify-between gap-3">
+                      {/* In a narrow column the range goes under the name,
+                          so the name column leaves room for the latest
+                          reading. */}
+                      <div className="flex min-w-28 flex-wrap items-baseline justify-between gap-x-3">
                         <ObservationDetailSheet
                           codes={row.codes}
                           title={row.label}

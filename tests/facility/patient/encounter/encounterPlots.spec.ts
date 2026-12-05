@@ -313,6 +313,59 @@ test.describe("Encounter Plots Tab", () => {
     });
   });
 
+  test("adds up fluid entries recorded for the same time", async ({ page }) => {
+    const iv = loinc("8975-5", "IV");
+    await stubObservationList(page, [
+      reading(iv, "500", 1),
+      // A second row of the same form: the same code at the same time.
+      { ...reading(iv, "200", 1), id: "8975-5-1-second" },
+      reading(loinc("9187-6", "Urine"), "400", 1),
+    ]);
+    await page.goto(`${plotsUrl}?plot=nutrition&window=24h`);
+
+    await test.step("Verify the balance counts both entries", async () => {
+      await expect(
+        chartCard(page, "Fluid balance").getByText("Running balance +300 mL"),
+      ).toBeVisible();
+    });
+
+    await test.step("Verify the table shows what the entries add up to", async () => {
+      await page.getByRole("tab", { name: "Table", exact: true }).click();
+      const intake = page
+        .getByRole("table")
+        .getByRole("row")
+        .filter({
+          has: page.getByRole("rowheader", {
+            name: /^Fluid balance · IV fluids/,
+          }),
+        });
+      await expect(intake.getByRole("cell").first()).toHaveText("700");
+    });
+  });
+
+  test("adds up the whole period that a window starts in", async ({ page }) => {
+    const iv = loinc("8975-5", "IV");
+    // Just after midnight on the day the 24h window starts in: before the
+    // window, but part of the day whose total the balance shows.
+    const dayStart = new Date(NOW - 24 * HOUR);
+    dayStart.setHours(0, 0, 30, 0);
+    await stubObservationList(page, [
+      reading(iv, "200", 1),
+      {
+        ...reading(iv, "500", 24),
+        id: "8975-5-day-start",
+        effective_datetime: dayStart.toISOString(),
+      },
+    ]);
+    await page.goto(`${plotsUrl}?plot=nutrition&window=24h`);
+
+    await test.step("Verify the day is not cut at the window's hour", async () => {
+      await expect(
+        chartCard(page, "Fluid balance").getByText("Running balance +700 mL"),
+      ).toBeVisible();
+    });
+  });
+
   test("opens on the smallest window that holds the latest reading", async ({
     page,
   }) => {
@@ -431,6 +484,19 @@ test.describe("Encounter Plots Tab", () => {
         page.getByRole("button", { name: "Fluid balance", exact: true }),
       ).toBeVisible();
       await expect(chartCard(page, "Fluid balance")).toHaveCount(0);
+    });
+
+    await test.step("Verify the table lists the reading with its unit", async () => {
+      await page.getByRole("tab", { name: "Table", exact: true }).click();
+      const intake = page
+        .getByRole("table")
+        .getByRole("row")
+        .filter({
+          has: page.getByRole("rowheader", {
+            name: /^Fluid balance · IV fluids/,
+          }),
+        });
+      await expect(intake.getByRole("cell").first()).toHaveText("1L");
     });
   });
 });

@@ -3956,6 +3956,8 @@
   "plot_amended": "Amended",
   "plot_balance_in_out": "In {{intake}} · Out {{output}}",
   "plot_balance_net": "Net",
+  "plot_balance_other_unit_one": "{{count}} entry in {{unit}} is not counted, as it is in another unit. The table lists it.",
+  "plot_balance_other_unit_other": "{{count}} entries in {{unit}} are not counted, as they are in another unit. The table lists them.",
   "plot_balance_running": "Running balance {{value}} {{unit}}",
   "plot_balance_running_total": "Running balance",
   "plot_balance_summary": "{{title}}: {{count}} periods, latest net {{value}}. Use the arrow keys to move between periods.",
