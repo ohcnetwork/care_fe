@@ -45,6 +45,33 @@ async function currentUserId(request: APIRequestContext) {
   return ((await response.json()) as { id: string }).id;
 }
 
+/** The users with a schedule here. The API rejects any other practitioner. */
+async function scheduledUsers(request: APIRequestContext, facilityId: string) {
+  const response = await request.get(
+    `${getApiUrl()}/api/v1/facility/${facilityId}/appointments/available_users/`,
+    { headers: getApiHeaders() },
+  );
+  expect(response.ok()).toBe(true);
+  const { users } = (await response.json()) as {
+    users: { id: string; username: string }[];
+  };
+  return users;
+}
+
+async function scheduledPractitionerId(
+  request: APIRequestContext,
+  facilityId: string,
+) {
+  const practitioner = (await scheduledUsers(request, facilityId)).find(
+    (user) => user.username === "care-doctor",
+  );
+  expect(
+    practitioner,
+    "The scheduled care-doctor fixture must be available",
+  ).toBeDefined();
+  return practitioner!.id;
+}
+
 // The page has one switch, next to its "Auto Refresh" label.
 const autoRefreshSwitch = (page: Page) => page.getByRole("switch");
 
@@ -88,7 +115,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledPractitionerId(request, facilityId);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -122,7 +149,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledPractitionerId(request, facilityId);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -157,7 +184,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledPractitionerId(request, facilityId);
     const listRequests: URLSearchParams[] = [];
     page.on("request", (req) => {
       const url = new URL(req.url());
@@ -209,6 +236,82 @@ test.describe("Appointment list search params", () => {
     });
   });
 
+  test("does not request appointments of a practitioner without a schedule", async ({
+    page,
+    request,
+  }) => {
+    // The page selects the current user by default; admin has no schedule.
+    const userId = await currentUserId(request);
+    const scheduled = await scheduledUsers(request, facilityId);
+    expect(
+      scheduled.map((user) => user.id),
+      "The admin fixture must not have a schedule",
+    ).not.toContain(userId);
+    const doctorId = await scheduledPractitionerId(request, facilityId);
+
+    const failed: string[] = [];
+    const unscheduled: string[] = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (!/\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname))
+        return;
+      if (!response.ok()) failed.push(response.url());
+      if (url.search.includes(userId)) unscheduled.push(response.url());
+    });
+
+    await test.step("Shows the empty list for the current user", async () => {
+      await page.goto(listUrl());
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get("practitioners") === userId,
+      );
+      await listTab(page).click();
+      await expect(
+        page.getByText("No appointments found").first(),
+      ).toBeVisible();
+      expect(unscheduled).toHaveLength(0);
+      expect(failed).toHaveLength(0);
+    });
+
+    await test.step("Lists only the scheduled one of a bookmarked pair", async () => {
+      const listRequest = appointmentListRequest(
+        page,
+        (params) => params.get("resource_ids") === doctorId,
+      );
+      await page.goto(
+        listUrl({
+          practitioners: `${userId},${doctorId}`,
+          date_from: "2026-01-01",
+          date_to: "2026-01-20",
+        }),
+      );
+      expect((await listRequest).ok()).toBe(true);
+      expect(unscheduled).toHaveLength(0);
+      expect(failed).toHaveLength(0);
+    });
+  });
+
+  test("shows an error, not an empty list, when the practitioner lookup fails", async ({
+    page,
+  }) => {
+    await page.route("**/appointments/available_users/**", (route) =>
+      route.fulfill({ status: 500, body: "{}" }),
+    );
+    const appointmentRequests: string[] = [];
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (/\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname))
+        appointmentRequests.push(req.url());
+    });
+
+    await page.goto(listUrl());
+    await expect(
+      page.getByText("Could not load the practitioners", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByText("No appointments found")).toHaveCount(0);
+    expect(appointmentRequests).toHaveLength(0);
+  });
+
   test("writes the auto refresh switch to the URL", async ({
     page,
     request,
@@ -245,13 +348,24 @@ test.describe("Appointment list search params", () => {
     request,
   }) => {
     const userId = await currentUserId(request);
+    const doctorId = await scheduledPractitionerId(request, facilityId);
+    const filters = {
+      date_from: "2026-01-01",
+      date_to: "2026-01-20",
+      status: "fulfilled",
+    };
+
+    await test.step("Disables print for a practitioner without a schedule", async () => {
+      await page.goto(listUrl({ ...filters, practitioners: userId }));
+      await listTab(page).click();
+      await expect(
+        page.getByRole("button", { name: /^print/i }),
+      ).toBeDisabled();
+    });
+
+    // The bookmarked pair includes admin, who has no schedule.
     await page.goto(
-      listUrl({
-        practitioners: userId,
-        date_from: "2026-01-01",
-        date_to: "2026-01-20",
-        status: "fulfilled",
-      }),
+      listUrl({ ...filters, practitioners: `${userId},${doctorId}` }),
     );
     await listTab(page).click();
 
@@ -262,18 +376,18 @@ test.describe("Appointment list search params", () => {
         url.searchParams.get("status") === "fulfilled" &&
         url.searchParams.get("date_after") === "2026-01-01" &&
         url.searchParams.get("date_before") === "2026-01-20" &&
-        url.searchParams.get("user") === userId &&
+        url.searchParams.get("resource_ids") === doctorId &&
         url.searchParams.get("limit") !== "15"
       );
     });
     await page.getByRole("link", { name: /^print/i }).click();
-    await printRequest;
+    expect((await printRequest).ok()).toBe(true);
 
     await expect(page).toHaveURL(
       (url) =>
         url.pathname === `/facility/${facilityId}/appointments/print` &&
         url.searchParams.get("status") === "fulfilled" &&
-        url.searchParams.get("practitioners") === userId &&
+        url.searchParams.get("practitioners") === doctorId &&
         url.searchParams.get("date_from") === "2026-01-01" &&
         url.searchParams.get("date_to") === "2026-01-20",
     );
