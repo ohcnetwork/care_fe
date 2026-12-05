@@ -1,6 +1,20 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import {
+  careTeamCard,
+  careTeamMembers,
+  inOrder,
+  setCareTeam,
+} from "tests/facility/patient/encounter/careTeam/careTeamHelpers";
+import {
+  createLifecycleEncounter,
+  newStaffPage,
+  openEncounter,
+  sidePanelTab,
+} from "tests/facility/patient/encounter/encounterLifecycle";
+import { setEncounterStatus } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -11,16 +25,20 @@ const careTeamDialog = (page: Page) =>
 
 const openCareTeamDialog = async (page: Page) => {
   await page.getByRole("tab", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "Manage Care Team" }).click();
+  await page
+    .getByRole("tabpanel", { name: "Actions" })
+    .getByRole("button", { name: "Manage Care Team" })
+    .click();
   await expect(careTeamDialog(page)).toBeVisible();
 };
 
-// Departments match the search too ("admin" finds Administration).
+// Departments match the search too ("admin" finds Administration), and so do
+// other users ("admin" finds care-fac-admin): match the username line.
 const staffOption = (page: Page, username: string) =>
   page
     .getByRole("group", { name: "Staff" })
-    .getByRole("option", { name: username })
-    .first();
+    .getByRole("option")
+    .filter({ has: page.getByText(username, { exact: true }) });
 
 // The picker asks for the member's role in the same panel next.
 const pickMember = async (page: Page, username: string) => {
@@ -30,6 +48,16 @@ const pickMember = async (page: Page, username: string) => {
   await page.getByPlaceholder("Search staff or departments").fill(username);
   await staffOption(page, username).click();
 };
+
+/** The name the app shows for a user: first and last name, else the username. */
+const formatUserName = (
+  username: string,
+  user: { first_name: string; last_name: string },
+) =>
+  [user.first_name, user.last_name]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ") || username;
 
 // Types without clicking: picking a member moves focus to the role search.
 const pickRole = async (page: Page, role: string) => {
@@ -109,6 +137,48 @@ test.describe("Manage care team for an encounter", () => {
     });
   });
 
+  test("The first member becomes primary and shows on the care team card", async ({
+    page,
+  }) => {
+    const user = await apiRequest<{ first_name: string; last_name: string }>(
+      `/api/v1/users/${selectedUsername}/`,
+    );
+    const name = formatUserName(selectedUsername, user);
+
+    await test.step("Add the first member", async () => {
+      await openCareTeamDialog(page);
+      await expect(
+        careTeamDialog(page).getByText("No care team members"),
+      ).toBeVisible();
+      await pickMember(page, selectedUsername);
+      await pickRole(page, selectedRole);
+      await expectToast(page, /member added successfully/i);
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("The sheet marks the member as primary", async () => {
+      await expect(careTeamDialog(page)).toHaveText(
+        inOrder(name, "Primary", selectedRole),
+      );
+      await expect(
+        careTeamDialog(page).getByRole("button", { name: "Mark as Primary" }),
+      ).toHaveCount(0);
+      await careTeamDialog(page).getByRole("button", { name: "Close" }).click();
+      await expect(careTeamDialog(page)).toBeHidden();
+    });
+
+    await test.step("The care team card shows the member", async () => {
+      await page.getByRole("tab", { name: "Details", exact: true }).click();
+      await expect(careTeamCard(page)).toHaveText(
+        inOrder(name, selectedRole, "Primary"),
+      );
+      await page.reload();
+      await expect(careTeamCard(page)).toHaveText(
+        inOrder(name, selectedRole, "Primary"),
+      );
+    });
+  });
+
   test("Closing before picking a role does not add the member", async ({
     page,
   }) => {
@@ -134,5 +204,99 @@ test.describe("Manage care team for an encounter", () => {
         careTeamDialog(page).getByText("No care team members"),
       ).toBeVisible();
     });
+  });
+});
+
+test.describe("Who can change the care team", () => {
+  test("Staff can open the sheet, but the save is refused", async ({
+    browser,
+  }) => {
+    const encounter = await createLifecycleEncounter();
+    const { context, page } = await newStaffPage(browser);
+    try {
+      await openEncounter(page, encounter);
+      await openCareTeamDialog(page);
+      await pickMember(page, "care-doctor");
+      await pickRole(page, "Acupuncturist");
+      await expectToast(page, "You do not have permission to update encounter");
+      await expect(page.getByText(/member added successfully/i)).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(
+        careTeamDialog(page).getByText("No care team members"),
+      ).toBeVisible();
+      const { care_team } = await apiRequest<{ care_team: unknown[] }>(
+        `/api/v1/encounter/${encounter.encounterId}/`,
+      );
+      expect(care_team).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("A discharged encounter can still change its care team", async ({
+    page,
+  }) => {
+    const encounter = await createLifecycleEncounter({ encounterClass: "imp" });
+    await setEncounterStatus(encounter.encounterId, "discharged");
+    await openEncounter(page, encounter);
+    await expect(
+      careTeamCard(page).getByRole("button", { name: "Manage Care Team" }),
+    ).toBeVisible();
+    await openCareTeamDialog(page);
+    await pickMember(page, "care-doctor");
+    await pickRole(page, "Acupuncturist");
+    await expectToast(page, /member added successfully/i);
+    await page.keyboard.press("Escape");
+    await expect(careTeamDialog(page)).toHaveText(
+      inOrder("Primary", "Acupuncturist"),
+    );
+  });
+
+  test("A closed encounter shows View Care Team without any controls", async ({
+    page,
+  }) => {
+    const encounter = await createLifecycleEncounter();
+    const [member] = await careTeamMembers(1);
+    await setCareTeam(encounter.encounterId, [member]);
+    await setEncounterStatus(encounter.encounterId, "completed");
+    await openEncounter(page, encounter);
+
+    const card = careTeamCard(page, "View Care Team");
+    await expect(card).toHaveText(
+      inOrder("View Care Team", member.name, member.role.display, "Primary"),
+    );
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await expect(careTeamCard(page, "Manage Care Team")).toHaveCount(0);
+    await expect(sidePanelTab(page, "Actions")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add Member" })).toHaveCount(
+      0,
+    );
+  });
+
+  test("Another encounter picked from Encounter History is read-only", async ({
+    page,
+  }) => {
+    const encounter = await createLifecycleEncounter();
+    const other = await createLifecycleEncounter({
+      patientId: encounter.patientId,
+    });
+    const [member] = await careTeamMembers(1);
+    await setCareTeam(other.encounterId, [member]);
+
+    // Encounter History opens the other encounter in this one's page.
+    await page.goto(
+      `${encounter.path}/updates?selectedEncounter=${other.encounterId}`,
+    );
+    const card = careTeamCard(page, "View Care Team");
+    await expect(card).toHaveText(
+      inOrder("View Care Team", member.name, "Primary"),
+    );
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await expect(sidePanelTab(page, "Actions")).toHaveCount(0);
+
+    // The encounter that was opened can still be changed.
+    await page.goto(`${encounter.path}/updates`);
+    await expect(careTeamCard(page, "Manage Care Team")).toBeVisible();
+    await expect(sidePanelTab(page, "Actions")).toBeVisible();
   });
 });
