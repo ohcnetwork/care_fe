@@ -238,10 +238,22 @@ function WorkspaceWidgetContent({
           config={config}
         />
       );
-    case "observation_chart":
+    case "observation_chart": {
+      // Charts that include other encounters read like history pages.
+      const allEncounters =
+        !selectedEncounter || requirements.encounter === "none";
       return (
-        <ObservationChartWidget {...scope} title={title} config={config} />
+        <ObservationChartWidget
+          {...scope}
+          encounterId={allEncounters ? undefined : selectedEncounterId}
+          canRead={
+            allEncounters ? historyGrants.clinicalData : canReadClinicalData
+          }
+          title={title}
+          config={config}
+        />
       );
+    }
     case "questionnaire_responses": {
       // Sections that include other encounters read like history pages.
       const allEncounters =

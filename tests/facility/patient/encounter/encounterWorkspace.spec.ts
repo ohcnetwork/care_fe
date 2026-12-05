@@ -3142,12 +3142,13 @@ test.describe("Encounter workspace rendering", () => {
     expect(fixture.writes).toEqual([]);
   });
 
-  test("lists other encounters' responses only in sections that include them", async ({
+  test("lists other encounters' data only in sections that include them", async ({
     page,
   }) => {
     const fixture = await mockEncounterWorkspaceApi(page, {
       includeSectionData: true,
     });
+    const pulseChart = { plot: "primary-parameters", groups: ["Pulse"] };
     fixture.workspace.template = {
       schema_version: 1,
       pages: [
@@ -3164,6 +3165,16 @@ test.describe("Encounter workspace rendering", () => {
                   type: "questionnaire_responses",
                   title: "Every visit",
                   config: { include_other_encounters: true },
+                },
+                {
+                  type: "observation_chart",
+                  title: "Pulse this visit",
+                  config: pulseChart,
+                },
+                {
+                  type: "observation_chart",
+                  title: "Pulse every visit",
+                  config: { ...pulseChart, include_other_encounters: true },
                 },
               ],
             },
@@ -3204,6 +3215,25 @@ test.describe("Encounter workspace rendering", () => {
     ).toBe(true);
     expect(requests.some((url) => !url.searchParams.has("encounter"))).toBe(
       true,
+    );
+
+    // Charts follow the same flag: the past encounter's 64 /min reading shows
+    // only in the chart that includes other encounters.
+    const recentPulse = async (title: string) => {
+      const chart = page.getByRole("region", { name: title, exact: true });
+      await chart
+        .getByRole("tab", { name: "Recent Data", exact: true })
+        .click();
+      await expect(chart.getByText("82", { exact: true })).toBeVisible();
+      return chart.getByText("64", { exact: true });
+    };
+    await expect(await recentPulse("Pulse this visit")).toHaveCount(0);
+    await expect(await recentPulse("Pulse every visit")).toBeVisible();
+    const pulseReads = fixture.analyseRequests.filter(
+      (request) => request.codes.join(",") === "8867-4",
+    );
+    expect(pulseReads.map((request) => request.encounter)).toEqual(
+      expect.arrayContaining([fixture.currentEncounter.id, null]),
     );
 
     // Like Clinical history: read-only, and prints are not tied to this visit.
