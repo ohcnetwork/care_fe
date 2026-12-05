@@ -201,9 +201,14 @@ export async function getSlots(
       },
     }),
   );
+  // The API lists slots in no fixed order (a booked slot's row moves), so
+  // sort them by start time.
+  const sorted = [...results].sort((a, b) =>
+    a.start_datetime.localeCompare(b.start_datetime),
+  );
   return scheduleId
-    ? results.filter((slot) => slot.availability.schedule.id === scheduleId)
-    : results;
+    ? sorted.filter((slot) => slot.availability.schedule.id === scheduleId)
+    : sorted;
 }
 
 /** Books a slot for a patient through the API, as staff. */
