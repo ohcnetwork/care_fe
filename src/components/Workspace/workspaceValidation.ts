@@ -60,6 +60,28 @@ export function widgetConfigConsistencyIssues(
         issue([...path, index, "max"], t("min_less_max_error"), range.max);
       }
     });
+    // A critical limit cannot fall inside the normal range.
+    const bound = (code: string, key: "min" | "max") => {
+      const range = ranges.find(
+        (item: { interpretation?: { code?: { code?: unknown } } }) =>
+          item?.interpretation?.code?.code === code,
+      ) as { min?: unknown; max?: unknown } | undefined;
+      return typeof range?.[key] === "number" ? range[key] : undefined;
+    };
+    const normalFrom = bound("N", "min");
+    const normalTo = bound("N", "max");
+    const criticalBelow = bound("LL", "max");
+    const criticalAbove = bound("HH", "min");
+    if (
+      (criticalBelow !== undefined &&
+        normalFrom !== undefined &&
+        criticalBelow > normalFrom) ||
+      (criticalAbove !== undefined &&
+        normalTo !== undefined &&
+        criticalAbove < normalTo)
+    ) {
+      issue(path, t("workspace_range_out_of_order"), ranges);
+    }
   };
 
   const { charts, rows } = config;

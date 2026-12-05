@@ -34,6 +34,7 @@ import type {
 import { getWidgetRequirements } from "@/types/workspace/widgetAvailability";
 import { getCoreWidgetConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
+import { ConfigMoreOptions } from "./ConfigItemCard";
 import { ObservationChartsEditor } from "./ObservationChartsEditor";
 import { ResponsesFormPicker } from "./ResponsesFormPicker";
 import { VitalsRowsEditor } from "./VitalsRowsEditor";
@@ -168,6 +169,18 @@ export function WorkspaceSectionSettings({
       (field) =>
         !customFieldNames.has(field.name) && field.name !== surfaceHiddenField,
     ) ?? [];
+  // Options that most sections keep as they are sit under More options,
+  // after what the section shows.
+  const moreFieldNames: Partial<Record<string, readonly string[]>> = {
+    observation_chart: ["height", "columns"],
+  };
+  const isMoreField = (name: string) =>
+    !!(
+      Object.hasOwn(moreFieldNames, widget.type) &&
+      moreFieldNames[widget.type]?.includes(name)
+    );
+  const mainFields = fields.filter((field) => !isMoreField(field.name));
+  const moreFields = fields.filter((field) => isMoreField(field.name));
   const hasSettings = fields.length > 0 || customFieldNames.size > 0;
   const activeConfig = editedConfig ?? config;
   // Validity changes only through these handlers, so the parent hears about
@@ -290,10 +303,10 @@ export function WorkspaceSectionSettings({
                       }}
                     />
                   )}
-                  {fields.length > 0 && (
+                  {mainFields.length > 0 && (
                     <WorkspaceSchemaFields
                       config={editedConfig ?? config}
-                      fields={fields}
+                      fields={mainFields}
                       issues={issues}
                       disabled={disabled || jsonError}
                       onChange={updateConfig}
@@ -333,6 +346,17 @@ export function WorkspaceSectionSettings({
                         {t("author_role_filter_hint")}
                       </p>
                     </div>
+                  )}
+                  {moreFields.length > 0 && (
+                    <ConfigMoreOptions>
+                      <WorkspaceSchemaFields
+                        config={editedConfig ?? config}
+                        fields={moreFields}
+                        issues={issues}
+                        disabled={disabled || jsonError}
+                        onChange={updateConfig}
+                      />
+                    </ConfigMoreOptions>
                   )}
                   {!!issues.length && (
                     <Alert variant="destructive" className="p-3">

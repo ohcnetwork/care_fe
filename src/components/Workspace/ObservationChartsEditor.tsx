@@ -1,22 +1,40 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, Upload, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import {
+  Check,
+  Download,
+  LayoutList,
+  MoreHorizontal,
+  Upload,
+  X,
+} from "lucide-react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 
+import { formatRange } from "@/components/Plots/plotAxis";
+import { normalBand, toBands } from "@/components/Plots/referenceRange";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
@@ -36,10 +54,16 @@ import {
   presetCharts,
 } from "@/types/workspace/widgetMeasurements";
 
-import { ConfigItemCard, moveItem, useOpenItems } from "./ConfigItemCard";
+import {
+  ConfigItemCard,
+  ConfigMoreOptions,
+  moveItem,
+  useOpenItems,
+} from "./ConfigItemCard";
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import { MeasurementCodesField } from "./MeasurementCodesField";
-import { MeasurementRangesEditor } from "./MeasurementRangesEditor";
+import { MeasurementPicker } from "./MeasurementPicker";
+import { RangeThresholdsEditor } from "./RangeThresholdsEditor";
 
 const MAX_CHARTS = 20;
 const MAX_SERIES = 8;
@@ -80,6 +104,8 @@ function withField<T extends object, K extends keyof T>(
   return next;
 }
 
+const unitText = (unit?: Partial<Code>) => unit?.display || unit?.code || "";
+
 interface ObservationChartsEditorProps {
   config: Record<string, unknown>;
   disabled?: boolean;
@@ -87,9 +113,9 @@ interface ObservationChartsEditorProps {
 }
 
 /**
- * The charts of an observation chart widget, defined in the widget itself.
- * A widget saved with a plots.json plot is shown as that plot's charts until
- * it is customised, which copies them into the widget.
+ * The charts an observation chart widget shows. A widget that follows a
+ * chart set lists that set's charts; the first change makes them the
+ * widget's own, so later changes to the chart set no longer reach it.
  */
 export function ObservationChartsEditor({
   config,
@@ -97,20 +123,30 @@ export function ObservationChartsEditor({
   onChange,
 }: ObservationChartsEditorProps) {
   const { t } = useTranslation();
-  const id = useId();
-  const { data: plots } = useQuery(plotsConfigQueryOptions);
-  const [startPlot, setStartPlot] = useState<string>();
+  const { data: plots, isLoading } = useQuery(plotsConfigQueryOptions);
   const openCharts = useOpenItems();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const draft = config.charts;
-  const charts = isChartsDraft(draft) ? draft : undefined;
+  const own = isChartsDraft(draft) ? draft : undefined;
   const plotId = typeof config.plot === "string" ? config.plot : undefined;
   const groupIds = Array.isArray(config.groups)
     ? config.groups.filter(
         (group): group is string => typeof group === "string",
       )
     : undefined;
+  // A widget saved without a chart set shows the first one.
+  const followedPlot = own
+    ? undefined
+    : plotId
+      ? plots?.find((plot) => plot.id === plotId)
+      : plots?.[0];
+  // Charts whose codes are still placeholders have nothing to show.
+  const charts =
+    own ??
+    presetCharts(plots, plotId, groupIds)
+      .filter((group) => group.series.length)
+      .map(chartToConfig);
 
   const setCharts = (next: ChartConfig[]) => {
     const nextConfig: Record<string, unknown> = { ...config, charts: next };
@@ -119,8 +155,16 @@ export function ObservationChartsEditor({
     onChange(nextConfig);
   };
 
-  const exportCharts = (shown: ChartConfig[]) => {
-    const blob = new Blob([JSON.stringify({ charts: shown }, null, 2)], {
+  const followChartSet = (id: string) => {
+    const nextConfig: Record<string, unknown> = { ...config, plot: id };
+    delete nextConfig.charts;
+    delete nextConfig.groups;
+    openCharts.reset();
+    onChange(nextConfig);
+  };
+
+  const exportCharts = () => {
+    const blob = new Blob([JSON.stringify({ charts }, null, 2)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
@@ -166,47 +210,9 @@ export function ObservationChartsEditor({
     }
   };
 
-  // Charts move between widgets and workspaces as JSON files.
-  const transferButtons = (shown: ChartConfig[]) => (
-    <div className="flex items-center gap-0.5">
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        disabled={disabled}
-        onClick={() => fileInput.current?.click()}
-      >
-        <Upload aria-hidden="true" />
-        {t("workspace_charts_import")}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        disabled={!shown.length}
-        onClick={() => exportCharts(shown)}
-      >
-        <Download aria-hidden="true" />
-        {t("workspace_charts_export")}
-      </Button>
-      <input
-        ref={fileInput}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        aria-label={t("workspace_charts_import")}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) importCharts(file);
-        }}
-      />
-    </div>
-  );
-
   // Charts in a shape the cards cannot read (typed in the advanced JSON) are
   // fixed there; the draft and its errors stay as they are.
-  if (draft !== undefined && !charts) {
+  if (draft !== undefined && !own) {
     return (
       <div className="space-y-2">
         <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
@@ -217,176 +223,166 @@ export function ObservationChartsEditor({
     );
   }
 
-  if (!charts) {
-    // A widget saved without a plot draws the first one.
-    const savedPlot = plotId ?? plots?.[0]?.id;
-    const selectedPlot = startPlot ?? savedPlot;
-    // Charts whose codes are still placeholders have nothing to copy.
-    const preset = presetCharts(
-      plots,
-      selectedPlot,
-      selectedPlot === savedPlot ? groupIds : undefined,
-    ).filter((group) => group.series.length);
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
-          {transferButtons(preset.map(chartToConfig))}
-        </div>
-        <div className="space-y-3 rounded-lg border border-dashed border-border p-3">
-          <p className="text-xs leading-5 text-soft-foreground">
-            {t("workspace_charts_from_plots_hint")}
-          </p>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-plot`} className="text-xs font-medium">
-              {t("workspace_widget_chart_plot")}
-            </Label>
-            <Select
-              value={selectedPlot ?? null}
-              onValueChange={(value) => setStartPlot(value as string)}
-              disabled={disabled || !plots?.length}
-            >
-              <SelectTrigger id={`${id}-plot`} className="w-full">
-                <SelectValue placeholder={t("loading")}>
-                  {plots?.find((plot) => plot.id === selectedPlot)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {plots?.map((plot) => (
-                  <SelectItem key={plot.id} value={plot.id}>
-                    {plot.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {preset.length > 0 && (
-              <p className="text-xs leading-5 text-soft-foreground">
-                {preset.map((group) => group.title).join(", ")}
-              </p>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || !preset.length}
-            onClick={() => setCharts(preset.map(chartToConfig))}
-          >
-            {t("workspace_charts_customise")}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   const atLimit = charts.length >= MAX_CHARTS;
   const addChart = (chart: ChartConfig) => {
     if (atLimit) return;
     openCharts.setOpen(charts.length, true);
     setCharts([...charts, chart]);
   };
+  const presets = (plots ?? []).flatMap((plot) =>
+    plot.groups
+      .filter((group) => group.series.length)
+      .map((group) => ({
+        key: `${plot.id}/${group.id}`,
+        label: group.title,
+        group: plot.name,
+      })),
+  );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">
-          {t("workspace_widget_charts")}{" "}
-          <span className="text-xs font-normal text-soft-foreground">
-            {t("workspace_count_of_maximum", {
-              count: charts.length,
-              maximum: MAX_CHARTS,
-            })}
-          </span>
-        </p>
-        {transferButtons(charts)}
-      </div>
-      <ul className="space-y-2" aria-label={t("workspace_widget_charts")}>
-        {charts.map((chart, index) => (
-          <li key={index}>
-            <ChartCard
-              chart={chart}
-              index={index}
-              count={charts.length}
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{t("workspace_widget_charts")}</p>
+          {followedPlot && (
+            <p className="text-xs text-soft-foreground">
+              {t("workspace_charts_following", { name: followedPlot.name })}
+            </p>
+          )}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-soft-foreground"
+              aria-label={t("workspace_charts_actions")}
               disabled={disabled}
-              open={openCharts.isOpen(index)}
-              onOpenChange={(open) => openCharts.setOpen(index, open)}
-              onChange={(next) =>
-                setCharts(
-                  charts.map((item, position) =>
-                    position === index ? next : item,
-                  ),
-                )
-              }
-              onMove={(offset) => {
-                openCharts.moved(index, offset);
-                setCharts(moveItem(charts, index, offset));
-              }}
-              onRemove={() => {
-                openCharts.removed(index);
-                setCharts(charts.filter((_, position) => position !== index));
-              }}
-            />
-          </li>
-        ))}
-      </ul>
-
-      <div className="space-y-2 rounded-lg bg-muted/40 p-3">
-        <Label htmlFor={`${id}-add`} className="text-xs font-medium">
-          {t("workspace_chart_add")}
-        </Label>
-        <ValueSetSelect
-          id={`${id}-add`}
-          system="system-observation"
-          placeholder={t("workspace_chart_add_placeholder")}
-          onSelect={(code: Code) =>
-            addChart({
-              title: code.display,
-              type: "line",
-              series: [{ codes: [code] }],
-            })
-          }
-          disabled={disabled || atLimit}
-          showCode
-          className="w-full"
-        />
-        <Select
-          value={null}
-          disabled={disabled || atLimit || !plots?.length}
-          onValueChange={(key) => {
-            const [presetPlot, presetGroup] = String(key).split("/");
-            const group = plots
-              ?.find((plot) => plot.id === presetPlot)
-              ?.groups.find((candidate) => candidate.id === presetGroup);
-            if (group) addChart(chartToConfig(group));
+            >
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger openOnHover={false}>
+                <LayoutList className="size-4" />
+                {t("workspace_charts_use_chart_set")}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {plots?.map((plot) => (
+                  <DropdownMenuItem
+                    key={plot.id}
+                    onSelect={() => followChartSet(plot.id)}
+                  >
+                    {plot.name}
+                    {followedPlot?.id === plot.id && !groupIds && (
+                      <Check className="ml-auto size-4" aria-hidden="true" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+              <Upload className="size-4" />
+              {t("workspace_charts_import")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!charts.length} onSelect={exportCharts}>
+              <Download className="size-4" />
+              {t("workspace_charts_export")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label={t("workspace_charts_import")}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) importCharts(file);
           }}
-        >
-          <SelectTrigger
-            className="w-full"
-            aria-label={t("workspace_chart_add_preset")}
-          >
-            <SelectValue placeholder={t("workspace_chart_add_preset")} />
-          </SelectTrigger>
-          <SelectContent>
-            {plots?.map((plot) => (
-              <SelectGroup key={plot.id}>
-                <SelectLabel>{plot.name}</SelectLabel>
-                {plot.groups
-                  .filter((group) => group.series.length)
-                  .map((group) => (
-                    <SelectItem
-                      key={`${plot.id}/${group.id}`}
-                      value={`${plot.id}/${group.id}`}
-                    >
-                      {group.title}
-                    </SelectItem>
-                  ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </div>
+
+      {!own && isLoading ? (
+        <div role="status" aria-label={t("loading")} className="space-y-2">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      ) : (
+        <ul className="space-y-2" aria-label={t("workspace_widget_charts")}>
+          {charts.map((chart, index) => (
+            <li key={index}>
+              <ChartCard
+                chart={chart}
+                index={index}
+                count={charts.length}
+                disabled={disabled}
+                open={openCharts.isOpen(index)}
+                onOpenChange={(open) => openCharts.setOpen(index, open)}
+                onChange={(next) =>
+                  setCharts(
+                    charts.map((item, position) =>
+                      position === index ? next : item,
+                    ),
+                  )
+                }
+                onMove={(offset) => {
+                  openCharts.moved(index, offset);
+                  setCharts(moveItem(charts, index, offset));
+                }}
+                onRemove={() => {
+                  openCharts.removed(index);
+                  setCharts(charts.filter((_, position) => position !== index));
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <MeasurementPicker
+        label={t("workspace_chart_add")}
+        presets={presets}
+        disabled={disabled || atLimit || (!own && isLoading)}
+        onPreset={(key) => {
+          const [presetPlot, presetGroup] = key.split("/");
+          const group = plots
+            ?.find((plot) => plot.id === presetPlot)
+            ?.groups.find((candidate) => candidate.id === presetGroup);
+          if (group) addChart(chartToConfig(group));
+        }}
+        onCode={(code) =>
+          addChart({
+            title: code.display,
+            type: "line",
+            series: [{ codes: [code] }],
+          })
+        }
+      />
+      {atLimit && (
+        <p className="text-xs text-soft-foreground">
+          {t("workspace_charts_import_too_many", { maximum: MAX_CHARTS })}
+        </p>
+      )}
     </div>
   );
+}
+
+/** "Normal 50–90 bpm", for a chart's one measurement. */
+function rangeSummary(
+  series: SeriesConfig | undefined,
+  unit: string,
+  precision?: number,
+) {
+  const normal = normalBand(toBands(series?.ranges ?? []));
+  return normal
+    ? `${formatRange(normal, precision)} ${unit}`.trim()
+    : undefined;
 }
 
 interface ChartCardProps {
@@ -416,6 +412,13 @@ function ChartCard({
   const id = useId();
   const type = chart.type ?? "line";
   const roles = ROLES[type];
+  const unit = unitText(chart.unit);
+  // One measurement is edited in place; a chart of several (blood pressure,
+  // fluid balance) keeps them under More options.
+  const single = chart.series.length === 1 && type !== "balance";
+  const normal = single
+    ? rangeSummary(chart.series[0], unit, chart.precision)
+    : undefined;
   const updateSeries = (position: number, series: SeriesConfig) =>
     onChange({
       ...chart,
@@ -423,13 +426,26 @@ function ChartCard({
         current === position ? series : item,
       ),
     });
+  const setRanges = (position: number, ranges: SeriesConfig["ranges"]) =>
+    updateSeries(
+      position,
+      withField(
+        chart.series[position],
+        "ranges",
+        ranges?.length ? ranges : undefined,
+      ),
+    );
 
   return (
     <ConfigItemCard
       title={chart.title || t("workspace_chart_untitled")}
-      summary={`${t(TYPE_LABELS[type])} · ${t("workspace_chart_series_count", {
-        count: chart.series.length,
-      })}`}
+      summary={
+        normal
+          ? t("workspace_range_normal_summary", { range: normal })
+          : single
+            ? unit
+            : t("workspace_chart_series_count", { count: chart.series.length })
+      }
       index={index}
       count={count}
       onMove={onMove}
@@ -439,274 +455,288 @@ function ChartCard({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <fieldset disabled={disabled} className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor={`${id}-title`} className="text-xs font-medium">
-            {t("workspace_chart_title")}
-          </Label>
-          <Input
-            id={`${id}-title`}
-            value={chart.title}
-            onChange={(event) =>
-              onChange({ ...chart, title: event.target.value })
-            }
-            className="h-8 text-sm shadow-none"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`${id}-type`} className="text-xs font-medium">
-            {t("workspace_chart_type")}
-          </Label>
-          <Select
-            value={type}
-            onValueChange={(value) => {
-              const next = value as PlotChartType;
-              onChange(
-                withField(
-                  { ...chart, type: next },
-                  "bucketHours",
-                  next === "balance" ? (chart.bucketHours ?? 24) : undefined,
-                ),
-              );
-            }}
-          >
-            <SelectTrigger id={`${id}-type`} className="w-full">
-              <SelectValue>{t(TYPE_LABELS[type])}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {PLOT_CHART_TYPES.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {t(TYPE_LABELS[option])}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor={`${id}-unit`} className="text-xs font-medium">
-              {t("workspace_measurement_unit")}
-            </Label>
-            <div className="flex items-center gap-1">
-              <ValueSetSelect
-                id={`${id}-unit`}
-                system="system-ucum-units"
-                value={chart.unit ?? null}
-                placeholder={t("workspace_measurement_unit_placeholder")}
-                onSelect={(unit) => onChange({ ...chart, unit })}
-                className="min-w-0 flex-1"
-              />
-              {chart.unit && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t("workspace_measurement_unit_clear")}
-                  onClick={() => onChange(withField(chart, "unit", undefined))}
-                >
-                  <X />
-                </Button>
-              )}
-            </div>
-          </div>
+      <fieldset disabled={disabled} className="space-y-1.5">
+        <Label htmlFor={`${id}-title`} className="text-xs font-medium">
+          {t("workspace_chart_title")}
+        </Label>
+        <Input
+          id={`${id}-title`}
+          value={chart.title}
+          onChange={(event) =>
+            onChange({ ...chart, title: event.target.value })
+          }
+          className="h-8 text-sm shadow-none"
+        />
+      </fieldset>
+      {single && (
+        <RangeThresholdsEditor
+          value={chart.series[0].ranges ?? []}
+          unit={unit}
+          disabled={disabled}
+          onChange={(ranges) => setRanges(0, ranges)}
+        />
+      )}
+
+      <ConfigMoreOptions>
+        <fieldset disabled={disabled} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor={`${id}-precision`} className="text-xs font-medium">
-              {t("workspace_measurement_precision")}
-            </Label>
-            <ConfigNumberInput
-              id={`${id}-precision`}
-              label={t("workspace_measurement_precision")}
-              integer
-              value={chart.precision}
-              onChange={(precision) =>
-                onChange(withField(chart, "precision", precision))
-              }
-            />
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium">{t("workspace_chart_axis")}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <ConfigNumberInput
-              label={t("workspace_chart_axis_min")}
-              placeholder={t("workspace_chart_axis_min")}
-              value={chart.yAxis?.min}
-              onChange={(min) =>
-                onChange(
-                  withField(
-                    chart,
-                    "yAxis",
-                    withField(chart.yAxis ?? {}, "min", min),
-                  ),
-                )
-              }
-            />
-            <ConfigNumberInput
-              label={t("workspace_chart_axis_max")}
-              placeholder={t("workspace_chart_axis_max")}
-              value={chart.yAxis?.max}
-              onChange={(max) =>
-                onChange(
-                  withField(
-                    chart,
-                    "yAxis",
-                    withField(chart.yAxis ?? {}, "max", max),
-                  ),
-                )
-              }
-            />
-          </div>
-          <p className="text-xs leading-5 text-soft-foreground">
-            {t("workspace_chart_axis_hint")}
-          </p>
-        </div>
-        {type === "balance" && (
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-period`} className="text-xs font-medium">
-              {t("workspace_chart_period")}
+            <Label htmlFor={`${id}-type`} className="text-xs font-medium">
+              {t("workspace_chart_type")}
             </Label>
             <Select
-              value={String(chart.bucketHours ?? 24)}
-              onValueChange={(value) =>
-                onChange({ ...chart, bucketHours: Number(value) })
-              }
+              value={type}
+              onValueChange={(value) => {
+                const next = value as PlotChartType;
+                onChange(
+                  withField(
+                    { ...chart, type: next },
+                    "bucketHours",
+                    next === "balance" ? (chart.bucketHours ?? 24) : undefined,
+                  ),
+                );
+              }}
             >
-              <SelectTrigger id={`${id}-period`} className="w-full">
-                <SelectValue>
-                  {t("workspace_chart_period_hours", {
-                    count: chart.bucketHours ?? 24,
-                  })}
-                </SelectValue>
+              <SelectTrigger id={`${id}-type`} className="w-full">
+                <SelectValue>{t(TYPE_LABELS[type])}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {BUCKET_HOURS.map((hours) => (
-                  <SelectItem key={hours} value={String(hours)}>
-                    {t("workspace_chart_period_hours", { count: hours })}
+                {PLOT_CHART_TYPES.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {t(TYPE_LABELS[option])}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-        )}
-      </fieldset>
-
-      <section className="space-y-2" aria-label={t("workspace_chart_series")}>
-        <p className="text-xs font-semibold tracking-wide text-soft-foreground uppercase">
-          {t("workspace_chart_series")}
-        </p>
-        {chart.series.map((series, position) => (
-          <div
-            key={position}
-            className="space-y-3 rounded-md border border-soft-border p-2.5"
-          >
-            <div className="flex items-end gap-1.5">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <Label
-                  htmlFor={`${id}-series-${position}`}
-                  className="text-xs font-medium"
-                >
-                  {t("workspace_measurement_label")}
-                </Label>
-                <Input
-                  id={`${id}-series-${position}`}
-                  value={series.label ?? ""}
-                  placeholder={series.codes[0]?.display}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    updateSeries(
-                      position,
-                      withField(series, "label", event.target.value),
-                    )
-                  }
-                  className="h-8 text-sm shadow-none"
-                />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t("workspace_item_remove", {
-                  name: series.label || series.codes[0]?.display,
-                })}
-                disabled={disabled || chart.series.length === 1}
-                onClick={() =>
-                  onChange({
-                    ...chart,
-                    series: chart.series.filter(
-                      (_, current) => current !== position,
-                    ),
-                  })
-                }
-              >
-                <X />
-              </Button>
-            </div>
-            {roles && (
+          {type === "balance" && (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-period`} className="text-xs font-medium">
+                {t("workspace_chart_period")}
+              </Label>
               <Select
-                value={series.role ?? null}
-                disabled={disabled}
-                onValueChange={(role) =>
-                  updateSeries(position, {
-                    ...series,
-                    role: role as PlotSeriesRole,
-                  })
+                value={String(chart.bucketHours ?? 24)}
+                onValueChange={(value) =>
+                  onChange({ ...chart, bucketHours: Number(value) })
                 }
               >
-                <SelectTrigger
-                  className="w-full"
-                  aria-label={t("workspace_series_role")}
-                >
-                  <SelectValue placeholder={t("workspace_series_role")}>
-                    {roles.find((option) => option.role === series.role) &&
-                      t(
-                        roles.find((option) => option.role === series.role)!
-                          .label,
-                      )}
+                <SelectTrigger id={`${id}-period`} className="w-full">
+                  <SelectValue>
+                    {t("workspace_chart_period_hours", {
+                      count: chart.bucketHours ?? 24,
+                    })}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((option) => (
-                    <SelectItem key={option.role} value={option.role}>
-                      {t(option.label)}
+                  {BUCKET_HOURS.map((hours) => (
+                    <SelectItem key={hours} value={String(hours)}>
+                      {t("workspace_chart_period_hours", { count: hours })}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            )}
-            <MeasurementCodesField
-              value={series.codes}
-              disabled={disabled}
-              onChange={(codes) => updateSeries(position, { ...series, codes })}
-            />
-            {type !== "balance" && (
-              <MeasurementRangesEditor
-                value={series.ranges ?? []}
-                disabled={disabled}
-                onChange={(ranges) =>
-                  updateSeries(
-                    position,
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor={`${id}-unit`} className="text-xs font-medium">
+                {t("workspace_measurement_unit")}
+              </Label>
+              <div className="flex items-center gap-1">
+                <ValueSetSelect
+                  id={`${id}-unit`}
+                  system="system-ucum-units"
+                  value={chart.unit ?? null}
+                  placeholder={t("workspace_measurement_unit_placeholder")}
+                  onSelect={(next) => onChange({ ...chart, unit: next })}
+                  className="min-w-0 flex-1"
+                />
+                {chart.unit && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t("workspace_measurement_unit_clear")}
+                    onClick={() =>
+                      onChange(withField(chart, "unit", undefined))
+                    }
+                  >
+                    <X />
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label
+                htmlFor={`${id}-precision`}
+                className="text-xs font-medium"
+              >
+                {t("workspace_measurement_precision")}
+              </Label>
+              <ConfigNumberInput
+                id={`${id}-precision`}
+                label={t("workspace_measurement_precision")}
+                integer
+                value={chart.precision}
+                onChange={(precision) =>
+                  onChange(withField(chart, "precision", precision))
+                }
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium">{t("workspace_chart_axis")}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <ConfigNumberInput
+                label={t("workspace_chart_axis_min")}
+                placeholder={t("workspace_chart_axis_min")}
+                value={chart.yAxis?.min}
+                onChange={(min) =>
+                  onChange(
                     withField(
-                      series,
-                      "ranges",
-                      ranges.length ? ranges : undefined,
+                      chart,
+                      "yAxis",
+                      withField(chart.yAxis ?? {}, "min", min),
                     ),
                   )
                 }
               />
-            )}
+              <ConfigNumberInput
+                label={t("workspace_chart_axis_max")}
+                placeholder={t("workspace_chart_axis_max")}
+                value={chart.yAxis?.max}
+                onChange={(max) =>
+                  onChange(
+                    withField(
+                      chart,
+                      "yAxis",
+                      withField(chart.yAxis ?? {}, "max", max),
+                    ),
+                  )
+                }
+              />
+            </div>
+            <p className="text-xs leading-5 text-soft-foreground">
+              {t("workspace_chart_axis_hint")}
+            </p>
           </div>
-        ))}
-        <ValueSetSelect
-          system="system-observation"
-          placeholder={t("workspace_chart_add_series")}
-          onSelect={(code: Code) =>
-            onChange({ ...chart, series: [...chart.series, { codes: [code] }] })
-          }
-          disabled={disabled || chart.series.length >= MAX_SERIES}
-          showCode
-          className="w-full"
-        />
-      </section>
+        </fieldset>
+
+        <section className="space-y-2" aria-label={t("workspace_chart_series")}>
+          <p className="text-xs font-medium">{t("workspace_chart_series")}</p>
+          {chart.series.map((series, position) => (
+            <div
+              key={position}
+              className="space-y-3 rounded-md border border-soft-border p-2.5"
+            >
+              {!single && (
+                <div className="flex items-end gap-1.5">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label
+                      htmlFor={`${id}-series-${position}`}
+                      className="text-xs font-medium"
+                    >
+                      {t("workspace_measurement_label")}
+                    </Label>
+                    <Input
+                      id={`${id}-series-${position}`}
+                      value={series.label ?? ""}
+                      placeholder={series.codes[0]?.display}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        updateSeries(
+                          position,
+                          withField(series, "label", event.target.value),
+                        )
+                      }
+                      className="h-8 text-sm shadow-none"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t("workspace_item_remove", {
+                      name: series.label || series.codes[0]?.display,
+                    })}
+                    disabled={disabled || chart.series.length === 1}
+                    onClick={() =>
+                      onChange({
+                        ...chart,
+                        series: chart.series.filter(
+                          (_, current) => current !== position,
+                        ),
+                      })
+                    }
+                  >
+                    <X />
+                  </Button>
+                </div>
+              )}
+              {roles && (
+                <Select
+                  value={series.role ?? null}
+                  disabled={disabled}
+                  onValueChange={(role) =>
+                    updateSeries(position, {
+                      ...series,
+                      role: role as PlotSeriesRole,
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    className="w-full"
+                    aria-label={t("workspace_series_role")}
+                  >
+                    <SelectValue placeholder={t("workspace_series_role")}>
+                      {(value: string) => {
+                        const option = roles.find(
+                          (candidate) => candidate.role === value,
+                        );
+                        return option ? t(option.label) : null;
+                      }}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {roles.map((option) => (
+                      <SelectItem key={option.role} value={option.role}>
+                        {t(option.label)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <MeasurementCodesField
+                value={series.codes}
+                disabled={disabled}
+                onChange={(codes) =>
+                  updateSeries(position, { ...series, codes })
+                }
+              />
+              {!single && type !== "balance" && (
+                <RangeThresholdsEditor
+                  value={series.ranges ?? []}
+                  unit={unit}
+                  disabled={disabled}
+                  onChange={(ranges) => setRanges(position, ranges)}
+                />
+              )}
+            </div>
+          ))}
+          <ValueSetSelect
+            system="system-observation"
+            placeholder={t("workspace_chart_add_series")}
+            onSelect={(code: Code) =>
+              onChange({
+                ...chart,
+                series: [...chart.series, { codes: [code] }],
+              })
+            }
+            disabled={disabled || chart.series.length >= MAX_SERIES}
+            showCode
+            className="w-full"
+          />
+        </section>
+      </ConfigMoreOptions>
     </ConfigItemCard>
   );
 }

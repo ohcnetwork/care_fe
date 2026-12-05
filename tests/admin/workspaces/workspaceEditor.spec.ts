@@ -2805,7 +2805,7 @@ test("history screens reject encounter status filters and offer to clear them", 
   ).not.toHaveProperty("visible_when");
 });
 
-test("studio customises vitals rows with names, units and ranges", async ({
+test("studio customises vitals rows with names and ranges, keeping the rest", async ({
   page,
 }) => {
   const record = workspace("instance");
@@ -2826,42 +2826,67 @@ test("studio customises vitals rows with names, units and ranges", async ({
   await page.goto(`/admin/workspaces/${record.data.id}/edit`);
   await openSectionSettings(page, "Latest vitals");
   const drawer = sectionSettings(page);
-
-  await test.step("Start from the standard vital signs", async () => {
-    await expect(
-      drawer.getByText(/^This widget shows the standard vital signs/),
-    ).toBeVisible();
-    await drawer
-      .getByRole("button", { name: "Customise these rows", exact: true })
-      .click();
-  });
-
   const rows = drawer.getByRole("list", { name: "Rows", exact: true });
 
-  await test.step("Remove a row, rename one and change its range", async () => {
+  await test.step("List the standard vital signs with their normal ranges", async () => {
+    await expect(drawer.getByText("The standard vital signs")).toBeVisible();
     await expect(rows.locator(":scope > li")).toHaveCount(6);
+    await expect(
+      rows.getByRole("button", { name: /^Pulse\s*Normal 50–90/ }),
+    ).toBeVisible();
+  });
+
+  await test.step("Remove a row, rename one and change its normal range", async () => {
     await rows
       .getByRole("button", { name: "Remove Diastolic", exact: true })
       .click();
     await expect(rows.locator(":scope > li")).toHaveCount(5);
+    await expect(drawer.getByText("The standard vital signs")).toHaveCount(0);
     await rows
       .getByRole("button", { name: /^Pulse/ })
       .first()
       .click();
     await rows.getByLabel("Name", { exact: true }).fill("Heart rate");
-    const upper = rows.getByRole("textbox", {
-      name: "Upper bound of range 3",
-      exact: true,
-    });
-    await upper.fill("100");
+    await rows
+      .getByRole("textbox", { name: "Normal to", exact: true })
+      .fill("100");
+    // Units and decimal places wait under More options.
+    await expect(
+      rows.getByRole("textbox", { name: "Decimal places", exact: true }),
+    ).toBeHidden();
+    await rows
+      .getByRole("button", { name: "More options", exact: true })
+      .click();
+    await expect(
+      rows.getByRole("textbox", { name: "Decimal places", exact: true }),
+    ).toBeVisible();
   });
 
-  await test.step("Copy a row from the observation charts", async () => {
+  await test.step("Keep critical limits outside the normal range", async () => {
+    const criticalBelow = rows.getByRole("textbox", {
+      name: "Critical below",
+      exact: true,
+    });
+    await criticalBelow.fill("60");
+    await expect(
+      rows.getByText("Critical limits must lie outside the normal range."),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeDisabled();
+    await criticalBelow.fill("40");
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeEnabled();
+  });
+
+  await test.step("Add a row from the observation charts", async () => {
     await drawer
-      .getByRole("combobox", {
-        name: "Or copy one from the observation charts",
-      })
+      .getByRole("button", { name: "Add a row", exact: true })
       .click();
+    await page
+      .getByRole("combobox", { name: "Search the observation charts" })
+      .fill("weight");
     await page
       .getByRole("option", { name: "Body weight", exact: true })
       .click();
@@ -2874,7 +2899,7 @@ test("studio customises vitals rows with names, units and ranges", async ({
     page.getByText("Workspace updated", { exact: true }),
   ).toBeVisible();
 
-  await test.step("Verify the rows are saved in the section settings", async () => {
+  await test.step("Verify the rows are saved with their units and limits", async () => {
     expect(api.writes).toHaveLength(1);
     const config = (
       api.writes[0].body as {
@@ -2894,11 +2919,11 @@ test("studio customises vitals rows with names, units and ranges", async ({
         codes: [{ code: "8867-4" }],
         unit: { code: "/min" },
         ranges: [
-          { max: 40 },
-          { min: 40, max: 50 },
-          { min: 50, max: 100, interpretation: { display: "Normal" } },
-          { min: 90, max: 130 },
-          { min: 130 },
+          { min: 50, max: 100, interpretation: { code: { code: "N" } } },
+          { min: 40, max: 50, interpretation: { code: { code: "L" } } },
+          { min: 100, max: 130, interpretation: { code: { code: "H" } } },
+          { max: 40, interpretation: { code: { code: "LL" } } },
+          { min: 130, interpretation: { code: { code: "HH" } } },
         ],
       },
       { codes: [{ code: "8310-5" }] },
@@ -2907,9 +2932,24 @@ test("studio customises vitals rows with names, units and ranges", async ({
       { label: "Weight", codes: [{ code: "29463-7" }], unit: { code: "kg" } },
     ]);
   });
+
+  await test.step("Reset to the standard vital signs", async () => {
+    await openSectionSettings(page, "Latest vitals");
+    await drawer
+      .getByRole("button", { name: "More row options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", {
+        name: "Reset to the standard vital signs",
+        exact: true,
+      })
+      .click();
+    await expect(drawer.getByText("The standard vital signs")).toBeVisible();
+    await expect(rows.locator(":scope > li")).toHaveCount(6);
+  });
 });
 
-test("studio customises a widget's charts and saves them in its settings", async ({
+test("studio picks a widget's charts and saves them in its settings", async ({
   page,
 }) => {
   const record = workspace("instance");
@@ -2933,37 +2973,46 @@ test("studio customises a widget's charts and saves them in its settings", async
   await page.goto(`/admin/workspaces/${record.data.id}/edit`);
   await openSectionSettings(page, "Vital trends");
   const drawer = sectionSettings(page);
-
-  await test.step("Start from a chart set", async () => {
-    const chartSet = drawer.getByRole("combobox", {
-      name: "Chart set",
-      exact: true,
-    });
-    await expect(chartSet).toHaveText("Primary Parameters");
-    await chartSet.click();
-    await page
-      .getByRole("option", { name: "ABG Analysis", exact: true })
-      .click();
-    await expect(drawer.getByText("PH, PCO2, PO2")).toBeVisible();
-    await drawer
-      .getByRole("button", { name: "Customise these charts", exact: true })
-      .click();
-  });
-
   const charts = drawer.getByRole("list", { name: "Charts", exact: true });
 
-  await test.step("Edit a chart and remove another", async () => {
+  await test.step("Show another chart set", async () => {
+    await expect(
+      drawer.getByText("From the Primary Parameters chart set"),
+    ).toBeVisible();
+    // Layout options wait under More options.
+    await expect(
+      drawer.getByRole("spinbutton", { name: "Chart height" }),
+    ).toBeHidden();
+    await drawer
+      .getByRole("button", { name: "More chart options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Show a chart set", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "ABG Analysis", exact: true })
+      .click();
+    await expect(
+      drawer.getByText("From the ABG Analysis chart set"),
+    ).toBeVisible();
     await expect(charts.locator(":scope > li")).toHaveCount(8);
+  });
+
+  await test.step("Edit a chart and remove another", async () => {
     await charts
       .getByRole("button", { name: "Remove Potassium", exact: true })
       .click();
+    await expect(charts.locator(":scope > li")).toHaveCount(7);
     await charts.getByRole("button", { name: /^PH/ }).click();
-    await charts
-      .getByRole("textbox", { name: "Decimal places", exact: true })
-      .fill("3");
     await charts
       .getByRole("textbox", { name: "Chart title", exact: true })
       .fill("pH");
+    await charts
+      .getByRole("button", { name: "More options", exact: true })
+      .click();
+    await charts
+      .getByRole("textbox", { name: "Decimal places", exact: true })
+      .fill("3");
   });
 
   await test.step("Move the open chart and keep editing it", async () => {
@@ -2981,12 +3030,20 @@ test("studio customises a widget's charts and saves them in its settings", async
     await expect(title).toHaveValue("pH");
   });
 
-  await test.step("Copy a chart from the observation charts", async () => {
+  await test.step("Add a chart from the observation charts", async () => {
     await drawer
-      .getByRole("combobox", { name: "Or copy one of the observation charts" })
+      .getByRole("button", { name: "Add a chart", exact: true })
       .click();
     await page.getByRole("option", { name: "Pulse", exact: true }).click();
     await expect(charts.locator(":scope > li")).toHaveCount(8);
+  });
+
+  await test.step("Set the chart height under More options", async () => {
+    await drawer
+      .getByRole("button", { name: "More options", exact: true })
+      .last()
+      .click();
+    await drawer.getByRole("spinbutton", { name: "Chart height" }).fill("240");
   });
 
   await closeSectionSettings(page);
@@ -3008,6 +3065,7 @@ test("studio customises a widget's charts and saves them in its settings", async
     ).template.pages[0].columns[0].widgets[0].config;
     expect(config).not.toHaveProperty("plot");
     expect(config).not.toHaveProperty("groups");
+    expect(config.height).toBe(240);
     const saved = config.charts as { title: string }[];
     expect(saved.map((chart) => chart.title)).toEqual([
       "pH",
@@ -3177,7 +3235,12 @@ test("studio imports a widget's charts from a file and exports them", async ({
 
   await test.step("Export the charts as a file", async () => {
     const download = page.waitForEvent("download");
-    await drawer.getByRole("button", { name: "Export", exact: true }).click();
+    await drawer
+      .getByRole("button", { name: "More chart options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Export charts to a file", exact: true })
+      .click();
     const file = await download;
     expect(file.suggestedFilename()).toBe("observation-charts.json");
     const exported = JSON.parse(readFileSync(await file.path(), "utf8"));

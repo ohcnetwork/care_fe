@@ -1,4 +1,10 @@
-import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Trash2,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -92,6 +98,28 @@ export function ConfigItemCard({
         </Button>
       </div>
       <CollapsibleContent className="space-y-4 border-t border-soft-border p-3">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/**
+ * Settings that most items keep as they are (units, decimals, extra codes),
+ * closed until asked for, so an item shows what is usually changed.
+ */
+export function ConfigMoreOptions({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group/more-options flex items-center gap-1 rounded-sm text-xs font-medium text-soft-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        {t("more_options")}
+        <ChevronDown
+          className="size-3.5 transition-transform group-data-[panel-open]/more-options:rotate-180"
+          aria-hidden="true"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-3 space-y-4 border-t border-soft-border pt-3">
         {children}
       </CollapsibleContent>
     </Collapsible>
