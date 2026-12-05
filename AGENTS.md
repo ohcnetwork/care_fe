@@ -74,6 +74,7 @@ portless prune         # kill orphaned dev servers
 - **Types**: Use `interface` for objects, avoid `any`, prefer maps over enums
 - **Naming**: PascalCase for component files (`AuthWizard.tsx`), camelCase for hooks/utils (`useAuth.ts`), kebab-case for directories
 - **Components**: Functional components only, named exports preferred, one component per file
+- **Placeholders**: Placeholder text uses `placeholder-foreground`, never `muted-foreground` or a gray/neutral shade: `placeholder:text-placeholder-foreground` on inputs and textareas, `data-placeholder:text-placeholder-foreground` on Select values, and `text-placeholder-foreground` on a trigger's empty-state text (for example `!value && "text-placeholder-foreground"`). The shared components in `src/components/ui/` already do this.
 - **i18n**: All user-facing strings must use i18next. English translations go in `public/locale/en.json`. Non-English managed via Crowdin — do not edit directly.
 
 Path-specific rules live in [`.github/instructions/`](.github/instructions/) (auto-applied by matching glob).

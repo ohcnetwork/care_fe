@@ -34,9 +34,11 @@ export const FilterListHighlightContext = createContext<{
   highlightedId: string | null;
 } | null>(null);
 
-// Matches DropdownMenuItem, including its desktop row height.
+// Matches DropdownMenuItem, including its desktop row height. A menu
+// highlights the row under the pointer; these rows aren't in one, so they
+// highlight on hover (only where the device can hover, so taps don't stick).
 const drawerItemClass =
-  "group/dropdown-menu-item relative flex min-h-11 cursor-default items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm outline-hidden select-none active:bg-accent data-highlighted:bg-accent data-highlighted:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50 md:min-h-10 md:px-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "group/dropdown-menu-item relative flex min-h-11 cursor-default items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm outline-hidden select-none active:bg-accent hover:bg-accent hover:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50 md:min-h-10 md:px-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 /** Rows a drawer list steps through with the arrow keys. */
 export const FILTER_DRAWER_ITEM_SELECTOR =

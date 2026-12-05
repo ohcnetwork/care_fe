@@ -109,7 +109,9 @@ export const HealthcareServiceSelector = ({
           <span className="truncate">{selected.name}</span>
         </div>
       ) : (
-        <span className="text-gray-400">{t("select_healthcare_service")}</span>
+        <span className="text-placeholder-foreground">
+          {t("select_healthcare_service")}
+        </span>
       )}
       <CaretDownIcon className="ml-auto" />
     </Button>
