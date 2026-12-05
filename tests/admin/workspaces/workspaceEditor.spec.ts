@@ -5,6 +5,7 @@ import {
   departmentCards,
   selectDepartment,
 } from "tests/helper/departmentSelect";
+import { serveExampleObservationCharts } from "tests/helper/observationCharts";
 
 import type { UserReadMinimal } from "../../../src/types/user/user";
 import type {
@@ -212,6 +213,7 @@ async function mockWorkspaceApi(
   await page.addInitScript(() => {
     localStorage.setItem("care_access_token", "workspace-editor-test");
   });
+  await serveExampleObservationCharts(page);
   // Isolate every API request, including all mutations. This contract test
   // must never authenticate against or modify a configured remote backend.
   await page.route(
@@ -2929,7 +2931,11 @@ test("studio customises vitals rows with names and ranges, keeping the rest", as
       { codes: [{ code: "8310-5" }] },
       { codes: [{ code: "9279-1" }] },
       { codes: [{ code: "2708-6" }, { code: "59408-5" }, { code: "20564-1" }] },
-      { label: "Weight", codes: [{ code: "29463-7" }], unit: { code: "kg" } },
+      {
+        label: "Weight",
+        codes: [{ code: "29463-7" }, { code: "3141-9" }],
+        unit: { code: "kg" },
+      },
     ]);
   });
 
@@ -3091,7 +3097,7 @@ test("studio picks a widget's charts and saves them in its settings", async ({
       precision: 3,
       series: [
         {
-          codes: [{ code: "24336-0" }],
+          codes: [{ code: "2744-1" }, { code: "11558-4" }],
           ranges: expect.arrayContaining([
             expect.objectContaining({ min: 7.35, max: 7.45 }),
           ]),
@@ -3101,7 +3107,7 @@ test("studio picks a widget's charts and saves them in its settings", async ({
     expect(saved[7]).toMatchObject({
       type: "line",
       unit: { code: "/min" },
-      series: [{ codes: [{ code: "8867-4" }] }],
+      series: [{ codes: [{ code: "8867-4" }, { code: "8889-8" }] }],
     });
   });
 });
