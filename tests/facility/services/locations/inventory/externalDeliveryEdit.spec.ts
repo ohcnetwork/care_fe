@@ -663,6 +663,10 @@ test.describe("External delivery draft items", () => {
       const [expiryDay, expiryMonth, expiryYear] = (
         await savedRows.getByRole("cell").nth(3).innerText()
       ).split("/");
+      // Edit scrolls the row into view smoothly (focusDeliveryRow in
+      // AddSupplyDeliveryForm.tsx). A scroll still animating would move the
+      // row after the 320px checks below have measured it, so make it instant.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await openEdit();
       await expect(editForm.getByRole("combobox")).toBeDisabled();
       await expect(editForm.getByRole("combobox")).toContainText(
@@ -746,6 +750,7 @@ test.describe("External delivery draft items", () => {
         });
       }
       await page.setViewportSize(desktopViewport);
+      await page.emulateMedia({ reducedMotion: null });
 
       await scrollTableRight(editForm.getByRole("table"));
       await expect(
