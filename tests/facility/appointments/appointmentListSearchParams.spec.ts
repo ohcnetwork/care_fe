@@ -263,12 +263,17 @@ test.describe("Appointment list search params", () => {
 
     const failed: string[] = [];
     const unscheduled: string[] = [];
+    const isAppointmentList = (url: URL) =>
+      /\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname);
+    // Record requests as they are sent, so one still pending counts too.
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (isAppointmentList(url) && url.search.includes(userId))
+        unscheduled.push(req.url());
+    });
     page.on("response", (response) => {
-      const url = new URL(response.url());
-      if (!/\/api\/v1\/facility\/[^/]+\/appointments\/$/.test(url.pathname))
-        return;
-      if (!response.ok()) failed.push(response.url());
-      if (url.search.includes(userId)) unscheduled.push(response.url());
+      if (isAppointmentList(new URL(response.url())) && !response.ok())
+        failed.push(response.url());
     });
 
     await test.step("Shows the empty list for the current user", async () => {
