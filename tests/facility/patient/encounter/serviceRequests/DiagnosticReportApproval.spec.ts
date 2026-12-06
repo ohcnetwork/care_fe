@@ -12,34 +12,38 @@ import {
   saveResultsViaApi,
   type SeededReport,
 } from "./diagnosticReport";
+import { createSingleResultLabTest } from "./labTest";
 import {
   collectSpecimenViaApi,
-  LAB_TESTS,
   openServiceRequest,
-  orderLabTest,
+  orderActivityDefinition,
   requestCard,
 } from "./specimen";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const REPORT = "Lipid panel with direct LDL";
 const CONCLUSION = "Cholesterol within the desirable range";
 
 test.describe("Review and approve diagnostic report results", () => {
   let facilityId: string;
   let patientId: string;
   let report: SeededReport;
+  /** The report card's title. */
+  let reportTitle: string;
 
   // Specimen collection and result entry have their own specs.
   test.beforeEach(async () => {
     facilityId = getFacilityId();
-    let encounterId: string;
-    ({ patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId));
-    const order = await orderLabTest(
+    const [encounter, labTest] = await Promise.all([
+      createQuestionnaireEncounter(facilityId),
+      createSingleResultLabTest(facilityId),
+    ]);
+    patientId = encounter.patientId;
+    reportTitle = labTest.report;
+    const order = await orderActivityDefinition(
       facilityId,
-      encounterId,
-      LAB_TESTS.lipidPanel,
+      encounter.encounterId,
+      labTest.definition,
     );
     await collectSpecimenViaApi(order);
     report = await createReportViaApi(patientId, order);
@@ -70,7 +74,7 @@ test.describe("Review and approve diagnostic report results", () => {
         header.getByRole("link", { name: /^View Full Report/ }),
       ).toHaveCount(0);
       await expect(markAsComplete).toHaveCount(0);
-      await expandReview(page, REPORT);
+      await expandReview(page, reportTitle);
       await expect(review.getByRole("table")).toContainText("180");
       await expect(
         review.getByRole("textbox", { name: "Conclusion", exact: true }),
@@ -106,9 +110,9 @@ test.describe("Review and approve diagnostic report results", () => {
           name: "Test Result Entries",
         }),
       ).toHaveCount(0);
-      await expandReview(page, REPORT);
+      await expandReview(page, reportTitle);
       await expect(
-        review.getByRole("button", { name: `Collapse ${REPORT}` }),
+        review.getByRole("button", { name: `Collapse ${reportTitle}` }),
       ).toContainText("Final");
       await expect(
         review.getByRole("button", { name: "Approve Results" }),
@@ -152,7 +156,7 @@ test.describe("Review and approve diagnostic report results", () => {
     test("staff cannot approve results", async ({ page }) => {
       const review = reviewSection(page);
       await openServiceRequest(page, report.order);
-      await expandReview(page, REPORT);
+      await expandReview(page, reportTitle);
       await review
         .getByRole("button", { name: "Approve Results", exact: true })
         .click();
@@ -165,7 +169,7 @@ test.describe("Review and approve diagnostic report results", () => {
         "You do not have permission to write this diagnostic report",
       );
       await expect(
-        review.getByRole("button", { name: `Collapse ${REPORT}` }),
+        review.getByRole("button", { name: `Collapse ${reportTitle}` }),
       ).toContainText("Preliminary");
       await expect(
         review.getByRole("button", { name: "Approve Results", exact: true }),

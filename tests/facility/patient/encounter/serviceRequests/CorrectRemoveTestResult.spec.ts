@@ -11,18 +11,14 @@ import {
   saveResultsViaApi,
   type SeededReport,
 } from "./diagnosticReport";
+import { createSingleResultLabTest, type LabTest } from "./labTest";
 import {
   collectSpecimenViaApi,
-  LAB_TESTS,
   openServiceRequest,
-  orderLabTest,
+  orderActivityDefinition,
 } from "./specimen";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-/** The Lipid Panel report card's title, and the title of its one test. */
-const REPORT = "Lipid panel with direct LDL";
-const RESULT = "Lipid Panel Observation";
 
 interface ReportObservation {
   id: string;
@@ -56,26 +52,36 @@ async function saveResultValues(report: SeededReport, values: string[]) {
   );
 }
 
-/** A preliminary Lipid Panel report on a new patient's encounter. */
-async function preliminaryReport(): Promise<SeededReport> {
+/**
+ * A preliminary report of a new single-result lab test, on a new patient's
+ * encounter.
+ */
+async function preliminaryReport(): Promise<{
+  report: SeededReport;
+  labTest: LabTest;
+}> {
   const facilityId = getFacilityId();
-  const { patientId, encounterId } =
-    await createQuestionnaireEncounter(facilityId);
-  const order = await orderLabTest(
+  const [{ patientId, encounterId }, labTest] = await Promise.all([
+    createQuestionnaireEncounter(facilityId),
+    createSingleResultLabTest(facilityId),
+  ]);
+  const order = await orderActivityDefinition(
     facilityId,
     encounterId,
-    LAB_TESTS.lipidPanel,
+    labTest.definition,
   );
   await collectSpecimenViaApi(order);
-  return createReportViaApi(patientId, order);
+  return { report: await createReportViaApi(patientId, order), labTest };
 }
 
-function resultGroup(results: Locator) {
-  return results.getByRole("group", { name: RESULT, exact: true });
+function resultGroup(results: Locator, { result }: LabTest) {
+  return results.getByRole("group", { name: result, exact: true });
 }
 
-function resultInputs(results: Locator) {
-  return resultGroup(results).getByRole("textbox", { name: RESULT });
+function resultInputs(results: Locator, labTest: LabTest) {
+  return resultGroup(results, labTest).getByRole("textbox", {
+    name: labTest.result,
+  });
 }
 
 async function chooseResultAction(
@@ -106,16 +112,19 @@ async function expectRemoveDisabled(
   await expect(menu).toBeHidden();
 }
 
-async function saveResults(page: Page, results: Locator) {
+async function saveResults(page: Page, results: Locator, labTest: LabTest) {
   await results
     .getByRole("button", { name: "Save Results", exact: true })
     .click();
   await expectAndDismissToast(page, "Test results saved successfully");
   // The saved card collapses.
   await expect(
-    results.getByRole("button", { name: `Expand ${REPORT}`, exact: true }),
+    results.getByRole("button", {
+      name: `Expand ${labTest.report}`,
+      exact: true,
+    }),
   ).toBeVisible();
-  await expect(resultInputs(results)).toHaveCount(0);
+  await expect(resultInputs(results, labTest)).toHaveCount(0);
 }
 
 async function openObservationHistory(page: Page, results: Locator) {
@@ -137,16 +146,16 @@ test.describe("Correct or remove a test result", () => {
   test("corrects a saved result in place and keeps it final", async ({
     page,
   }) => {
-    const report = await preliminaryReport();
+    const { report, labTest } = await preliminaryReport();
     await saveResultsViaApi(report, { value: "180" });
     const [saved] = await reportObservations(report);
     const results = resultsSection(page);
 
     await test.step("Change the saved value and save", async () => {
       await openServiceRequest(page, report.order);
-      await expect(resultInputs(results)).toHaveValue("180");
-      await resultInputs(results).fill("190");
-      await saveResults(page, results);
+      await expect(resultInputs(results, labTest)).toHaveValue("180");
+      await resultInputs(results, labTest).fill("190");
+      await saveResults(page, results, labTest);
     });
 
     await test.step("The same result now has the new value and stays final", async () => {
@@ -158,7 +167,7 @@ test.describe("Correct or remove a test result", () => {
         })),
       ).toEqual([{ id: saved.id, status: "final", value: "190" }]);
       await page.reload();
-      await expect(resultInputs(results)).toHaveValue("190");
+      await expect(resultInputs(results, labTest)).toHaveValue("190");
     });
 
     await test.step("A corrected result is not in View Observation History", async () => {
@@ -178,17 +187,17 @@ test.describe("Correct or remove a test result", () => {
   test("marks a saved result for deletion and lists it in View Observation History after saving", async ({
     page,
   }) => {
-    const report = await preliminaryReport();
+    const { report, labTest } = await preliminaryReport();
     await saveResultValues(report, ["180", "210"]);
     const results = resultsSection(page);
-    const second = resultGroup(results).getByRole("group", {
+    const second = resultGroup(results, labTest).getByRole("group", {
       name: "Result 2",
       exact: true,
     });
 
     await test.step("Remove observation greys out a saved result until the save", async () => {
       await openServiceRequest(page, report.order);
-      await expect(resultInputs(results)).toHaveCount(2);
+      await expect(resultInputs(results, labTest)).toHaveCount(2);
       await chooseResultAction(page, results, 2, "Remove observation");
       await expect(
         second.getByText("Marked for deletion. Click save results to delete.", {
@@ -196,7 +205,7 @@ test.describe("Correct or remove a test result", () => {
         }),
       ).toBeVisible();
       await expect(second.getByRole("textbox")).toBeDisabled();
-      await expect(resultInputs(results).first()).toBeEnabled();
+      await expect(resultInputs(results, labTest).first()).toBeEnabled();
       await expectRemoveDisabled(page, results, 2);
       expect(
         (await reportObservations(report)).map(({ status }) => status),
@@ -204,15 +213,15 @@ test.describe("Correct or remove a test result", () => {
     });
 
     await test.step("Saving marks the result entered in error and keeps the other", async () => {
-      await saveResults(page, results);
+      await saveResults(page, results, labTest);
       expect(
         (await reportObservations(report))
           .map(({ status, value }) => `${value.value}:${status}`)
           .sort(),
       ).toEqual(["180:final", "210:entered_in_error"]);
       await page.reload();
-      await expect(resultInputs(results)).toHaveCount(1);
-      await expect(resultInputs(results)).toHaveValue("180");
+      await expect(resultInputs(results, labTest)).toHaveCount(1);
+      await expect(resultInputs(results, labTest)).toHaveValue("180");
     });
 
     await test.step("View Observation History lists the removed result", async () => {
@@ -222,7 +231,9 @@ test.describe("Correct or remove a test result", () => {
       const sheet = await openObservationHistory(page, results);
       const card = sheet.locator('[data-slot="card"]');
       await expect(card).toHaveCount(1);
-      await expect(card.getByRole("heading", { name: RESULT })).toBeVisible();
+      await expect(
+        card.getByRole("heading", { name: labTest.result }),
+      ).toBeVisible();
       await expect(
         card.getByText("Entered in Error", { exact: true }),
       ).toBeVisible();
@@ -247,7 +258,7 @@ test.describe("Correct or remove a test result", () => {
   test("removes an unsaved row and protects the first required row", async ({
     page,
   }) => {
-    const report = await preliminaryReport();
+    const { report, labTest } = await preliminaryReport();
     const results = resultsSection(page);
     await openServiceRequest(page, report.order);
 
@@ -256,7 +267,7 @@ test.describe("Correct or remove a test result", () => {
         .getByRole("button", { name: "Save Results", exact: true })
         .click();
       await expectAndDismissToast(page, "Please fill all results");
-      await expect(resultInputs(results)).toHaveCount(1);
+      await expect(resultInputs(results, labTest)).toHaveCount(1);
     });
 
     await test.step("The first row of a required test cannot be removed", async () => {
@@ -265,11 +276,11 @@ test.describe("Correct or remove a test result", () => {
 
     await test.step("An unsaved extra row is deleted at once", async () => {
       await chooseResultAction(page, results, 1, "Add Another Result");
-      await expect(resultInputs(results)).toHaveCount(2);
-      await resultInputs(results).nth(1).fill("200");
+      await expect(resultInputs(results, labTest)).toHaveCount(2);
+      await resultInputs(results, labTest).nth(1).fill("200");
       await chooseResultAction(page, results, 2, "Remove observation");
-      await expect(resultInputs(results)).toHaveCount(1);
-      await expect(resultInputs(results)).toHaveValue("");
+      await expect(resultInputs(results, labTest)).toHaveCount(1);
+      await expect(resultInputs(results, labTest)).toHaveValue("");
       await expect(
         results.getByText("Marked for deletion. Click save results to delete."),
       ).toHaveCount(0);
@@ -280,7 +291,7 @@ test.describe("Correct or remove a test result", () => {
   test("refuses removing every result while the report has a conclusion", async ({
     page,
   }) => {
-    const report = await preliminaryReport();
+    const { report, labTest } = await preliminaryReport();
     await saveResultsViaApi(report, {
       value: "180",
       conclusion: "Borderline high cholesterol",
@@ -288,7 +299,7 @@ test.describe("Correct or remove a test result", () => {
     const results = resultsSection(page);
 
     await openServiceRequest(page, report.order);
-    await expect(resultInputs(results)).toHaveValue("180");
+    await expect(resultInputs(results, labTest)).toHaveValue("180");
     await chooseResultAction(page, results, 1, "Remove observation");
     await results
       .getByRole("button", { name: "Save Results", exact: true })
@@ -296,7 +307,10 @@ test.describe("Correct or remove a test result", () => {
     await expectAndDismissToast(page, "Cannot add conclusion without results");
 
     await expect(
-      results.getByRole("button", { name: `Collapse ${REPORT}`, exact: true }),
+      results.getByRole("button", {
+        name: `Collapse ${labTest.report}`,
+        exact: true,
+      }),
     ).toBeVisible();
     const saved = await getDiagnosticReport(report.patientId, report.id);
     expect(saved.conclusion).toContain("Borderline high cholesterol");
@@ -308,7 +322,7 @@ test.describe("Correct or remove a test result", () => {
   test("shows Unable to load observation history. when the report does not load", async ({
     page,
   }) => {
-    const report = await preliminaryReport();
+    const { report } = await preliminaryReport();
     await saveResultsViaApi(report, { value: "180" });
     const results = resultsSection(page);
     await page.route(
@@ -335,13 +349,13 @@ test.describe("Correct or remove a test result", () => {
     test("Staff can open the report but the correction is refused", async ({
       page,
     }) => {
-      const report = await preliminaryReport();
+      const { report, labTest } = await preliminaryReport();
       await saveResultsViaApi(report, { value: "180" });
       const results = resultsSection(page);
 
       await openServiceRequest(page, report.order);
-      await expect(resultInputs(results)).toHaveValue("180");
-      await resultInputs(results).fill("190");
+      await expect(resultInputs(results, labTest)).toHaveValue("180");
+      await resultInputs(results, labTest).fill("190");
       await results
         .getByRole("button", { name: "Save Results", exact: true })
         .click();
@@ -355,7 +369,7 @@ test.describe("Correct or remove a test result", () => {
           })
           .first(),
       ).toBeVisible();
-      await expect(resultInputs(results)).toHaveValue("190");
+      await expect(resultInputs(results, labTest)).toHaveValue("190");
       expect(
         (await reportObservations(report)).map(
           ({ status, value }) => `${value.value}:${status}`,

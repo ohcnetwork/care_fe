@@ -10,23 +10,25 @@ import {
   reviewSection,
   type SeededReport,
 } from "./diagnosticReport";
-import { LAB_TESTS, openServiceRequest, requestCard } from "./specimen";
+import { createSingleResultLabTest, type LabTest } from "./labTest";
+import { openServiceRequest, requestCard } from "./specimen";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const REPORT = "Lipid panel with direct LDL";
 const CONCLUSION = "Repeat the panel after fasting";
 
 /** Waits for the print preview of the report and checks the printed text. */
-async function expectPrintPreview(page: Page, title: string) {
+async function expectPrintPreview(page: Page, title: string, labTest: LabTest) {
   await expect(
     page.getByRole("heading", { name: `Diagnostic Report - ${title}` }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Print/ })).toBeEnabled();
   const text = await readPrintedText(page);
   for (const part of [
-    title,
-    REPORT,
+    // The printed heading is the request's title, in capitals.
+    title.toUpperCase(),
+    labTest.report,
+    labTest.result,
     "250",
     CONCLUSION,
     "Printed by",
@@ -44,13 +46,18 @@ test.describe("Print a diagnostic report", () => {
   let patientId: string;
   let encounterId: string;
   let report: SeededReport;
+  let labTest: LabTest;
 
   test.beforeEach(async () => {
     facilityId = getFacilityId();
-    ({ patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId));
+    let encounter: { patientId: string; encounterId: string };
+    [encounter, labTest] = await Promise.all([
+      createQuestionnaireEncounter(facilityId),
+      createSingleResultLabTest(facilityId),
+    ]);
+    ({ patientId, encounterId } = encounter);
     report = await createFinalReport(facilityId, patientId, encounterId, {
-      title: LAB_TESTS.lipidPanel,
+      definition: labTest.definition,
       value: "250",
       conclusion: CONCLUSION,
     });
@@ -68,18 +75,18 @@ test.describe("Print a diagnostic report", () => {
       await expect(page).toHaveURL(
         `/facility/${facilityId}/patient/${patientId}/service_request/${report.order.id}/diagnostic_reports/print`,
       );
-      await expectPrintPreview(page, report.order.title);
+      await expectPrintPreview(page, report.order.title, labTest);
       await page.keyboard.press("Escape");
       await expect(header).toBeVisible();
     });
 
     await test.step("Print Report on the review card prints that report; Back returns", async () => {
-      await expandReview(page, REPORT);
+      await expandReview(page, labTest.report);
       await reviewSection(page)
         .getByRole("link", { name: "Print Report", exact: true })
         .click();
       await expect(page).toHaveURL(reportPrintUrl);
-      await expectPrintPreview(page, report.order.title);
+      await expectPrintPreview(page, report.order.title, labTest);
       await page.getByRole("button", { name: /^Back/ }).click();
       await expect(header).toBeVisible();
     });
@@ -93,7 +100,7 @@ test.describe("Print a diagnostic report", () => {
         .getByRole("link", { name: "Print", exact: true })
         .click();
       await expect(page).toHaveURL(reportPrintUrl);
-      await expectPrintPreview(page, report.order.title);
+      await expectPrintPreview(page, report.order.title, labTest);
     });
   });
 

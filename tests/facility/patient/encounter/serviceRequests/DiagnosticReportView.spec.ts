@@ -8,20 +8,23 @@ import {
   reviewSection,
   type SeededReport,
 } from "./diagnosticReport";
+import { createSingleResultLabTest, type LabTest } from "./labTest";
 import { LAB_TESTS, openServiceRequest, requestCard } from "./specimen";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const REPORT = "Lipid panel with direct LDL";
-const RESULT = "Lipid Panel Observation";
 const CONCLUSION = "Total cholesterol is high";
 
 /** The report card's details, results and conclusion. */
-async function expectReportCard(card: Locator, title: string) {
+async function expectReportCard(
+  card: Locator,
+  title: string,
+  labTest: LabTest,
+) {
   await expect(card.getByText(title, { exact: true }).first()).toBeVisible();
   await expect(card.getByText("Final", { exact: true })).toBeVisible();
   for (const [label, value] of [
-    ["Report", REPORT],
+    ["Report", labTest.report],
     ["Category", "Laboratory"],
     ["Requested By", "Admin User"],
     ["filed by", "Admin User"],
@@ -31,11 +34,12 @@ async function expectReportCard(card: Locator, title: string) {
   await expect(card).toContainText("Procedure");
   await expect(card).toContainText("Report Date");
   await expect(card.getByText(CONCLUSION)).toBeVisible();
-  const row = card.getByRole("row").filter({ hasText: RESULT });
+  const row = card.getByRole("row").filter({ hasText: labTest.result });
   // Inner text leaves out the copies that only phones show inside the cells.
+  // The ranges are the lab test's default ones (LAB_TEST_RANGES).
   await expect(row.getByRole("cell")).toHaveText(
     [
-      RESULT,
+      labTest.result,
       "250",
       "Desirable: < 200 Borderline High: 200 - 239 High: > 239",
       "High",
@@ -49,13 +53,18 @@ test.describe("View a diagnostic report", () => {
   let patientId: string;
   let encounterId: string;
   let report: SeededReport;
+  let labTest: LabTest;
 
   test.beforeEach(async () => {
     facilityId = getFacilityId();
-    ({ patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId));
+    let encounter: { patientId: string; encounterId: string };
+    [encounter, labTest] = await Promise.all([
+      createQuestionnaireEncounter(facilityId),
+      createSingleResultLabTest(facilityId),
+    ]);
+    ({ patientId, encounterId } = encounter);
     report = await createFinalReport(facilityId, patientId, encounterId, {
-      title: LAB_TESTS.lipidPanel,
+      definition: labTest.definition,
       value: "250",
       conclusion: CONCLUSION,
     });
@@ -81,7 +90,7 @@ test.describe("View a diagnostic report", () => {
     });
 
     await test.step("The report card shows the details and results", async () => {
-      await expectReportCard(card, report.order.title);
+      await expectReportCard(card, report.order.title, labTest);
     });
 
     await test.step("Filtering by another test empties the list until removed", async () => {
@@ -115,7 +124,7 @@ test.describe("View a diagnostic report", () => {
       const historyCard = page
         .getByRole("tabpanel", { name: "Diagnostic Reports" })
         .locator('[data-slot="card"]');
-      await expectReportCard(historyCard, report.order.title);
+      await expectReportCard(historyCard, report.order.title, labTest);
     });
   });
 
@@ -123,7 +132,7 @@ test.describe("View a diagnostic report", () => {
     const review = reviewSection(page);
 
     await openServiceRequest(page, report.order);
-    await expandReview(page, REPORT);
+    await expandReview(page, labTest.report);
     await review
       .getByRole("link", { name: "View Report", exact: true })
       .click();
@@ -134,7 +143,7 @@ test.describe("View a diagnostic report", () => {
       .locator('[data-slot="card"]')
       .filter({ hasText: "Category" })
       .first();
-    await expect(summary).toContainText(REPORT);
+    await expect(summary).toContainText(labTest.report);
     await expect(summary).toContainText("CategoryLaboratory");
     await expect(summary).toContainText("StatusFinal");
     await expect(summary).toContainText("Requested ByAdmin User");
@@ -143,7 +152,7 @@ test.describe("View a diagnostic report", () => {
       .locator('[data-slot="card"]')
       .filter({ has: page.getByText("Test Results", { exact: true }) });
     await expect(
-      results.getByRole("row").filter({ hasText: RESULT }),
+      results.getByRole("row").filter({ hasText: labTest.result }),
     ).toContainText("250");
     await expect(page.getByRole("link", { name: /^Print/ })).toHaveAttribute(
       "href",

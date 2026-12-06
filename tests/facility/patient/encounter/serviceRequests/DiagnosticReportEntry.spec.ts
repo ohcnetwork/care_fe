@@ -10,46 +10,52 @@ import {
   resultsSection,
   reviewSection,
 } from "./diagnosticReport";
+import { createSingleResultLabTest, type LabTest } from "./labTest";
 import {
   collectOnPage,
   collectSpecimenViaApi,
-  LAB_TESTS,
   locationIdByName,
   newSpecimenId,
   openServiceRequest,
-  orderLabTest,
+  orderActivityDefinition,
 } from "./specimen";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-const REPORT = "Lipid panel with direct LDL";
-const RESULT = "Lipid Panel Observation";
 
 test.describe("Enter diagnostic report results", () => {
   let facilityId: string;
   let patientId: string;
   let encounterId: string;
+  /** A single-result lab test of this test's own. */
+  let labTest: LabTest;
 
   test.beforeEach(async () => {
     facilityId = getFacilityId();
-    ({ patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId));
+    let encounter: { patientId: string; encounterId: string };
+    [encounter, labTest] = await Promise.all([
+      createQuestionnaireEncounter(facilityId),
+      createSingleResultLabTest(facilityId),
+    ]);
+    ({ patientId, encounterId } = encounter);
   });
 
   test("gates report creation on specimens and validates results before saving", async ({
     page,
   }) => {
-    const order = await orderLabTest(
+    const order = await orderActivityDefinition(
       facilityId,
       encounterId,
-      LAB_TESTS.lipidPanel,
+      labTest.definition,
     );
     const results = resultsSection(page);
     const createReport = results.getByRole("button", {
       name: "Create Report",
       exact: true,
     });
-    const result = results.getByRole("textbox", { name: RESULT, exact: true });
+    const result = results.getByRole("textbox", {
+      name: labTest.result,
+      exact: true,
+    });
     const conclusion = results.getByRole("textbox", {
       name: "Conclusion",
       exact: true,
@@ -91,7 +97,7 @@ test.describe("Enter diagnostic report results", () => {
         results.getByRole("heading", { name: "Test Result Entries" }),
       ).toBeVisible();
       await expect(
-        results.getByRole("button", { name: `Collapse ${REPORT}` }),
+        results.getByRole("button", { name: `Collapse ${labTest.report}` }),
       ).toContainText("Preliminary");
       await expect(result).toBeEmpty();
     });
@@ -133,7 +139,7 @@ test.describe("Enter diagnostic report results", () => {
 
     await test.step("Removing a saved result marks it for deletion until saved", async () => {
       await results
-        .getByRole("button", { name: `Expand ${REPORT}`, exact: true })
+        .getByRole("button", { name: `Expand ${labTest.report}`, exact: true })
         .click();
       await expect(result).toHaveValue("180");
       await results
@@ -169,10 +175,10 @@ test.describe("Enter diagnostic report results", () => {
     test("staff can open the entry but cannot save results", async ({
       page,
     }) => {
-      const order = await orderLabTest(
+      const order = await orderActivityDefinition(
         facilityId,
         encounterId,
-        LAB_TESTS.lipidPanel,
+        labTest.definition,
       );
       await collectSpecimenViaApi(order);
       const report = await createReportViaApi(patientId, order);
@@ -180,7 +186,7 @@ test.describe("Enter diagnostic report results", () => {
 
       await openServiceRequest(page, order);
       const result = results.getByRole("textbox", {
-        name: RESULT,
+        name: labTest.result,
         exact: true,
       });
       await result.fill("180");
@@ -199,7 +205,7 @@ test.describe("Enter diagnostic report results", () => {
       ).toBeVisible();
       await expect(result).toHaveValue("180");
       await expect(
-        results.getByRole("button", { name: `Collapse ${REPORT}` }),
+        results.getByRole("button", { name: `Collapse ${labTest.report}` }),
       ).toContainText("Preliminary");
       const saved = await getDiagnosticReport(patientId, report.id);
       expect(saved.observations).toEqual([]);
@@ -210,10 +216,10 @@ test.describe("Enter diagnostic report results", () => {
   test("enters results from the lab location after the encounter is closed", async ({
     page,
   }) => {
-    const order = await orderLabTest(
+    const order = await orderActivityDefinition(
       facilityId,
       encounterId,
-      LAB_TESTS.lipidPanel,
+      labTest.definition,
     );
     await collectSpecimenViaApi(order);
     const report = await createReportViaApi(patientId, order);
@@ -243,7 +249,7 @@ test.describe("Enter diagnostic report results", () => {
 
     await test.step("Results still save", async () => {
       await results
-        .getByRole("textbox", { name: RESULT, exact: true })
+        .getByRole("textbox", { name: labTest.result, exact: true })
         .fill("210");
       await results
         .getByRole("button", { name: "Save Results", exact: true })
