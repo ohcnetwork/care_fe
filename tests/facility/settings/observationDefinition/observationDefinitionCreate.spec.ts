@@ -37,7 +37,13 @@ async function fillRequiredFields(
   await page.getByRole("option", { name: "Integer" }).first().click();
   await page.getByRole("combobox", { name: "LOINC Code *" }).click();
   await page.getByPlaceholder("Search for observation codes").fill("procedure");
-  await page.getByRole("option", { name: "Procedure" }).first().click();
+  // The admin's recently picked codes come first when they contain the
+  // search ("Demonstrates knowledge of … the procedure", picked by the
+  // activity definition specs): pick a code named exactly "Procedure".
+  await page
+    .getByRole("option", { name: /^Procedure \(/ })
+    .first()
+    .click();
   await expect(
     page.getByRole("combobox", { name: "LOINC Code *" }),
   ).toContainText("Procedure");
