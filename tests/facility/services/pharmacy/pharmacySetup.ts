@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createAccount } from "tests/helper/billing";
 import { createTestEncounter } from "tests/helper/encounter";
+import { userDisplayName } from "tests/helper/files";
 import { seedStock, type SeededStock } from "tests/helper/inventory";
 import {
   prescribeViaApi,
@@ -87,7 +88,10 @@ export async function stockOf(medicine: SeededStock): Promise<number> {
 
 export interface Prescriber {
   id: string;
-  /** The name the app shows for the user (first and last name). */
+  /**
+   * The name the pharmacy pages show for the user (`formatName`: prefix,
+   * first and last name, suffix).
+   */
   name: string;
 }
 
@@ -95,13 +99,13 @@ export interface Prescriber {
 export async function getPrescriber(): Promise<Prescriber> {
   const user = await apiRequest<{
     id: string;
+    username: string;
     first_name: string;
     last_name: string;
+    prefix?: string | null;
+    suffix?: string | null;
   }>("GET", `/api/v1/users/care-doctor/`);
-  return {
-    id: user.id,
-    name: [user.first_name, user.last_name].filter(Boolean).join(" "),
-  };
+  return { id: user.id, name: userDisplayName(user) };
 }
 
 /**
