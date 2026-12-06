@@ -1,6 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { FACILITY_TIME_ZONE, facilityDay } from "tests/helper/appointments";
+import { createHealthcareService } from "tests/helper/scheduling";
 import {
+  expectAndDismissToast,
   expectEscapeRestoresFocus,
   expectToast,
   openOverlayFromMenu,
@@ -102,7 +105,7 @@ test.describe("Queue Creation & Editing", () => {
     ).toBeDisabled();
   });
 
-  test("should manage service points from the settings menu on the finished tab", async ({
+  test("should choose the board's assigned service points from the settings menu on the finished tab", async ({
     page,
   }) => {
     const queueName = faker.lorem.words(3);
@@ -164,7 +167,7 @@ test.describe("Queue Creation & Editing", () => {
     await expectEscapeRestoresFocus(page, dialog, settings);
   });
 
-  test("should show empty and error states in the service points dialog", async ({
+  test("should show empty and error states in the board's assigned service points dialog", async ({
     page,
   }) => {
     const queueName = faker.lorem.words(3);
@@ -238,5 +241,149 @@ test.describe("Queue Creation & Editing", () => {
     await page.getByRole("textbox", { name: /queue name/i }).fill("");
     await page.getByRole("button", { name: /update queue/i }).click();
     await expect(page.getByText(/queue name is required/i)).toBeVisible();
+  });
+});
+
+// The queue list of a healthcare service (flows/scheduling/token/
+// create-token-queue.mdx, "Create a queue for a location or a healthcare
+// service" and "Set the primary queue"). A new service per test keeps the
+// day's queues the test's own.
+test.describe("Queues of a healthcare service", () => {
+  test.use({ timezoneId: FACILITY_TIME_ZONE });
+
+  const queueRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ hasText: name });
+
+  /** Opens the three-dot menu of a queue row (its last button, unnamed). */
+  async function openRowMenu(page: Page, name: string) {
+    await queueRow(page, name).getByRole("button").last().click();
+    await expect(page.getByRole("menu")).toBeVisible();
+  }
+
+  test("the first queue of a day is primary, and Set as Primary moves the badge", async ({
+    page,
+    request,
+  }) => {
+    const facilityId = getFacilityId();
+    const service = await createHealthcareService(request, facilityId, {
+      name: `Queue list service ${faker.string.alphanumeric(6)}`,
+      internalType: "scheduling",
+    });
+    const suffix = faker.string.alphanumeric(6);
+    const first = `Morning queue ${suffix}`;
+    const second = `Evening queue ${suffix}`;
+    const sheet = page.getByRole("dialog", { name: "Create Queue" });
+
+    await test.step("Open the queue list from the service's Queues card", async () => {
+      await page.goto(
+        `/facility/${facilityId}/services/${service.id}/locations`,
+      );
+      await page
+        .getByRole("link", { name: /^Queues Manage token queues/ })
+        .click();
+      // The list opens on today.
+      await expect(page).toHaveURL(
+        new RegExp(`/services/${service.id}/queues\\?.*date=${facilityDay()}`),
+      );
+      // A service's queue list has no practitioner picker.
+      await expect(
+        page.getByText("Selected practitioner", { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText("No queues found", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          "No token queues have been created yet. Create your first queue to get started.",
+        ),
+      ).toBeVisible();
+    });
+
+    await test.step("The first queue of the day becomes primary", async () => {
+      await page.getByRole("button", { name: "Create First Queue" }).click();
+      await sheet.getByRole("textbox", { name: "Queue Name" }).fill(first);
+      await sheet.getByRole("button", { name: "Create Queue" }).click();
+      await expectAndDismissToast(page, "Queue created successfully");
+      await expect(
+        queueRow(page, first).getByText("Primary", { exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("Another queue of the same day is not primary", async () => {
+      await page
+        .getByRole("button", { name: "Create Queue", exact: true })
+        .click();
+      await sheet.getByRole("textbox", { name: "Queue Name" }).fill(second);
+      await sheet.getByRole("button", { name: "Create Queue" }).click();
+      await expectToast(page, "Queue created successfully");
+      await expect(queueRow(page, second)).toBeVisible();
+      await expect(
+        queueRow(page, second).getByText("Primary", { exact: true }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("Set as Primary moves the badge at once", async () => {
+      await openRowMenu(page, first);
+      await expect(
+        page.getByRole("menuitem", { name: "Set as Primary" }),
+      ).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await openRowMenu(page, second);
+      await page.getByRole("menuitem", { name: "Set as Primary" }).click();
+      await expect(
+        queueRow(page, second).getByText("Primary", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        queueRow(page, first).getByText("Primary", { exact: true }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("The new primary queue stays after a reload", async () => {
+      await page.reload();
+      await expect(
+        queueRow(page, second).getByText("Primary", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        queueRow(page, first).getByText("Primary", { exact: true }),
+      ).toHaveCount(0);
+      await openRowMenu(page, second);
+      await expect(
+        page.getByRole("menuitem", { name: "Set as Primary" }),
+      ).toBeDisabled();
+    });
+  });
+
+  test("Create Queue is disabled for a past date", async ({
+    page,
+    request,
+  }) => {
+    const facilityId = getFacilityId();
+    const service = await createHealthcareService(request, facilityId, {
+      name: `Queue list service ${faker.string.alphanumeric(6)}`,
+      internalType: "scheduling",
+    });
+    const listPath = `/facility/${facilityId}/services/${service.id}/queues`;
+
+    await page.goto(`${listPath}?date=${facilityDay(-1)}`);
+    await expect(
+      page.getByText("No queues found", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Create First Queue" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Create Queue", exact: true }),
+    ).toBeDisabled();
+
+    await page.goto(`${listPath}?date=${facilityDay()}`);
+    await expect(
+      page.getByText("No queues found", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Create First Queue" }),
+    ).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: "Create Queue", exact: true }),
+    ).toBeEnabled();
   });
 });
