@@ -4,9 +4,8 @@ import { createOrganization } from "tests/helper/governanceApi";
 import {
   createArea,
   deleteOrganizationIfPresent,
-  FIXTURE_DISTRICT,
   FIXTURE_STATE,
-  governmentOrganizationIdByName,
+  testDistrict,
 } from "tests/helper/governmentOrganization";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
@@ -14,7 +13,7 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 // Flows: "Create a government organization" and "Update a government
 // organization", on the admin Governance page. Test organizations are created
-// below the fixture district.
+// below a test district of the fixture state.
 
 const governanceTree = (page: Page) =>
   page.locator("aside").filter({ has: page.getByRole("combobox") });
@@ -58,6 +57,7 @@ test.describe("Create a government organization", () => {
   test("creates a sub-organization and refuses a name already used at that level", async ({
     page,
   }) => {
+    const district = await testDistrict();
     const parent = await createArea();
     const otherParent = await createArea();
     const childName = `E2E Ward ${faker.string.alphanumeric(8)}`;
@@ -150,7 +150,7 @@ test.describe("Create a government organization", () => {
         await expect(breadcrumb(page).getByRole("link")).toHaveText([
           "Organizations",
           FIXTURE_STATE,
-          FIXTURE_DISTRICT,
+          district.name,
           parent.name,
         ]);
         await expect(page.getByText(description)).toBeVisible();
@@ -229,7 +229,7 @@ test.describe("Create a government organization", () => {
     // The district is level 1, and the default deepest level is 10: create
     // levels 2 to 10 below it.
     const chain: { id: string; name: string }[] = [];
-    let parent = await governmentOrganizationIdByName(FIXTURE_DISTRICT);
+    let parent = (await testDistrict()).id;
     try {
       for (let level = 2; level <= 10; level += 1) {
         const area = await createOrganization({
@@ -267,6 +267,7 @@ test.describe("Update a government organization", () => {
     page,
   }) => {
     const description = `E2E: ${faker.lorem.words(4)}`;
+    const district = await testDistrict();
     const area = await createArea({ description });
     const newName = `E2E Renamed ${faker.string.alphanumeric(8)}`;
     const newDescription = `E2E: ${faker.lorem.words(5)}`;
@@ -328,7 +329,7 @@ test.describe("Update a government organization", () => {
         await expect(breadcrumb(page).getByRole("link")).toHaveText([
           "Organizations",
           FIXTURE_STATE,
-          FIXTURE_DISTRICT,
+          district.name,
         ]);
       });
     } finally {

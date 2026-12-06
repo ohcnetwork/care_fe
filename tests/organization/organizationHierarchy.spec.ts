@@ -8,8 +8,8 @@ import {
 import {
   createArea,
   deleteOrganizationIfPresent,
-  FIXTURE_DISTRICT,
   FIXTURE_STATE,
+  testDistrict,
   userRow,
 } from "tests/helper/governmentOrganization";
 import { deleteRoles } from "tests/helper/rbac";
@@ -23,8 +23,8 @@ import { expectToast } from "tests/helper/ui";
 
 // Flow: "Open a government organization (hierarchy)", as members with
 // different roles and as a person who is not a member. The organizations are
-// created below the fixture district, so their breadcrumb starts with the
-// fixture state and district.
+// created below a test district, so their breadcrumb starts with the fixture
+// state and that district.
 
 const breadcrumb = (page: Page) => page.locator('[data-slot="breadcrumb"]');
 
@@ -52,6 +52,7 @@ test.describe("Open a government organization", () => {
   test("a member opens a sub-organization and returns through the breadcrumb", async ({
     browser,
   }) => {
+    const district = await testDistrict();
     const parent = await createArea();
     const description = `E2E: ${faker.lorem.words(4)}`;
     const ward = await createWard(parent.id, description);
@@ -75,7 +76,7 @@ test.describe("Open a government organization", () => {
         await expect(orgHeading(page, parent.name)).toBeVisible();
         await expect(breadcrumbItems(page)).toHaveText([
           FIXTURE_STATE,
-          FIXTURE_DISTRICT,
+          district.name,
           parent.name,
         ]);
         await expect(page.getByRole("tab")).toHaveText([
@@ -125,7 +126,7 @@ test.describe("Open a government organization", () => {
         await expect(orgHeading(page, ward.name)).toBeVisible();
         await expect(breadcrumbItems(page)).toHaveText([
           FIXTURE_STATE,
-          FIXTURE_DISTRICT,
+          district.name,
           parent.name,
           ward.name,
         ]);
@@ -218,6 +219,7 @@ test.describe("Open a government organization", () => {
   test("a person who is not a member sees no tabs and cannot list its users", async ({
     browser,
   }) => {
+    const district = await testDistrict();
     const area = await createArea();
     const ward = await createWard(area.id, "");
     const outsider = await createUserViaApi();
@@ -228,7 +230,7 @@ test.describe("Open a government organization", () => {
         await expect(orgHeading(page, area.name)).toBeVisible();
         await expect(breadcrumbItems(page)).toHaveText([
           FIXTURE_STATE,
-          FIXTURE_DISTRICT,
+          district.name,
           area.name,
         ]);
         await expect(
