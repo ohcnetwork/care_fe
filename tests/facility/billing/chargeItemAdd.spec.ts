@@ -13,6 +13,7 @@ import {
   searchAndPickDefinition,
   seedPatientAccount,
 } from "tests/helper/chargeItems";
+import { userDisplayName } from "tests/helper/files";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -75,11 +76,12 @@ test.describe("Add charge items from the account", () => {
         .getByPlaceholder("Search", { exact: true })
         .fill("care-doctor");
       await page.getByRole("option", { name: /care-doctor/ }).click();
-      const doctor = await apiRequest<{
-        first_name: string;
-        last_name: string;
-      }>("GET", "/api/v1/users/care-doctor/");
-      performerName = `${doctor.first_name} ${doctor.last_name}`;
+      performerName = userDisplayName(
+        await apiRequest<Parameters<typeof userDisplayName>[0]>(
+          "GET",
+          "/api/v1/users/care-doctor/",
+        ),
+      );
       await expect(first.getByRole("combobox").first()).toContainText(
         performerName,
       );

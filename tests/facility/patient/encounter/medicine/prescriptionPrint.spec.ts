@@ -171,7 +171,7 @@ test.describe("Prescription print pages", () => {
     const text = await printedText(page);
     // Newest first, each with its prescriber, note and medicines.
     for (const expected of [
-      facilityName.toUpperCase(),
+      facilityName,
       `Patient : ${patientName}`,
       "2 Prescriptions",
       "[1 of 2]",

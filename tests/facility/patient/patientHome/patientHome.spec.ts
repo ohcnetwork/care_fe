@@ -3,13 +3,14 @@ import {
   createTestEncounter,
   setEncounterStatus,
 } from "tests/helper/encounter";
+import { createFacility } from "tests/helper/facilitySeed";
 import { openPatientHome, patientHomePath } from "tests/helper/patientHome";
 import {
   assignUserToPatient,
   createSeededPatient,
   type SeededPatient,
 } from "tests/helper/patientSeed";
-import { apiRequest, userIdByUsername } from "tests/helper/roleUser";
+import { userIdByUsername } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Patient Home: the patient card, the actions the user's role allows, and the
@@ -279,15 +280,10 @@ test.describe("Open Patient Home", () => {
 
     test("lists the patient's encounters at other facilities", async ({
       page,
+      request,
     }) => {
-      const { results } = await apiRequest<{
-        results: { id: string; name: string }[];
-      }>("/api/v1/facility/?limit=50");
-      const other = results.find(
-        (facility) => facility.name === "SECONDARY FACILITY",
-      );
-      expect(other, "The fixture's second facility").toBeDefined();
-      await createTestEncounter(other!.id, patient.id, {
+      const other = await createFacility(request);
+      await createTestEncounter(other.id, patient.id, {
         encounterClass: "emer",
       });
 
@@ -296,7 +292,7 @@ test.describe("Open Patient Home", () => {
       const otherCard = page
         .getByRole("tabpanel")
         .locator('[data-slot="card"]')
-        .filter({ hasText: "SECONDARY FACILITY" });
+        .filter({ hasText: other.name });
       await expect(otherCard).toHaveCount(1);
       await expect(otherCard).toContainText("Emergency");
     });

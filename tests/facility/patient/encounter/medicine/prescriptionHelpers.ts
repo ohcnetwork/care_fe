@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
+import { userDisplayName } from "tests/helper/files";
 import type { Coding } from "tests/helper/medication";
 
 import { MEDICINES } from "./administrationHelpers";
@@ -18,21 +19,16 @@ export const RX_MEDICINES = {
 
 export interface FixtureUser {
   id: string;
-  /** The name the app shows for the user (first and last name). */
+  /** The name the app shows for the user (prefix, first and last name). */
   name: string;
 }
 
 /** A fixture user, e.g. `care-doctor` or `admin`, as the admin reads it. */
 export async function fixtureUser(username: string): Promise<FixtureUser> {
-  const user = await apiRequest<{
-    id: string;
-    first_name: string;
-    last_name: string;
-  }>("GET", `/api/v1/users/${username}/`);
-  return {
-    id: user.id,
-    name: [user.first_name, user.last_name].filter(Boolean).join(" "),
-  };
+  const user = await apiRequest<
+    { id: string } & Parameters<typeof userDisplayName>[0]
+  >("GET", `/api/v1/users/${username}/`);
+  return { id: user.id, name: userDisplayName(user) };
 }
 
 /** Opens the encounter's Medications tab, which starts on Prescriptions. */

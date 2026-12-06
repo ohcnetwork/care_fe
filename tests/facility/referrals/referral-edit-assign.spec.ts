@@ -7,7 +7,11 @@ import {
   PRACTITIONER_ROLES,
   sendReferral,
 } from "tests/helper/referrals";
-import { createRoleUser } from "tests/helper/roleUser";
+import {
+  apiRequest,
+  createRoleUser,
+  type CurrentUser,
+} from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -74,12 +78,15 @@ test.describe("Start, assign and edit a referral", () => {
         exact: true,
       });
       // The member directory starts on the user's first facility.
+      const { facilities } = await apiRequest<CurrentUser>(
+        "/api/v1/users/getcurrentuser/",
+      );
       await expect(
         dialog.getByRole("combobox", {
           name: "Find team members in",
           exact: true,
         }),
-      ).toHaveText("FACILITY WITH PATIENTS");
+      ).toHaveText(facilities[0].name);
       await expect(save).toBeDisabled();
       await expect(
         dialog.getByRole("button", { name: "Add", exact: true }),

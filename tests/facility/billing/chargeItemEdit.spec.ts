@@ -16,6 +16,7 @@ import {
   openChargeItemMenu,
   seedPatientAccount,
 } from "tests/helper/chargeItems";
+import { userDisplayName } from "tests/helper/files";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -185,11 +186,12 @@ test.describe("Edit a charge item", () => {
     });
 
     await test.step("The performer can still be changed and saved", async () => {
-      const doctor = await apiRequest<{
-        first_name: string;
-        last_name: string;
-      }>("GET", "/api/v1/users/care-doctor/");
-      const performer = `${doctor.first_name} ${doctor.last_name}`;
+      const performer = userDisplayName(
+        await apiRequest<Parameters<typeof userDisplayName>[0]>(
+          "GET",
+          "/api/v1/users/care-doctor/",
+        ),
+      );
       const selector = row
         .getByRole("combobox")
         .filter({ hasText: "Select performer" });

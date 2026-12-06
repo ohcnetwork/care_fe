@@ -11,7 +11,11 @@ import {
 import { createTestPatient } from "tests/helper/patient";
 import { openPatientHome, patientHomePath } from "tests/helper/patientHome";
 import { createSeededPatient } from "tests/helper/patientSeed";
-import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import {
+  apiRequest,
+  createRoleUser,
+  newSignedInPage,
+} from "tests/helper/roleUser";
 import {
   bookAppointment,
   createSchedule,
@@ -79,10 +83,14 @@ const listPanel = (page: Page, name: AppointmentList) =>
 
 test.describe("View a patient's appointments and tokens", () => {
   let facilityId: string;
+  let facilityName: string;
   let practitioner: Practitioner;
 
   test.beforeEach(async () => {
     facilityId = getFacilityId();
+    facilityName = (
+      await apiRequest<{ name: string }>(`/api/v1/facility/${facilityId}/`)
+    ).name;
     practitioner = await createPractitioner();
   });
 
@@ -136,7 +144,7 @@ test.describe("View a patient's appointments and tokens", () => {
       await expect(rows).toContainText("12:00 AM - 12:15 AM");
       await expect(rows).toContainText(practitioner.name);
       // Opened outside a facility's pages, so each row names its facility.
-      await expect(rows).toContainText("FACILITY WITH PATIENTS");
+      await expect(rows).toContainText(facilityName);
       await expect(rows.locator('[data-slot="badge"]')).toHaveText("Booked");
     });
 
@@ -257,7 +265,7 @@ test.describe("View a patient's appointments and tokens", () => {
       await expect(rows.nth(0)).toContainText("12:15 AM - 12:30 AM");
       await expect(rows.nth(1)).toContainText("12:00 AM - 12:15 AM");
       // Inside the facility, the rows don't repeat its name.
-      await expect(rows.first()).not.toContainText("FACILITY WITH PATIENTS");
+      await expect(rows.first()).not.toContainText(facilityName);
       await rows.nth(0).click();
       await expect(page).toHaveURL(new RegExp(`/appointments/${second.id}$`));
     });

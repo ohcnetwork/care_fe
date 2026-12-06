@@ -20,6 +20,13 @@ import { getFacilityId } from "tests/support/facilityId";
 // facility's Administration. These tests only look at the fixture facility;
 // the one that saves uses a facility it creates.
 
+/** The fixture facility's name, as the admin reads it. */
+async function fixtureFacilityName(): Promise<string> {
+  return (
+    await apiRequest<{ name: string }>(`/api/v1/facility/${getFacilityId()}/`)
+  ).name;
+}
+
 const configurations = (page: Page) =>
   page.getByRole("button", { name: "Configurations", exact: true });
 
@@ -36,8 +43,11 @@ async function openGeneral(page: Page, facilityId: string, name: string) {
   ).toBeVisible();
 }
 
-/** Configurations offers Edit Facility Details but not Delete Facility. */
-async function expectEditWithoutDelete(page: Page) {
+/**
+ * Configurations offers Edit Facility Details (its form filled with the
+ * facility's `name`) but not Delete Facility.
+ */
+async function expectEditWithoutDelete(page: Page, name: string) {
   await configurations(page).click();
   const menu = page.getByRole("menu", { name: "Configurations" });
   await expect(
@@ -54,7 +64,7 @@ async function expectEditWithoutDelete(page: Page) {
   );
   await expect(
     dialog.getByRole("textbox", { name: "Facility Name" }),
-  ).toHaveValue("FACILITY WITH PATIENTS");
+  ).toHaveValue(name);
   await expect(
     dialog.getByRole("button", { name: "Update Facility" }),
   ).toBeDisabled();
@@ -70,9 +80,10 @@ for (const [role, storageState] of [
     test.use({ storageState });
 
     test(`a ${role} can edit but not delete the facility`, async ({ page }) => {
-      await openGeneral(page, getFacilityId(), "FACILITY WITH PATIENTS");
+      const name = await fixtureFacilityName();
+      await openGeneral(page, getFacilityId(), name);
       await expect(coverButton(page)).toBeVisible();
-      await expectEditWithoutDelete(page);
+      await expectEditWithoutDelete(page, name);
     });
   });
 }
@@ -81,8 +92,7 @@ test.describe("Facility General page as a nurse", () => {
   test.use({ storageState: "tests/.auth/nurse.json" });
 
   test("a nurse sees the details but cannot change them", async ({ page }) => {
-    const facilityId = getFacilityId();
-    await openGeneral(page, facilityId, "FACILITY WITH PATIENTS");
+    await openGeneral(page, getFacilityId(), await fixtureFacilityName());
     await expect(configurations(page)).toHaveCount(0);
     await expect(coverButton(page)).toHaveCount(0);
   });
