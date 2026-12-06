@@ -130,6 +130,12 @@ export async function mockPatientSearchApis(page: Page) {
         ? route.fulfill({ json: verifiedPatient })
         : route.fulfill({ status: 400, json: { detail: "No match" } });
     }
+    // The appointments page only queries practitioners with a schedule.
+    if (
+      pathname ===
+      `/api/v1/facility/${searchFacility.id}/appointments/available_users/`
+    )
+      return route.fulfill({ json: { users: [user] } });
     if (pathname === "/api/v1/plug_config/")
       return route.fulfill({ json: { configs: [] } });
     return route.fulfill({ json: { count: 0, results: [] } });

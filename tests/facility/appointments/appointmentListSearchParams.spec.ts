@@ -72,6 +72,22 @@ async function scheduledPractitionerId(
   return practitioner!.id;
 }
 
+/**
+ * Leaves `userId` out of the page's list of users with a schedule. Other
+ * specs create schedules for the admin in this facility, so the tests cannot
+ * rely on the admin having none.
+ */
+async function withoutSchedule(page: Page, userId: string) {
+  await page.route("**/appointments/available_users/**", async (route) => {
+    const response = await route.fetch();
+    const { users } = (await response.json()) as { users: { id: string }[] };
+    await route.fulfill({
+      response,
+      json: { users: users.filter((user) => user.id !== userId) },
+    });
+  });
+}
+
 // The page has one switch, next to its "Auto Refresh" label.
 const autoRefreshSwitch = (page: Page) => page.getByRole("switch");
 
@@ -240,14 +256,10 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    // The page selects the current user by default; admin has no schedule.
+    // The page selects the current user by default.
     const userId = await currentUserId(request);
-    const scheduled = await scheduledUsers(request, facilityId);
-    expect(
-      scheduled.map((user) => user.id),
-      "The admin fixture must not have a schedule",
-    ).not.toContain(userId);
     const doctorId = await scheduledPractitionerId(request, facilityId);
+    await withoutSchedule(page, userId);
 
     const failed: string[] = [];
     const unscheduled: string[] = [];
@@ -354,6 +366,7 @@ test.describe("Appointment list search params", () => {
       date_to: "2026-01-20",
       status: "fulfilled",
     };
+    await withoutSchedule(page, userId);
 
     await test.step("Disables print for a practitioner without a schedule", async () => {
       await page.goto(listUrl({ ...filters, practitioners: userId }));
@@ -363,7 +376,7 @@ test.describe("Appointment list search params", () => {
       ).toBeDisabled();
     });
 
-    // The bookmarked pair includes admin, who has no schedule.
+    // The bookmarked pair includes the admin, who has no schedule here.
     await page.goto(
       listUrl({ ...filters, practitioners: `${userId},${doctorId}` }),
     );
