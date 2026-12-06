@@ -1,245 +1,234 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { format } from "date-fns";
+import { deviceUrl, pickCalendarDate } from "tests/helper/devices";
 import { getFieldErrorMessage } from "tests/helper/error";
+import { createDevice } from "tests/helper/facilitySeed";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-test.describe("Device Service History", () => {
+/**
+ * Record a device's service history —
+ * `flows/facility/device/record-device-service-history.mdx`. Every test
+ * works on its own device, created through the API.
+ */
+
+const serviceCard = (page: Page) =>
+  page
+    .locator('[data-slot="card"]')
+    .filter({ has: page.getByRole("heading", { name: "Service History" }) });
+
+/** The table's body rows (the header row has column headers, not cells). */
+const serviceRows = (page: Page) =>
+  page
+    .getByRole("table", { name: "Service History" })
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell") });
+
+const serviceDateTrigger = (sheet: Locator) =>
+  sheet
+    .locator('[data-slot="form-item"]')
+    .filter({ hasText: "Service Date" })
+    .locator('[data-slot="popover-trigger"]');
+
+const notesField = (sheet: Locator) =>
+  sheet.getByRole("textbox", { name: "Notes *" });
+
+async function openAddSheet(page: Page) {
+  await serviceCard(page)
+    .getByRole("button", { name: "Add Service Record" })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Add Service Record" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+async function addRecord(page: Page, note: string, date?: Date) {
+  const sheet = await openAddSheet(page);
+  if (date) await pickCalendarDate(page, serviceDateTrigger(sheet), date);
+  await notesField(sheet).fill(note);
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expectToast(page, "Service record added successfully");
+  await expect(sheet).toBeHidden();
+}
+
+test.describe("Device service history", () => {
   let facilityId: string;
-  let notes: string;
-  let updatedNotes: string;
+  let deviceId: string;
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, request }) => {
     facilityId = getFacilityId();
-    notes = faker.lorem.sentence();
-    updatedNotes = faker.lorem.sentence();
-    await page.goto(`/facility/${facilityId}/settings/devices`);
-  });
-
-  test("Open random device and create a new service record", async ({
-    page,
-  }) => {
-    // Wait for device list to load by checking for at least one device card
-    const firstDeviceLink = page
-      .getByRole("link")
-      .filter({ has: page.locator('[data-slot="card"]') })
-      .first();
-
-    await expect(firstDeviceLink).toBeVisible({ timeout: 10000 });
-
-    await firstDeviceLink.click();
-
-    // Wait for device details page to load by checking for Add Service Record button
-    await expect(
-      page.getByRole("button", { name: "Add Service Record" }),
-    ).toBeVisible({
-      timeout: 10000,
+    const device = await createDevice(request, facilityId, {
+      registeredName: `Service ${faker.string.alphanumeric(8)}`,
     });
-
-    await page.getByRole("button", { name: "Add Service Record" }).click();
-
-    await page.getByRole("textbox", { name: "Notes *" }).fill(notes);
-
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect(page.getByText(notes)).toBeVisible();
-  });
-
-  test("Edit an existing service record and verify changes", async ({
-    page,
-  }) => {
-    // Wait for device list to load by checking for at least one device card
-    const firstDeviceLink = page
-      .getByRole("link")
-      .filter({ has: page.locator('[data-slot="card"]') })
-      .first();
-
-    await expect(firstDeviceLink).toBeVisible({ timeout: 10000 });
-
-    await firstDeviceLink.click();
-
-    // Wait for device details page to load by checking for Add Service Record button
+    deviceId = device.id;
+    await page.goto(deviceUrl(facilityId, deviceId));
     await expect(
-      page.getByRole("button", { name: "Add Service Record" }),
-    ).toBeVisible({
-      timeout: 10000,
-    });
-
-    await page.getByRole("button", { name: "Add Service Record" }).click();
-
-    await page.getByRole("textbox", { name: "Notes *" }).fill(notes);
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect(page.getByText(notes)).toBeVisible();
-
-    // Wait for the Add sheet to fully close before opening Edit; otherwise its
-    // controls linger in the DOM during the close animation and collide with
-    // the edit sheet's controls.
-    await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
-
-    await page
-      .locator('[data-slot="card"]')
-      .filter({ hasText: notes })
-      .locator("button:has(.lucide-square-pen)")
-      .first()
-      .click();
-
-    // With the Add sheet closed, the edit sheet is the only open dialog. Use
-    // .last() to target the most recently opened dialog so a still-unmounting
-    // sheet can't reintroduce a strict-mode match.
-    const editSheet = page.getByRole("dialog").last();
-    await expect(editSheet).toBeVisible();
-
-    const pastYear = new Date().getFullYear() - 1;
-    await editSheet
-      .locator('[data-slot="form-item"]')
-      .filter({ hasText: "Service Date" })
-      .locator('[data-slot="popover-trigger"]')
-      .click();
-    await page.locator(".rdp-years_dropdown").selectOption(pastYear.toString());
-    await page.locator('[role="gridcell"]:not([data-outside])').first().click();
-
-    await editSheet
-      .getByRole("textbox", { name: "Notes *" })
-      .fill(updatedNotes);
-
-    await editSheet.getByRole("button", { name: "Update" }).click();
-
-    const updatedCard = page
-      .locator('[data-slot="card"]')
-      .filter({ hasText: updatedNotes })
-      .first();
-
-    await updatedCard.scrollIntoViewIfNeeded();
-    await expect(updatedCard).toBeVisible();
-
-    await expect(
-      page.locator('[data-slot="card"]').filter({ hasText: notes }),
-    ).toHaveCount(0);
-  });
-
-  test("should reject whitespace-only input in required text fields", async ({
-    page,
-  }) => {
-    const firstDeviceLink = page
-      .getByRole("link")
-      .filter({ has: page.locator('[data-slot="card"]') })
-      .first();
-    await firstDeviceLink.click();
-
-    await page.getByRole("button", { name: "Add Service Record" }).click();
-
-    const notesField = page.getByRole("textbox", { name: "Notes *" });
-    await notesField.fill("   ");
-
-    await page.getByRole("button", { name: "Save" }).click();
-
-    const errorMessage = getFieldErrorMessage(notesField);
-    await expect(errorMessage).toBeVisible();
-    await expect(errorMessage).toHaveText("This field is required");
-  });
-
-  test("Show validation error for future date in service record", async ({
-    page,
-  }) => {
-    // Wait for device list to load by checking for at least one device card
-    const firstDeviceLink = page
-      .getByRole("link")
-      .filter({ has: page.locator('[data-slot="card"]') })
-      .first();
-
-    await expect(firstDeviceLink).toBeVisible({ timeout: 10000 });
-
-    await firstDeviceLink.click();
-
-    // Wait for device details page to load by checking for Add Service Record button
-    await expect(
-      page.getByRole("button", { name: "Add Service Record" }),
-    ).toBeVisible({
-      timeout: 10000,
-    });
-
-    await page.getByRole("button", { name: "Add Service Record" }).click();
-
-    const futureYear = new Date().getFullYear() + 1;
-    await page
-      .locator('[data-slot="form-item"]')
-      .filter({ hasText: "Service Date" })
-      .locator('[data-slot="popover-trigger"]')
-      .click();
-    await page
-      .locator(".rdp-years_dropdown")
-      .selectOption(futureYear.toString());
-    await page.locator('[role="gridcell"]:not([data-outside])').first().click();
-
-    await page
-      .getByRole("textbox", { name: "Notes *" })
-      .fill(faker.lorem.sentence());
-
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect(
-      page.getByText("Service date must be set to today or a past date"),
+      page.getByRole("heading", { name: device.registered_name, level: 1 }),
     ).toBeVisible();
   });
 
-  test("Save button should be disabled when no changes are made in edit mode", async ({
+  test("adds and edits records, newest service date first", async ({
     page,
   }) => {
-    // Wait for device list to load by checking for at least one device card
-    const firstDeviceLink = page
-      .getByRole("link")
-      .filter({ has: page.locator('[data-slot="card"]') })
-      .first();
+    const today = new Date();
+    const pastDate = new Date(today.getFullYear() - 1, 5, 15);
+    const olderNote = `Calibrated ${faker.string.alphanumeric(6)}`;
+    const newerNote = `Filter replaced ${faker.string.alphanumeric(6)}`;
+    const editedNote = `Recalibrated ${faker.string.alphanumeric(6)}`;
 
-    await expect(firstDeviceLink).toBeVisible({ timeout: 10000 });
-
-    await firstDeviceLink.click();
-
-    // Wait for device details page to load by checking for Add Service Record button
-    await expect(
-      page.getByRole("button", { name: "Add Service Record" }),
-    ).toBeVisible({
-      timeout: 10000,
+    await test.step("A device starts with no service history", async () => {
+      await expect(
+        serviceCard(page).getByText("No service history available"),
+      ).toBeVisible();
+      await expect(serviceRows(page)).toHaveCount(0);
     });
 
-    await page.getByRole("button", { name: "Add Service Record" }).click();
+    await test.step("Save stays disabled until a note is typed", async () => {
+      const sheet = await openAddSheet(page);
+      await expect(serviceDateTrigger(sheet)).toContainText(
+        format(today, "PPP"),
+      );
+      await expect(sheet.getByRole("button", { name: "Save" })).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+    });
 
-    await page.getByRole("textbox", { name: "Notes *" }).fill(notes);
-    await page.getByRole("button", { name: "Save" }).click();
+    await test.step("Add an older and a newer record", async () => {
+      await addRecord(page, olderNote, pastDate);
+      await expect(serviceRows(page)).toHaveCount(1);
+      await addRecord(page, newerNote);
+      await expect(serviceRows(page)).toHaveCount(2);
+    });
 
-    await expect(page.getByText(notes)).toBeVisible();
+    await test.step("The newest service date is listed first", async () => {
+      await expect(serviceRows(page).nth(0)).toContainText(
+        format(today, "PPP"),
+      );
+      await expect(serviceRows(page).nth(0)).toContainText(newerNote);
+      await expect(serviceRows(page).nth(1)).toContainText(
+        format(pastDate, "PPP"),
+      );
+      await expect(serviceRows(page).nth(1)).toContainText(olderNote);
+    });
 
-    // Wait for the Add sheet to fully close before opening Edit; otherwise its
-    // controls linger in the DOM during the close animation and collide with
-    // the edit sheet's controls.
-    await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
+    await test.step("Edit the older record", async () => {
+      await serviceRows(page)
+        .filter({ hasText: olderNote })
+        .getByRole("button", { name: "Edit Service Record" })
+        .click();
+      const sheet = page.getByRole("dialog", { name: "Edit Service Record" });
+      await expect(sheet).toBeVisible();
+      await expect(notesField(sheet)).toHaveValue(olderNote);
+      await expect(serviceDateTrigger(sheet)).toContainText(
+        format(pastDate, "PPP"),
+      );
 
-    await page
-      .locator('[data-slot="card"]')
-      .filter({ hasText: notes })
-      .locator("button:has(.lucide-square-pen)")
-      .first()
-      .click();
+      const update = sheet.getByRole("button", { name: "Update" });
+      await expect(update).toBeDisabled();
+      await notesField(sheet).fill(editedNote);
+      await expect(update).toBeEnabled();
+      await notesField(sheet).fill(olderNote);
+      await expect(update).toBeDisabled();
+      await notesField(sheet).fill(editedNote);
+      await update.click();
+      await expectToast(page, "Service record updated successfully");
+      await expect(sheet).toBeHidden();
+    });
 
-    // With the Add sheet closed, the edit sheet is the only open dialog. Use
-    // .last() to target the most recently opened dialog so a still-unmounting
-    // sheet can't reintroduce a strict-mode match.
-    const editSheet = page.getByRole("dialog").last();
-    await expect(editSheet).toBeVisible();
+    await test.step("The edit persists after a reload", async () => {
+      await page.reload();
+      await expect(serviceRows(page)).toHaveCount(2);
+      await expect(serviceRows(page).nth(0)).toContainText(newerNote);
+      await expect(serviceRows(page).nth(1)).toContainText(editedNote);
+      await expect(serviceRows(page).nth(1)).toContainText(
+        format(pastDate, "PPP"),
+      );
+      await expect(serviceCard(page).getByText(olderNote)).toHaveCount(0);
+    });
+  });
 
-    const updateButton = editSheet.getByRole("button", { name: "Update" });
-    await expect(updateButton).toBeDisabled();
+  test("a long note shows Read more and expands", async ({ page }) => {
+    const shortNote = `Checked ${faker.string.alphanumeric(6)}`;
+    const longNote = `Long service ${faker.string.alphanumeric(6)} ${faker.lorem.sentences(12)}`;
+    await addRecord(page, shortNote);
+    await addRecord(page, longNote);
 
-    await editSheet
-      .getByRole("textbox", { name: "Notes *" })
-      .fill(updatedNotes);
+    await expect(
+      serviceRows(page)
+        .filter({ hasText: shortNote })
+        .getByRole("button", { name: "Read more" }),
+    ).toBeHidden();
 
-    await expect(updateButton).toBeEnabled();
+    const longRow = serviceRows(page).filter({ hasText: longNote });
+    const readMore = longRow.getByRole("button", { name: "Read more" });
+    await expect(readMore).toBeVisible();
+    const note = longRow.getByText(longNote);
+    const collapsed = (await note.boundingBox())?.height ?? 0;
+    await readMore.click();
+    await expect(readMore).toHaveCount(0);
+    await expect
+      .poll(async () => (await note.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(collapsed * 2);
+  });
 
-    await editSheet.getByRole("textbox", { name: "Notes *" }).fill(notes);
+  test("rejects a blank note and a future service date", async ({ page }) => {
+    const sheet = await openAddSheet(page);
 
-    await expect(updateButton).toBeDisabled();
+    await test.step("A whitespace-only note is required", async () => {
+      await notesField(sheet).fill("   ");
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await expect(getFieldErrorMessage(notesField(sheet))).toHaveText(
+        "This field is required",
+      );
+    });
+
+    await test.step("A future service date is refused", async () => {
+      const nextYear = new Date(new Date().getFullYear() + 1, 0, 15);
+      await pickCalendarDate(page, serviceDateTrigger(sheet), nextYear);
+      await notesField(sheet).fill(faker.lorem.sentence());
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await expect(
+        sheet.getByText("Service date must be set to today or a past date"),
+      ).toBeVisible();
+    });
+
+    await test.step("Nothing is saved", async () => {
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await page.reload();
+      await expect(
+        serviceCard(page).getByText("No service history available"),
+      ).toBeVisible();
+    });
+  });
+
+  test("a forbidden service history shows the load error", async ({ page }) => {
+    const isHistory = (url: URL) =>
+      url.pathname.endsWith(`/device/${deviceId}/service_history/`);
+    await page.route(isHistory, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            status: 403,
+            json: { detail: "You do not have permission to access the device" },
+          })
+        : route.fallback(),
+    );
+    await page.reload();
+
+    const card = serviceCard(page);
+    await expect(
+      card.getByText("Unable to load service history. Please try again."),
+    ).toBeVisible();
+    await expect(card.getByRole("table")).toHaveCount(0);
+
+    await page.unroute(isHistory);
+    await card.getByRole("button", { name: "Try Again" }).click();
+    await expect(card.getByText("No service history available")).toBeVisible();
+    await expect(
+      card.getByText("Unable to load service history. Please try again."),
+    ).toHaveCount(0);
   });
 });
