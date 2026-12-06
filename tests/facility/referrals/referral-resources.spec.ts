@@ -7,7 +7,14 @@ import {
   questionBlock,
 } from "tests/helper/questionnaireV2";
 import { createReferralFixture } from "tests/helper/referrals";
+import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+
+import { createFinalReport } from "../patient/encounter/serviceRequests/diagnosticReport";
+import {
+  getServiceRequest,
+  type SpecimenRead,
+} from "../patient/encounter/serviceRequests/specimen";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -850,5 +857,236 @@ test.describe("Referral shared records", () => {
     await expect(
       page.getByRole("region", { name: "Referral appointment", exact: true }),
     ).toHaveCount(0);
+  });
+
+  test("shares a diagnostic report, specimen and service-request file as supporting records", async ({
+    page,
+    request,
+  }) => {
+    test.slow();
+    const facilityId = getFacilityId();
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId);
+    const fixture = await createReferralFixture(request, {
+      facilityId,
+      patientId,
+      encounterId,
+    });
+    const report = await createFinalReport(facilityId, patientId, encounterId, {
+      value: "212",
+      conclusion: `Raised cholesterol ${fixture.suffix}`,
+    });
+    const reportTitle =
+      report.order.definition.diagnostic_report_codes[0].display;
+    const serviceRequest = await getServiceRequest(facilityId, report.order.id);
+    const [specimen] = serviceRequest.specimens as (SpecimenRead & {
+      specimen_type?: { display?: string } | null;
+    })[];
+    const specimenTitle =
+      specimen.specimen_type?.display || specimen.accession_identifier;
+    const fileName = `Lipid scan ${fixture.suffix}`;
+    const file = await post(request, "/api/v1/files/", {
+      original_name: "lipid-scan.pdf",
+      name: fileName,
+      file_type: "service_request",
+      file_category: "unspecified",
+      associating_id: report.order.id,
+      mime_type: "application/pdf",
+    });
+    const completed = await request.post(
+      `${apiBaseUrl()}/api/v1/files/${file.id}/mark_upload_completed/`,
+      { headers: adminApiHeaders() },
+    );
+    expect(completed.ok(), await completed.text()).toBeTruthy();
+    await page.goto(fixture.path);
+    const records = page
+      .getByRole("region", { name: "Referral request", exact: true })
+      .getByRole("region", { name: "Shared records", exact: true });
+    const picker = page.getByRole("dialog", {
+      name: "Add record",
+      exact: true,
+    });
+    const openPicker = async (recordType: string) => {
+      await records
+        .getByRole("button", { name: "Add record", exact: true })
+        .click();
+      await picker
+        .getByRole("combobox", { name: "Record type", exact: true })
+        .click();
+      await page.getByRole("option", { name: recordType, exact: true }).click();
+    };
+    const openServiceRequest = async () => {
+      await expect(
+        picker.getByText(
+          "Choose the clinical record that contains the item you want to share.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      const parent = picker.getByRole("button", {
+        name: `Select ${report.order.title}`,
+        exact: true,
+      });
+      await expect(parent).toHaveText("Open");
+      await parent.click();
+    };
+    const shareAsSupporting = async (name: string) => {
+      await picker
+        .getByRole("combobox", { name: "Share as", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: "Supporting records", exact: true })
+        .click();
+      await picker
+        .getByRole("button", { name: `Select ${name}`, exact: true })
+        .click();
+      await picker
+        .getByRole("button", { name: "Add record", exact: true })
+        .click();
+      await expect(picker).toBeHidden();
+      await expectAndDismissToast(page, "Record shared with referral");
+      await expect(
+        records.getByRole("region", { name, exact: true }),
+      ).toBeVisible();
+    };
+    const expectAlreadyShared = async (name: string) => {
+      const choice = picker.getByRole("button", {
+        name: `Select ${name}`,
+        exact: true,
+      });
+      await expect(choice).toHaveText("Already shared");
+      await expect(choice).toBeDisabled();
+      await picker.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(picker).toBeHidden();
+    };
+
+    await test.step("Share the final diagnostic report", async () => {
+      await openPicker("Diagnostic report");
+      await shareAsSupporting(reportTitle);
+      await expect(
+        records.getByRole("heading", {
+          name: "Supporting records",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        records.getByRole("heading", { name: "Source records", exact: true }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("Share the collected specimen from its service request", async () => {
+      await openPicker("Specimen");
+      await openServiceRequest();
+      await shareAsSupporting(specimenTitle);
+    });
+
+    await test.step("Share a file of the service request", async () => {
+      await openPicker("File");
+      await picker
+        .getByRole("combobox", { name: "Files from", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: "Service request", exact: true })
+        .click();
+      await openServiceRequest();
+      await shareAsSupporting(fileName);
+    });
+
+    await test.step("Shared records are marked Already shared in the picker", async () => {
+      await page.reload();
+      for (const name of [reportTitle, specimenTitle, fileName]) {
+        await expect(
+          records.getByRole("region", { name, exact: true }),
+        ).toBeVisible();
+      }
+      await openPicker("Diagnostic report");
+      await expectAlreadyShared(reportTitle);
+      await openPicker("Specimen");
+      await openServiceRequest();
+      await expectAlreadyShared(specimenTitle);
+      await openPicker("File");
+      await picker
+        .getByRole("combobox", { name: "Files from", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: "Service request", exact: true })
+        .click();
+      await openServiceRequest();
+      await expectAlreadyShared(fileName);
+    });
+
+    const attachments = await request.get(
+      `${apiBaseUrl()}/api/v1/referral/${fixture.referralId}/resources/`,
+      { headers: adminApiHeaders() },
+    );
+    expect(attachments.ok()).toBeTruthy();
+    const shared = (await attachments.json()) as {
+      results: { resource_type: string; attachment_type: string }[];
+    };
+    expect(
+      shared.results
+        .map(({ resource_type, attachment_type }) => [
+          resource_type,
+          attachment_type,
+        ])
+        .sort(),
+    ).toEqual([
+      ["diagnostic_report", "metadata"],
+      ["file_upload", "metadata"],
+      ["specimen", "metadata"],
+    ]);
+  });
+
+  test("adds request information from a second request form", async ({
+    page,
+    request,
+  }) => {
+    const fixture = await createReferralFixture(request, { requestForms: 2 });
+    const [intake, followUp] = fixture.requestForms;
+    const answer = `Recent echo shows reduced ejection fraction ${fixture.suffix}`;
+    const requestSection = page
+      .getByRole("region", { name: "Referral request", exact: true })
+      .getByRole("region", { name: "Request", exact: true });
+    await page.goto(fixture.path);
+    await expect(
+      requestSection
+        .getByRole("region", { name: intake.title, exact: true })
+        .getByText("Specialist assessment requested", { exact: true }),
+    ).toBeVisible();
+    await requestSection
+      .getByRole("button", { name: "Add request information", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Add request information",
+      exact: true,
+    });
+    await dialog.getByRole("combobox", { name: "Form", exact: true }).click();
+    await expect(page.getByRole("option")).toHaveText([
+      `${intake.title} · Request`,
+      `${followUp.title} · Request`,
+    ]);
+    await page
+      .getByRole("option", { name: `${followUp.title} · Request`, exact: true })
+      .click();
+    await questionBlock(page, followUp.label).getByRole("textbox").fill(answer);
+    await expect(
+      dialog.getByRole("button", {
+        name: "Save response and complete",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await dialog
+      .getByRole("button", { name: "Save request information", exact: true })
+      .click();
+    await expect(dialog).toBeHidden();
+    await expectAndDismissToast(page, "Form response saved");
+    await page.reload();
+    await expect(
+      requestSection
+        .getByRole("region", { name: followUp.title, exact: true })
+        .getByText(answer, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      requestSection.getByRole("region", { name: intake.title, exact: true }),
+    ).toBeVisible();
   });
 });
