@@ -1,6 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
-import { expectToast } from "tests/helper/ui";
+import {
+  createFacility,
+  governmentOrganizationIdByName,
+} from "tests/helper/facilitySeed";
+import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -519,30 +524,252 @@ test.describe("Facility Creation", () => {
       await openOwnFacility(page);
     });
 
-    // Open the delete confirmation from the Configurations menu
+    // Delete Facility is the last, destructive item of Configurations.
     await openConfigurationsItem(page, "Delete Facility");
+    const dialog = page.getByRole("alertdialog", { name: "Delete Facility" });
+    await expect(dialog).toContainText(
+      `Are you sure you want to delete ${facilityName}? This action cannot be undone.`,
+    );
+    const confirmation = dialog.getByRole("textbox", {
+      name: `Delete ${facilityName}`,
+    });
+    const deleteButton = dialog.getByRole("button", {
+      name: "Delete Facility",
+    });
 
-    // Type the confirmation text
-    await page
-      .getByRole("textbox", { name: `Delete ${facilityName}` })
-      .fill(`Delete ${facilityName}`);
+    await test.step("Delete stays disabled until the text matches exactly", async () => {
+      await expect(deleteButton).toBeDisabled();
+      for (const attempt of [
+        "Delete",
+        facilityName,
+        `Delete ${facilityName.toLowerCase()}`,
+        `delete ${facilityName}`,
+        `Delete ${facilityName} `,
+      ]) {
+        await confirmation.fill(attempt);
+        await expect(deleteButton).toBeDisabled();
+      }
+      await confirmation.fill(`Delete ${facilityName}`);
+      await expect(deleteButton).toBeEnabled();
+    });
 
-    // Click the final Delete Facility button
-    await page.getByRole("button", { name: "Delete Facility" }).click();
+    await test.step("Deleting goes back to the facility list", async () => {
+      await deleteButton.click();
+      await expectToast(page, `${facilityName} has been deleted successfully.`);
+      await expect(page).toHaveURL(/\/organization\/.+\/facilities/);
+      await page
+        .getByRole("textbox", { name: "Search by facility name" })
+        .fill(facilityName);
+      await expect(page.getByText("No facilities found")).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "View Facility" }),
+      ).toHaveCount(0);
+    });
 
-    // Verify deletion success message
+    await test.step("The dashboard no longer lists it", async () => {
+      await page.goto("/");
+      const panel = page.getByRole("tabpanel", { name: "Facilities" });
+      await panel.getByRole("textbox", { name: "Search" }).fill(facilityName);
+      await expect(panel.getByText("No Results Found")).toBeVisible();
+    });
+  });
+
+  test("a new facility has an Administration department with its creator as Facility Admin", async ({
+    page,
+  }) => {
+    await openOwnFacility(page);
     await expect(
-      page.getByText(/Facility deleted successfully|Deleted successfully/i),
+      page.getByText(
+        "No cover photo yet. It appears on this facility's card and page.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add cover photo" }),
     ).toBeVisible();
 
-    // Search for the deleted facility
+    await page.getByRole("link", { name: "Departments", exact: true }).click();
+    const administration = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: "Administration" }) });
+    await expect(administration).toContainText("Root");
+    // The header row and Administration: no other department yet.
+    await expect(page.getByRole("row")).toHaveCount(2);
+
+    await administration.click();
+    await page.getByRole("tab", { name: "Users" }).click();
+    const member = page
+      .locator('[data-slot="card"]')
+      .filter({ has: page.getByText("admin", { exact: true }) });
+    await expect(member).toHaveCount(1);
+    await expect(
+      member.getByText("Facility Admin", { exact: true }),
+    ).toBeVisible();
+  });
+
+  test("rejects a short PIN code and an invalid phone number", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Add Facility" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add New Facility" });
+    await page
+      .getByRole("combobox")
+      .filter({ hasText: "Select Facility Type" })
+      .click();
+    await page.getByPlaceholder("Search facility type").fill(facilityType);
+    await page.getByRole("option", { name: facilityType, exact: true }).click();
+    await dialog
+      .getByRole("textbox", { name: "Facility Name *" })
+      .fill(facilityName);
+    await dialog.getByRole("textbox", { name: "Phone Number *" }).fill("12345");
+    await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill("6712");
+    await page.getByRole("combobox").filter({ hasText: "Select..." }).click();
+    const districtList = page.getByRole("listbox");
+    await districtList.getByRole("option").first().click();
+    await expect(districtList).toBeHidden();
+    await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
+    // The form starts with the facility public.
+    await expect(
+      dialog.getByRole("checkbox", { name: "Make this facility public" }),
+    ).toBeChecked();
+    await dialog.getByRole("button", { name: "Create Facility" }).click();
+
+    await expect(dialog.getByText("Pincode must be 6 digits")).toBeVisible();
+    await expect(
+      dialog.getByText("Entered phone number is not valid"),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText("Facility created successfully")).toHaveCount(
+      0,
+    );
+
+    await dialog.getByRole("button", { name: "Close" }).click();
     await page
       .getByRole("textbox", { name: "Search by facility name" })
       .fill(facilityName);
+    await expect(page.getByText("No facilities found")).toBeVisible();
+  });
+});
 
-    // Verify the facility is no longer visible in the list
-    await expect(
-      page.getByRole("link", { name: "View Facility" }),
-    ).toBeHidden();
+test.describe("Facility details validation", () => {
+  test("rejects a duplicate name and invalid contact details, and keeps Update disabled until a change", async ({
+    page,
+    request,
+  }) => {
+    const suffix = faker.string.alphanumeric(8);
+    const other = await createFacility(request, {
+      name: `Taken facility ${suffix}`,
+    });
+    const facility = await createFacility(request, {
+      name: `Renamed facility ${suffix}`,
+    });
+    const newName = `Renamed facility ${suffix} B`;
+
+    await page.goto(`/facility/${facility.id}/settings/general`);
+    await expect(facilityTypeLine(page, facility.name)).toHaveText(
+      "Private Hospital",
+    );
+    await openConfigurationsItem(page, "Edit Facility Details");
+    const dialog = page.getByRole("dialog", { name: "Edit Facility" });
+    const nameInput = dialog.getByRole("textbox", { name: "Facility Name" });
+    const update = dialog.getByRole("button", { name: "Update Facility" });
+
+    await test.step("Update is disabled until a field changes", async () => {
+      await expect(nameInput).toHaveValue(facility.name);
+      await expect(update).toBeDisabled();
+    });
+
+    await test.step("A short PIN code and an invalid phone number are refused", async () => {
+      await dialog.getByRole("spinbutton", { name: "PIN Code" }).fill("6712");
+      await dialog.getByRole("textbox", { name: "Phone Number" }).fill("12345");
+      await update.click();
+      await expect(dialog.getByText("Pincode must be 6 digits")).toBeVisible();
+      await expect(
+        dialog.getByText("Entered phone number is not valid"),
+      ).toBeVisible();
+      await dialog.getByRole("spinbutton", { name: "PIN Code" }).fill("682001");
+      await dialog
+        .getByRole("textbox", { name: "Phone Number" })
+        .fill("9876543210");
+      await expect(dialog.getByText("Pincode must be 6 digits")).toHaveCount(0);
+    });
+
+    await test.step("Another facility's name is refused, whatever its case and spaces", async () => {
+      await nameInput.fill(`  ${other.name.toUpperCase()} `);
+      await update.click();
+      await expectAndDismissToast(
+        page,
+        "A facility with this name already exists",
+      );
+      await expect(dialog).toBeVisible();
+    });
+
+    await test.step("A new name and type show in the header", async () => {
+      await nameInput.fill(newName);
+      await dialog.getByRole("combobox", { name: "Private Hospital" }).click();
+      await page
+        .getByPlaceholder("Search facility type")
+        .fill("Taluk Hospitals");
+      await page
+        .getByRole("option", { name: "Taluk Hospitals", exact: true })
+        .click();
+      await update.click();
+      await expectToast(page, "Facility updated successfully");
+      await expect(dialog).toBeHidden();
+      await expect(facilityTypeLine(page, newName)).toHaveText(
+        "Taluk Hospitals",
+      );
+      await page.reload();
+      await expect(facilityTypeLine(page, newName)).toHaveText(
+        "Taluk Hospitals",
+      );
+      await expect(
+        page.getByRole("heading", { name: facility.name, exact: true }),
+      ).toHaveCount(0);
+    });
+  });
+});
+
+test.describe("Add Facility permission", () => {
+  test("a government Nurse sees the facilities but not Add Facility; an Administrator does", async ({
+    browser,
+    request,
+  }) => {
+    // Users of the fixture district, and a facility of their own in it. (A
+    // new government organization would join the admin's Governance tab,
+    // which the tests above pick their organization from.)
+    const districtId = await governmentOrganizationIdByName(
+      request,
+      "Ernakulam",
+    );
+    const facility = await createFacility(request, {
+      geoOrganizationId: districtId,
+    });
+
+    for (const [role, canAdd] of [
+      ["Nurse", false],
+      ["Administrator", true],
+    ] as const) {
+      await test.step(`${role}: Add Facility ${canAdd ? "shown" : "hidden"}`, async () => {
+        const user = await createRoleUser({
+          role,
+          governmentOrganizationId: districtId,
+        });
+        const { context, page } = await newSignedInPage(browser, user);
+        try {
+          await page.goto(`/organization/${districtId}/facilities`);
+          await page
+            .getByRole("textbox", { name: "Search by facility name" })
+            .fill(facility.name);
+          await expect(
+            page.getByRole("heading", { name: facility.name, exact: true }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("button", { name: "Add Facility" }),
+          ).toHaveCount(canAdd ? 1 : 0);
+        } finally {
+          await context.close();
+        }
+      });
+    }
   });
 });
