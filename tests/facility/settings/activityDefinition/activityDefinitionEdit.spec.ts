@@ -1,8 +1,13 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 
 import {
+  activityDefinitionUrl,
   createActivityDefinition,
+  createActivityDefinitionCategory,
+  createActivityDefinitionViaApi,
   generateActivityDefinitionData,
+  getActivityDefinitionViaApi,
 } from "tests/facility/settings/activityDefinition/activityDefinition";
 import {
   closeAnyOpenPopovers,
@@ -275,5 +280,42 @@ test.describe("activity definition edit", () => {
         updatedData.derivedFromUri!,
       ),
     ).toBeVisible();
+  });
+
+  test("editing only the title keeps the saved slug", async ({ page }) => {
+    const category = await createActivityDefinitionCategory(
+      facilityId,
+      `E2E AD category ${faker.string.alphanumeric(8)}`,
+    );
+    const definition = await createActivityDefinitionViaApi(facilityId, {
+      title: `E2E Rename AD ${faker.string.alphanumeric(8)}`,
+      category: category.slug,
+    });
+    const slugValue = definition.slug_config.slug_value;
+    const newTitle = `E2E Renamed AD ${faker.string.alphanumeric(8)}`;
+    const detailUrl = activityDefinitionUrl(facilityId, definition.slug);
+
+    await page.goto(`${detailUrl}/edit`);
+    await expect(page.getByLabel(/title.*\*/i)).toHaveValue(definition.title);
+    await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+
+    await page.getByLabel(/title.*\*/i).fill(newTitle);
+    // The slug follows the title only while creating.
+    await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expectToast(page, "Activity definition updated successfully");
+    await expect(page).toHaveURL(detailUrl);
+    await expect(page.getByRole("heading", { name: newTitle })).toBeVisible();
+
+    await page.goto(`${detailUrl}/edit`);
+    await expect(page.getByLabel(/title.*\*/i)).toHaveValue(newTitle);
+    await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+    const saved = await getActivityDefinitionViaApi(
+      facilityId,
+      definition.slug,
+    );
+    expect(saved.title).toBe(newTitle);
+    expect(saved.slug).toBe(definition.slug);
   });
 });
