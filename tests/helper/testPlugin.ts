@@ -43,3 +43,12 @@ export async function mockTestPlugin(page: Page) {
 export async function mockRegisteredGroupPlugin(page: Page) {
   await mockPluginRemote(page, "registeredGroupRemoteEntry.js");
 }
+
+/**
+ * Loads `tests/fixtures/plugin/slotsRemoteEntry.js` as the only plugin. It
+ * fills the PatientRegistrationForm, FacilityHomeActions and
+ * UserProfileSections slots, and its PatientSearchActions component throws.
+ */
+export async function mockSlotsPlugin(page: Page) {
+  await mockPluginRemote(page, "slotsRemoteEntry.js");
+}

@@ -14,6 +14,10 @@ import { draftFormCount, draftFormNoteText } from "../../../helper/fillDrafts";
 import { verifyLabelledValues } from "../../../helper/questionnaire";
 import { installEncounterWidgetRemote } from "../../../support/encounterWidgetRemote";
 
+// UI-contract tests: every API call is answered in the page (empty storage
+// state, no backend), so they check what the encounter screens show and send,
+// not the backend's access or persistence rules. The saved workspace choice
+// is covered against the real backend in encounterWorkspaceChoice.spec.ts.
 test.use({
   storageState: { cookies: [], origins: [] },
   viewport: { width: 1440, height: 1000 },
@@ -5274,4 +5278,150 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(vitalRow("Pulse")).not.toContainText("82");
   await expect(medication).toBeVisible();
   await expect(orders).toHaveCount(0);
+});
+
+test("the picker reports an empty search and a failed workspace list", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page);
+  fixture.defaults.splice(0);
+  const header = page.getByRole("button", { name: /^Workspace: / });
+  const picker = page.getByRole("dialog", { name: "Workspace", exact: true });
+  const search = picker.getByRole("combobox", {
+    name: "Search workspaces by name",
+    exact: true,
+  });
+  const listError = picker.getByRole("alert").filter({
+    hasText:
+      "Unable to load available workspaces. You can continue using the current encounter pages.",
+  });
+
+  await test.step("A search that matches nothing says so", async () => {
+    await page.goto(`${fixture.basePath}/updates`);
+    await header.click();
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toBeVisible();
+    await search.fill(`zz-${faker.string.alphanumeric(8)}`);
+    await expect(
+      picker.getByText("No workspaces found", { exact: true }),
+    ).toBeVisible();
+    await expect(picker.getByRole("option")).toHaveCount(0);
+    await search.fill(fixture.workspace.name);
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  // Fails the list until released; registered last, so it answers first.
+  let failList = true;
+  await page.route(
+    (url) => url.pathname === "/api/v1/workspace/",
+    async (route) => {
+      if (!failList) return route.fallback();
+      await route.fulfill({
+        status: 503,
+        json: { detail: "Workspace list temporarily unavailable" },
+      });
+    },
+  );
+
+  await test.step("A failed list keeps the standard pages and offers a retry", async () => {
+    await page.reload();
+    await expect(
+      page.getByRole("tab", { name: "Overview", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await header.click();
+    await expect(listError).toBeVisible();
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toHaveCount(0);
+    expect(fixture.defaultWrites).toHaveLength(0);
+  });
+
+  await test.step("Try Again loads the list once the server answers", async () => {
+    failList = false;
+    await listError
+      .getByRole("button", { name: "Try Again", exact: true })
+      .click();
+    await expect(listError).toHaveCount(0);
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toBeEnabled();
+  });
+});
+
+test("history falls back to standard tabs when the workspace fails to load", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page);
+  const history: WorkspaceRead = {
+    ...fixture.workspace,
+    id: faker.string.uuid(),
+    name: `History workspace ${faker.string.alphanumeric(8)}`,
+    template: {
+      schema_version: 2,
+      pages: [{ kind: "system", key: "updates" }],
+      history_pages: [
+        {
+          kind: "custom",
+          key: "background",
+          title: "Medical background",
+          columns: [
+            {
+              span: 12,
+              widgets: [{ type: "diagnosis", title: "All diagnoses" }],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  fixture.workspaces.push(history);
+  fixture.defaults.splice(0);
+  fixture.defaults.push({
+    attribute: "scope",
+    value: "all",
+    workspace: history,
+  });
+  fixture.failures.defaultLoad = true;
+  const historyPath = `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history`;
+  const loadError = page.getByRole("alert").filter({
+    hasText:
+      "Your workspace could not be loaded, so standard clinical history is shown.",
+  });
+  const customTab = page.getByRole("tab", {
+    name: "Medical background",
+    exact: true,
+  });
+
+  await test.step("The standard history tabs show with a notice", async () => {
+    await page.goto(`${historyPath}/diagnoses`);
+    await expect(loadError).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: "Past Diagnoses", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("tab", { name: "Responses", exact: true }),
+    ).toBeVisible();
+    await expect(customTab).toHaveCount(0);
+    expect(fixture.defaultWrites).toHaveLength(0);
+  });
+
+  await test.step("Try Again applies the chosen layout once it loads", async () => {
+    fixture.failures.defaultLoad = false;
+    await loadError
+      .getByRole("button", { name: "Try Again", exact: true })
+      .click();
+    await expect(loadError).toHaveCount(0);
+    await expect(customTab).toBeVisible();
+    await customTab.click();
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/background"),
+    );
+    await expect(
+      page.getByRole("region", { name: "All diagnoses", exact: true }),
+    ).toBeVisible();
+  });
 });
