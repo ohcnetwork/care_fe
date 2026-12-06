@@ -3,6 +3,8 @@ import { apiRequest } from "tests/helper/api";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
 
+import { openFacilityService } from "../helpers";
+
 import {
   LAB_LOCATION,
   LAB_SERVICE,
@@ -35,10 +37,11 @@ test("finds a new lab order from Services and opens it under the location", asyn
     page.getByRole("row").filter({ hasText: patientId });
 
   await test.step("Services → Pathology Lab → View Requests opens the lab's list", async () => {
-    await page.goto(`/facility/${facilityId}/services`);
-    await page
-      .getByRole("link", { name: new RegExp(`^${LAB_SERVICE}`) })
-      .click();
+    await openFacilityService(
+      page,
+      `/facility/${facilityId}/services`,
+      LAB_SERVICE,
+    );
     await page
       .getByRole("link", {
         name: new RegExp(`^${LAB_LOCATION}.*View Requests`),

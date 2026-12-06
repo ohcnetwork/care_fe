@@ -1,7 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
-import { createHealthcareService, toggleSidebar } from "../helpers";
+import {
+  createHealthcareService,
+  openFacilityService,
+  toggleSidebar,
+} from "../helpers";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
@@ -30,11 +34,11 @@ test.describe("Locations", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto(servicesUrl);
+    // Other specs' services can push this one off the list's first page.
+    await openFacilityService(page, servicesUrl, serviceName);
   });
 
   test("should switch location (expanded sidebar)", async ({ page }) => {
-    await page.getByRole("link", { name: serviceName }).click();
     await expect(
       page.getByRole("heading").getByText(serviceName),
     ).toBeVisible();
@@ -62,7 +66,6 @@ test.describe("Locations", () => {
   });
 
   test("should switch location (collapsed sidebar)", async ({ page }) => {
-    await page.getByRole("link", { name: serviceName }).click();
     await expect(
       page.getByRole("heading").getByText(serviceName),
     ).toBeVisible();
