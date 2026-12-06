@@ -2,6 +2,12 @@ import { faker } from "@faker-js/faker";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import {
+  draftFormNoteText,
+  fillDraftCount,
+  settleAutosaveDebounce,
+} from "tests/helper/fillDrafts";
+import { createLocation } from "tests/helper/locations";
+import {
   adminApiHeaders,
   apiBaseUrl,
   getQuestionnaireIdBySlug,
@@ -940,5 +946,146 @@ test.describe("Location overview and forms", () => {
       );
       await expect(rows).toHaveCount(20);
     });
+  });
+
+  test("a location form keeps a draft through Minimize and offers to resume it", async ({
+    page,
+    request,
+  }) => {
+    const location = await createLocation(request, facilityId, {
+      name: `Draft-${faker.string.alphanumeric(8)}`,
+    });
+    const locationPath = `/facility/${facilityId}/locations/${location.id}`;
+    const fillUrl = `${locationPath}/questionnaire/${questionnaireId}`;
+    const answer = `Draft-${faker.string.alphanumeric(10)}`;
+    const notes = questionBlock(page, "Notes").getByRole("textbox");
+    const resumePrompt = page.getByText(/You have an unsaved entry from/);
+
+    await test.step("Minimize keeps the answer as a draft, without submitting", async () => {
+      await page.goto(fillUrl);
+      await notes.fill(answer);
+      await expect
+        .poll(() => draftFormNoteText(page, questionnaireId))
+        .toBe(answer);
+      await page.getByRole("button", { name: "Minimize", exact: true }).click();
+      await page.waitForURL(`**${locationPath}/responses`);
+      await expect(
+        page.getByText("No responses found", { exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("Reopening offers to resume, and Resume restores the answer", async () => {
+      await page.goto(fillUrl);
+      await expect(resumePrompt).toBeVisible();
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
+      await expect(notes).toHaveValue(answer);
+      await expect(resumePrompt).toBeHidden();
+    });
+
+    await test.step("Close asks before it discards the draft", async () => {
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      const confirmation = page.getByRole("alertdialog", {
+        name: "Close and discard draft",
+      });
+      await expect(
+        confirmation.getByText(
+          "This will clear the draft and unsaved changes for all forms in this session. To keep your work for later, minimize instead.",
+        ),
+      ).toBeVisible();
+      await confirmation.getByRole("button", { name: /^Discard\b/ }).click();
+      await page.waitForURL(`**${locationPath}/responses`);
+      await settleAutosaveDebounce(page);
+      expect(await fillDraftCount(page)).toBe(0);
+    });
+
+    await test.step("Reopening starts an empty form with no resume prompt", async () => {
+      await page.goto(fillUrl);
+      await expect(notes).toBeVisible();
+      await expect(notes).toHaveValue("");
+      await expect(resumePrompt).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Resume", exact: true }),
+      ).toHaveCount(0);
+    });
+  });
+
+  test("a response past the correction time limit cannot be marked entered in error", async ({
+    page,
+    request,
+  }) => {
+    const location = await createLocation(request, facilityId, {
+      name: `Time-limit-${faker.string.alphanumeric(8)}`,
+    });
+    const answer = `Too-late-${faker.string.alphanumeric(10)}`;
+    const questionnaire = await historyRequest<{
+      questions: { id: string; text: string }[];
+    }>(`/api/v1/questionnaire/${questionnaireId}/`);
+    const question = questionnaire.questions.find(
+      (item) => item.text === "Notes",
+    );
+    expect(question, "Notes question of the location fixture").toBeTruthy();
+    const response = await historyRequest<{ id: string }>(
+      `/api/v1/questionnaire/${questionnaireId}/submit_resource/`,
+      {
+        method: "POST",
+        body: {
+          resource_id: location.id,
+          results: [{ question_id: question!.id, values: [{ value: answer }] }],
+        },
+      },
+    );
+    // The backend refuses a correction after the configured time limit (the
+    // superuser is exempt), so stand in for it with the response it sends.
+    const updatePath = `/api/v1/resource_responses/${response.id}/`;
+    await page.route(
+      (url) => url.pathname === updatePath,
+      async (route) => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        await route.fulfill({
+          status: 403,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detail: "Questionnaire Response cannot be edited",
+          }),
+        });
+      },
+    );
+
+    const responsesPath = `/facility/${facilityId}/locations/${location.id}/responses`;
+    await page.goto(`${responsesPath}?response=${response.id}`);
+    const viewer = page.getByRole("dialog", {
+      name: LOCATION_QUESTIONNAIRE_TITLE,
+    });
+    await expect(viewer.getByText(answer, { exact: true })).toBeVisible();
+    await expect(viewer.getByText("Completed", { exact: true })).toBeVisible();
+    const markButton = viewer.getByRole("button", {
+      name: "Mark as entered in error",
+      exact: true,
+    });
+    await markButton.click();
+    const statusUpdate = page.waitForResponse(
+      (sent) =>
+        new URL(sent.url()).pathname === updatePath &&
+        sent.request().method() === "PUT",
+    );
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Confirm\b/ })
+      .click();
+    expect((await statusUpdate).status()).toBe(403);
+    await expectToast(page, "Questionnaire Response cannot be edited");
+    await expect(
+      page
+        .locator(".toaster.group")
+        .getByText("Questionnaire response marked as entered in error"),
+    ).toHaveCount(0);
+
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.reload();
+    await expect(viewer.getByText("Completed", { exact: true })).toBeVisible();
+    await expect(
+      viewer.getByText("Entered in Error", { exact: true }),
+    ).toHaveCount(0);
+    await expect(markButton).toBeVisible();
   });
 });
