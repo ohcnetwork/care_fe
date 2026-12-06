@@ -147,6 +147,8 @@ await page.getByRole("textbox", { name: "Name" }).fill("value");
 await page.getByRole("textbox", { name: "Name" }).pressSequentially("value");
 ```
 
+To test handheld scans into patient-search inputs, focus the input and await `scanCode(page, code)` from `tests/helper/patientSearch.ts`.
+
 ### Select / Combobox
 
 ```typescript
