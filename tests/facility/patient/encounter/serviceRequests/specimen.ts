@@ -140,17 +140,36 @@ export async function orderLabTest(
   facilityId: string,
   encounterId: string,
   title: string = LAB_TESTS.lipidPanel,
+  options: OrderOptions = {},
+): Promise<LabOrder> {
+  return orderActivityDefinition(
+    facilityId,
+    encounterId,
+    await getActivityDefinition(facilityId, title),
+    options,
+  );
+}
+
+interface OrderOptions {
+  priority?: string;
+  note?: string | null;
+  patientInstruction?: string | null;
+}
+
+/**
+ * Orders an activity definition (for example one the spec created, see
+ * `labTest.ts`) for an encounter, as `orderLabTest` does.
+ */
+export async function orderActivityDefinition(
+  facilityId: string,
+  encounterId: string,
+  definition: ActivityDefinition,
   {
     priority = "routine",
     note = null,
     patientInstruction = null,
-  }: {
-    priority?: string;
-    note?: string | null;
-    patientInstruction?: string | null;
-  } = {},
+  }: OrderOptions = {},
 ): Promise<LabOrder> {
-  const definition = await getActivityDefinition(facilityId, title);
   const created = await apiRequest<{ id: string }>(
     "POST",
     `/api/v1/facility/${facilityId}/service_request/apply_activity_definition/`,

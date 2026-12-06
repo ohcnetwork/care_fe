@@ -2,9 +2,11 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 
 import {
+  type ActivityDefinition,
   collectSpecimenViaApi,
   type LabOrder,
   newSpecimenId,
+  orderActivityDefinition,
   orderLabTest,
 } from "./specimen";
 
@@ -111,8 +113,9 @@ export async function setReportStatus(
 }
 
 /**
- * Orders a fixture lab test, collects its specimen, and files a final report
- * with one result value and a conclusion, all through the API.
+ * Orders a fixture lab test (or `definition`, an activity definition the spec
+ * created), collects its specimen, and files a final report with one result
+ * value and a conclusion, all through the API.
  */
 export async function createFinalReport(
   facilityId: string,
@@ -120,11 +123,19 @@ export async function createFinalReport(
   encounterId: string,
   {
     title,
+    definition,
     value,
     conclusion,
-  }: { title?: string; value: string; conclusion: string },
+  }: {
+    title?: string;
+    definition?: ActivityDefinition;
+    value: string;
+    conclusion: string;
+  },
 ): Promise<SeededReport> {
-  const order = await orderLabTest(facilityId, encounterId, title);
+  const order = definition
+    ? await orderActivityDefinition(facilityId, encounterId, definition)
+    : await orderLabTest(facilityId, encounterId, title);
   await collectSpecimenViaApi(order, newSpecimenId());
   const report = await createReportViaApi(patientId, order);
   await saveResultsViaApi(report, { value, conclusion });
