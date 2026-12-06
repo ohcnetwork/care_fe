@@ -3,12 +3,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   createActivityDefinition,
+  createActivityDefinitionCategory,
+  createActivityDefinitionViaApi,
   RESOURCE_CATEGORY_NAME,
   RESOURCE_CATEGORY_SLUG,
 } from "tests/facility/settings/activityDefinition/activityDefinition";
 import {
   applyTableFilter,
   clearFilter,
+  selectFromFilterSelect,
   verifyTableBadges,
 } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
@@ -321,5 +324,76 @@ test.describe("Activity Definition List", () => {
       .fill(faker.string.alphanumeric(10));
 
     await expect(page.getByText(/no activity definition found/i)).toBeVisible();
+  });
+
+  test("a parent category offers no Add Activity Definition; a Draft is hidden until Status = Draft", async ({
+    page,
+  }) => {
+    const token = faker.string.alphanumeric(8);
+    const parent = await createActivityDefinitionCategory(
+      facilityId,
+      `E2E AD parent ${token}`,
+    );
+    const child = await createActivityDefinitionCategory(
+      facilityId,
+      `E2E AD child ${token}`,
+      parent.slug,
+    );
+    const draft = await createActivityDefinitionViaApi(facilityId, {
+      title: `E2E Draft AD ${token}`,
+      category: child.slug,
+      status: "draft",
+    });
+    const addDefinition = page.getByRole("button", {
+      name: "Add Activity Definition",
+    });
+
+    await test.step("The parent lists its subcategory and offers no Add Activity Definition", async () => {
+      await page.goto(
+        `/facility/${facilityId}/settings/activity_definitions/categories/${parent.slug}`,
+      );
+      const childCard = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByRole("heading", { name: child.title }) });
+      await expect(childCard).toBeVisible();
+      // The breadcrumb renders once the category has loaded; until then the
+      // button is hidden anyway.
+      await expect(
+        page
+          .locator('[data-slot="breadcrumb"]')
+          .filter({ hasText: parent.title }),
+      ).toBeVisible();
+      await expect(addDefinition).toBeHidden();
+      await childCard.click();
+    });
+
+    await test.step("The subcategory offers Add Activity Definition and hides the Draft by default", async () => {
+      await expect(page).toHaveURL(
+        new RegExp(`/categories/${child.slug}\\?status=active$`),
+      );
+      const breadcrumb = page
+        .locator('[data-slot="breadcrumb"]')
+        .filter({ hasText: child.title });
+      await expect(breadcrumb).toContainText(parent.title);
+      await expect(addDefinition).toBeVisible();
+      await expect(
+        page.getByText("No activity definition found"),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-slot="table-row"]', { hasText: draft.title }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("Status = Draft lists it", async () => {
+      await selectFromFilterSelect(page, /status/i, "^draft$");
+      await expect(page).toHaveURL(/status=draft/);
+      const row = page.locator('[data-slot="table-row"]', {
+        hasText: draft.title,
+      });
+      await expect(row).toBeVisible();
+      await expect(
+        row.locator('[data-slot="badge"]').filter({ hasText: "Draft" }),
+      ).toBeVisible();
+    });
   });
 });
