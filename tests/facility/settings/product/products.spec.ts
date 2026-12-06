@@ -1,4 +1,10 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import {
+  createProductKnowledgeCategory,
+  seedProductKnowledge,
+} from "tests/helper/productKnowledge";
+import { createProduct } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Use the authenticated state
@@ -24,34 +30,58 @@ test.describe("Product List", () => {
   test("should filter products by category and show suggestions", async ({
     page,
   }) => {
-    await test.step("Select product category", async () => {
-      // Open the product search dropdown
+    const category = await createProductKnowledgeCategory();
+    const [chosen, other] = await Promise.all([
+      seedProductKnowledge({ category: category.slug }),
+      seedProductKnowledge({ category: category.slug }),
+    ]);
+    const stamp = faker.string.alphanumeric(8).toUpperCase();
+    const chosenLot = `E2E-PICK-${stamp}`;
+    const otherLot = `E2E-SKIP-${stamp}`;
+    await createProduct({ productKnowledge: chosen, lotNumber: chosenLot });
+    await createProduct({ productKnowledge: other, lotNumber: otherLot });
+    const rows = page.getByRole("table").locator("tbody tr");
+
+    await test.step("Open the category in the product knowledge picker", async () => {
       await page
         .getByRole("combobox")
         .filter({ hasText: "Search Product Knowledge" })
         .click();
-
-      // Select "Consumables" category
-      await page.getByText("Consumables").click();
+      await page
+        .getByRole("option", { name: category.title, exact: true })
+        .click();
     });
 
-    await test.step("Verify suggestions appear", async () => {
-      // Verify that suggestions are shown
-      await expect(page.getByLabel("Suggestions")).toBeVisible();
+    await test.step("The category's product knowledge shows as suggestions", async () => {
+      const suggestions = page.getByLabel("Suggestions");
+      await expect(suggestions.getByRole("option")).toHaveCount(2);
+      await expect(suggestions.getByText(chosen.name)).toBeVisible();
+      await expect(suggestions.getByText(other.name)).toBeVisible();
+    });
 
-      // Check that "Gloves" suggestion appears
+    await test.step("Selecting one lists only its products", async () => {
+      const list = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return (
+          res.request().method() === "GET" &&
+          url.pathname.endsWith("/product/") &&
+          url.searchParams.get("product_knowledge") === chosen.slug
+        );
+      });
+      await page.getByLabel("Suggestions").getByText(chosen.name).click();
+      await list;
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get("product_knowledge_slug") === chosen.slug,
+      );
       await expect(
-        page.getByLabel("Suggestions").getByText("Gloves"),
+        page.getByRole("combobox").filter({ hasText: chosen.name }),
       ).toBeVisible();
-    });
-
-    await test.step("Select a product suggestion", async () => {
-      // Click on "Gloves" suggestion
-      await page.getByLabel("Suggestions").getByText("Gloves").click();
-
-      // Verify the selection is made (product should be selected/highlighted)
-      // Note: This may need adjustment based on actual UI behavior after selection
-      await expect(page.getByText("Gloves")).toBeVisible();
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first().getByRole("cell").first()).toHaveText(
+        chosen.name,
+      );
+      await expect(rows.first()).toContainText(chosenLot);
+      await expect(page.getByText(otherLot)).toHaveCount(0);
     });
   });
 
