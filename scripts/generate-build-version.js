@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import fs from "fs";
+import { writeFile } from "node:fs/promises";
 import { v4 as uuidv4 } from "uuid";
 
 const appVersion = uuidv4();
@@ -15,14 +15,12 @@ const jsonData = {
 
 const jsonContent = JSON.stringify(jsonData);
 
-fs.writeFile(
-  "./public/build-meta.json",
-  jsonContent,
-  { flag: "w+", encoding: "utf8" },
-  (err) => {
-    if (err) {
-      return console.log(err);
-    }
-    return null;
-  },
-);
+try {
+  await writeFile("./public/build-meta.json", jsonContent, {
+    flag: "w+",
+    encoding: "utf8",
+  });
+} catch (error) {
+  console.error("Failed to generate build metadata:", error);
+  process.exitCode = 1;
+}
