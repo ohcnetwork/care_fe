@@ -96,6 +96,26 @@ export async function createFacility(
 }
 
 /**
+ * Returns the id of the government organization with exactly this name, e.g.
+ * "Ernakulam" (the fixture district, the first level of the public facility
+ * directory's location filter) or "Kerala".
+ */
+export async function governmentOrganizationIdByName(
+  request: APIRequestContext,
+  name: string,
+): Promise<string> {
+  const { results } = await json<{ results: { id: string; name: string }[] }>(
+    await request.get(
+      `${apiBaseUrl()}/api/v1/organization/?org_type=govt&name=${encodeURIComponent(name)}&limit=100`,
+      { headers: adminApiHeaders() },
+    ),
+  );
+  const match = results.find((organization) => organization.name === name);
+  expect(match, `No government organization named ${name}`).toBeTruthy();
+  return match!.id;
+}
+
+/**
  * Sets whether a facility is listed publicly (the patient portal, the public
  * facility directory) and returns the previous value, so a test can put it
  * back. The update keeps every other facility field as it is.
