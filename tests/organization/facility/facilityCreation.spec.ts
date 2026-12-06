@@ -38,6 +38,29 @@ async function mockLocationSearch(page: Page) {
   });
 }
 
+/**
+ * Picks the fixture district in the Add New Facility form's government
+ * organization picker. The picker has one combobox per level and starts in
+ * the state the facilities list belongs to; the district is the level below
+ * it. Its option list drops down over the fields below it, so wait for the
+ * list to close.
+ */
+async function pickFixtureDistrict(page: Page) {
+  const levels = page
+    .getByRole("dialog", { name: "Add New Facility" })
+    .locator('[data-slot="form-item"]')
+    .filter({ hasText: /^State/ })
+    .getByRole("combobox");
+  await expect(levels.first()).toHaveText("Kerala");
+  await levels.nth(1).click();
+  const districtList = page.getByRole("listbox");
+  await districtList
+    .getByRole("option", { name: "Ernakulam", exact: true })
+    .click();
+  await expect(districtList).toBeHidden();
+  await expect(levels.nth(1)).toHaveText("Ernakulam");
+}
+
 /** Edit and delete live in the facility's Configurations menu. */
 async function openConfigurationsItem(page: Page, item: string) {
   await page
@@ -117,12 +140,7 @@ test.describe("Facility Creation", () => {
       .fill(phoneNumber);
     await page.getByRole("spinbutton", { name: "PIN Code *" }).fill(pinCode);
 
-    // The form starts in the state the facilities list belongs to; pick a
-    // district below it, and wait for its option list to close.
-    await page.getByRole("combobox").filter({ hasText: "Select..." }).click();
-    const districtList = page.getByRole("listbox");
-    await districtList.getByRole("option").first().click();
-    await expect(districtList).toBeHidden();
+    await pickFixtureDistrict(page);
 
     await page.getByRole("textbox", { name: "Address *" }).fill(address);
     await page.getByRole("button", { name: "Create Facility" }).click();
@@ -194,14 +212,7 @@ test.describe("Facility Creation", () => {
       .fill(phoneNumber);
     await page.getByRole("spinbutton", { name: "PIN Code *" }).fill(pinCode);
 
-    // The form starts in the state the facilities list belongs to, so the
-    // first empty level of the government organization picker is the
-    // district. Its option list drops down over the fields below it: wait for
-    // it to close before opening the location picker.
-    await page.getByRole("combobox").filter({ hasText: "Select..." }).click();
-    const districtList = page.getByRole("listbox");
-    await districtList.getByRole("option").first().click();
-    await expect(districtList).toBeHidden();
+    await pickFixtureDistrict(page);
 
     await page.getByRole("textbox", { name: "Address *" }).fill(address);
     const locationPicker = page
@@ -622,10 +633,7 @@ test.describe("Facility Creation", () => {
       .fill(facilityName);
     await dialog.getByRole("textbox", { name: "Phone Number *" }).fill("12345");
     await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill("6712");
-    await page.getByRole("combobox").filter({ hasText: "Select..." }).click();
-    const districtList = page.getByRole("listbox");
-    await districtList.getByRole("option").first().click();
-    await expect(districtList).toBeHidden();
+    await pickFixtureDistrict(page);
     await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
     // The form starts with the facility public.
     await expect(

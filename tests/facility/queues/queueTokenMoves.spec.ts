@@ -226,6 +226,22 @@ test.describe("Moving tokens on the queue board", () => {
         ),
         "Mark as Now Serving",
       );
+      // The card moves from the calls to Now Serving, each a list of its own:
+      // wait for both, so the next menu opens on the moved card, not on the
+      // one being replaced.
+      await expect(
+        servicePointSection(page, roomTwo.name).getByText("Call Next:", {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expectTokenLabel(
+        tokenCard(
+          servicePointSection(page, roomTwo.name),
+          recalled.patientName,
+        ),
+        "Serving",
+        recalled.number,
+      );
       await chooseTokenAction(
         page,
         tokenCard(

@@ -1,3 +1,4 @@
+import { faker } from "@faker-js/faker";
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   createOrganization,
@@ -14,15 +15,16 @@ import { ApiError, apiRequest } from "tests/helper/roleUser";
  * are "Kerala" (top level, level 0) and its district "Ernakulam" (level 1,
  * no children). No fixture user belongs to either.
  *
- * Create test organizations below the district, not at the top level: a
- * superuser's dashboard Governance tab lists every top-level organization,
- * and other specs open its cards by position.
+ * Create test organizations below {@link testDistrict}, not below Ernakulam
+ * or at the top level: other specs pick Ernakulam as the last level of the
+ * facility and patient address pickers, and a district with
+ * sub-organizations asks for one more level. A new top-level organization
+ * would join a superuser's dashboard Governance tab, whose cards other specs
+ * open by position, and the admin Governance tree, which loads only 20
+ * top-level organizations at first.
  */
 
-/** The fixture district that test organizations are created under. */
-export const FIXTURE_DISTRICT = "Ernakulam";
-
-/** The fixture state, parent of {@link FIXTURE_DISTRICT}. */
+/** The fixture state. */
 export const FIXTURE_STATE = "Kerala";
 
 /** Returns the id of the government organization with exactly this name. */
@@ -37,15 +39,38 @@ export async function governmentOrganizationIdByName(
   return match.id;
 }
 
+let district: Promise<OrganizationRead> | undefined;
+
 /**
- * Creates a government organization below the fixture district, or below
+ * A district of this worker's own below the fixture state, created on first
+ * use. It is kept for the worker's later tests and never deleted: deleting an
+ * organization updates its parent, and an update can move the fixture state
+ * from its place as the first card of a superuser's dashboard Governance tab
+ * (it lists top-level organizations in database order).
+ */
+export function testDistrict(): Promise<OrganizationRead> {
+  district ??= governmentOrganizationIdByName(FIXTURE_STATE)
+    .then((parent) =>
+      createOrganization({
+        parent,
+        name: `E2E District ${faker.string.alphanumeric(8)}`,
+      }),
+    )
+    .catch((error: unknown) => {
+      district = undefined;
+      throw error;
+    });
+  return district;
+}
+
+/**
+ * Creates a government organization below {@link testDistrict}, or below
  * `parent` when given. The name defaults to a unique one.
  */
 export async function createArea(
   options: { parent?: string; name?: string; description?: string } = {},
 ): Promise<OrganizationRead> {
-  const parent =
-    options.parent ?? (await governmentOrganizationIdByName(FIXTURE_DISTRICT));
+  const parent = options.parent ?? (await testDistrict()).id;
   return createOrganization({ ...options, parent });
 }
 
