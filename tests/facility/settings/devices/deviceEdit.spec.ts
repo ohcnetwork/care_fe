@@ -1,5 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
+import { deviceInfoRow, deviceUrl } from "tests/helper/devices";
+import {
+  createDepartment,
+  createDevice as createDeviceViaApi,
+  createLocation,
+} from "tests/helper/facilitySeed";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -200,6 +206,83 @@ test.describe("Facility Device Edit", () => {
     // Verify updated fields are displayed
     await expect(page.getByText(newUserFriendlyName)).toBeVisible();
     await expect(page.getByText(newManufacturer)).toBeVisible();
+  });
+
+  test("an edit keeps the device's location and managing organization", async ({
+    page,
+    request,
+  }) => {
+    const location = await createLocation(request, facilityId, {
+      name: `Edit Room ${faker.string.alphanumeric(6)}`,
+    });
+    const department = await createDepartment(request, facilityId, {
+      name: `Edit Dept ${faker.string.alphanumeric(6)}`,
+    });
+    const device = await createDeviceViaApi(request, facilityId, {
+      registeredName: `Edit-${faker.string.alphanumeric(8)}`,
+      locationId: location.id,
+      managingOrganizationId: department.id,
+    });
+    const newName = `Edited-${faker.string.alphanumeric(8)}`;
+
+    const expectAssociations = async () => {
+      const locationLink = deviceInfoRow(page, "Location").getByRole("link");
+      await expect(locationLink).toHaveText(location.name);
+      await expect(locationLink).toHaveAttribute(
+        "href",
+        `/facility/${facilityId}/settings/locations/${location.id}`,
+      );
+      const departmentLink = deviceInfoRow(
+        page,
+        "Managing Organization",
+      ).getByRole("link");
+      await expect(departmentLink).toHaveText(department.name);
+      await expect(departmentLink).toHaveAttribute(
+        "href",
+        `/facility/${facilityId}/settings/departments/${department.id}/departments`,
+      );
+    };
+
+    await page.goto(deviceUrl(facilityId, device.id));
+    await expectAssociations();
+
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    const registeredName = page.getByRole("textbox", {
+      name: "Registered Name *",
+    });
+    await expect(registeredName).toHaveValue(device.registered_name);
+    await registeredName.fill(newName);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Device updated successfully")).toBeVisible();
+
+    await expect(
+      page.getByRole("heading", { name: newName, level: 1 }),
+    ).toBeVisible();
+    await expectAssociations();
+
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: newName, level: 1 }),
+    ).toBeVisible();
+    await expectAssociations();
+  });
+
+  test("an unknown device shows Device not found", async ({ page }) => {
+    const missingId = faker.string.uuid();
+    await page.goto(
+      `/facility/${facilityId}/settings/devices/${missingId}/edit`,
+    );
+    await expect(page.getByText("Device not found")).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: "Registered Name *" }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`${deviceUrl(facilityId, missingId)}$`),
+    );
+    await expect(
+      page.getByText("Unable to load this device. Please try again."),
+    ).toBeVisible();
   });
 
   test("Cancel editing and verify no changes are saved", async ({ page }) => {

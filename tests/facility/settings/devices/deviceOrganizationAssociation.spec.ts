@@ -4,6 +4,13 @@ import {
   departmentCards,
   selectDepartment,
 } from "tests/helper/departmentSelect";
+import {
+  deviceInfoRow,
+  deviceUrl,
+  getDeviceViaApi,
+} from "tests/helper/devices";
+import { createDepartment, createDevice } from "tests/helper/facilitySeed";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -84,6 +91,8 @@ test.describe("Device Organization Association", () => {
     // Administration is pre-selected by default, click Add Organization
     const manageOrgSheet = await getManageOrganizationSheet(page);
     await submitAddOrganization(manageOrgSheet);
+    await expectToast(page, "Organization added successfully");
+    await expect(manageOrgSheet).toBeHidden();
 
     // Organization should now be associated on the details section.
     const managingOrgSection = page
@@ -93,6 +102,9 @@ test.describe("Device Organization Association", () => {
       managingOrgSection.getByRole("button", { name: "Change" }),
     ).toBeVisible();
     await expect(page.getByText("No organization associated")).toBeHidden();
+    await expect(managingOrgSection.getByRole("link")).toHaveText(
+      "Administration",
+    );
   });
 
   test("should allow changing organization associated with device", async ({
@@ -157,5 +169,47 @@ test.describe("Device Organization Association", () => {
       managingOrgSection.getByText(selectedDepartment, { exact: false }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(managingOrgSection.getByText("Administration")).toBeHidden();
+  });
+});
+
+test.describe("Device managing department removal", () => {
+  test("removes the managing department", async ({ page, request }) => {
+    const facilityId = getFacilityId();
+    const department = await createDepartment(request, facilityId, {
+      name: `Device Dept ${faker.string.alphanumeric(6)}`,
+    });
+    const device = await createDevice(request, facilityId, {
+      registeredName: `Managed ${faker.string.alphanumeric(8)}`,
+      managingOrganizationId: department.id,
+    });
+    await page.goto(deviceUrl(facilityId, device.id));
+    const row = deviceInfoRow(page, "Managing Organization");
+    await expect(row.getByRole("link")).toHaveText(department.name);
+
+    await row.getByRole("button", { name: "Change" }).click();
+    const sheet = await getManageOrganizationSheet(page);
+    // The current department is listed with its remove (trash) button,
+    // the only button of the "Current Organization" section.
+    const current = sheet
+      .getByRole("heading", { name: "Current Organization" })
+      .locator("..");
+    await expect(current).toContainText(department.name);
+    await current.getByRole("button").click();
+    await expectToast(page, "Organization removed successfully");
+
+    await expect(current.getByText("No organization added yet")).toBeVisible();
+    await expect(current).not.toContainText(department.name);
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(row).toContainText("No organization associated");
+    await expect(row.getByRole("button", { name: "Associate" })).toBeVisible();
+
+    await page.reload();
+    await expect(deviceInfoRow(page, "Managing Organization")).toContainText(
+      "No organization associated",
+    );
+    expect(
+      (await getDeviceViaApi(facilityId, device.id)).managing_organization,
+    ).toBeNull();
   });
 });
