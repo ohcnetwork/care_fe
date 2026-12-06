@@ -1,19 +1,30 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 
+import { ensureTokenCategory } from "tests/helper/scheduling";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+
+/** The API's resource type of each section of the token category page. */
+const resourceTypeKeys = {
+  Practitioner: "practitioner",
+  Location: "location",
+  "Healthcare Service": "healthcare_service",
+} as const;
 
 test.describe("Token Category Edit - Permission Tests", () => {
   // Test data generators
   let tokenCategoryName: string;
   let shorthand: string;
-  let resourceType: string;
+  let resourceType: keyof typeof resourceTypeKeys;
   let updatedName: string;
   let updatedShorthand: string;
   let facilityId: string;
 
   // Resource types available for token categories
-  const resourceTypes = ["Practitioner", "Location", "Healthcare Service"];
+  const resourceTypes = Object.keys(
+    resourceTypeKeys,
+  ) as (keyof typeof resourceTypeKeys)[];
 
   test.beforeEach(async () => {
     // Generate fresh test data for creation
@@ -95,6 +106,7 @@ test.describe("Token Category Edit - Permission Tests", () => {
         .fill(updatedShorthand);
       await sheet.getByRole("button", { name: "Save Changes" }).click();
       await expect(sheet).toBeHidden();
+      await expectToast(page, "Token category updated successfully.");
 
       // The edited category stays in its original section
       await page
@@ -109,7 +121,15 @@ test.describe("Token Category Edit - Permission Tests", () => {
 
     test("Admin can make a token category the default from the edit sheet", async ({
       page,
+      request,
     }) => {
+      // The type's default before: made only if the type has none, as this
+      // is a facility-wide setting.
+      const previousDefault = await ensureTokenCategory(
+        request,
+        resourceTypeKeys[resourceType],
+        { default: true },
+      );
       const section = page.getByRole("region", {
         name: resourceType,
         exact: true,
@@ -139,6 +159,7 @@ test.describe("Token Category Edit - Permission Tests", () => {
       await expect(
         defaultFrame.getByText("Default", { exact: true }),
       ).toBeVisible();
+      await expectToast(page, `${tokenCategoryName} is now the default.`);
       await sheet.getByRole("button", { name: "Close" }).click();
       await expect(sheet).toBeHidden();
 
@@ -150,6 +171,18 @@ test.describe("Token Category Edit - Permission Tests", () => {
       await expect(section.getByRole("listitem").first()).toContainText(
         tokenCategoryName,
       );
+
+      // The previous default is no longer one
+      await page
+        .getByRole("searchbox", { name: "Search Token Categories" })
+        .fill(previousDefault.name);
+      const previousItem = section
+        .getByRole("listitem")
+        .filter({ hasText: previousDefault.name });
+      await expect(previousItem.first()).toBeVisible();
+      await expect(
+        previousItem.getByText("Default", { exact: true }),
+      ).toHaveCount(0);
 
       // A default can't be unset, only replaced by another category
       await page
