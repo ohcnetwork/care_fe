@@ -1,4 +1,5 @@
 import { expect, Page } from "@playwright/test";
+import { expectToast } from "tests/helper/ui";
 
 export async function createHealthcareService(
   page: Page,
@@ -19,13 +20,15 @@ export async function createHealthcareService(
     .filter({ hasText: "Select locations" })
     .click();
   await page.getByPlaceholder("Search locations...").fill("Pharmacy");
+  // Other specs create locations whose names contain "Pharmacy": pick the
+  // fixture location by its exact name.
   await page
-    .getByRole("dialog")
-    .getByRole("button")
-    .filter({ hasText: /^$/ })
+    .getByRole("button", { name: "Select Pharmacy", exact: true })
     .click();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText(serviceName)).toBeVisible();
+  await expectToast(page, "Healthcare service created successfully");
+  await expect(page).toHaveURL(/\/settings\/healthcare_services$/);
   await page.goto(servicesUrl);
 }
 
