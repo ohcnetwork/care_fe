@@ -484,9 +484,21 @@ test.describe("Admin organization lists", () => {
     const name = faker.company.name();
     const updatedName = `${name} updated`;
     const description = faker.lorem.sentence();
+    const updatedDescription = faker.lorem.sentence();
 
     await page.getByRole("button", { name: /add organization/i }).click();
-    const createDialog = page.getByRole("dialog");
+    // Suppliers use the generic sheet titles "Add Organization" and "Edit",
+    // not the department/team wording of the v3.1 docs.
+    const createDialog = page.getByRole("dialog", { name: "Add Organization" });
+    const createButton = createDialog.getByRole("button", {
+      name: /create organization/i,
+    });
+    await expect(createButton).toBeDisabled();
+    await createDialog.getByRole("textbox", { name: /name/i }).fill("   ");
+    await createButton.click();
+    await expect(
+      createDialog.getByText("This field is required"),
+    ).toBeVisible();
     await createDialog.getByRole("textbox", { name: /name/i }).fill(name);
     await createDialog
       .getByRole("textbox", { name: /description/i })
@@ -512,13 +524,22 @@ test.describe("Admin organization lists", () => {
     ).toHaveCount(0);
 
     await supplierRow.getByRole("button", { name: /^edit$/i }).click();
-    const editDialog = page.getByRole("dialog");
+    const editDialog = page.getByRole("dialog", { name: "Edit" });
     const nameInput = editDialog.getByRole("textbox", { name: /name/i });
+    const updateButton = editDialog.getByRole("button", {
+      name: /update organization/i,
+    });
     await expect(nameInput).toHaveValue(name);
+    await expect(
+      editDialog.getByRole("textbox", { name: /description/i }),
+    ).toHaveValue(description);
+    await expect(updateButton).toBeDisabled();
     await nameInput.fill(updatedName);
     await editDialog
-      .getByRole("button", { name: /update organization/i })
-      .click();
+      .getByRole("textbox", { name: /description/i })
+      .fill(updatedDescription);
+    await expect(updateButton).toBeEnabled();
+    await updateButton.click();
 
     await expect(
       page
@@ -526,11 +547,12 @@ test.describe("Admin organization lists", () => {
         .getByText(/organizations updated successfully/i),
     ).toBeVisible();
     await searchInput(page, "product_supplier").fill(updatedName);
-    await expect(
-      page.locator('[data-slot="supplier-row"]').filter({
-        hasText: updatedName,
-      }),
-    ).toBeVisible();
+    const updatedRow = page.locator('[data-slot="supplier-row"]').filter({
+      hasText: updatedName,
+    });
+    await expect(updatedRow).toBeVisible();
+    await expect(updatedRow.getByText(updatedDescription)).toBeVisible();
+    await expect(updatedRow.getByText(description)).toHaveCount(0);
   });
 
   test("should open govt org detail via see details", async ({ page }) => {
