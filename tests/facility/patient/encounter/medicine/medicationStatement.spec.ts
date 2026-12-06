@@ -160,7 +160,8 @@ test.describe("Medication statements", () => {
 
   async function openRowMenu(row: Locator, page: Page) {
     await row.getByRole("button", { name: "More Actions" }).click();
-    const menu = page.getByRole("menu");
+    // The menu of the row before can still be fading out: use the open one.
+    const menu = page.getByRole("menu").and(page.locator("[data-open]"));
     await expect(menu).toBeVisible();
     return menu;
   }
