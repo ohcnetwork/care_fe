@@ -188,6 +188,122 @@ async function expandFirstCode(slug: string, facilityId: string) {
   };
 }
 
+type ValueSetStatus = "active" | "draft" | "retired" | "unknown";
+
+/**
+ * Creates a separate facility value set (its own slug, no parent) as the
+ * admin and returns its id. It is shared with no department, so only
+ * superusers and root-organization writers can see it until
+ * {@link shareFacilityValueSet} shares it.
+ */
+export async function createFacilityValueSet({
+  facilityId,
+  slug,
+  name,
+  description = "Playwright facility value set",
+  status = "active",
+  include = UCUM_MILLIGRAM,
+}: {
+  facilityId: string;
+  slug: string;
+  name: string;
+  description?: string;
+  status?: ValueSetStatus;
+  include?: typeof UCUM_MILLIGRAM;
+}): Promise<string> {
+  const res = await fetch(`${apiBaseUrl()}/api/v1/valueset/`, {
+    method: "POST",
+    headers: adminApiHeaders(),
+    body: JSON.stringify({
+      auth_context: "facility",
+      facility: facilityId,
+      inherited: false,
+      disable_composition: false,
+      name,
+      slug,
+      description,
+      status,
+      compose: { include: [include], exclude: [] },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `valueset create failed: ${res.status} ${await res.text()}`,
+    );
+  }
+  return ((await res.json()) as { id: string }).id;
+}
+
+/**
+ * Shares a facility value set with exactly these facility organizations
+ * (departments), as the Departments with access field does. An empty list
+ * removes every department. For the root organization ("Administration")
+ * use `facilityRootOrganizationId` from `tests/helper/roleUser.ts`.
+ */
+export async function shareFacilityValueSet(
+  id: string,
+  organizationIds: string[],
+): Promise<void> {
+  const res = await fetch(
+    `${apiBaseUrl()}/api/v1/valueset/${id}/set_facility_organizations/`,
+    {
+      method: "POST",
+      headers: adminApiHeaders(),
+      body: JSON.stringify({ facility_organizations: organizationIds }),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(
+      `set_facility_organizations failed: ${res.status} ${await res.text()}`,
+    );
+  }
+}
+
+/** Names of the departments a facility value set is shared with. */
+export async function facilityValueSetOrganizationNames(
+  id: string,
+): Promise<string[]> {
+  const res = await fetch(
+    `${apiBaseUrl()}/api/v1/valueset/${id}/get_facility_organizations/`,
+    { headers: adminApiHeaders() },
+  );
+  if (!res.ok) {
+    throw new Error(`get_facility_organizations failed: ${res.status}`);
+  }
+  const body = (await res.json()) as { results: { name: string }[] };
+  return body.results.map((organization) => organization.name);
+}
+
+/** Changes a value set's status through the API, keeping everything else. */
+export async function setValueSetStatus(
+  id: string,
+  status: ValueSetStatus,
+): Promise<void> {
+  const current = await fetch(`${apiBaseUrl()}/api/v1/valueset/${id}/`, {
+    headers: adminApiHeaders(),
+  });
+  if (!current.ok) throw new Error(`valueset get failed: ${current.status}`);
+  const valueset = (await current.json()) as Record<string, unknown>;
+  const res = await fetch(`${apiBaseUrl()}/api/v1/valueset/${id}/`, {
+    method: "PUT",
+    headers: adminApiHeaders(),
+    body: JSON.stringify({
+      id,
+      slug: valueset.slug,
+      name: valueset.name,
+      description: valueset.description,
+      compose: valueset.compose,
+      disable_composition: valueset.disable_composition,
+      status,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `valueset update failed: ${res.status} ${await res.text()}`,
+    );
+  }
+}
+
 /** Resolves an instance value set by slug (the list has no slug filter). */
 export async function getInstanceValueSetIdBySlug(
   slug: string,

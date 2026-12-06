@@ -22,7 +22,8 @@ test.describe("Observation Definition Form with Interpretation", () => {
   // Generate unique observation definition data
   function generateObservationData() {
     const timestamp = Date.now();
-    const title = faker.lorem.words(2);
+    // A unique suffix: the tests below find the saved definition by title.
+    const title = `${faker.lorem.words(2)} ${faker.string.alphanumeric(6)}`;
     return {
       title,
       slug: title,
@@ -65,6 +66,10 @@ test.describe("Observation Definition Form with Interpretation", () => {
         .getByPlaceholder("Search for observation codes")
         .fill("procedure");
       await page.getByRole("option", { name: "Procedure" }).first().click();
+      // Let the code search close before a component's code search opens.
+      await expect(
+        page.getByPlaceholder("Search for observation codes"),
+      ).toHaveCount(0);
     });
   }
 
@@ -75,14 +80,12 @@ test.describe("Observation Definition Form with Interpretation", () => {
     gender: string = "Male",
   ) {
     await test.step("Add gender condition", async () => {
+      // A new rule starts without conditions: add this one.
+      await page
+        .getByText("ConditionsAdd")
+        .getByRole("button", { name: "Add" })
+        .click();
       const conditionSelector = page.getByTitle(`Condition ${conditionNumber}`);
-      const conditionSelectorExists = await conditionSelector.isVisible();
-      if (!conditionSelectorExists) {
-        await page
-          .getByText("ConditionsAdd")
-          .getByRole("button", { name: "Add" })
-          .click();
-      }
       // Select metric type
       await conditionSelector
         .getByRole("combobox")
@@ -155,14 +158,8 @@ test.describe("Observation Definition Form with Interpretation", () => {
     max?: number,
   ) {
     await test.step("Add numeric range", async () => {
+      // A new rule starts with Range 1; callers add the later rows.
       const rangeSelector = page.getByTitle(`Range ${rangeNumber}`);
-      const rangeSelectorExists = await rangeSelector.isVisible();
-      if (!rangeSelectorExists) {
-        await page
-          .getByText("RangesAdd")
-          .getByRole("button", { name: "Add" })
-          .click();
-      }
       const qualifiedRangesInput = isComponent
         ? `component.0.qualified_ranges.0.ranges.${rangeNumber - 1}`
         : `qualified_ranges.0.ranges.${rangeNumber - 1}`;
@@ -191,6 +188,37 @@ test.describe("Observation Definition Form with Interpretation", () => {
 
   async function cancelAndDeleteInterpretation(page: Page) {
     await page.getByRole("button", { name: "Cancel" }).click();
+  }
+
+  /**
+   * After Create, the list opens: find the saved definition by its title and
+   * open its detail page.
+   */
+  async function openSavedDefinition(page: Page, title: string) {
+    await expect(page).toHaveURL(/\/settings\/observation_definitions\?/);
+    await page.getByPlaceholder("Search definitions").fill(title);
+    const row = page.getByRole("row").filter({ hasText: title });
+    await expect(row).toHaveCount(1);
+    await row.getByRole("link", { name: "View" }).click();
+    await expect(
+      page.getByRole("heading", { name: title, level: 1 }),
+    ).toBeVisible();
+  }
+
+  /** A range's summary on the detail page; the form saves two decimals. */
+  function rangeText(display: string, min?: number, max?: number) {
+    const value = (n: number) => `${n}(\\.00)?`;
+    if (min === undefined) {
+      return new RegExp(`^${display} when value is less than ${value(max!)}$`);
+    }
+    if (max === undefined) {
+      return new RegExp(
+        `^${display} when value is greater than ${value(min)}$`,
+      );
+    }
+    return new RegExp(
+      `^${display} when value is between ${value(min)} and ${value(max)}$`,
+    );
   }
 
   test.beforeEach(async ({ page }) => {
@@ -281,6 +309,16 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(
       page.getByText("observation definition created successfully"),
     ).toBeVisible({ timeout: 10000 });
+
+    await test.step("The detail page lists the saved rule", async () => {
+      await openSavedDefinition(page, data.title);
+      await expect(page.getByText("Interpretation #1")).toBeVisible();
+      await expect(
+        page.getByText(rangeText("Normal Range", 10, 100)),
+      ).toBeVisible();
+      await expect(page.getByText(/^Male/)).toBeVisible();
+      await expect(page.getByText(/^18 to 65/)).toBeVisible();
+    });
   });
 
   test("should create observation definition with component-level interpretation", async ({
@@ -349,6 +387,18 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(
       page.getByText("observation definition created successfully"),
     ).toBeVisible({ timeout: 10000 });
+
+    await test.step("The detail page lists the component's rule", async () => {
+      await openSavedDefinition(page, data.title);
+      const components = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByText("Components", { exact: true }) });
+      await expect(components.getByText("Interpretation #1")).toBeVisible();
+      await expect(
+        components.getByText(rangeText("Low", undefined, 50)),
+      ).toBeVisible();
+      await expect(components.getByText(/^Female/)).toBeVisible();
+    });
   });
 
   test("should enforce mutual exclusivity between root and component interpretations", async ({
@@ -597,6 +647,15 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(
       page.getByText("observation definition created successfully"),
     ).toBeVisible({ timeout: 10000 });
+
+    await test.step("The detail page lists every range of the rule", async () => {
+      await openSavedDefinition(page, data.title);
+      await expect(
+        page.getByText(rangeText("Low", undefined, 50)),
+      ).toBeVisible();
+      await expect(page.getByText(rangeText("Normal", 51, 100))).toBeVisible();
+      await expect(page.getByText(rangeText("High", 101))).toBeVisible();
+    });
   });
 
   test("should edit existing interpretation", async ({ page }) => {
@@ -663,6 +722,15 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(
       page.getByText("observation definition created successfully"),
     ).toBeVisible({ timeout: 10000 });
+
+    await test.step("The detail page shows the edited rule", async () => {
+      await openSavedDefinition(page, data.title);
+      await expect(
+        page.getByText(rangeText("Updated Normal", 10, 90)),
+      ).toBeVisible();
+      await expect(page.getByText(/^Female/)).toBeVisible();
+      await expect(page.getByText(/^Male/)).toHaveCount(0);
+    });
   });
 
   test("should delete interpretation", async ({ page }) => {
@@ -706,6 +774,12 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(
       page.getByText("observation definition created successfully"),
     ).toBeVisible({ timeout: 10000 });
+
+    await test.step("The detail page shows no interpretation", async () => {
+      await openSavedDefinition(page, data.title);
+      await expect(page.getByText("Technical Details")).toBeVisible();
+      await expect(page.getByText("Observation Interpretation")).toHaveCount(0);
+    });
   });
 
   test("should validate required fields for interpretation", async ({
@@ -721,14 +795,11 @@ test.describe("Observation Definition Form with Interpretation", () => {
       await page.getByRole("button", { name: "Add Interpretation" }).click();
       await addNumericRange(page, 1, false, "Normal", 0, 100);
 
+      await page
+        .getByText("ConditionsAdd")
+        .getByRole("button", { name: "Add" })
+        .click();
       const conditionSelector = page.getByTitle(`Condition 1`);
-      const conditionSelectorExists = await conditionSelector.isVisible();
-      if (!conditionSelectorExists) {
-        await page
-          .getByText("ConditionsAdd")
-          .getByRole("button", { name: "Add" })
-          .click();
-      }
 
       // Select metric type
       await conditionSelector
@@ -853,6 +924,12 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(
       page.getByText("observation definition created successfully"),
     ).toBeVisible({ timeout: 10000 });
+
+    await test.step("The detail page keeps the original range", async () => {
+      await openSavedDefinition(page, data.title);
+      await expect(page.getByText(/^Normal when value is/)).toBeVisible();
+      await expect(page.getByText(/Changed Value/)).toHaveCount(0);
+    });
   });
 
   test("should create observation definition with a component that has no unit", async ({
@@ -904,5 +981,100 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await expect(page.getByText("Required")).toBeVisible();
 
     await expect(page).toHaveURL(/observation_definitions\/new/);
+  });
+
+  test("an encounter-class rule, shared range ends and a fallback rule are saved in order and listed in Technical Details", async ({
+    page,
+  }) => {
+    const data = generateObservationData();
+    await fillBasicObservationForm(page, data);
+    const sheet = page.getByRole("dialog");
+
+    const fillRange = async (
+      rule: number,
+      range: number,
+      display: string,
+      min: string,
+      max: string,
+    ) => {
+      const row = page.getByTitle(`Range ${range + 1}`);
+      await row
+        .locator(
+          `input[name="qualified_ranges.${rule}.ranges.${range}.interpretation.display"]`,
+        )
+        .fill(display);
+      await row.getByPlaceholder("Min", { exact: true }).fill(min);
+      await row.getByPlaceholder("Max", { exact: true }).fill(max);
+    };
+
+    await test.step("Rule 1: Encounter Class is Inpatient, ranges 1–10 and 10–20", async () => {
+      await page.getByRole("button", { name: "Add Interpretation" }).click();
+      const title = sheet.getByPlaceholder("Untitled interpretation rule");
+      await expect(title).toHaveValue("");
+      await title.fill("Inpatient rule");
+      await sheet
+        .getByText("ConditionsAdd")
+        .getByRole("button", { name: "Add" })
+        .click();
+      const condition = sheet.getByTitle("Condition 1");
+      await condition.getByRole("combobox").nth(0).click();
+      await page.getByRole("option", { name: "Encounter Class" }).click();
+      await condition.getByRole("combobox").nth(1).click();
+      await page.getByRole("option", { name: "Equals to" }).click();
+      await condition.getByRole("combobox").nth(2).click();
+      await page
+        .getByRole("option", { name: "Inpatient", exact: true })
+        .click();
+      await fillRange(0, 0, "Normal", "1", "10");
+      await sheet
+        .getByText("RangesAdd")
+        .getByRole("button", { name: "Add" })
+        .click();
+      await fillRange(0, 1, "High", "10", "20");
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+    });
+
+    await test.step("Rule 2: no condition, with the fallback turned on", async () => {
+      await page.getByRole("button", { name: "Add Interpretation" }).click();
+      await sheet
+        .getByPlaceholder("Untitled interpretation rule")
+        .fill("Fallback rule");
+      await fillRange(1, 0, "Normal", "1", "50");
+      const fallback = sheet
+        .getByRole("heading", { name: "Fallback", exact: true })
+        .locator("..")
+        .getByRole("switch");
+      await expect(fallback).not.toBeChecked();
+      await fallback.click();
+      await expect(fallback).toBeChecked();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(
+        page.getByText("Observation Interpretation (2)"),
+      ).toBeVisible();
+      await expect(page.getByText("Fallback Enabled")).toHaveCount(1);
+    });
+
+    await test.step("Create, then the detail page lists both rules in order", async () => {
+      await page.getByRole("button", { name: "Create", exact: true }).click();
+      await expectToast(page, "Observation definition created successfully");
+      await openSavedDefinition(page, data.title);
+      await expect(page.getByText(/^Interpretation #\d/)).toHaveText([
+        "Interpretation #1 — Inpatient rule",
+        "Interpretation #2 — Fallback rule",
+      ]);
+      // Each rule's card: the title row's parent.
+      const rule = (number: number) =>
+        page
+          .getByText(new RegExp(`^Interpretation #${number}`))
+          .locator("xpath=../..");
+      await expect(rule(1).getByText(/^Inpatient/)).toBeVisible();
+      await expect(rule(1).getByText(rangeText("Normal", 1, 10))).toBeVisible();
+      await expect(rule(1).getByText(rangeText("High", 10, 20))).toBeVisible();
+      await expect(rule(1).getByText("Fallback Enabled")).toHaveCount(0);
+      await expect(rule(2).getByText("Fallback Enabled")).toBeVisible();
+      await expect(rule(2).getByText(rangeText("Normal", 1, 50))).toBeVisible();
+    });
   });
 });
