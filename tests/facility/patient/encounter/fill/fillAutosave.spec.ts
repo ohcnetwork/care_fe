@@ -5,6 +5,11 @@ import {
   fillDraftCount,
   settleAutosaveDebounce,
 } from "tests/helper/fillDrafts";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import {
+  createResponseForm,
+  listResponses,
+} from "tests/helper/questionnaireResponses";
 import {
   getQuestionnaireIdBySlug,
   questionBlock,
@@ -28,6 +33,13 @@ test.describe("Fill page local autosave", () => {
     const input = questionBlock(page, "Note on Bilateral Air Entry").getByRole(
       "textbox",
     );
+    // The header buttons say what they do with the draft.
+    await expect(
+      page.getByRole("button", { name: "Minimize", exact: true }),
+    ).toHaveAttribute("title", "Minimize and keep draft");
+    await expect(
+      page.getByRole("button", { name: "Close", exact: true }),
+    ).toHaveAttribute("title", "Close and discard draft");
     await input.fill("Initial saved note");
     await expect
       .poll(() => draftFormNoteText(page, questionnaireId))
@@ -64,6 +76,12 @@ test.describe("Fill page local autosave", () => {
       .getByRole("button", { name: "Close", exact: true })
       .press("Enter");
     const confirmation = page.getByRole("alertdialog");
+    await expect(confirmation).toHaveAccessibleName(
+      /^close and discard draft$/i,
+    );
+    await expect(confirmation).toHaveAccessibleDescription(
+      "This will clear the draft and unsaved changes for all forms in this session. To keep your work for later, minimize instead.",
+    );
     await confirmation.getByRole("button", { name: "Cancel" }).press("Enter");
     await expect(confirmation).toBeHidden();
     await expect(input).toHaveValue("Final edit before Escape");
@@ -154,7 +172,11 @@ test.describe("Fill page local autosave", () => {
     // Reload — the pagehide flush persists the pending debounce, but the
     // fresh mount must NOT silently seed the store: it prompts instead.
     await page.reload();
-    await expect(page.getByText(/unsaved entry from/i)).toBeVisible();
+    await expect(
+      page.getByText(
+        /^You have an unsaved entry from \d{2} \w{3} \d{4}, \d{2}:\d{2} [AP]M\. Resume where you left off\?$/,
+      ),
+    ).toBeVisible();
     await expect(textInput).toHaveValue("");
     await expect(
       questionBlock(page, "Is bilateral air entry present?").getByRole(
@@ -322,5 +344,104 @@ test.describe("Fill page local autosave", () => {
     await expect(page.getByText(/unsaved entry from/i)).toBeHidden();
     await settleAutosaveDebounce(page);
     expect(await fillDraftCount(page)).toBe(0);
+  });
+
+  test("Save waits for the recovered draft to be resumed or discarded", async ({
+    page,
+  }) => {
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(getFacilityId());
+    const questionnaireId = await getQuestionnaireIdBySlug(
+      "respiratory_status-v3",
+    );
+    const fillUrl = `/facility/${getFacilityId()}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaireId}`;
+    const note = faker.lorem.sentence();
+    const submissions: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/v1/batch_requests/"
+      ) {
+        submissions.push(request.url());
+      }
+    });
+
+    await page.goto(fillUrl);
+    const airEntry = questionBlock(page, "Is bilateral air entry present?");
+    await airEntry.getByRole("radio", { name: "no", exact: true }).click();
+    await questionBlock(page, "Select Modality")
+      .getByRole("radio", { name: "invasive", exact: true })
+      .click();
+    const textInput = questionBlock(
+      page,
+      "Note on Bilateral Air Entry",
+    ).getByRole("textbox");
+    await textInput.fill(note);
+    await expect(
+      page.getByRole("tab", { name: /Questionnaire/ }),
+    ).toContainText("Draft");
+
+    await page.reload();
+    const prompt = page.getByText(/unsaved entry from/i);
+    await expect(prompt).toBeVisible();
+    const save = page.getByRole("button", { name: "Save Changes" });
+    await save.click();
+    await expectToast(
+      page,
+      "Resume or discard the recovered draft before saving.",
+    );
+    await expect(prompt).toBeVisible();
+    await expect(page).toHaveURL(fillUrl);
+    expect(submissions).toHaveLength(0);
+    expect(await listResponses(patientId)).toHaveLength(0);
+
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await expect(textInput).toHaveValue(note);
+    await save.click();
+    await expectToast(page, "Questionnaire submitted successfully");
+    await page.waitForURL(/\/updates$/);
+    expect(submissions).toHaveLength(1);
+    expect(await listResponses(patientId)).toHaveLength(1);
+  });
+
+  test("leaving with unsaved changes asks before discarding them", async ({
+    page,
+  }) => {
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(getFacilityId());
+    const form = await createResponseForm();
+    const updatesUrl = `/facility/${getFacilityId()}/patient/${patientId}/encounter/${encounterId}/updates`;
+    await page.goto(updatesUrl);
+    await page
+      .getByRole("region", { name: "Quick Actions" })
+      .getByRole("button", { name: "Forms" })
+      .click();
+    const forms = page.getByRole("dialog", { name: "Forms", exact: true });
+    await forms.getByPlaceholder("Search Forms").fill(form.title);
+    await forms.getByRole("option", { name: form.title }).click();
+    await expect(
+      page.getByRole("heading", { name: form.title, level: 2 }),
+    ).toBeVisible();
+    const fillUrl = page.url();
+    const input = questionBlock(page, "Chief complaint").getByRole("textbox");
+    await input.fill("Typed but not saved");
+
+    // Browser back is an in-app navigation, so the router asks first.
+    const dismissed = page.waitForEvent("dialog");
+    await page.evaluate(() => window.history.back());
+    const leave = await dismissed;
+    expect(leave.type()).toBe("confirm");
+    expect(leave.message()).toBe(
+      "You have unsaved changes. Are you sure you want to leave?",
+    );
+    await leave.dismiss();
+    await expect(page).toHaveURL(fillUrl);
+    await expect(input).toHaveValue("Typed but not saved");
+
+    const accepted = page.waitForEvent("dialog");
+    await page.evaluate(() => window.history.back());
+    await (await accepted).accept();
+    await expect(page).toHaveURL(updatesUrl);
+    expect(await listResponses(patientId)).toHaveLength(0);
   });
 });
