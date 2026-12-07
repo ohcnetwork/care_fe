@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Request } from "@playwright/test";
-import { createStockRequest } from "tests/helper/inventory";
+import { createStockRequest, SEEDED_MEDICINES } from "tests/helper/inventory";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -32,8 +32,8 @@ test("an internal stock request shows requested quantities without retired API f
   const products = (await productsResponse.json()) as {
     results: { product_knowledge: { id: string; name: string } }[];
   };
-  const product = products.results.find(
-    (item) => item.product_knowledge.name === "Paracetamol",
+  const product = products.results.find((item) =>
+    SEEDED_MEDICINES.paracetamol.name.test(item.product_knowledge.name),
   )!.product_knowledge;
   expect(product).toBeDefined();
   const order = await createStockRequest({

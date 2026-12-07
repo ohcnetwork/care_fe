@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
@@ -34,7 +35,9 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
     .filter({ hasText: "Add Medication" })
     .click();
   await page.getByRole("option", { name: "Medications", exact: true }).click();
-  await page.getByRole("option", { name: "Paracetamol", exact: true }).click();
+  await page
+    .getByRole("option", { name: SEEDED_MEDICINES.paracetamol.name })
+    .click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("spinbutton")).toHaveValue("1");
   await sheet.getByRole("button", { name: /^Add Medication/ }).click();

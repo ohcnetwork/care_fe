@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { apiList, apiRequest } from "tests/helper/api";
+import type { SeededMedicine } from "tests/helper/inventory";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -228,6 +229,31 @@ export async function findMedicationProduct(
   if (!product) {
     throw new Error(`No medication product${name ? ` named "${name}"` : ""}`);
   }
+  return product;
+}
+
+/**
+ * A medicine the fixtures stock in the Pharmacy (`SEEDED_MEDICINES`), found by
+ * its search term and exact name, which differ between fixture sets.
+ */
+export async function findSeededMedicine(
+  medicine: SeededMedicine,
+  facilityId = getFacilityId(),
+): Promise<MedicationProduct> {
+  const params = new URLSearchParams({
+    facility: facilityId,
+    include_instance: "true",
+    product_type: "medication",
+    status: "active",
+    limit: "100",
+    name: medicine.search,
+  });
+  const products = await apiList<MedicationProduct>(
+    `/api/v1/product_knowledge/?${params}`,
+  );
+  const product = products.find((p) => medicine.name.test(p.name));
+  if (!product)
+    throw new Error(`No medication product matching ${medicine.name}`);
   return product;
 }
 

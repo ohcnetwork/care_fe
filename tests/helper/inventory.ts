@@ -9,6 +9,24 @@ import { getFacilityId } from "tests/support/facilityId";
 import type { ChargeItemDefinitionRead } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
 import type { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
 
+/**
+ * Medicines the fixtures stock in the facility's Pharmacy: a search term and
+ * the exact product name. Care 3.1 fixtures name them with strength and form;
+ * earlier ones used the bare substance. The name is case-sensitive and
+ * anchored, so products other specs create (e.g. "Paracetamol 500 mg Tablet")
+ * never match.
+ */
+export const SEEDED_MEDICINES = {
+  paracetamol: {
+    search: "Paracetamol",
+    name: /^Paracetamol(?: 500 mg tablet)?$/,
+  },
+  ibuprofen: { search: "Ibuprofen", name: /^Ibuprofen(?: 400 mg tablet)?$/ },
+} as const;
+
+export type SeededMedicine =
+  (typeof SEEDED_MEDICINES)[keyof typeof SEEDED_MEDICINES];
+
 const ORDER_UPDATE_PATH = /\/order\/(request|delivery)\/[^/]+\/$/;
 
 /**
@@ -122,12 +140,6 @@ export async function createExternalDeliveryDraft(
     "The test facility must include a priced product fixture",
   ).toBeDefined();
 
-  const referenceKnowledge = await responseData<ProductKnowledgeBase>(
-    await page.request.get(
-      `${apiUrl}/api/v1/product_knowledge/${referenceProduct!.product_knowledge.slug}/`,
-      { headers },
-    ),
-  );
   const productKnowledge = await responseData<ProductKnowledgeBase>(
     await page.request.post(`${apiUrl}/api/v1/product_knowledge/`, {
       headers,
@@ -137,7 +149,13 @@ export async function createExternalDeliveryDraft(
         name: `Delivery product ${faker.string.alphanumeric(10)}`,
         slug_value: faker.string.uuid(),
         facility: facilityId,
-        base_unit: referenceKnowledge.base_unit,
+        // Not copied from a fixture product: fixtures can store units that the
+        // API's unit value set rejects.
+        base_unit: {
+          system: "http://unitsofmeasure.org",
+          code: "{count}",
+          display: "count",
+        },
         names: [],
         storage_guidelines: [],
         definitional: null,

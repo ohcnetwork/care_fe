@@ -46,7 +46,8 @@ export interface ValueSetInclude {
 }
 
 interface ValueSetCompose {
-  exclude: ValueSetInclude[];
+  /** The API omits this when a value set has no exclusions. */
+  exclude?: ValueSetInclude[];
   include: ValueSetInclude[];
 }
 

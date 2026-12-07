@@ -4,6 +4,7 @@ import {
   createFacility,
   governmentOrganizationIdByName,
 } from "tests/helper/facilitySeed";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
@@ -178,12 +179,7 @@ test.describe("Facility Creation", () => {
     address = faker.location.streetAddress();
 
     await mockLocationSearch(page);
-    await page.goto("/");
-    await page.getByRole("tab", { name: "Governance" }).click();
-    await page
-      .getByRole("link", { name: /Government$/ })
-      .first()
-      .click();
+    await openFixtureGovernmentOrganization(page);
     await page.getByRole("tab", { name: "Facilities" }).click();
   });
 

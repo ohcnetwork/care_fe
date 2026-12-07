@@ -3660,6 +3660,13 @@ test.describe("Encounter workspace rendering", () => {
       const pendingConfig =
         '{"opaque_metadata":{"nested":["keep",5]},"caption":"Draft review","pending_schema":';
       try {
+        // Until the app loads, the sheet can only name the widget by its type.
+        await expect(
+          drawer.getByRole("heading", {
+            name: `${remote.config.slug}.review`,
+            exact: true,
+          }),
+        ).toBeVisible();
         await showAdvanced();
         await configJson.fill(pendingConfig);
         await expect(configJson).toHaveValue(pendingConfig);
@@ -3670,6 +3677,16 @@ test.describe("Encounter workspace rendering", () => {
       }
       await expect(
         drawer.getByRole("textbox", { name: "Review caption", exact: true }),
+      ).toBeVisible();
+      // The manifest's title is a translation key in the app's namespace; its
+      // description is literal text.
+      await expect(
+        drawer.getByRole("heading", { name: "Revue clinique", exact: true }),
+      ).toBeVisible();
+      await expect(
+        drawer.getByText("Consultant notes and sign-off for this encounter.", {
+          exact: true,
+        }),
       ).toBeVisible();
       await showAdvanced();
       await expect(configJson).toHaveValue(pendingConfig);
@@ -3734,6 +3751,33 @@ test.describe("Encounter workspace rendering", () => {
       await expect(labels.nth(1)).toHaveValue("discharge");
       await closeDrawer();
       await expect(save).toBeEnabled();
+
+      // The picker lists app widgets by their manifest title and description,
+      // and by type with the generic hint when the manifest sets neither.
+      await page
+        .getByRole("button", { name: /^Add a section to/ })
+        .first()
+        .click();
+      const picker = page.getByRole("dialog", { name: "Add a section" });
+      const titledWidget = picker.getByRole("button", {
+        name: "Revue clinique",
+        exact: true,
+      });
+      const untitledWidget = picker.getByRole("button", {
+        name: `${remote.config.slug}.unstable`,
+        exact: true,
+      });
+      await expect(titledWidget).toContainText(
+        "Consultant notes and sign-off for this encounter.",
+      );
+      await expect(untitledWidget).toContainText("Provided by an enabled app.");
+      await picker
+        .getByRole("textbox", { name: "Search sections", exact: true })
+        .fill(`${remote.config.slug}.review`);
+      await expect(titledWidget).toBeVisible();
+      await expect(untitledWidget).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
 
       await openSettings("Missing extension");
       await showAdvanced();

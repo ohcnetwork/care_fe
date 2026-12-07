@@ -6,6 +6,7 @@ import {
   createOrganization,
   createUserViaApi,
 } from "tests/helper/governanceApi";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { apiLogin, apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 
@@ -26,12 +27,7 @@ test.describe("User Creation", () => {
   };
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("tab", { name: "Governance" }).click();
-    await page
-      .getByRole("link", { name: /Government$/ })
-      .first()
-      .click();
+    await openFixtureGovernmentOrganization(page);
     await page.getByRole("tab", { name: "Users" }).click();
   });
 

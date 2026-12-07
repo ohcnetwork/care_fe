@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { beforeSubmitScan } from "@/hooks/useSubmitShortcuts";
+
 import { BatchRequestObject } from "@/Utils/request/batch";
 
 import {
@@ -15,12 +17,11 @@ import {
 /**
  * What is typed or scanned for tests still to collect, shared by the request
  * page and the batch sheet. `included` are the tests being collected, in the
- * order a scanner moves through them; `nameOf` is what each row is called;
- * `scanner` is the batch sheet, where Enter moves on to the next tube.
+ * order a scanner moves through them; `scanner` is the batch sheet, where
+ * Enter moves on to the next tube.
  */
 export function useSpecimenEntries(
   included: PendingSpecimen[],
-  nameOf: (item: PendingSpecimen) => string = ({ request }) => request.title,
   scanner = true,
 ) {
   const { t } = useTranslation();
@@ -33,6 +34,12 @@ export function useSpecimenEntries(
     entries[item.key] ?? initialEntry(item.requirement, item.draft);
   const identifierOf = (item: PendingSpecimen) =>
     entryOf(item).accessionIdentifier.trim();
+  // The submit label is never part of an ID, even before its field is cleared.
+  const savedEntryOf = (item: PendingSpecimen) => {
+    const entry = entryOf(item);
+    const id = beforeSubmitScan(entry.accessionIdentifier);
+    return id === null ? entry : { ...entry, accessionIdentifier: id };
+  };
 
   const clearErrors = (keys: string[]) =>
     setErrors((prev) => {
@@ -65,44 +72,12 @@ export function useSpecimenEntries(
     clearErrors(keys);
   };
 
-  // The ID a tube saves with: the typed one, else its printed label's.
-  const savedIdOf = (item: PendingSpecimen) =>
-    identifierOf(item) || item.draft?.accession_identifier || "";
-
-  // Names the other tube or specimen of these requests that has this ID.
-  const usedBy = (item: PendingSpecimen, id: string) => {
-    if (!id) return undefined;
-    const row = included.find(
-      (other) => other !== item && savedIdOf(other) === id,
-    );
-    if (row) return nameOf(row);
-    // The tubes' own drafts are left out: they save with the ID above.
-    for (const { request } of included) {
-      const specimen = request.specimens.find(
-        (specimen) =>
-          specimen.accession_identifier === id &&
-          !included.some((other) => other.draft?.id === specimen.id),
-      );
-      if (specimen) {
-        return specimen.specimen_definition
-          ? nameOf({
-              key: specimen.id,
-              request,
-              requirement: specimen.specimen_definition,
-            })
-          : request.title;
-      }
-    }
-    return undefined;
-  };
-
   // Shows why an ID can't be used, and returns whether it can.
   const checkIdentifier = (item: PendingSpecimen, id: string) => {
-    const owner = usedBy(item, id);
-    const error = owner
-      ? t("specimen_id_used_for", { name: owner })
-      : validateEntry({ ...entryOf(item), accessionIdentifier: id }, t)
-          .accessionIdentifier;
+    const error = validateEntry(
+      { ...entryOf(item), accessionIdentifier: id },
+      t,
+    ).accessionIdentifier;
     if (error) {
       setErrors((prev) => ({
         ...prev,
@@ -142,13 +117,7 @@ export function useSpecimenEntries(
   ): BatchRequestObject[] | null => {
     const found: Record<string, SpecimenEntryErrors> = {};
     for (const item of items) {
-      const itemErrors = validateEntry(entryOf(item), t, scanner);
-      const owner = usedBy(item, savedIdOf(item));
-      if (owner) {
-        itemErrors.accessionIdentifier = t("specimen_id_used_for", {
-          name: owner,
-        });
-      }
+      const itemErrors = validateEntry(savedEntryOf(item), t, scanner);
       if (Object.keys(itemErrors).length) found[item.key] = itemErrors;
     }
     clearErrors(items.map(({ key }) => key));
@@ -161,7 +130,7 @@ export function useSpecimenEntries(
       return null;
     }
     return items.map((item) =>
-      collectRequest(facilityId, item, entryOf(item), collector),
+      collectRequest(facilityId, item, savedEntryOf(item), collector),
     );
   };
 

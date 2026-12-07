@@ -7,10 +7,8 @@ import {
   test,
 } from "@playwright/test";
 import { createAccount } from "tests/helper/billing";
-import {
-  findMedicationProduct,
-  prescribeViaApi,
-} from "tests/helper/medication";
+import { SEEDED_MEDICINES, type SeededMedicine } from "tests/helper/inventory";
+import { findSeededMedicine, prescribeViaApi } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
@@ -52,9 +50,9 @@ async function setUpBill(page: Page, request: APIRequestContext) {
  */
 async function prescribe(
   bill: { facilityId: string; patientId: string; encounterId: string },
-  medicine: string,
+  medicine: SeededMedicine,
 ) {
-  const product = await findMedicationProduct(medicine, bill.facilityId);
+  const product = await findSeededMedicine(medicine, bill.facilityId);
   const { prescriptionId } = await prescribeViaApi({
     patientId: bill.patientId,
     encounterId: bill.encounterId,
@@ -67,7 +65,7 @@ async function prescribe(
 }
 
 /** Picks a medicine in Add Medication and returns the sheet */
-async function pickMedication(page: Page, name: string) {
+async function pickMedication(page: Page, name: string | RegExp) {
   await page
     .getByRole("combobox")
     .filter({ hasText: "Add Medication" })
@@ -167,7 +165,10 @@ test.describe("Bill Medications layout", () => {
     const bill = await setUpBill(page, request);
 
     await test.step("Prescribe Paracetamol, whose stock has a long lot number", async () => {
-      const prescriptionId = await prescribe(bill, "Paracetamol");
+      const prescriptionId = await prescribe(
+        bill,
+        SEEDED_MEDICINES.paracetamol,
+      );
       // Without an account, billing a prescription asks to create one first
       await createAccount(bill.facilityId, bill.patientId, {
         name: `Account ${faker.string.alphanumeric(8)}`,
@@ -195,7 +196,10 @@ test.describe("Bill Medications layout", () => {
     });
 
     await test.step("The auto-selected lot stays on one line", async () => {
-      const sheet = await pickMedication(page, "Paracetamol");
+      const sheet = await pickMedication(
+        page,
+        SEEDED_MEDICINES.paracetamol.name,
+      );
       await expectLotToFit(sheet, page, longLot);
       // The lot's quantity box sits beside it, inside the sheet
       await expectToFitInside(sheet.getByRole("spinbutton"), sheet);
@@ -314,7 +318,10 @@ test.describe("Bill Medications layout", () => {
       });
 
       await test.step("The lot picker gives way to the quantity box", async () => {
-        const sheet = await pickMedication(page, "Paracetamol");
+        const sheet = await pickMedication(
+          page,
+          SEEDED_MEDICINES.paracetamol.name,
+        );
         const quantity = sheet.getByRole("spinbutton");
         // The lots are at the end of the sheet, below what a phone shows
         await quantity.scrollIntoViewIfNeeded();
@@ -343,7 +350,8 @@ test.describe("Bill Medications layout", () => {
         (url) => url.pathname === "/api/v1/product_knowledge/",
         (body) => {
           for (const item of body.results ?? []) {
-            if (item.name === "Paracetamol") item.name = longName;
+            if (SEEDED_MEDICINES.paracetamol.name.test(item.name))
+              item.name = longName;
           }
         },
       );
