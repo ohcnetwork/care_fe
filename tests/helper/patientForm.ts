@@ -4,7 +4,13 @@
  * (`src/components/Patient/PatientRegistration.tsx`).
  */
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Response,
+  test,
+} from "@playwright/test";
 import { parsePhoneNumberWithError } from "libphonenumber-js";
 import { selectComboboxOption } from "tests/helper/ui";
 
@@ -194,19 +200,21 @@ export async function fillAdditionalDetails(
   });
 }
 
+const isPatientCreate = (response: Response) =>
+  response.request().method() === "POST" &&
+  new URL(response.url()).pathname === "/api/v1/patient/";
+
 /** Waits for the patient create request; returns the new patient's id. */
 export function waitForPatientCreate(page: Page): Promise<string> {
-  return page
-    .waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        new URL(response.url()).pathname === "/api/v1/patient/",
-    )
-    .then(async (response) => {
-      expect(response.status(), "patient create response").toBe(200);
-      return ((await response.json()) as { id: string }).id;
-    });
+  return page.waitForResponse(isPatientCreate).then(async (response) => {
+    expect(response.status(), "patient create response").toBe(200);
+    return ((await response.json()) as { id: string }).id;
+  });
 }
+
+/** Care's answer to a registration that meets another patient's. */
+const PATIENT_CREATE_LOCKED =
+  "Patient creation failed, try again after a while";
 
 /**
  * Submits the registration form, checks the success message, and returns
@@ -214,9 +222,21 @@ export function waitForPatientCreate(page: Page): Promise<string> {
  */
 export async function submitRegistration(page: Page): Promise<string> {
   return test.step("Submit patient registration", async () => {
-    const created = waitForPatientCreate(page);
-    await registerButton(page).click();
-    const patientId = await created;
+    // Care creates one patient at a time and refuses a registration that
+    // meets another one with "try again after a while"; specs running in
+    // parallel create patients all the time. The form keeps its answers, so
+    // save again after a pause, as the message says.
+    let created: Response | undefined;
+    await expect(async () => {
+      const response = page.waitForResponse(isPatientCreate);
+      await registerButton(page).click();
+      created = await response;
+      if (created.status() === 400) {
+        expect(await created.text()).not.toContain(PATIENT_CREATE_LOCKED);
+      }
+    }).toPass({ intervals: [500, 1_000, 2_000], timeout: 30_000 });
+    expect(created!.status(), "patient create response").toBe(200);
+    const patientId = ((await created!.json()) as { id: string }).id;
     await expect(
       page
         .locator("li[data-sonner-toast]")

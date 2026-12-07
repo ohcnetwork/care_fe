@@ -6,7 +6,9 @@ import { deactivateIdentifierConfig } from "tests/helper/patientSeed";
 test.use({ storageState: "tests/.auth/user.json" });
 
 const useOptions = ["usual", "official", "temp", "secondary", "old"];
-const statusOptions = ["Draft", "Active", "Inactive"];
+// Never Active: an active deployment-wide config shows on every registration
+// form and patient search, in the specs running meanwhile too.
+const statusOptions = ["Draft", "Inactive"];
 
 test.describe("Patient Identifier Config - Edit", () => {
   let use: string;

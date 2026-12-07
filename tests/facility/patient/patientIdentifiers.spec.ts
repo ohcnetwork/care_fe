@@ -31,7 +31,8 @@ test.use({ storageState: "tests/.auth/user.json" });
  * Deployment-wide identifiers show on every registration form, in every
  * facility, so the configs here are never required for real: the required
  * one stays a draft and is added to this page's facility response only, and
- * the others are optional. Each is set inactive when the spec ends.
+ * the others are optional and active only in the tests that use them. Each
+ * is set inactive when the spec ends.
  */
 test.describe("Manage a patient's identifiers", () => {
   test.describe.configure({ mode: "serial" });
@@ -53,7 +54,7 @@ test.describe("Manage a patient's identifiers", () => {
     uniqueConfig = await createIdentifierConfig({
       display: `E2E Card ${faker.string.alphanumeric(6)}`,
       description: "Six digits, unique",
-      status: "active",
+      status: "draft",
       unique: true,
       regex: "^\\d{6}$",
     });
@@ -63,6 +64,11 @@ test.describe("Manage a patient's identifiers", () => {
       status: "draft",
       defaultValue: `f'${generatedPrefix}-{patient_count}'`,
     });
+  });
+
+  // Active only in the tests that use it (they make it active first).
+  test.afterEach(async () => {
+    if (uniqueConfig) await setIdentifierConfigStatus(uniqueConfig, "draft");
   });
 
   test.afterAll(async () => {
@@ -107,11 +113,14 @@ test.describe("Manage a patient's identifiers", () => {
     ).toBeVisible();
   }
 
-  async function openUpdateForm(page: Page, patientId: string) {
-    await page.goto(`/facility/${facilityId}/patient/${patientId}/update`);
+  async function openUpdateForm(page: Page, patient: SeededPatient) {
+    await page.goto(`/facility/${facilityId}/patient/${patient.id}/update`);
     await expect(
       page.getByRole("heading", { name: "Update Patient Details" }),
     ).toBeVisible();
+    // The form fills in the patient once loaded: edit it after that, or the
+    // edit is replaced and Update stays disabled.
+    await expect(nameInput(page)).toHaveValue(patient.name);
   }
 
   const identifiersSection = (page: Page) => page.locator("#identifiers");
@@ -177,7 +186,7 @@ test.describe("Manage a patient's identifiers", () => {
       identifiers: [{ config: requiredConfig.id, value }],
     });
     await offerRequiredIdentifier(page);
-    await openUpdateForm(page, patient.id);
+    await openUpdateForm(page, patient);
 
     const field = identifierInput(basicsSection(page), display);
     await expect(field).toHaveValue(value);
@@ -198,6 +207,7 @@ test.describe("Manage a patient's identifiers", () => {
   }) => {
     const value = faker.string.numeric(6);
     const display = uniqueConfig.config.display;
+    await setIdentifierConfigStatus(uniqueConfig, "active");
     await openRegistration(page);
 
     await test.step("The field is in Additional Details, not required", async () => {
@@ -236,6 +246,7 @@ test.describe("Manage a patient's identifiers", () => {
   }) => {
     const value = faker.string.numeric(6);
     const { display, system } = uniqueConfig.config;
+    await setIdentifierConfigStatus(uniqueConfig, "active");
     await createSeededPatient({
       identifiers: [{ config: uniqueConfig.id, value }],
     });
@@ -268,13 +279,14 @@ test.describe("Manage a patient's identifiers", () => {
   }) => {
     const value = faker.string.numeric(6);
     const { display, system } = uniqueConfig.config;
+    await setIdentifierConfigStatus(uniqueConfig, "active");
     const holder = await createSeededPatient({
       identifiers: [{ config: uniqueConfig.id, value }],
     });
     const other = await createSeededPatient();
 
     await test.step("Another patient's value is refused", async () => {
-      await openUpdateForm(page, other.id);
+      await openUpdateForm(page, other);
       const field = identifierInput(additionalDetailsSection(page), display);
       await expect(field).toHaveValue("");
       await field.fill(value);
@@ -349,7 +361,7 @@ test.describe("Manage a patient's identifiers", () => {
       });
 
       await test.step("Updating an earlier patient does not fill it", async () => {
-        await openUpdateForm(page, earlier.id);
+        await openUpdateForm(page, earlier);
         await nameInput(page).fill(`${earlier.name} B`);
         await updateButton(page).click();
         await expectToast(page, "Patient Updated Successfully");
