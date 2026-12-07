@@ -84,8 +84,23 @@ test.describe("Permissions matrix", () => {
     try {
       const response = rolePageResponse(page, 0);
       await page.goto(MATRIX_PATH);
-      const { results: roles } = (await (await response).json()) as RolePage;
+      let loaded = (await (await response).json()) as RolePage;
       await expect(page.getByRole("heading", { name: "Roles" })).toBeVisible();
+
+      // Newest first, 15 a page: roles other specs add meanwhile can push the
+      // new one to a later page, so page to it.
+      for (let pageNumber = 1; ; pageNumber++) {
+        if (loaded.results.some((item) => item.id === role.id)) break;
+        expect(loaded.count, "the new role is listed").toBeGreaterThan(
+          pageNumber * 15,
+        );
+        const next = rolePageResponse(page, pageNumber * 15);
+        await page
+          .getByRole("button", { name: `Go to page ${pageNumber + 1}` })
+          .click();
+        loaded = (await (await next).json()) as RolePage;
+      }
+      const roles = loaded.results;
 
       await test.step("A column per role and a row per permission they hold", async () => {
         await expectMatrixFor(page, roles);
@@ -94,9 +109,6 @@ test.describe("Permissions matrix", () => {
       await test.step("The new role's column marks exactly its two permissions", async () => {
         // Columns: Permission, then the roles, newest first.
         const roleColumn = roles.findIndex((item) => item.id === role.id) + 1;
-        expect(roleColumn, "the new role is on the first page").toBeGreaterThan(
-          0,
-        );
         for (const permission of [
           "Can View Organizations",
           "Can List Users in an Organizations",
@@ -124,12 +136,15 @@ test.describe("Permissions matrix", () => {
   test("the next page holds older roles, with its own rows", async ({
     page,
   }) => {
-    // A second page needs more than 15 roles.
-    const { count } = await apiRequest<{ count: number }>(
-      "/api/v1/role/?limit=1",
-    );
+    // A second page needs more than 15 roles. Other specs add and delete
+    // roles meanwhile, so count only the system roles, which stay. (Newest
+    // first: past 100 roles some are not listed, and more fillers are made.)
+    const { results: listed } = await apiRequest<{
+      results: { is_system: boolean }[];
+    }>("/api/v1/role/?limit=100");
+    const systemRoles = listed.filter((role) => role.is_system).length;
     const fillers: { id: string; name: string }[] = [];
-    for (let index = count; index < 16; index += 1) {
+    for (let index = systemRoles; index < 16; index += 1) {
       fillers.push(
         await createCustomRole({
           name: `E2E Matrix ${faker.string.alphanumeric(8)}`,
@@ -139,15 +154,29 @@ test.describe("Permissions matrix", () => {
       );
     }
     try {
-      const firstResponse = rolePageResponse(page, 0);
-      await page.goto(MATRIX_PATH);
-      const first = (await (await firstResponse).json()) as RolePage;
-      await expectMatrixFor(page, first.results);
+      let first: RolePage;
+      let second: RolePage;
+      for (let attempt = 1; ; attempt++) {
+        const firstResponse = rolePageResponse(page, 0);
+        await page.goto(MATRIX_PATH);
+        first = (await (await firstResponse).json()) as RolePage;
+        await expectMatrixFor(page, first.results);
 
-      const secondResponse = rolePageResponse(page, 15);
-      await page.getByRole("button", { name: "Go to page 2" }).click();
-      const second = (await (await secondResponse).json()) as RolePage;
-      await expect(page).toHaveURL(/[?&]page=2(&|$)/);
+        const secondResponse = rolePageResponse(page, 15);
+        await page.getByRole("button", { name: "Go to page 2" }).click();
+        second = (await (await secondResponse).json()) as RolePage;
+        await expect(page).toHaveURL(/[?&]page=2(&|$)/);
+
+        // A role another spec adds in between moves the last role of page 1
+        // to page 2: when page 1 has changed, load both pages again.
+        const { results: nowFirst } = await apiRequest<RolePage>(
+          "/api/v1/role/?limit=15&offset=0",
+        );
+        const ids = (roles: RolePage["results"]) =>
+          roles.map((role) => role.id).join();
+        if (ids(nowFirst) === ids(first.results)) break;
+        expect(attempt, "other specs kept changing the roles").toBeLessThan(5);
+      }
 
       await test.step("Page 2 lists other, older roles and their permissions", async () => {
         await expectMatrixFor(page, second.results);

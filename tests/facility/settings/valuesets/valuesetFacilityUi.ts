@@ -96,12 +96,16 @@ export async function addRule(
   const systemPicker = card.getByRole("combobox", { name: "System" });
   await expect(systemPicker).toBeVisible();
   await systemPicker.click();
-  await expect(
-    page.getByRole("option", { name: system, exact: true }),
-  ).toBeAttached();
+  const option = page.getByRole("option", { name: system, exact: true });
+  await expect(option).toBeAttached();
   // Near the bottom of the page the list is clipped below the viewport, so
-  // pick by typing the system's name and pressing Enter.
+  // pick by typing the system's name and pressing Enter. Once placed, the
+  // list moves the focus to the current system: type after that (typed
+  // earlier, the match loses the focus and Enter keeps the current system),
+  // and press Enter once the typed system has it.
+  await expect(page.getByRole("listbox").locator(":focus")).toHaveCount(1);
   await page.keyboard.type(system);
+  await expect(option).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(card.getByRole("combobox", { name: "System" })).toHaveText(
     system,

@@ -24,8 +24,10 @@ test("an internal stock request shows requested quantities without retired API f
   expect(locations.results.length).toBeGreaterThan(1);
   const origin = locations.results[0];
   const destination = locations.results[1];
+  // Filtered to the seeded Paracetamol: other specs' products push it past
+  // the first page of the facility's products.
   const productsResponse = await request.get(
-    `${api}/api/v1/facility/${facilityId}/product/?limit=100`,
+    `${api}/api/v1/facility/${facilityId}/product/?product_knowledge=i-paracetamol&limit=100`,
     { headers },
   );
   expect(productsResponse.ok()).toBe(true);
