@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import {
   createPayment,
@@ -7,6 +7,7 @@ import {
   type InvoiceStatus,
   setInvoiceStatus,
 } from "tests/helper/billing";
+import { submitCreateInvoice } from "tests/helper/invoices";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -37,8 +38,9 @@ export interface PharmacyLocation {
 export async function getPharmacyLocation(
   facilityId = getFacilityId(),
 ): Promise<PharmacyLocation> {
+  // By name: specs add many locations, and the list is newest first.
   const locations = await apiList<PharmacyLocation>(
-    `/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+    `/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
   );
   const pharmacy = locations.find(({ name }) => name === "Pharmacy");
   if (!pharmacy) throw new Error("The facility has no Pharmacy fixture");
@@ -196,12 +198,31 @@ export async function billViaUi(
   await expect(page.getByRole("spinbutton")).toHaveCount(
     opts.lots ?? opts.prescriptionIds.length,
   );
-  await page.getByRole("button", { name: /^Bill Selected/ }).click();
-  await page.waitForURL(
-    new RegExp(
-      `/locations/${locationId}/medication_dispense/order/[0-9a-f-]{36}(\\?|$)`,
-    ),
-  );
+  // Billing also creates the invoice. The backend numbers invoices under a
+  // facility-wide lock taken with `nowait`, so a create that meets another
+  // worker's create fails with 423 and the page opens the order without an
+  // invoice. Like a user, this then issues it from the order.
+  const invoicePath = `/api/v1/facility/${facilityId}/invoice/`;
+  let invoiceCreateStatus: number | undefined;
+  const onResponse = (response: Response) => {
+    if (
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === invoicePath
+    ) {
+      invoiceCreateStatus = response.status();
+    }
+  };
+  page.on("response", onResponse);
+  try {
+    await page.getByRole("button", { name: /^Bill Selected/ }).click();
+    await page.waitForURL(
+      new RegExp(
+        `/locations/${locationId}/medication_dispense/order/[0-9a-f-]{36}(\\?|$)`,
+      ),
+    );
+  } finally {
+    page.off("response", onResponse);
+  }
   const dispenseOrderId = new URL(page.url()).pathname.split("/").at(-1)!;
   // The page moves the new Draft order to In Progress on load
   await expect
@@ -209,6 +230,13 @@ export async function billViaUi(
       async () => (await getDispenseOrder(facilityId, dispenseOrderId)).status,
     )
     .toBe("in_progress");
+  if (invoiceCreateStatus === 423) {
+    await submitCreateInvoice(
+      page,
+      facilityId,
+      page.getByRole("button", { name: /^Issue Invoice/ }),
+    );
+  }
   const dispenses = await listOrderDispenses(dispenseOrderId, locationId);
   const [invoiceId] = invoicesOf(dispenses).keys();
   return { dispenseOrderId, invoiceId };
