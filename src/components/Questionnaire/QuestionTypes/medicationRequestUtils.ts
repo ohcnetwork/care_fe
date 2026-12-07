@@ -1,0 +1,224 @@
+import { t } from "i18next";
+
+import { roundDosage } from "@/components/Medicine/utils";
+import {
+  buildTimingForTextDosage,
+  DosageQuantity,
+  getTimingBounds,
+  hasPeriodEnded,
+  MedicationRequestCreate,
+  MedicationRequestDosageInstruction,
+  sumManSlots,
+  TimingBounds,
+  timingBoundsToRepeat,
+} from "@/types/emr/medicationRequest/medicationRequest";
+
+import { decimal, isPositive } from "@/Utils/decimal";
+
+/** Shared by the desktop grid and the mobile flow of the medication request form. */
+
+/** A dose range whose minimum is larger than its maximum (in one unit). */
+export function isDoseRangeReversed(range?: {
+  low?: Partial<DosageQuantity>;
+  high?: Partial<DosageQuantity>;
+}): boolean {
+  const { low, high } = range ?? {};
+  if (!low?.value || !high?.value) return false;
+  if (low.unit?.code && high.unit?.code && low.unit.code !== high.unit.code) {
+    return false;
+  }
+  try {
+    return decimal(low.value).greaterThan(decimal(high.value));
+  } catch {
+    return false;
+  }
+}
+
+/** A dose amount (or both ends of a dose range) is set and positive. */
+export function hasValidDose(
+  dosageInstruction?: MedicationRequestDosageInstruction,
+): boolean {
+  const doseAndRate = dosageInstruction?.dose_and_rate;
+  const doseQuantityValue = doseAndRate?.dose_quantity?.value;
+  const doseRange = doseAndRate?.dose_range;
+
+  if (doseQuantityValue != null) {
+    return isPositive(doseQuantityValue);
+  }
+
+  if (doseRange) {
+    const low = doseRange.low?.value;
+    const high = doseRange.high?.value;
+    return isPositive(low ?? "0") && isPositive(high ?? "0");
+  }
+
+  return false;
+}
+
+/**
+ * A real frequency carries an explicit FHIR timing code, an as-needed flag,
+ * or a free-text M-A-N pattern. A bare `timing` is not enough: setting a
+ * duration alone auto-creates a `frequency:1` repeat with no code/text, which
+ * must not satisfy the frequency requirement.
+ */
+export function hasFrequency(
+  dosageInstruction?: MedicationRequestDosageInstruction,
+): boolean {
+  return !!(
+    dosageInstruction?.as_needed_boolean ||
+    dosageInstruction?.text ||
+    dosageInstruction?.timing?.code
+  );
+}
+
+/**
+ * The i18n key of what the prescriber still has to do about fixed dates copied
+ * from a past order or a template, or null. Copied dates that have already
+ * ended must be replaced; others only confirmed. Once the bound is gone (e.g.
+ * the frequency was changed to SOS), there is nothing left to do.
+ */
+export function getCopiedPeriodIssue(
+  medication: MedicationRequestCreate,
+  dosageIdx: number,
+): "copied_dates_ended" | "confirm_copied_dates" | null {
+  if (!medication.unconfirmed_period_indexes?.includes(dosageIdx)) return null;
+  const bounds = getTimingBounds(
+    medication.dosage_instruction[dosageIdx]?.timing?.repeat,
+  );
+  if (bounds?.type !== "period") return null;
+  return hasPeriodEnded(bounds.value)
+    ? "copied_dates_ended"
+    : "confirm_copied_dates";
+}
+
+/** As-needed orders have no schedule, unless one already has a course (e.g. copied fixed dates). */
+export function isDurationDisabled(
+  dosageInstruction?: MedicationRequestDosageInstruction,
+): boolean {
+  return (
+    !!dosageInstruction?.as_needed_boolean &&
+    !getTimingBounds(dosageInstruction?.timing?.repeat)
+  );
+}
+
+/** The dosage instruction changes for a picked (or cleared) duration bound. */
+export function durationToDosageUpdates(
+  dosageInstruction: MedicationRequestDosageInstruction | undefined,
+  next?: TimingBounds,
+): Partial<MedicationRequestDosageInstruction> {
+  if (dosageInstruction?.as_needed_boolean && !next) {
+    // An as-needed order without a course has no schedule;
+    // a repeat without a bound would be rejected on save.
+    return { timing: undefined };
+  }
+  if (dosageInstruction?.timing) {
+    return {
+      timing: {
+        ...dosageInstruction.timing,
+        repeat: {
+          ...dosageInstruction.timing.repeat,
+          ...timingBoundsToRepeat(next),
+        },
+      },
+    };
+  }
+  if (dosageInstruction?.text && sumManSlots(dosageInstruction.text) !== null) {
+    // Text M-A-N dosage: keep the frequency derived from the
+    // pattern (e.g. 1-0-1) for every bound type, then apply the
+    // chosen duration / range / period.
+    const base = buildTimingForTextDosage(dosageInstruction.text, {
+      value: "0",
+      unit: "d",
+    });
+    return {
+      timing: {
+        ...base,
+        repeat: {
+          ...base.repeat,
+          ...timingBoundsToRepeat(next),
+        },
+      },
+    };
+  }
+  return {
+    timing: {
+      repeat: {
+        frequency: 1,
+        period: "1",
+        period_unit: "d",
+        ...timingBoundsToRepeat(next),
+      },
+    },
+  };
+}
+
+/**
+ * Any pick in the duration field is the prescriber's decision on its dates,
+ * except keeping dates that have already ended.
+ */
+export function unconfirmedAfterDurationPick(
+  medication: MedicationRequestCreate,
+  dosageIdx: number,
+  next?: TimingBounds,
+): number[] | undefined {
+  return next?.type === "period" && hasPeriodEnded(next.value)
+    ? medication.unconfirmed_period_indexes
+    : medication.unconfirmed_period_indexes?.filter((i) => i !== dosageIdx);
+}
+
+/** "1 tablets" or "2 → 1 tablets"; empty when no amount is set. Safe on partial doses. */
+export function summarizeDose(
+  dosageInstruction?: MedicationRequestDosageInstruction,
+): string {
+  const doseAndRate = dosageInstruction?.dose_and_rate;
+  const range = doseAndRate?.dose_range;
+  if (range) {
+    if (!range.low?.value || !range.high?.value) return "";
+    // How much to give each time, e.g. "1–2 tablets".
+    return t("dose_range_value", {
+      low: roundDosage(range.low.value),
+      high: roundDosage(range.high.value),
+      unit: range.high.unit?.display ?? "",
+    }).trim();
+  }
+  const quantity = doseAndRate?.dose_quantity;
+  if (!quantity?.value) return "";
+  return `${roundDosage(quantity.value)} ${quantity.unit?.display ?? ""}`.trim();
+}
+
+/**
+ * A new taper/titration step: the previous step's unit, frequency,
+ * instructions and route, with the amount and the duration left to fill in.
+ */
+export function nextDosageStep(
+  previous?: MedicationRequestDosageInstruction,
+): MedicationRequestDosageInstruction {
+  if (!previous) return { as_needed_boolean: false };
+  const unit =
+    previous.dose_and_rate?.dose_quantity?.unit ??
+    previous.dose_and_rate?.dose_range?.high?.unit;
+  return {
+    as_needed_boolean: previous.as_needed_boolean,
+    as_needed_for: previous.as_needed_for,
+    text: previous.text,
+    timing: previous.timing && {
+      ...previous.timing,
+      repeat: { ...previous.timing.repeat, ...timingBoundsToRepeat() },
+    },
+    additional_instruction: previous.additional_instruction,
+    route: previous.route,
+    dose_and_rate: unit
+      ? { type: "ordered", dose_quantity: { value: "", unit } }
+      : undefined,
+  };
+}
+
+/**
+ * Numbers the dose steps in the order they are given (FHIR `sequence`), so a
+ * taper or titration keeps its order wherever the request is read.
+ */
+export function numberDosageSteps(
+  steps: MedicationRequestDosageInstruction[],
+): MedicationRequestDosageInstruction[] {
+  return steps.map((step, index) => ({ ...step, sequence: index + 1 }));
+}

@@ -1,0 +1,343 @@
+import { Star } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { cn } from "@/lib/utils";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxLabel,
+  ComboboxList,
+  ComboboxTrigger,
+} from "@/components/ui/combobox";
+import FilterFooter from "@/components/ui/multi-filter/filterFooter";
+
+import { useValueSetPreferences } from "@/components/Questionnaire/useValueSetPreferences";
+import { useValueSetSearchResults } from "@/components/Questionnaire/useValueSetSearchResults";
+
+import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
+import { Code, CodeConceptMinimal } from "@/types/base/code/code";
+
+const SYSTEM = "system-additional-instruction";
+
+interface InstructionGroup {
+  value: string;
+  heading: string;
+  items: string[];
+}
+
+const toCode = (option: CodeConceptMinimal): Code => ({
+  code: option.code,
+  display: option.display ?? "",
+  system: option.system ?? "",
+});
+
+const titleOf = (code: Code) => code.display || code.code;
+
+interface DesktopInstructionsCellProps {
+  value: Code[];
+  /** Names the field, with the medicine (and its step). */
+  label: string;
+  /**
+   * The row is active: every instruction shows, wrapping. Otherwise the cell
+   * keeps one line, the first instruction and a count of the others.
+   */
+  expanded: boolean;
+  readOnly?: boolean;
+  disabled?: boolean;
+  onChange: (next: Code[]) => void;
+}
+
+/**
+ * The additional instructions of a dose, as the CareUI template picks them: a
+ * field of badges that opens a search over the starred, the recently used and
+ * all instructions. ⌥/Alt+F stars the highlighted one.
+ */
+export function DesktopInstructionsCell({
+  value,
+  label,
+  expanded,
+  readOnly,
+  disabled,
+  onChange,
+}: DesktopInstructionsCellProps) {
+  const { t } = useTranslation();
+  const { facilityId } = useCurrentFacilitySilently();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [announcement, setAnnouncement] = useState("");
+  // The value set is only asked for while the list is open.
+  const system = open ? SYSTEM : "";
+  const trimmed = search.trim();
+  const lower = trimmed.toLowerCase();
+
+  const { searchQuery, valuesetId } = useValueSetSearchResults({
+    system,
+    facilityId,
+    count: 20,
+    search: trimmed,
+    searchPostFix: "",
+  });
+  const {
+    favouritesQuery,
+    recentsQuery,
+    addFavouriteMutation,
+    removeFavouriteMutation,
+    addRecentMutation,
+    canMutatePreferences,
+  } = useValueSetPreferences({ system, facilityId, valuesetId });
+
+  const favourites = favouritesQuery.data ?? [];
+  const recents = recentsQuery.data ?? [];
+  const results = searchQuery.data?.results ?? [];
+  const known = [...favourites, ...recents, ...results];
+  const starredCodes = new Set(favourites.map((option) => option.code));
+
+  // Every code the list can show, picked ones first.
+  const codes = new Map<string, Code>();
+  value.forEach((code) => codes.set(code.code, code));
+  known.forEach(
+    (option) =>
+      codes.has(option.code) || codes.set(option.code, toCode(option)),
+  );
+
+  const matches = (code: { code: string; display?: string }) =>
+    !lower ||
+    !!code.display?.toLowerCase().includes(lower) ||
+    code.code.toLowerCase().includes(lower);
+  const starredItems = favourites.filter(matches).map((option) => option.code);
+  const recentItems = recents
+    .filter((option) => !starredCodes.has(option.code) && matches(option))
+    .map((option) => option.code);
+  const listed = new Set([...starredItems, ...recentItems]);
+  const restItems = [
+    ...new Set([
+      ...value.filter(matches).map((code) => code.code),
+      ...results.map((option) => option.code),
+    ]),
+  ].filter((code) => !listed.has(code));
+
+  const groups: InstructionGroup[] = [
+    { value: "starred", heading: t("starred"), items: starredItems },
+    {
+      value: "recent",
+      heading: t("recently_used_items"),
+      items: recentItems,
+    },
+    { value: "all", heading: t("all_instructions"), items: restItems },
+  ].filter((group) => group.items.length > 0);
+
+  const toggleStar = (code: string) => {
+    const entry = codes.get(code);
+    if (!canMutatePreferences || !entry) return;
+    const starred = starredCodes.has(code);
+    const option = known.find((item) => item.code === code) ?? {
+      ...entry,
+      display: entry.display ?? "",
+      designation: [],
+    };
+    (starred ? removeFavouriteMutation : addFavouriteMutation).mutate(option);
+    setAnnouncement(
+      t(starred ? "medication_unstarred" : "medication_starred", {
+        name: titleOf(entry),
+      }),
+    );
+  };
+
+  const summary = value.map(titleOf).join(", ");
+
+  if (readOnly) {
+    return value.length ? (
+      <div className="flex min-w-0 flex-wrap gap-1 py-1.5">
+        {value.map((code) => (
+          <Badge
+            key={code.code}
+            variant="pink"
+            size="sm"
+            className="max-w-full min-w-0 shrink"
+          >
+            <span className="truncate">{titleOf(code)}</span>
+          </Badge>
+        ))}
+      </div>
+    ) : (
+      <span className="text-muted-foreground text-sm">
+        {t("no_instructions_selected")}
+      </span>
+    );
+  }
+
+  return (
+    <Combobox
+      multiple
+      items={groups}
+      filter={null}
+      autoHighlight={!!trimmed}
+      loopFocus={false}
+      value={value.map((code) => code.code)}
+      onValueChange={(next: string[]) => {
+        const added = next.filter(
+          (code) => !value.some((entry) => entry.code === code),
+        );
+        if (canMutatePreferences) {
+          added.forEach((code) => {
+            const option = known.find((item) => item.code === code);
+            if (option) addRecentMutation.mutate(option);
+          });
+        }
+        onChange(
+          next.flatMap((code) => {
+            const entry = codes.get(code);
+            return entry ? [entry] : [];
+          }),
+        );
+      }}
+      inputValue={search}
+      onInputValueChange={setSearch}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setSearch("");
+      }}
+      disabled={disabled}
+    >
+      <ComboboxTrigger
+        aria-label={`${label}: ${summary || t("select_instructions")}`}
+        className={cn(
+          "w-full min-w-0",
+          expanded &&
+            value.length > 0 &&
+            "h-auto min-h-12 py-1.5 md:h-auto md:min-h-10",
+        )}
+      >
+        <span
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-1.5",
+            expanded && "flex-wrap gap-1",
+            !value.length && "text-placeholder-foreground",
+          )}
+        >
+          {value.length === 0 ? (
+            <span className="min-w-0 truncate">{t("select_instructions")}</span>
+          ) : (
+            (expanded ? value : value.slice(0, 1)).map((code) => (
+              <Badge
+                key={code.code}
+                variant="pink"
+                size="sm"
+                className="max-w-full min-w-0 shrink"
+              >
+                <span className="truncate">{titleOf(code)}</span>
+              </Badge>
+            ))
+          )}
+          {!expanded && value.length > 1 && (
+            <Badge variant="neutral" size="sm" className="shrink-0">
+              +{value.length - 1}
+            </Badge>
+          )}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent className="flex min-w-80 flex-col">
+        <ComboboxInput
+          showTrigger={false}
+          aria-label={t("search_instructions")}
+          aria-keyshortcuts="Alt+F"
+          placeholder={t("select_additional_instructions")}
+          onKeyDown={(event) => {
+            // ⌥F / Alt+F stars the highlighted instruction.
+            if (
+              !event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.code !== "KeyF"
+            ) {
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            const optionId = event.currentTarget.getAttribute(
+              "aria-activedescendant",
+            );
+            const code = optionId
+              ? document.getElementById(optionId)?.dataset.instructionCode
+              : undefined;
+            if (code) toggleStar(code);
+          }}
+        />
+        <ComboboxEmpty>
+          {searchQuery.isFetching ? t("searching") : t("no_instructions_found")}
+        </ComboboxEmpty>
+        <ComboboxList showScrollbar className="min-h-0 flex-1">
+          {(group: InstructionGroup) => (
+            <ComboboxGroup key={group.value} items={group.items}>
+              <ComboboxLabel className="px-2 py-2 text-xs font-medium">
+                {group.heading}
+              </ComboboxLabel>
+              <ComboboxCollection>
+                {(code: string) => {
+                  const entry = codes.get(code);
+                  if (!entry) return null;
+                  const starred = starredCodes.has(code);
+                  return (
+                    <div key={code} className="relative flex items-center">
+                      {/* The check moves to the start; the star owns the end. */}
+                      <ComboboxItem
+                        value={code}
+                        data-instruction-code={code}
+                        className="min-h-10 flex-1 pr-12 pl-8 [&>span:last-child]:right-auto [&>span:last-child]:left-2"
+                      >
+                        {titleOf(entry)}
+                      </ComboboxItem>
+                      {canMutatePreferences && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`${starred ? t("unstar") : t("star")}: ${titleOf(entry)}`}
+                          aria-pressed={starred}
+                          className="absolute end-1"
+                          onPointerDown={(event) => event.preventDefault()}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            toggleStar(code);
+                          }}
+                        >
+                          <Star
+                            aria-hidden="true"
+                            className={cn(
+                              "size-4",
+                              starred && "fill-current text-warning-500",
+                            )}
+                          />
+                        </Button>
+                      )}
+                    </div>
+                  );
+                }}
+              </ComboboxCollection>
+            </ComboboxGroup>
+          )}
+        </ComboboxList>
+        <FilterFooter
+          multiple
+          selectedCount={value.length}
+          onClear={() => onChange([])}
+          onDone={() => setOpen(false)}
+        />
+        <div className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </div>
+      </ComboboxContent>
+    </Combobox>
+  );
+}

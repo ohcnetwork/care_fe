@@ -1,0 +1,451 @@
+import { Pill } from "lucide-react";
+import {
+  KeyboardEvent,
+  ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+import UserSelector from "@/components/Common/UserSelector";
+import {
+  nextDosageStep,
+  numberDosageSteps,
+} from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
+
+import { Code } from "@/types/base/code/code";
+import {
+  INACTIVE_MEDICATION_STATUSES,
+  MedicationRequestCreate,
+} from "@/types/emr/medicationRequest/medicationRequest";
+import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
+import { QuestionValidationError } from "@/types/questionnaire/batch";
+import { UserReadMinimal } from "@/types/user/user";
+
+import { DesktopMedicationPicker } from "./DesktopMedicationPicker";
+import { DesktopMedicationRows } from "./DesktopMedicationRows";
+import { DesktopOptionsSheet, OptionsTarget } from "./DesktopOptionsSheet";
+
+/** How long "Already in the list" stays on a medicine picked again. */
+const DUPLICATE_NOTICE_MS = 3500;
+
+interface MedicationRequestDesktopProps {
+  medications: MedicationRequestCreate[];
+  questionId: string;
+  errors?: QuestionValidationError[];
+  disabled?: boolean;
+  facilityId?: string;
+  /** False while editing an existing prescription: nothing can be added. */
+  canAdd: boolean;
+  addPlaceholder: string;
+  /** The prescription's note. */
+  note?: ReactNode;
+  /** Adds a medicine and returns its index. */
+  onAddProduct: (product: ProductKnowledgeBase) => number;
+  onAddCode: (code: Code) => number;
+  onUpdate: (index: number, updates: Partial<MedicationRequestCreate>) => void;
+  /** Asks to remove (the form confirms first). */
+  onRemove: (index: number) => void;
+  onAddToTemplate?: (medication: MedicationRequestCreate) => void;
+  onCopyRequesterToAll: (user: UserReadMinimal) => void;
+}
+
+const FOCUSABLE =
+  "button:not(:disabled), textarea:not(:disabled), input:not(:disabled)";
+
+function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName))
+  );
+}
+
+/** The index of the medicine an element sits in. */
+function rowIndexOf(target: EventTarget | null) {
+  const key =
+    target instanceof Element
+      ? target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey
+      : undefined;
+  return key === undefined ? undefined : Number(key);
+}
+
+const isInactive = (medication: MedicationRequestCreate) =>
+  INACTIVE_MEDICATION_STATUSES.includes(
+    medication.status as (typeof INACTIVE_MEDICATION_STATUSES)[number],
+  );
+
+/**
+ * The medication request form from md up: a table with a row per dose line,
+ * a side sheet with the fields a prescription rarely needs, and the search
+ * that adds a medicine below it.
+ *
+ * Medicine takes the space the fixed-width columns leave; in a container
+ * under 64rem each medicine stacks into a bordered card with a two-column
+ * grid, as Diagnosis does. Focusing any part of a medicine makes it the
+ * active row. Alt+↑/↓ moves to the same field of the medicine above or below,
+ * Alt+Backspace removes it (after the form confirms), and Esc goes back to
+ * the search.
+ */
+export function MedicationRequestDesktop({
+  medications,
+  questionId,
+  errors,
+  disabled,
+  facilityId,
+  canAdd,
+  addPlaceholder,
+  note,
+  onAddProduct,
+  onAddCode,
+  onUpdate,
+  onRemove,
+  onAddToTemplate,
+  onCopyRequesterToAll,
+}: MedicationRequestDesktopProps) {
+  const { t } = useTranslation();
+  const baseId = useId();
+  const searchId = `${baseId}-search`;
+  const gridRef = useRef<HTMLDivElement>(null);
+  const idPrefix = (index: number) => `${baseId}-med-${index}`;
+  const doseId = (index: number, step: number) =>
+    `${idPrefix(index)}-${step}-dose`;
+
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [duplicateIndex, setDuplicateIndex] = useState<number | null>(null);
+  const [rangeOpen, setRangeOpen] = useState<OptionsTarget | null>(null);
+  const [optionsTarget, setOptionsTarget] = useState<OptionsTarget | null>(
+    null,
+  );
+  const optionsReturnRef = useRef<HTMLElement | null>(null);
+  const duplicateTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // The field to focus once the medicine or dose line it belongs to renders.
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    const field = document.getElementById(pendingFocus.current);
+    if (!field) return;
+    pendingFocus.current = null;
+    field.focus();
+    // A product starts with a dose: typing replaces it.
+    if (field instanceof HTMLInputElement) field.select();
+    field.scrollIntoView({ block: "nearest" });
+  });
+
+  useEffect(() => () => clearTimeout(duplicateTimer.current), []);
+
+  const errorFor = (index: number) => (fieldKey: string) => {
+    const error = errors?.find(
+      (entry) =>
+        entry.question_id === questionId &&
+        entry.field_key === fieldKey &&
+        entry.index === index,
+    );
+    return error ? error.error || error.msg || t("field_required") : undefined;
+  };
+
+  // ─── Adding ─────────────────────────────────────────────────────────────
+  const isActive = (entry: MedicationRequestCreate) =>
+    entry.status !== "entered_in_error";
+  const productIndex = (product: ProductKnowledgeBase) =>
+    medications.findIndex(
+      (entry) => isActive(entry) && entry.requested_product === product.id,
+    );
+  const codeIndex = (code: Code) =>
+    medications.findIndex(
+      (entry) =>
+        isActive(entry) &&
+        !entry.requested_product &&
+        entry.medication?.code === code.code,
+    );
+
+  const focusDose = (index: number, step: number) => {
+    setActiveIndex(index);
+    pendingFocus.current = doseId(index, step);
+  };
+
+  const showExisting = (index: number) => {
+    clearTimeout(duplicateTimer.current);
+    setDuplicateIndex(index);
+    duplicateTimer.current = setTimeout(
+      () => setDuplicateIndex(null),
+      DUPLICATE_NOTICE_MS,
+    );
+    focusDose(index, 0);
+  };
+
+  const pickProduct = (product: ProductKnowledgeBase) => {
+    const existing = productIndex(product);
+    if (existing >= 0) return showExisting(existing);
+    focusDose(onAddProduct(product), 0);
+  };
+
+  const pickCode = (code: Code) => {
+    const existing = codeIndex(code);
+    if (existing >= 0) return showExisting(existing);
+    focusDose(onAddCode(code), 0);
+  };
+
+  // ─── Dose lines ─────────────────────────────────────────────────────────
+  const addStep = (index: number) => {
+    const medication = medications[index];
+    const step = medication.dosage_instruction.length;
+    onUpdate(index, {
+      dosage_instruction: numberDosageSteps([
+        ...medication.dosage_instruction,
+        nextDosageStep(medication.dosage_instruction.at(-1)),
+      ]),
+    });
+    focusDose(index, step);
+  };
+
+  const removeStep = (index: number, step: number) => {
+    const medication = medications[index];
+    if (medication.dosage_instruction.length <= 1) return;
+    onUpdate(index, {
+      dosage_instruction: numberDosageSteps(
+        medication.dosage_instruction.filter((_, i) => i !== step),
+      ),
+      // Keep the copied-dates markers pointing at the same instructions.
+      unconfirmed_period_indexes: medication.unconfirmed_period_indexes
+        ?.filter((i) => i !== step)
+        .map((i) => (i > step ? i - 1 : i)),
+    });
+    if (optionsTarget?.index === index) {
+      setOptionsTarget({ index, step: 0 });
+    }
+    focusDose(index, Math.max(0, step - 1));
+  };
+
+  // ─── More options ───────────────────────────────────────────────────────
+  const changeOptionsTarget = (target: OptionsTarget | null) => {
+    setOptionsTarget(target);
+    if (!target) return;
+    setActiveIndex(target.index);
+    // Closing the sheet returns to the options button of the line it shows.
+    optionsReturnRef.current =
+      document.querySelector<HTMLElement>(
+        `[data-options-step="${idPrefix(target.index)}-${target.step}"]`,
+      ) ?? optionsReturnRef.current;
+  };
+
+  // ─── Requester for all ──────────────────────────────────────────────────
+  const sharedRequester = medications.every(
+    (medication) =>
+      medication.requester?.username === medications[0]?.requester?.username,
+  )
+    ? medications[0]?.requester
+    : undefined;
+
+  // ─── Row focus and keys ─────────────────────────────────────────────────
+  const moveTo = (index: number, col: string) => {
+    const row = gridRef.current?.querySelector(`[data-row-key="${index}"]`);
+    const control =
+      row?.querySelector<HTMLElement>(
+        `[data-col="${col}"] :is(${FOCUSABLE})`,
+      ) ??
+      row?.querySelector<HTMLElement>(`[data-col="dose"] :is(${FOCUSABLE})`) ??
+      row?.querySelector<HTMLElement>(FOCUSABLE);
+    setActiveIndex(index);
+    control?.focus();
+    control?.scrollIntoView({ block: "nearest" });
+  };
+
+  // Focus outside the table and its popups ends the active row.
+  useEffect(() => {
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target as Element | null;
+      if (
+        target &&
+        !gridRef.current?.contains(target) &&
+        !target.closest?.('[data-slot$="-content"]')
+      ) {
+        setActiveIndex(null);
+      }
+    };
+    document.addEventListener("focusin", handleFocusIn);
+    return () => document.removeEventListener("focusin", handleFocusIn);
+  }, []);
+
+  const handleKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!event.altKey || event.metaKey || event.ctrlKey) return;
+    const index = rowIndexOf(event.target);
+    if (index === undefined) return;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      event.stopPropagation();
+      const next = index + (event.key === "ArrowUp" ? -1 : 1);
+      if (next < 0 || next >= medications.length) return;
+      const col =
+        (event.target as Element).closest<HTMLElement>("[data-col]")?.dataset
+          .col ?? "dose";
+      moveTo(next, col);
+    } else if (
+      event.key === "Backspace" &&
+      !isTypingTarget(event.target) &&
+      !disabled &&
+      !isInactive(medications[index])
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      // The form asks before removing.
+      onRemove(index);
+    }
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Popups render in portals; their keys still bubble here through React.
+    if (!gridRef.current?.contains(event.target as Node)) return;
+    if (event.key === "Escape" && !event.defaultPrevented) {
+      setActiveIndex(null);
+      document.getElementById(searchId)?.focus();
+    }
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <p role="status" className="sr-only">
+        {t("medicines_in_request", { count: medications.length })}
+      </p>
+      {medications.length > 0 && (
+        <div
+          ref={gridRef}
+          className="@container @max-4xl:[&_[data-slot=table-container]]:overflow-visible @max-4xl:[&_[data-slot=table-container]]:border-0"
+          onKeyDownCapture={handleKeyDownCapture}
+          onKeyDown={handleKeyDown}
+        >
+          <Table className="table-fixed @max-4xl:block">
+            <TableHeader className="@max-4xl:hidden">
+              <TableRow>
+                {/* Below a 72rem table the number moves in front of the
+                    name, leaving the medicine room from a 960px screen up. */}
+                <TableHead className="w-10 border-e text-center @max-6xl:hidden">
+                  {t("sl_no")}
+                </TableHead>
+                {/* From a 72rem table up, as in the template, the medicine
+                    keeps a fifth and the instructions take what is left. */}
+                <TableHead className="border-e @6xl:w-1/5">
+                  {t("medicine")}
+                </TableHead>
+                <TableHead className="w-48 border-e @6xl:w-60">
+                  {t("dose")}
+                  <span aria-hidden="true" className="text-destructive">
+                    *
+                  </span>
+                </TableHead>
+                <TableHead className="w-40 border-e @6xl:w-44">
+                  {t("frequency")}
+                  <span aria-hidden="true" className="text-destructive">
+                    *
+                  </span>
+                </TableHead>
+                <TableHead className="w-40 border-e @6xl:w-44">
+                  {t("duration")}
+                </TableHead>
+                <TableHead className="w-36 border-e @6xl:w-auto">
+                  {t("instructions")}
+                </TableHead>
+                <TableHead className="w-26">
+                  <span className="sr-only">{t("actions")}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            {medications.map((medication, index) => (
+              <DesktopMedicationRows
+                key={medication.id || index}
+                medication={medication}
+                index={index}
+                idPrefix={idPrefix(index)}
+                active={activeIndex === index}
+                duplicate={duplicateIndex === index}
+                disabled={disabled}
+                inactive={isInactive(medication)}
+                errorFor={errorFor(index)}
+                rangeOpenStep={
+                  rangeOpen?.index === index ? rangeOpen.step : null
+                }
+                onRangeOpenStepChange={(step) =>
+                  setRangeOpen(step === null ? null : { index, step })
+                }
+                onActivate={() => setActiveIndex(index)}
+                onUpdate={(updates) => onUpdate(index, updates)}
+                onAddStep={() => addStep(index)}
+                onRemoveStep={(step) => removeStep(index, step)}
+                onOpenOptions={(step, trigger) => {
+                  optionsReturnRef.current = trigger;
+                  changeOptionsTarget({ index, step });
+                }}
+                onAddToTemplate={
+                  onAddToTemplate
+                    ? () => onAddToTemplate(medication)
+                    : undefined
+                }
+                onRemove={() => onRemove(index)}
+              />
+            ))}
+          </Table>
+        </div>
+      )}
+      {!medications.length && !canAdd && (
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Pill aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t("no_medications")}</EmptyTitle>
+            <EmptyDescription>
+              {t("no_medications_prescribed")}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      {canAdd && (
+        <DesktopMedicationPicker
+          id={searchId}
+          placeholder={addPlaceholder}
+          disabled={disabled}
+          facilityId={facilityId}
+          isProductListed={(product) => productIndex(product) >= 0}
+          isCodeListed={(code) => codeIndex(code) >= 0}
+          onPickProduct={pickProduct}
+          onPickCode={pickCode}
+        />
+      )}
+      {medications.length > 1 && (
+        <Field className="max-w-sm">
+          <FieldLabel>{t("requester_for_all_entries")}</FieldLabel>
+          <UserSelector
+            selected={sharedRequester}
+            onChange={onCopyRequesterToAll}
+            placeholder={t("select_requester")}
+            facilityId={facilityId}
+            disabled={disabled}
+          />
+        </Field>
+      )}
+      {note}
+      <DesktopOptionsSheet
+        medications={medications}
+        target={optionsTarget}
+        onTargetChange={changeOptionsTarget}
+        disabled={disabled}
+        facilityId={facilityId}
+        isInactive={isInactive}
+        onUpdate={onUpdate}
+        returnFocusRef={optionsReturnRef}
+      />
+    </div>
+  );
+}

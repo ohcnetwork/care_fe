@@ -13,7 +13,7 @@ import { decimal, round, roundUp } from "@/Utils/decimal";
  * Round to accounting precision for dosage/medication display.
  * If the fractional part is all zeros (e.g. "5.00"), the decimal portion is omitted.
  */
-function roundDosage(value: string | number | Decimal): string {
+export function roundDosage(value: string | number | Decimal): string {
   const fixed = round(value);
   const [intPart, fracPart] = fixed.split(".");
   if (fracPart && /^0+$/.test(fracPart)) {

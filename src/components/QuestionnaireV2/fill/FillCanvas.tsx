@@ -10,7 +10,7 @@ import { findFirstQuestion } from "@/components/QuestionnaireV2/shared/questionT
 import type { Question } from "@/types/questionnaire/question";
 
 /**
- * Every question shares the canvas width (wider for Diagnosis, below).
+ * Every question shares the canvas width (wider for the tables, below).
  * Nested structured sections span their group's grid columns so wide
  * controls are not squeezed into a cell; ordinary questions retain their
  * authored grid layout.
@@ -27,15 +27,17 @@ function FillQuestionShell({ question, depth, children }: QuestionShellProps) {
 
 const FILL_CHROME = { QuestionShell: FillQuestionShell };
 
-/** Diagnosis is a table of seven fields per row, so a form with one widens
- *  on large screens; below xl it keeps the shared width and the table
- *  stacks its rows when it runs out of room. */
-const isDiagnosis = (question: Question) =>
-  question.type === "structured" && question.structured_type === "diagnosis";
+/** Diagnosis and medication requests are tables of six or seven fields per
+ *  row, so a form with one widens on large screens; below xl it keeps the
+ *  shared width and the table stacks its rows when it runs out of room. */
+const WIDE_TYPES = new Set(["diagnosis", "medication_request"]);
+const isWideTable = (question: Question) =>
+  question.type === "structured" &&
+  WIDE_TYPES.has(question.structured_type ?? "");
 
 export function FillCanvas({ headerActions }: { headerActions?: ReactNode }) {
   const { questionnaire } = useFormRenderer();
-  const wide = !!findFirstQuestion(questionnaire.questions, isDiagnosis);
+  const wide = !!findFirstQuestion(questionnaire.questions, isWideTable);
   return (
     <QuestionnaireFormCanvas
       chrome={FILL_CHROME}

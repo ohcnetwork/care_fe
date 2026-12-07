@@ -47,7 +47,7 @@ questions, that is the bug.
   the panel over the full-width canvas on hover/focus/click; scroll-spy
   (`useFillOutlineNav`) tracks the block topping the viewport. `FillCanvas`
   uses one centered `max-w-5xl` column for every question, including medication
-  requests and medication statements. A form with a Diagnosis question widens
+  statements. A form with a Diagnosis or Medication Request question widens
   to `max-w-6xl` at `xl` and `max-w-7xl` at `2xl`, so its table has room. Nested structured sections span their
   group's grid columns; ordinary questions retain their authored grid layout.
   Each form portals its rows (`FillOutline`) and ticks (`FillOutlineRail`) into the

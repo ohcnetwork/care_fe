@@ -1,0 +1,537 @@
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  CircleMinus,
+  MoreVertical,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { cn } from "@/lib/utils";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput";
+import { DurationInput } from "@/components/Medicine/DurationInput";
+import {
+  durationToDosageUpdates,
+  getCopiedPeriodIssue,
+  isDurationDisabled,
+  unconfirmedAfterDurationPick,
+} from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
+import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+
+import { Code } from "@/types/base/code/code";
+import {
+  displayMedicationName,
+  getTimingBounds,
+  MedicationRequestCreate,
+  MedicationRequestDosageInstruction,
+} from "@/types/emr/medicationRequest/medicationRequest";
+
+import { DesktopDoseCell } from "./DesktopDoseCell";
+import { DesktopInstructionsCell } from "./DesktopInstructionsCell";
+
+/** Cells are plain table cells; stacked, they become grid items. */
+const cellClassName = "align-top whitespace-normal @max-4xl:block @max-4xl:p-0";
+
+/** Columns are divided by a line, as long as the row isn't stacked. */
+const columnBorder = "border-e @max-4xl:border-e-0";
+
+/** A cell's field name, shown only when the row stacks and the header hides. */
+function StackedLabel({ children }: { children: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="text-muted-foreground mb-1 hidden text-xs font-medium @max-4xl:block"
+    >
+      {children}
+    </span>
+  );
+}
+
+/** The number of table columns after the serial number and the medicine. */
+export const DOSE_COLUMNS = 5;
+
+interface DesktopMedicationRowsProps {
+  medication: MedicationRequestCreate;
+  index: number;
+  /** Prefix of the ids of this medicine's fields. */
+  idPrefix: string;
+  active: boolean;
+  /** Shows "Already in the list" on the medicine for a moment. */
+  duplicate: boolean;
+  disabled?: boolean;
+  inactive: boolean;
+  errorFor: (fieldKey: string) => string | undefined;
+  rangeOpenStep: number | null;
+  onRangeOpenStepChange: (step: number | null) => void;
+  onActivate: () => void;
+  onUpdate: (updates: Partial<MedicationRequestCreate>) => void;
+  onAddStep: () => void;
+  onRemoveStep: (step: number) => void;
+  onOpenOptions: (step: number, trigger: HTMLButtonElement) => void;
+  onAddToTemplate?: () => void;
+  onRemove: () => void;
+}
+
+/**
+ * One medicine of the grid: a row per dose line (dose, frequency, duration,
+ * instructions, options, actions) and a row for the as-needed reasons and the
+ * note. The serial number and the name span them all.
+ */
+export function DesktopMedicationRows({
+  medication,
+  index,
+  idPrefix,
+  active,
+  duplicate,
+  disabled,
+  inactive,
+  errorFor,
+  rangeOpenStep,
+  onRangeOpenStepChange,
+  onActivate,
+  onUpdate,
+  onAddStep,
+  onRemoveStep,
+  onOpenOptions,
+  onAddToTemplate,
+  onRemove,
+}: DesktopMedicationRowsProps) {
+  const { t } = useTranslation();
+  const readOnly = !!medication.id;
+  const locked = readOnly || !!disabled || inactive;
+  const name = displayMedicationName(medication);
+  const steps = medication.dosage_instruction;
+  const multiple = steps.length > 1;
+  const struck = inactive && medication.status !== "ended";
+  const asNeededSteps = steps
+    .map((instruction, step) => ({ instruction, step }))
+    .filter(({ instruction }) => instruction.as_needed_boolean);
+
+  const lineLabel = (step: number) =>
+    multiple
+      ? `${name}, ${t("dosage_step_number", { number: step + 1 })}`
+      : name;
+
+  const updateStep = (
+    step: number,
+    updates: Partial<MedicationRequestDosageInstruction>,
+    medicationUpdates?: Partial<MedicationRequestCreate>,
+  ) =>
+    onUpdate({
+      dosage_instruction: steps.map((entry, i) =>
+        i === step ? { ...entry, ...updates } : entry,
+      ),
+      ...medicationUpdates,
+    });
+
+  const instructionsOf = (step: number): Code[] =>
+    steps[step]?.additional_instruction ?? [];
+
+  // An inactive row shows its note as text; a click edits it.
+  const [editNote, setEditNote] = useState(false);
+  const focusNoteAtEnd = useCallback((field: HTMLTextAreaElement | null) => {
+    if (!field) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }, []);
+
+  const error = (fieldKey: string) => {
+    const message = errorFor(fieldKey);
+    return message ? <FieldError>{message}</FieldError> : null;
+  };
+
+  return (
+    <TableBody
+      data-row-key={index}
+      data-active={active || undefined}
+      onFocusCapture={(event) => {
+        // The note preview stays until it is pressed: activating the row on
+        // its focus would swap it for the field while it holds the focus.
+        if (
+          (event.target as Element).closest("[data-medication-note-preview]")
+        ) {
+          return;
+        }
+        onActivate();
+      }}
+      onClick={(event) => {
+        // A click on a cell's padding focuses its field.
+        const target = event.target as Element;
+        const cell = target.closest("td");
+        if (!cell || !event.currentTarget.contains(cell)) return;
+        onActivate();
+        if (target.closest('button, input, textarea, [role="combobox"], a')) {
+          return;
+        }
+        cell
+          .querySelector<HTMLElement>(
+            "button:not(:disabled), textarea:not(:disabled), input:not(:disabled)",
+          )
+          ?.focus();
+      }}
+      className={cn(
+        "not-last:border-b @max-4xl:relative @max-4xl:block @max-4xl:rounded-lg @max-4xl:border @max-4xl:not-last:mb-3",
+        "data-active:bg-primary-50 data-active:outline-primary data-active:outline-2 data-active:-outline-offset-3 dark:data-active:bg-primary-950",
+        inactive && "opacity-60",
+      )}
+    >
+      {steps.map((instruction, step) => {
+        const prefix = `dosage_instruction[${step}]`;
+        const range = instruction.dose_and_rate?.dose_range;
+        const quantity = instruction.dose_and_rate?.dose_quantity;
+        const periodIssue = getCopiedPeriodIssue(medication, step);
+        const durationError = errorFor(`${prefix}.duration`);
+        return (
+          <TableRow
+            key={step}
+            className={cn(
+              "border-b-0 hover:bg-transparent @max-4xl:relative @max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:p-3",
+              step > 0 && "border-t border-dashed",
+            )}
+          >
+            {step === 0 && (
+              <>
+                <TableCell
+                  rowSpan={steps.length + 1}
+                  // Below a 72rem table the number moves in front of the name.
+                  className="text-muted-foreground border-e py-3 text-center align-top tabular-nums @max-6xl:hidden"
+                >
+                  {index + 1}.
+                </TableCell>
+                <TableCell
+                  rowSpan={steps.length + 1}
+                  className={cn(
+                    cellClassName,
+                    "border-e @max-4xl:col-span-full @max-4xl:border-e-0 @max-4xl:pe-26",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span
+                      className={cn(
+                        "py-1 font-semibold wrap-anywhere",
+                        struck && "line-through",
+                      )}
+                    >
+                      <span className="text-muted-foreground me-1.5 hidden font-normal tabular-nums @max-6xl:inline">
+                        {index + 1}.
+                      </span>
+                      {name}
+                    </span>
+                    {readOnly && medication.status && (
+                      <span className="text-muted-foreground text-sm">
+                        {t(`medication_status__${medication.status}`)}
+                      </span>
+                    )}
+                    {errorFor("dosage_instruction") && (
+                      <FieldError>{errorFor("dosage_instruction")}</FieldError>
+                    )}
+                    <span role="status" className="empty:hidden">
+                      {duplicate && (
+                        <Badge variant="warning">
+                          {t("medication_already_in_list_short")}
+                        </Badge>
+                      )}
+                    </span>
+                  </div>
+                </TableCell>
+              </>
+            )}
+            {multiple && (
+              // Stacked, each dose line is headed by its step, which leaves
+              // room for the line's buttons in the corner.
+              <TableCell
+                className={cn(
+                  cellClassName,
+                  "text-muted-foreground hidden text-sm font-medium @max-4xl:col-span-full @max-4xl:block @max-4xl:pe-26",
+                  step === 0 && "@max-4xl:-mb-2",
+                )}
+              >
+                {t("dosage_step_number", { number: step + 1 })}
+              </TableCell>
+            )}
+            <TableCell
+              data-col="dose"
+              className={cn(cellClassName, columnBorder)}
+            >
+              <StackedLabel>{t("dose")}</StackedLabel>
+              <div className="flex items-start gap-1">
+                <div className="min-w-0 flex-1">
+                  <DesktopDoseCell
+                    id={`${idPrefix}-${step}-dose`}
+                    label={`${t("dose")}, ${lineLabel(step)}`}
+                    dosageInstruction={instruction}
+                    disabled={locked}
+                    invalid={!!errorFor(`${prefix}.dose`)}
+                    rangeOpen={rangeOpenStep === step}
+                    onRangeOpenChange={(open) =>
+                      onRangeOpenStepChange(open ? step : null)
+                    }
+                    onChange={(updates) => updateStep(step, updates)}
+                  />
+                </div>
+                {!locked && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${t("add_dose_step")}, ${lineLabel(step)}`}
+                        onClick={onAddStep}
+                      >
+                        <Plus aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("add_dose_step")}</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+              {error(`${prefix}.dose`)}
+            </TableCell>
+            <TableCell
+              data-col="frequency"
+              className={cn(cellClassName, columnBorder)}
+            >
+              <StackedLabel>{t("frequency")}</StackedLabel>
+              <DosageFrequencyInput
+                dosageInstruction={instruction}
+                onDosageInstructionChange={(updates) =>
+                  updateStep(step, updates)
+                }
+                disabled={locked}
+                hasError={!!errorFor(`${prefix}.frequency`)}
+              />
+              {error(`${prefix}.frequency`)}
+            </TableCell>
+            <TableCell
+              data-col="duration"
+              className={cn(cellClassName, columnBorder)}
+            >
+              <StackedLabel>{t("duration")}</StackedLabel>
+              <DurationInput
+                value={getTimingBounds(instruction.timing?.repeat)}
+                onChange={(next) =>
+                  updateStep(step, durationToDosageUpdates(instruction, next), {
+                    unconfirmed_period_indexes: unconfirmedAfterDurationPick(
+                      medication,
+                      step,
+                      next,
+                    ),
+                  })
+                }
+                // As-needed orders have no schedule, unless one already has a
+                // course (e.g. copied fixed dates): keep that editable.
+                disabled={locked || isDurationDisabled(instruction)}
+                hasError={!!durationError}
+                className={cn(
+                  periodIssue && !durationError && "border-warning-500",
+                )}
+              />
+              {error(`${prefix}.duration`)}
+              {periodIssue && !durationError && (
+                <p className="text-warning-700 dark:text-warning-400 mt-1 text-sm">
+                  {t(periodIssue)}
+                </p>
+              )}
+            </TableCell>
+            <TableCell
+              data-col="instructions"
+              className={cn(cellClassName, columnBorder)}
+            >
+              <StackedLabel>{t("instructions")}</StackedLabel>
+              <DesktopInstructionsCell
+                value={instructionsOf(step)}
+                label={`${t("instructions")}, ${lineLabel(step)}`}
+                expanded={active}
+                readOnly={readOnly}
+                disabled={!!disabled || inactive}
+                onChange={(next) =>
+                  updateStep(step, { additional_instruction: next })
+                }
+              />
+            </TableCell>
+            <TableCell
+              data-col="actions"
+              className="text-end align-top @max-4xl:absolute @max-4xl:end-2 @max-4xl:top-2 @max-4xl:p-0"
+            >
+              <div className="flex justify-end gap-1">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      data-options-step={`${idPrefix}-${step}`}
+                      aria-label={`${t("more_options")}, ${lineLabel(step)}`}
+                      aria-haspopup="dialog"
+                      onClick={(event) =>
+                        onOpenOptions(step, event.currentTarget)
+                      }
+                    >
+                      <ArrowRight aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("more_options")}</TooltipContent>
+                </Tooltip>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={!!disabled}
+                      aria-label={`${t("medication_actions")}, ${lineLabel(step)}`}
+                    >
+                      <MoreVertical aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {!locked && (
+                      <DropdownMenuItem onClick={onAddStep}>
+                        <Plus aria-hidden="true" />
+                        {t("add_dose_step")}
+                      </DropdownMenuItem>
+                    )}
+                    {!locked && (
+                      <DropdownMenuItem
+                        disabled={!range && !quantity?.value}
+                        onClick={() => {
+                          if (range) {
+                            updateStep(step, {
+                              dose_and_rate: {
+                                type: "ordered",
+                                dose_quantity: range.low,
+                                dose_range: undefined,
+                              },
+                            });
+                            return;
+                          }
+                          if (!quantity) return;
+                          updateStep(step, {
+                            dose_and_rate: {
+                              type: "ordered",
+                              dose_quantity: undefined,
+                              dose_range: { low: quantity, high: quantity },
+                            },
+                          });
+                          onRangeOpenStepChange(step);
+                        }}
+                      >
+                        <ArrowLeftRight aria-hidden="true" />
+                        {range ? t("use_single_dose") : t("use_dose_range")}
+                      </DropdownMenuItem>
+                    )}
+                    {!locked && multiple && (
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => onRemoveStep(step)}
+                      >
+                        <CircleMinus aria-hidden="true" />
+                        {t("remove_dosage_step")}
+                      </DropdownMenuItem>
+                    )}
+                    {onAddToTemplate && (
+                      <>
+                        {!locked && <DropdownMenuSeparator />}
+                        <DropdownMenuItem onClick={onAddToTemplate}>
+                          {t("add_to_template")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={inactive}
+                      onClick={onRemove}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {t("remove_medication")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </TableCell>
+          </TableRow>
+        );
+      })}
+      <TableRow className="border-0 hover:bg-transparent @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
+        <TableCell
+          data-col="note"
+          colSpan={DOSE_COLUMNS}
+          className="border-t align-top whitespace-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:p-0"
+        >
+          <div className="flex flex-col gap-2">
+            {asNeededSteps.map(({ instruction, step }) => (
+              <Field key={step} className="max-w-md">
+                <FieldLabel>
+                  {multiple
+                    ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
+                    : t("reason")}
+                </FieldLabel>
+                <ValueSetSelect
+                  system="system-as-needed-reason"
+                  value={instruction.as_needed_for || null}
+                  placeholder={t("select_prn_reason")}
+                  onSelect={(value) =>
+                    updateStep(step, { as_needed_for: value || undefined })
+                  }
+                  disabled={locked}
+                />
+              </Field>
+            ))}
+            {medication.note && !active ? (
+              <button
+                type="button"
+                data-medication-note-preview
+                className="focus-visible:ring-ring/50 flex w-full cursor-text items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
+                onClick={() => {
+                  setEditNote(true);
+                  onActivate();
+                }}
+              >
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  <span className="font-medium">{`${t("note")}:`}</span>{" "}
+                  {medication.note}
+                </span>
+                <span className="sr-only">{t("edit_note")}</span>
+              </button>
+            ) : (
+              <Textarea
+                rows={1}
+                aria-label={`${t("note")}, ${name}`}
+                placeholder={t("add_note")}
+                value={medication.note ?? ""}
+                ref={editNote ? focusNoteAtEnd : undefined}
+                onBlur={() => setEditNote(false)}
+                disabled={!!disabled || inactive}
+                onChange={(event) => onUpdate({ note: event.target.value })}
+                className="bg-background min-h-10 resize-none"
+              />
+            )}
+          </div>
+        </TableCell>
+      </TableRow>
+    </TableBody>
+  );
+}

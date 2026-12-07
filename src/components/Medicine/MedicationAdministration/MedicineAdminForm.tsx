@@ -34,6 +34,7 @@ import {
 import {
   ACTIVE_MEDICATION_STATUSES,
   displayMedicationName,
+  getCurrentDosageInstructionIndex,
   getMedicationActiveWindow,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -69,14 +70,20 @@ function findSelectedDosageIndex(
   medication: MedicationRequestRead,
   administrationRequest: MedicationAdministrationRequest,
 ): number {
-  const idx = medication.dosage_instruction.findIndex((di) => {
-    const doseValue = di.dose_and_rate?.dose_quantity?.value;
-    const doseUnit = di.dose_and_rate?.dose_quantity?.unit?.code;
-    return (
-      doseValue === administrationRequest.dosage?.dose?.value &&
-      doseUnit === administrationRequest.dosage?.dose?.unit?.code
-    );
-  });
+  const matches = (di: MedicationRequestRead["dosage_instruction"][number]) =>
+    di.dose_and_rate?.dose_quantity?.value ===
+      administrationRequest.dosage?.dose?.value &&
+    di.dose_and_rate?.dose_quantity?.unit?.code ===
+      administrationRequest.dosage?.dose?.unit?.code;
+  // Steps can share a dose: the one in effect when it's given comes first.
+  const occurrence = new Date(administrationRequest.occurrence_period_start);
+  const current = getCurrentDosageInstructionIndex(
+    medication,
+    Number.isNaN(occurrence.getTime()) ? new Date() : occurrence,
+  );
+  const currentInstruction = medication.dosage_instruction[current];
+  if (currentInstruction && matches(currentInstruction)) return current;
+  const idx = medication.dosage_instruction.findIndex(matches);
   if (idx >= 0) return idx;
   // A saved partial amount matches no instruction exactly, so match on the unit.
   const unitCode = administrationRequest.dosage?.dose?.unit?.code;

@@ -231,32 +231,131 @@ export interface MedicationActiveWindow {
 }
 
 /**
- * Derive the active window of a medication request from its scheduling bounds,
- * clamped by lifecycle events.
+ * The window of each dosage instruction, in the order of `dosage_instruction`.
+ *
+ * Steps are taken in `sequence` order (FHIR): a step starts when the steps
+ * before it end, and steps that share a sequence run together. Steps without
+ * one follow the list order. So "40 mg for 5 days, then 30 mg for 5 days" is
+ * days 1–5, then days 6–10.
  *
  * Start:
  * - `bounds_period.start` when present — the prescriber-set start is
  *   authoritative, whether it's in the past (documenting an ongoing course) or
  *   the future (scheduled to begin later).
- * - otherwise `authored_on` — duration/range bounds are relative durations with
- *   no explicit start, so the course is anchored to when the order was placed
- *   (not `created_date`, which is merely when the record was persisted).
+ * - otherwise where the previous steps end. The first steps (or a step after
+ *   an open-ended one) start at `authored_on` — duration/range bounds are
+ *   relative durations with no explicit start, so the course is anchored to
+ *   when the order was placed (not `created_date`, which is merely when the
+ *   record was persisted).
  *
  * End:
  * - `bounds_period` → its explicit end; `bounds_duration` → `start + duration`;
  *   `bounds_range` → `start + high` (longest end, so administration isn't cut
  *   off early — treat `low → high` as a taper-off zone in the UI); no bound →
  *   open-ended.
- * - clamped to the discontinuation time for inactive requests: a med stopped
- *   early ends when it was stopped, not when its prescribed course would have.
- *   `modified_date` is exact here — bounds are set once at creation and edits
- *   create a new record, so an inactive record's only mutation is its stop.
+ */
+export function getDosageInstructionWindows(
+  request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
+): MedicationActiveWindow[] {
+  const authoredStart = new Date(request.authored_on);
+  const instructions = request.dosage_instruction ?? [];
+
+  const addDuration = (from: Date, d: BoundsDuration) =>
+    new Date(
+      from.getTime() + convertToHours(d.value, d.unit).toNumber() * 3_600_000,
+    );
+
+  // Steps grouped by sequence, in order; without one, each its own step.
+  const order = instructions
+    .map((instruction, index) => ({
+      index,
+      sequence: instruction.sequence ?? index + 1,
+    }))
+    .sort((a, b) => a.sequence - b.sequence || a.index - b.index);
+
+  const windows: MedicationActiveWindow[] = [];
+  let anchor = authoredStart;
+  for (let at = 0; at < order.length;) {
+    const sequence = order[at].sequence;
+    let groupEnd: Date | undefined = anchor;
+    let groupOpen = false;
+    for (; at < order.length && order[at].sequence === sequence; at++) {
+      const { index } = order[at];
+      const bounds = getTimingBounds(instructions[index]?.timing?.repeat);
+      const start =
+        bounds?.type === "period" && bounds.value.start
+          ? periodBoundToLocalDate(bounds.value.start)
+          : anchor;
+
+      let end: Date | undefined;
+      switch (bounds?.type) {
+        case "period":
+          end = bounds.value.end
+            ? periodBoundToLocalDate(bounds.value.end, true)
+            : undefined;
+          break;
+        case "duration":
+          end = addDuration(start, bounds.value);
+          break;
+        case "range":
+          end = addDuration(start, bounds.value.high);
+          break;
+      }
+      windows[index] = { start, end };
+      if (end === undefined) groupOpen = true;
+      else if (!groupEnd || end > groupEnd) groupEnd = end;
+    }
+    // An open-ended step never hands over, so what follows can only start
+    // with the order.
+    anchor = groupOpen || !groupEnd ? authoredStart : groupEnd;
+  }
+  return windows;
+}
+
+/**
+ * The dosage instruction in effect at a moment: the one whose window holds
+ * it, else the next to start, else the last to end. 0 without instructions.
+ */
+export function getCurrentDosageInstructionIndex(
+  request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
+  at: Date = new Date(),
+): number {
+  const windows = getDosageInstructionWindows(request);
+  if (windows.length < 2) return 0;
+  const time = at.getTime();
+  const current = windows.findIndex(
+    (window) =>
+      window.start.getTime() <= time &&
+      (!window.end || time < window.end.getTime()),
+  );
+  if (current >= 0) return current;
+  const upcoming = windows
+    .map((window, index) => ({ window, index }))
+    .filter(({ window }) => window.start.getTime() > time)
+    .sort((a, b) => a.window.start.getTime() - b.window.start.getTime());
+  if (upcoming.length) return upcoming[0].index;
+  return windows
+    .map((window, index) => ({ window, index }))
+    .sort(
+      (a, b) => (b.window.end?.getTime() ?? 0) - (a.window.end?.getTime() ?? 0),
+    )[0].index;
+}
+
+/**
+ * Derive the active window of a medication request from its scheduling bounds,
+ * clamped by lifecycle events: the span of its dosage instructions' windows
+ * (see getDosageInstructionWindows) — earliest start to latest end,
+ * open-ended if any instruction is — so no valid slot is dimmed or gated.
+ * Without instructions it starts at `authored_on` and is open-ended.
+ *
+ * It is clamped to the discontinuation time for inactive requests: a med
+ * stopped early ends when it was stopped, not when its prescribed course would
+ * have. `modified_date` is exact here — bounds are set once at creation and
+ * edits create a new record, so an inactive record's only mutation is its
+ * stop.
  *
  * `status` stays authoritative for active/inactive; this only bounds where the
- * schedule applies. Across multiple dosage instructions (e.g. taper/step
- * regimens) the window is the union of each instruction's window — earliest
- * start to latest end, open-ended if any instruction is — so no valid slot is
- * dimmed or gated.
+ * schedule applies.
  */
 export function getMedicationActiveWindow(
   request: Pick<
@@ -265,50 +364,15 @@ export function getMedicationActiveWindow(
   >,
 ): MedicationActiveWindow {
   const authoredStart = new Date(request.authored_on);
-
-  const addDuration = (from: Date, d: BoundsDuration) =>
-    new Date(
-      from.getTime() + convertToHours(d.value, d.unit).toNumber() * 3_600_000,
-    );
-
-  // Union each dosage instruction's window. With one instruction this is the
-  // single window; with several it spans the whole regimen.
-  const instructions = request.dosage_instruction?.length
-    ? request.dosage_instruction
-    : [undefined];
+  const windows = getDosageInstructionWindows(request);
 
   let start: Date | undefined;
   let end: Date | undefined;
-  let openEnded = false;
-
-  for (const instruction of instructions) {
-    const bounds = getTimingBounds(instruction?.timing?.repeat);
-
-    // bounds_period carries an explicit, prescriber-authoritative start;
-    // relative bounds (duration/range) have none, so they anchor to when the
-    // order was placed (authored_on), not when the record was persisted.
-    const instructionStart =
-      bounds?.type === "period" && bounds.value.start
-        ? periodBoundToLocalDate(bounds.value.start)
-        : authoredStart;
-    if (!start || instructionStart < start) start = instructionStart;
-
-    let instructionEnd: Date | undefined;
-    switch (bounds?.type) {
-      case "period":
-        instructionEnd = bounds.value.end
-          ? periodBoundToLocalDate(bounds.value.end, true)
-          : undefined;
-        break;
-      case "duration":
-        instructionEnd = addDuration(instructionStart, bounds.value);
-        break;
-      case "range":
-        instructionEnd = addDuration(instructionStart, bounds.value.high);
-        break;
-    }
-    if (instructionEnd === undefined) openEnded = true;
-    else if (!end || instructionEnd > end) end = instructionEnd;
+  let openEnded = !windows.length;
+  for (const window of windows) {
+    if (!start || window.start < start) start = window.start;
+    if (window.end === undefined) openEnded = true;
+    else if (!end || window.end > end) end = window.end;
   }
 
   start = start ?? authoredStart;

@@ -27,6 +27,73 @@ interface DosageFrequencyInputProps {
 }
 
 /**
+ * The dosage instruction changes for a frequency value ("1-0-1", "SOS",
+ * "Q6H", or free text; "" clears it). Shared by the frequency field and the
+ * mobile frequency picker so both map values to FHIR timing the same way.
+ */
+export function frequencyValueToUpdates(
+  value: string,
+  dosageInstruction: MedicationRequestDosageInstruction,
+): Partial<MedicationRequestDosageInstruction> {
+  if (!value) {
+    // Cleared
+    return {
+      timing: undefined,
+      as_needed_boolean: false,
+      as_needed_for: undefined,
+      text: undefined,
+    };
+  }
+
+  // Try to map to FHIR timing
+  const fhirMapping = manToFhirTiming(value);
+
+  if (!fhirMapping) {
+    // Non-standard M-A-N or freeform -- store as text
+    return {
+      text: value,
+      as_needed_boolean: false,
+      as_needed_for: undefined,
+      timing: undefined,
+    };
+  }
+
+  if (fhirMapping.asNeeded) {
+    // SOS / PRN
+    return {
+      timing: undefined,
+      as_needed_boolean: true,
+      text: "SOS",
+    };
+  }
+
+  // Standard FHIR timing (from M-A-N preset or direct FHIR code).
+  // Preserve any scheduling bounds already chosen in the Duration field
+  // (duration / range / period) — only fall back to the preset's default
+  // bounds_duration when no bounds were set yet.
+  const preset = MAN_FREQUENCY_PRESETS.find((p) => p.man === value);
+  // Only preserve a *meaningful* bound — getTimingBounds ignores the
+  // empty/"0" sentinel, so an unset duration falls back to the preset's
+  // default instead of clobbering it with a cleared value.
+  const existingBounds = getTimingBounds(dosageInstruction.timing?.repeat);
+  const timing = existingBounds
+    ? {
+        ...fhirMapping.timing,
+        repeat: {
+          ...fhirMapping.timing.repeat,
+          ...timingBoundsToRepeat(existingBounds),
+        },
+      }
+    : fhirMapping.timing;
+  return {
+    timing,
+    as_needed_boolean: false,
+    as_needed_for: undefined,
+    text: preset ? preset.man : undefined,
+  };
+}
+
+/**
  * Smart single-field frequency autocomplete.
  *
  * Doctors type naturally -- "1-0-1", "1/2-0-1", "SOS", "Q6H" -- and the
@@ -63,67 +130,10 @@ export function DosageFrequencyInput({
     [searchQuery, currentValue],
   );
 
-  const handleChange = (value: string) => {
-    if (!value) {
-      // Cleared
-      onDosageInstructionChange({
-        timing: undefined,
-        as_needed_boolean: false,
-        as_needed_for: undefined,
-        text: undefined,
-      });
-      return;
-    }
-
-    // Try to map to FHIR timing
-    const fhirMapping = manToFhirTiming(value);
-
-    if (fhirMapping) {
-      if (fhirMapping.asNeeded) {
-        // SOS / PRN
-        onDosageInstructionChange({
-          timing: undefined,
-          as_needed_boolean: true,
-          text: "SOS",
-        });
-      } else {
-        // Standard FHIR timing (from M-A-N preset or direct FHIR code).
-        // Preserve any scheduling bounds already chosen in the Duration field
-        // (duration / range / period) — only fall back to the preset's default
-        // bounds_duration when no bounds were set yet.
-        const preset = MAN_FREQUENCY_PRESETS.find((p) => p.man === value);
-        // Only preserve a *meaningful* bound — getTimingBounds ignores the
-        // empty/"0" sentinel, so an unset duration falls back to the preset's
-        // default instead of clobbering it with a cleared value.
-        const existingBounds = getTimingBounds(
-          dosageInstruction.timing?.repeat,
-        );
-        const timing = existingBounds
-          ? {
-              ...fhirMapping.timing,
-              repeat: {
-                ...fhirMapping.timing.repeat,
-                ...timingBoundsToRepeat(existingBounds),
-              },
-            }
-          : fhirMapping.timing;
-        onDosageInstructionChange({
-          timing,
-          as_needed_boolean: false,
-          as_needed_for: undefined,
-          text: preset ? preset.man : undefined,
-        });
-      }
-    } else {
-      // Non-standard M-A-N or freeform -- store as text
-      onDosageInstructionChange({
-        text: value,
-        as_needed_boolean: false,
-        as_needed_for: undefined,
-        timing: undefined,
-      });
-    }
-  };
+  const handleChange = (value: string) =>
+    onDosageInstructionChange(
+      frequencyValueToUpdates(value, dosageInstruction),
+    );
 
   return (
     <Autocomplete
