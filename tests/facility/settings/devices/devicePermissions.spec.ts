@@ -8,6 +8,7 @@ import {
   getDeviceViaApi,
 } from "tests/helper/devices";
 import { createDevice, createLocation } from "tests/helper/facilitySeed";
+import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -176,31 +177,39 @@ test.describe("Device permissions as Staff", () => {
   });
 
   test("staff cannot change the managing department", async ({
-    page,
+    browser,
     request,
   }) => {
+    // A Staff user of Administration only (the fixture Staff may hold its
+    // role in more departments).
+    const staff = await createRoleUser({ role: "Staff", facilityId });
     const device = await createDevice(request, facilityId, {
       registeredName: uniqueName("Staff department"),
     });
-    await page.goto(deviceUrl(facilityId, device.id));
-    await deviceInfoRow(page, "Managing Organization")
-      .getByRole("button", { name: "Associate" })
-      .click();
-    const sheet = page.getByRole("dialog", { name: "Manage Organization" });
-    await expect(sheet).toBeVisible();
-    // Staff's only department, Administration, is preselected.
-    await expect(departmentCards(sheet)).toContainText("Administration");
-    await sheet.getByRole("button", { name: "Add Organization" }).click();
-    await expectToast(
-      page,
-      "You do not have permission to manage facility organization",
-    );
-    await expect(sheet).toBeVisible();
+    const { context, page } = await newSignedInPage(browser, staff);
+    try {
+      await page.goto(deviceUrl(facilityId, device.id));
+      await deviceInfoRow(page, "Managing Organization")
+        .getByRole("button", { name: "Associate" })
+        .click();
+      const sheet = page.getByRole("dialog", { name: "Manage Organization" });
+      await expect(sheet).toBeVisible();
+      // Staff's only department, Administration, is preselected.
+      await expect(departmentCards(sheet)).toContainText("Administration");
+      await sheet.getByRole("button", { name: "Add Organization" }).click();
+      await expectToast(
+        page,
+        "You do not have permission to manage facility organization",
+      );
+      await expect(sheet).toBeVisible();
 
-    await page.reload();
-    await expect(deviceInfoRow(page, "Managing Organization")).toContainText(
-      "No organization associated",
-    );
+      await page.reload();
+      await expect(deviceInfoRow(page, "Managing Organization")).toContainText(
+        "No organization associated",
+      );
+    } finally {
+      await context.close();
+    }
     expect(
       (await getDeviceViaApi(facilityId, device.id)).managing_organization,
     ).toBeNull();
