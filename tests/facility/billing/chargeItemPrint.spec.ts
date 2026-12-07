@@ -120,8 +120,12 @@ test.describe("Print charge items", () => {
     });
 
     await test.step("Cancelled items print only with Include Cancelled", async () => {
-      const text = await readPrintedText(page);
-      expect(text).toContain(billable);
+      // Hide Header regenerates the PDF, and the preview has no iframe
+      // until the new one is ready.
+      let text = "";
+      await expect
+        .poll(async () => (text = await readPrintedText(page).catch(() => "")))
+        .toContain(billable);
       expect(text).not.toContain(voided);
 
       await page.getByRole("switch", { name: "Include Cancelled" }).click();

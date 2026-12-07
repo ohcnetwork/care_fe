@@ -21,17 +21,18 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const DEFAULT_ROLE_CONTEXTS = [
-  "Facility",
-  "Government Organization",
-  "Responsibility",
-];
+const ROLE_CONTEXTS = ["Facility", "Government Organization", "Responsibility"];
+/**
+ * Creates a role with exactly these contexts. Other specs count the roles
+ * of government organizations and responsibilities, so the default is the
+ * Facility context only; tests delete the roles they create.
+ */
 async function createRole(
   page: Page,
   roleName: string,
   description?: string,
   permissions?: string[],
-  contexts: string[] = DEFAULT_ROLE_CONTEXTS,
+  contexts: string[] = ["Facility"],
 ) {
   await page.getByRole("button", { name: /Add Role/i }).click();
   await page.getByPlaceholder("Enter role name").fill(roleName);
@@ -42,15 +43,10 @@ async function createRole(
     .getByRole("button", { name: "Select All" })
     .waitFor({ state: "visible" });
 
-  for (const context of contexts) {
-    const contextElement = page.getByRole("checkbox", {
-      name: context,
-      exact: true,
-    });
-    if (await contextElement.isChecked()) {
-      continue;
-    }
-    await contextElement.click();
+  for (const context of ROLE_CONTEXTS) {
+    await page
+      .getByRole("checkbox", { name: context, exact: true })
+      .setChecked(contexts.includes(context));
   }
 
   if (permissions) {
@@ -78,6 +74,14 @@ test.describe("Admin Roles Management", () => {
     await page.goto("/admin/rbac/roles");
   });
 
+  /** The names of the roles the test created, deleted after it. */
+  let createdRoles: string[] = [];
+
+  test.afterEach(async () => {
+    await deleteRolesNamed(createdRoles);
+    createdRoles = [];
+  });
+
   test("should show validation error when creating role without required fields", async ({
     page,
   }) => {
@@ -103,6 +107,7 @@ test.describe("Admin Roles Management", () => {
     const roleName = faker.person.jobTitle();
     const description = faker.lorem.sentence();
     const randomPermissions = faker.helpers.arrayElements(permissions, 5);
+    createdRoles.push(roleName);
     await createRole(page, roleName, description);
 
     // verify role in the list
@@ -127,10 +132,11 @@ test.describe("Admin Roles Management", () => {
     const roleName = faker.person.jobTitle();
     const description = faker.lorem.sentence();
     const uncheckedPermission = faker.helpers.arrayElement(permissions);
+    const updatedRoleName = `${roleName} - updated`;
+    createdRoles.push(roleName, updatedRoleName);
     await createRole(page, roleName, description);
 
     // edit role name
-    const updatedRoleName = `${roleName} - updated`;
     await page.getByRole("textbox", { name: /Search Roles/i }).fill(roleName);
     await page
       .getByRole("button", { name: "Actions", exact: true })
@@ -177,6 +183,7 @@ test.describe("Admin Roles Management", () => {
     const description = faker.lorem.sentence();
     const randomPermissions = faker.helpers.arrayElements(permissions, 3);
     const clonedRoleName = `${roleName} (Copy)`;
+    createdRoles.push(roleName, clonedRoleName);
     await createRole(page, roleName, description, randomPermissions);
 
     await page.getByRole("textbox", { name: /Search Roles/i }).fill(roleName);

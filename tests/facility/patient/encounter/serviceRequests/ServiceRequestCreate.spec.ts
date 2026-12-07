@@ -16,6 +16,7 @@ import {
   ACTIVITY_DEFINITIONS,
   createServiceRequest,
   reportTypeCombobox,
+  rootCategory,
 } from "./serviceRequest";
 import { locationIdByName, requestCard } from "./specimen";
 
@@ -294,11 +295,7 @@ test.describe("Patient Service Request Tab", () => {
         .getByRole("button", { name: "Select activity definition" })
         .click();
       // Categories only group definitions, so they have no checkbox.
-      const labTests = page.getByRole("treeitem", {
-        name: "Lab Tests",
-        exact: true,
-      });
-      await expect(labTests).toBeVisible();
+      const labTests = await rootCategory(page, "Lab Tests");
       await expect(labTests.getByRole("checkbox")).toHaveCount(0);
       // Clicking a category's name expands it and leaves focus in the search box.
       await labTests.getByText("Lab Tests", { exact: true }).click();
@@ -375,7 +372,8 @@ test.describe("Patient Service Request Tab", () => {
       .getByRole("button", { name: "Select activity definition" })
       .click();
     const tree = page.getByRole("tree");
-    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    const labTests = await rootCategory(page, "Lab Tests");
+    await labTests.getByRole("button", { name: "Expand Lab Tests" }).click();
     await tree.getByRole("checkbox", { name: first, exact: true }).check();
     const cards = block.locator('[data-slot="collapsible"]');
     await expect(cards.filter({ hasText: first })).toBeVisible();
@@ -573,7 +571,8 @@ test.describe("Patient Service Request Tab", () => {
       url.searchParams.has("category");
     await page.route(categoryDefinitions, (route) => route.abort());
     const tree = page.getByRole("tree");
-    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    const labTests = await rootCategory(page, "Lab Tests");
+    await labTests.getByRole("button", { name: "Expand Lab Tests" }).click();
     await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
 
     // Search results don't page by category, so the failure hides while

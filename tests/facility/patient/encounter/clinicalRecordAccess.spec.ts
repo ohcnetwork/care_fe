@@ -35,6 +35,7 @@ import {
   submitForm,
 } from "tests/helper/questionnaire";
 import { questionBlock } from "tests/helper/questionnaireV2";
+import { deleteRoles } from "tests/helper/rbac";
 import {
   apiRequest,
   createRoleUser,
@@ -332,6 +333,8 @@ test.describe("Clinical history access", () => {
       await expect(page.getByText(symptom.display)).toHaveCount(0);
     } finally {
       await context.close();
+      // Other specs count the roles a government organization offers.
+      await deleteRoles([user.role.id]);
     }
   });
 });

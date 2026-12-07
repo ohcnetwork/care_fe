@@ -291,6 +291,11 @@ test.describe("Department members: permissions", () => {
       ["care-fac-admin", "Facility Admin"],
       ["care-nurse", "Nurse"],
     ]) {
+      // Other specs add many users to Administration, so the list (12 a
+      // page) is searched for each.
+      await page
+        .getByRole("textbox", { name: "Search by username" })
+        .fill(username);
       // The fixture users also hold a same-named responsibility, shown as a
       // badge after the role line: the first match is the department role.
       await expect(

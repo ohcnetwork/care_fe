@@ -75,7 +75,9 @@ test.describe("Service accounts of a department", () => {
         .filter({ hasText: "Select Role" })
         .click();
       // A department offers Volunteer, Doctor, Nurse, Staff, Pharmacist,
-      // Administrator and Facility Admin.
+      // Administrator and Facility Admin. The list shows the newest roles
+      // first, 10 at a time, and other specs add Facility roles, so each is
+      // looked up by name.
       for (const role of [
         "Volunteer",
         "Doctor",
@@ -85,6 +87,7 @@ test.describe("Service accounts of a department", () => {
         "Administrator",
         "Facility Admin",
       ]) {
+        await page.getByRole("combobox", { name: "Search Roles" }).fill(role);
         await expect(
           page.getByRole("option", { name: new RegExp(`^${role}\\b`) }),
         ).toBeVisible();
