@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
+import { pickDosageForm } from "tests/helper/productKnowledge";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Use the authenticated state
@@ -36,12 +37,7 @@ async function createProduct(page: Page, facilityId: string): Promise<string> {
   await page.getByRole("option", { name: baseUnit }).click();
   await page.keyboard.press("Escape");
 
-  await page
-    .getByRole("combobox", { name: /dosage form/i })
-    .scrollIntoViewIfNeeded();
-  await page.getByRole("combobox", { name: /dosage form/i }).click();
-  await page.getByPlaceholder("Select Dosage Form").fill(dosageForm);
-  await page.getByRole("option").first().click();
+  await pickDosageForm(page, dosageForm);
   await page.getByRole("button", { name: /create/i }).click();
 
   await expect(page.getByText(/created successfully/i)).toBeVisible();

@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
+import { pickDosageForm } from "tests/helper/productKnowledge";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -139,13 +140,7 @@ test.describe("Product Knowledge Creation", () => {
     await page.getByRole("option", { name: baseUnit }).click();
     await page.keyboard.press("Escape");
 
-    // Scroll to Dosage Form if not visible
-    await page
-      .getByRole("combobox", { name: /dosage form/i })
-      .scrollIntoViewIfNeeded();
-    await page.getByRole("combobox", { name: /dosage form/i }).click();
-    await page.getByPlaceholder("Select Dosage Form").fill(dosageForm);
-    await page.getByRole("option").first().click();
+    await pickDosageForm(page, dosageForm);
     await page.getByRole("button", { name: /create/i }).click();
 
     await expect(page.getByText(/created successfully/i)).toBeVisible();
@@ -197,10 +192,7 @@ test.describe("Product Knowledge Creation", () => {
     await page.getByRole("textbox", { name: "Note" }).fill(storageGuidelines);
     await page.getByRole("spinbutton", { name: "Duration Value" }).fill("2");
 
-    // Dosage form
-    await page.getByRole("combobox", { name: /dosage form/i }).click();
-    await page.getByPlaceholder("Select Dosage Form").fill(dosageForm);
-    await page.getByRole("option").first().click();
+    await pickDosageForm(page, dosageForm);
     await page.getByRole("button", { name: /create/i }).click();
 
     await expect(page.getByText(/created successfully/i)).toBeVisible();
