@@ -21,7 +21,7 @@ test.use({ storageState: "tests/.auth/user.json" });
 async function setUpBill(page: Page, request: APIRequestContext) {
   const facilityId = getFacilityId();
   const locationsResponse = await request.get(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
     { headers: getApiHeaders() },
   );
   expect(locationsResponse.ok()).toBe(true);

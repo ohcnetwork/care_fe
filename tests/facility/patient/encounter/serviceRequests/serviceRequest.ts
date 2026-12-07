@@ -40,6 +40,26 @@ export function reportTypeCombobox(page: Page) {
   });
 }
 
+/**
+ * The open activity definition picker's top-level category with this name,
+ * once loaded. The picker lists the newest categories first, 20 at a time,
+ * and loads more as it scrolls; other specs add categories to the fixture
+ * facility, so it scrolls until the category is listed.
+ */
+export async function rootCategory(page: Page, name: string) {
+  const tree = page.getByRole("tree");
+  const category = tree.getByRole("treeitem", { name, exact: true });
+  await expect(async () => {
+    const items = tree.getByRole("treeitem");
+    if ((await category.count()) === 0 && (await items.count()) > 0) {
+      await items.last().hover();
+      await page.mouse.wheel(0, 1000);
+    }
+    await expect(category).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+  return category;
+}
+
 export function generateServiceRequestTestData(
   allFields: boolean = false,
 ): ServiceRequestTestData {

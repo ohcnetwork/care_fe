@@ -97,7 +97,7 @@ export async function createExternalDeliveryDraft(
     results: { id: string; name: string }[];
   }>(
     await page.request.get(
-      `${apiUrl}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+      `${apiUrl}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
       { headers },
     ),
   );

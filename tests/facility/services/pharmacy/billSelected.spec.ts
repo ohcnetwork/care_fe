@@ -13,7 +13,7 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
   const facilityId = getFacilityId();
   const headers = getApiHeaders();
   const locationsResponse = await request.get(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
     { headers },
   );
   expect(locationsResponse.ok()).toBe(true);
