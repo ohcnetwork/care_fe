@@ -66,7 +66,7 @@ function evaluateModule(result: Awaited<ReturnType<typeof transform>>) {
       if (specifier === "react/jsx-runtime") return jsxRuntime;
       assert.equal(specifier, "@/lib/override");
       return {
-        register(name: string, base: Component) {
+        autoRegister(name: string, base: Component) {
           const registered = () => null;
           registrations.push({ name, base, registered });
           return registered;
