@@ -2866,7 +2866,7 @@ test("studio customises vitals rows with names and ranges, keeping the rest", as
 
   await test.step("Keep critical limits outside the normal range", async () => {
     const criticalBelow = rows.getByRole("textbox", {
-      name: "Critical below",
+      name: "Critical at or below",
       exact: true,
     });
     await criticalBelow.fill("60");
@@ -2925,10 +2925,10 @@ test("studio customises vitals rows with names and ranges, keeping the rest", as
           {
             conditions: [{ metric: "patient_age", operation: "in_range" }],
             ranges: [
-              { min: 50, max: 100, interpretation: { code: { code: "N" } } },
-              { min: 40, max: 50, interpretation: { code: { code: "L" } } },
-              { min: 100, max: 130, interpretation: { code: { code: "H" } } },
               { max: 40, interpretation: { code: { code: "LL" } } },
+              { min: 40, max: 50, interpretation: { code: { code: "L" } } },
+              { min: 50, max: 100, interpretation: { code: { code: "N" } } },
+              { min: 100, max: 130, interpretation: { code: { code: "H" } } },
               { min: 130, interpretation: { code: { code: "HH" } } },
             ],
           },
@@ -3061,7 +3061,7 @@ test("studio adds ranges for patients with a tag, above the adult ones", async (
     await expect(
       pregnancy.getByText(/patient tag\(s\): Pregnant/),
     ).toBeVisible();
-    await pregnancy.getByRole("textbox", { name: "Normal from" }).fill("60");
+    await pregnancy.getByRole("textbox", { name: "Normal above" }).fill("60");
     await pregnancy.getByRole("textbox", { name: "Normal to" }).fill("120");
   });
 
@@ -3094,8 +3094,9 @@ test("studio adds ranges for patients with a tag, above the adult ones", async (
             value: { value: pregnant.id, value_type: "patient" },
           },
         ],
-        // A normal range, with low and high beyond it.
+        // A normal range, with low and high beyond it, lowest first.
         ranges: [
+          expect.objectContaining({ max: 60 }),
           expect.objectContaining({
             min: 60,
             max: 120,
@@ -3103,7 +3104,6 @@ test("studio adds ranges for patients with a tag, above the adult ones", async (
               code: expect.objectContaining({ code: "N" }),
             }),
           }),
-          expect.objectContaining({ max: 60 }),
           expect.objectContaining({ min: 120 }),
         ],
       },

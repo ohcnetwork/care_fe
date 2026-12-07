@@ -84,8 +84,9 @@ export function toThresholds(
 }
 
 /**
- * The ranges for limits. The normal band comes first, so a reading on a
- * limit is in the band inside it: "low below 50" leaves 50 normal.
+ * The ranges for limits, lowest first. The first range that holds a reading
+ * wins, so each range holds its upper limit, as in plots.json and NEWS2: a
+ * pulse of 40 is critical, 50 low, 90 normal and 130 high.
  */
 export function fromThresholds(
   { criticalBelow, normalFrom, normalTo, criticalAbove }: RangeThresholds,
@@ -111,19 +112,19 @@ export function fromThresholds(
   const ranges: MeasurementRange[] = [];
   const from = normalFrom ?? criticalBelow;
   const to = normalTo ?? criticalAbove;
-  if (from !== undefined || to !== undefined) {
-    ranges.push(band("N", "plot_legend_normal", from, to));
+  if (criticalBelow !== undefined) {
+    ranges.push(band("LL", "plot_flag_critical_low", undefined, criticalBelow));
   }
   // A band between two equal limits holds nothing. Limits out of order still
   // make their bands, so the form keeps them while the error is fixed.
   if (normalFrom !== undefined && criticalBelow !== normalFrom) {
     ranges.push(band("L", "plot_flag_low", criticalBelow, normalFrom));
   }
+  if (from !== undefined || to !== undefined) {
+    ranges.push(band("N", "plot_legend_normal", from, to));
+  }
   if (normalTo !== undefined && normalTo !== criticalAbove) {
     ranges.push(band("H", "plot_flag_high", normalTo, criticalAbove));
-  }
-  if (criticalBelow !== undefined) {
-    ranges.push(band("LL", "plot_flag_critical_low", undefined, criticalBelow));
   }
   if (criticalAbove !== undefined) {
     ranges.push(
