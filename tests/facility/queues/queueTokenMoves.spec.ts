@@ -114,14 +114,17 @@ test.describe("Moving tokens on the queue board", () => {
         tokenCard(sectionTwo, moved.patientName),
         "Move to Calling",
       );
+      // The card moves from Now Serving to the calls of the same service
+      // point, each a list of its own that reloads on its own: wait until
+      // Now Serving has let it go, then read the one card left.
+      await expect(
+        sectionTwo.getByText("No patient is being served", { exact: true }),
+      ).toBeVisible();
       await expectTokenLabel(
         tokenCard(sectionTwo, moved.patientName),
         "Call Next",
         moved.number,
       );
-      await expect(
-        sectionTwo.getByText("No patient is being served", { exact: true }),
-      ).toBeVisible();
     });
 
     await test.step("Call to another service point moves the call there", async () => {

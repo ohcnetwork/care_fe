@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectToast, selectFromValueSet } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -73,6 +73,23 @@ test.describe("Observation Definition Form with Interpretation", () => {
     });
   }
 
+  /**
+   * Adds a condition to the open rule and returns it. Add does nothing until
+   * the sheet has loaded the condition metrics, and it shows no loading
+   * state, so click it again until the condition is there.
+   */
+  async function addCondition(scope: Page | Locator, conditionNumber: number) {
+    const condition = scope.getByTitle(`Condition ${conditionNumber}`);
+    const add = scope
+      .getByText("ConditionsAdd")
+      .getByRole("button", { name: "Add" });
+    await expect(async () => {
+      if ((await condition.count()) === 0) await add.click();
+      await expect(condition).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    return condition;
+  }
+
   // Helper to add condition with Patient Gender
   async function addGenderCondition(
     page: Page,
@@ -81,11 +98,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
   ) {
     await test.step("Add gender condition", async () => {
       // A new rule starts without conditions: add this one.
-      await page
-        .getByText("ConditionsAdd")
-        .getByRole("button", { name: "Add" })
-        .click();
-      const conditionSelector = page.getByTitle(`Condition ${conditionNumber}`);
+      const conditionSelector = await addCondition(page, conditionNumber);
       // Select metric type
       await conditionSelector
         .getByRole("combobox")
@@ -279,10 +292,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
     await addGenderCondition(page, 1, "Male");
 
     // Add condition - Patient Age
-    await page
-      .getByText("ConditionsAdd")
-      .getByRole("button", { name: "Add" })
-      .click();
+    await addCondition(page, 2);
 
     await addAgeCondition(page, 2, "in_range", undefined, 18, 65, "Years");
 
@@ -610,10 +620,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
       await addGenderCondition(page, 1, "Male");
 
       // Add second condition - Age
-      await page
-        .getByText("ConditionsAdd")
-        .getByRole("button", { name: "Add" })
-        .click();
+      await addCondition(page, 2);
       await addAgeCondition(page, 2, "in_range", undefined, 18, 65, "Years");
 
       // Add first range
@@ -795,11 +802,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
       await page.getByRole("button", { name: "Add Interpretation" }).click();
       await addNumericRange(page, 1, false, "Normal", 0, 100);
 
-      await page
-        .getByText("ConditionsAdd")
-        .getByRole("button", { name: "Add" })
-        .click();
-      const conditionSelector = page.getByTitle(`Condition 1`);
+      const conditionSelector = await addCondition(page, 1);
 
       // Select metric type
       await conditionSelector
@@ -1012,11 +1015,7 @@ test.describe("Observation Definition Form with Interpretation", () => {
       const title = sheet.getByPlaceholder("Untitled interpretation rule");
       await expect(title).toHaveValue("");
       await title.fill("Inpatient rule");
-      await sheet
-        .getByText("ConditionsAdd")
-        .getByRole("button", { name: "Add" })
-        .click();
-      const condition = sheet.getByTitle("Condition 1");
+      const condition = await addCondition(sheet, 1);
       await condition.getByRole("combobox").nth(0).click();
       await page.getByRole("option", { name: "Encounter Class" }).click();
       await condition.getByRole("combobox").nth(1).click();
