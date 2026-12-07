@@ -72,6 +72,8 @@ export interface ObservationBase {
 }
 
 export interface ObservationListRead extends ObservationBase {
+  /** Entered directly, not through a questionnaire or diagnostic report. */
+  is_random?: boolean;
   created_by: UserReadMinimal;
   updated_by: UserReadMinimal;
   data_entered_by?: UserReadMinimal | null;
@@ -82,6 +84,16 @@ export interface ObservationRead extends ObservationListRead {
 }
 
 export type ObservationCreate = Omit<ObservationBase, "id">;
+
+/** An observation entered directly, without a questionnaire. */
+export interface ObservationDirectCreate {
+  encounter: string;
+  main_code: Code;
+  effective_datetime: string;
+  value_type: QuestionType;
+  value: QuestionnaireSubmitResultValue;
+  note?: string;
+}
 
 export type ObservationUpsert = Omit<
   ObservationBase,

@@ -1,29 +1,47 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import type { TFunction } from "i18next";
 import {
   ArrowDownRight,
   ArrowUpRight,
   History,
+  Plus,
   TriangleAlert,
 } from "lucide-react";
 import { ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 
 import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDetailSheet";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
 
+import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { formatDateTime, formatName } from "@/Utils/utils";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
+import {
+  AddVitalsSheet,
+  refreshObservations,
+  vitalEntries,
+} from "@/pages/Encounters/widgets/AddVitalsSheet";
 import type { Code } from "@/types/base/code/code";
 import {
   ObservationAnalyzeGroup,
@@ -46,6 +64,8 @@ interface EncounterVitalsWidgetProps {
   /** Omit on history pages to show the patient's latest readings. */
   encounterId?: string;
   canRead: boolean;
+  /** Without write access, the panel offers no add or correct actions. */
+  readOnly?: boolean;
   title?: string;
   showEmpty?: boolean;
   config?: Record<string, unknown>;
@@ -55,6 +75,7 @@ export function EncounterVitalsWidget({
   patientId,
   encounterId,
   canRead: canReadClinicalData,
+  readOnly = true,
   title,
   showEmpty = false,
   config = {},
@@ -107,6 +128,7 @@ export function EncounterVitalsWidget({
       }
       title={heading}
       showEmpty={showEmpty}
+      readOnly={readOnly || !encounterId}
     />
   );
 }
@@ -133,6 +155,7 @@ interface VitalCell {
 interface VitalRow {
   code: Code;
   codes: Code[];
+  latest?: ObservationListRead;
   unit?: string;
   range?: string;
   cells: Map<number, VitalCell>;
@@ -242,6 +265,7 @@ function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
     return {
       code,
       codes,
+      latest,
       unit: latest ? readingValue(latest).unit : undefined,
       range: latest ? rangeText(latest) : undefined,
       cells,
@@ -262,10 +286,13 @@ function useDefaultVitalRows(enabled: boolean) {
 function VitalsPanel({
   title,
   actions,
+  overlays,
   children,
 }: {
   title: string;
   actions?: ReactNode;
+  /** Sheets and dialogs; kept outside the panel so collapsing keeps them. */
+  overlays?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -279,6 +306,7 @@ function VitalsPanel({
       >
         {children}
       </EncounterAccordionLayout>
+      {overlays}
     </section>
   );
 }
@@ -289,15 +317,23 @@ function VitalsMatrix({
   specs,
   title,
   showEmpty,
+  readOnly,
 }: {
   patientId: string;
   encounterId?: string;
   specs: VitalRowSpec[];
   title: string;
   showEmpty: boolean;
+  readOnly: boolean;
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [abnormalOnly, setAbnormalOnly] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [errorTarget, setErrorTarget] = useState<{
+    row: VitalRow;
+    cell: VitalCell;
+  }>();
   const codes = useMemo(
     () =>
       specs
@@ -337,8 +373,23 @@ function VitalsMatrix({
   const shownRows =
     abnormalOnly && abnormalRows ? rows.filter(isAbnormal) : rows;
   const loading = isLoading && codes.length > 0;
+  const entries = useMemo(() => vitalEntries(rows), [rows]);
+  const writable = !readOnly && !!encounterId;
+  const canAdd = writable && !loading && !isError && entries.length > 0;
+  const markError = useMutation({
+    mutationFn: (id: string) =>
+      mutate(observationApi.delete, { pathParams: { patientId, id } })(
+        undefined,
+      ),
+    onSuccess: () => {
+      refreshObservations(queryClient, patientId);
+      toast.success(t("vitals_marked_entered_in_error"));
+      setErrorTarget(undefined);
+    },
+  });
 
-  if (!loading && !isError && !columns.length && !showEmpty) return null;
+  if (!loading && !isError && !columns.length && !showEmpty && !canAdd)
+    return null;
 
   const latestCell = visibleColumns[0]
     ? rows
@@ -352,7 +403,8 @@ function VitalsMatrix({
       )
     : undefined;
 
-  const actions = columns.length ? (
+  const hasActions = columns.length > 0 || canAdd;
+  const actions = hasActions ? (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
       {abnormalRows > 0 && (
         <label className="flex cursor-pointer items-center gap-2 text-xs text-soft-foreground">
@@ -364,27 +416,104 @@ function VitalsMatrix({
           {t("workspace_vitals_abnormal_only")}
         </label>
       )}
-      <ObservationDetailSheet
-        codes={codes}
-        title={title}
-        patientId={patientId}
-        encounterId={encounterId}
-        trigger={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 px-2 text-xs text-soft-foreground"
-          >
-            <History className="size-3.5" aria-hidden="true" />
-            {t("workspace_vitals_all_readings")}
-          </Button>
-        }
-      />
+      {columns.length > 0 && (
+        <ObservationDetailSheet
+          codes={codes}
+          title={title}
+          patientId={patientId}
+          encounterId={encounterId}
+          trigger={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 px-2 text-xs text-soft-foreground"
+            >
+              <History className="size-3.5" aria-hidden="true" />
+              {t("workspace_vitals_all_readings")}
+            </Button>
+          }
+        />
+      )}
+      {canAdd && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1.5 px-2 text-xs"
+          onClick={() => setAdding(true)}
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          {t("vitals_add")}
+        </Button>
+      )}
     </div>
   ) : undefined;
+  const errorReading = errorTarget?.cell;
+
+  const overlays = (
+    <>
+      {writable && encounterId && (
+        <AddVitalsSheet
+          open={adding}
+          onOpenChange={setAdding}
+          patientId={patientId}
+          encounterId={encounterId}
+          entries={entries}
+        />
+      )}
+      <AlertDialog
+        open={!!errorTarget}
+        onOpenChange={(open) => {
+          if (!open && !markError.isPending) setErrorTarget(undefined);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("vitals_mark_entered_in_error_title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {errorTarget &&
+                errorReading &&
+                t("vitals_mark_entered_in_error_description", {
+                  name:
+                    errorTarget.row.code.display ?? errorTarget.row.code.code,
+                  value: [errorReading.text, errorReading.unit]
+                    .filter(Boolean)
+                    .join(" "),
+                  time: formatDateTime(
+                    errorReading.observation.effective_datetime,
+                  ),
+                  user: formatName(
+                    errorReading.observation.data_entered_by ??
+                      errorReading.observation.created_by,
+                  ),
+                })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={markError.isPending}>
+              {t("cancel")}
+            </AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={markError.isPending}
+              onClick={() => {
+                if (errorReading) markError.mutate(errorReading.observation.id);
+              }}
+            >
+              {markError.isPending && (
+                <Spinner className="size-4 animate-spin" aria-hidden="true" />
+              )}
+              {t("vitals_mark_entered_in_error")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
 
   return (
-    <VitalsPanel title={title} actions={actions}>
+    <VitalsPanel title={title} actions={actions} overlays={overlays}>
       {loading ? (
         <div role="status" aria-label={t("loading")}>
           <Skeleton className="h-24 w-full" />
@@ -492,6 +621,11 @@ function VitalsMatrix({
                         cell={row.cells.get(column.key)}
                         rowUnit={row.unit}
                         latest={index === 0}
+                        onMarkError={
+                          writable
+                            ? (cell) => setErrorTarget({ row, cell })
+                            : undefined
+                        }
                       />
                     ))}
                   </tr>
@@ -527,10 +661,13 @@ function VitalMatrixCell({
   cell,
   rowUnit,
   latest,
+  onMarkError,
 }: {
   cell?: VitalCell;
   rowUnit?: string;
   latest: boolean;
+  /** Offered for readings entered directly, which can be corrected. */
+  onMarkError?: (cell: VitalCell) => void;
 }) {
   const { t } = useTranslation();
   if (!cell) {
@@ -547,6 +684,20 @@ function VitalMatrixCell({
     );
   }
   const FlagIcon = cell.flag ? FLAG_ICONS[cell.flag] : undefined;
+  const reading = (
+    <span className="inline-flex items-center justify-end gap-1">
+      {cell.text}
+      {cell.unit && cell.unit !== rowUnit && (
+        <span className="whitespace-pre text-xs text-placeholder-foreground">
+          {" "}
+          {cell.unit}
+        </span>
+      )}
+      {FlagIcon && (
+        <FlagIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      )}
+    </span>
+  );
   return (
     <td
       title={cell.interpretation}
@@ -568,18 +719,21 @@ function VitalMatrixCell({
             : "text-muted-foreground",
       )}
     >
-      <span className="inline-flex items-center justify-end gap-1">
-        {cell.text}
-        {cell.unit && cell.unit !== rowUnit && (
-          <span className="whitespace-pre text-xs text-placeholder-foreground">
-            {" "}
-            {cell.unit}
-          </span>
-        )}
-        {FlagIcon && (
-          <FlagIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        )}
-      </span>
+      {onMarkError && cell.observation.is_random ? (
+        <button
+          type="button"
+          title={t("vitals_entered_directly_hint")}
+          aria-label={t("vitals_mark_entered_in_error_label", {
+            value: [cell.text, cell.unit].filter(Boolean).join(" "),
+          })}
+          onClick={() => onMarkError(cell)}
+          className="rounded-sm underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {reading}
+        </button>
+      ) : (
+        reading
+      )}
     </td>
   );
 }

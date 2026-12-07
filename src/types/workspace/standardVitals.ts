@@ -8,6 +8,46 @@ export interface VitalRowSpec {
 }
 
 const LOINC = "http://loinc.org";
+const UCUM = "http://unitsofmeasure.org";
+
+export const CELSIUS: Code = {
+  system: UCUM,
+  code: "Cel",
+  display: "degree Celsius",
+};
+export const FAHRENHEIT: Code = {
+  system: UCUM,
+  code: "[degF]",
+  display: "degree Fahrenheit",
+};
+
+const MM_HG: Code = {
+  system: UCUM,
+  code: "mm[Hg]",
+  display: "millimeter of mercury",
+};
+const PER_MINUTE: Code = { system: UCUM, code: "/min", display: "per minute" };
+const PERCENT: Code = { system: UCUM, code: "%", display: "percent" };
+
+/** The UCUM unit a directly entered standard vital is recorded in. */
+const STANDARD_VITAL_UNITS: Record<string, Code> = {
+  "8480-6": MM_HG,
+  "8462-4": MM_HG,
+  "8867-4": PER_MINUTE,
+  "8310-5": CELSIUS,
+  "9279-1": PER_MINUTE,
+  "2708-6": PERCENT,
+  "59408-5": PERCENT,
+  "20564-1": PERCENT,
+};
+
+export function standardVitalUnit(code: Pick<Code, "system" | "code">) {
+  return code.system === LOINC ? STANDARD_VITAL_UNITS[code.code] : undefined;
+}
+
+export function isBodyTemperature(code: Pick<Code, "system" | "code">) {
+  return code.system === LOINC && code.code === "8310-5";
+}
 
 /**
  * The standard vital signs, in display order. Primary parameters also chart
