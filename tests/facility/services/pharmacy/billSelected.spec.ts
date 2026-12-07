@@ -78,5 +78,5 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
   await expect(
     page.getByRole("dialog", { name: "Collect Payment" }),
   ).toBeVisible();
-  await expect(page.getByText("Paracetamol", { exact: true })).toBeVisible();
+  await expect(page.getByText(SEEDED_MEDICINES.paracetamol.name)).toBeVisible();
 });
