@@ -46,7 +46,8 @@ const shownPhone = (phone: string) =>
 /**
  * Opens Search patients and waits for the facility: the search recognises
  * a full phone number (and looks it up at once) only with the facility's
- * identifier configs loaded.
+ * identifier configs loaded. Returns the names of the deployment-wide
+ * identifiers the page got with the facility.
  */
 async function openSearch(page: Page, facilityId: string) {
   const facilityLoaded = page.waitForResponse(
@@ -55,10 +56,15 @@ async function openSearch(page: Page, facilityId: string) {
       response.ok(),
   );
   await page.goto(`/facility/${facilityId}/patients`);
-  await facilityLoaded;
+  const facility: {
+    patient_instance_identifier_configs: { config: { display: string } }[];
+  } = await (await facilityLoaded).json();
   await expect(
     page.getByRole("heading", { name: "Search patients", exact: true }),
   ).toBeVisible();
+  return facility.patient_instance_identifier_configs.map(
+    ({ config }) => config.display,
+  );
 }
 
 async function searchByPhone(page: Page, patient: SeededPatient) {
@@ -477,7 +483,10 @@ test.describe("Search by another identifier", () => {
     });
 
     await test.step("Pick the identifier in the field selector", async () => {
-      await openSearch(page, facility.id);
+      // The fixture's phone number is the only deployment-wide identifier,
+      // but other specs make their own active for a while.
+      const deploymentWide = await openSearch(page, facility.id);
+      expect(deploymentWide).toContain("Patient Phone Number");
       const field = page.getByRole("combobox", {
         name: "Search field",
         exact: true,
@@ -486,7 +495,7 @@ test.describe("Search by another identifier", () => {
       await field.click();
       await expect(page.getByRole("option")).toHaveText([
         "Auto",
-        "Patient Phone Number",
+        ...deploymentWide,
         display,
       ]);
       await page.getByRole("option", { name: display, exact: true }).click();

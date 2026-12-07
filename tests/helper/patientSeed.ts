@@ -258,6 +258,29 @@ export async function setIdentifierConfigStatus(
   );
 }
 
+/**
+ * Sets inactive the deployment-wide identifier config with this system, if
+ * there is one, e.g. one a test created on the admin page. Configs can't be
+ * deleted, and an active one shows on every registration form and patient
+ * search. `display` is (part of) its display name, to find it.
+ */
+export async function deactivateIdentifierConfig({
+  display,
+  system,
+}: {
+  display: string;
+  system: string;
+}): Promise<void> {
+  const { results } = await apiRequest<Paginated<IdentifierConfig>>(
+    `/api/v1/patient_identifier_config/?display=${encodeURIComponent(display)}&limit=100`,
+  );
+  for (const config of results) {
+    if (config.config.system === system && config.status !== "inactive") {
+      await setIdentifierConfigStatus(config, "inactive");
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Users assigned to a patient
 // ---------------------------------------------------------------------------

@@ -325,11 +325,15 @@ test.describe("Manage a patient's identifiers", () => {
       await openRegistration(page);
 
       await test.step("The field cannot be typed in", async () => {
-        const field = additionalDetailsSection(page).getByPlaceholder(
+        // Found by its name: a generated identifier another spec makes active
+        // meanwhile has the same placeholder.
+        const field = identifierInput(additionalDetailsSection(page), display);
+        await expect(field).toHaveAccessibleName(display);
+        await expect(field).toHaveAttribute(
+          "placeholder",
           "Auto-generated on Save",
         );
         await expect(field).toBeDisabled();
-        await expect(field).toHaveAccessibleName(display);
       });
 
       const patientId = await test.step("Care fills it on save", async () => {
