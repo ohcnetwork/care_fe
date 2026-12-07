@@ -30,6 +30,7 @@ import { usePathname } from "@/lib/router/location";
 import { navigate } from "@/lib/router/navigate";
 import { getRouter } from "@/lib/router/routerRef";
 
+import { getPatientToken } from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { userAtom } from "@/atoms/user-atom";
@@ -87,10 +88,8 @@ export default function AuthUserProvider({ children }: Props) {
     localStorage.getItem(LocalStorageKeys.accessToken),
   );
   const path = usePathname();
-  const [patientToken, setPatientTokenState] = useState<TokenData | null>(
-    JSON.parse(
-      localStorage.getItem(LocalStorageKeys.patientTokenKey) || "null",
-    ),
+  const [patientToken, setPatientTokenState] = useState<TokenData | null>(() =>
+    getPatientToken(LocalStorageKeys.patientTokenKey),
   );
 
   // Mirrors of the token state, updated in the same call as the state, so

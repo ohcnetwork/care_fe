@@ -32,11 +32,11 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 
 import { LocalStorageKeys } from "@/common/constants";
 
+import { getPatientToken } from "@/Utils/patientToken";
 import query from "@/Utils/request/query";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
-import { TokenData } from "@/types/otp/otp";
 
 const { customLogo, stateLogo, mainLogo } = careConfig;
 
@@ -48,12 +48,11 @@ export function LandingPage() {
     useState<Organization | null>(null);
   const searchAnchor = useComboboxAnchor();
   const signOut = usePatientSignOut();
-  const tokenData: TokenData = JSON.parse(
-    localStorage.getItem(LocalStorageKeys.patientTokenKey) || "{}",
-  );
+  const tokenData = getPatientToken(LocalStorageKeys.patientTokenKey);
 
   const isLoggedIn =
-    tokenData.token &&
+    tokenData !== null &&
+    !!tokenData.token &&
     Object.keys(tokenData).length > 0 &&
     dayjs(tokenData.createdAt).isAfter(dayjs().subtract(14, "minutes"));
   const { data: organizationsResponse } = useQuery({
@@ -100,7 +99,7 @@ export function LandingPage() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem className="text-xs text-gray-500">
                       <span className="font-medium">
-                        {tokenData.phoneNumber}
+                        {tokenData?.phoneNumber}
                       </span>
                     </DropdownMenuItem>
                     <DropdownMenuItem

@@ -19,18 +19,17 @@ import { LocalStorageKeys } from "@/common/constants";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { TokenData } from "@/types/otp/otp";
+import { getPatientToken } from "@/Utils/patientToken";
 
 export const LoginHeader = () => {
   const { t } = useTranslation();
   const signOut = usePatientSignOut();
 
-  const tokenData: TokenData = JSON.parse(
-    localStorage.getItem(LocalStorageKeys.patientTokenKey) || "{}",
-  );
+  const tokenData = getPatientToken(LocalStorageKeys.patientTokenKey);
 
   const isLoggedIn =
-    tokenData.token &&
+    tokenData !== null &&
+    !!tokenData.token &&
     Object.keys(tokenData).length > 0 &&
     dayjs(tokenData.createdAt).isAfter(dayjs().subtract(14, "minutes"));
 
@@ -53,7 +52,7 @@ export const LoginHeader = () => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem className="text-xs text-gray-500">
-                <span className="font-medium">{tokenData.phoneNumber}</span>
+                <span className="font-medium">{tokenData?.phoneNumber}</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="text-red-600 focus:text-red-600 cursor-pointer"
