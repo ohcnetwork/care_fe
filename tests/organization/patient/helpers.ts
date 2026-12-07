@@ -23,12 +23,11 @@ export async function getPatientNameFromCard(page: Page): Promise<string> {
  * Navigate to an organization's patient page
  * Goes through: Home -> Governance -> Organization -> Patients -> First Patient
  */
-export async function navigateToOrganizationPatient(page: Page) {
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: /facility with patients/i })
-    .first()
-    .click();
+export async function navigateToOrganizationPatient(
+  page: Page,
+  facilityId: string,
+) {
+  await page.goto(`/facility/${facilityId}/overview`);
 
   // The sidebar may already be expanded; only expand it when collapsed.
   const sidebarToggle = page.getByRole("button", {

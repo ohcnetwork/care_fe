@@ -83,6 +83,7 @@ export const responsesConfigSchema = z.strictObject({
     // JSON Schema cannot express trimming; require a non-whitespace character.
     .meta({ pattern: "\\S" })
     .optional(),
+  include_other_encounters: z.boolean().optional(),
   only_unstructured: z.boolean().optional(),
   role: z.uuid().optional(),
   authored_by: z.enum(["anyone", "me"]).optional(),
@@ -188,6 +189,11 @@ function responsesSchema(t: TFunction): JSONSchema2020 {
       questionnaire_slug: {
         ...properties.questionnaire_slug,
         title: t("workspace_widget_form_slug"),
+      },
+      include_other_encounters: {
+        ...properties.include_other_encounters,
+        title: t("workspace_widget_include_other_encounters"),
+        description: t("workspace_widget_include_other_encounters_hint"),
       },
       only_unstructured: {
         ...properties.only_unstructured,

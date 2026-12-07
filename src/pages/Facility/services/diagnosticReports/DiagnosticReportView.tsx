@@ -41,7 +41,7 @@ export default function DiagnosticReportView({
 }) {
   const { t } = useTranslation();
   const [historyOpen, setHistoryOpen] = useState(false);
-  useShortcutSubContext("facility:service");
+  useShortcutSubContext("facility:service:report");
 
   const { data: report, isLoading } = useQuery({
     queryKey: ["diagnosticReport", diagnosticReportId],

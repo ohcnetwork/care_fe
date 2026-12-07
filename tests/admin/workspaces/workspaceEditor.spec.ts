@@ -748,6 +748,7 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
                   questionnaire_slug: "daily-progress-note",
                   limit: 1,
                   only_unstructured: true,
+                  include_other_encounters: true,
                   role: api.roleOrganizations[0].id,
                 },
               },
@@ -884,6 +885,9 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     await dailyNote.click();
     await settings
       .getByRole("checkbox", { name: "Form responses only", exact: true })
+      .check();
+    await settings
+      .getByRole("checkbox", { name: "Include other encounters", exact: true })
       .check();
     await settings
       .getByRole("combobox", { name: "Author role", exact: true })
@@ -1079,6 +1083,12 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     await expect(
       settings.getByRole("checkbox", {
         name: "Form responses only",
+        exact: true,
+      }),
+    ).toBeChecked();
+    await expect(
+      settings.getByRole("checkbox", {
+        name: "Include other encounters",
         exact: true,
       }),
     ).toBeChecked();
@@ -2671,6 +2681,7 @@ test("history screens reject encounter status filters and offer to clear them", 
                 visible_when: { "encounter.status": ["in_progress"] },
               },
               { type: "allergies", title: "Allergy history" },
+              { type: "questionnaire_responses", title: "Earlier notes" },
             ],
           },
         ],
@@ -2691,6 +2702,22 @@ test("history screens reject encounter status filters and offer to clear them", 
   const settings = sectionSettings(page);
   await expect(
     settings.getByRole("combobox", { name: "Show this section", exact: true }),
+  ).toHaveCount(0);
+  await closeSectionSettings(page);
+
+  // History screens already list every encounter's responses.
+  await openSectionSettings(page, "Earlier notes");
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Form responses only",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Include other encounters",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await closeSectionSettings(page);
 
@@ -2760,6 +2787,7 @@ test("history screens reject encounter status filters and offer to clear them", 
               widgets: [
                 { type: "diagnosis", title: "Past diagnoses" },
                 { type: "allergies", title: "Allergy history" },
+                { type: "questionnaire_responses", title: "Earlier notes" },
               ],
             },
           ],
