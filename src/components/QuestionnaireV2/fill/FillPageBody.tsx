@@ -169,7 +169,7 @@ export function FillPageBody({
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
   const [railHost, setRailHost] = useState<HTMLElement | null>(null);
   const [scrollHost, setScrollHost] = useState<HTMLElement | null>(null);
-  const [actionsHeight, setActionsHeight] = useState(0);
+  const [stickyHeight, setStickyHeight] = useState(0);
 
   // The renderer's flat subject view. Memoized on its PRIMITIVES: the
   // union arrives as a fresh object literal from the route element on
@@ -485,7 +485,7 @@ export function FillPageBody({
       <div className="flex min-h-0 flex-1 flex-col bg-white">
         <FillOutlineNavProvider
           scrollContainer={scrollHost}
-          stickyHeaderHeight={actionsHeight}
+          stickyHeaderHeight={stickyHeight}
         >
           <div className="relative flex min-h-0 flex-1">
             <FillOutlineOverlay
@@ -495,10 +495,10 @@ export function FillPageBody({
             <section
               ref={setScrollHost}
               aria-label={t("form_canvas")}
-              className="relative min-w-0 flex-1 space-y-4 px-4 py-3 md:overflow-y-auto md:px-8 [&_[data-question-id]]:scroll-mt-[calc(var(--fill-shell-header-height)+var(--fill-actions-height)+0.75rem)] md:[&_[data-question-id]]:scroll-mt-[calc(var(--fill-actions-height)+0.75rem)]"
+              className="relative min-w-0 flex-1 space-y-4 px-4 py-3 md:overflow-y-auto md:px-8 [&_[data-question-id]]:scroll-mt-[calc(var(--fill-shell-header-height)+var(--fill-sticky-height)+0.75rem)] md:[&_[data-question-id]]:scroll-mt-[calc(var(--fill-sticky-height)+0.75rem)]"
               style={
                 {
-                  "--fill-actions-height": `${actionsHeight}px`,
+                  "--fill-sticky-height": `${stickyHeight}px`,
                 } as CSSProperties
               }
             >
@@ -507,7 +507,7 @@ export function FillPageBody({
                 encounter={encounter}
                 facilityId={facilityId}
                 actions={formActions}
-                onActionsHeightChange={setActionsHeight}
+                onStickyHeightChange={setStickyHeight}
               />
               <FillSessionNotices
                 questionnaireStale={questionnaireStale}
