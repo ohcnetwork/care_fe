@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { type APIResponse, expect, Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createChargeItemDefinition } from "tests/helper/billing";
+import { findSeededMedicine } from "tests/helper/medication";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
@@ -126,9 +127,14 @@ export async function createExternalDeliveryDraft(
   ).toBeDefined();
   const locationId = location!.id;
 
+  // The pricing reference is a batch of the seeded Paracetamol, found by its
+  // product knowledge (the filter takes its slug): the facility's whole
+  // product list has no order, and other specs keep adding and changing
+  // products in it.
+  const paracetamol = await findSeededMedicine(SEEDED_MEDICINES.paracetamol);
   const products = await responseData<{ results: ProductFixture[] }>(
     await page.request.get(
-      `${apiUrl}/api/v1/facility/${facilityId}/product/?limit=100`,
+      `${apiUrl}/api/v1/facility/${facilityId}/product/?product_knowledge=${encodeURIComponent(paracetamol.slug)}&limit=100`,
       { headers },
     ),
   );
@@ -137,7 +143,7 @@ export async function createExternalDeliveryDraft(
   );
   expect(
     referenceProduct,
-    "The test facility must include a priced product fixture",
+    "The test facility must stock the seeded Paracetamol with a priced batch",
   ).toBeDefined();
 
   const productKnowledge = await responseData<ProductKnowledgeBase>(

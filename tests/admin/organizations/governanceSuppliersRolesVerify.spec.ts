@@ -1,7 +1,31 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { deleteOrganizationIfPresent } from "tests/helper/governmentOrganization";
+import { apiRequest } from "tests/helper/roleUser";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+/**
+ * Deletes a top-level government organization this file made, found by its
+ * exact name, after its children. A top-level organization joins every
+ * superuser's Governance tab and the admin Governance tree.
+ */
+async function deleteRootOrganization(name: string) {
+  const { results } = await apiRequest<{
+    results: { id: string; name: string }[];
+  }>(
+    `/api/v1/organization/?org_type=govt&name=${encodeURIComponent(name)}&limit=100`,
+  );
+  const root = results.find((organization) => organization.name === name);
+  if (!root) return;
+  const children = await apiRequest<{ results: { id: string }[] }>(
+    `/api/v1/organization/?org_type=govt&parent=${root.id}&limit=100`,
+  );
+  for (const child of children.results) {
+    await deleteOrganizationIfPresent(child.id);
+  }
+  await deleteOrganizationIfPresent(root.id);
+}
 
 const ORGANIZATION_TYPES = ["govt", "product_supplier", "role"] as const;
 type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
@@ -420,6 +444,10 @@ test.describe("Admin organization lists", () => {
     }
   });
 
+  test.afterAll(async () => {
+    if (rootOrgName) await deleteRootOrganization(rootOrgName);
+  });
+
   test("should open govt, suppliers, and responsibilities list routes", async ({
     page,
   }) => {
@@ -612,10 +640,14 @@ test.describe("Admin organization lists", () => {
   }) => {
     await gotoOrgTypeList(page, DEFAULT_ORG_TYPE);
     const treePanel = governanceTree(page);
-    const firstOrganization = treePanel.locator("button[aria-pressed]").first();
-    await expect(firstOrganization).toBeVisible();
-    const organizationName = (await firstOrganization.innerText()).trim();
-    await firstOrganization.click();
+    // This file's own root, not the first entry (the fixture state), so the
+    // child never joins the fixture state's districts.
+    const organizationName = rootOrgName;
+    const rootEntry = treePanel
+      .locator("button[aria-pressed]")
+      .filter({ hasText: organizationName });
+    await expect(rootEntry).toBeVisible();
+    await rootEntry.click();
     await expect(
       page.getByRole("heading", { name: organizationName, exact: true }),
     ).toBeVisible();
@@ -678,23 +710,27 @@ test.describe("Admin organization lists", () => {
   }) => {
     const rootName = `Root ${faker.string.uuid()}`;
 
-    await test.step("Create a root from the organization list", async () => {
-      await gotoOrgTypeList(page, DEFAULT_ORG_TYPE);
-      await createGovtOrganization(page, rootName);
-    });
+    try {
+      await test.step("Create a root from the organization list", async () => {
+        await gotoOrgTypeList(page, DEFAULT_ORG_TYPE);
+        await createGovtOrganization(page, rootName);
+      });
 
-    await test.step("Reload and verify root navigation has no ancestor", async () => {
-      await page.reload();
-      await openGovtOrgDetailByName(page, rootName, DEFAULT_ORG_TYPE);
-      const breadcrumb = page.locator('[data-slot="breadcrumb"]');
-      await expect(breadcrumb.getByRole("link")).toHaveCount(1);
-      await expect(
-        breadcrumb.getByRole("link", { name: /^organizations$/i }),
-      ).toBeVisible();
-      await expect(
-        breadcrumb.getByText(rootName, { exact: true }),
-      ).toBeVisible();
-    });
+      await test.step("Reload and verify root navigation has no ancestor", async () => {
+        await page.reload();
+        await openGovtOrgDetailByName(page, rootName, DEFAULT_ORG_TYPE);
+        const breadcrumb = page.locator('[data-slot="breadcrumb"]');
+        await expect(breadcrumb.getByRole("link")).toHaveCount(1);
+        await expect(
+          breadcrumb.getByRole("link", { name: /^organizations$/i }),
+        ).toBeVisible();
+        await expect(
+          breadcrumb.getByText(rootName, { exact: true }),
+        ).toBeVisible();
+      });
+    } finally {
+      await deleteRootOrganization(rootName);
+    }
   });
 
   test("should create a child under the selected govt organization", async ({

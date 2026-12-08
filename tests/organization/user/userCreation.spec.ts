@@ -6,6 +6,10 @@ import {
   createOrganization,
   createUserViaApi,
 } from "tests/helper/governanceApi";
+import {
+  createArea,
+  deleteOrganizationIfPresent,
+} from "tests/helper/governmentOrganization";
 import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { apiLogin, apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
@@ -112,6 +116,9 @@ test.describe("User Creation", () => {
   });
 
   test("Create a new user and link to organization", async ({ page }) => {
+    // A responsibility of the test's own: the fixture ones list their newest
+    // members first, and other specs expect their own members on page 1.
+    const responsibility = await createOrganization({ org_type: "role" });
     const firstName = faker.person.firstName();
     const lastName = faker.person.lastName();
     const username = `${firstName.toLowerCase()}${faker.string.numeric(4)}`;
@@ -147,8 +154,12 @@ test.describe("User Creation", () => {
         .getByRole("combobox")
         .filter({ hasText: "Select organization" })
         .click();
-      await page.getByPlaceholder("Search organization").fill("Nurse");
-      await page.getByRole("option", { name: "Nurse" }).click();
+      await page
+        .getByPlaceholder("Search organization")
+        .fill(responsibility.name);
+      await page
+        .getByRole("option", { name: responsibility.name, exact: true })
+        .click();
       await page
         .getByRole("combobox")
         .filter({ hasText: "Select designation" })
@@ -213,7 +224,7 @@ test.describe("User Creation", () => {
           exact: true,
         })
         .getByRole("listitem")
-        .filter({ hasText: "Nurse" });
+        .filter({ hasText: responsibility.name });
       await expect(assignment).toHaveCount(1);
       await expect(assignment).toContainText("Member");
     });
@@ -272,8 +283,14 @@ test.describe("User creation checks in a new government organization", () => {
     return sheet;
   }
 
+  // Below this worker's test district, never at the top level, where it
+  // would join every superuser's Governance tab.
   test.beforeEach(async () => {
-    organizationId = (await createOrganization()).id;
+    organizationId = (await createArea()).id;
+  });
+
+  test.afterEach(async () => {
+    await deleteOrganizationIfPresent(organizationId);
   });
 
   test("checks username availability and format before creating", async ({

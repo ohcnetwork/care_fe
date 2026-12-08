@@ -331,6 +331,7 @@ test.describe("Users of a responsibility", () => {
     try {
       await test.step("In the Manager's own responsibility", async () => {
         await openUsers(page, healthDepartmentId);
+        await searchUsername(page, RESPONSIBILITY_ADMIN.username);
         await expect(
           roleCell(userRow(page, RESPONSIBILITY_ADMIN.username)),
         ).toHaveText("Admin");
@@ -353,6 +354,9 @@ test.describe("Users of a responsibility", () => {
         await expect(
           page.getByRole("columnheader", { name: "Role in Nurse" }),
         ).toBeVisible();
+        // Other specs add people to "Nurse", newest first: search for
+        // care-nurse instead of expecting it on the first page.
+        await searchUsername(page, "care-nurse");
         await expect(roleCell(userRow(page, "care-nurse"))).toHaveText("Nurse");
         await expect(
           page.getByRole("button", { name: "Link User" }),

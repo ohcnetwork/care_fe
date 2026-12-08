@@ -1,10 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  createOrganization,
   createServiceAccount,
   generateServiceAccountToken,
   type ServiceAccount,
 } from "tests/helper/governanceApi";
+import {
+  createArea,
+  deleteOrganizationIfPresent,
+} from "tests/helper/governmentOrganization";
 import { ApiError, apiLogin, apiRequest } from "tests/helper/roleUser";
 import { currentUserWithToken } from "tests/helper/serviceAccounts";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
@@ -15,6 +18,23 @@ import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 // `Authorization: Token <token>`.
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+// Government organizations go below this worker's test district, never at
+// the top level, where they would join every superuser's Governance tab.
+// Each test deletes the ones it made.
+const areas: string[] = [];
+
+async function newArea(options: { parent?: string } = {}) {
+  const area = await createArea(options);
+  areas.push(area.id);
+  return area;
+}
+
+test.afterEach(async () => {
+  for (const id of areas.splice(0).reverse()) {
+    await deleteOrganizationIfPresent(id);
+  }
+});
 
 /** Care's answer to a token that no longer exists. */
 const INVALID_TOKEN = { status: 403, detail: "Invalid token." };
@@ -53,7 +73,7 @@ async function closeTokenDialog(page: Page) {
 }
 
 async function newAccount(): Promise<ServiceAccount> {
-  const organization = await createOrganization();
+  const organization = await newArea();
   return createServiceAccount({
     organizationId: organization.id,
     roleName: "Staff",

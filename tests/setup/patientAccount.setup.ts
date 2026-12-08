@@ -27,6 +27,9 @@ test("find or create the patient's open account and save its id", async ({
         status: "active",
         billing_status: "open",
         limit: 1,
+        // The oldest: a re-run (tests/support/accountId.ts) on a database
+        // other specs have used finds the same account, not one of theirs.
+        ordering: "created_date",
       },
     },
   );

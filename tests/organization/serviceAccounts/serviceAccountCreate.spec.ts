@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { type OrganizationRead } from "tests/helper/governanceApi";
 import {
-  createOrganization,
-  type OrganizationRead,
-} from "tests/helper/governanceApi";
+  createArea,
+  deleteOrganizationIfPresent,
+} from "tests/helper/governmentOrganization";
 import {
   findMembership,
   pickRole,
@@ -20,6 +21,23 @@ import { expectToast } from "tests/helper/ui";
 // government organization, so its list starts empty.
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+// Government organizations go below this worker's test district, never at
+// the top level, where they would join every superuser's Governance tab.
+// Each test deletes the ones it made.
+const areas: string[] = [];
+
+async function newArea(options: { parent?: string } = {}) {
+  const area = await createArea(options);
+  areas.push(area.id);
+  return area;
+}
+
+test.afterEach(async () => {
+  for (const id of areas.splice(0).reverse()) {
+    await deleteOrganizationIfPresent(id);
+  }
+});
 
 async function openServiceAccounts(page: Page, organization: OrganizationRead) {
   await page.goto(`/organization/${organization.id}/service_accounts`);
@@ -40,7 +58,7 @@ test.describe("Create a service account", () => {
   test("creates a service account in a government organization and gives it a role", async ({
     page,
   }) => {
-    const organization = await createOrganization();
+    const organization = await newArea();
     const nurseId = await responsibilityIdByName("Nurse");
     const account = newServiceAccountDetails();
     const fullName = `${account.firstName} ${account.lastName}`;
@@ -167,7 +185,7 @@ test.describe("Create a service account", () => {
   test("a service account closed before linking does not show in the list", async ({
     page,
   }) => {
-    const organization = await createOrganization();
+    const organization = await newArea();
     const account = newServiceAccountDetails();
     await openServiceAccounts(page, organization);
     const sheet = await openAddServiceAccount(page);

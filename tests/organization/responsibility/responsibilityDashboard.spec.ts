@@ -95,6 +95,11 @@ test.describe("View your responsibilities", () => {
           page.getByRole("heading", { name: "Nurse", exact: true }),
         ).toBeVisible();
         await expect(roleColumn(page, "Nurse")).toBeVisible();
+        // Other specs add people to "Nurse", newest first: search for
+        // care-nurse instead of expecting it on the first page.
+        await page
+          .getByRole("textbox", { name: "Search by username" })
+          .fill("care-nurse");
         const nurseRow = page
           .getByRole("row")
           .filter({ hasText: "@care-nurse" });
@@ -226,6 +231,7 @@ test.describe("View your responsibilities", () => {
     const member = await createUserViaApi();
     await linkUserToOrganization(responsibility.id, member.id, "Member");
     await setManagingResponsibility(responsibility.id, healthDepartmentId);
+    let linked = true;
 
     const { context, page } = await newSignedInPage(
       browser,
@@ -260,6 +266,7 @@ test.describe("View your responsibilities", () => {
           healthDepartmentId,
           "remove",
         );
+        linked = false;
         const panel = await openResponsibilitiesTab(page);
         await panel
           .getByRole("textbox", { name: "Search" })
@@ -271,6 +278,14 @@ test.describe("View your responsibilities", () => {
       });
     } finally {
       await context.close();
+      // While linked, care-role-manager sees one more responsibility.
+      if (linked) {
+        await setManagingResponsibility(
+          responsibility.id,
+          healthDepartmentId,
+          "remove",
+        );
+      }
     }
   });
 });
