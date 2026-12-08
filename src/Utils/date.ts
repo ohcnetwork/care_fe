@@ -131,7 +131,7 @@ const ageUnit = (
   abbreviated ? t(`age_${unit}_short`, { count }) : t(`age_${unit}`, { count });
 
 // A month completes at the clamped calendar anniversary, including February.
-const completedMonths = (end: Date, start: Date): number => {
+export const completedMonths = (end: Date, start: Date): number => {
   if (isAfter(start, end)) return -completedMonths(start, end);
   const months = differenceInCalendarMonths(end, start);
   return months - (isAfter(addMonths(start, months), end) ? 1 : 0);
