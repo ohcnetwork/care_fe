@@ -265,7 +265,7 @@ export default function FacilityOrganizationList({
                     </div>
                   </>
                 )}
-                <div className="mt-4">
+                <div className={organizationId ? "mt-4" : undefined}>
                   {(currentTab === "users" ||
                     currentTab === "service_accounts") &&
                   organizationId ? (
