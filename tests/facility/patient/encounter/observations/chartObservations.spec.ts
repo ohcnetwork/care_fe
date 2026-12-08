@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { subHours } from "date-fns";
 import { setEncounterStatus } from "tests/helper/encounter";
+import { serveExampleObservationCharts } from "tests/helper/observationCharts";
 import {
   markResponseEnteredInError,
   PAIN_SEVERITY_CODE,
@@ -17,39 +19,38 @@ import {
   historySheet,
   newObservationEncounter,
   observationEntries,
+  PER_MIN,
   recordObservation,
 } from "./observationSeed";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const PRIMARY_PARAMETERS = [
+/** The charts of the shipped Primary Parameters set, other than Pulse. */
+const OTHER_PRIMARY_CHARTS = [
   "Blood Pressure",
-  "Pulse",
   "Temperature",
-  "GRBS",
-  "Body height",
-  "Body weight",
   "Respiratory Rate",
   "SpO2",
-  "FiO2",
-  "Girth",
 ];
 
-async function openPlots(page: Page, path: string) {
+async function openCharts(page: Page, path: string) {
   await page.goto(`${path}/plots`);
-  await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(
+    page.getByRole("tab", { name: "Observation charts", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
 }
 
-/** Opens a chart's tab (Graph, Recent Data or Full History). */
-async function chartTab(card: Locator, name: string) {
-  await card.getByRole("tab", { name, exact: true }).click();
-  await expect(card.getByRole("tab", { name, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+/** The chart of a card, named by its summary of the readings drawn. */
+function chartOf(card: Locator, summary: string | RegExp) {
+  return card.getByRole("group", { name: summary });
+}
+
+/** A row of the charts' table, by the start of its measurement name. */
+function tableRow(page: Page, name: RegExp) {
+  return page
+    .getByRole("table")
+    .getByRole("row")
+    .filter({ has: page.getByRole("rowheader", { name }) });
 }
 
 /** Opens the history panel from a chart's title. */
@@ -76,84 +77,106 @@ test.describe("Chart observations over time", () => {
     facilityId = getFacilityId();
   });
 
-  test("switches chart sets and reads a chart on Graph, Recent Data and Full History", async ({
+  test("charts recorded readings against the default range, with each reading's note and who entered it, and lists them in the table", async ({
     page,
   }) => {
     const encounter = await newObservationEncounter(facilityId);
     const admin = await adminDisplayName();
-    await submitObservationAnswers(
-      encounter,
-      { heartRate: 72 },
-      { notes: { heartRate: "Resting" } },
-    );
+    // Two hours apart, so the readings are two points and two table columns.
+    await recordObservation(encounter, {
+      code: VITAL_CODES.heartRate,
+      value: "72",
+      unit: PER_MIN,
+      effectiveAt: subHours(new Date(), 2),
+      note: "Resting",
+    });
     await submitObservationAnswers(encounter, { heartRate: 80 });
 
-    await openPlots(page, encounter.path);
+    await openCharts(page, encounter.path);
     const pulse = chartCard(page, "Pulse");
 
-    await test.step("The first chart set opens with its charts on Graph", async () => {
+    await test.step("The shipped chart set charts the readings against the adult default range", async () => {
       await expect(
-        page.getByRole("tab", { name: "Primary Parameters" }),
+        page.getByRole("tab", { name: "Primary Parameters", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect(
+        chartOf(
+          pulse,
+          "Pulse: 2 readings, latest 80 bpm, 0 outside the normal range. Use the arrow keys to move between readings.",
+        ),
+      ).toBeVisible();
+      await expect(pulse.getByText("NEWS2 0: 51–90 bpm")).toBeVisible();
+      await expect(
+        pulse.getByTitle("Change since the previous reading"),
+      ).toHaveText("+8");
+    });
+
+    await test.step("Charts without readings are listed by name, not drawn", async () => {
+      await expect(page.getByText("No readings in this window:")).toBeVisible();
+      for (const title of OTHER_PRIMARY_CHARTS) {
+        await expect(
+          page.getByRole("button", { name: title, exact: true }),
+        ).toBeVisible();
+        await expect(chartCard(page, title)).toHaveCount(0);
+      }
+    });
+
+    await test.step("The earlier reading shows its note and who entered it", async () => {
+      await chartOf(pulse, /^Pulse: 2 readings/).focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(pulse.getByRole("status")).toContainText("72");
+      await expect(pulse.getByRole("status")).toContainText(admin);
+      await page.keyboard.press("Enter");
+      const details = page.getByRole("dialog");
+      await expect(details).toContainText("72");
+      await expect(details).toContainText("Resting");
+      await expect(details).toContainText(`Entered by ${admin}`);
+      await page.keyboard.press("Escape");
+      await expect(details).toHaveCount(0);
+    });
+
+    await test.step("The table lists only the charted measurement, newest reading first", async () => {
+      await page.getByRole("tab", { name: "Table", exact: true }).click();
+      await expect(page).toHaveURL(/[?&]view=table(&|$)/);
+      await expect(page.getByRole("rowheader")).toHaveText([
+        "Pulsebpm · NEWS2 0: 51–90",
+      ]);
+      await expect(tableRow(page, /^Pulse/).getByRole("cell")).toHaveText([
+        "80",
+        "72",
+      ]);
+    });
+  });
+
+  test("switches chart sets, and the chosen set stays after a reload", async ({
+    page,
+  }) => {
+    // The shipped file has one chart set; an instance's own file has more.
+    await serveExampleObservationCharts(page);
+    const encounter = await newObservationEncounter(facilityId);
+    await submitObservationAnswers(encounter, { heartRate: 76 });
+
+    await openCharts(page, encounter.path);
+
+    await test.step("The first chart set opens, with a tab for each set", async () => {
+      await expect(
+        page.getByRole("tab", { name: "Primary Parameters", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
       for (const name of [
         "ABG Analysis",
         "Respiratory Support",
-        "Nutrition",
-        "Dialysis",
+        "Intake & output",
       ]) {
         await expect(
           page.getByRole("tab", { name, exact: true }),
         ).toBeVisible();
       }
-      for (const title of PRIMARY_PARAMETERS) {
-        await expect(chartCard(page, title)).toBeVisible();
-      }
-      await expect(pulse.getByRole("tab", { name: "Graph" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(pulse.locator(".recharts-line-curve")).toBeVisible();
-      await expect(pulse.getByText("No data available")).toHaveCount(0);
       await expect(
-        chartCard(page, "GRBS").getByText("No data available"),
+        chartOf(chartCard(page, "Pulse"), /^Pulse: 1 readings, latest 76 bpm/),
       ).toBeVisible();
     });
 
-    await test.step("Recent Data lists the values with who entered them and the notes", async () => {
-      await chartTab(pulse, "Recent Data");
-      await expect(pulse.getByRole("columnheader")).toHaveText([
-        "Time",
-        "Values",
-        "Entered By",
-        "Notes",
-      ]);
-      const rows = pulse.getByRole("row").filter({ hasText: "Pulse:" });
-      await expect(rows).toHaveCount(2);
-      const first = rows.filter({ hasText: "Pulse:72" });
-      // Entered By shows the user's avatar initials and name.
-      await expect(first.getByRole("cell").nth(2)).toContainText(admin);
-      await expect(first.getByRole("cell").nth(3)).toHaveText("Pulse: Resting");
-      await expect(rows.filter({ hasText: "Pulse:80" })).toHaveCount(1);
-    });
-
-    await test.step("Full History lists every value of the chart's codes, newest first", async () => {
-      await chartTab(pulse, "Full History");
-      await expect(pulse.getByRole("columnheader")).toHaveText([
-        "Time",
-        "Code",
-        "Value",
-        "Entered by",
-        "Notes",
-      ]);
-      const rows = pulse.getByRole("row").filter({ hasText: admin });
-      await expect(rows).toHaveCount(2);
-      await expect(rows.nth(0).getByRole("cell").nth(1)).toHaveText("Pulse");
-      await expect(rows.nth(0).getByRole("cell").nth(2)).toHaveText("80");
-      await expect(rows.nth(1).getByRole("cell").nth(2)).toHaveText("72");
-      await expect(rows.nth(1).getByRole("cell").nth(4)).toHaveText("Resting");
-    });
-
-    await test.step("Another chart set opens its own charts and stays chosen after a reload", async () => {
+    await test.step("Another set shows its own charts and stays chosen after a reload", async () => {
       await page
         .getByRole("tab", { name: "ABG Analysis", exact: true })
         .click();
@@ -162,9 +185,13 @@ test.describe("Chart observations over time", () => {
       await expect(
         page.getByRole("tab", { name: "ABG Analysis", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
-      await expect(chartCard(page, "PH")).toBeVisible();
       await expect(
-        chartCard(page, "PH").getByText("No data available"),
+        page.getByText(
+          "No readings in this window. Open a chart to see its history:",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "PH", exact: true }),
       ).toBeVisible();
       await expect(chartCard(page, "Pulse")).toHaveCount(0);
     });
@@ -181,7 +208,7 @@ test.describe("Chart observations over time", () => {
     await submitObservationAnswers(encounter, { systolic: 120 });
     await submitObservationAnswers(encounter, { systolic: 118, diastolic: 76 });
 
-    await openPlots(page, encounter.path);
+    await openCharts(page, encounter.path);
     const sheet = await openChartHistory(page, "Blood Pressure");
     const currentOnly = sheet.getByRole("checkbox", {
       name: "Show current encounter recordings",
@@ -194,7 +221,7 @@ test.describe("Chart observations over time", () => {
       await expect(sheet).toContainText("5 recordings");
       await expect(currentOnly).not.toBeChecked();
       await expect(
-        sheet.getByRole("tab", { name: "Plots", exact: true }),
+        sheet.getByRole("tab", { name: "Charts", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
       await expect(sheet.getByRole("heading", { level: 3 })).toHaveCount(2);
       for (const name of [
@@ -256,7 +283,7 @@ test.describe("Chart observations over time", () => {
       unit: FAHRENHEIT,
     });
 
-    await openPlots(page, encounter.path);
+    await openCharts(page, encounter.path);
     const sheet = await openChartHistory(page, "Temperature");
     await expect(sheet).toContainText("2 recordings");
     await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
@@ -271,40 +298,40 @@ test.describe("Chart observations over time", () => {
     ).toHaveCount(1);
   });
 
-  test("leaves entered-in-error readings out of Graph, Recent Data and the history panel but lists them in Full History", async ({
+  test("leaves entered-in-error readings out of the chart, its table and the history panel", async ({
     page,
   }) => {
     const encounter = await newObservationEncounter(facilityId);
-    const admin = await adminDisplayName();
     await submitObservationAnswers(encounter, { heartRate: 72 });
     const { responseId } = await submitObservationAnswers(encounter, {
       heartRate: 150,
     });
     await markResponseEnteredInError(encounter.patientId, responseId);
 
-    await openPlots(page, encounter.path);
+    await openCharts(page, encounter.path);
     const pulse = chartCard(page, "Pulse");
 
-    await test.step("Recent Data (the values the graph draws) has only the valid reading", async () => {
-      await chartTab(pulse, "Recent Data");
-      const rows = pulse.getByRole("row").filter({ hasText: "Pulse:" });
-      await expect(rows).toHaveCount(1);
-      await expect(rows.getByRole("cell").nth(1)).toHaveText("Pulse:72");
+    await test.step("The chart draws only the valid reading, so nothing is flagged", async () => {
+      // 150 would be Critically high on the adult default range.
+      await expect(
+        chartOf(
+          pulse,
+          /^Pulse: 1 readings, latest 72 bpm, 0 outside the normal range\./,
+        ),
+      ).toBeVisible();
+      await expect(pulse.getByRole("status")).not.toContainText("150");
+      await expect(pulse.getByText("Critically high")).toHaveCount(0);
     });
 
-    await test.step("Full History still lists the entered-in-error value, unmarked", async () => {
-      await chartTab(pulse, "Full History");
-      const rows = pulse.getByRole("row").filter({ hasText: admin });
-      await expect(rows).toHaveCount(2);
-      expect(
-        await rows.evaluateAll((items) =>
-          items.map((row) => row.querySelectorAll("td")[2]?.textContent),
-        ),
-      ).toEqual(expect.arrayContaining(["150", "72"]));
-      await expect(pulse.getByText(/entered in error/i)).toHaveCount(0);
+    await test.step("The table lists only the valid reading", async () => {
+      await page.getByRole("tab", { name: "Table", exact: true }).click();
+      await expect(tableRow(page, /^Pulse/).getByRole("cell")).toHaveText([
+        "72",
+      ]);
     });
 
     await test.step("The history panel leaves it out", async () => {
+      await page.getByRole("tab", { name: "Chart", exact: true }).click();
       const sheet = await openChartHistory(page, "Pulse");
       await expect(sheet).toContainText("1 recording");
       await sheet.getByRole("tab", { name: "Table", exact: true }).click();
@@ -336,15 +363,22 @@ test.describe("Chart observations over time", () => {
   test("retries a failed history load", async ({ page }) => {
     const encounter = await newObservationEncounter(facilityId);
     await submitObservationAnswers(encounter, { heartRate: 66 });
-    const historyList = (url: URL) =>
-      url.pathname === `/api/v1/patient/${encounter.patientId}/observation/` &&
-      url.searchParams.get("codes") === VITAL_CODES.heartRate.code &&
-      url.searchParams.has("status");
+    // The Pulse history panel lists the Pulse chart's codes only; the board
+    // above it lists every chart's codes at once.
+    const historyList = (url: URL) => {
+      const codes = url.searchParams.get("codes")?.split(",") ?? [];
+      return (
+        url.pathname ===
+          `/api/v1/patient/${encounter.patientId}/observation/` &&
+        codes.includes(VITAL_CODES.heartRate.code) &&
+        !codes.includes(VITAL_CODES.systolic.code)
+      );
+    };
     await page.route(historyList, (route) =>
       route.fulfill({ status: 500, json: { detail: "Server error" } }),
     );
 
-    await openPlots(page, encounter.path);
+    await openCharts(page, encounter.path);
     const sheet = await openChartHistory(page, "Pulse");
     await expect(
       sheet.getByText("Could not load this clinical information. Try again.", {
@@ -373,7 +407,7 @@ test.describe("Chart observations over time", () => {
     const doctor = await createRoleUser({ role: "Doctor" });
     const { context, page } = await newSignedInPage(browser, doctor);
     try {
-      await openPlots(page, encounter.path);
+      await openCharts(page, encounter.path);
       const sheet = await openChartHistory(page, "Pulse");
       await expect(sheet).toContainText("Current Encounter");
       await expect(sheet).toContainText("1 recording");

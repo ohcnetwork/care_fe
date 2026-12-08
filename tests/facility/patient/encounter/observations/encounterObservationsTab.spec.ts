@@ -172,7 +172,7 @@ test.describe("Encounter Observations tab", () => {
       }),
     ).not.toBeChecked();
     await expect(
-      sheet.getByRole("tab", { name: "Plots", exact: true }),
+      sheet.getByRole("tab", { name: "Charts", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
     await sheet.getByRole("tab", { name: "Table", exact: true }).click();
     await expect(

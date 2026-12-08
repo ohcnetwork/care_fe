@@ -7,10 +7,10 @@ import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 
 /**
  * Data and page helpers for the encounter observation specs (Vitals panel,
- * Observations tab, Plots tab and the history panel). Form answers go
- * through `tests/helper/observations.ts`; this file adds observations that a
- * form cannot make (any time, unit or code), value-set choice answers and
- * test results with a normal range.
+ * Observations tab, Observation charts tab and the history panel). Form
+ * answers go through `tests/helper/observations.ts`; this file adds
+ * observations that a form cannot make (any time, unit or code), value-set
+ * choice answers and test results with a normal range.
  */
 
 export const LOINC = "http://loinc.org";
@@ -322,7 +322,7 @@ export function historySheet(page: Page, title: string): Locator {
   return page.getByRole("dialog", { name: title, exact: true });
 }
 
-/** A chart card on the Plots tab, by its title. */
+/** A chart card on the Observation charts tab, by its title. */
 export function chartCard(page: Page, title: string): Locator {
   return page.locator('[data-slot="card"]').filter({
     has: page.getByRole("heading", { name: title, exact: true }),
