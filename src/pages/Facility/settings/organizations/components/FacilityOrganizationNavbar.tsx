@@ -121,37 +121,76 @@ function OrganizationTreeNode({
   );
 }
 
-interface FacilityOrganizationNavbarProps {
-  facilityId: string;
-  selectedOrganizationId: string | null;
-  expandedOrganizations: Set<string>;
-  onToggleExpand: (organizationId: string) => void;
-  onOrganizationSelect: (organization: FacilityOrganizationRead) => void;
+function ErrorWithRetry({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="space-y-2 p-2 text-sm">
+      <p className="text-destructive">{t("something_went_wrong")}</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        {t("retry")}
+      </Button>
+    </div>
+  );
 }
 
-export default function FacilityOrganizationNavbar({
+function OrganizationSearchResultRow({
+  organization,
+  onSelect,
+}: {
+  organization: FacilityOrganizationRead;
+  onSelect: (organization: FacilityOrganizationRead) => void;
+}) {
+  const places: string[] = [];
+  for (let parent = organization.parent; parent; parent = parent.parent) {
+    places.unshift(parent.name);
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        onClick={() => onSelect(organization)}
+      >
+        <Building2
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span className="min-w-0">
+          <span className="block leading-tight wrap-anywhere">
+            {organization.name}
+          </span>
+          {places.length > 0 && (
+            <span className="block text-xs leading-tight wrap-anywhere text-muted-foreground">
+              {places.join(" / ")}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+interface OrganizationSearchResultsProps {
+  facilityId: string;
+  term: string;
+  onSelect: (organization: FacilityOrganizationRead) => void;
+}
+
+function OrganizationSearchResults({
   facilityId,
-  selectedOrganizationId,
-  expandedOrganizations,
-  onToggleExpand,
-  onOrganizationSelect,
-}: FacilityOrganizationNavbarProps) {
+  term,
+  onSelect,
+}: OrganizationSearchResultsProps) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const term = search.trim();
-  const { data: allOrganizations, isError } = useQuery({
-    queryKey: ["facilityOrganization", "list", facilityId],
-    queryFn: query(facilityOrganizationApi.list, {
-      pathParams: { facilityId },
-      queryParams: { parent: "", limit: 100 },
-    }),
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-  });
   const {
-    data: searchData,
-    isLoading: isSearching,
+    data,
+    isLoading,
+    isError,
+    isFetchNextPageError,
     isFetchingNextPage,
+    fetchNextPage,
+    refetch,
     ref,
   } = useInfiniteList({
     queryKey: ["facilityOrganization", "tree-search", facilityId, term],
@@ -161,9 +200,110 @@ export default function FacilityOrganizationNavbar({
       pageSize: 30,
       debounceInterval: 300,
     }),
-    enabled: !!term,
   });
-  const searchResults = searchData?.results ?? [];
+  const retryNextPage = () => {
+    void fetchNextPage();
+  };
+
+  if (isLoading) return <LocationTreeSkeleton />;
+  if (isError) return <ErrorWithRetry onRetry={() => refetch()} />;
+
+  const results = data?.results ?? [];
+  if (!results.length) {
+    return (
+      <p className="p-2 text-sm text-muted-foreground">
+        {t("no_departments_found")}
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <ul aria-label={t("search_departments_placeholder")}>
+        {results.map((organization) => (
+          <OrganizationSearchResultRow
+            key={organization.id}
+            organization={organization}
+            onSelect={onSelect}
+          />
+        ))}
+      </ul>
+      {isFetchNextPageError ? (
+        <ErrorWithRetry onRetry={retryNextPage} />
+      ) : (
+        <div ref={ref} className="flex h-8 items-center justify-center">
+          {isFetchingNextPage && <Spinner />}
+        </div>
+      )}
+    </>
+  );
+}
+
+interface FacilityOrganizationNavbarProps {
+  facilityId: string;
+  selectedOrganizationId: string | null;
+  expandedOrganizations: Set<string>;
+  onToggleExpand: (organizationId: string) => void;
+  onOrganizationSelect: (organization: FacilityOrganizationRead) => void;
+}
+
+function OrganizationTree({
+  facilityId,
+  selectedOrganizationId,
+  expandedOrganizations,
+  onToggleExpand,
+  onOrganizationSelect,
+}: FacilityOrganizationNavbarProps) {
+  const { t } = useTranslation();
+  const {
+    data: allOrganizations,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["facilityOrganization", "list", facilityId],
+    queryFn: query(facilityOrganizationApi.list, {
+      pathParams: { facilityId },
+      queryParams: { parent: "", limit: 100 },
+    }),
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
+  if (isError) return <ErrorWithRetry onRetry={() => refetch()} />;
+  if (!allOrganizations) return <LocationTreeSkeleton />;
+  if (!allOrganizations.results.length) {
+    return (
+      <p className="p-2 text-sm text-muted-foreground">
+        {t("no_departments_found")}
+      </p>
+    );
+  }
+
+  return (
+    <nav aria-label={t("departments_or_teams")}>
+      <ul>
+        {allOrganizations.results.map((organization) => (
+          <OrganizationTreeNode
+            key={organization.id}
+            organization={organization}
+            selectedOrganizationId={selectedOrganizationId}
+            onSelect={onOrganizationSelect}
+            expandedOrganizations={expandedOrganizations}
+            onToggleExpand={onToggleExpand}
+            facilityId={facilityId}
+          />
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export default function FacilityOrganizationNavbar(
+  props: FacilityOrganizationNavbarProps,
+) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const term = search.trim();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -188,86 +328,16 @@ export default function FacilityOrganizationNavbar({
         )}
       >
         {term ? (
-          isSearching ? (
-            <LocationTreeSkeleton />
-          ) : searchResults.length ? (
-            <>
-              <ul aria-label={t("search_departments_placeholder")}>
-                {searchResults.map((organization) => {
-                  const places: string[] = [];
-                  for (
-                    let parent = organization.parent;
-                    parent;
-                    parent = parent.parent
-                  ) {
-                    places.unshift(parent.name);
-                  }
-                  return (
-                    <li key={organization.id}>
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        onClick={() => {
-                          onOrganizationSelect(organization);
-                          setSearch("");
-                        }}
-                      >
-                        <Building2
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0">
-                          <span className="block leading-tight wrap-anywhere">
-                            {organization.name}
-                          </span>
-                          {places.length > 0 && (
-                            <span className="block text-xs leading-tight wrap-anywhere text-muted-foreground">
-                              {places.join(" / ")}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div ref={ref} className="flex h-8 items-center justify-center">
-                {isFetchingNextPage && <Spinner />}
-              </div>
-            </>
-          ) : (
-            <p className="p-2 text-sm text-muted-foreground">
-              {t("no_departments_found")}
-            </p>
-          )
+          <OrganizationSearchResults
+            facilityId={props.facilityId}
+            term={term}
+            onSelect={(organization) => {
+              props.onOrganizationSelect(organization);
+              setSearch("");
+            }}
+          />
         ) : (
-          <nav aria-label={t("departments_or_teams")}>
-            {isError ? (
-              <p className="p-2 text-sm text-destructive">
-                {t("something_went_wrong")}
-              </p>
-            ) : !allOrganizations ? (
-              <LocationTreeSkeleton />
-            ) : allOrganizations.results.length ? (
-              <ul>
-                {allOrganizations.results.map((organization) => (
-                  <OrganizationTreeNode
-                    key={organization.id}
-                    organization={organization}
-                    selectedOrganizationId={selectedOrganizationId}
-                    onSelect={onOrganizationSelect}
-                    expandedOrganizations={expandedOrganizations}
-                    onToggleExpand={onToggleExpand}
-                    facilityId={facilityId}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="p-2 text-sm text-muted-foreground">
-                {t("no_departments_found")}
-              </p>
-            )}
-          </nav>
+          <OrganizationTree {...props} />
         )}
       </div>
     </div>
