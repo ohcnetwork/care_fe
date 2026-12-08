@@ -10,6 +10,7 @@ import {
   orderStatusBadge,
   type PharmacyPatient,
   pickProduct,
+  retryLockedBillingWrites,
   seedMedicine,
   stockOf,
 } from "./pharmacySetup";
@@ -43,6 +44,9 @@ test.describe("Dispense medicines without a prescription", () => {
   }) => {
     const patient = await createPharmacyPatient();
     const medicine = await seedMedicine();
+    // Billing issues an invoice on the fixture facility, whose numbering
+    // other specs lock while they bill.
+    await retryLockedBillingWrites(page, patient.facilityId);
 
     await test.step("Pick the patient in New Dispense", async () => {
       await openPharmacyFromServices(page, patient);

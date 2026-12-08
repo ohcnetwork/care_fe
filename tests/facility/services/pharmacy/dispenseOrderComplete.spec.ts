@@ -11,6 +11,7 @@ import {
   dispenseViaApi,
   orderPath,
   orderStatusBadge,
+  retryLockedBillingWrites,
   seedMedicine,
   stockOf,
 } from "./pharmacySetup";
@@ -135,6 +136,9 @@ test.describe("Collect payment and complete a dispense order", () => {
     const { orderId } = await dispenseViaApi(patient, medicine, {
       quantity: 3,
     });
+    // Issue Invoice creates the invoice on the fixture facility, whose
+    // numbering other specs lock while they bill.
+    await retryLockedBillingWrites(page, patient.facilityId);
 
     await page.goto(orderPath(patient, orderId));
 

@@ -5,6 +5,8 @@ import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
+import { retryLockedBillingWrites } from "./pharmacySetup";
+
 test.use({ storageState: "tests/.auth/user.json" });
 
 test("Bill Selected dispenses a stocked medicine and issues exactly one invoice", async ({
@@ -12,6 +14,11 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
   request,
 }) => {
   const facilityId = getFacilityId();
+  // Billing meets Care's nowait locks on the facility's invoice numbering,
+  // which other specs take while they bill, and on the Pharmacy's Paracetamol
+  // lot, which other copies of this spec dispense. Playwright sends a refused
+  // write again, so the page still makes exactly one invoice create.
+  await retryLockedBillingWrites(page, facilityId);
   const headers = getApiHeaders();
   const locationsResponse = await request.get(
     `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
