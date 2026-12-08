@@ -295,32 +295,29 @@ export default function AuthUserProvider({ children }: Props) {
    * without the user asking for it: the session-expired page and the
    * cross-tab storage listener below, which fires in every OTHER tab off
    * the token-refresh error branch above (retry:false, so a single network
-   * blip on the current session's refresh trips it). Wiping there destroys exactly the work fill drafts
-   * exist to recover — a draft left at the login form by an expiry survives
-   * re-login on purpose. Shared-device protection does not depend on this:
+   * blip on the current session's refresh trips it). Wiping there destroys
+   * exactly the work fill drafts exist to recover — a draft left at the
+   * login form by an expiry survives re-login on purpose. Shared-device
+   * protection does not depend on this:
    * `clearOtherUsersFillDrafts` runs at the next successful login and the
    * TTL sweep at every boot.
    */
   const endSession = useCallback(
     async (clearDrafts: boolean) => {
-      // Read before any await: a request that fails without the (already
-      // removed) tokens sends the app to /session-expired?redirect=<this
-      // page>, and that page must not become the next user's redirect.
+      // Read before any await: a request that fails with the invalidated
+      // tokens sends the app to /session-expired?redirect=<this page>, and
+      // that page must not become the next user's redirect.
       const redirectURL = getRedirectURL();
+      // If the backend already accepted the refresh this cancels, the
+      // refresh token it rotated to stays valid until it expires. No client
+      // holds it, since the response is never saved.
       await queryClient.cancelQueries({ queryKey: ["user-refresh-token"] });
       const accessToken = localStorage.getItem(LocalStorageKeys.accessToken);
       const refreshToken = localStorage.getItem(LocalStorageKeys.refreshToken);
 
-      // Remove the tokens before the logout call, so a refresh that
-      // finishes while it runs finds its session gone and is discarded.
-      localStorage.removeItem(LocalStorageKeys.accessToken);
-      localStorage.removeItem(LocalStorageKeys.refreshToken);
-
       if (accessToken && refreshToken) {
         try {
-          await mutate(authApi.logout, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          })({
+          await mutate(authApi.logout)({
             access: accessToken,
             refresh: refreshToken,
           });
@@ -329,6 +326,10 @@ export default function AuthUserProvider({ children }: Props) {
         }
       }
 
+      // A refresh that finished during the logout call is removed here, and
+      // one that finishes later finds its session gone and is discarded.
+      localStorage.removeItem(LocalStorageKeys.accessToken);
+      localStorage.removeItem(LocalStorageKeys.refreshToken);
       localStorage.removeItem(LocalStorageKeys.patientTokenKey);
       if (clearDrafts) clearQuestionnaireFillDrafts();
       setAccessToken(null);

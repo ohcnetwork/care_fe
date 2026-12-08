@@ -109,7 +109,9 @@ async function signInAsAdmin(page: Page) {
 
 async function expectSignedOut(page: Page) {
   expect(await readTokens(page)).toEqual({ access: null, refresh: null });
-  await page.reload();
+  // The guard sends a signed-in user from /login to /, so the login form
+  // showing here proves the session is gone.
+  await page.goto("/login");
   await expect(page.getByRole("textbox", { name: /username/i })).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
   expect(await readTokens(page)).toEqual({ access: null, refresh: null });
