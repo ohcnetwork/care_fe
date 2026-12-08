@@ -614,10 +614,17 @@ test.describe("Encounter navigation", () => {
             .getByRole("button", { name: "Scan QR", exact: true })
             .focus();
           await page.keyboard.press("Enter");
-          await expect(
-            page.getByRole("dialog", { name: "Scan Patient QR Code" }),
-          ).toBeVisible();
+          const scanDialog = page.getByRole("dialog", {
+            name: "Scan Patient QR Code",
+          });
+          await expect(scanDialog).toBeVisible();
           expect(writes).toHaveLength(0);
+          // The dialog takes focus a frame after it shows. An Escape before
+          // then still targets Scan QR, and the global Escape shortcut
+          // swallows it (useKeyboardShortcuts looks for an open overlay by
+          // data-state="open", which Base UI dialogs do not set), so press it
+          // once the dialog has focus, as a keyboard user would.
+          await expect(scanDialog.locator(":focus")).toHaveCount(1);
           await page.keyboard.press("Escape");
           await expect(page.getByRole("dialog")).toBeHidden();
         });
