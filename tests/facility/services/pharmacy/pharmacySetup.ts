@@ -275,6 +275,50 @@ export async function billPrescribedMedicine(
   return { patient, medicine, prescription, dispenseOrderId, invoiceId };
 }
 
+/**
+ * Makes the page send again a billing write that Care refuses for a lock.
+ * Care takes its billing and stock locks with `nowait`: a write that meets
+ * another worker's write on the same row is refused at once with 423 and
+ * changes nothing (a batch runs in one transaction). Billing meets them on
+ * the facility's invoice numbering, which every spec that bills there takes,
+ * and on the stock of a lot that another test dispenses at the same time
+ * (e.g. the Pharmacy's seeded Ibuprofen). Bill Selected then opens the order
+ * without an invoice (no "Medications billed successfully", no Collect
+ * Payment), or stays on the bill. Like the API helpers (tests/helper/api.ts),
+ * this sends a lock-refused invoice create or batch request again, up to five
+ * times. The page still makes one request: only Playwright sends it again.
+ */
+export async function retryLockedBillingWrites(
+  page: Page,
+  facilityId = getFacilityId(),
+) {
+  await page.route(
+    (url) =>
+      url.pathname === `/api/v1/facility/${facilityId}/invoice/` ||
+      url.pathname === "/api/v1/batch_requests/",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      for (let attempt = 1; ; attempt++) {
+        const response = await route.fetch();
+        const failed: { status_code: number }[] =
+          response.status() === 400
+            ? ((await response.json()).results ?? []).filter(
+                (result: { status_code: number }) => result.status_code > 299,
+              )
+            : [];
+        const locked =
+          response.status() === 423 ||
+          (failed.length > 0 &&
+            failed.every((result) => result.status_code === 423));
+        if (!locked || attempt > 5) return route.fulfill({ response });
+        await new Promise((resolve) =>
+          setTimeout(resolve, 250 * attempt + Math.random() * 250),
+        );
+      }
+    },
+  );
+}
+
 /** The status badge in the header of a dispense order ("Status: …"). */
 export function orderStatusBadge(page: Page) {
   return page.getByText(/^Status: /);

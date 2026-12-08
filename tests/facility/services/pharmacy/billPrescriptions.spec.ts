@@ -16,6 +16,7 @@ import {
   pickProduct,
   prescribe,
   prescriptionStatus,
+  retryLockedBillingWrites,
   seedMedicine,
   stockOf,
 } from "./pharmacySetup";
@@ -71,6 +72,12 @@ async function billSelected(page: Page, patient: PharmacyPatient) {
 }
 
 test.describe("Bill and dispense prescribed medicines", () => {
+  // Bill Selected issues an invoice on the fixture facility, whose numbering
+  // other specs lock while they bill.
+  test.beforeEach(async ({ page }) => {
+    await retryLockedBillingWrites(page);
+  });
+
   test("bills a prescription, completes it and lowers the stock", async ({
     page,
   }) => {
