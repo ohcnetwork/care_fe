@@ -1,9 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { type Locator, type Page, expect, test } from "@playwright/test";
+import { createServiceAccount } from "tests/helper/governanceApi";
 import {
-  createOrganization,
-  createServiceAccount,
-} from "tests/helper/governanceApi";
+  createArea,
+  deleteOrganizationIfPresent,
+} from "tests/helper/governmentOrganization";
 import { findMembership, pickRole } from "tests/helper/responsibility";
 import {
   apiLogin,
@@ -17,6 +18,23 @@ import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 // government organization. Each test uses its own organization.
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+// Government organizations go below this worker's test district, never at
+// the top level, where they would join every superuser's Governance tab.
+// Each test deletes the ones it made.
+const areas: string[] = [];
+
+async function newArea(options: { parent?: string } = {}) {
+  const area = await createArea(options);
+  areas.push(area.id);
+  return area;
+}
+
+test.afterEach(async () => {
+  for (const id of areas.splice(0).reverse()) {
+    await deleteOrganizationIfPresent(id);
+  }
+});
 
 interface CreatedAccount {
   id: string;
@@ -93,8 +111,8 @@ test.describe("Link a service account to a government organization", () => {
   test("links a service account someone else created, and refuses a duplicate or nested link", async ({
     page,
   }) => {
-    const organization = await createOrganization();
-    const child = await createOrganization({ parent: organization.id });
+    const organization = await newArea();
+    const child = await newArea({ parent: organization.id });
     const account = await createServiceAccountAsFacilityAdmin();
     expect(account.created_by.username).toBe("care-fac-admin");
 
@@ -155,7 +173,7 @@ test.describe("Link a service account to a government organization", () => {
   test("no Link Service Account without permission to manage users", async ({
     browser,
   }) => {
-    const organization = await createOrganization();
+    const organization = await newArea();
     const account = await createServiceAccount({
       organizationId: organization.id,
       roleName: "Volunteer",
