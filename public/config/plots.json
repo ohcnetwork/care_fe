@@ -1,417 +1,514 @@
 [
-    {
-        "id": "primary-parameters",
-        "name": "Primary Parameters",
-        "groups": [
-            {
-                "title": "Blood Pressure",
-                "codes": [
-                    {
-                        "code": "8480-6",
-                        "system": "http://loinc.org",
-                        "display": "Systolic"
-                    },
-                    {
-                        "code": "8462-4",
-                        "system": "http://loinc.org",
-                        "display": "Diastolic"
+  {
+    "id": "primary-parameters",
+    "name": "Primary Parameters",
+    "groups": [
+      {
+        "id": "blood-pressure",
+        "title": "Blood Pressure",
+        "type": "range",
+        "unit": {
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]",
+          "display": "mmHg"
+        },
+        "precision": 0,
+        "yAxis": {
+          "min": 40,
+          "max": 200
+        },
+        "series": [
+          {
+            "role": "high",
+            "codes": [
+              {
+                "code": "8480-6",
+                "system": "http://loinc.org",
+                "display": "Systolic"
+              }
+            ],
+            "qualified_ranges": [
+              {
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
                     }
-                ]
-            },
-            {
-                "title": "Pulse",
-                "codes": [
-                    {
-                        "code": "8867-4",
-                        "system": "http://loinc.org",
-                        "display": "Pulse"
+                  }
+                ],
+                "ranges": [
+                  {
+                    "max": 90,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Temperature",
-                "codes": [
-                    {
-                        "code": "8310-5",
-                        "system": "http://loinc.org",
-                        "display": "Temperature"
+                  },
+                  {
+                    "min": 90,
+                    "max": 110,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "GRBS",
-                "codes": [
-                    {
-                        "code": "2339-0",
-                        "system": "http://loinc.org",
-                        "display": "GRBS"
+                  },
+                  {
+                    "min": 110,
+                    "max": 219,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Body height",
-                "codes": [
-                    {
-                        "code": "3137-7",
-                        "system": "http://loinc.org",
-                        "display": "Height"
+                  },
+                  {
+                    "min": 219,
+                    "interpretation": {
+                      "display": "Critically high",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "HH",
+                        "display": "Critically high"
+                      }
                     }
+                  }
                 ]
-            },
-            {
-                "title": "Body weight",
-                "codes": [
-                    {
-                        "code": "29463-7",
-                        "system": "http://loinc.org",
-                        "display": "Weight"
-                    }
-                ]
-            },
-            {
-                "title": "Respiratory Rate",
-                "codes": [
-                    {
-                        "code": "9279-1",
-                        "system": "http://loinc.org",
-                        "display": "Respiratory Rate"
-                    }
-                ]
-            },
-            {
-                "title": "SpO2",
-                "codes": [
-                    {
-                        "code": "2708-6",
-                        "system": "http://loinc.org",
-                        "display": "SpO2"
-                    },
-                    {
-                        "code": "59408-5",
-                        "system": "http://loinc.org",
-                        "display": "SpO2 (pulse oximetry)"
-                    },
-                    {
-                        "code": "20564-1",
-                        "system": "http://loinc.org",
-                        "display": "Oxygen saturation in blood"
-                    }
-                ]
-            },
-            {
-                "title": "FiO2",
-                "codes": [
-                    {
-                        "code": "3151-8",
-                        "system": "http://loinc.org",
-                        "display": "FiO2"
-                    }
-                ]
-            },
-            {
-                "title": "Girth",
-                "codes": [
-                    {
-                        "code": "8280-0",
-                        "system": "http://loinc.org",
-                        "display": "Girth"
-                    }
-                ]
-            }
+              }
+            ]
+          },
+          {
+            "role": "low",
+            "codes": [
+              {
+                "code": "8462-4",
+                "system": "http://loinc.org",
+                "display": "Diastolic"
+              }
+            ]
+          }
         ]
-    },
-    {
-        "id": "abg-analysis",
-        "name": "ABG Analysis",
-        "groups": [
-            {
-                "title": "PH",
-                "codes": [
-                    {
-                        "code": "24336-0",
-                        "system": "http://loinc.org",
-                        "display": "PH"
+      },
+      {
+        "id": "pulse",
+        "title": "Pulse",
+        "type": "line",
+        "unit": {
+          "system": "http://unitsofmeasure.org",
+          "code": "/min",
+          "display": "bpm"
+        },
+        "precision": 0,
+        "yAxis": {
+          "min": 40,
+          "max": 160
+        },
+        "series": [
+          {
+            "codes": [
+              {
+                "code": "8867-4",
+                "system": "http://loinc.org",
+                "display": "Pulse"
+              },
+              {
+                "code": "8889-8",
+                "system": "http://loinc.org",
+                "display": "Heart rate by Pulse oximetry"
+              }
+            ],
+            "qualified_ranges": [
+              {
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
                     }
-                ]
-            },
-            {
-                "title": "PCO2",
-                "codes": [
-                    {
-                        "code": "2019-8",
-                        "system": "http://loinc.org",
-                        "display": "PCO2"
+                  }
+                ],
+                "ranges": [
+                  {
+                    "max": 40,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "PO2",
-                "codes": [
-                    {
-                        "code": "2703-7",
-                        "system": "http://loinc.org",
-                        "display": "PO2"
+                  },
+                  {
+                    "min": 40,
+                    "max": 50,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "HCO3",
-                "codes": [
-                    {
-                        "code": "1960-4",
-                        "system": "http://loinc.org",
-                        "display": "HCO3"
+                  },
+                  {
+                    "min": 50,
+                    "max": 90,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Base Excess",
-                "codes": [
-                    {
-                        "code": "1925-7",
-                        "system": "http://loinc.org",
-                        "display": "Base Excess"
+                  },
+                  {
+                    "min": 90,
+                    "max": 130,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Lactate",
-                "codes": [
-                    {
-                        "code": "30242-2",
-                        "system": "http://loinc.org",
-                        "display": "Lactate"
+                  },
+                  {
+                    "min": 130,
+                    "interpretation": {
+                      "display": "Critically high",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "HH",
+                        "display": "Critically high"
+                      }
                     }
+                  }
                 ]
-            },
-            {
-                "title": "Sodium",
-                "codes": [
-                    {
-                        "code": "32717-1",
-                        "system": "http://loinc.org",
-                        "display": "Sodium"
-                    }
-                ]
-            },
-            {
-                "title": "Potassium",
-                "codes": [
-                    {
-                        "code": "32713-0",
-                        "system": "http://loinc.org",
-                        "display": "Potassium"
-                    }
-                ]
-            }
+              }
+            ]
+          }
         ]
-    },
-    {
-        "id": "ventilation",
-        "name": "Respiratory Support",
-        "groups": [
-            {
-                "title": "PIP",
-                "codes": [
-                    {
-                        "code": "20102-0",
-                        "system": "http://loinc.org",
-                        "display": "PIP"
+      },
+      {
+        "id": "temperature",
+        "title": "Temperature",
+        "type": "line",
+        "unit": {
+          "system": "http://unitsofmeasure.org",
+          "code": "Cel",
+          "display": "°C"
+        },
+        "precision": 1,
+        "yAxis": {
+          "min": 35,
+          "max": 40
+        },
+        "series": [
+          {
+            "codes": [
+              {
+                "code": "8310-5",
+                "system": "http://loinc.org",
+                "display": "Temperature"
+              }
+            ],
+            "qualified_ranges": [
+              {
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
                     }
-                ]
-            },
-            {
-                "title": "Mean Airway Pressure",
-                "codes": [
-                    {
-                        "code": "76530-5",
-                        "system": "http://loinc.org",
-                        "display": ""
+                  }
+                ],
+                "ranges": [
+                  {
+                    "max": 35,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Resp Rate",
-                "codes": [
-                    {
-                        "code": "19834-1",
-                        "system": "http://loinc.org",
-                        "display": "Resp Rate"
+                  },
+                  {
+                    "min": 35,
+                    "max": 36,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Pressure Support",
-                "codes": [
-                    {
-                        "code": "20079-0",
-                        "system": "http://loinc.org",
-                        "display": "Pressure Support"
+                  },
+                  {
+                    "min": 36,
+                    "max": 38,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Tidal Volume",
-                "codes": [
-                    {
-                        "code": "76222-9",
-                        "system": "http://loinc.org",
-                        "display": "Tidal Volume"
+                  },
+                  {
+                    "min": 38,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
                     }
+                  }
                 ]
-            },
-            {
-                "title": "PEEP",
-                "codes": [
-                    {
-                        "code": "76248-4",
-                        "system": "http://loinc.org",
-                        "display": "PEEP"
-                    }
-                ]
-            },
-            {
-                "title": "FiO2",
-                "codes": [
-                    {
-                        "code": "19996-8",
-                        "system": "http://loinc.org",
-                        "display": "FiO2"
-                    }
-                ]
-            },
-            {
-                "title": "SpO2",
-                "codes": [
-                    {
-                        "code": "",
-                        "system": "http://loinc.org",
-                        "display": "SpO2 -- TODO"
-                    }
-                ]
-            },
-            {
-                "title": "Oxygen Modality Flow Rate",
-                "codes": [
-                    {
-                        "code": "",
-                        "system": "http://loinc.org",
-                        "display": "Oxygen Modality Flow Rate -- TODO"
-                    }
-                ]
-            },
-            {
-                "title": "Oxygen Modality Oxygen Rate",
-                "codes": [
-                    {
-                        "code": "",
-                        "system": "http://loinc.org",
-                        "display": "Oxygen Modality Oxygen Rate -- TODO"
-                    }
-                ]
-            }
+              }
+            ]
+          }
         ]
-    },
-    {
-        "id": "nutrition",
-        "name": "Nutrition",
-        "groups": [
-            {
-                "title": "Fluid Intake Intravascular Measured",
-                "codes": [
-                    {
-                        "code": "8975-5",
-                        "system": "http://loinc.org",
-                        "display": "Fluid intake IV Measured"
+      },
+      {
+        "id": "respiratory-rate",
+        "title": "Respiratory Rate",
+        "type": "line",
+        "unit": {
+          "system": "http://unitsofmeasure.org",
+          "code": "/min",
+          "display": "breaths/min"
+        },
+        "precision": 0,
+        "yAxis": {
+          "min": 0,
+          "max": 40
+        },
+        "series": [
+          {
+            "codes": [
+              {
+                "code": "9279-1",
+                "system": "http://loinc.org",
+                "display": "Respiratory Rate"
+              }
+            ],
+            "qualified_ranges": [
+              {
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
                     }
-                ]
-            },
-            {
-                "title": "Fluid Intake Oral Measured",
-                "codes": [
-                    {
-                        "code": "9000-1",
-                        "system": "http://loinc.org",
-                        "display": "Fluid intake oral Measured"
+                  }
+                ],
+                "ranges": [
+                  {
+                    "max": 8,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Fluid Output Wound Drain",
-                "codes": [
-                    {
-                        "code": "9203-1",
-                        "system": "http://loinc.org",
-                        "display": "Fluid output wound drain"
+                  },
+                  {
+                    "min": 8,
+                    "max": 11,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Fluid Output Gastric tube",
-                "codes": [
-                    {
-                        "code": "9149-6",
-                        "system": "http://loinc.org",
-                        "display": "Fluid output gastric tube"
+                  },
+                  {
+                    "min": 11,
+                    "max": 20,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Urine Output",
-                "codes": [
-                    {
-                        "code": "9187-6",
-                        "system": "http://loinc.org",
-                        "display": "Urine output"
+                  },
+                  {
+                    "min": 20,
+                    "max": 24,
+                    "interpretation": {
+                      "display": "High",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "H",
+                        "display": "High"
+                      }
                     }
-                ]
-            },
-            {
-                "title": "Fluid Intake Total Measured",
-                "codes": [
-                    {
-                        "code": "9103-3",
-                        "system": "http://loinc.org",
-                        "display": "Total Intake"
+                  },
+                  {
+                    "min": 24,
+                    "interpretation": {
+                      "display": "Critically high",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "HH",
+                        "display": "Critically high"
+                      }
                     }
+                  }
                 ]
-            },
-            {
-                "title": "Fluid Output Total Measured",
-                "codes": [
-                    {
-                        "code": "9257-7",
-                        "system": "http://loinc.org",
-                        "display": "Total Output"
-                    }
-                ]
-            }
+              }
+            ]
+          }
         ]
-    },
-    {
-        "id": "dialysis",
-        "name": "Dialysis",
-        "groups": [
-            {
-                "title": "Dialysis Fluid Balance",
-                "codes": [
-                    {
-                        "code": "104103-7",
-                        "system": "http://loinc.org",
-                        "display": "Dialysis Fluid Balance"
+      },
+      {
+        "id": "spo2",
+        "title": "SpO2",
+        "type": "line",
+        "unit": {
+          "system": "http://unitsofmeasure.org",
+          "code": "%",
+          "display": "%"
+        },
+        "precision": 0,
+        "yAxis": {
+          "min": 80,
+          "max": 100
+        },
+        "series": [
+          {
+            "label": "SpO2",
+            "codes": [
+              {
+                "code": "2708-6",
+                "system": "http://loinc.org",
+                "display": "SpO2"
+              },
+              {
+                "code": "59408-5",
+                "system": "http://loinc.org",
+                "display": "SpO2 (pulse oximetry)"
+              },
+              {
+                "code": "20564-1",
+                "system": "http://loinc.org",
+                "display": "Oxygen saturation in blood"
+              }
+            ],
+            "qualified_ranges": [
+              {
+                "title": "NEWS2, adults (16 and over)",
+                "conditions": [
+                  {
+                    "metric": "patient_age",
+                    "operation": "in_range",
+                    "value": {
+                      "min": 16,
+                      "max": 150,
+                      "value_type": "years"
                     }
-                ]
-            },
-            {
-                "title": "Transfusion",
-                "codes": [
-                    {
-                        "code": "10415-8",
-                        "system": "http://loinc.org",
-                        "display": "Transfusion"
+                  }
+                ],
+                "ranges": [
+                  {
+                    "max": 91,
+                    "interpretation": {
+                      "display": "Critically low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "LL",
+                        "display": "Critically low"
+                      }
                     }
+                  },
+                  {
+                    "min": 91,
+                    "max": 95,
+                    "interpretation": {
+                      "display": "Low",
+                      "highlight": true,
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "L",
+                        "display": "Low"
+                      }
+                    }
+                  },
+                  {
+                    "min": 95,
+                    "max": 100,
+                    "interpretation": {
+                      "display": "NEWS2 0",
+                      "code": {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                        "code": "N",
+                        "display": "Normal"
+                      }
+                    }
+                  }
                 ]
-            }
+              }
+            ]
+          }
         ]
-    }
+      }
+    ]
+  }
 ]
