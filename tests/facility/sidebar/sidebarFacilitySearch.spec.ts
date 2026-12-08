@@ -1,4 +1,4 @@
-import { getFacilityId } from "tests/support/facilityId";
+import { getFacilityId, getFacilityName } from "tests/support/facilityId";
 import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -6,11 +6,12 @@ test.use({ storageState: "tests/.auth/user.json" });
 test.describe("Sidebar Facility Switcher - Search", () => {
   test("should filter facilities in the switcher dropdown", async ({
     page,
+    request,
   }) => {
     await page.goto(`/facility/${getFacilityId()}/overview`);
 
     // The switcher trigger is named after the selected facility.
-    const facilityName = "FACILITY WITH PATIENTS";
+    const facilityName = await getFacilityName(request);
     await page.getByRole("button", { name: facilityName, exact: true }).click();
     await expect(page.getByText(/view dashboard/i)).toBeVisible();
     await expect(page.getByText(/Facilities/i)).toBeVisible();
@@ -23,7 +24,7 @@ test.describe("Sidebar Facility Switcher - Search", () => {
       return;
     }
 
-    await test.step("Search for a facility FACILITY WITH PATIENTS", async () => {
+    await test.step("Search for the fixture hospital", async () => {
       await searchInput.fill(facilityName);
 
       // Verify matching facility is still visible

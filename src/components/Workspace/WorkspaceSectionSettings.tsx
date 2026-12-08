@@ -111,7 +111,7 @@ export function WorkspaceSectionSettings({
     (item) => item.type === widget.type,
   );
   const Icon = catalogItem?.icon ?? Puzzle;
-  const name = workspaceWidgetLabel(widget.type, t);
+  const name = workspaceWidgetLabel(widget.type, pluginWidgets, t);
   const requirements = getWidgetRequirements(widget.type, plugin);
   const configText =
     configDraft &&
@@ -159,9 +159,15 @@ export function WorkspaceSectionSettings({
   const customFieldNames = new Set(
     Object.hasOwn(customFields, widget.type) ? customFields[widget.type] : [],
   );
+  // History pages already list every encounter.
+  const surfaceHiddenField =
+    surface === "patient_history" && widget.type === "questionnaire_responses"
+      ? "include_other_encounters"
+      : undefined;
   const fields =
     preparedSchema?.fieldMetadata.filter(
-      (field) => !customFieldNames.has(field.name),
+      (field) =>
+        !customFieldNames.has(field.name) && field.name !== surfaceHiddenField,
     ) ?? [];
   const hasSettings = fields.length > 0 || customFieldNames.size > 0;
   const activeConfig = editedConfig ?? config;
@@ -219,7 +225,9 @@ export function WorkspaceSectionSettings({
               <SheetDescription>
                 {catalogItem
                   ? t(catalogItem.descriptionKey)
-                  : t("workspace_widget_plugin_description")}
+                  : plugin?.description
+                    ? widgetSchemaText(plugin.description, t)
+                    : t("workspace_widget_plugin_description")}
               </SheetDescription>
             </div>
           </div>

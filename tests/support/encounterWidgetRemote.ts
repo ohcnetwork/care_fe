@@ -20,6 +20,7 @@ export async function installEncounterWidgetRemote(
     route.fulfill({
       headers: { "Access-Control-Allow-Origin": "*" },
       json: {
+        review_widget_title: "Revue clinique",
         review_mode_title: "Mode de revue",
         review_mode_description: "Présentation pour cette consultation",
         review_mode_compact: "Note courte",
@@ -86,6 +87,8 @@ export async function installEncounterWidgetRemote(
               encounterWidgets: {
                 review: {
                   component: Review,
+                  title: "Remote clinical review:review_widget_title",
+                  description: "Consultant notes and sign-off for this encounter.",
                   configSchema: {
                     type: "object",
                     properties: {

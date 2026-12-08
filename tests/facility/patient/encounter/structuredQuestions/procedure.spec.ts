@@ -162,22 +162,26 @@ test.describe("Procedure Questionnaire", () => {
     page,
   }) => {
     const procedureName = faker.helpers.arrayElement(REMOVE_PROCEDURES);
+    const note = `Remove me ${faker.string.alphanumeric(10)}`;
     const seeded = await seedProcedure(
       patientId,
       encounterId,
       procedureName,
-      `Remove me ${faker.string.alphanumeric(10)}`,
+      note,
     );
 
     await page.goto(questionnaireUrl);
 
     // The seeded row only renders once the saved procedures have loaded.
     const procedureRow = page.getByRole("row", { name: procedureName }).first();
+    const noteField = page.locator(`input[aria-label="Note"][value="${note}"]`);
+    await expect(noteField).toBeVisible();
     await procedureRow.getByRole("button", { name: "Actions" }).click();
     await page.getByRole("menuitem", { name: "Remove Procedure" }).click();
     await expect(procedureRow.getByRole("cell").nth(2)).toHaveText(
       "Entered in Error",
     );
+    await expect(noteField).toBeHidden();
 
     await saveForm(page);
 

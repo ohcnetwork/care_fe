@@ -138,17 +138,15 @@ export function RenderQuestionnaireFilter({
       icon={filter.icon}
       searchPlaceholder={t("search_forms")}
       emptyMessage={t("no_results_found")}
-      choices={questionnaires.map(({ slug, title }) => ({
-        id: slug,
-        label: title,
-      }))}
-      selectedId={selected[0]?.slug}
+      // Slugs are unique only per facility, so forms are told apart by id.
+      choices={questionnaires.map(({ id, title }) => ({ id, label: title }))}
+      selectedId={selected[0]?.id}
       isLoading={isLoading}
-      onChoose={(slug) => {
-        const questionnaire = questionnaires.find((q) => q.slug === slug);
+      onChoose={(id) => {
+        const questionnaire = questionnaires.find((q) => q.id === id);
         if (questionnaire)
           onFilterChange(filter.key, [
-            { slug: questionnaire.slug, title: questionnaire.title },
+            { id: questionnaire.id, title: questionnaire.title },
           ]);
       }}
       handleBack={handleBack}

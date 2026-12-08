@@ -51,11 +51,11 @@ function periodDate(daysBack: number, endOfDay = false): string {
   return `${date}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`;
 }
 
-/** "November 2026": the calendar caption for a period bound's month. */
+/** "Nov 2026": the date range picker's caption for a period bound's month. */
 function monthLabel(periodBound: string): string {
   return new Date(`${periodBound.slice(0, 10)}T00:00:00`).toLocaleString(
     "en-US",
-    { month: "long", year: "numeric" },
+    { month: "short", year: "numeric" },
   );
 }
 
@@ -258,7 +258,7 @@ test.describe("Re-prescribing from medication history", () => {
       const popover = page.locator('[data-slot="popover-content"]');
       // The calendar opens on the copied dates, not on today's month.
       await expect(popover.getByText(monthLabel(period.start))).toBeVisible();
-      await popover.getByRole("button", { name: "Done" }).click();
+      await popover.getByRole("button", { name: "Apply" }).click();
       await expect(datesEnded.first()).toBeVisible();
     });
 
@@ -357,7 +357,7 @@ test.describe("Re-prescribing from medication history", () => {
     await duration.click();
     await page
       .locator('[data-slot="popover-content"]')
-      .getByRole("button", { name: "Done" })
+      .getByRole("button", { name: "Apply" })
       .click();
     await expect(confirmDates).toHaveCount(0);
 
