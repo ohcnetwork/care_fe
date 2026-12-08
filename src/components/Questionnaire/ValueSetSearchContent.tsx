@@ -1,10 +1,12 @@
 import { Spinner } from "@/components/ui/spinner";
+import { Command as CommandPrimitive } from "cmdk";
 import { Star } from "lucide-react";
 import {
   Fragment,
   useId,
   useLayoutEffect,
   useRef,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -124,6 +126,23 @@ interface Props {
   /** An action at the end of the footer, after the keyboard hints (Clear,
    *  say). On mobile, where there are no hints, it sits alone in the footer. */
   footerAction?: ReactNode;
+  /** False holds every request, e.g. while a search field's list is closed.
+   *  Defaults to true. */
+  active?: boolean;
+  /** Desktop combobox: the search input lives apart from the list, e.g. in
+   *  the page with the list in a popover anchored to it. Both stay inside
+   *  this Command, so the arrow keys and Enter in the input drive the list. */
+  split?: {
+    /** Places the search input: a bare input bound to the list, for a field
+     *  of the caller's to frame. */
+    renderInput: (input: ReactNode) => ReactNode;
+    /** Places the list and its footer. */
+    renderBody: (body: ReactNode) => ReactNode;
+    inputProps?: Omit<
+      ComponentProps<typeof CommandPrimitive.Input>,
+      "value" | "onValueChange" | "ref"
+    >;
+  };
 }
 
 interface ItemProps {
@@ -165,7 +184,8 @@ const Item = ({
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
         // CommandItem ends in a check for checked items, which this list never
         // marks; hidden, it would leave a gap after the badge.
-        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 [&>svg:last-child]:hidden"
+        // The same corners as the star beside it, so the pair reads as one.
+        className="min-w-0 flex-1 cursor-pointer gap-3 rounded-squircle-sm py-1.5 [&>svg:last-child]:hidden"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={`${id}-name`} className="font-medium">
@@ -216,7 +236,10 @@ const Item = ({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        // Shaped like its row: a Button paints inside its 1px transparent
+        // border (bg-clip-padding), which shows it smaller than its box, and
+        // has a larger squircle.
+        className="shrink-0 rounded-sm bg-clip-border text-muted-foreground not-in-data-[slot=button-group]:rounded-squircle-sm hover:text-foreground"
       >
         <Star className={cn(isFavourite && "fill-current text-warning-500")} />
       </Button>
@@ -252,6 +275,8 @@ export default function ValueSetSearchContent({
   enterHintKey,
   compactList = false,
   footerAction,
+  active = true,
+  split,
 }: Props) {
   const { t } = useTranslation();
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -267,6 +292,7 @@ export default function ValueSetSearchContent({
     count,
     search,
     searchPostFix,
+    enabled: active,
   });
 
   const {
@@ -283,6 +309,7 @@ export default function ValueSetSearchContent({
     pinnedValuesetId,
     facilityId,
     valuesetId,
+    enabled: active,
   });
 
   const searchResults = searchQuery.data?.results || [];
@@ -314,6 +341,7 @@ export default function ValueSetSearchContent({
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
   };
+  const listRef = useRef<HTMLDivElement>(null);
   // Alt+F (⌥F) stars the highlighted option, never Shift+Enter: Enter picks.
   const handleStarShortcut = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
@@ -327,7 +355,9 @@ export default function ValueSetSearchContent({
     }
     // On macOS ⌥F types "ƒ"; keep it out of the search.
     event.preventDefault();
-    const code = event.currentTarget.querySelector<HTMLElement>(
+    // The list, not the Command: split, it renders in a popover's portal,
+    // outside the Command's own DOM.
+    const code = listRef.current?.querySelector<HTMLElement>(
       '[data-slot="command-item"][data-selected="true"]',
     )?.dataset.code;
     const option = [
@@ -411,11 +441,11 @@ export default function ValueSetSearchContent({
   // While the picker is open the desktop list keeps its tallest height:
   // shrinking with fewer results would let the popover flip above, below or
   // beside its field as you type. The list also grows inside cmdk, without
-  // a render here, so it is watched. Each opening mounts this afresh.
-  const listRef = useRef<HTMLDivElement>(null);
+  // a render here, so it is watched. Each opening mounts this afresh (a
+  // split list mounts with its popover, so `active` reruns this then).
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list || isMobile) return;
+    if (!list || isMobile || !active) return;
     let tallest = 0;
     const hold = () => {
       const height = list.offsetHeight;
@@ -427,29 +457,10 @@ export default function ValueSetSearchContent({
     const observer = new ResizeObserver(hold);
     observer.observe(list);
     return () => observer.disconnect();
-  }, [isMobile]);
+  }, [isMobile, active]);
 
-  return (
-    <Command
-      filter={() => 1}
-      onKeyDown={handleStarShortcut}
-      className="min-h-0"
-    >
-      {title && (
-        <div className="border-b border-border p-2 md:hidden">
-          <h3 className="text-base font-semibold">{title}</h3>
-        </div>
-      )}
-      <div className="border-b shadow-2xs">
-        <CommandInput
-          ref={inputRef}
-          placeholder={placeholder}
-          onValueChange={onSearchChange}
-          value={search}
-          autoFocus={!isMobile}
-          aria-keyshortcuts={starShortcut ? "Alt+F" : undefined}
-        />
-      </div>
+  const body = (
+    <>
       <CommandList
         ref={listRef}
         className={cn(
@@ -516,6 +527,55 @@ export default function ValueSetSearchContent({
           facilityId={facilityId}
           current={resolveQuery.data?.valueset}
         />
+      )}
+    </>
+  );
+
+  return (
+    <Command
+      filter={() => 1}
+      onKeyDown={handleStarShortcut}
+      // Split, the Command only holds the input in the page: no surface.
+      className={cn("min-h-0", split && "overflow-visible bg-transparent")}
+    >
+      {split ? (
+        <>
+          {split.renderInput(
+            <CommandPrimitive.Input
+              ref={inputRef}
+              placeholder={placeholder}
+              value={search}
+              onValueChange={onSearchChange}
+              aria-keyshortcuts={starShortcut ? "Alt+F" : undefined}
+              {...split.inputProps}
+              className={cn(
+                // Bare: the field around it draws the border and focus ring.
+                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
+                split.inputProps?.className,
+              )}
+            />,
+          )}
+          {split.renderBody(body)}
+        </>
+      ) : (
+        <>
+          {title && (
+            <div className="border-b border-border p-2 md:hidden">
+              <h3 className="text-base font-semibold">{title}</h3>
+            </div>
+          )}
+          <div className="border-b shadow-2xs">
+            <CommandInput
+              ref={inputRef}
+              placeholder={placeholder}
+              onValueChange={onSearchChange}
+              value={search}
+              autoFocus={!isMobile}
+              aria-keyshortcuts={starShortcut ? "Alt+F" : undefined}
+            />
+          </div>
+          {body}
+        </>
       )}
 
       {/* Individual Item Removal Confirmation */}

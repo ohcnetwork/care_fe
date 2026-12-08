@@ -11,6 +11,8 @@ interface ValueSetPreferencesOptions {
   pinnedValuesetId?: string;
   facilityId?: string;
   valuesetId?: string;
+  /** False holds the reads, e.g. while a search field's list is closed. */
+  enabled?: boolean;
 }
 
 /** Reads preferences by the picker binding and writes only after it resolves. */
@@ -19,6 +21,7 @@ export function useValueSetPreferences({
   pinnedValuesetId,
   facilityId,
   valuesetId,
+  enabled = true,
 }: ValueSetPreferencesOptions) {
   const queryClient = useQueryClient();
   const [itemToRemove, setItemToRemove] = useState<CodeConceptMinimal | null>(
@@ -50,7 +53,7 @@ export function useValueSetPreferences({
           // An unresolvable slug already surfaces through the search request.
           silent: true,
         }),
-    enabled: !!pinnedValuesetId || !!system,
+    enabled: enabled && (!!pinnedValuesetId || !!system),
   });
 
   const addFavouriteMutation = useMutation({
@@ -85,7 +88,7 @@ export function useValueSetPreferences({
           queryParams: { slug: system, facility: facilityId },
           silent: true,
         }),
-    enabled: !!pinnedValuesetId || !!system,
+    enabled: enabled && (!!pinnedValuesetId || !!system),
   });
 
   const addRecentMutation = useMutation({

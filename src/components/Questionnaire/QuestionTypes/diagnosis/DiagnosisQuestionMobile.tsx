@@ -139,13 +139,13 @@ export function DiagnosisQuestionMobile({
         <div
           role="list"
           aria-label={t("diagnoses")}
-          className="overflow-hidden rounded-xl border bg-card"
+          className="overflow-hidden rounded-lg border bg-card"
         >
           {diagnoses.map((diagnosis, index) => {
             const key = diagnosisKey(diagnosis);
             return (
               <div role="listitem" key={key}>
-                {index > 0 && <Separator className="mx-4 w-auto" />}
+                {index > 0 && <Separator className="w-auto" />}
                 <DiagnosisListRow
                   number={index + 1}
                   diagnosis={diagnosis}
@@ -265,7 +265,7 @@ function DiagnosisListRow({
     <Item
       asChild
       className={cn(
-        "flex-nowrap items-start gap-3 rounded-none px-4 py-3.5 text-left",
+        "flex-nowrap items-start gap-2 rounded-none px-2 py-2.5 md:px-4 md:py-3.5 text-left",
         // Lights up at once, then fades back as the highlight is cleared.
         highlighted
           ? "bg-primary-100 dark:bg-primary-400/15"
@@ -296,10 +296,7 @@ function DiagnosisListRow({
                 </Badge>
               )}
               {[
-                diagnosis.severity &&
-                  t("diagnosis_severity_label", {
-                    severity: t(diagnosis.severity),
-                  }),
+                diagnosis.severity && t(diagnosis.severity),
                 t(diagnosis.verification_status),
               ]
                 .filter(Boolean)

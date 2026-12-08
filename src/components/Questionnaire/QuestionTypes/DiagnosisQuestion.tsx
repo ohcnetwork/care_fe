@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
-import { AddDiagnosisTrigger } from "@/components/Questionnaire/QuestionTypes/diagnosis/AddDiagnosisTrigger";
+import { AddDiagnosisField } from "@/components/Questionnaire/QuestionTypes/diagnosis/AddDiagnosisTrigger";
 import { DiagnosisQuestionMobile } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionMobile";
 import { DiagnosisQuestionTable } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionTable";
 import { diagnosisKey } from "@/components/Questionnaire/QuestionTypes/diagnosis/diagnosisDisplay";
@@ -530,7 +530,12 @@ export function DiagnosisQuestion({
               onSiteOpenHandled={() => setOpenSiteFor(null)}
               onUpdate={handleUpdateDiagnosis}
               onRemove={handleRemoveDiagnosis}
-              onLeave={() => document.getElementById(addSearchId)?.focus()}
+              onLeave={() =>
+                document
+                  .getElementById(addSearchId)
+                  ?.querySelector("input")
+                  ?.focus()
+              }
             />
           )}
           <ValueSetSelect
@@ -539,16 +544,12 @@ export function DiagnosisQuestion({
             onSelect={handleCodeSelect}
             open={addOpen}
             onOpenChange={setAddOpen}
-            trigger={
-              <AddDiagnosisTrigger
-                id={addSearchId}
-                label={addDiagnosisPlaceholder}
-                disabled={disabled}
-              />
-            }
-            // Like the rows' pickers: a click on a row's field closes this
-            // and opens that field in one go.
-            modal={false}
+            disabled={disabled}
+            // The add field is the search: typing in it lists the matches
+            // under it.
+            searchField={(input) => (
+              <AddDiagnosisField id={addSearchId}>{input}</AddDiagnosisField>
+            )}
             addedCodes={addedCodes}
             enterHintKey="diagnosis_add_enter_hint"
           />

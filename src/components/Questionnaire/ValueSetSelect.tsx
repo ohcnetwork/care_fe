@@ -1,5 +1,5 @@
 import { ChevronsUpDown as CaretSortIcon } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -12,11 +12,13 @@ import {
 } from "@/components/ui/drawer";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 
 import { ValueSetPickerSearch } from "@/components/Questionnaire/ValueSetPickerSearch";
+import ValueSetSearchContent from "@/components/Questionnaire/ValueSetSearchContent";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
@@ -64,6 +66,11 @@ interface Props {
   compactList?: boolean;
   /** See `ValueSetSearchContent`. */
   footerAction?: React.ReactNode;
+  /** Desktop only: the search input sits in the page in place of a trigger,
+   *  framed by this (an icon, a border), and the popover holds only the
+   *  list. Typing, a click or ↓ opens the list; leaving the field closes it.
+   *  The drawer keeps its trigger. */
+  searchField?: (input: React.ReactNode) => React.ReactNode;
 }
 
 export default function ValueSetSelect({
@@ -91,6 +98,7 @@ export default function ValueSetSelect({
   enterHintKey,
   compactList,
   footerAction,
+  searchField,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -188,6 +196,33 @@ export default function ValueSetSelect({
     return searchContent;
   }
 
+  if (searchField) {
+    return (
+      <InlineSearch
+        {...{
+          system,
+          valuesetId,
+          onSelect,
+          placeholder,
+          count,
+          searchPostFix,
+          showCode,
+          closeOnSelect,
+          starShortcut,
+          footer,
+          addedCodes,
+          enterHintKey,
+          compactList,
+          footerAction,
+          open,
+          setOpen,
+          searchField,
+          disabled: props.disabled ?? undefined,
+        }}
+      />
+    );
+  }
+
   return (
     <>
       <Popover open={open} onOpenChange={setOpen} modal={modal}>
@@ -224,5 +259,140 @@ export default function ValueSetSelect({
         </PopoverContent>
       </Popover>
     </>
+  );
+}
+
+/** The desktop `searchField` picker: one input in the page is both the field
+ *  and the search, with the list in a popover anchored under it. */
+function InlineSearch({
+  open,
+  setOpen,
+  searchField,
+  onSelect,
+  closeOnSelect,
+  footer,
+  disabled,
+  ...searchProps
+}: Pick<
+  Props,
+  | "system"
+  | "valuesetId"
+  | "onSelect"
+  | "placeholder"
+  | "count"
+  | "searchPostFix"
+  | "showCode"
+  | "closeOnSelect"
+  | "starShortcut"
+  | "footer"
+  | "addedCodes"
+  | "enterHintKey"
+  | "compactList"
+  | "footerAction"
+> & {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  searchField: (input: React.ReactNode) => React.ReactNode;
+  disabled?: boolean;
+}) {
+  const [search, setSearch] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  // A closed list starts afresh next time.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setSearch("");
+  }
+
+  // Opened from outside (an empty form opens it), the field takes focus so
+  // typing searches.
+  useEffect(() => {
+    if (open && document.activeElement !== inputRef.current) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
+  // cmdk always marks its input expanded; say whether the list is showing.
+  useLayoutEffect(() => {
+    inputRef.current?.setAttribute("aria-expanded", String(open));
+  }, [open]);
+
+  const within = (target: EventTarget | null) =>
+    target instanceof Node &&
+    (!!fieldRef.current?.contains(target) ||
+      !!popupRef.current?.contains(target));
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} modal={false}>
+      <ValueSetSearchContent
+        {...searchProps}
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value);
+          if (!open) setOpen(true);
+        }}
+        inputRef={inputRef}
+        active={open}
+        onSelect={(selected) => {
+          onSelect(selected);
+          setSearch("");
+          if (closeOnSelect ?? true) setOpen(false);
+        }}
+        split={{
+          inputProps: {
+            disabled,
+            onClick: () => setOpen(true),
+            onKeyDown: (event) => {
+              if (!open && event.key === "ArrowDown") {
+                event.preventDefault();
+                setOpen(true);
+              }
+            },
+            // Tabbing away closes the list; a press in the list keeps focus
+            // here (see the popup's onMouseDown), so it doesn't.
+            onBlur: (event) => {
+              if (!within(event.relatedTarget)) setOpen(false);
+            },
+          },
+          renderInput: (input) => (
+            <PopoverAnchor ref={fieldRef}>{searchField(input)}</PopoverAnchor>
+          ),
+          renderBody: (body) => (
+            <PopoverContent
+              ref={popupRef}
+              className="max-h-(--available-height) w-(--anchor-width) max-w-2xl min-w-96 gap-0 overflow-clip p-0 transition-all"
+              align="start"
+              // Focus stays in the field, where typing searches.
+              initialFocus={false}
+              finalFocus={false}
+              // A press in the field itself isn't outside.
+              onInteractOutside={(event) => {
+                const original = event.detail.originalEvent;
+                if (
+                  within(original.target) ||
+                  (original instanceof FocusEvent &&
+                    within(original.relatedTarget))
+                ) {
+                  event.preventDefault();
+                }
+              }}
+              onMouseDown={(event) => {
+                // Keep focus in the field, but let the list's own controls
+                // (the star, the variant chooser) take a click.
+                if (!(event.target as HTMLElement).closest("button")) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              {body}
+              {footer}
+            </PopoverContent>
+          ),
+        }}
+      />
+    </Popover>
   );
 }

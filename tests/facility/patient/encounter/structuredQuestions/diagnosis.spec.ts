@@ -43,6 +43,16 @@ const DIAGNOSIS_VERIFICATION_STATUS = [
 
 const DIAGNOSIS_SEVERITY = ["Mild", "Moderate", "Severe"];
 
+/** A select option by its exact label. Status and verification options also
+ *  carry a description line, which is part of their accessible name, so the
+ *  name alone can't match exactly; the label text is matched exactly instead,
+ *  so "Active" doesn't also find "Inactive". */
+function optionByLabel(page: Page, label: string) {
+  return page
+    .getByRole("option")
+    .filter({ has: page.getByText(label, { exact: true }) });
+}
+
 async function openForm(page: Page) {
   // The form seeds its rows from this encounter's saved diagnoses; wait for
   // that list so every test edits a fully loaded form.
@@ -68,7 +78,8 @@ async function addDiagnosis(
   { duplicate = false } = {},
 ) {
   const search = page.getByPlaceholder(/Add (another )?Diagnosis/i);
-  // An empty form on desktop has already opened the picker.
+  // On desktop the add field is the search, and typing opens its list; on
+  // mobile a button opens the picker's drawer.
   if (!(await search.isVisible())) {
     await page
       .getByRole("combobox")
@@ -120,12 +131,17 @@ test.describe("Diagnosis", () => {
   });
 
   test("opens the add picker on an empty form", async ({ page }) => {
-    // Escape closes it and leaves focus on the add field.
+    // The add field is the search: Escape closes its list and leaves focus
+    // in the field.
+    const search = page.getByPlaceholder(/Add Diagnosis/i);
+    await expect(page.getByRole("listbox")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByPlaceholder(/Add Diagnosis/i)).toBeHidden();
-    await expect(
-      page.getByRole("combobox").filter({ hasText: /Add Diagnosis/i }),
-    ).toBeFocused();
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveAttribute("aria-expanded", "false");
+    // Typing in it opens the list again.
+    await page.keyboard.type(diagnosisName.slice(0, 4));
+    await expect(page.getByRole("listbox")).toBeVisible();
   });
 
   test("should add diagnosis with all fields and verify it appears in diagnosis history", async ({
@@ -136,13 +152,13 @@ test.describe("Diagnosis", () => {
     const diagnosisRow = page.getByRole("row", { name: diagnosisName });
 
     await rowField(diagnosisRow, "Status").click();
-    await page.getByRole("option", { name: status, exact: true }).click();
+    await optionByLabel(page, status).click();
 
     await rowField(diagnosisRow, "Severity").click();
     await page.getByRole("option", { name: severity, exact: true }).click();
 
     await rowField(diagnosisRow, "Verification").click();
-    await page.getByRole("option", { name: verification, exact: true }).click();
+    await optionByLabel(page, verification).click();
     await expect(rowField(diagnosisRow, "Verification")).toContainText(
       verification,
     );

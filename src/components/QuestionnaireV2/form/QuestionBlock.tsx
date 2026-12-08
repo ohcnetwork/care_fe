@@ -103,7 +103,7 @@ function LeafBlock({
   const containerClassName = cn(
     "space-y-1.5",
     depth <= 1 &&
-      "relative rounded-lg border border-border bg-soft-background p-3.5",
+      "relative rounded-lg border border-border bg-soft-background p-2 md:p-3",
     sanitizeStylingClasses(question.styling_metadata?.containerClasses),
   );
 
@@ -132,7 +132,7 @@ function LeafBlock({
       className={containerClassName}
     >
       {depth <= 1 && <CardHandle />}
-      <div className="flex flex-wrap items-start gap-x-2 gap-y-4">
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-4 px-2 pt-1.5">
         {depth > 1 && (
           <span
             aria-hidden

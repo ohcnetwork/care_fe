@@ -1641,7 +1641,6 @@
   "diagnosis_history": "Diagnosis History",
   "diagnosis_onset_current": "Current onset",
   "diagnosis_onset_locked": "Recorded earlier, can't be changed",
-  "diagnosis_severity_label": "{{severity}} severity",
   "diagnosis_status_active_description": "Present and currently being managed",
   "diagnosis_status_inactive_description": "Not present now, but may come back",
   "diagnosis_status_placeholder": "Select diagnosis status",
