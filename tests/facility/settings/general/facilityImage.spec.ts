@@ -1,20 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import { expectToast } from "tests/helper/ui";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
 test.describe("Facility Image Settings", () => {
-  // All tests edit the cover of the shared facility. Run them in order in one
-  // worker: an upload in a parallel test would make the popup show that image
-  // instead of the empty upload area the last test expects.
-  test.describe.configure({ mode: "default" });
-
   let facilityId: string;
 
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
+  // Each test edits the cover of a facility of its own: another test's upload
+  // would make the popup show that image instead of the empty upload area.
+  test.beforeEach(async ({ page, request }) => {
+    facilityId = (await createFacility(request)).id;
 
     await page.goto(`/facility/${facilityId}/settings/general`);
   });

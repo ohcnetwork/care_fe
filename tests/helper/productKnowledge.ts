@@ -146,6 +146,22 @@ export function categoryPath(
   return `/facility/${facilityId}/settings/product_knowledge/categories/${categorySlug}`;
 }
 
+/**
+ * Opens a top-level product knowledge category (e.g. the fixture
+ * "Medications") from Settings. It searches first: the list is newest first,
+ * and other specs add top-level categories that push the fixture ones off
+ * the first page.
+ */
+export async function openTopLevelCategory(
+  page: Page,
+  title: string,
+  facilityId = getFacilityId(),
+) {
+  await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
+  await page.getByPlaceholder("Search", { exact: true }).fill(title);
+  await page.getByRole("heading", { name: title, exact: true }).click();
+}
+
 /** A product knowledge's page in Settings. */
 export function productKnowledgePath(
   slug: string,

@@ -1,7 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
-import { pickDosageForm } from "tests/helper/productKnowledge";
+import {
+  openTopLevelCategory,
+  pickDosageForm,
+} from "tests/helper/productKnowledge";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -46,7 +49,7 @@ test.describe("Product Knowledge Creation", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    const productName = faker.commerce.productName();
+    const productName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
 
     name = productName;
     slug = expectedSlug(productName);
@@ -58,8 +61,7 @@ test.describe("Product Knowledge Creation", () => {
     storageGuidelines = faker.commerce.productDescription();
     categoryName = "Medications";
 
-    await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-    await page.getByRole("heading", { name: categoryName }).click();
+    await openTopLevelCategory(page, categoryName, facilityId);
   });
 
   test("validate the basic fields", async ({ page }) => {

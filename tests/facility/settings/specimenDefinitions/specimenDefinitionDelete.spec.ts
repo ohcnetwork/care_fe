@@ -27,7 +27,7 @@ test.describe("Specimen Definitions Delete", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    definitionTitle = faker.company.name();
+    definitionTitle = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
     definitionDescription = faker.lorem.sentence();
     const randomHex = faker.string
       .hexadecimal({ length: 5, prefix: "" })
@@ -67,7 +67,13 @@ test.describe("Specimen Definitions Delete", () => {
       .getByRole("textbox", { name: "Search definitions" })
       .fill(definitionTitle);
 
-    await page.getByRole("link", { name: /view/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /view/i })
+      .click();
 
     // Click Delete button
     await page.getByRole("button", { name: /delete/i }).click();
@@ -108,7 +114,13 @@ test.describe("Specimen Definitions Delete", () => {
     await page
       .getByRole("textbox", { name: "Search definitions" })
       .fill(definitionTitle);
-    await page.getByRole("link", { name: /view/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /view/i })
+      .click();
 
     // Verify the definition exists with retired status
     await expect(page.getByText(definitionTitle)).toBeVisible();

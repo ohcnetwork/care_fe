@@ -114,7 +114,8 @@ interface ActivityDefinitionData {
 export function generateActivityDefinitionData(
   allFields: boolean = false,
 ): ActivityDefinitionData {
-  const title = faker.commerce.productName();
+  // Unique: the slug comes from the title, and product names repeat.
+  const title = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
   const data = {
     title,
     slug: expectedSlug(title),
@@ -144,13 +145,41 @@ export function generateActivityDefinitionData(
   return data;
 }
 
+/** This worker's top-level category for the form categories, per facility. */
+const formCategoryParents = new Map<string, Promise<SeededDefinition>>();
+
 /**
- * Helper function to create an Activity Definition via UI
+ * A new category for a definition created through the form, so the specs
+ * never add definitions to the fixture "Lab Tests", whose first page other
+ * specs read. It sits under a top-level category of this worker, so the
+ * top-level list grows by one category per worker, not one per definition.
+ */
+async function createFormCategory(
+  facilityId: string,
+): Promise<SeededDefinition> {
+  let parent = formCategoryParents.get(facilityId);
+  if (!parent) {
+    parent = createActivityDefinitionCategory(
+      facilityId,
+      `E2E Form definitions ${faker.string.alphanumeric(8)}`,
+    );
+    formCategoryParents.set(facilityId, parent);
+  }
+  return createActivityDefinitionCategory(
+    facilityId,
+    `E2E Lab tests ${faker.string.alphanumeric(8)}`,
+    (await parent).slug,
+  );
+}
+
+/**
+ * Helper function to create an Activity Definition via UI, in a new
+ * category of its own
  * @param page - Playwright page object
  * @param facilityId - Facility ID where the AD will be created
  * @param allFields - Whether to create the AD with all fields
  * @param overrides - Overrides for the AD data (status and classification)
- * @returns Object containing the created AD data
+ * @returns Object containing the created AD data and its category's slug
  */
 export async function createActivityDefinition(
   page: Page,
@@ -159,11 +188,17 @@ export async function createActivityDefinition(
   overrides: Partial<
     Pick<ActivityDefinitionData, "status" | "classification">
   > = {},
-): Promise<ActivityDefinitionData> {
-  const data = { ...generateActivityDefinitionData(allFields), ...overrides };
+): Promise<ActivityDefinitionData & { categorySlug: string }> {
+  const category = await createFormCategory(facilityId);
+  const data = {
+    ...generateActivityDefinitionData(allFields),
+    resourceCategoryName: category.title,
+    categorySlug: category.slug,
+    ...overrides,
+  };
 
   await page.goto(
-    `/facility/${facilityId}/settings/activity_definitions/categories/f-${facilityId}-${RESOURCE_CATEGORY_SLUG}/new`,
+    `/facility/${facilityId}/settings/activity_definitions/categories/${category.slug}/new`,
   );
 
   await page.getByLabel(/title.*\*/i).fill(data.title);
@@ -182,7 +217,7 @@ export async function createActivityDefinition(
     })
     .click();
 
-  await expect(page.getByText(RESOURCE_CATEGORY_NAME)).toBeVisible();
+  await expect(page.getByText(data.resourceCategoryName)).toBeVisible();
 
   await page.getByLabel(/^kind$/i).click();
   await page.getByRole("option", { name: /service request/i }).click();

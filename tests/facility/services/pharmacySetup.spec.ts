@@ -6,8 +6,8 @@ import {
   selectInternalType,
   servicePaths,
 } from "tests/facility/settings/services/serviceForm";
+import { createFacility } from "tests/helper/facilitySeed";
 import { expectToast } from "tests/helper/ui";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -24,8 +24,11 @@ function locationRow(page: Page, name: string) {
 test("sets up a pharmacy from a new location to its Prescription Queue", async ({
   baseURL,
   page,
+  request,
 }) => {
-  const facilityId = getFacilityId();
+  // A facility of its own, so the new location, service and stock settings
+  // never show in the shared facility's lists.
+  const facilityId = (await createFacility(request)).id;
   const paths = servicePaths(facilityId);
   const suffix = faker.string.alphanumeric(8);
   const locationName = `Outpatient Dispensary ${suffix}`;

@@ -13,6 +13,7 @@ import type { TokenQueueRead } from "@/types/tokens/tokenQueue/tokenQueue";
 import type { TokenSubQueueRead } from "@/types/tokens/tokenSubQueue/tokenSubQueue";
 
 import { facilityDay } from "tests/helper/appointments";
+import { createFacility } from "tests/helper/facilitySeed";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import {
@@ -145,15 +146,18 @@ export interface QueueBoard {
  * A board no other test touches: a new scheduling healthcare service with
  * its service points (Room 1, Room 2, …, all active), new token categories
  * for healthcare services, and a named queue for today, which is primary.
+ * Without `facilityId` the board is in a new facility, so its service and
+ * categories never show in the shared facility's lists.
  */
 export async function createQueueBoard(
   request: APIRequestContext,
   {
     servicePoints = 2,
     categories = 2,
-    facilityId = getFacilityId(),
+    facilityId,
   }: { servicePoints?: number; categories?: number; facilityId?: string } = {},
 ): Promise<QueueBoard> {
+  facilityId ??= (await createFacility(request)).id;
   const suffix = faker.string.alphanumeric(6);
   const service = await createHealthcareService(request, facilityId, {
     name: `Queue board service ${suffix}`,

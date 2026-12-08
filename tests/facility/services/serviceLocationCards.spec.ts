@@ -8,11 +8,11 @@ import { apiRequest } from "tests/helper/api";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
   createDepartment,
+  createFacility,
   createHealthcareService,
   createLocation,
 } from "tests/helper/facilitySeed";
 import { createTestPatient } from "tests/helper/patient";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -23,8 +23,10 @@ test.describe("Services location cards", () => {
   let facilityId: string;
   let paths: ReturnType<typeof servicePaths>;
 
-  test.beforeEach(() => {
-    facilityId = getFacilityId();
+  // A facility of its own for each test, so its locations, services and
+  // department never show in the shared facility's lists.
+  test.beforeEach(async ({ request }) => {
+    facilityId = (await createFacility(request)).id;
     paths = servicePaths(facilityId);
   });
 
