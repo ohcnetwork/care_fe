@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import React, { useCallback, useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { atom, useAtom } from "jotai";
+import { Building2 } from "lucide-react";
+import React, { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,11 +11,14 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
+  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CareUIPageTitle } from "@/components/ui/typography";
 
 import Page from "@/components/Common/Page";
+import { TreeLayout } from "@/components/Common/TreeLayout";
 
 import query from "@/Utils/request/query";
 import { navigate } from "@/lib/router/navigate";
@@ -23,7 +29,6 @@ import {
 } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
 
-import { ButtonLink } from "@/components/Common/ButtonLink";
 import FacilityOrganizationUsers from "./FacilityOrganizationUsers";
 import FacilityOrganizationView from "./FacilityOrganizationView";
 import FacilityOrganizationNavbar from "./components/FacilityOrganizationNavbar";
@@ -33,14 +38,18 @@ interface Props {
   currentTab?: string;
 }
 
+// The list and each department are separate routes, so the page remounts
+// between them: the open branches live outside it.
+const expandedOrganizationsAtom = atom<Set<string>>(new Set<string>());
+
 export default function FacilityOrganizationList({
   organizationId,
   currentTab = "departments",
 }: Props) {
   const { t } = useTranslation();
-  const [expandedOrganizations, setExpandedOrganizations] = useState<
-    Set<string>
-  >(new Set([]));
+  const [expandedOrganizations, setExpandedOrganizations] = useAtom(
+    expandedOrganizationsAtom,
+  );
 
   const { facilityId, facility } = useCurrentFacility();
 
@@ -58,21 +67,27 @@ export default function FacilityOrganizationList({
         to: "/facility/$facilityId/settings/departments/$id/$tab",
         params: { facilityId, id: organization.id, tab: currentTab },
       });
+      if (organization.has_children) {
+        setExpandedOrganizations((prev) => new Set(prev).add(organization.id));
+      }
     },
-    [facilityId, currentTab],
+    [facilityId, currentTab, setExpandedOrganizations],
   );
 
-  const handleToggleExpand = useCallback((organizationId: string) => {
-    setExpandedOrganizations((prev) => {
-      const next = new Set(prev);
-      if (next.has(organizationId)) {
-        next.delete(organizationId);
-      } else {
-        next.add(organizationId);
-      }
-      return next;
-    });
-  }, []);
+  const handleToggleExpand = useCallback(
+    (organizationId: string) => {
+      setExpandedOrganizations((prev) => {
+        const next = new Set(prev);
+        if (next.has(organizationId)) {
+          next.delete(organizationId);
+        } else {
+          next.add(organizationId);
+        }
+        return next;
+      });
+    },
+    [setExpandedOrganizations],
+  );
 
   // Auto-expand parent organizations when a child is selected
   useEffect(() => {
@@ -87,27 +102,22 @@ export default function FacilityOrganizationList({
         return next;
       });
     }
-  }, [org?.parent]);
+  }, [org?.parent, setExpandedOrganizations]);
 
   const navItems = [
     ...(organizationId
       ? [
           {
-            path: `/facility/${facilityId}/settings/departments/${organizationId}/users`,
             title: t("users"),
             value: "users",
           },
         ]
       : []),
     {
-      path: organizationId
-        ? `/facility/${facilityId}/settings/departments/${organizationId}/departments`
-        : `/facility/${facilityId}/settings/departments`,
       title: t("departments_or_teams"),
       value: "departments",
     },
     {
-      path: `/facility/${facilityId}/settings/departments/${organizationId}/service_accounts`,
       title: t("service_accounts"),
       value: "service_accounts",
     },
@@ -140,13 +150,23 @@ export default function FacilityOrganizationList({
   }
 
   return (
-    <>
-      <Page title={t("departments_or_teams")} hideTitleOnPage className="p-0">
-        <div className="container mx-auto">
-          <div className="flex flex-col sm:flex-row items-start justify-between pb-2 pt-4">
-            <h3>{t("departments_or_teams")}</h3>
-          </div>
-          <div className="flex">
+    <Page
+      title={org?.name ?? t("departments_or_teams")}
+      hideTitleOnPage
+      className="p-0"
+    >
+      <div className="container mx-auto space-y-4 pt-4">
+        <CareUIPageTitle>{t("departments_or_teams")}</CareUIPageTitle>
+
+        <TreeLayout
+          className="overflow-clip rounded-lg border border-border bg-card shadow-xs md:h-[calc(100svh-9rem)]"
+          treeHeader={
+            <>
+              <Building2 className="size-4" aria-hidden="true" />
+              {t("departments_or_teams")}
+            </>
+          }
+          tree={
             <FacilityOrganizationNavbar
               facilityId={facilityId}
               selectedOrganizationId={organizationId || null}
@@ -154,65 +174,62 @@ export default function FacilityOrganizationList({
               onToggleExpand={handleToggleExpand}
               onOrganizationSelect={handleOrganizationSelect}
             />
-            <div className="flex-1 space-y-3 sm:space-y-4 rounded-lg md:shadow-lg overflow-hidden ml-0 md:ml-4 md:bg-white">
-              {organizationId && (
-                <div className="md:pt-4 flex items-center mx-auto max-w-4xl">
-                  <Breadcrumb className="md:px-5 md:pt-5">
-                    <BreadcrumbList>
-                      <BreadcrumbItem>
-                        <BreadcrumbLink
-                          asChild
-                          className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                        >
-                          <ButtonLink
-                            variant="link"
-                            className="h-auto p-0"
+          }
+        >
+          {(sidebarToggle) => (
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex h-11 min-w-0 shrink-0 items-center gap-2 border-b border-border px-4">
+                {sidebarToggle}
+                <Breadcrumb className="min-w-0">
+                  <BreadcrumbList className="flex-nowrap">
+                    <BreadcrumbItem className="shrink-0">
+                      {organizationId ? (
+                        <BreadcrumbLink asChild>
+                          <Link
                             to="/facility/$facilityId/settings/departments"
                             params={{ facilityId }}
                           >
                             {t("departments")}
-                          </ButtonLink>
+                          </Link>
                         </BreadcrumbLink>
-                      </BreadcrumbItem>
-                      <BreadcrumbSeparator />
-                      {orgParents.reverse().map((parent) => (
-                        <React.Fragment key={parent.id}>
-                          <BreadcrumbItem>
-                            <BreadcrumbLink
-                              asChild
-                              className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                            >
-                              <ButtonLink
-                                variant="link"
-                                className="h-auto p-0"
-                                to="/facility/$facilityId/settings/departments/$id/$tab"
-                                params={{
-                                  facilityId,
-                                  id: parent.id,
-                                  tab: currentTab,
-                                }}
-                              >
-                                {parent.name}
-                              </ButtonLink>
-                            </BreadcrumbLink>
-                          </BreadcrumbItem>
-                          <BreadcrumbSeparator />
-                        </React.Fragment>
-                      ))}
-                      <BreadcrumbItem key={org?.id}>
-                        <span className="font-semibold text-gray-900">
-                          {org?.name}
-                        </span>
-                      </BreadcrumbItem>
-                    </BreadcrumbList>
-                  </Breadcrumb>
-                </div>
-              )}
-              <Page
-                hideTitleOnPage
-                title={org?.name || ""}
-                className="mx-auto max-w-4xl"
-              >
+                      ) : (
+                        <BreadcrumbPage>{t("departments")}</BreadcrumbPage>
+                      )}
+                    </BreadcrumbItem>
+                    {organizationId && (
+                      <>
+                        <BreadcrumbSeparator />
+                        {[...orgParents].reverse().map((parent) => (
+                          <React.Fragment key={parent.id}>
+                            <BreadcrumbItem className="min-w-0">
+                              <BreadcrumbLink asChild>
+                                <Link
+                                  className="max-w-40 truncate"
+                                  to="/facility/$facilityId/settings/departments/$id/$tab"
+                                  params={{
+                                    facilityId,
+                                    id: parent.id,
+                                    tab: currentTab,
+                                  }}
+                                >
+                                  {parent.name}
+                                </Link>
+                              </BreadcrumbLink>
+                            </BreadcrumbItem>
+                            <BreadcrumbSeparator />
+                          </React.Fragment>
+                        ))}
+                        <BreadcrumbItem className="min-w-0">
+                          <BreadcrumbPage className="max-w-56 truncate font-semibold text-foreground">
+                            {org?.name}
+                          </BreadcrumbPage>
+                        </BreadcrumbItem>
+                      </>
+                    )}
+                  </BreadcrumbList>
+                </Breadcrumb>
+              </div>
+              <div className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-6">
                 {organizationId && org && (
                   <>
                     <div className="flex items-center">
@@ -266,11 +283,11 @@ export default function FacilityOrganizationList({
                     />
                   )}
                 </div>
-              </Page>
+              </div>
             </div>
-          </div>
-        </div>
-      </Page>
-    </>
+          )}
+        </TreeLayout>
+      </div>
+    </Page>
   );
 }

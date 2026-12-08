@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 interface LocationTreeLayoutProps {
   /** Fills the panel under its header. Leave out for no panel. */
   tree?: ReactNode;
+  /** The panel header. Defaults to the locations header. */
+  treeHeader?: ReactNode;
   className?: string;
   /** Gets the button that opens and closes the panel. */
   children: (sidebarToggle: ReactNode) => ReactNode;
@@ -17,6 +19,7 @@ interface LocationTreeLayoutProps {
 /** A location tree panel beside a page, on a wide screen. */
 export function LocationTreeLayout({
   tree,
+  treeHeader,
   className,
   children,
 }: LocationTreeLayoutProps) {
@@ -52,8 +55,12 @@ export function LocationTreeLayout({
         >
           <div className="flex h-full w-64 flex-col">
             <h2 className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4 text-sm font-semibold">
-              <MapPin className="size-4" aria-hidden="true" />
-              {t("locations")}
+              {treeHeader ?? (
+                <>
+                  <MapPin className="size-4" aria-hidden="true" />
+                  {t("locations")}
+                </>
+              )}
             </h2>
             {tree}
           </div>
