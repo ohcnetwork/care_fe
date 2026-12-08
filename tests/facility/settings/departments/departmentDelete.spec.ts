@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createDepartment,
   createDevice,
+  createFacility,
   createLocation,
   linkLocationToDepartment,
 } from "tests/helper/facilitySeed";
@@ -27,7 +28,7 @@ import {
 
 // Flow: "Delete a department or team"
 // (flows/facility/department/delete-department.mdx). Each test seeds its own
-// departments of the fixture facility through the API.
+// departments through the API.
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -47,7 +48,10 @@ test.describe("Delete a department or team", () => {
     page,
     request,
   }) => {
-    const facilityId = getFacilityId();
+    // A facility of its own: the admin joins the department, and other tests
+    // read the admin's departments of the fixture facility (the department
+    // picker preselects a user's only department).
+    const { id: facilityId } = await createFacility(request);
     const department = await createDepartment(request, facilityId, {
       name: `Delete me ${faker.string.alphanumeric(8)}`,
     });
