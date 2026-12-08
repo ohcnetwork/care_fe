@@ -262,8 +262,11 @@ test.describe("Diagnosis", () => {
         .getByRole("option", { name: site, exact: true })
         .click();
       await expect(card.getByText(site, { exact: true })).toBeVisible();
-      await card.getByRole("button", { name: "All diagnoses" }).click();
+      await card.getByRole("button", { name: "Done", exact: true }).click();
       await expect(card).toBeHidden();
+      // Until the form is submitted, the list marks it as new.
+      const row = page.getByRole("listitem").filter({ hasText: diagnosisName });
+      await expect(row.getByText("New", { exact: true })).toBeVisible();
       await submitAndExpectSuccess(page);
       await expect
         .poll(() =>

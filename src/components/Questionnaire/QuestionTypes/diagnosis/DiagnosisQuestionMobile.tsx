@@ -8,12 +8,13 @@ import {
   ChevronRight,
   ChevronUp,
   Lock,
-  Search,
+  Plus,
 } from "lucide-react";
 import {
   type ComponentProps,
   Fragment,
   type ReactNode,
+  useEffect,
   useId,
   useState,
 } from "react";
@@ -63,6 +64,7 @@ import {
   DIAGNOSIS_STATUS_TONE,
   diagnosisKey,
   formatOnsetDate,
+  newDiagnosisKey,
   onsetDate,
 } from "./diagnosisDisplay";
 
@@ -109,6 +111,28 @@ export function DiagnosisQuestionMobile({
   if (openKey && openKey !== cardKey) setCardKey(openKey);
   const cardIndex = diagnoses.findIndex((d) => diagnosisKey(d) === cardKey);
 
+  // Diagnoses added or changed while the drawer is open. Their rows light up
+  // when it closes, to show the changes went into the form.
+  const [changedKeys, setChangedKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [highlightedKeys, setHighlightedKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const markChanged = (key: string) =>
+    setChangedKeys((keys) => (keys.has(key) ? keys : new Set(keys).add(key)));
+
+  useEffect(() => {
+    if (highlightedKeys.size === 0) return;
+    const timer = setTimeout(() => setHighlightedKeys(new Set()), 1500);
+    return () => clearTimeout(timer);
+  }, [highlightedKeys]);
+
+  const add = (code: Code) => {
+    markChanged(newDiagnosisKey(code));
+    onAdd(code);
+  };
+
   return (
     <div className="flex flex-col gap-3">
       {diagnoses.length > 0 && (
@@ -125,6 +149,7 @@ export function DiagnosisQuestionMobile({
                 <DiagnosisListRow
                   number={index + 1}
                   diagnosis={diagnosis}
+                  highlighted={highlightedKeys.has(key)}
                   onOpen={() => onOpenKeyChange(key)}
                 />
               </div>
@@ -144,19 +169,24 @@ export function DiagnosisQuestionMobile({
             placeholder={addPlaceholder}
             addedCodes={addedCodes}
             disabled={disabled}
-            onSelect={onAdd}
+            onSelect={add}
           />
         </div>
         {addAction}
       </div>
 
+      {/* Swiping down, "All diagnoses" and "Done" all close it the same way:
+          every change is already in the form, so none of them discards. */}
       <Drawer
         open={!!openKey && cardIndex >= 0}
         onOpenChange={(open) => {
           if (!open) onOpenKeyChange(null);
         }}
         onOpenChangeComplete={(open) => {
-          if (!open) setCardKey(null);
+          if (open) return;
+          setCardKey(null);
+          setHighlightedKeys(changedKeys);
+          setChangedKeys(new Set());
         }}
       >
         <DrawerContent className="h-dvh">
@@ -174,9 +204,12 @@ export function DiagnosisQuestionMobile({
               searchDisabled={disabled}
               addPlaceholder={addPlaceholder}
               addedCodes={addedCodes}
-              onAdd={onAdd}
+              onAdd={add}
               onClose={() => onOpenKeyChange(null)}
-              onUpdate={(updates) => onUpdate(cardIndex, updates)}
+              onUpdate={(updates) => {
+                if (cardKey) markChanged(cardKey);
+                onUpdate(cardIndex, updates);
+              }}
               onRemove={() => {
                 onOpenKeyChange(null);
                 onRemove(cardIndex);
@@ -205,14 +238,18 @@ function StatusLabel({ diagnosis }: { diagnosis: DiagnosisRequest }) {
 function DiagnosisListRow({
   number,
   diagnosis,
+  highlighted,
   onOpen,
 }: {
   number: number;
   diagnosis: DiagnosisRequest;
+  /** Just added or changed in the card: lit up, then fading back. */
+  highlighted: boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
   const enteredInError = diagnosis.verification_status === "entered_in_error";
+  const isNew = !diagnosis.id;
   const details = [
     isCodePresent(diagnosis.body_site) && (
       <span key="site">{diagnosis.body_site.display}</span>
@@ -227,7 +264,13 @@ function DiagnosisListRow({
   return (
     <Item
       asChild
-      className="flex-nowrap items-start gap-3 rounded-none px-4 py-3.5 text-left"
+      className={cn(
+        "flex-nowrap items-start gap-3 rounded-none px-4 py-3.5 text-left",
+        // Lights up at once, then fades back as the highlight is cleared.
+        highlighted
+          ? "bg-primary-100 dark:bg-primary-400/15"
+          : "transition-colors duration-1000",
+      )}
     >
       <button type="button" aria-haspopup="dialog" onClick={onOpen}>
         <span
@@ -247,6 +290,11 @@ function DiagnosisListRow({
           </ItemTitle>
           {!enteredInError && (
             <ItemDescription>
+              {isNew && (
+                <Badge variant="primary" size="sm" className="me-1.5">
+                  {t("new")}
+                </Badge>
+              )}
               {[
                 diagnosis.severity &&
                   t("diagnosis_severity_label", {
@@ -292,14 +340,15 @@ function AddDiagnosisSearch({
   disabled,
   onSelect,
   addedCodes,
-  searchField = false,
+  footerButton = false,
 }: {
   placeholder: string;
   disabled?: boolean;
   onSelect: (code: Code) => void;
   addedCodes: ReadonlySet<string>;
-  /** Look like a search field, as under the card; otherwise a button. */
-  searchField?: boolean;
+  /** A short outline button beside Done, as under the card; otherwise the
+   * add field. */
+  footerButton?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -311,15 +360,16 @@ function AddDiagnosisSearch({
       addedCodes={addedCodes}
       drawerOnly
       mobileTrigger={
-        searchField ? (
+        footerButton ? (
           <Button
+            type="button"
             variant="outline"
-            role="combobox"
+            size="xl"
             disabled={disabled}
-            className="h-12 w-full justify-start bg-muted/50 text-base font-normal text-placeholder-foreground"
+            aria-label={placeholder}
           >
-            <Search aria-hidden="true" />
-            {placeholder}
+            <Plus aria-hidden="true" data-icon="inline-start" />
+            {t("add_another_short")}
           </Button>
         ) : (
           <AddDiagnosisTrigger
@@ -337,13 +387,11 @@ function AddDiagnosisSearch({
 function SettingRow({
   label,
   value,
-  sub,
   className,
   ...props
 }: Omit<ComponentProps<"button">, "value"> & {
   label: string;
   value: ReactNode;
-  sub?: string;
 }) {
   return (
     <button
@@ -358,9 +406,8 @@ function SettingRow({
       <span className="w-24 shrink-0 text-sm text-muted-foreground">
         {label}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col items-end text-right">
-        <span className="text-base font-medium">{value}</span>
-        {sub && <span className="text-sm text-muted-foreground">{sub}</span>}
+      <span className="min-w-0 flex-1 text-right text-base font-medium">
+        {value}
       </span>
       <ChevronRight
         aria-hidden="true"
@@ -522,8 +569,21 @@ function DiagnosisCard({
           <SettingRow
             label={t("onset")}
             disabled={disabled}
-            value={onsetText}
-            sub={onsetPreset?.label}
+            value={
+              // A quick pick reads as it does in the picker, on one line:
+              // "1 week ago · 1 Dec".
+              onset && onsetPreset ? (
+                <>
+                  {onsetPreset.label}
+                  <span className="font-normal text-muted-foreground">
+                    {" · "}
+                    {shortDate(onset, i18n.language)}
+                  </span>
+                </>
+              ) : (
+                onsetText
+              )
+            }
             onClick={() => openPicker("onset")}
           />
         )}
@@ -594,15 +654,19 @@ function DiagnosisCard({
         </div>
       </div>
 
-      {/* Pinned under the scroll area, so it stays above the keyboard. */}
-      <div className="shrink-0 border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      {/* Pinned under the scroll area, so it stays above the keyboard. Done
+          closes the card like swiping down: changes are already in the form. */}
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <AddDiagnosisSearch
-          searchField
+          footerButton
           placeholder={addPlaceholder}
           addedCodes={addedCodes}
           disabled={searchDisabled}
           onSelect={onAdd}
         />
+        <Button type="button" size="xl" onClick={onClose}>
+          {t("done")}
+        </Button>
       </div>
 
       {/* Rendered inside the card's drawer, so it nests on top of it. */}
@@ -702,7 +766,8 @@ function OptionList<T extends string>({
   onPick: (value: T) => void;
 }) {
   return (
-    <ItemGroup role="group" className="gap-0.5">
+    // ItemGroup spaces small items apart; picker rows sit flush, like a menu.
+    <ItemGroup role="group" className="gap-0 has-data-[size=sm]:gap-0">
       {options.map((option) => {
         const checked = option.value === value;
         return (
@@ -711,7 +776,8 @@ function OptionList<T extends string>({
             asChild
             size="sm"
             className={cn(
-              "min-h-14 flex-nowrap text-left text-base active:bg-muted",
+              // As tall as a mobile button; rows with a description grow.
+              "min-h-12 flex-nowrap py-2 text-left text-base active:bg-muted",
               checked && "bg-primary/5",
             )}
           >

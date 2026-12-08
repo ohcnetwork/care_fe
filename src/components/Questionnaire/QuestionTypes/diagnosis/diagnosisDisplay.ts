@@ -2,6 +2,7 @@ import { parseISO } from "date-fns";
 
 import type { IndicatorTone } from "@/components/ui/indicator";
 
+import type { Code } from "@/types/base/code/code";
 import type {
   DiagnosisClinicalStatus,
   DiagnosisRequest,
@@ -53,7 +54,12 @@ export function formatOnsetDate(
 
 /** A row's identity across re-sorts: codes are unique among unsaved rows. */
 export function diagnosisKey(diagnosis: DiagnosisRequest) {
-  return diagnosis.id ?? `new-${diagnosis.code.code}`;
+  return diagnosis.id ?? newDiagnosisKey(diagnosis.code);
+}
+
+/** The key a diagnosis added with this code gets until it is saved. */
+export function newDiagnosisKey(code: Code) {
+  return `new-${code.code}`;
 }
 
 /** Onset as a Date: a date-only value ("2026-12-04") is that local calendar day. */
