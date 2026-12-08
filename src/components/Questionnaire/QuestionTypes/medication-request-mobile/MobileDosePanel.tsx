@@ -13,6 +13,7 @@ import {
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import {
+  DOSAGE_UNITS_CODES,
   DosageQuantity,
   DoseRange,
   MedicationRequestDosageInstruction,
@@ -111,6 +112,33 @@ export function MobileDosePanel({
       },
     });
 
+  /** Puts the cursor at the end of a field once its tab shows. */
+  const focusEnd = (fieldId: string) =>
+    requestAnimationFrame(() => {
+      const field = document.getElementById(fieldId);
+      if (!(field instanceof HTMLInputElement)) return;
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
+
+  /**
+   * "10-12" typed as the single dose is a range, as on desktop: the range
+   * tab, 10 its minimum, and the maximum goes on from what follows the dash.
+   */
+  const rangeTyped = (low: string, high: string) => {
+    const unit = single?.unit ?? range.low?.unit ?? DOSAGE_UNITS_CODES[0];
+    setMode("range");
+    updateRange({ low: { value: low, unit }, high: { value: high, unit } });
+    focusEnd(`${id}-end`);
+  };
+
+  /** Backspace in the empty maximum, as deleting the dash: one amount. */
+  const backToSingle = () => {
+    switchMode("single");
+    if (!doseAndRate?.dose_range && range.low?.value) setSingle(range.low);
+    focusEnd(`${id}-dose`);
+  };
+
   const reversed = mode === "range" && isDoseRangeReversed(range);
   const valid =
     mode === "range"
@@ -140,6 +168,7 @@ export function MobileDosePanel({
                 aria-invalid={error ? true : undefined}
                 quantity={single}
                 onChange={setSingle}
+                onRangeTyped={rangeTyped}
               />
             </Field>
           </TabsContent>
@@ -172,6 +201,7 @@ export function MobileDosePanel({
                 aria-describedby={reversed ? `${id}-reversed` : undefined}
                 quantity={range.high}
                 disabled={!range.low?.value}
+                onBackspaceEmpty={backToSingle}
                 onChange={(value) =>
                   updateRange({
                     high: value,

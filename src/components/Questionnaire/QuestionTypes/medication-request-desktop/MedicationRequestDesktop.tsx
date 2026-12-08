@@ -127,7 +127,6 @@ export function MedicationRequestDesktop({
 
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [duplicateIndex, setDuplicateIndex] = useState<number | null>(null);
-  const [rangeOpen, setRangeOpen] = useState<OptionsTarget | null>(null);
   const [optionsTarget, setOptionsTarget] = useState<OptionsTarget | null>(
     null,
   );
@@ -376,12 +375,6 @@ export function MedicationRequestDesktop({
                 disabled={disabled}
                 inactive={isInactive(medication)}
                 errorFor={errorFor(index)}
-                rangeOpenStep={
-                  rangeOpen?.index === index ? rangeOpen.step : null
-                }
-                onRangeOpenStepChange={(step) =>
-                  setRangeOpen(step === null ? null : { index, step })
-                }
                 onActivate={() => setActiveIndex(index)}
                 onUpdate={(updates) => onUpdate(index, updates)}
                 onAddStep={() => addStep(index)}

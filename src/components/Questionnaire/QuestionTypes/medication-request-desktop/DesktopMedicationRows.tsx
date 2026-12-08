@@ -1,5 +1,4 @@
 import {
-  ArrowLeftRight,
   ArrowRight,
   CircleMinus,
   MoreVertical,
@@ -82,8 +81,6 @@ interface DesktopMedicationRowsProps {
   disabled?: boolean;
   inactive: boolean;
   errorFor: (fieldKey: string) => string | undefined;
-  rangeOpenStep: number | null;
-  onRangeOpenStepChange: (step: number | null) => void;
   onActivate: () => void;
   onUpdate: (updates: Partial<MedicationRequestCreate>) => void;
   onAddStep: () => void;
@@ -107,8 +104,6 @@ export function DesktopMedicationRows({
   disabled,
   inactive,
   errorFor,
-  rangeOpenStep,
-  onRangeOpenStepChange,
   onActivate,
   onUpdate,
   onAddStep,
@@ -198,8 +193,6 @@ export function DesktopMedicationRows({
     >
       {steps.map((instruction, step) => {
         const prefix = `dosage_instruction[${step}]`;
-        const range = instruction.dose_and_rate?.dose_range;
-        const quantity = instruction.dose_and_rate?.dose_quantity;
         const periodIssue = getCopiedPeriodIssue(medication, step);
         const durationError = errorFor(`${prefix}.duration`);
         return (
@@ -283,10 +276,6 @@ export function DesktopMedicationRows({
                     dosageInstruction={instruction}
                     disabled={locked}
                     invalid={!!errorFor(`${prefix}.dose`)}
-                    rangeOpen={rangeOpenStep === step}
-                    onRangeOpenChange={(open) =>
-                      onRangeOpenStepChange(open ? step : null)
-                    }
                     onChange={(updates) => updateStep(step, updates)}
                   />
                 </div>
@@ -411,35 +400,6 @@ export function DesktopMedicationRows({
                       <DropdownMenuItem onClick={onAddStep}>
                         <Plus aria-hidden="true" />
                         {t("add_dose_step")}
-                      </DropdownMenuItem>
-                    )}
-                    {!locked && (
-                      <DropdownMenuItem
-                        disabled={!range && !quantity?.value}
-                        onClick={() => {
-                          if (range) {
-                            updateStep(step, {
-                              dose_and_rate: {
-                                type: "ordered",
-                                dose_quantity: range.low,
-                                dose_range: undefined,
-                              },
-                            });
-                            return;
-                          }
-                          if (!quantity) return;
-                          updateStep(step, {
-                            dose_and_rate: {
-                              type: "ordered",
-                              dose_quantity: undefined,
-                              dose_range: { low: quantity, high: quantity },
-                            },
-                          });
-                          onRangeOpenStepChange(step);
-                        }}
-                      >
-                        <ArrowLeftRight aria-hidden="true" />
-                        {range ? t("use_single_dose") : t("use_dose_range")}
                       </DropdownMenuItem>
                     )}
                     {!locked && multiple && (
