@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { BODY_SITES, KNOWN_USERNAMES } from "tests/helper/commonConstants";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { questionBlock } from "tests/helper/questionnaireV2";
@@ -49,15 +49,34 @@ export function reportTypeCombobox(page: Page) {
 export async function rootCategory(page: Page, name: string) {
   const tree = page.getByRole("tree");
   const category = tree.getByRole("treeitem", { name, exact: true });
+  await scrollTreeUntilVisible(page, category);
+  return category;
+}
+
+/**
+ * The checkbox of a definition in an expanded category of the open activity
+ * definition picker, once loaded. A category also lists its newest
+ * definitions first, 20 at a time, and other specs add definitions to the
+ * fixture categories, so it scrolls until the definition is listed.
+ */
+export async function categoryDefinition(page: Page, name: string) {
+  const checkbox = page
+    .getByRole("tree")
+    .getByRole("checkbox", { name, exact: true });
+  await scrollTreeUntilVisible(page, checkbox);
+  return checkbox;
+}
+
+/** Scrolls the open picker's tree, loading more rows, until `target` shows. */
+async function scrollTreeUntilVisible(page: Page, target: Locator) {
+  const items = page.getByRole("tree").getByRole("treeitem");
   await expect(async () => {
-    const items = tree.getByRole("treeitem");
-    if ((await category.count()) === 0 && (await items.count()) > 0) {
+    if ((await target.count()) === 0 && (await items.count()) > 0) {
       await items.last().hover();
       await page.mouse.wheel(0, 1000);
     }
-    await expect(category).toBeVisible({ timeout: 1_000 });
+    await expect(target).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 60_000 });
-  return category;
 }
 
 export function generateServiceRequestTestData(

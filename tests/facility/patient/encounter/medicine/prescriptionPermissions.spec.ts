@@ -84,6 +84,11 @@ test.describe("Who can prescribe", () => {
     });
     await page.getByTitle("Show Advanced Fields").first().click();
     await page.getByRole("combobox").filter({ hasText: "Admin User" }).click();
+    // The picker lists the facility's users 50 at a time, and other tests
+    // add users to the facility, so search for this one.
+    await page
+      .getByRole("combobox", { name: "Search", exact: true })
+      .fill("care-staff");
     await page
       .getByRole("option", { name: `${staff.name} care-staff` })
       .click();
