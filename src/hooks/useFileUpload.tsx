@@ -202,7 +202,12 @@ export default function useFileUpload(
       mutate(fileApi.markUploadCompleted, {
         pathParams: { fileId },
         silent: true,
-      })(undefined),
+      })(undefined).catch((err: unknown) => {
+        // Ensure plain network errors also suppress the global error toast,
+        // since uploadfile surfaces file_error__mark_complete_failed itself.
+        const error = err instanceof Error ? err : new Error(String(err));
+        throw Object.assign(error, { silent: true });
+      }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({
         queryKey: ["files", fileType, data.associating_id],

@@ -341,16 +341,14 @@ test.describe("Patient Files", () => {
     );
 
     await page.getByRole("button", { name: "Add Files" }).click();
-    await expect(page.locator('input[type="file"]')).toBeAttached({
-      timeout: 5000,
-    });
+    await expect(page.locator('input[type="file"]')).toBeAttached();
     await page
       .locator('input[type="file"]')
       .setInputFiles(`tests/fixtures/images/${fileName}`);
 
     await expect(
       page.getByRole("textbox", { name: "File Name" }).first(),
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible();
     await page
       .getByRole("textbox", { name: "File Name" })
       .first()
@@ -360,7 +358,6 @@ test.describe("Patient Files", () => {
       (response) =>
         response.url().includes("/mark_upload_completed/") &&
         response.request().method() === "POST",
-      { timeout: 15000 },
     );
 
     await page.getByRole("button", { name: "Upload" }).click();
@@ -369,7 +366,7 @@ test.describe("Patient Files", () => {
 
     await expect(
       page.getByText("Error while marking file upload as complete"),
-    ).toBeVisible({ timeout: 10000 });
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "Upload" })).toBeEnabled();
   });
 });
