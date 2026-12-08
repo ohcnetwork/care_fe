@@ -4706,7 +4706,14 @@ test("studio response lists and location history stay read-only on closed encoun
   await expect(
     sheet.getByRole("tab", { name: /assign location/i }),
   ).toHaveCount(0);
+  // The sheet takes focus a frame after it shows. An Escape before then
+  // still targets View History, and the global Escape shortcut swallows it
+  // (useKeyboardShortcuts looks for an open overlay by data-state="open",
+  // which Base UI sheets do not set), so press it once the sheet has focus,
+  // as a keyboard user would.
+  await expect(sheet.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 
   await page.getByRole("tab", { name: "Responses", exact: true }).click();
   await expect(
