@@ -52,6 +52,11 @@ export function DetectedIssueRow({
         <span className="block text-sm font-semibold break-words text-foreground">
           {t(`detected_issue_category__${issue.category}`)}
         </span>
+        {issue.detail && (
+          <span className="mt-0.5 line-clamp-2 block text-sm break-words text-muted-foreground">
+            {issue.detail}
+          </span>
+        )}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           <DetectedIssueSeverityBadge severity={issue.severity} />
           {issue.status !== "active" && (

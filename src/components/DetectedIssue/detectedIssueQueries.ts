@@ -25,6 +25,14 @@ export const DETECTED_ISSUE_PAGE_SIZE = 100;
 /** The lookup of issues by linked record takes this many record ids. */
 const DETECTED_ISSUE_LOOKUP_SIZE = 100;
 
+/**
+ * Automated checks (such as an AI check of a new prescription) raise issues a
+ * few seconds after the records are saved. A lookup for a new set of records
+ * looks again this often, this many times, so their alerts appear on their own.
+ */
+const AUTOMATED_CHECK_POLL_MS = 3000;
+const AUTOMATED_CHECK_POLLS = 10;
+
 export type DetectedIssueView = "open" | "closed";
 
 const VIEW_STATUSES: Record<DetectedIssueView, readonly DetectedIssueStatus[]> =
@@ -198,6 +206,10 @@ export function useOpenIssuesByRecord({
       }),
       enabled,
       retry: false,
+      refetchInterval: (query: { state: { dataUpdateCount: number } }) =>
+        query.state.dataUpdateCount < AUTOMATED_CHECK_POLLS
+          ? AUTOMATED_CHECK_POLL_MS
+          : false,
     })),
     combine: (results) => {
       const byRecord: Record<string, DetectedIssueRetrieve[]> = {};

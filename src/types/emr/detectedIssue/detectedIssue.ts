@@ -198,6 +198,8 @@ export interface DetectedIssueRead {
   status: DetectedIssueStatus;
   category: DetectedIssueCategory;
   severity: DetectedIssueSeverity;
+  /** What the issue is and why it matters. */
+  detail?: string | null;
   patient: string;
   encounter: string;
   created_date: string;
@@ -215,6 +217,7 @@ export interface DetectedIssueCreate {
   status: DetectedIssueStatus;
   category: DetectedIssueCategory;
   severity: DetectedIssueSeverity;
+  detail?: string | null;
   encounter: string;
   resources?: DetectedIssueResourceCreate[];
 }
@@ -228,5 +231,5 @@ export interface DetectedIssueResourceLookup {
 }
 
 export type DetectedIssueUpdate = Partial<
-  Pick<DetectedIssueCreate, "status" | "category" | "severity">
+  Pick<DetectedIssueCreate, "status" | "category" | "severity" | "detail">
 >;

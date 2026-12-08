@@ -37,6 +37,7 @@ export function LinkedIssueAlerts({
             <button
               type="button"
               onClick={() => onOpen(issue.id)}
+              title={issue.detail ?? undefined}
               className={cn(
                 "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs font-medium outline-none transition-[filter] hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/50",
                 tile,

@@ -219,6 +219,11 @@ export function DetectedIssueDetail({
             </p>
           )}
         </div>
+        {issue.detail && (
+          <p className="text-sm whitespace-pre-line break-words text-foreground">
+            {issue.detail}
+          </p>
+        )}
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2">
             {issue.status === "draft" && (
