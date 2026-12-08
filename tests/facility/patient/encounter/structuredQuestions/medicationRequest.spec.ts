@@ -152,15 +152,8 @@ test.describe("Medication Request Questionnaire", () => {
 
     await page
       .locator('input[placeholder="Enter a number..."]:not([disabled])')
-      .fill(dosageQuantity.toString());
-
-    // Select random dosage unit - click the visible option in the dropdown
-    await page
-      .getByRole("option", {
-        name: `${dosageQuantity} ${dosageUnit}`,
-        exact: true,
-      })
-      .click();
+      // The unit is typed after the amount.
+      .fill(`${dosageQuantity} ${dosageUnit}`);
 
     await page
       .locator('button[role="combobox"]:not([disabled])')
@@ -260,15 +253,8 @@ test.describe("Medication Request Questionnaire", () => {
 
     await page
       .locator('input[placeholder="Enter a number..."]:not([disabled])')
-      .fill(dosageQuantity.toString());
-
-    // Select random dosage unit - click the visible option in the dropdown
-    await page
-      .getByRole("option", {
-        name: `${dosageQuantity} ${dosageUnit}`,
-        exact: true,
-      })
-      .click();
+      // The unit is typed after the amount.
+      .fill(`${dosageQuantity} ${dosageUnit}`);
 
     await page
       .locator('button[role="combobox"]:not([disabled])')

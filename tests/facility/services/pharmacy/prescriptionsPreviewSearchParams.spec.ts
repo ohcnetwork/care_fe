@@ -39,8 +39,8 @@ test.describe("Prescriptions preview search params", () => {
       .click();
     await page
       .locator('input[placeholder="Enter a number..."]:not([disabled])')
-      .fill("1");
-    await page.getByRole("option", { name: "1 tablets", exact: true }).click();
+      // The unit is typed after the amount.
+      .fill("1 tablets");
     await page
       .locator('button[role="combobox"]:not([disabled])')
       .filter({ hasText: "eg. 1-0-1" })

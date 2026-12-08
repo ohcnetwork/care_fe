@@ -18,6 +18,7 @@ import { DosageInstructionList } from "@/components/Medicine/DosageInstructionLi
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
+import { inferDoseUnit } from "@/components/Questionnaire/QuestionTypes/doseUnits";
 import { MedicationRequestDesktop } from "@/components/Questionnaire/QuestionTypes/medication-request-desktop/MedicationRequestDesktop";
 import { MedicationRequestMobile } from "@/components/Questionnaire/QuestionTypes/medication-request-mobile/MedicationRequestMobile";
 import {
@@ -598,6 +599,22 @@ export function MedicationRequestQuestion({
       authored_on: new Date().toISOString(),
       requester: currentUser,
     };
+    // A coded medicine names its form ("… oral tablet", "… oral
+    // suspension"): start the dose in that unit, the amount left to enter.
+    const unit = inferDoseUnit(medication.display);
+    if (unit) {
+      const [first, ...rest] = initialDetails.dosage_instruction;
+      initialDetails.dosage_instruction = [
+        {
+          ...first,
+          dose_and_rate: {
+            type: "ordered",
+            dose_quantity: { value: "", unit },
+          },
+        },
+        ...rest,
+      ];
+    }
 
     return addNewMedication(initialDetails);
   };

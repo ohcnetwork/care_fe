@@ -1,5 +1,5 @@
-import { ListFilter, Search, Star, X } from "lucide-react";
-import { ReactNode, useId, useState } from "react";
+import { ListFilter, Search, Star } from "lucide-react";
+import { ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import {
   Drawer,
   DrawerBody,
   DrawerContent,
+  DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { FieldTitle } from "@/components/ui/field";
@@ -76,7 +77,11 @@ function ResultGroup({
           >
             <button type="button" onClick={row.onPick}>
               <ItemContent className="min-w-0 gap-0.5">
-                <ItemTitle className="line-clamp-none">{row.title}</ItemTitle>
+                {/* A name without spaces breaks anywhere rather than
+                    widening the row past the drawer. */}
+                <ItemTitle className="line-clamp-none wrap-anywhere">
+                  {row.title}
+                </ItemTitle>
                 {row.detail && (
                   <ItemDescription className="truncate">
                     {row.detail}
@@ -150,8 +155,8 @@ interface MobileMedicationSearchProps {
 }
 
 /**
- * Search for a medicine to add: one field with its filter button inside, a
- * close button beside it, and whole-row results. Uses the same requests as
+ * Search for a medicine to add: a title with the close button beside it, one
+ * full-width field with its filter button inside, and whole-row results. Uses the same requests as
  * the desktop MedicationValueSetSelect.
  */
 export function MobileMedicationSearch({
@@ -171,6 +176,7 @@ export function MobileMedicationSearch({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const filterSummary = categories.map((step) => step.title).join(" › ");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const { groups, resultCount, loading, failed } = useMedicationSearch({
     enabled: open,
@@ -208,13 +214,16 @@ export function MobileMedicationSearch({
       onOpenChangeComplete={(next) => !next && reset()}
     >
       <DrawerContent height="fixed">
-        <DrawerTitle className="sr-only">{t("select_medication")}</DrawerTitle>
-        <div className="mx-auto flex w-full max-w-lg items-center gap-1 px-4 pt-2 pb-2">
-          <InputGroup className="min-w-0 flex-1">
+        <DrawerHeader showCloseButton className="px-4 pt-2 pb-2">
+          <DrawerTitle className="text-lg">{t("add_medication")}</DrawerTitle>
+        </DrawerHeader>
+        <div className="mx-auto w-full max-w-lg px-4 pb-2">
+          <InputGroup>
             <InputGroupAddon>
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
+              ref={searchRef}
               data-autofocus
               type="search"
               enterKeyHint="search"
@@ -259,20 +268,31 @@ export function MobileMedicationSearch({
               </InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("close")}
-            onClick={close}
-          >
-            <X aria-hidden="true" />
-          </Button>
         </div>
         {filterSummary && (
-          <p className="text-muted-foreground mx-auto w-full max-w-lg truncate px-5 pb-1 text-sm">
-            {filterSummary}
-          </p>
+          <div className="mx-auto flex w-full max-w-lg items-center gap-2 ps-4 pe-2 pb-1">
+            <Badge variant="primary" size="lg" className="max-w-full min-w-0">
+              <ListFilter data-icon="inline-start" aria-hidden="true" />
+              <span className="truncate">
+                <span className="sr-only">{t("filter_by_category")}: </span>
+                {filterSummary}
+              </span>
+            </Badge>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ms-auto shrink-0"
+              aria-label={t("clear_filters")}
+              onClick={() => {
+                setCategories([]);
+                // The button goes with the filter; typing carries on.
+                searchRef.current?.focus();
+              }}
+            >
+              {t("clear")}
+            </Button>
+          </div>
         )}
         <DrawerBody className="px-1 pt-0">
           {groups.map((group) => (

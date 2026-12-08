@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { ComboboxQuantityInput } from "@/components/Common/ComboboxQuantityInput";
+import { MedicationDoseInput } from "@/components/Questionnaire/QuestionTypes/MedicationDoseInput";
 import {
   isDoseRangeReversed,
   summarizeDose,
@@ -64,38 +64,31 @@ function DoseRangeEditor({
       </div>
       <Field>
         <FieldLabel htmlFor={`${id}-start`}>{t("minimum_dose")}</FieldLabel>
-        <ComboboxQuantityInput
+        <MedicationDoseInput
           id={`${id}-start`}
           quantity={draft.low}
           disabled={disabled}
           onChange={(value) =>
-            value &&
             setDraft((previous) => ({
-              low: value as DosageQuantity,
-              high: {
-                ...previous.high,
-                unit: value.unit || previous.high?.unit,
-              } as DosageQuantity,
+              low: value,
+              // One range, one unit.
+              high: { ...previous.high, unit: value.unit } as DosageQuantity,
             }))
           }
         />
       </Field>
       <Field data-invalid={reversed || undefined}>
         <FieldLabel htmlFor={`${id}-end`}>{t("maximum_dose")}</FieldLabel>
-        <ComboboxQuantityInput
+        <MedicationDoseInput
           id={`${id}-end`}
           aria-invalid={reversed || undefined}
           aria-describedby={reversed ? `${id}-reversed` : undefined}
           quantity={draft.high}
           disabled={disabled || !draft.low?.value}
           onChange={(value) =>
-            value &&
             setDraft((previous) => ({
-              high: value as DosageQuantity,
-              low: {
-                ...previous.low,
-                unit: value.unit || previous.low?.unit,
-              } as DosageQuantity,
+              high: value,
+              low: { ...previous.low, unit: value.unit } as DosageQuantity,
             }))
           }
         />
@@ -141,7 +134,7 @@ export function DesktopDoseCell({
 
   if (!range) {
     return (
-      <ComboboxQuantityInput
+      <MedicationDoseInput
         id={id}
         aria-label={label}
         aria-invalid={invalid || undefined}
@@ -149,13 +142,11 @@ export function DesktopDoseCell({
         disabled={disabled}
         onChange={(value) =>
           onChange({
-            dose_and_rate: value
-              ? {
-                  type: "ordered",
-                  dose_quantity: value as DosageQuantity,
-                  dose_range: undefined,
-                }
-              : undefined,
+            dose_and_rate: {
+              type: "ordered",
+              dose_quantity: value,
+              dose_range: undefined,
+            },
           })
         }
       />

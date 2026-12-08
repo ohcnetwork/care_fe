@@ -14,6 +14,8 @@ interface MobileDrawerHeaderProps {
   /** Shown as a back arrow before the title, e.g. to the previous step. */
   onBack?: () => void;
   backLabel?: string;
+  /** A close button at the end, for a sheet with no footer to finish it. */
+  showCloseButton?: boolean;
 }
 
 export function MobileDrawerHeader({
@@ -21,9 +23,13 @@ export function MobileDrawerHeader({
   description,
   onBack,
   backLabel,
+  showCloseButton,
 }: MobileDrawerHeaderProps) {
   return (
-    <DrawerHeader className="px-4 pt-2 pb-2">
+    <DrawerHeader
+      showCloseButton={showCloseButton}
+      className="items-start px-4 pt-2 pb-2"
+    >
       <div className="flex items-center gap-1">
         {onBack && (
           <Button

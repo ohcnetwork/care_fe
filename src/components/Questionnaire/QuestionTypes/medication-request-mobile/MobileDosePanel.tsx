@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { DrawerBody } from "@/components/ui/drawer";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { ComboboxQuantityInput } from "@/components/Common/ComboboxQuantityInput";
+import { MedicationDoseInput } from "@/components/Questionnaire/QuestionTypes/MedicationDoseInput";
 import {
   hasValidDose,
   isDoseRangeReversed,
@@ -19,7 +20,6 @@ import {
 
 import { MobileDrawerHeader } from "./MobileDrawerHeader";
 import { MobilePickFooter } from "./MobilePickFooter";
-import { MobileSegmentedButtons } from "./MobileSegmentedButtons";
 
 type Mode = "single" | "range";
 
@@ -50,6 +50,7 @@ interface MobileDosePanelProps {
 /**
  * The dose of one step: an amount with its unit, or a dose range (the
  * smallest and largest amount to give each time), as in the desktop grid.
+ * The unit at the end of each field opens the unit list at any time.
  */
 export function MobileDosePanel({
   dosageInstruction,
@@ -99,6 +100,17 @@ export function MobileDosePanel({
     }
   };
 
+  const single = doseAndRate?.dose_quantity;
+
+  const setSingle = (value: DosageQuantity) =>
+    onChange({
+      dose_and_rate: {
+        type: "ordered",
+        dose_quantity: value,
+        dose_range: undefined,
+      },
+    });
+
   const reversed = mode === "range" && isDoseRangeReversed(range);
   const valid =
     mode === "range"
@@ -115,37 +127,23 @@ export function MobileDosePanel({
         backLabel={t("back")}
       />
       <DrawerBody className="flex flex-col gap-4 pt-0">
-        <MobileSegmentedButtons<Mode>
-          label={t("dosage")}
-          value={mode}
-          onChange={switchMode}
-          options={[
-            { value: "single", label: t("single_dose") },
-            { value: "range", label: t("dose_range") },
-          ]}
-        />
-        {mode === "single" ? (
-          <Field>
-            <FieldLabel htmlFor={`${id}-dose`}>{t("dose")}</FieldLabel>
-            <ComboboxQuantityInput
-              id={`${id}-dose`}
-              aria-invalid={error ? true : undefined}
-              quantity={doseAndRate?.dose_quantity}
-              onChange={(value) =>
-                onChange({
-                  dose_and_rate: value
-                    ? {
-                        type: "ordered",
-                        dose_quantity: value,
-                        dose_range: undefined,
-                      }
-                    : undefined,
-                })
-              }
-            />
-          </Field>
-        ) : (
-          <>
+        <Tabs value={mode} onValueChange={(next) => switchMode(next as Mode)}>
+          <TabsList className="w-full">
+            <TabsTrigger value="single">{t("single_dose")}</TabsTrigger>
+            <TabsTrigger value="range">{t("dose_range")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="single" className="pt-2">
+            <Field>
+              <FieldLabel htmlFor={`${id}-dose`}>{t("dose")}</FieldLabel>
+              <MedicationDoseInput
+                id={`${id}-dose`}
+                aria-invalid={error ? true : undefined}
+                quantity={single}
+                onChange={setSingle}
+              />
+            </Field>
+          </TabsContent>
+          <TabsContent value="range" className="flex flex-col gap-4 pt-2">
             <p className="text-muted-foreground text-sm">
               {t("dose_range_help")}
             </p>
@@ -153,15 +151,14 @@ export function MobileDosePanel({
               <FieldLabel htmlFor={`${id}-start`}>
                 {t("minimum_dose")}
               </FieldLabel>
-              <ComboboxQuantityInput
+              <MedicationDoseInput
                 id={`${id}-start`}
                 quantity={range.low}
                 onChange={(value) =>
-                  value &&
                   updateRange({
                     low: value,
                     high: range.high
-                      ? { ...range.high, unit: value.unit || range.high.unit }
+                      ? { ...range.high, unit: value.unit }
                       : undefined,
                   })
                 }
@@ -169,18 +166,17 @@ export function MobileDosePanel({
             </Field>
             <Field data-invalid={reversed || undefined}>
               <FieldLabel htmlFor={`${id}-end`}>{t("maximum_dose")}</FieldLabel>
-              <ComboboxQuantityInput
+              <MedicationDoseInput
                 id={`${id}-end`}
                 aria-invalid={reversed || undefined}
                 aria-describedby={reversed ? `${id}-reversed` : undefined}
                 quantity={range.high}
                 disabled={!range.low?.value}
                 onChange={(value) =>
-                  value &&
                   updateRange({
                     high: value,
                     low: range.low
-                      ? { ...range.low, unit: value.unit || range.low.unit }
+                      ? { ...range.low, unit: value.unit }
                       : undefined,
                   })
                 }
@@ -191,8 +187,8 @@ export function MobileDosePanel({
                 </FieldError>
               )}
             </Field>
-          </>
-        )}
+          </TabsContent>
+        </Tabs>
         {error}
       </DrawerBody>
       <MobilePickFooter

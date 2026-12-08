@@ -10,21 +10,27 @@ import {
 } from "@/components/Questionnaire/QuestionTypes/useMedicationSearch";
 import { MobileDrawerHeader } from "./MobileDrawerHeader";
 import { MobileOptionList } from "./MobileOptionList";
-import { MobilePickFooter } from "./MobilePickFooter";
 
 const ALL = "__all__";
+/** A sub-level's first row: its parent category itself, with every medicine
+ *  under it. */
+const ALL_IN_PARENT = "__all_in_parent__";
 
-/** One level of the product category tree; the picked one opens its children. */
+/**
+ * One level of the product category tree. A category with sub-categories
+ * opens them underneath; any other pick is final.
+ */
 function CategoryLevel({
   facilityId,
   path,
   depth,
-  onChange,
+  onPick,
 }: {
   facilityId: string;
   path: CategoryStep[];
   depth: number;
-  onChange: (path: CategoryStep[]) => void;
+  /** `final` when nothing narrower is left to pick, so the sheet can close. */
+  onPick: (path: CategoryStep[], final: boolean) => void;
 }) {
   const { t } = useTranslation();
   const parent = depth === 0 ? undefined : path[depth - 1].slug;
@@ -54,17 +60,30 @@ function CategoryLevel({
   }
   if (!categories.length && depth > 0) return null;
 
+  const parentStep = path[depth - 1];
   const picked = path[depth];
-  const isLast = depth === path.length - 1;
+  // A picked category with sub-categories is checked as "All in …" under it,
+  // not on its own row, which only shows it open.
+  const value =
+    path.length === depth
+      ? depth === 0
+        ? ALL
+        : ALL_IN_PARENT
+      : depth === path.length - 1 && !picked.hasChildren
+        ? picked.slug
+        : undefined;
   return (
     <MobileOptionList
-      label={depth === 0 ? t("categories") : (path[depth - 1]?.title ?? "")}
+      label={depth === 0 ? t("categories") : (parentStep?.title ?? "")}
       className={depth > 0 ? "ps-6" : undefined}
-      value={
-        depth === 0 && !path.length ? ALL : isLast ? picked?.slug : undefined
-      }
+      value={value}
       options={[
-        ...(depth === 0 ? [{ value: ALL, label: t("all_categories") }] : []),
+        depth === 0
+          ? { value: ALL, label: t("all_categories") }
+          : {
+              value: ALL_IN_PARENT,
+              label: t("all_in_category", { category: parentStep.title }),
+            },
         ...categories.map((category) => {
           const open = picked?.slug === category.slug;
           return {
@@ -76,24 +95,29 @@ function CategoryLevel({
                 facilityId={facilityId}
                 path={path}
                 depth={depth + 1}
-                onChange={onChange}
+                onPick={onPick}
               />
             ) : undefined,
           };
         }),
       ]}
       onSelect={(slug) => {
-        if (slug === ALL) return onChange([]);
+        if (slug === ALL || slug === ALL_IN_PARENT) {
+          return onPick(path.slice(0, depth), true);
+        }
         const category = categories.find((entry) => entry.slug === slug);
         if (!category) return;
-        onChange([
-          ...path.slice(0, depth),
-          {
-            slug: category.slug,
-            title: category.title,
-            hasChildren: category.has_children,
-          },
-        ]);
+        onPick(
+          [
+            ...path.slice(0, depth),
+            {
+              slug: category.slug,
+              title: category.title,
+              hasChildren: category.has_children,
+            },
+          ],
+          !category.has_children,
+        );
       }}
     />
   );
@@ -109,7 +133,8 @@ interface MobileMedicationFiltersProps {
 
 /**
  * The desktop picker's "/" filter in one sheet: the product categories, the
- * picked one opening its sub-categories underneath.
+ * picked one opening its sub-categories underneath. Single choice, so a final
+ * pick applies and closes the sheet: no Done to press.
  */
 export function MobileMedicationFilters({
   categories,
@@ -118,11 +143,16 @@ export function MobileMedicationFilters({
   onDone,
 }: MobileMedicationFiltersProps) {
   const { t } = useTranslation();
+  const pick = (path: CategoryStep[], final: boolean) => {
+    onChange(path);
+    if (final) onDone();
+  };
   return (
     <>
       <MobileDrawerHeader
         title={t("filter_by_category")}
         description={t("filter_by_category_description")}
+        showCloseButton
       />
       <DrawerBody className="pt-0">
         {facilityId && (
@@ -130,19 +160,10 @@ export function MobileMedicationFilters({
             facilityId={facilityId}
             path={categories}
             depth={0}
-            onChange={onChange}
+            onPick={pick}
           />
         )}
       </DrawerBody>
-      <MobilePickFooter
-        status={
-          categories.map((step) => step.title).join(" › ") ||
-          t("all_categories")
-        }
-        onClear={() => onChange([])}
-        clearDisabled={!categories.length}
-        onDone={onDone}
-      />
     </>
   );
 }

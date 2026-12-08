@@ -1,7 +1,9 @@
+import { Plus } from "lucide-react";
 import { ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
@@ -540,7 +542,12 @@ export function MedicationRequestMobile({
               selected={
                 instruction.as_needed_for ? [instruction.as_needed_for] : []
               }
-              onPick={(code) => updateStep(step, { as_needed_for: code })}
+              onPick={(code) => {
+                updateStep(step, { as_needed_for: code });
+                // One reason: picking it is the answer, as with frequency.
+                if (guided) advance("reason", step, instruction);
+                else closeDrawer();
+              }}
             />
             <MobilePickFooter
               status={instruction.as_needed_for?.display}
@@ -843,11 +850,33 @@ export function MedicationRequestMobile({
               showCopyRequester={medications.length > 1}
               onCopyRequesterToAll={onCopyRequesterToAll}
               footer={
-                addBar && (
-                  <div className="bg-soft-background mx-auto w-full max-w-lg border-t px-4 py-3">
-                    {addBar}
-                  </div>
-                )
+                // Pinned under the card: add the next medicine, or finish.
+                // Done closes the card like swiping down or "All medicines";
+                // changes are already in the form, so none of them discards.
+                <div className="bg-soft-background mx-auto grid w-full max-w-lg grid-cols-2 gap-2 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                  {canAdd && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xl"
+                      disabled={disabled}
+                      aria-haspopup="dialog"
+                      aria-label={addPlaceholder}
+                      onClick={() => setSearchOpen(true)}
+                    >
+                      <Plus aria-hidden="true" data-icon="inline-start" />
+                      {t("add_another_short")}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="xl"
+                    className={canAdd ? undefined : "col-span-2"}
+                    onClick={closeCard}
+                  >
+                    {t("done")}
+                  </Button>
+                </div>
               }
             />
           )}
