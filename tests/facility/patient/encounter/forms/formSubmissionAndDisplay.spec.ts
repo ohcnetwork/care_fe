@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
-import { format, subDays } from "date-fns";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -36,19 +36,14 @@ test.describe("Form Submission and Display in Encounter Overview", () => {
     page,
   }) => {
     const facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
+    // An encounter of its own: the facility's newest in-progress encounter
+    // belongs to whichever test created it last.
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId);
 
-    // Navigate to encounters list
     await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
     );
-
-    // Click on first encounter (random encounter)
-    await page.getByRole("link", { name: "View Encounter" }).first().click();
-
-    // Wait for the encounter page to load
-    await page.waitForURL(/\/encounter\/[^/]+\/updates/);
 
     // Scroll to Forms section in the overview
     const formsSection = page.getByText("Forms").first();
