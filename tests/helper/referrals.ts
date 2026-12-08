@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, type APIRequestContext } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
-import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 /** A code from a value set, as the API takes it. */
 export interface Coding {
@@ -45,6 +45,11 @@ export interface ReferralForm {
 // and record-sharing journeys begin at a persisted referral with real forms.
 export interface ReferralFixtureOptions {
   facilityId?: string;
+  /**
+   * The referral's patient and encounter (pass both). Default: a new
+   * patient with an encounter in `facilityId`, so the fixture patient does
+   * not gather every test's referrals.
+   */
   patientId?: string;
   encounterId?: string;
   destinationFacilityId?: string;
@@ -129,8 +134,10 @@ export async function createReferralAvailabilityFixture(
 ) {
   const suffix = `${Date.now().toString(36)}${faker.string.alphanumeric(4).toLowerCase()}`;
   const facilityId = options.facilityId ?? getFacilityId();
-  const patientId = options.patientId ?? getPatientId();
-  const encounterId = options.encounterId ?? getEncounterId();
+  const patientId =
+    options.patientId ?? (await createTestPatient("Referral patient"));
+  const encounterId =
+    options.encounterId ?? (await createTestEncounter(facilityId, patientId));
   const responseTitle = `Specialist response ${suffix}`;
   const responseLabel = `Recommendation ${suffix}`;
   const requestForms: ReferralForm[] = [];

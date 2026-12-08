@@ -91,6 +91,17 @@ test.describe("Start, assign and edit a referral", () => {
       await expect(
         dialog.getByRole("button", { name: "Add", exact: true }),
       ).toBeDisabled();
+      // Look in the referral's facility, where the colleague is: facilities
+      // other tests create for the admin can come first.
+      const home = facilities.find(({ id }) => id === facilityId);
+      expect(
+        home,
+        "The admin is a member of the fixture facility",
+      ).toBeTruthy();
+      await dialog
+        .getByRole("combobox", { name: "Find team members in", exact: true })
+        .click();
+      await page.getByRole("option", { name: home!.name, exact: true }).click();
       await addCareTeamMember(page, dialog, {
         username: colleague.username,
         role: PRACTITIONER_ROLES.cardiologist.display,

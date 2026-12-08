@@ -353,10 +353,13 @@ export async function createTokenCategory(
 }
 
 /**
- * A token category for the resource type: the first existing one, or a new
- * one. With `default: true`, the facility's default category for the type,
- * making a new one the default only when the type has none (a facility-wide
- * setting, so an existing default is never replaced).
+ * A token category for the resource type: the facility's oldest one, or a
+ * new one when it has none. Not the newest: that may be another test's, which
+ * it renames (a token number read before the rename would not match after).
+ * Not the default either: other tests set a new default, so two calls could
+ * return different categories. With `default: true`, the facility's default
+ * for the type, making a new one the default only when the type has none (a
+ * facility-wide setting, so an existing default is never replaced).
  */
 export async function ensureTokenCategory(
   request: APIRequestContext,
@@ -367,15 +370,23 @@ export async function ensureTokenCategory(
   }: { facilityId?: string; default?: boolean } = {},
 ): Promise<TokenCategoryRead> {
   const headers = adminApiHeaders();
-  const { results } = await json<{ results: TokenCategoryRead[] }>(
-    await request.get(
-      `${facilityUrl(facilityId)}/token/category/?resource_type=${resourceType}&limit=100`,
-      { headers },
-    ),
-  );
-  const existing = isDefault
-    ? results.find((category) => category.default)
-    : results[0];
+  // Newest first.
+  const categories = async (query: string) =>
+    json<{ count: number; results: TokenCategoryRead[] }>(
+      await request.get(
+        `${facilityUrl(facilityId)}/token/category/?resource_type=${resourceType}&${query}`,
+        { headers },
+      ),
+    );
+  let existing: TokenCategoryRead | undefined;
+  if (isDefault) {
+    existing = (await categories("default=true&limit=1")).results[0];
+  } else {
+    const { count } = await categories("limit=1");
+    if (count) {
+      existing = (await categories(`limit=1&offset=${count - 1}`)).results[0];
+    }
+  }
   if (existing) return existing;
   const category = await createTokenCategory(request, {
     facilityId,
