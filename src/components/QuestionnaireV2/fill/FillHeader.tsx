@@ -132,7 +132,7 @@ export function FillHeader({
   return (
     <div
       ref={pinnedRef}
-      className="contents lg:sticky lg:-top-3 lg:z-20 lg:-mt-3 lg:block lg:bg-white lg:pt-3"
+      className="contents lg:sticky lg:-top-3 lg:z-20 lg:-mt-3 lg:block lg:bg-white lg:pt-3 lg:[&_*]:scroll-mt-[calc((var(--fill-sticky-height)+0.75rem)*-1)]"
     >
       {(patient || encounter) && (
         <header
@@ -202,7 +202,7 @@ export function FillHeader({
         ref={actionsRef}
         onKeyDown={handleKeyDown}
         className={cn(
-          "sticky z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border bg-background px-3 py-1.5 shadow-sm max-lg:mb-4 lg:static",
+          "sticky z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border bg-background px-3 py-1.5 shadow-sm max-lg:mb-4 lg:static [&_*]:scroll-mt-[calc((var(--fill-sticky-height)+0.75rem)*-1)]",
           contained ? "top-0" : "top-(--fill-shell-header-height) md:top-0",
         )}
       >

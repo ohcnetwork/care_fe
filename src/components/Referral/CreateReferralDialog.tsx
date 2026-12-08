@@ -336,7 +336,7 @@ function CreateReferralContent({
       >
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-white px-4 py-3 md:px-8 [&_[data-question-id]]:scroll-mt-[calc(var(--fill-sticky-height)+0.75rem)]"
+          className="min-h-0 flex-1 space-y-4 scroll-pt-[calc(var(--fill-sticky-height)+0.75rem)] overflow-y-auto bg-white px-4 py-3 md:px-8"
           style={
             { "--fill-sticky-height": `${stickyHeight}px` } as CSSProperties
           }
