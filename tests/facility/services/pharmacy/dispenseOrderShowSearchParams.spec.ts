@@ -15,6 +15,39 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
   page,
 }) => {
   const facilityId = getFacilityId();
+  // Care takes its billing and stock locks with `nowait`: a write that meets
+  // another worker's write on the same row is refused at once with 423 and
+  // changes nothing (a batch runs in one transaction). Billing meets them on
+  // the facility's invoice numbering, which every spec that bills here
+  // takes, and on the Pharmacy's Ibuprofen lot, which other copies of this
+  // spec dispense. The page then opens the order without `collectPayment`,
+  // or stays on the bill. Like the API helpers (tests/helper/api.ts), send
+  // such a write again.
+  await page.route(
+    (url) =>
+      url.pathname === `/api/v1/facility/${facilityId}/invoice/` ||
+      url.pathname === "/api/v1/batch_requests/",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      for (let attempt = 1; ; attempt++) {
+        const response = await route.fetch();
+        const failed: { status_code: number }[] =
+          response.status() === 400
+            ? ((await response.json()).results ?? []).filter(
+                (result: { status_code: number }) => result.status_code > 299,
+              )
+            : [];
+        const locked =
+          response.status() === 423 ||
+          (failed.length > 0 &&
+            failed.every((result) => result.status_code === 423));
+        if (!locked || attempt > 5) return route.fulfill({ response });
+        await new Promise((resolve) =>
+          setTimeout(resolve, 250 * attempt + Math.random() * 250),
+        );
+      }
+    },
+  );
   const pharmacyPath = await openServiceLocation(
     page,
     facilityId,
