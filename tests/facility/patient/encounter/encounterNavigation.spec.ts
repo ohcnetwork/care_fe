@@ -433,6 +433,14 @@ test.describe("Encounter navigation", () => {
         const planned = layout === "desktop";
         const encounterPath = `/api/v1/encounter/${primaryEncounterId}/`;
 
+        // Headless Chromium has no camera, so Scan QR's scanner fails and
+        // toasts "Camera permission denied" at an unpredictable moment. At
+        // phone widths that toast covers the Back button clicked below.
+        // Keep the camera starting instead: the scan step only checks that
+        // the dialog opens.
+        await page.addInitScript(() => {
+          navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+        });
         await page.route(
           (url) => url.pathname === encounterPath,
           async (route) => {
@@ -930,7 +938,9 @@ test.describe("Encounter History", () => {
       await panel.getByRole("button", { name: /^filter$/i }).click();
       await page.getByRole("option", { name: /^status$/i }).click();
       await page.getByRole("option", { name: /^completed$/i }).click();
-      await page.keyboard.press("Escape");
+      // The menu closes on the pick and the new Status filter then opens its
+      // own value list. Leave that list open: an Escape pressed between the
+      // two closes Encounter History instead.
       await expect(panel).toBeVisible();
       await expect(otherEncounterCards(page)).toHaveCount(1);
       await expect(otherEncounterCards(page)).toContainText("Inpatient");
