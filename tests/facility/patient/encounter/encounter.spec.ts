@@ -1,13 +1,35 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Response,
+  test,
+} from "@playwright/test";
 import { ENCOUNTER_CLASSES } from "tests/facility/patient/encounter/encounterClasses";
-import { createTestEncounter } from "tests/helper/encounter";
+import { getEncounterCreateDialog } from "tests/facility/patient/encounter/encounterFormHelpers";
+import {
+  departmentCards,
+  selectDepartment,
+} from "tests/helper/departmentSelect";
+import {
+  createTestEncounter,
+  setEncounterStatus,
+} from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
+import { openPatientHome } from "tests/helper/patientHome";
+import { apiRequest } from "tests/helper/roleUser";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+
+import type { EncounterRead } from "@/types/emr/encounter/encounter";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
 const encounterStatuses = ["In Progress", "Planned", "On Hold"];
+
+/** A department of the fixture facility. */
+const DEPARTMENT = "General Medicine";
 
 const encounterPriorities = [
   "Stat",
@@ -61,8 +83,12 @@ test.describe("Create an Encounter", () => {
 
     // Use the random encounter type selected in beforeEach
     await page.getByRole("button", { name: randomEncounterClass }).click();
+    await chooseDepartment(page);
 
-    await page.getByRole("button", { name: "Create Encounter" }).click();
+    await createEncounterRetryingLock(
+      page,
+      page.getByRole("button", { name: "Create Encounter" }),
+    );
 
     // Wait for success message and verify on encounter page
     await expect(
@@ -102,8 +128,17 @@ test.describe("Create an Encounter", () => {
     expect(cleanPhoneNumber).toMatch(/^\d+$/);
     const yearOfBirth = dobText?.match(/\d{4}/)?.[0];
 
-    // Navigate to encounter creation using phone number and year of birth
+    // Navigate to encounter creation using phone number and year of birth.
+    // The search recognises a full phone number (and looks it up at once)
+    // only with the facility's identifier configs loaded; typed earlier, it
+    // offers a "Look up a patient" row instead.
+    const facilityLoaded = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          `/api/v1/facility/${getFacilityId()}/` && response.ok(),
+    );
     await page.goto(`/facility/${getFacilityId()}/patients`);
+    await facilityLoaded;
     await page
       .getByRole("combobox", { name: "Search patients", exact: true })
       .fill(cleanPhoneNumber || "");
@@ -132,7 +167,11 @@ test.describe("Create an Encounter", () => {
     await page.getByRole("option", { name: randomEncounterStatus }).click();
     await page.getByRole("combobox", { name: "Priority" }).click();
     await page.getByRole("option", { name: randomEncounterPriority }).click();
-    await page.getByRole("button", { name: "Create Encounter" }).click();
+    await chooseDepartment(page);
+    await createEncounterRetryingLock(
+      page,
+      page.getByRole("button", { name: "Create Encounter" }),
+    );
     //wait for success message
     await expect(
       page.getByText("Encounter created successfully"),
@@ -157,5 +196,226 @@ test.describe("Create an Encounter", () => {
     await expect(
       page.getByRole("combobox").filter({ hasText: randomEncounterPriority }),
     ).toBeVisible();
+  });
+});
+
+/**
+ * Clicks Create Encounter. The backend serializes encounter creation per
+ * facility and refuses a create that meets another one ("Encounter creation
+ * failed, try again after a while"); as the doc says, save again then. Specs
+ * running in parallel create encounters at the same facility.
+ */
+async function createEncounterRetryingLock(page: Page, create: Locator) {
+  const locked = "Encounter creation failed, try again after a while";
+  let created: Response | undefined;
+  // Saves again after a pause, until the create is not refused for the lock.
+  await expect(async () => {
+    const response = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/encounter/" &&
+        response.request().method() === "POST",
+    );
+    await create.click();
+    created = await response;
+    if (!created.ok() && (await created.text()).includes(locked)) {
+      await expectAndDismissToast(page, locked);
+      throw new Error(locked);
+    }
+  }).toPass({ intervals: [500, 1_000, 2_000], timeout: 30_000 });
+  expect(created!.status(), "encounter create response").toBe(200);
+}
+
+/**
+ * Chooses a department in the encounter form. The form may preselect one
+ * (the user's preferred or only department), but whether it does depends on
+ * the user's departments, which other specs change.
+ */
+async function chooseDepartment(page: Page) {
+  await selectDepartment(page, getEncounterCreateDialog(page), DEPARTMENT, {
+    multiple: true,
+  });
+}
+
+/**
+ * How many departments the encounter form preselects: the user's preferred
+ * ones, else their only department. Read from the lists the form loads
+ * (call it before opening the form), as other specs can change them.
+ */
+async function preselectedDepartments(page: Page, facilityId: string) {
+  const organizations = `/api/v1/facility/${facilityId}/organizations/`;
+  const listed = async (matches: (url: URL) => boolean) => {
+    const response = await page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        matches(new URL(response.url())),
+    );
+    return ((await response.json()) as { results: unknown[] }).results.length;
+  };
+  const [preferred, mine] = await Promise.all([
+    listed(
+      (url) =>
+        url.pathname === organizations &&
+        url.searchParams.get("favorite_list") === "encounter_departments",
+    ),
+    listed((url) => url.pathname === `${organizations}mine/`),
+  ]);
+  return preferred > 0 ? preferred : mine === 1 ? 1 : 0;
+}
+
+test.describe("Create an Encounter: limits and fields", () => {
+  /** How many encounters the patient has, at any facility. */
+  const countEncounters = async (patientId: string) =>
+    (
+      await apiRequest<{ count: number }>(
+        `/api/v1/encounter/?patient=${patientId}&limit=1`,
+      )
+    ).count;
+
+  test("refuses a sixth open encounter, counting discharged ones", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const patientId = await createTestPatient("Encounter Limit");
+
+    await test.step("Give the patient five open encounters and a completed one", async () => {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      // A completed encounter does not count toward the limit.
+      await createTestEncounter(facilityId, patientId, {
+        status: "completed",
+        period: {
+          start: yesterday.toISOString(),
+          end: yesterday.toISOString(),
+        },
+      });
+      for (const status of [
+        "in_progress",
+        "planned",
+        "on_hold",
+        "in_progress",
+      ]) {
+        await createTestEncounter(facilityId, patientId, { status });
+      }
+      // Discharged encounters count.
+      const discharged = await createTestEncounter(facilityId, patientId, {
+        encounterClass: "imp",
+      });
+      await setEncounterStatus(discharged, "discharged");
+      expect(await countEncounters(patientId)).toBe(6);
+    });
+
+    await test.step("Creating another one is refused and the form stays open", async () => {
+      await openPatientHome(page, facilityId, patientId);
+      await page.getByRole("button", { name: "Create Encounter" }).click();
+      const dialog = getEncounterCreateDialog(page);
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Ambulatory" }).click();
+      await dialog.getByRole("button", { name: /^Create Encounter/ }).click();
+      await expectToast(
+        page,
+        "Patient already has maximum number of active encounters (5) in the facility",
+      );
+      await expect(dialog).toBeVisible();
+      await expect(
+        page.getByText("Encounter created successfully"),
+      ).toHaveCount(0);
+      expect(await countEncounters(patientId)).toBe(6);
+    });
+  });
+
+  test("requires a department, and applies the chosen department and tag", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const patientId = await createTestPatient("Encounter Fields");
+    const tagName = `Encounter Tag ${faker.string.alphanumeric(8)}`;
+    await apiRequest("/api/v1/tag_config/", {
+      body: {
+        display: tagName,
+        description: "E2E encounter tag",
+        category: "admin",
+        status: "active",
+        resource: "encounter",
+        facility: facilityId,
+      },
+    });
+    const department = "General Medicine";
+
+    await openPatientHome(page, facilityId, patientId);
+    const preselected = preselectedDepartments(page, facilityId);
+    await page.getByRole("button", { name: "Create Encounter" }).click();
+    const dialog = getEncounterCreateDialog(page);
+    const create = dialog.getByRole("button", { name: /^Create Encounter/ });
+    await dialog.getByRole("button", { name: "Ambulatory" }).click();
+
+    await test.step("Without a department, Create Encounter is disabled", async () => {
+      const cards = departmentCards(dialog);
+      // Clear the preselected departments once they are in, not before.
+      await expect(cards).toHaveCount(await preselected);
+      while ((await cards.count()) > 0) {
+        await cards
+          .first()
+          .getByRole("button", { name: /^Remove / })
+          .click();
+      }
+      await expect(cards).toHaveCount(0);
+      await expect(create).toBeDisabled();
+    });
+
+    await test.step("Choose a department and a tag", async () => {
+      await selectDepartment(page, dialog, department, { multiple: true });
+      await expect(departmentCards(dialog)).toHaveCount(1);
+      await expect(departmentCards(dialog)).toContainText(department);
+      await expect(create).toBeEnabled();
+
+      await dialog.getByRole("button", { name: "Add Tags" }).click();
+      await page.getByPlaceholder("Search tags").fill(tagName);
+      const tag = page.getByRole("menuitemcheckbox", { name: tagName });
+      await tag.click();
+      await expect(tag).toBeChecked();
+      await page.keyboard.press("Escape");
+      await expect(tag).toBeHidden();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(tagName, { exact: true })).toBeVisible();
+    });
+
+    await test.step("The new encounter has the department and the tag", async () => {
+      await createEncounterRetryingLock(page, create);
+      await expectToast(page, "Encounter created successfully");
+      await expect(page).toHaveURL(/\/encounter\/[^/]+\/updates/);
+      const encounterId = page.url().match(/\/encounter\/([^/]+)\//)![1];
+      await expect(
+        page
+          .getByRole("region", { name: "Encounter Tags", exact: true })
+          .getByText(tagName, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", {
+          name: "Departments and Teams",
+          exact: true,
+        }),
+      ).toContainText(department);
+
+      const saved = await apiRequest<EncounterRead>(
+        `/api/v1/encounter/${encounterId}/`,
+      );
+      expect(saved.tags.map((tag) => tag.display)).toEqual([tagName]);
+      expect(saved.organizations.map((org) => org.name)).toContain(department);
+    });
+  });
+
+  test("Cancel closes the form without creating an encounter", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const patientId = await createTestPatient("Encounter Cancel");
+    await openPatientHome(page, facilityId, patientId);
+    await page.getByRole("button", { name: "Create Encounter" }).click();
+    const dialog = getEncounterCreateDialog(page);
+    await expect(dialog).toContainText("Begin a new clinical encounter for");
+    await dialog.getByRole("button", { name: "Ambulatory" }).click();
+    await dialog.getByRole("button", { name: /^Cancel/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/patients\/home/);
+    expect(await countEncounters(patientId)).toBe(0);
   });
 });

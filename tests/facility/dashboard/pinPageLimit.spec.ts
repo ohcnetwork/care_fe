@@ -1,29 +1,14 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
-import fs from "fs";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  apiLogin,
+  createRoleUser,
+  newSignedInPage,
+} from "tests/helper/roleUser";
 import { getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
-// pinPageShortcut.spec.ts pins pages as the admin user. Seeding here replaces
-// the user's whole pinned links list, so use a different user to avoid a
-// cross-file race when specs run in parallel.
-const STORAGE_STATE = "tests/.auth/facilityAdmin.json";
 const MAX_PINNED_LINKS = 10;
-
-test.use({ storageState: STORAGE_STATE });
-
-function getApiHeaders() {
-  const storageState = JSON.parse(fs.readFileSync(STORAGE_STATE, "utf-8"));
-  const token = storageState.origins?.[0]?.localStorage?.find(
-    (item: { name: string; value: string }) =>
-      item.name === "care_access_token",
-  )?.value;
-  if (!token) throw new Error(`No access token in ${STORAGE_STATE}`);
-  return {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  };
-}
 
 interface PinnedLink {
   link: string;
@@ -39,10 +24,13 @@ function buildLinks(facilityId: string, count: number): PinnedLink[] {
   }));
 }
 
-async function setPinnedLinks(links: PinnedLink[]) {
+async function setPinnedLinks(
+  headers: Record<string, string>,
+  links: PinnedLink[],
+) {
   const res = await fetch(`${getApiUrl()}/api/v1/users/set_preferences/`, {
     method: "POST",
-    headers: getApiHeaders(),
+    headers,
     body: JSON.stringify({
       version: "0.0.1",
       preference: "facility_quick_links",
@@ -52,9 +40,11 @@ async function setPinnedLinks(links: PinnedLink[]) {
   expect(res.ok).toBeTruthy();
 }
 
-async function getPinnedLinks(): Promise<PinnedLink[]> {
+async function getPinnedLinks(
+  headers: Record<string, string>,
+): Promise<PinnedLink[]> {
   const res = await fetch(`${getApiUrl()}/api/v1/users/getcurrentuser/`, {
-    headers: getApiHeaders(),
+    headers,
   });
   expect(res.ok).toBeTruthy();
   const user = await res.json();
@@ -76,18 +66,32 @@ test.describe("Pinned links limit per facility", () => {
   let otherFacilityId: string;
   let otherFacilityLinks: PinnedLink[];
   let facilityLinks: PinnedLink[];
+  let headers: Record<string, string>;
+  let context: BrowserContext | undefined;
+  let page: Page;
 
-  test.beforeEach(async () => {
+  // Seeding replaces the user's whole pinned links list: seed a new user's,
+  // as another copy of this test (or of pinPageShortcut) would otherwise
+  // change the same list meanwhile.
+  test.beforeEach(async ({ browser }) => {
+    const user = await createRoleUser({ role: "Facility Admin" });
+    ({ headers } = await apiLogin(user));
+    ({ context, page } = await newSignedInPage(browser, user));
     facilityId = getFacilityId();
     // The limit is counted from the saved preferences, so another facility's
     // links only need a different facilityId.
     otherFacilityId = faker.string.uuid();
     otherFacilityLinks = buildLinks(otherFacilityId, MAX_PINNED_LINKS);
     facilityLinks = buildLinks(facilityId, MAX_PINNED_LINKS - 1);
-    await setPinnedLinks([...otherFacilityLinks, ...facilityLinks]);
+    await setPinnedLinks(headers, [...otherFacilityLinks, ...facilityLinks]);
   });
 
-  test("allows pinning up to the limit in each facility", async ({ page }) => {
+  test.afterEach(async () => {
+    await context?.close();
+    context = undefined;
+  });
+
+  test("allows pinning up to the limit in each facility", async () => {
     const title = `Pinned ${faker.string.alphanumeric(8)}`;
 
     await test.step("Overview shows only this facility's links", async () => {
@@ -154,7 +158,7 @@ test.describe("Pinned links limit per facility", () => {
       await expect(pinnedHeading).toBeHidden();
       await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 
-      const remaining = await getPinnedLinks();
+      const remaining = await getPinnedLinks(headers);
       expect(remaining.map((link) => link.link).sort()).toEqual(
         otherFacilityLinks.map((link) => link.link).sort(),
       );

@@ -1,8 +1,34 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
+import { Page, expect, test } from "@playwright/test";
 import { addMonths, format, setDate } from "date-fns";
+import {
+  FACILITY_TIME_ZONE,
+  createPractitioner,
+  facilityDay,
+} from "tests/helper/appointments";
+import {
+  departmentCards,
+  selectDepartment,
+} from "tests/helper/departmentSelect";
 import { getFieldErrorMessage } from "tests/helper/error";
-import { expectToast } from "tests/helper/ui";
+import {
+  KITCHEN_SINK_INSTANCE_SLUG,
+  getQuestionnaireIdBySlug,
+} from "tests/helper/questionnaireV2";
+import { facilityOrganizationIdByName } from "tests/helper/roleUser";
+import {
+  WEEKDAYS,
+  editTemplateSheet,
+  fillCreateTemplateSheet,
+  fillSession,
+  fillValidPeriod,
+  openEditTemplateSheet,
+  practitionerSchedulePath,
+  scheduleButton,
+  showScheduleMonth,
+  templateCard,
+} from "tests/helper/scheduleHome";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -113,9 +139,7 @@ class ScheduleCardPage {
   constructor(private readonly page: Page) {}
 
   getScheduleCard(templateName: string) {
-    return this.page
-      .locator("div.rounded-lg.bg-white")
-      .filter({ hasText: templateName });
+    return templateCard(this.page, templateName);
   }
 
   async verifyCardContent(
@@ -129,38 +153,23 @@ class ScheduleCardPage {
   ): Promise<void> {
     const card = this.getScheduleCard(templateName);
 
-    await expect(
-      card.locator("span.text-lg.font-semibold", { hasText: templateName }),
-    ).toBeVisible();
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(
+      `Scheduled for: ${SCHEDULE_CONSTANTS.WEEKDAY_ABBREVIATIONS}`,
+    );
 
-    await expect(
-      card.locator("span.text-sm.text-gray-700", {
-        hasText: "Scheduled for:",
-      }),
-    ).toContainText(SCHEDULE_CONSTANTS.WEEKDAY_ABBREVIATIONS);
-
-    await expect(card.getByText(data.sessionTitle)).toBeVisible();
-
-    await expect(
-      card.locator("span.text-sm", { hasText: "Appointment" }),
-    ).toBeVisible();
-
-    await expect(
-      card.locator("span.text-sm", {
-        hasText: `${data.numberOfSlots} slots of ${data.slotDuration} mins.`,
-      }),
-    ).toBeVisible();
-
-    await expect(card.getByText(data.displayTime)).toBeVisible();
+    const session = card
+      .getByRole("listitem")
+      .filter({ hasText: data.sessionTitle });
+    await expect(session).toBeVisible();
+    await expect(session).toContainText(
+      `Appointment|${data.numberOfSlots} slots of ${data.slotDuration} mins.`,
+    );
+    await expect(session).toContainText(data.displayTime);
   }
 
   async openEditForm(templateName: string): Promise<void> {
-    const card = this.getScheduleCard(templateName);
-    await card
-      .getByRole("button")
-      .filter({ has: this.page.locator("svg.lucide-pen-line") })
-      .first()
-      .click();
+    await openEditTemplateSheet(this.page, templateName);
   }
 }
 
@@ -168,15 +177,13 @@ class ScheduleEditSheetPage {
   constructor(private readonly page: Page) {}
 
   private get sheet() {
-    return this.page.locator('div[role="dialog"][data-slot="sheet-content"]');
+    return editTemplateSheet(this.page);
   }
 
   async verifySheetVisible(): Promise<void> {
     await expect(this.sheet).toBeVisible();
     await expect(
-      this.sheet.locator('h2[data-slot="sheet-title"]', {
-        hasText: "Edit Schedule Template",
-      }),
+      this.sheet.getByRole("heading", { name: "Edit Schedule Template" }),
     ).toBeVisible();
   }
 
@@ -189,16 +196,18 @@ class ScheduleEditSheetPage {
     weekdays: readonly string[];
     displayTime: string;
   }): Promise<void> {
-    await expect(this.sheet.locator('input[name="name"]')).toHaveValue(
-      data.templateName,
-    );
+    await expect(
+      this.sheet.getByRole("textbox", { name: "Template Name *" }),
+    ).toHaveValue(data.templateName);
 
     await this.verifyValidPeriodPresent();
 
-    await expect(this.sheet.getByText(data.sessionTitle)).toBeVisible();
+    await expect(
+      this.sheet.getByText(data.sessionTitle, { exact: true }),
+    ).toBeVisible();
 
     await expect(
-      this.sheet.locator('span[data-slot="badge"]', { hasText: "Appointment" }),
+      this.sheet.getByText("Appointment", { exact: true }),
     ).toBeVisible();
 
     await this.verifySlotConfiguration(data.slotDuration, data.patientsPerSlot);
@@ -216,34 +225,30 @@ class ScheduleEditSheetPage {
     await expect(validPeriod).toHaveText(/\d{4}$/);
   }
 
+  /** The box of a session that starts with `title` ("Slot Configuration", …). */
+  private sessionBox(title: string) {
+    return this.sheet.getByText(title, { exact: true }).locator("..");
+  }
+
   private async verifySlotConfiguration(
     slotDuration: string,
     patientsPerSlot: string,
   ): Promise<void> {
-    const slotConfig = this.sheet
-      .locator("div.flex.flex-col.rounded-md.bg-gray-50", {
-        hasText: "Slot Configuration",
-      })
-      .first();
-    await expect(slotConfig).toContainText(slotDuration);
-    await expect(slotConfig).toContainText("minutes");
-    await expect(slotConfig).toContainText(patientsPerSlot);
-    await expect(slotConfig).toContainText("Patients");
+    await expect(this.sessionBox("Slot Configuration")).toContainText(
+      new RegExp(
+        `${slotDuration}\\s*minutes\\s*×\\s*${patientsPerSlot}\\s*Patients`,
+      ),
+    );
   }
 
   private async verifySessionCapacity(
     numberOfSlots: number,
     patientsPerSlot: string,
   ): Promise<void> {
-    const sessionCapacity = this.sheet
-      .locator("div.flex.flex-col.rounded-md.bg-gray-50", {
-        hasText: "Session Capacity",
-      })
-      .first();
-    await expect(sessionCapacity).toContainText(numberOfSlots.toString());
-    await expect(sessionCapacity).toContainText("Slots");
-    await expect(sessionCapacity).toContainText(
-      `${patientsPerSlot} Total Patients`,
+    await expect(this.sessionBox("Session Capacity")).toContainText(
+      new RegExp(
+        `${numberOfSlots}\\s*Slots\\s*×\\s*${patientsPerSlot}\\s*Patients\\s*= ${numberOfSlots * Number(patientsPerSlot)} Total Patients`,
+      ),
     );
   }
 
@@ -252,9 +257,9 @@ class ScheduleEditSheetPage {
     displayTime: string,
   ): Promise<void> {
     for (const day of weekdays) {
-      const daySchedule = this.sheet.locator("p", { hasText: day });
-      await expect(daySchedule).toBeVisible();
-      await expect(daySchedule).toContainText(displayTime);
+      await expect(
+        this.sheet.getByText(new RegExp(`^${day}\\s*${displayTime}$`)),
+      ).toBeVisible();
     }
   }
 }
@@ -263,7 +268,7 @@ class ScheduleEditSheetPage {
 class ScheduleTestDataFactory {
   static createWeekdaySchedule(): ScheduleTestData {
     return {
-      templateName: faker.lorem.words(2),
+      templateName: `${faker.lorem.words(2)} ${faker.string.alphanumeric(6)}`,
       sessionTitle: faker.lorem.words(2),
       startTime: "10:00",
       endTime: "15:00",
@@ -279,7 +284,10 @@ test.describe("Schedule Template Management", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    await page.goto(`/facility/${facilityId}/users/admin`);
+    // A practitioner of its own: templates for the shared admin would add
+    // slots to every admin schedule of those days.
+    const practitioner = await createPractitioner();
+    await page.goto(`/facility/${facilityId}/users/${practitioner.username}`);
     await page.getByRole("tab", { name: "Availability" }).click();
   });
 
@@ -571,6 +579,272 @@ test.describe("Schedule Template Management", () => {
         await expect(errorMessage).toBeVisible();
         await expect(errorMessage).toHaveText("This field is required");
       });
+    });
+  });
+});
+
+test.describe("Create Template on a new practitioner", () => {
+  test.use({ timezoneId: FACILITY_TIME_ZONE });
+
+  const createSheet = (page: Page) =>
+    page.getByRole("dialog", { name: "Create Schedule Template", exact: true });
+
+  test("checks the template form before saving, and the server refuses sessions that cannot be split", async ({
+    page,
+  }) => {
+    const practitioner = await createPractitioner();
+    const day = facilityDay(1);
+    await page.goto(
+      practitionerSchedulePath(getFacilityId(), practitioner.username),
+    );
+    await scheduleButton(page, "Create Template").click();
+    const sheet = createSheet(page);
+    const save = sheet.getByRole("button", { name: "Save", exact: true });
+    const slotDuration = sheet.getByRole("spinbutton", {
+      name: "Slot duration (mins.) *",
+    });
+
+    await test.step("Empty fields are required", async () => {
+      await save.click();
+      await expect(
+        getFieldErrorMessage(
+          sheet.getByRole("textbox", { name: "Template Name *" }),
+        ),
+      ).toHaveText("This field is required");
+      await expect(
+        getFieldErrorMessage(
+          sheet.getByRole("button", { name: /^Valid Period/ }),
+        ),
+      ).toHaveText("This field is required");
+      await expect(
+        sheet.getByText("Select at least one weekday", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        getFieldErrorMessage(
+          sheet.getByRole("textbox", { name: "Session Title *" }),
+        ),
+      ).toHaveText("This field is required");
+    });
+
+    await test.step("A session must end after it starts", async () => {
+      await sheet
+        .getByRole("textbox", { name: "Template Name *" })
+        .fill(`Clinic ${faker.string.alphanumeric(8)}`);
+      await fillValidPeriod(page, sheet, day, day);
+      for (const weekday of WEEKDAYS) {
+        await sheet.getByRole("button", { name: weekday, exact: true }).click();
+      }
+      await fillSession(sheet, {
+        title: "Clinic",
+        start: "11:00",
+        end: "10:00",
+        slotMinutes: 15,
+        patientsPerSlot: 2,
+      });
+      await save.click();
+      await expect(
+        getFieldErrorMessage(
+          sheet.getByRole("textbox", { name: "Start Time *" }),
+        ),
+      ).toHaveText("Start time must be before end time");
+    });
+
+    await test.step("A template needs a session", async () => {
+      // The removed session stays on screen until the sheet renders again;
+      // see the fixme test below.
+      await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+      await save.click();
+      await expect(
+        sheet.getByText("Add at least one session", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        sheet.getByRole("textbox", { name: "Session Title *" }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("The server refuses slots that do not fill the session", async () => {
+      await sheet.getByRole("button", { name: "Add another session" }).click();
+      await fillSession(sheet, {
+        title: "Clinic",
+        start: "10:00",
+        end: "11:00",
+        slotMinutes: 25,
+        patientsPerSlot: 2,
+      });
+      await save.click();
+      await expectAndDismissToast(
+        page,
+        "Value error, Availability duration must be a multiple of slot size in minutes",
+      );
+      await slotDuration.fill("1");
+      await save.click();
+      await expectAndDismissToast(
+        page,
+        "Value error, Too many slots per availability. Maximum allowed is 30 slots per availability session.",
+      );
+    });
+
+    await test.step("The sessions of a template cannot overlap", async () => {
+      await slotDuration.fill("15");
+      await sheet.getByRole("button", { name: "Add another session" }).click();
+      await fillSession(sheet, {
+        title: "Second clinic",
+        start: "10:30",
+        end: "11:30",
+        slotMinutes: 15,
+        patientsPerSlot: 2,
+      });
+      await save.click();
+      await expectToast(
+        page,
+        "Value error, Availability time ranges are overlapping",
+      );
+    });
+
+    await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await showScheduleMonth(page, day);
+    await expect(
+      page.getByText("No schedule templates found for this month.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+
+  // Expected: Remove takes the session out of the sheet at once. Actual: it
+  // stays on screen, with its values, until something else renders the sheet
+  // again (Save, or typing in another field). The handler splices the array
+  // that form.getValues returns and sets the same array back
+  // (src/pages/Scheduling/components/CreateScheduleTemplateSheet.tsx:494-499).
+  test.fixme("Remove takes a session out of the sheet at once", async ({
+    page,
+  }) => {
+    const practitioner = await createPractitioner();
+    await page.goto(
+      practitionerSchedulePath(getFacilityId(), practitioner.username),
+    );
+    await scheduleButton(page, "Create Template").click();
+    const sheet = createSheet(page);
+    await sheet.getByRole("button", { name: "Add another session" }).click();
+    await expect(
+      sheet.getByRole("textbox", { name: "Session Title *" }),
+    ).toHaveCount(2);
+
+    await sheet
+      .getByRole("button", { name: "Remove", exact: true })
+      .last()
+      .click();
+
+    await expect(
+      sheet.getByRole("textbox", { name: "Session Title *" }),
+    ).toHaveCount(1);
+  });
+
+  test("saves the encounter defaults, including the form to open, and refuses a care team member twice", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const practitioner = await createPractitioner();
+    const member = await createPractitioner();
+    const day = facilityDay(1);
+    const name = `Clinic ${faker.string.alphanumeric(8)}`;
+    const department = "General Medicine";
+    const form = "E2E Kitchen Sink (Instance)";
+    await page.goto(
+      practitionerSchedulePath(facilityId, practitioner.username),
+    );
+
+    const sheet = await fillCreateTemplateSheet(page, {
+      name,
+      from: day,
+      to: day,
+      session: {
+        title: "Morning clinic",
+        start: "09:00",
+        end: "10:00",
+        slotMinutes: 15,
+        patientsPerSlot: 4,
+      },
+    });
+    const careTeam = sheet.getByRole("group", { name: "Care Team" });
+
+    /** Picks the member and a role, then selects Add. */
+    async function addCareTeamMember() {
+      await careTeam.getByRole("combobox", { name: "Select Member" }).click();
+      const picker = page.getByRole("dialog", { name: "Select Member" });
+      await picker
+        .getByRole("combobox", { name: "Search" })
+        .fill(member.username);
+      await picker
+        .getByRole("option")
+        .filter({ hasText: member.username })
+        .click();
+      await careTeam.getByRole("combobox", { name: "Select Role" }).click();
+      await page
+        .getByPlaceholder("Select Role", { exact: true })
+        .fill("Acupuncturist");
+      await page
+        .getByRole("option", { name: "Acupuncturist", exact: true })
+        .click();
+      await careTeam.getByRole("button", { name: "Add", exact: true }).click();
+    }
+
+    await test.step("Fill the encounter defaults", async () => {
+      await selectDepartment(page, sheet, department, { multiple: true });
+      await expect(departmentCards(sheet)).toContainText(department);
+      await addCareTeamMember();
+      await expect(careTeam.getByRole("listitem")).toHaveCount(1);
+      await expect(careTeam.getByRole("listitem")).toContainText(
+        `${member.name}Acupuncturist`,
+      );
+      await addCareTeamMember();
+      await expectToast(page, "Member already added");
+      await expect(careTeam.getByRole("listitem")).toHaveCount(1);
+
+      await sheet.getByRole("combobox", { name: "Type of Encounter" }).click();
+      await page
+        .getByRole("option", { name: "Ambulatory", exact: true })
+        .click();
+
+      await sheet.getByRole("combobox", { name: "Form to open" }).click();
+      const forms = page.getByRole("dialog", { name: "Forms" });
+      await forms.getByRole("combobox", { name: "Search Forms" }).fill(form);
+      await forms.getByRole("option", { name: form, exact: true }).click();
+      await expect(
+        sheet.getByRole("combobox", { name: "Form to open" }),
+      ).toHaveText(form);
+    });
+
+    const created = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname ===
+          `/api/v1/facility/${facilityId}/schedule/`,
+    );
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await created).postDataJSON()).toMatchObject({
+      encounter_type: "amb",
+      questionnaire_id: await getQuestionnaireIdBySlug(
+        KITCHEN_SINK_INSTANCE_SLUG,
+      ),
+      organizations: [await facilityOrganizationIdByName(department)],
+      care_team: [{ user_id: member.id, role: { display: "Acupuncturist" } }],
+    });
+    await expectToast(page, "Schedule template created successfully");
+
+    await test.step("The edit sheet shows the saved defaults", async () => {
+      await showScheduleMonth(page, day);
+      const edit = await openEditTemplateSheet(page, name);
+      await expect(departmentCards(edit)).toContainText(department);
+      await expect(
+        edit.getByRole("group", { name: "Care Team" }).getByRole("listitem"),
+      ).toContainText(`${member.name}Acupuncturist`);
+      await expect(
+        edit.getByRole("combobox", { name: "Type of Encounter" }),
+      ).toHaveText("Ambulatory");
+      await expect(
+        edit.getByRole("combobox", { name: "Form to open" }),
+      ).toHaveText(form);
     });
   });
 });

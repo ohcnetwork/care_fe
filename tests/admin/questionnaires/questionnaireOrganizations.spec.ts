@@ -4,11 +4,8 @@ import {
   departmentTrigger,
   selectDepartment,
 } from "tests/helper/departmentSelect";
-import {
-  adminApiHeaders,
-  apiBaseUrl,
-  createQuestionnaire,
-} from "tests/helper/questionnaireV2";
+import { createDepartment, createFacility } from "tests/helper/facilitySeed";
+import { createQuestionnaire } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -130,23 +127,16 @@ test.describe("Questionnaire v2 organizations field", () => {
     page,
     request,
   }) => {
-    const facilityId = getFacilityId();
+    // A facility of the test's own, so its departments never join the
+    // department pickers of the shared fixture facility.
+    const { id: facilityId } = await createFacility(request);
     const stamp = Date.now();
     const names = [`First department ${stamp}`, `Second department ${stamp}`];
     for (const name of names) {
-      const response = await request.post(
-        `${apiBaseUrl()}/api/v1/facility/${facilityId}/organizations/`,
-        {
-          headers: adminApiHeaders(),
-          data: {
-            name,
-            description: "Questionnaire organization regression",
-            org_type: "dept",
-            facility: facilityId,
-          },
-        },
-      );
-      expect(response.ok()).toBeTruthy();
+      await createDepartment(request, facilityId, {
+        name,
+        description: "Questionnaire organization regression",
+      });
     }
     const detailUrl = await createQuestionnaire(page, {
       basePath: `/facility/${facilityId}/settings/questionnaires`,

@@ -1,9 +1,21 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
-import { deleteFacilityValueSetsBySlug } from "tests/helper/valueSet";
+import {
+  createFacilityValueSet,
+  deleteFacilityValueSetsBySlug,
+  listFacilityValueSets,
+} from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
+
+import {
+  recordValueSetWrites,
+  saveButton,
+  saveStatus,
+  uniqueValueSet,
+} from "./valuesetFacilityUi";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -112,11 +124,17 @@ test.describe("Facility value sets", () => {
 
   test("customize an instance value set into a facility override", async ({
     page,
+    request,
   }) => {
     const parentSlug = "system-nutrients";
     const parentName = "Nutrients";
     const name = `${parentName} for facility ${Date.now()}`;
-    await deleteFacilityValueSetsBySlug(facilityId, parentSlug);
+    // A facility of its own: the override replaces Nutrients in every picker
+    // of its facility, and its slug is unique per facility, so another copy
+    // of this test would delete it or fail to create its own.
+    const { id: facilityId } = await createFacility(request);
+    const basePath = `/facility/${facilityId}/settings/valuesets`;
+    await page.goto(basePath);
 
     try {
       await test.step("Shared catalogue offers Preview and Customize per row", async () => {
@@ -232,6 +250,156 @@ test.describe("Facility value sets", () => {
     } finally {
       await deleteFacilityValueSetsBySlug(facilityId, parentSlug);
     }
+  });
+});
+
+test.describe("Facility value set create form", () => {
+  let facilityId: string;
+  let createPath: string;
+
+  test.beforeEach(() => {
+    facilityId = getFacilityId();
+    createPath = `/facility/${facilityId}/settings/valuesets/create`;
+  });
+
+  test("the parent picker labels where each set lives and turns on Use parent rules; a system- slug is refused", async ({
+    page,
+  }) => {
+    const parent = uniqueValueSet("E2E Parent VS");
+    await createFacilityValueSet({ facilityId, ...parent });
+    const { name } = uniqueValueSet("E2E Child VS");
+    const systemSlug = `system-${parent.slug}`;
+
+    await page.goto(createPath);
+    const parentPicker = page.getByRole("combobox", {
+      name: /^Parent value set/,
+    });
+    const search = page.getByRole("combobox", {
+      name: "Search option...",
+      exact: true,
+    });
+
+    await test.step("Options say whether a set is this facility's or the instance's", async () => {
+      await parentPicker.click();
+      await search.fill("Nutrients");
+      await expect(
+        page.getByRole("option", { name: "Nutrients (Instance)" }),
+      ).toBeVisible();
+      await search.fill(parent.name);
+      await page
+        .getByRole("option", { name: `${parent.name} (This facility)` })
+        .click();
+      await expect(parentPicker).toContainText(parent.name);
+    });
+
+    await test.step("A parent turns on Use parent rules; a facility parent cannot be customized", async () => {
+      await expect(
+        page.getByRole("switch", { name: "Use parent rules", exact: true }),
+      ).toBeChecked();
+      await expect(usageModeRadio(page, "Separate value set")).toBeChecked();
+      await expect(
+        usageModeRadio(page, "Facility customization"),
+      ).toBeDisabled();
+    });
+
+    await test.step("A slug containing system- is refused on save", async () => {
+      await page.getByRole("textbox", { name: "Name *" }).fill(name);
+      await page.getByRole("textbox", { name: "Slug *" }).fill(systemSlug);
+      const created = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/v1/valueset/" &&
+          response.request().method() === "POST",
+      );
+      await saveButton(page).click();
+      const response = await created;
+      expect(response.status()).toBe(400);
+      expect(response.request().postDataJSON()).toMatchObject({
+        parent: expect.any(String),
+        slug: systemSlug,
+      });
+      await expectToast(
+        page,
+        "Value error, Cannot create valueset with system like slug",
+      );
+      await expect(page).toHaveURL(createPath);
+      expect(
+        (await listFacilityValueSets(facilityId)).filter(
+          (valueset) => valueset.slug === systemSlug,
+        ),
+      ).toHaveLength(0);
+    });
+  });
+
+  test("Save stays off until a change, and leaving with unsaved changes asks first", async ({
+    page,
+  }) => {
+    const writes = recordValueSetWrites(page);
+    await page.goto(`/facility/${facilityId}/settings/valuesets`);
+    await page.getByRole("link", { name: "Create ValueSet" }).click();
+    await expect(page).toHaveURL(createPath);
+    await expect(saveStatus(page)).toHaveText("No changes to save");
+    await expect(saveButton(page)).toBeDisabled();
+
+    await page
+      .getByRole("textbox", { name: "Name *" })
+      .fill(uniqueValueSet().name);
+    await expect(saveStatus(page)).toHaveText("Unsaved changes");
+    await expect(saveButton(page)).toBeEnabled();
+
+    // The prompt is the browser's confirm dialog: dismiss it first to stay,
+    // then accept it to leave.
+    const prompts: string[] = [];
+    page.on("dialog", (dialog) => {
+      prompts.push(dialog.message());
+      void (prompts.length === 1 ? dialog.dismiss() : dialog.accept());
+    });
+    const back = page.getByRole("button", { name: "Back to ValueSets" });
+    await back.click();
+    await expect
+      .poll(() => prompts)
+      .toEqual(["You have unsaved changes. Leave without saving?"]);
+    await expect(page).toHaveURL(createPath);
+
+    await back.click();
+    await expect.poll(() => prompts.length).toBe(2);
+    await expect(page).toHaveURL(
+      new RegExp(`/facility/${facilityId}/settings/valuesets(\\?|$)`),
+    );
+    await expect(
+      page.getByRole("heading", { name: "ValueSets", level: 1 }),
+    ).toBeVisible();
+    expect(writes).toHaveLength(0);
+  });
+
+  test("a slug another value set of this facility uses is refused with a clear message", async ({
+    page,
+  }) => {
+    test.fixme(
+      true,
+      'Expected a slug error and no new set; the backend answers 500 (IntegrityError on unique_valueset_slug_facility: ValueSetCreateSpec has no uniqueness check, care emr/resources/valueset/spec.py:66) and the editor shows "Something went wrong..!" (src/Utils/request/errorHandler.ts:66)',
+    );
+    const existing = uniqueValueSet("E2E Taken Slug");
+    await createFacilityValueSet({ facilityId, ...existing });
+    const { name } = uniqueValueSet("E2E Duplicate Slug");
+
+    await page.goto(createPath);
+    await page.getByRole("textbox", { name: "Name *" }).fill(name);
+    await page.getByRole("textbox", { name: "Slug *" }).fill(existing.slug);
+    const created = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/valueset/" &&
+        response.request().method() === "POST",
+    );
+    await saveButton(page).click();
+    expect((await created).status()).toBe(400);
+    await expectToast(page, /slug/i);
+    await expect(page.getByText("Something went wrong..!")).toHaveCount(0);
+    await expect(page).toHaveURL(createPath);
+    expect(
+      (await listFacilityValueSets(facilityId)).filter(
+        (valueset) => valueset.slug === existing.slug,
+      ),
+    ).toHaveLength(1);
   });
 });
 

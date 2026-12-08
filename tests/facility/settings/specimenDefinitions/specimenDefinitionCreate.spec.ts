@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   capOptions,
   collectionOptions,
@@ -15,8 +15,54 @@ import { getFieldErrorMessage } from "tests/helper/error";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
+import {
+  countSpecimenDefinitions,
+  createSpecimenDefinition,
+} from "./specimenDefinitionSeed";
+
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
+
+/** Fills the required fields of the create form. */
+async function fillRequiredFields(
+  page: Page,
+  {
+    title,
+    slug,
+    description,
+    status,
+    typeCollected,
+  }: {
+    title: string;
+    slug: string;
+    description: string;
+    status: string;
+    typeCollected: string;
+  },
+) {
+  await page.getByRole("textbox", { name: "Title *" }).fill(title);
+  await page.getByRole("textbox", { name: "Slug *" }).fill(slug);
+  await page.getByRole("textbox", { name: "Description *" }).fill(description);
+  await page.getByRole("combobox", { name: "Status *" }).click();
+  await page.getByRole("option", { name: status }).click();
+  await page.getByRole("combobox", { name: "Type Collected *" }).click();
+  await page.getByRole("option", { name: typeCollected }).click();
+  // The closing list returns focus to its trigger; text typed before
+  // that lands in the trigger instead of the next field.
+  await expect(
+    page.getByRole("combobox", { name: "Type Collected *" }),
+  ).toBeFocused();
+}
+
+/** Waits for the create POST that Save sends. */
+function waitForCreate(page: Page, facilityId: string) {
+  return page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/v1/facility/${facilityId}/specimen_definition/` &&
+      response.request().method() === "POST",
+  );
+}
 
 test.describe("Specimen Definitions Create", () => {
   let facilityId: string;
@@ -31,7 +77,9 @@ test.describe("Specimen Definitions Create", () => {
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
 
-    definitionTitle = faker.science.chemicalElement().name;
+    // Unique, and picked by its exact name: element names repeat and nest
+    // ("Tin" is in "Platinum").
+    definitionTitle = `${faker.science.chemicalElement().name} ${faker.string.alphanumeric(6)}`;
     definitionDescription = faker.lorem.sentence();
     const randomHex = faker.string
       .hexadecimal({ length: MIN_SLUG_LENGTH, prefix: "" })
@@ -59,6 +107,11 @@ test.describe("Specimen Definitions Create", () => {
 
     await page.getByRole("combobox", { name: "Type Collected *" }).click();
     await page.getByRole("option", { name: typeCollected }).click();
+    // The closing list returns focus to its trigger; text typed before
+    // that lands in the trigger instead of the next field.
+    await expect(
+      page.getByRole("combobox", { name: "Type Collected *" }),
+    ).toBeFocused();
 
     const derivedFromURI = faker.internet.url();
     await page
@@ -119,6 +172,9 @@ test.describe("Specimen Definitions Create", () => {
     await page.getByRole("combobox", { name: "Preference" }).click();
     const preferenceOption = faker.helpers.arrayElement(preferenceOptions);
     await page.getByRole("option", { name: preferenceOption }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Preference" }),
+    ).toBeFocused();
 
     const retentionTime = faker.number.int(INT_MAX);
     await page
@@ -141,6 +197,12 @@ test.describe("Specimen Definitions Create", () => {
     // Exact: the Capacity quantity input below is a combobox too.
     await page.getByRole("combobox", { name: "Cap", exact: true }).click();
     await page.getByRole("option", { name: capOption }).click();
+    // Closing the Cap list returns focus to its trigger. Wait for that, or
+    // it lands after the Capacity input below and closes its suggestions.
+    await expect(page.getByRole("option", { name: capOption })).toHaveCount(0);
+    await expect(
+      page.getByRole("combobox", { name: "Cap", exact: true }),
+    ).toBeFocused();
 
     const capacity = faker.number.int(INT_MAX);
     await page
@@ -182,7 +244,13 @@ test.describe("Specimen Definitions Create", () => {
     await expect(tableBody).toContainText(status);
 
     // Navigate to View page to verify all details
-    await page.getByRole("link", { name: /view/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /view/i })
+      .click();
 
     // Verify all fields on detail page
     await expect(
@@ -245,6 +313,11 @@ test.describe("Specimen Definitions Create", () => {
 
     await page.getByRole("combobox", { name: "Type Collected *" }).click();
     await page.getByRole("option", { name: typeCollected }).click();
+    // The closing list returns focus to its trigger; text typed before
+    // that lands in the trigger instead of the next field.
+    await expect(
+      page.getByRole("combobox", { name: "Type Collected *" }),
+    ).toBeFocused();
 
     await page.getByRole("button", { name: /save/i }).click();
 
@@ -266,7 +339,13 @@ test.describe("Specimen Definitions Create", () => {
     await expect(tableBody).toContainText(status);
 
     // Navigate to View page to verify all details
-    await page.getByRole("link", { name: /view/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /view/i })
+      .click();
 
     // Verify all fields on detail page
     await expect(
@@ -356,6 +435,11 @@ test.describe("Specimen Definitions Create", () => {
       .fill(definitionDescription);
     await page.getByRole("combobox", { name: "Type Collected *" }).click();
     await page.getByRole("option", { name: typeCollected }).click();
+    // The closing list returns focus to its trigger; text typed before
+    // that lands in the trigger instead of the next field.
+    await expect(
+      page.getByRole("combobox", { name: "Type Collected *" }),
+    ).toBeFocused();
 
     const shortSlug = faker.string.alphanumeric(MIN_SLUG_LENGTH - 1);
     await page.getByRole("textbox", { name: "Slug *" }).fill(shortSlug);
@@ -405,6 +489,11 @@ test.describe("Specimen Definitions Create", () => {
 
     await page.getByRole("combobox", { name: "Type Collected *" }).click();
     await page.getByRole("option", { name: typeCollected }).click();
+    // The closing list returns focus to its trigger; text typed before
+    // that lands in the trigger instead of the next field.
+    await expect(
+      page.getByRole("combobox", { name: "Type Collected *" }),
+    ).toBeFocused();
 
     const derivedFromURIField = page.getByRole("textbox", {
       name: "Derived From URI",
@@ -420,5 +509,115 @@ test.describe("Specimen Definitions Create", () => {
 
     await expectToast(page, "Specimen definition created");
     await expect(page).not.toHaveURL(/\/new$/);
+  });
+
+  test("the same patient preparation cannot be added twice", async ({
+    page,
+  }) => {
+    await page.getByRole("link", { name: "Add Definition" }).click();
+    const preparation = faker.helpers.arrayElement(preparationOptions);
+    // Only the first picker is named by the field label; the empty one shows
+    // its placeholder.
+    const emptyPicker = page
+      .getByRole("combobox")
+      .filter({ hasText: "Select Patient Preparation" });
+
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await emptyPicker.click();
+    await page.getByRole("option", { name: preparation }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Patient Preparation" }),
+    ).toContainText(preparation);
+
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await emptyPicker.click();
+    await page.getByRole("option", { name: preparation }).click();
+    await expectToast(page, "This patient preparation has already been added");
+    await expect(emptyPicker).toHaveCount(1);
+    await expect(
+      page.getByRole("combobox").filter({ hasText: preparation }),
+    ).toHaveCount(1);
+  });
+
+  test("an expected quantity typed without picking a unit takes the first unit", async ({
+    page,
+  }) => {
+    const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
+    // The v3.1 doc says a quantity without a unit shows "This field is
+    // required". The input assigns the first unit as soon as a value is
+    // typed (ComboboxQuantityInput), so the definition saves with it.
+    await page.getByRole("link", { name: "Add Definition" }).click();
+    await fillRequiredFields(page, {
+      title,
+      slug: definitionSlug,
+      description: definitionDescription,
+      status,
+      typeCollected,
+    });
+    const expectedQuantity = page.getByRole("combobox", {
+      name: "Expected Quantity",
+    });
+    await expectedQuantity.fill("3");
+    // The first unit is shown beside the value as soon as it is typed.
+    await expect(expectedQuantity.locator("xpath=..")).toContainText(
+      "milligram",
+    );
+    await expectedQuantity.press("Tab");
+    await expect(expectedQuantity).toHaveValue("3");
+    await expect(expectedQuantity).toHaveAttribute("aria-invalid", "false");
+
+    const created = waitForCreate(page, facilityId);
+    await page.getByRole("button", { name: /save/i }).click();
+    const response = await created;
+    expect(response.ok()).toBe(true);
+    expect(
+      response.request().postDataJSON().collection.quantity.unit.display,
+    ).toBe("milligram");
+    await expectToast(page, "Specimen definition created");
+    expect(await countSpecimenDefinitions(facilityId, title)).toBe(1);
+  });
+
+  test("a duplicate slug is refused and nothing is saved", async ({ page }) => {
+    const existing = await createSpecimenDefinition(facilityId);
+    const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
+    await page.getByRole("link", { name: "Add Definition" }).click();
+    await fillRequiredFields(page, {
+      title,
+      slug: existing.slugValue,
+      description: definitionDescription,
+      status,
+      typeCollected,
+    });
+    const created = waitForCreate(page, facilityId);
+    await page.getByRole("button", { name: /save/i }).click();
+    expect((await created).status()).toBe(400);
+    await expectToast(
+      page,
+      "Specimen Definition with this slug already exists.",
+    );
+    await expect(page).toHaveURL(/\/specimen_definitions\/new$/);
+    expect(await countSpecimenDefinitions(facilityId, title)).toBe(0);
+  });
+
+  test.describe("as a nurse", () => {
+    test.use({ storageState: "tests/.auth/nurse.json" });
+
+    test("a nurse cannot create a specimen definition", async ({ page }) => {
+      const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
+      await page.getByRole("link", { name: "Add Definition" }).click();
+      await fillRequiredFields(page, {
+        title,
+        slug: definitionSlug,
+        description: definitionDescription,
+        status,
+        typeCollected,
+      });
+      const created = waitForCreate(page, facilityId);
+      await page.getByRole("button", { name: /save/i }).click();
+      expect((await created).status()).toBe(403);
+      await expectToast(page, "Access Denied to Specimen Definition");
+      await expect(page).toHaveURL(/\/specimen_definitions\/new$/);
+      expect(await countSpecimenDefinitions(facilityId, title)).toBe(0);
+    });
   });
 });

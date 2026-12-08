@@ -1,8 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
-
-test.use({ storageState: "tests/.auth/user.json" });
 
 async function unpinCurrentPage(page: Page) {
   await expect(
@@ -27,32 +26,29 @@ async function unpinCurrentPage(page: Page) {
 test.describe("Pin Page Shortcut (Shift+B)", () => {
   let facilityId: string;
   let pageUrl: string;
+  let context: BrowserContext | undefined;
+  let page: Page;
 
-  test.beforeEach(async ({ page }) => {
+  // Pinned links are a user's own: pin as a new user, as another copy of
+  // this test (or any other admin page) would otherwise share the admin's
+  // links and the page's Pin/Unpin state.
+  test.beforeEach(async ({ browser }) => {
     facilityId = getFacilityId();
     pageUrl = `/facility/${facilityId}/users`;
+    const user = await createRoleUser({ role: "Facility Admin" });
+    ({ context, page } = await newSignedInPage(browser, user));
     await page.goto(pageUrl);
-
-    const pinTrigger = page.getByRole("button", {
-      name: "Pin page",
-      exact: true,
-    });
-    const unpinTrigger = page.getByRole("button", {
-      name: "Unpin page",
-      exact: true,
-    });
-    await expect(pinTrigger.or(unpinTrigger)).toBeAttached();
-
-    // A failed earlier attempt (e.g. a CI retry) may have left this page pinned
-    if ((await unpinTrigger.count()) > 0) {
-      await unpinCurrentPage(page);
-    }
-    await expect(pinTrigger).toBeAttached();
+    await expect(
+      page.getByRole("button", { name: "Pin page", exact: true }),
+    ).toBeAttached();
   });
 
-  test("should pin and unpin a page to the facility overview", async ({
-    page,
-  }) => {
+  test.afterEach(async () => {
+    await context?.close();
+    context = undefined;
+  });
+
+  test("should pin and unpin a page to the facility overview", async () => {
     const title = `Pinned ${faker.string.alphanumeric(8)}`;
 
     await test.step("Pin the current page using Shift+B", async () => {

@@ -1,4 +1,48 @@
 import { Page, Request, expect } from "@playwright/test";
+import { apiRequest } from "tests/helper/roleUser";
+
+/** A discussion, as the thread API returns it. */
+export interface SeededThread {
+  id: string;
+  title: string;
+}
+
+/**
+ * Creates a discussion through the API: an encounter's when `encounterId`
+ * is given, else the patient's own. Acts as the admin unless `headers` are
+ * given (for example an `ApiSession`'s).
+ */
+export function createThreadViaApi(
+  patientId: string,
+  title: string,
+  {
+    encounterId,
+    headers,
+  }: { encounterId?: string; headers?: Record<string, string> } = {},
+): Promise<SeededThread> {
+  return apiRequest<SeededThread>(`/api/v1/patient/${patientId}/thread/`, {
+    body: { title, ...(encounterId && { encounter: encounterId }) },
+    headers,
+  });
+}
+
+/**
+ * Posts messages to a discussion through the API, one after another, so
+ * they are stored in this order. Acts as the admin unless `headers` are given.
+ */
+export async function postNotesViaApi(
+  patientId: string,
+  threadId: string,
+  messages: string[],
+  { headers }: { headers?: Record<string, string> } = {},
+): Promise<void> {
+  for (const message of messages) {
+    await apiRequest(`/api/v1/patient/${patientId}/thread/${threadId}/note/`, {
+      body: { message },
+      headers,
+    });
+  }
+}
 
 /** Creates a discussion from an open notes page and waits until it is selected. */
 export async function createNoteThread(page: Page, title: string) {

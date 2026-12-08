@@ -1,293 +1,313 @@
-import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { createDepartment, createFacility } from "tests/helper/facilitySeed";
+import { pickRole } from "tests/helper/responsibility";
+import {
+  createRoleUser,
+  createUserViaApi,
+  facilityOrganizationIdByName,
+  facilityRootOrganizationId,
+  newSignedInPage,
+  setFacilityOrganizationRole,
+  type ApiUser,
+} from "tests/helper/roleUser";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
-test.use({ storageState: "tests/.auth/user.json" });
+import {
+  departmentsUrl,
+  memberCard,
+  openEditUserRole,
+  pickNewRole,
+} from "./departmentPage";
 
-test.describe("Department User Management", () => {
-  // Tests share state (users in the same department) — run serially to avoid conflicts
-  test.describe.configure({ mode: "serial" });
+// Flow: "Add users to a department"
+// (flows/facility/department/add-users-to-department.mdx): link a user,
+// change a member's role, remove a member. Each test uses its own department
+// of the fixture facility and its own user, created through the API.
+
+async function openUsersTab(page: Page, facilityId: string, orgId: string) {
+  await page.goto(departmentsUrl(facilityId, orgId, "users"));
+  await expect(page.getByRole("tab", { name: "Users" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+}
+
+/** Opens Link User and picks the user; returns the sheet. */
+async function linkUserSheet(page: Page, user: ApiUser) {
+  await page.getByRole("button", { name: "Link User" }).click();
+  const sheet = page.getByRole("dialog", { name: "Link User to Facility" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("combobox").click();
+  await page
+    .getByRole("combobox", { name: "Search", exact: true })
+    .fill(user.username);
+  await page.getByRole("option", { name: user.username }).click();
+  await expect(sheet.getByText(user.username, { exact: true })).toBeVisible();
+  return sheet;
+}
+
+test.describe("Department members", () => {
+  test.use({ storageState: "tests/.auth/user.json" });
 
   let facilityId: string;
+  let departmentId: string;
+  let user: ApiUser;
 
-  const testUsers = ["care-volunteer"];
-
-  const testRoles = ["Doctor", "Staff", "Facility Admin"];
-
-  const departmentName = "Administration";
-
-  // Each test links and unlinks the same user. Reset through the API so a
-  // failure before the UI cleanup does not leave the user linked for retries.
-  async function unlinkTestUsers() {
-    const apiUrl = getApiUrl();
-    const headers = getApiHeaders();
-    const orgsUrl = `${apiUrl}/api/v1/facility/${facilityId}/organizations/`;
-    const getJson = async <T>(url: string): Promise<T> => {
-      const res = await fetch(url, { headers });
-      if (!res.ok) throw new Error(`GET ${url} failed: ${res.status}`);
-      return (await res.json()) as T;
-    };
-
-    const orgs = await getJson<{ results: { id: string; name: string }[] }>(
-      `${orgsUrl}?name=${encodeURIComponent(departmentName)}&limit=50`,
-    );
-    for (const org of orgs.results.filter((o) => o.name === departmentName)) {
-      for (const username of testUsers) {
-        const roles = await getJson<{
-          results: { id: string; user: { username: string } }[];
-        }>(
-          `${orgsUrl}${org.id}/users/?search_text=${encodeURIComponent(username)}&limit=50`,
-        );
-        for (const role of roles.results) {
-          if (role.user.username !== username) continue;
-          const res = await fetch(`${orgsUrl}${org.id}/users/${role.id}/`, {
-            method: "DELETE",
-            headers,
-          });
-          if (!res.ok) {
-            throw new Error(`Failed to unlink ${username}: ${res.status}`);
-          }
-        }
-      }
-    }
-  }
-
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ request }) => {
     facilityId = getFacilityId();
-    await unlinkTestUsers();
-    await page.goto(`/facility/${facilityId}/settings/departments`);
+    departmentId = (await createDepartment(request, facilityId)).id;
+    user = await createUserViaApi();
   });
 
-  async function searchDepartment(page: Page, departmentName: string) {
-    await page
-      .getByRole("textbox", { name: "Search by department/team name" })
-      .fill(departmentName);
-  }
+  test("closing Link User without a role adds nobody", async ({ page }) => {
+    await openUsersTab(page, facilityId, departmentId);
+    await expect(page.getByText("No Users Found")).toBeVisible();
 
-  async function openFirstDepartment(page: Page, departmentName: string) {
-    await searchDepartment(page, departmentName);
-    await page.getByRole("row").filter({ hasText: departmentName }).click();
-  }
-
-  async function navigateToUsersTab(page: Page) {
-    await page.getByRole("tab", { name: "Users" }).click();
-  }
-
-  async function openLinkUserDialog(page: Page) {
-    await page.getByRole("button", { name: "Link User" }).click();
-  }
-
-  async function selectUser(page: Page, userName: string) {
-    await page.getByRole("combobox").click();
-    await page.locator("[cmdk-input]").fill(userName);
-    await page.getByRole("option", { name: userName }).first().click();
-  }
-
-  async function selectRole(page: Page, role: string) {
-    await page.getByRole("combobox").filter({ hasText: "Select Role" }).click();
-    await page.getByPlaceholder("Search Roles").fill(role);
-    await page.getByRole("option", { name: role }).first().click();
-  }
-
-  async function submitAddUser(page: Page) {
-    await page.getByRole("button", { name: "Add to Organization" }).click();
-    // Wait for the success toast to confirm the operation completed
+    const sheet = await linkUserSheet(page, user);
     await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText("User added to organization successfully"),
-    ).toBeVisible();
-  }
-
-  async function searchUserInTable(page: Page, userName: string) {
-    await page
-      .getByRole("textbox", { name: "Search by username" })
-      .fill(userName);
-  }
-
-  function userCard(page: Page, userName: string) {
-    return page.locator('[data-slot="card"]').filter({ hasText: userName });
-  }
-
-  async function verifyUserRole(page: Page, userName: string, role: string) {
-    await expect(
-      userCard(page, userName).getByText(role, { exact: true }),
-    ).toBeVisible();
-  }
-
-  async function verifyUserInList(page: Page, userName: string) {
-    await expect(userCard(page, userName)).toBeVisible();
-  }
-
-  async function openEditRoleDialog(page: Page, userName: string) {
-    await userCard(page, userName)
-      .getByRole("button", { name: "Edit", exact: true })
-      .click();
-  }
-
-  async function updateRole(
-    page: Page,
-    userName: string,
-    initialRole: string,
-    newRole: string,
-  ) {
-    const sheet = page.getByRole("dialog", { name: "Edit User Role" });
-    const save = sheet.getByRole("button", { name: "Update Role" });
-    const pickNewRole = async () => {
-      const picker = sheet.getByRole("combobox");
-      await expect(picker).toHaveText(initialRole);
-      await picker.click();
-      await page.getByPlaceholder("Search Roles").fill(newRole);
-      await page.getByRole("option", { name: newRole }).first().click();
-    };
-    await expect(save).toBeDisabled();
-    await pickNewRole();
+      sheet.getByRole("button", { name: "Add to Organization" }),
+    ).toBeDisabled();
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toBeHidden();
-    await openEditRoleDialog(page, userName);
-    await expect(save).toBeDisabled();
-    await pickNewRole();
-    await expect(
-      page.getByRole("listbox", { name: "Suggestions" }),
-    ).toBeHidden();
-    await save.click();
-    await expect(sheet).toBeHidden();
-  }
 
-  async function verifyRoleUpdateSuccess(page: Page) {
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText("User role updated successfully"),
-    ).toBeVisible();
-  }
-
-  async function removeUser(page: Page) {
-    await page.getByRole("button", { name: "Remove User" }).click();
-    await page.getByRole("button", { name: "Remove" }).click();
-  }
-
-  async function verifyUserRemovalSuccess(page: Page) {
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText("User removed from organization successfully"),
-    ).toBeVisible();
-  }
-
-  async function closeDialog(page: Page) {
-    await page.getByText("Close", { exact: true }).click();
-  }
-
-  async function verifyUserNotInList(page: Page) {
+    await page.reload();
     await expect(page.getByText("No Users Found")).toBeVisible();
-  }
-
-  test("Cancel linking user without assigning role", async ({ page }) => {
-    const userName = faker.helpers.arrayElement(testUsers);
-
-    // Navigate to department and open users tab
-    await openFirstDepartment(page, departmentName);
-    await navigateToUsersTab(page);
-
-    // Open link user dialog and select user but don't select role
-    await openLinkUserDialog(page);
-    await selectUser(page, userName);
-
-    // Close dialog without submitting
-    await closeDialog(page);
-
-    // Verify user was not added to department
-    await searchUserInTable(page, userName);
-    await verifyUserNotInList(page);
   });
 
-  test("Link user and verify they appear in list", async ({ page }) => {
-    const userName = faker.helpers.arrayElement(testUsers);
-    const role = faker.helpers.arrayElement(testRoles);
+  test("links a user with a role", async ({ page }) => {
+    await openUsersTab(page, facilityId, departmentId);
 
-    // Navigate to department and open users tab
-    await openFirstDepartment(page, departmentName);
-    await navigateToUsersTab(page);
+    const sheet = await linkUserSheet(page, user);
+    const add = sheet.getByRole("button", { name: "Add to Organization" });
+    await expect(add).toBeDisabled();
+    await sheet
+      .getByRole("combobox")
+      .filter({ hasText: "Select Role" })
+      .click();
+    await pickRole(page, "Doctor");
+    await expect(add).toBeEnabled();
+    await add.click();
+    await expectToast(page, "User added to organization successfully");
+    await expect(sheet).toBeHidden();
 
-    // Link existing user to department
-    await openLinkUserDialog(page);
-    await selectUser(page, userName);
-    await selectRole(page, role);
-    await submitAddUser(page);
-
-    // Verify user exists in department list
-    await searchUserInTable(page, userName);
-    await verifyUserInList(page, userName);
-    await verifyUserRole(page, userName, role);
-
-    // Cleanup: Remove user for rerun
-    await openEditRoleDialog(page, userName);
-    await removeUser(page);
-    await verifyUserRemovalSuccess(page);
+    const card = memberCard(page, user.username);
+    await expect(card).toContainText(`${user.firstName} ${user.lastName}`);
+    await expect(card.getByText("Doctor", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(
+      memberCard(page, user.username).getByText("Doctor", { exact: true }),
+    ).toBeVisible();
   });
 
-  test("Update linked user role", async ({ page }) => {
-    const userName = faker.helpers.arrayElement(testUsers);
-    const initialRole = faker.helpers.arrayElement(testRoles);
-    const updatedRole = faker.helpers.arrayElement(
-      testRoles.filter((role) => role !== initialRole),
+  test("changes a member's role", async ({ page }) => {
+    await setFacilityOrganizationRole({
+      userId: user.id,
+      role: "Staff",
+      facilityId,
+      organizationId: departmentId,
+    });
+    await openUsersTab(page, facilityId, departmentId);
+    await expect(
+      memberCard(page, user.username).getByText("Staff", { exact: true }),
+    ).toBeVisible();
+
+    await test.step("Update Role stays disabled until a new role is picked, and closing discards the pick", async () => {
+      const sheet = await openEditUserRole(page, user.username);
+      const update = sheet.getByRole("button", { name: "Update Role" });
+      await expect(sheet).toContainText("Current Role");
+      await expect(update).toBeDisabled();
+      await pickNewRole(page, sheet, "Nurse");
+      await expect(update).toBeEnabled();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      await expect(sheet).toBeHidden();
+      await openEditUserRole(page, user.username);
+      await expect(sheet.getByRole("combobox")).toHaveText("Staff");
+      await expect(update).toBeDisabled();
+    });
+
+    await test.step("Save the new role", async () => {
+      const sheet = page.getByRole("dialog", { name: "Edit User Role" });
+      await pickNewRole(page, sheet, "Nurse");
+      await sheet.getByRole("button", { name: "Update Role" }).click();
+      await expectToast(page, "User role updated successfully");
+      await expect(sheet).toBeHidden();
+      await expect(
+        memberCard(page, user.username).getByText("Nurse", { exact: true }),
+      ).toBeVisible();
+      await page.reload();
+      await expect(
+        memberCard(page, user.username).getByText("Nurse", { exact: true }),
+      ).toBeVisible();
+    });
+  });
+
+  test("removes a member", async ({ page }) => {
+    await setFacilityOrganizationRole({
+      userId: user.id,
+      role: "Facility Admin",
+      facilityId,
+      organizationId: departmentId,
+    });
+    await openUsersTab(page, facilityId, departmentId);
+
+    const sheet = await openEditUserRole(page, user.username);
+    await sheet.getByRole("button", { name: "Remove User" }).click();
+    const confirm = page.getByRole("alertdialog", {
+      name: "Remove User from Organization",
+    });
+    await expect(confirm).toContainText(
+      `Are you sure you want to remove ${user.firstName} ${user.lastName} from this organization? This action cannot be undone.`,
     );
+    await confirm.getByRole("button", { name: "Remove" }).click();
+    await expectToast(page, "User removed from organization successfully");
+    await expect(memberCard(page, user.username)).toHaveCount(0);
+    await expect(page.getByText("No Users Found")).toBeVisible();
 
-    // Navigate to department and open users tab
-    await openFirstDepartment(page, departmentName);
-    await navigateToUsersTab(page);
-
-    // Link user to department
-    await openLinkUserDialog(page);
-    await selectUser(page, userName);
-    await selectRole(page, initialRole);
-    await submitAddUser(page);
-
-    // Search and verify user with initial role
-    await searchUserInTable(page, userName);
-    await verifyUserRole(page, userName, initialRole);
-
-    // Update user role
-    await openEditRoleDialog(page, userName);
-    await updateRole(page, userName, initialRole, updatedRole);
-    await verifyRoleUpdateSuccess(page);
-
-    // Verify role was updated
-    await searchUserInTable(page, userName);
-    await verifyUserRole(page, userName, updatedRole);
-
-    // Cleanup: Remove user for rerun
-    await openEditRoleDialog(page, userName);
-    await removeUser(page);
-    await verifyUserRemovalSuccess(page);
+    await page.reload();
+    await expect(page.getByText("No Users Found")).toBeVisible();
   });
 
-  test("Remove linked user from department", async ({ page }) => {
-    const userName = faker.helpers.arrayElement(testUsers);
-    const role = faker.helpers.arrayElement(testRoles);
+  test("keeps the last Facility Admin of the root department", async ({
+    page,
+    request,
+  }) => {
+    // A new facility: its creator, the admin, is the only Facility Admin.
+    const facility = await createFacility(request);
+    const rootId = await facilityRootOrganizationId(facility.id);
+    await setFacilityOrganizationRole({
+      userId: user.id,
+      role: "Staff",
+      facilityId: facility.id,
+      organizationId: rootId,
+    });
+    await openUsersTab(page, facility.id, rootId);
+    const adminRole = memberCard(page, "admin").getByText("Facility Admin", {
+      exact: true,
+    });
+    await expect(adminRole).toBeVisible();
 
-    // Navigate to department and open users tab
-    await openFirstDepartment(page, departmentName);
-    await navigateToUsersTab(page);
+    await test.step("Changing the last Facility Admin's role is refused", async () => {
+      const sheet = await openEditUserRole(page, "admin");
+      await pickNewRole(page, sheet, "Staff");
+      await sheet.getByRole("button", { name: "Update Role" }).click();
+      await expectAndDismissToast(
+        page,
+        "Cannot change the role of the last admin user in the root organization",
+      );
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      await page.reload();
+      await expect(adminRole).toBeVisible();
+    });
 
-    // Link user to department
-    await openLinkUserDialog(page);
-    await selectUser(page, userName);
-    await selectRole(page, role);
-    await submitAddUser(page);
+    await test.step("With a second Facility Admin, the change is allowed", async () => {
+      const promote = await openEditUserRole(page, user.username);
+      await pickNewRole(page, promote, "Facility Admin");
+      await promote.getByRole("button", { name: "Update Role" }).click();
+      await expectAndDismissToast(page, "User role updated successfully");
+      await expect(
+        memberCard(page, user.username).getByText("Facility Admin", {
+          exact: true,
+        }),
+      ).toBeVisible();
 
-    // Verify user is in list
-    await searchUserInTable(page, userName);
-    await verifyUserInList(page, userName);
+      const demote = await openEditUserRole(page, "admin");
+      await pickNewRole(page, demote, "Staff");
+      await demote.getByRole("button", { name: "Update Role" }).click();
+      await expectToast(page, "User role updated successfully");
+      await expect(
+        memberCard(page, "admin").getByText("Staff", { exact: true }),
+      ).toBeVisible();
+    });
+  });
+});
 
-    // Remove user from department
-    await openEditRoleDialog(page, userName);
-    await removeUser(page);
-    await verifyUserRemovalSuccess(page);
+test.describe("Department members: role limits", () => {
+  test("an Administrator cannot give a role with more permissions than their own", async ({
+    browser,
+    request,
+  }) => {
+    // Administrator holds "Can Manage Users in a Facility Organization", but
+    // of the facility roles only Volunteer's permissions are a subset of its
+    // own: Facility Admin carries more.
+    const facility = await createFacility(request);
+    const department = await createDepartment(request, facility.id);
+    const administrator = await createRoleUser({
+      role: "Administrator",
+      facilityId: facility.id,
+    });
+    const user = await createUserViaApi();
 
-    // Verify user is no longer in list
-    await verifyUserNotInList(page);
+    const { context, page } = await newSignedInPage(browser, administrator);
+    try {
+      await openUsersTab(page, facility.id, department.id);
+      const sheet = await linkUserSheet(page, user);
+      const roleSelect = sheet
+        .getByRole("combobox")
+        .filter({ hasText: "Select Role" });
+      await roleSelect.click();
+      await pickRole(page, "Facility Admin");
+      await sheet.getByRole("button", { name: "Add to Organization" }).click();
+      await expectAndDismissToast(
+        page,
+        "User does not have permission for this action",
+      );
+      await expect(sheet).toBeVisible();
+      await expect(
+        page.getByText("User added to organization successfully"),
+      ).toHaveCount(0);
+
+      await sheet
+        .getByRole("combobox")
+        .filter({ hasText: "Facility Admin" })
+        .click();
+      await pickRole(page, "Volunteer");
+      await sheet.getByRole("button", { name: "Add to Organization" }).click();
+      await expectToast(page, "User added to organization successfully");
+      await expect(
+        memberCard(page, user.username).getByText("Volunteer", { exact: true }),
+      ).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe("Department members: permissions", () => {
+  test.use({ storageState: "tests/.auth/nurse.json" });
+
+  test("a nurse sees the members but cannot link, edit or remove", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const administration = await facilityOrganizationIdByName(
+      "Administration",
+      facilityId,
+    );
+    await openUsersTab(page, facilityId, administration);
+
+    for (const [username, role] of [
+      ["care-fac-admin", "Facility Admin"],
+      ["care-nurse", "Nurse"],
+    ]) {
+      // Other specs add many users to Administration, so the list (12 a
+      // page) is searched for each.
+      await page
+        .getByRole("textbox", { name: "Search by username" })
+        .fill(username);
+      // The fixture users also hold a same-named responsibility, shown as a
+      // badge after the role line: the first match is the department role.
+      await expect(
+        memberCard(page, username).getByText(role, { exact: true }).first(),
+      ).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "Link User" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("button", { name: "Add User" })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Edit", exact: true }),
+    ).toHaveCount(0);
   });
 });

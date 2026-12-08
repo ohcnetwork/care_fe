@@ -1,8 +1,26 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { createDepartment, createFacility } from "tests/helper/facilitySeed";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+/**
+ * Opens the Users tab of a department, found with the department search:
+ * other specs add many departments to a facility.
+ */
+async function openDepartmentUsers(
+  page: Page,
+  facilityId: string,
+  name: string,
+) {
+  await page.goto(`/facility/${facilityId}/settings/departments`);
+  await page
+    .getByRole("textbox", { name: "Search by department/team name" })
+    .fill(name);
+  await page.getByText(name, { exact: true }).click();
+  await page.getByRole("tab", { name: "Users" }).click();
+}
 
 const USER_TYPES = ["Doctor", "Nurse", "Staff", "Volunteer", "Administrator"];
 const GENDERS = ["Male", "Female", "Non Binary", "Transgender"];
@@ -11,12 +29,12 @@ const ROLES = ["Nurse", "Doctor", "Staff"];
 test.describe("User Management in Departments", () => {
   let facilityId: string;
 
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
-
-    await page.goto(`/facility/${facilityId}/settings/departments`);
-    await page.getByText("Administration", { exact: true }).click();
-    await page.getByRole("tab", { name: "Users" }).click();
+  // A department of its own facility, so the users it links never join a
+  // shared department.
+  test.beforeEach(async ({ page, request }) => {
+    facilityId = (await createFacility(request)).id;
+    const department = await createDepartment(request, facilityId);
+    await openDepartmentUsers(page, facilityId, department.name);
   });
 
   test("Create and link a new user to department", async ({ page }) => {
@@ -108,5 +126,29 @@ test.describe("User Management in Departments", () => {
     await expect(
       page.getByRole("radio", { name: "Set password now" }),
     ).toBeChecked();
+  });
+});
+
+test.describe("Department users without create permission", () => {
+  test.use({ storageState: "tests/.auth/staff.json" });
+
+  test("staff without create permission see no Add User", async ({ page }) => {
+    // care-staff holds Staff in "Administration", a role without
+    // "Can create User in care" or the manage-users permission.
+    await openDepartmentUsers(page, getFacilityId(), "Administration");
+    // Other specs add members to Administration, past the first page.
+    await page
+      .getByRole("textbox", { name: "Search by username" })
+      .fill("care-staff");
+
+    await expect(
+      page.locator('[data-slot="card"]').filter({ hasText: "care-staff" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add User", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Link User", exact: true }),
+    ).toHaveCount(0);
   });
 });

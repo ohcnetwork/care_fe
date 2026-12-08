@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { deviceInfoRow, pickCalendarDate } from "tests/helper/devices";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { selectComboboxOption } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
@@ -12,12 +13,14 @@ test.describe("Facility Devices Management", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    deviceName = faker.commerce.productName();
+    deviceName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
 
     await page.goto(`/facility/${facilityId}/settings/devices`);
   });
 
-  test("Add a new device and verify its presence", async ({ page }) => {
+  test("Add a new device; it starts with no location, managing organization or encounter", async ({
+    page,
+  }) => {
     // Navigate to Add Device form
     await page.getByRole("link", { name: "Add Device" }).click();
 
@@ -48,6 +51,116 @@ test.describe("Facility Devices Management", () => {
     await expect(
       page.locator('[data-slot="badge"]').filter({ hasText: "Available" }),
     ).toBeVisible();
+
+    await test.step("The new device has no location, organization or encounter", async () => {
+      const location = deviceInfoRow(page, "Location");
+      await expect(location).toContainText("No location associated");
+      await expect(location.getByRole("button")).toHaveText("Associate");
+
+      const organization = deviceInfoRow(page, "Managing Organization");
+      await expect(organization).toContainText("No organization associated");
+      await expect(organization.getByRole("button")).toHaveText("Associate");
+
+      const encounter = deviceInfoRow(page, "Encounter");
+      await expect(encounter).toContainText("No encounter associated");
+      await expect(encounter.getByRole("link")).toHaveCount(0);
+    });
+  });
+
+  test("validates the manufacture and expiration dates and creates nothing", async ({
+    page,
+  }) => {
+    const dateField = (label: string) =>
+      page.locator('[data-slot="form-item"]').filter({ hasText: label });
+    const dateTrigger = (label: string) =>
+      dateField(label).locator('[data-slot="popover-trigger"]');
+    const dateError = (label: string) =>
+      dateField(label).locator('[data-slot="form-message"]');
+    const creates: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname ===
+          `/api/v1/facility/${facilityId}/device/`
+      ) {
+        creates.push(request.url());
+      }
+    });
+
+    await page.getByRole("link", { name: "Add Device" }).click();
+    await page
+      .getByRole("textbox", { name: "Registered Name *" })
+      .fill(deviceName);
+
+    await test.step("A future manufacture date is refused", async () => {
+      await pickCalendarDate(
+        page,
+        dateTrigger("Manufacture Date"),
+        new Date(new Date().getFullYear() + 1, 2, 10),
+      );
+      await expect(dateError("Manufacture Date")).toHaveText(
+        "Manufacture date cannot be in the future",
+      );
+    });
+
+    await test.step("An expiration date before the manufacture date is refused", async () => {
+      await pickCalendarDate(
+        page,
+        dateTrigger("Manufacture Date"),
+        new Date(2024, 2, 10),
+      );
+      await expect(dateError("Manufacture Date")).toBeHidden();
+      await pickCalendarDate(
+        page,
+        dateTrigger("Expiration Date"),
+        new Date(2024, 0, 5),
+      );
+      await expect(dateError("Expiration Date")).toHaveText(
+        "Expiration date must be after manufacture date",
+      );
+    });
+
+    await test.step("Save keeps the form open and sends nothing", async () => {
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(dateError("Expiration Date")).toHaveText(
+        "Expiration date must be after manufacture date",
+      );
+      await expect(page).toHaveURL(/\/settings\/devices\/create$/);
+      expect(creates).toEqual([]);
+    });
+
+    await test.step("The device is not in the list", async () => {
+      await page.goto(`/facility/${facilityId}/settings/devices`);
+      await page
+        .getByRole("textbox", { name: "Search devices..." })
+        .fill(deviceName);
+      await expect(
+        page.getByText("No devices match your search criteria"),
+      ).toBeVisible();
+    });
+  });
+
+  test("Save starts disabled and Cancel creates nothing", async ({ page }) => {
+    await page.getByRole("link", { name: "Add Device" }).click();
+    const save = page.getByRole("button", { name: "Save" });
+    await expect(save).toBeDisabled();
+
+    await page
+      .getByRole("textbox", { name: "Registered Name *" })
+      .fill(deviceName);
+    await expect(save).toBeEnabled();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/facility/${facilityId}/settings/devices$`),
+    );
+    await page
+      .getByRole("textbox", { name: "Search devices..." })
+      .fill(deviceName);
+    await expect(
+      page.getByText("No devices match your search criteria"),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: deviceName })).toHaveCount(0);
   });
 
   test("Add a new device with all fields and verify", async ({ page }) => {

@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { apiRequest } from "tests/helper/api";
+import { setEncounterStatus } from "tests/helper/encounter";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -9,12 +11,16 @@ import {
   expectToast,
   selectComboboxOption,
 } from "tests/helper/ui";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 import {
   ACTIVITY_DEFINITIONS,
+  categoryDefinition,
   createServiceRequest,
   reportTypeCombobox,
+  rootCategory,
 } from "./serviceRequest";
+import { locationIdByName, requestCard } from "./specimen";
 
 test.use({
   storageState: "tests/.auth/user.json",
@@ -32,6 +38,55 @@ test.use({
 let facilityId: string;
 let patientId: string;
 let encounterId: string;
+
+/**
+ * Makes a facility observation definition a single value. Fixtures can define
+ * it as a panel, whose report shows the components' fields instead of the one
+ * result field a spec checks.
+ */
+async function removeObservationComponents(
+  page: Page,
+  facilityId: string,
+  title: string,
+) {
+  const headers = getApiHeaders();
+  const api = `${getApiUrl()}/api/v1/observation_definition/`;
+  const list = await page.request.get(api, {
+    headers,
+    params: { facility: facilityId, title, limit: 10 },
+  });
+  expect(list.ok(), await list.text()).toBe(true);
+  const { results } = (await list.json()) as {
+    results: { slug: string; title: string }[];
+  };
+  const definition = results.find((item) => item.title === title);
+  expect(definition, `The facility must define ${title}`).toBeDefined();
+
+  const response = await page.request.get(`${api}${definition!.slug}/`, {
+    headers,
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  const saved = (await response.json()) as Record<string, unknown> & {
+    component?: unknown[];
+    slug_config: { slug_value: string };
+  };
+  if (!saved.component?.length) return;
+
+  // Updates take the slug value instead of the read-only identifiers.
+  const body: Record<string, unknown> = {
+    ...saved,
+    slug_value: saved.slug_config.slug_value,
+    component: [],
+  };
+  for (const key of ["id", "slug", "slug_config", "facility", "version"]) {
+    delete body[key];
+  }
+  const updated = await page.request.put(`${api}${definition!.slug}/`, {
+    headers,
+    data: body,
+  });
+  expect(updated.ok(), await updated.text()).toBe(true);
+}
 
 async function holdRequests(page: Page, matches: (url: URL) => boolean) {
   let release!: () => void;
@@ -113,22 +168,160 @@ test.describe("Patient Service Request Tab", () => {
 
     // Verify details in the detail view
     await firstRow.getByRole("button", { name: "See Details" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/facility/${facilityId}/service_requests/[0-9a-f-]+$`),
+    );
+    const serviceRequestId = new URL(page.url()).pathname.split("/").at(-1)!;
 
+    const card = requestCard(page, serviceRequestData.activityDefinition);
     await expect(
-      page
-        .locator("div")
-        .filter({ hasText: serviceRequestData.activityDefinition })
-        .first(),
+      card.getByRole("heading", {
+        name: serviceRequestData.activityDefinition,
+        level: 2,
+      }),
     ).toBeVisible();
-
-    await expect(page.getByText(serviceRequestData.notes!)).toBeVisible();
-
+    // The form's "Stat" option shows as "STAT" on the page.
     await expect(
-      page
-        .locator("div")
-        .filter({ hasText: serviceRequestData.requestor! })
-        .first(),
+      card.getByText(new RegExp(`^${serviceRequestData.priority}$`, "i")),
     ).toBeVisible();
+    await expect(card).toContainText(
+      new RegExp(`Requested by\\s*${serviceRequestData.requestor!}`),
+    );
+    await expect(card).toContainText(
+      `Patient Instruction: ${serviceRequestData.patientInstruction!}`,
+    );
+    await expect(card).toContainText(`Note: ${serviceRequestData.notes!}`);
+
+    // The request page does not show the body site; check it was saved.
+    const saved = await apiRequest<{
+      body_site: { display: string } | null;
+      patient_instruction: string | null;
+      note: string | null;
+    }>(
+      "GET",
+      `/api/v1/facility/${facilityId}/service_request/${serviceRequestId}/`,
+    );
+    expect(saved.body_site?.display.toLowerCase()).toContain(
+      serviceRequestData.bodySite!.toLowerCase(),
+    );
+    expect(saved.patient_instruction).toBe(
+      serviceRequestData.patientInstruction,
+    );
+    expect(saved.note).toBe(serviceRequestData.notes);
+  });
+
+  test("orders from quick actions and creates linked charge items", async ({
+    page,
+  }) => {
+    const block = questionBlock(page, "Service Request");
+    const search = page.getByRole("combobox", {
+      name: "Search activity definitions",
+      exact: true,
+    });
+
+    await test.step("Quick Actions opens the Service Request form", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
+      );
+      await page
+        .getByRole("region", { name: "Quick Actions" })
+        .getByRole("link", { name: /^Service Request/ })
+        .click();
+      await expect(page).toHaveURL(/\/questionnaire\/service_request(\?|$)/);
+      await expect(block).toHaveCount(1);
+    });
+
+    await test.step("Saving with no order is refused", async () => {
+      const writes: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST") writes.push(request.url());
+      });
+      await page
+        .getByRole("button", { name: "Save Changes", exact: true })
+        .click();
+      // The question is required, so the form flags it instead of saving.
+      await expect(
+        block.getByRole("alert").filter({ hasText: "This field is required" }),
+      ).toBeVisible();
+      expect(writes).toEqual([]);
+    });
+
+    await test.step("The ordered test shows its price", async () => {
+      await block
+        .getByRole("button", { name: "Select activity definition" })
+        .click();
+      await search.fill("Urinalysis");
+      await page
+        .getByRole("treeitem", { name: "Lab Tests", exact: true })
+        .getByRole("checkbox", { name: "Urinalysis", exact: true })
+        .check();
+      await page.getByRole("button", { name: /^Done\b/ }).click();
+      await expect(search).toBeHidden();
+      const orderCard = block
+        .locator('[data-slot="collapsible"]')
+        .filter({ hasText: "Urinalysis" });
+      // The base price of the fixture "Urinalysis Test" charge item definition.
+      await expect(orderCard).toContainText("₹500.00");
+      await submitAndExpectSuccess(page);
+    });
+
+    await test.step("The request has its charge item and is on the lab's list", async () => {
+      await clickTabOrMenuItem(page, /service requests/i);
+      await page
+        .locator('[data-slot="table-body"] [data-slot="table-row"]')
+        .filter({ hasText: "Urinalysis" })
+        .getByRole("button", { name: "See Details" })
+        .click();
+      const card = requestCard(page, "Urinalysis");
+      await expect(card).toBeVisible();
+      await card
+        .getByRole("button", { name: "1 Charge Item", exact: true })
+        .click();
+      await expect(card.getByText("Urinalysis Test")).toBeVisible();
+      await expect(card.getByText("Billable", { exact: true })).toBeVisible();
+      const serviceRequestId = new URL(page.url()).pathname.split("/").at(-1);
+
+      const locationId = await locationIdByName(facilityId);
+      await page.goto(
+        `/facility/${facilityId}/locations/${locationId}/service_requests`,
+      );
+      const row = page.getByRole("row").filter({ hasText: patientId });
+      await expect(row).toContainText("Urinalysis");
+      await expect(row).toContainText("Active");
+      await row.getByRole("button", { name: "See Details" }).click();
+      await expect(page).toHaveURL(
+        `/facility/${facilityId}/locations/${locationId}/service_requests/${serviceRequestId}`,
+      );
+    });
+  });
+
+  test("hides ordering on a closed encounter", async ({ page }) => {
+    await setEncounterStatus(encounterId, "completed");
+    const encounterPath = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
+
+    await page.goto(`${encounterPath}/updates`);
+    await expect(
+      page.getByRole("button", { name: "Status History: Completed" }),
+    ).toBeVisible();
+    // Wait for the overview's widgets before checking what it leaves out.
+    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(
+      page.getByRole("button", { name: "Loading workspace…" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Quick Actions" }),
+    ).toHaveCount(0);
+
+    await page.goto(`${encounterPath}/service_requests`);
+    await expect(
+      page.getByText("No service requests found", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Create Service Request" }),
+    ).toHaveCount(0);
   });
 
   test("should add several service requests from one picker", async ({
@@ -153,11 +346,7 @@ test.describe("Patient Service Request Tab", () => {
         .getByRole("button", { name: "Select activity definition" })
         .click();
       // Categories only group definitions, so they have no checkbox.
-      const labTests = page.getByRole("treeitem", {
-        name: "Lab Tests",
-        exact: true,
-      });
-      await expect(labTests).toBeVisible();
+      const labTests = await rootCategory(page, "Lab Tests");
       await expect(labTests.getByRole("checkbox")).toHaveCount(0);
       // Clicking a category's name expands it and leaves focus in the search box.
       await labTests.getByText("Lab Tests", { exact: true }).click();
@@ -234,8 +423,9 @@ test.describe("Patient Service Request Tab", () => {
       .getByRole("button", { name: "Select activity definition" })
       .click();
     const tree = page.getByRole("tree");
-    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
-    await tree.getByRole("checkbox", { name: first, exact: true }).check();
+    const labTests = await rootCategory(page, "Lab Tests");
+    await labTests.getByRole("button", { name: "Expand Lab Tests" }).click();
+    await (await categoryDefinition(page, first)).check();
     const cards = block.locator('[data-slot="collapsible"]');
     await expect(cards.filter({ hasText: first })).toBeVisible();
 
@@ -251,7 +441,7 @@ test.describe("Patient Service Request Tab", () => {
       exact: true,
     });
     try {
-      await tree.getByRole("checkbox", { name: second, exact: true }).check();
+      await (await categoryDefinition(page, second)).check();
       await expect.poll(details.count).toBe(1);
       await page.getByRole("button", { name: /^Done\b/ }).click();
       await expect(save).toBeDisabled();
@@ -432,7 +622,8 @@ test.describe("Patient Service Request Tab", () => {
       url.searchParams.has("category");
     await page.route(categoryDefinitions, (route) => route.abort());
     const tree = page.getByRole("tree");
-    await tree.getByRole("button", { name: "Expand Lab Tests" }).click();
+    const labTests = await rootCategory(page, "Lab Tests");
+    await labTests.getByRole("button", { name: "Expand Lab Tests" }).click();
     await expect(tree.getByText("Couldn't load these options.")).toBeVisible();
 
     // Search results don't page by category, so the failure hides while
@@ -455,10 +646,7 @@ test.describe("Patient Service Request Tab", () => {
     await page.unroute(categoryDefinitions);
     await tree.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(
-      tree.getByRole("checkbox", {
-        name: ACTIVITY_DEFINITIONS[0],
-        exact: true,
-      }),
+      await categoryDefinition(page, ACTIVITY_DEFINITIONS[0]),
     ).toBeVisible();
     await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
   });
@@ -530,8 +718,13 @@ test.describe("Patient Service Request Tab", () => {
   test("ensure unit is autofilled for observations in service request", async ({
     page,
   }) => {
-    await page.goto(`/facility/${facilityId}/settings/observation_definitions`);
     const observationDefinitionTitle = "Urinalysis Observation";
+    await removeObservationComponents(
+      page,
+      facilityId,
+      observationDefinitionTitle,
+    );
+    await page.goto(`/facility/${facilityId}/settings/observation_definitions`);
     await page
       .getByRole("textbox", { name: "Search definitions" })
       .fill(observationDefinitionTitle);

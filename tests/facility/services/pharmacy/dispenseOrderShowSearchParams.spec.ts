@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+
+import { retryLockedBillingWrites } from "./pharmacySetup";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -14,6 +17,11 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
   page,
 }) => {
   const facilityId = getFacilityId();
+  // Billing meets Care's nowait locks on the facility's invoice numbering,
+  // which every spec that bills here takes, and on the Pharmacy's Ibuprofen
+  // lot, which other copies of this spec dispense. The page would then open
+  // the order without `collectPayment`, or stay on the bill.
+  await retryLockedBillingWrites(page, facilityId);
   const pharmacyPath = await openServiceLocation(
     page,
     facilityId,
@@ -35,7 +43,9 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
     await page
       .getByRole("option", { name: "Medications", exact: true })
       .click();
-    await page.getByRole("option", { name: "Ibuprofen", exact: true }).click();
+    await page
+      .getByRole("option", { name: SEEDED_MEDICINES.ibuprofen.name })
+      .click();
     const sheet = page.getByRole("dialog");
     await expect(sheet.getByRole("spinbutton")).toHaveValue("1");
     await sheet.getByRole("button", { name: /^Add Medication/ }).click();
@@ -62,6 +72,7 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
     await expect(
       page.getByRole("dialog", { name: "Collect Payment" }),
     ).toBeVisible();
+    await expect(page.getByText(/^Status: /)).toHaveText("Status: In Progress");
     await expect(page).not.toHaveURL(/autoAdvanceStatus|collectPayment/);
     expect(orderUrls.join("\n")).toMatch(
       /autoAdvanceStatus=true&collectPayment=[0-9a-f-]+/,

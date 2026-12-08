@@ -18,7 +18,9 @@ import {
 } from "tests/helper/departmentSelect";
 import { createLocationHierarchy } from "tests/helper/locations";
 import { createTestPatient } from "tests/helper/patient";
+import { openPatientHome } from "tests/helper/patientHome";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { apiStorageState, createRoleUser } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -66,50 +68,26 @@ const accountChoice = (page: Page, title: string) =>
 const admitButton = (page: Page) =>
   page.getByRole("button", { name: "Admit Patient", exact: true });
 
-/**
- * Opens patient home the way a patient search does: with the patient's phone
- * number, year of birth and the start of the id, which patient home verifies.
- * Unlike the patient page, this works for users outside the patient's
- * organizations, such as the facility admin.
- */
-async function openPatientHome(
-  page: Page,
-  facilityId: string,
-  patientId: string,
-) {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/patient/${patientId}/`, {
-    headers: adminApiHeaders(),
-  });
-  expect(response.ok).toBe(true);
-  const patient = (await response.json()) as {
-    phone_number: string;
-    date_of_birth: string;
-  };
-  const search = new URLSearchParams({
-    phone_number: patient.phone_number,
-    year_of_birth: patient.date_of_birth.slice(0, 4),
-    partial_id: patientId.slice(0, 5),
-  });
-  await page.goto(`/facility/${facilityId}/patients/home?${search}`);
-  await expect(
-    page.getByRole("button", { name: "Create Encounter" }),
-  ).toBeVisible();
-}
-
 // Its name ends with the title: the shortcut badge ("I") comes first.
 const admissionButton = (page: Page) =>
   page.getByRole("button", { name: /Admission$/ });
 
-async function openAdmission(page: Page) {
+async function openAdmission(
+  page: Page,
+  { preselectsDepartment = true }: { preselectsDepartment?: boolean } = {},
+) {
   await admissionButton(page).click();
   await expect(page).toHaveURL(/\/patients\/admission\?/);
   await expect(
     page.getByRole("heading", { name: "Admit Patient", exact: true }),
   ).toBeVisible();
-  // The department picker starts with the user's preferred department.
-  await expect(
-    departmentCards(panel(page, "Departments and Teams")).first(),
-  ).toBeVisible();
+  // The department picker starts with the user's preferred department, or
+  // their only one.
+  if (preselectsDepartment) {
+    await expect(
+      departmentCards(panel(page, "Departments and Teams")).first(),
+    ).toBeVisible();
+  }
   await expect(accountChoice(page, "System Default")).toBeVisible();
 }
 
@@ -221,6 +199,16 @@ const visibleText = (page: Page, text: string) =>
   page.getByText(text).filter({ visible: true }).first();
 
 test.describe("Patient admission", () => {
+  // A Facility Admin of its own, whose only department is Administration,
+  // so the department picker starts with it. (The admin's departments are
+  // shared, so other tests can change them.)
+  test.use({
+    storageState: async ({ baseURL }, use) => {
+      const user = await createRoleUser({ role: "Facility Admin" });
+      await use(await apiStorageState(user, baseURL));
+    },
+  });
+
   let facilityId: string;
   let patientId: string;
 
@@ -782,7 +770,9 @@ test.describe("Patient admission permissions", () => {
     await withoutFacilityPermissions(page, facilityId, ["can_create_account"]);
 
     await openPatientHome(page, facilityId, patientId);
-    await openAdmission(page);
+    // The facility admin can belong to several departments, so none need
+    // start selected.
+    await openAdmission(page, { preselectsDepartment: false });
 
     const create = accountChoice(page, "Create New Account");
     await expect(create).toBeDisabled();

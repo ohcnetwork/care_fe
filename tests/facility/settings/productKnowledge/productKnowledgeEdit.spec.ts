@@ -1,5 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
+import {
+  openTopLevelCategory,
+  pickDosageForm,
+} from "tests/helper/productKnowledge";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Use the authenticated state
@@ -26,8 +30,7 @@ async function createProduct(page: Page, facilityId: string): Promise<string> {
   const baseUnit = faker.helpers.arrayElement(baseUnitOptions);
   const dosageForm = faker.helpers.arrayElement(dosageFormOptions);
 
-  await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-  await page.getByRole("heading", { name: "Consumables" }).click();
+  await openTopLevelCategory(page, "Consumables", facilityId);
   await page.getByRole("button", { name: /add product/i }).click();
 
   await page.getByRole("textbox", { name: /name/i }).fill(productName);
@@ -36,12 +39,7 @@ async function createProduct(page: Page, facilityId: string): Promise<string> {
   await page.getByRole("option", { name: baseUnit }).click();
   await page.keyboard.press("Escape");
 
-  await page
-    .getByRole("combobox", { name: /dosage form/i })
-    .scrollIntoViewIfNeeded();
-  await page.getByRole("combobox", { name: /dosage form/i }).click();
-  await page.getByPlaceholder("Select Dosage Form").fill(dosageForm);
-  await page.getByRole("option").first().click();
+  await pickDosageForm(page, dosageForm);
   await page.getByRole("button", { name: /create/i }).click();
 
   await expect(page.getByText(/created successfully/i)).toBeVisible();
@@ -104,8 +102,7 @@ test.describe("Product Knowledge Edit operations", () => {
     await expect(page.getByRole("heading").getByText(editedName)).toBeVisible();
 
     // Navigate back and verify in the list
-    await page.goto(`/facility/${facilityId}/settings/product_knowledge/`);
-    await page.getByRole("heading", { name: "Consumables" }).click();
+    await openTopLevelCategory(page, "Consumables", facilityId);
 
     await expect(async () => {
       const searchBox = page.getByRole("textbox", { name: "Search products" });

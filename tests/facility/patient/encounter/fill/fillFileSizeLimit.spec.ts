@@ -1,9 +1,8 @@
 import { type Page, expect, test } from "@playwright/test";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
-import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -41,9 +40,15 @@ function trackBatchRequests(page: Page): string[] {
   return urls;
 }
 
+/**
+ * Opens the files question on an encounter of its own: a submitted file
+ * stays on the encounter.
+ */
 async function openFilesQuestion(page: Page) {
+  const { patientId, encounterId } =
+    await createQuestionnaireEncounter(getFacilityId());
   await page.goto(
-    `/facility/${getFacilityId()}/patient/${getPatientId()}/encounter/${getEncounterId()}/questionnaire/files`,
+    `/facility/${getFacilityId()}/patient/${patientId}/encounter/${encounterId}/questionnaire/files`,
   );
   const block = questionBlock(page, "Files");
   await expect(block).toBeVisible();

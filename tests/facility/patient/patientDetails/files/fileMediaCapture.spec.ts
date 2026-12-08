@@ -1,0 +1,303 @@
+import { faker } from "@faker-js/faker";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  adminDisplayName,
+  expectFileRow,
+  fileRow,
+  fileRows,
+  listDate,
+  listFilesViaApi,
+  waitForFilesList,
+} from "tests/helper/files";
+import { createTestPatient } from "tests/helper/patient";
+import { expectToast } from "tests/helper/ui";
+import { getFacilityId } from "tests/support/facilityId";
+
+test.use({
+  storageState: "tests/.auth/user.json",
+  // Chromium's fake camera and microphone, with the permission prompts
+  // accepted, so capture works headlessly.
+  permissions: ["camera", "microphone"],
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+    ],
+  },
+});
+
+/**
+ * The buttons of the camera. They show only an icon and have no accessible
+ * name, so they are found by their icon.
+ */
+function cameraButtons(camera: Locator) {
+  const withIcon = (icon: string) =>
+    camera.locator("button", { has: camera.page().locator(`svg.${icon}`) });
+  return {
+    // The shutter is a plain circle.
+    capture: camera.locator("button", {
+      has: camera.page().locator("div.border-black"),
+    }),
+    retake: withIcon("lucide-rotate-ccw"),
+    keep: withIcon("lucide-check"),
+    close: withIcon("lucide-x"),
+  };
+}
+
+/** Opens Add Files → Open Camera and waits for the live picture. */
+async function openCamera(page: Page) {
+  await page.getByRole("button", { name: "Add Files" }).click();
+  await page.getByRole("menuitem", { name: "Open Camera" }).click();
+  const camera = page.getByRole("dialog", { name: "Camera", exact: true });
+  await expect(camera).toBeVisible();
+  return camera;
+}
+
+/** Waits until the camera shows a live picture. */
+async function expectLiveCamera(camera: Locator) {
+  await expect
+    .poll(() =>
+      camera
+        .locator("video")
+        .evaluate(
+          (video: HTMLVideoElement) =>
+            video.readyState >= video.HAVE_CURRENT_DATA,
+        ),
+    )
+    .toBe(true);
+}
+
+/**
+ * Opens Add Files → Record Audio. Waits for the menu to finish closing: a
+ * click on the recorder while the menu closes is lost.
+ */
+async function openRecorder(page: Page) {
+  await page.getByRole("button", { name: "Add Files" }).click();
+  await page.getByRole("menuitem", { name: "Record Audio" }).click();
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Record Audio" }),
+  ).toBeVisible();
+}
+
+/** Waits until the recorder has recorded for at least one second. */
+async function recordOneSecond(page: Page) {
+  await expect(page.getByRole("heading", { name: "Recording" })).toBeVisible();
+  await expect(
+    page.getByText("Please speak into your microphone."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop Recording" })).toHaveText(
+    /^00:0[1-9]$/,
+  );
+}
+
+test.describe("Take a photo or record audio", () => {
+  let facilityId: string;
+  let patientId: string;
+
+  const openFiles = async (page: Page) => {
+    await page.goto(`/facility/${facilityId}/patient/${patientId}/files`);
+    await waitForFilesList(page);
+  };
+
+  test.beforeEach(async () => {
+    facilityId = getFacilityId();
+    patientId = await createTestPatient("Capture Files");
+  });
+
+  test("captures a photo and uploads it", async ({ page }) => {
+    const name = `Wound photo ${faker.string.alphanumeric(6)}`;
+    const sharedBy = await adminDisplayName();
+    await openFiles(page);
+    const camera = await openCamera(page);
+    const buttons = cameraButtons(camera);
+
+    await test.step("Take the photo", async () => {
+      await expectLiveCamera(camera);
+      await buttons.capture.click();
+      await expect(
+        camera.getByRole("img", { name: "Camera preview" }),
+      ).toBeVisible();
+      await expect(buttons.retake).toBeVisible();
+      await expect(buttons.keep).toBeVisible();
+      await expect(buttons.close).toBeVisible();
+    });
+
+    const dialog = page.getByRole("dialog", { name: "Upload File" });
+
+    await test.step("Keep it: the upload dialog opens with the photo", async () => {
+      await buttons.keep.click();
+      await expect(camera).toBeHidden();
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("img", { name: /^Preview of capture\./ }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole("textbox", { name: "File Name" }),
+      ).toHaveValue("");
+    });
+
+    await test.step("Name and upload it: the photo is listed as an Image", async () => {
+      await dialog.getByRole("textbox", { name: "File Name" }).fill(name);
+      await dialog.getByRole("button", { name: "Upload" }).click();
+      await expectToast(page, "File Uploaded Successfully");
+      await expect(dialog).toBeHidden();
+
+      const [saved] = await listFilesViaApi("patient", patientId);
+      expect(saved.name).toBe(name);
+      await expect(fileRows(page)).toHaveCount(1);
+      await expectFileRow(fileRow(page, `${name}${saved.extension}`), {
+        type: "Image",
+        sharedBy,
+        date: listDate(saved.created_date),
+      });
+    });
+  });
+
+  test("retaking or closing the camera discards the photo", async ({
+    page,
+  }) => {
+    await openFiles(page);
+    const camera = await openCamera(page);
+    const buttons = cameraButtons(camera);
+    const preview = camera.getByRole("img", { name: "Camera preview" });
+
+    await test.step("Retake goes back to the live camera", async () => {
+      await expectLiveCamera(camera);
+      await buttons.capture.click();
+      await expect(preview).toBeVisible();
+      await buttons.retake.click();
+      await expect(preview).toBeHidden();
+      await expectLiveCamera(camera);
+      await expect(
+        page.getByRole("dialog", { name: "Upload File" }),
+      ).toBeHidden();
+    });
+
+    await test.step("Close discards the photo", async () => {
+      await buttons.capture.click();
+      await expect(preview).toBeVisible();
+      await buttons.close.click();
+      await expect(camera).toBeHidden();
+      await expect(
+        page.getByRole("dialog", { name: "Upload File" }),
+      ).toBeHidden();
+      await expect(
+        page.getByText("No files found", { exact: true }),
+      ).toBeVisible();
+      expect(await listFilesViaApi("patient", patientId)).toHaveLength(0);
+    });
+  });
+
+  test("records audio and uploads it", async ({ page }) => {
+    const name = `Voice note ${faker.string.alphanumeric(6)}`;
+    await openFiles(page);
+
+    await test.step("Open the recorder", async () => {
+      await openRecorder(page);
+      await expect(
+        page.getByText("Click the button to start recording"),
+      ).toBeVisible();
+    });
+
+    await test.step("Record, stop, and start again", async () => {
+      await page.getByRole("button", { name: "Record Audio" }).click();
+      await recordOneSecond(page);
+      await page.getByRole("button", { name: "Stop Recording" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Audio Recorded" }),
+      ).toBeVisible();
+      await expect(page.locator("audio")).toBeVisible();
+
+      await page.getByRole("button", { name: "Start Again" }).click();
+      await recordOneSecond(page);
+      await page.getByRole("button", { name: "Stop Recording" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Audio Recorded" }),
+      ).toBeVisible();
+      await expect(page.locator("audio")).toBeVisible();
+    });
+
+    const dialog = page.getByRole("dialog", { name: "Upload File" });
+
+    await test.step("Done opens the upload dialog with the recording", async () => {
+      await page.getByRole("button", { name: "Done" }).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(/^recording_.+\.mp3$/)).toBeVisible();
+      await expect(
+        dialog.getByRole("textbox", { name: "File Name" }),
+      ).toHaveValue("");
+    });
+
+    await test.step("Upload it: the recording is listed as Audio with Play", async () => {
+      await dialog.getByRole("textbox", { name: "File Name" }).fill(name);
+      await dialog.getByRole("button", { name: "Upload" }).click();
+      await expectToast(page, "File Uploaded Successfully");
+      await expect(dialog).toBeHidden();
+
+      const row = fileRow(page, `${name}.mp3`);
+      await expect(row.getByRole("cell").nth(1)).toHaveText("Audio");
+      await expect(
+        row.getByRole("button", { name: "Play", exact: true }),
+      ).toBeVisible();
+    });
+  });
+
+  test("explains how to allow the camera and the microphone when access is refused", async ({
+    page,
+  }) => {
+    // The browser refuses access, as after the user selects Block.
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(
+          new DOMException("Permission denied", "NotAllowedError"),
+        );
+    });
+    await openFiles(page);
+
+    await test.step("The camera shows how to clear the blocked permission", async () => {
+      const camera = await openCamera(page);
+      await expect(
+        camera.getByRole("heading", { name: "Camera permission denied" }),
+      ).toBeVisible();
+      await expect(
+        camera.getByText("Click the settings icon in browser address bar"),
+      ).toBeVisible();
+      await expect(
+        camera.getByText("Clear blocked camera permissions"),
+      ).toBeVisible();
+      const buttons = cameraButtons(camera);
+      await expect(buttons.capture).toHaveCount(0);
+      await buttons.close.click();
+      await expect(camera).toBeHidden();
+    });
+
+    await test.step("The recorder asks to allow the microphone", async () => {
+      await openRecorder(page);
+      await page.getByRole("button", { name: "Record Audio" }).click();
+      await expectToast(
+        page,
+        "Please grant microphone permission to record audio.",
+      );
+      await expect(
+        page.getByRole("heading", {
+          name: "Please allow microphone permission in site settings",
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Click here to know how to allow" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Record Audio" }),
+      ).toBeHidden();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(
+        page.getByRole("heading", {
+          name: "Please allow microphone permission in site settings",
+        }),
+      ).toBeHidden();
+    });
+
+    expect(await listFilesViaApi("patient", patientId)).toHaveLength(0);
+  });
+});

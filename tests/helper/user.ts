@@ -5,6 +5,8 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
+import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 
 export const DEFAULT_DISPOSABLE_USER_PASSWORD = "Ohcn@123";
 
@@ -54,17 +56,42 @@ export interface CreateDisposableUserOptions {
   roleOption?: string;
 }
 
+/** Creates a responsibility (role organization) with a unique name, as the admin. */
+async function createDisposableResponsibility(): Promise<string> {
+  const name = `E2E Responsibility ${faker.string.alphanumeric(8)}`;
+  const response = await fetch(`${apiBaseUrl()}/api/v1/organization/`, {
+    method: "POST",
+    headers: adminApiHeaders(),
+    body: JSON.stringify({ name, description: "", org_type: "role" }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to create a responsibility: ${response.status} — ${await response.text()}`,
+    );
+  }
+  return name;
+}
+
 /**
  * Creates a disposable governance user through the Users UI.
  * Caller must use an authenticated page (e.g. admin storageState).
+ * Without `organizationSearch`/`organizationOption`, the user gets its
+ * designation in a new responsibility of its own, not in a fixture one
+ * whose Users list other specs read.
  */
 export async function createDisposableUserViaUi(
   page: Page,
   options: CreateDisposableUserOptions = {},
 ): Promise<DisposableUser> {
   const password = options.password ?? DEFAULT_DISPOSABLE_USER_PASSWORD;
-  const organizationSearch = options.organizationSearch ?? "Nurse";
-  const organizationOption = options.organizationOption ?? "Nurse";
+  const ownResponsibility =
+    options.organizationSearch || options.organizationOption
+      ? undefined
+      : await createDisposableResponsibility();
+  const organizationSearch =
+    options.organizationSearch ?? ownResponsibility ?? "Nurse";
+  const organizationOption =
+    options.organizationOption ?? ownResponsibility ?? "Nurse";
   const roleSearch = options.roleSearch ?? "Member";
   const roleOption = options.roleOption ?? "Member";
 
@@ -80,12 +107,7 @@ export async function createDisposableUserViaUi(
     "Transgender",
   ]);
 
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Governance" }).click();
-  await page
-    .getByRole("link", { name: /Government$/ })
-    .first()
-    .click();
+  await openFixtureGovernmentOrganization(page);
   await page.getByRole("tab", { name: "Users" }).click();
 
   await page.getByRole("button", { name: "Add User" }).click();

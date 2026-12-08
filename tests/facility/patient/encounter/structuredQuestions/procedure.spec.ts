@@ -1,24 +1,16 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getEncounterId } from "tests/support/encounterId";
+import {
+  pastProcedures,
+  procedureRow,
+} from "tests/facility/patient/encounter/procedures/procedureUi";
+import { visibleText } from "tests/helper/clinicalRecordsUi";
+import { listProcedures, seedProcedures } from "tests/helper/procedure";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-interface ProcedureRecord {
-  id: string;
-  status: string;
-  outcome: string | null;
-  note: string | null;
-  code: { display: string };
-  occurrence: { occurrence_string?: string | null };
-  body_site: { display: string }[];
-}
-
-// Each test draws from its own codes so rows never collide across tests;
-// the form lists the newest record first, so `.first()` is this run's row.
 const RECORD_PROCEDURES = ["Tonsillectomy", "Cholecystectomy", "Hernia repair"];
 const REMOVE_PROCEDURES = ["Colonoscopy", "Total knee replacement"];
 const HISTORY_PROCEDURES = ["Caesarean section", "Extraction of cataract"];
@@ -30,45 +22,21 @@ const SNOMED_CODES: Record<string, string> = {
   "Extraction of cataract": "54885007",
 };
 
-async function listProcedures(patientId: string, encounterId: string) {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/patient/${patientId}/procedure/?encounter=${encounterId}&limit=100`,
-    { headers: getApiHeaders() },
-  );
-  if (!res.ok) throw new Error(`Failed to list procedures: ${res.status}`);
-  return ((await res.json()) as { results: ProcedureRecord[] }).results;
-}
-
+/** Seeds one procedure from this file's codes, described as "Around 2015". */
 async function seedProcedure(
   patientId: string,
   encounterId: string,
   display: string,
   note: string,
 ) {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/patient/${patientId}/procedure/upsert/`,
+  const [procedure] = await seedProcedures(patientId, encounterId, [
     {
-      method: "POST",
-      headers: getApiHeaders(),
-      body: JSON.stringify({
-        datapoints: [
-          {
-            encounter: encounterId,
-            status: "completed",
-            code: {
-              system: "http://snomed.info/sct",
-              code: SNOMED_CODES[display],
-              display,
-            },
-            occurrence: { occurrence_string: "Around 2015" },
-            note,
-          },
-        ],
-      }),
+      code: { code: SNOMED_CODES[display], display },
+      occurrence: { occurrence_string: "Around 2015" },
+      note,
     },
-  );
-  if (!res.ok) throw new Error(`Failed to seed procedure: ${res.status}`);
-  return ((await res.json()) as ProcedureRecord[])[0];
+  ]);
+  return procedure;
 }
 
 async function saveForm(page: Page) {
@@ -84,10 +52,13 @@ test.describe("Procedure Questionnaire", () => {
   let encounterId: string;
   let questionnaireUrl: string;
 
-  test.beforeEach(() => {
+  // An encounter per test: the form loads every saved procedure of the
+  // encounter, so a shared one would also list (and let the test change)
+  // the rows of other tests.
+  test.beforeEach(async () => {
     facilityId = getFacilityId();
-    patientId = getPatientId();
-    encounterId = getEncounterId();
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
     questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/procedure`;
   });
 
@@ -193,6 +164,7 @@ test.describe("Procedure Questionnaire", () => {
 
   test("lists recorded procedures in clinical history", async ({ page }) => {
     const procedureName = faker.helpers.arrayElement(HISTORY_PROCEDURES);
+    // Its own patient, so the list holds only this run's procedure.
     await seedProcedure(
       patientId,
       encounterId,
@@ -204,12 +176,15 @@ test.describe("Procedure Questionnaire", () => {
       `/facility/${facilityId}/patient/${patientId}/history/procedures`,
     );
 
+    const tab = pastProcedures(page);
     await expect(
-      page.getByRole("heading", { name: "Past Procedures" }),
+      tab.getByRole("heading", { name: "Past Procedures" }),
     ).toBeVisible();
     // Cards and the table both render each row; one is hidden per viewport.
-    await expect(
-      page.getByText(procedureName).filter({ visible: true }).first(),
-    ).toBeVisible();
+    await expect(visibleText(tab, procedureName)).toHaveCount(1);
+    const row = procedureRow(tab, procedureName);
+    await expect(row.status).toHaveText("Completed");
+    await expect(row.outcome).toHaveText("-");
+    await expect(row.date).toHaveText("Around 2015");
   });
 });

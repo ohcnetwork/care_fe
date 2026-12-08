@@ -10,7 +10,13 @@ import {
   preparationOptions,
   typeCollectedOptions,
 } from "tests/facility/settings/specimenDefinitions/specimenDefinitionConstants";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+
+import {
+  createSpecimenDefinition,
+  getSpecimenDefinition,
+} from "./specimenDefinitionSeed";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -27,7 +33,7 @@ test.describe("Specimen Definitions Edit", () => {
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
 
-    definitionTitle = faker.company.name();
+    definitionTitle = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
     definitionDescription = faker.lorem.sentence();
     const randomHex = faker.string
       .hexadecimal({ length: MIN_SLUG_LENGTH, prefix: "" })
@@ -54,6 +60,11 @@ test.describe("Specimen Definitions Edit", () => {
 
     await page.getByRole("combobox", { name: "Type Collected *" }).click();
     await page.getByRole("option", { name: typeCollected }).click();
+    // The closing list returns focus to its trigger; text typed before
+    // that lands in the trigger instead of the next field.
+    await expect(
+      page.getByRole("combobox", { name: "Type Collected *" }),
+    ).toBeFocused();
 
     await page.getByRole("button", { name: /save/i }).click();
 
@@ -68,7 +79,13 @@ test.describe("Specimen Definitions Edit", () => {
       .getByRole("textbox", { name: "Search definitions" })
       .fill(definitionTitle);
 
-    await page.getByRole("link", { name: /edit/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /edit/i })
+      .click();
 
     // Edit all fields
     await page
@@ -83,6 +100,11 @@ test.describe("Specimen Definitions Edit", () => {
 
     await page.getByRole("combobox", { name: "Type Collected *" }).click();
     await page.getByRole("option", { name: typeCollected }).click();
+    // The closing list returns focus to its trigger; text typed before
+    // that lands in the trigger instead of the next field.
+    await expect(
+      page.getByRole("combobox", { name: "Type Collected *" }),
+    ).toBeFocused();
 
     const derivedFromURI = faker.internet.url();
     await page
@@ -113,6 +135,9 @@ test.describe("Specimen Definitions Edit", () => {
     await page.getByRole("combobox", { name: "Preference" }).click();
     const preferenceOption = faker.helpers.arrayElement(preferenceOptions);
     await page.getByRole("option", { name: preferenceOption }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Preference" }),
+    ).toBeFocused();
 
     const retentionTime = faker.number.int(INT_MAX);
     await page
@@ -135,6 +160,12 @@ test.describe("Specimen Definitions Edit", () => {
     // Exact: the Capacity quantity input below is a combobox too.
     await page.getByRole("combobox", { name: "Cap", exact: true }).click();
     await page.getByRole("option", { name: capOption }).click();
+    // Closing the Cap list returns focus to its trigger. Wait for that, or
+    // it lands after the Capacity input below and closes its suggestions.
+    await expect(page.getByRole("option", { name: capOption })).toHaveCount(0);
+    await expect(
+      page.getByRole("combobox", { name: "Cap", exact: true }),
+    ).toBeFocused();
 
     const capacity = faker.number.int(INT_MAX);
     await page
@@ -229,5 +260,38 @@ test.describe("Specimen Definitions Edit", () => {
       0,
     );
     await expect(page.getByText(derivedFromURI)).toHaveCount(0);
+  });
+
+  test("a title change keeps the slug", async ({ page }) => {
+    const seeded = await createSpecimenDefinition(facilityId);
+    const detailPath = `/facility/${facilityId}/settings/specimen_definitions/${seeded.slug}`;
+    const newTitle = `${seeded.title} renamed`;
+
+    await page.goto(detailPath);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page).toHaveURL(`${detailPath}/edit`);
+    const title = page.getByRole("textbox", { name: "Title *" });
+    const slug = page.getByRole("textbox", { name: "Slug *" });
+    await expect(title).toHaveValue(seeded.title);
+    await expect(slug).toHaveValue(seeded.slugValue);
+
+    await title.fill(newTitle);
+    await expect(slug).toHaveValue(seeded.slugValue);
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().includes(`/specimen_definition/${seeded.slug}/`) &&
+        response.request().method() === "PUT",
+    );
+    await page.getByRole("button", { name: /save/i }).click();
+    expect((await saved).ok()).toBe(true);
+    await expectToast(page, "Specimen Definition updated");
+    await expect(page).toHaveURL(detailPath);
+    await expect(
+      page.getByRole("heading", { name: newTitle, level: 1 }),
+    ).toBeVisible();
+
+    const stored = await getSpecimenDefinition(facilityId, seeded.slug);
+    expect(stored.title).toBe(newTitle);
+    expect(stored.slug_config.slug_value).toBe(seeded.slugValue);
   });
 });

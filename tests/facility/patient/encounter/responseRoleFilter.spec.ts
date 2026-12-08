@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { apiLogin, createRoleUser, roleIdByName } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({
@@ -33,9 +34,11 @@ const responseFilters = (page: Page) =>
   page.getByRole("group", { name: "Filters", exact: true });
 
 async function selectAuthorRole(page: Page, name: string) {
-  await responseFilters(page)
-    .getByRole("button", { name: "Add Filter", exact: true })
-    .click();
+  const addFilter = responseFilters(page).getByRole("button", {
+    name: "Add Filter",
+    exact: true,
+  });
+  await addFilter.click();
   // An applied field's option also shows its count of values.
   await page
     .getByRole("dialog", { name: "Add Filter", exact: true })
@@ -45,6 +48,10 @@ async function selectAuthorRole(page: Page, name: string) {
     .getByRole("searchbox", { name: "Search organization", exact: true })
     .fill(name);
   await page.getByRole("menuitemradio", { name, exact: true }).click();
+  // The menu gives focus back to Add Filter once it has closed, and that
+  // scrolls the page back up to the filters: a scroll made before then is
+  // undone before the list can load its next page.
+  await expect(addFilter).toBeFocused();
 }
 
 /** Opens the Active filters list and returns the applied author role's row. */
@@ -63,27 +70,16 @@ test("author roles filter real responses across forms, pages, history, and confi
   const { patientId, encounterId } =
     await createQuestionnaireEncounter(facilityId);
   const stamp = faker.string.alphanumeric(8);
-  const roles = await api<{ results: { id: string; name: string }[] }>(
-    request,
-    "/api/v1/role/?limit=100",
-  );
-  const securityRole = roles.results.find((role) => role.name === "Nurse");
-  expect(securityRole, "Seeded Nurse role is required").toBeTruthy();
-  const admin = await api<{ id: string }>(
-    request,
-    "/api/v1/users/getcurrentuser/",
-  );
-  const nurse = await api<{ id: string }>(request, "/api/v1/users/care-nurse/");
-  const login = await api<{ access: string }>(request, "/api/v1/auth/login/", {
-    username: "care-nurse",
-    password: "Ohcn@123",
-  });
-  const nurseHeaders = {
-    ...adminApiHeaders(),
-    Authorization: `Bearer ${login.access}`,
-  };
+  // Looked up by name: other tests add roles, and the list is newest first.
+  const securityRoleId = await roleIdByName("Nurse");
+  // Authors of its own, so the role organizations below change no shared
+  // user's memberships.
+  const physician = await createRoleUser({ role: "Doctor" });
+  const nurse = await createRoleUser({ role: "Nurse" });
+  const physicianHeaders = (await apiLogin(physician)).headers;
+  const nurseHeaders = (await apiLogin(nurse)).headers;
   const roleOrganizations = [];
-  for (const [index, author] of [admin, nurse].entries()) {
+  for (const [index, author] of [physician, nurse].entries()) {
     const organization = await api<{ id: string; name: string }>(
       request,
       "/api/v1/organization/",
@@ -96,11 +92,11 @@ test("author roles filter real responses across forms, pages, history, and confi
     );
     await api(request, `/api/v1/organization/${organization.id}/users/`, {
       user: author.id,
-      role: securityRole!.id,
+      role: securityRoleId,
     });
     roleOrganizations.push(organization);
   }
-  const [adminRole, nurseRole] = roleOrganizations;
+  const [physicianRole, nurseRole] = roleOrganizations;
   const questionId = faker.string.uuid();
   const makeQuestionnaire = (slug: string, title: string) =>
     api<{ id: string; slug: string; title: string }>(
@@ -147,15 +143,17 @@ test("author roles filter real responses across forms, pages, history, and confi
       },
       headers,
     );
-  const adminNotes = Array.from(
+  const physicianNotes = Array.from(
     { length: 11 },
     (_, index) => `Physician note ${index} ${stamp}`,
   );
-  for (const note of adminNotes) await submit(form.id, note);
+  for (const note of physicianNotes) {
+    await submit(form.id, note, physicianHeaders);
+  }
   const nurseNote = `Nursing note ${stamp}`;
   const nurseResponse = await submit(form.id, nurseNote, nurseHeaders);
   const otherNote = `Other form note ${stamp}`;
-  await submit(otherForm.id, otherNote);
+  await submit(otherForm.id, otherNote, physicianHeaders);
   const basePath = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
   const formParams = new URLSearchParams({
     questionnaire: form.id,
@@ -167,29 +165,35 @@ test("author roles filter real responses across forms, pages, history, and confi
       `${basePath}/responses?${formParams}&responseId=${nurseResponse.id}#response-${nurseResponse.id}`,
     );
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
-    await selectAuthorRole(page, adminRole.name);
-    await expect(page).toHaveURL(new RegExp(`role=${adminRole.id}`));
+    await selectAuthorRole(page, physicianRole.name);
+    await expect(page).toHaveURL(new RegExp(`role=${physicianRole.id}`));
     await expect
       .poll(() => new URL(page.url()).searchParams.get("responseId"))
       .toBeNull();
     expect(new URL(page.url()).hash).toBe("");
     expect(new URL(page.url()).searchParams.get("questionnaire")).toBe(form.id);
-    await expect(page.getByText(adminNotes[10], { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(physicianNotes[10], { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(nurseNote, { exact: true })).toHaveCount(0);
     await expect(page.getByText(otherNote, { exact: true })).toHaveCount(0);
     await page
-      .getByText(adminNotes[1], { exact: true })
+      .getByText(physicianNotes[1], { exact: true })
       .scrollIntoViewIfNeeded();
-    await expect(page.getByText(adminNotes[0], { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(physicianNotes[0], { exact: true }),
+    ).toBeVisible();
   });
 
   await test.step("Changing and clearing the role replace cached pages without losing the form", async () => {
     await selectAuthorRole(page, nurseRole.name);
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
-    await expect(page.getByText(adminNotes[0], { exact: true })).toHaveCount(0);
-    await expect(page.getByText(adminNotes[10], { exact: true })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByText(physicianNotes[0], { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText(physicianNotes[10], { exact: true }),
+    ).toHaveCount(0);
     await page.reload();
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
     const appliedRole = await appliedAuthorRole(page);
@@ -200,7 +204,9 @@ test("author roles filter real responses across forms, pages, history, and confi
     await expect
       .poll(() => new URL(page.url()).searchParams.get("role"))
       .toBeNull();
-    await expect(page.getByText(adminNotes[10], { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(physicianNotes[10], { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
     await expect(page.getByText(otherNote, { exact: true })).toHaveCount(0);
   });
@@ -210,9 +216,9 @@ test("author roles filter real responses across forms, pages, history, and confi
       `/facility/${facilityId}/patient/${patientId}/history/responses?${formParams}&role=${nurseRole.id}`,
     );
     await expect(page.getByText(nurseNote, { exact: true })).toBeVisible();
-    await expect(page.getByText(adminNotes[10], { exact: true })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByText(physicianNotes[10], { exact: true }),
+    ).toHaveCount(0);
     await expect(await appliedAuthorRole(page)).toContainText(nurseRole.name);
   });
 
@@ -224,7 +230,9 @@ test("author roles filter real responses across forms, pages, history, and confi
     await page.goto(
       `/facility/${facilityId}/patient/${patientId}/history/responses?${legacyFormParams}`,
     );
-    await expect(page.getByText(adminNotes[10], { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(physicianNotes[10], { exact: true }),
+    ).toBeVisible();
     // The other form's note is the newest, so only the slug hides it.
     await expect(page.getByText(otherNote, { exact: true })).toHaveCount(0);
   });
@@ -281,7 +289,7 @@ test("author roles filter real responses across forms, pages, history, and confi
     });
     await page.goto(`${basePath}/role-notes`);
     const physicianWidget = page.getByRole("region", {
-      name: adminRole.name,
+      name: physicianRole.name,
       exact: true,
     });
     const nursingWidget = page.getByRole("region", {
@@ -289,7 +297,7 @@ test("author roles filter real responses across forms, pages, history, and confi
       exact: true,
     });
     await expect(
-      physicianWidget.getByText(adminNotes[10], { exact: true }),
+      physicianWidget.getByText(physicianNotes[10], { exact: true }),
     ).toBeVisible();
     await expect(
       physicianWidget.getByText(nurseNote, { exact: true }),
@@ -298,7 +306,7 @@ test("author roles filter real responses across forms, pages, history, and confi
       nursingWidget.getByText(nurseNote, { exact: true }),
     ).toBeVisible();
     await expect(
-      nursingWidget.getByText(adminNotes[10], { exact: true }),
+      nursingWidget.getByText(physicianNotes[10], { exact: true }),
     ).toHaveCount(0);
   });
 });
