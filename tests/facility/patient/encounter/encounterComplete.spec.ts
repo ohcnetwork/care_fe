@@ -12,6 +12,7 @@ import {
   sidePanelTab,
   statusBadge,
 } from "tests/facility/patient/encounter/encounterLifecycle";
+import { createPractitioner } from "tests/helper/appointments";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
   assignLocationToEncounter,
@@ -166,6 +167,9 @@ test.describe("Complete an encounter", () => {
     const { facilityId, patientId, appointment } = await createTestAppointment(
       request,
       {
+        // A practitioner of its own: the shared admin's booking lock and
+        // schedules are every other test's too.
+        resourceId: (await createPractitioner()).id,
         patientNamePrefix: "Encounter Complete",
       },
     );

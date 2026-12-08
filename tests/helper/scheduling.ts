@@ -20,7 +20,9 @@ import type { TokenCategoryRead } from "@/types/tokens/tokenCategory/tokenCatego
 import type { TokenQueueRead } from "@/types/tokens/tokenQueue/tokenQueue";
 import type { TokenSubQueueRead } from "@/types/tokens/tokenSubQueue/tokenSubQueue";
 
+import { retryOnCreateLock } from "tests/helper/createLock";
 import { createTestPatient } from "tests/helper/patient";
+import { ApiError } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 import { setFacilityPublic } from "./facilitySeed";
@@ -54,6 +56,26 @@ async function json<T>(response: APIResponse): Promise<T> {
     `${response.url()}: ${response.status()} ${await response.text()}`,
   ).toBe(true);
   return (await response.json()) as T;
+}
+
+/**
+ * Sends `send` again while Care refuses it for a lock (423): it books one
+ * appointment at a time per practitioner, location or service, and adds one
+ * token at a time to a queue. Returns the parsed body of the 2xx response.
+ */
+async function lockedJson<T>(send: () => Promise<APIResponse>): Promise<T> {
+  return retryOnCreateLock(async () => {
+    const response = await send();
+    const body = await response.text();
+    if (!response.ok()) {
+      throw new ApiError(
+        response.status(),
+        body,
+        `${response.url()}: ${response.status()} ${body}`,
+      );
+    }
+    return JSON.parse(body) as T;
+  });
 }
 
 const facilityUrl = (facilityId: string) =>
@@ -227,8 +249,8 @@ export async function bookAppointment(
     tags?: string[];
   } = {},
 ): Promise<AppointmentRead> {
-  return json<AppointmentRead>(
-    await request.post(
+  return lockedJson<AppointmentRead>(() =>
+    request.post(
       `${facilityUrl(facilityId)}/slots/${slotId}/create_appointment/`,
       {
         headers: adminApiHeaders(),
@@ -415,8 +437,8 @@ export async function generateToken(
     queueId,
   }: { facilityId?: string; note?: string; queueId?: string } = {},
 ): Promise<TokenRead> {
-  return json<TokenRead>(
-    await request.post(
+  return lockedJson<TokenRead>(() =>
+    request.post(
       `${facilityUrl(facilityId)}/appointments/${appointmentId}/generate_token/`,
       {
         headers: adminApiHeaders(),

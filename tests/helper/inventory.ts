@@ -130,11 +130,12 @@ export async function createExternalDeliveryDraft(
   // The pricing reference is a batch of the seeded Paracetamol, found by its
   // product knowledge (the filter takes its slug): the facility's whole
   // product list has no order, and other specs keep adding and changing
-  // products in it.
+  // products in it. Oldest first, so a fixture batch comes before any batch
+  // a spec adds to the seeded Paracetamol later.
   const paracetamol = await findSeededMedicine(SEEDED_MEDICINES.paracetamol);
   const products = await responseData<{ results: ProductFixture[] }>(
     await page.request.get(
-      `${apiUrl}/api/v1/facility/${facilityId}/product/?product_knowledge=${encodeURIComponent(paracetamol.slug)}&limit=100`,
+      `${apiUrl}/api/v1/facility/${facilityId}/product/?product_knowledge=${encodeURIComponent(paracetamol.slug)}&ordering=created_date&limit=100`,
       { headers },
     ),
   );

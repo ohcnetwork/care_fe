@@ -1,6 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Request } from "@playwright/test";
 import { createStockRequest, SEEDED_MEDICINES } from "tests/helper/inventory";
+import { getPharmacyLocation } from "tests/helper/pharmacy";
+import { getLocationByName } from "tests/helper/supply";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -13,17 +15,10 @@ test("an internal stock request shows requested quantities without retired API f
   const facilityId = getFacilityId();
   const headers = getApiHeaders();
   const api = getApiUrl();
-  const locationsResponse = await request.get(
-    `${api}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
-    { headers },
-  );
-  expect(locationsResponse.ok()).toBe(true);
-  const locations = (await locationsResponse.json()) as {
-    results: { id: string; name: string }[];
-  };
-  expect(locations.results.length).toBeGreaterThan(1);
-  const origin = locations.results[0];
-  const destination = locations.results[1];
+  // Fixture locations by name: other specs add and change locations, and the
+  // list is newest first.
+  const origin = await getPharmacyLocation(facilityId);
+  const destination = await getLocationByName("Bio-Chemistry Lab", facilityId);
   // Filtered to the seeded Paracetamol: other specs' products push it past
   // the first page of the facility's products.
   const productsResponse = await request.get(
