@@ -8,6 +8,7 @@ import {
   RESPONSIBILITY_MANAGER,
   findMembership,
   pickRole,
+  removeMembershipIfPresent,
   responsibilityIdByName,
 } from "tests/helper/responsibility";
 import { type ApiUser, newSignedInPage } from "tests/helper/roleUser";
@@ -16,7 +17,9 @@ import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 // Flow: "Add or remove a person's responsibilities from their profile".
 // "Health Department" manages "Nurse" and "Doctor"; its Admin and Manager
 // hold "Can Manage Connected Role Organizations" there
-// (tests/helper/responsibility.ts). Each test works on a disposable person.
+// (tests/helper/responsibility.ts). Each test works on a disposable person,
+// and takes it out of those fixture responsibilities again in `finally`:
+// their Users lists show the newest members first.
 
 const NO_ASSIGNMENTS = "No responsibility assignments added";
 const REFUSED = "User does not have permission for this action";
@@ -189,6 +192,7 @@ test.describe("Responsibility Assignments on a profile", () => {
       });
     } finally {
       await context.close();
+      await removeMembershipIfPresent(nurseId, person.username);
     }
   });
 
@@ -202,32 +206,38 @@ test.describe("Responsibility Assignments on a profile", () => {
       const staffId = await responsibilityIdByName("Staff");
       const person = await createUserViaApi();
       await linkUserToOrganization(nurseId, person.id, "Member");
+      try {
+        await openProfile(page, person);
+        const sheet = await openAssignmentsSheet(page);
 
-      await openProfile(page, person);
-      const sheet = await openAssignmentsSheet(page);
+        await test.step("Adding an assignment is refused", async () => {
+          // care-staff belongs only to the "Staff" responsibility, as Staff.
+          await addAssignment(page, sheet, "Staff", "Member");
+          await expectAndDismissToast(page, REFUSED);
+          await expect(sheetAssignmentName(sheet, "Staff")).toHaveCount(0);
+          expect(
+            await findMembership(staffId, person.username),
+          ).toBeUndefined();
+        });
 
-      await test.step("Adding an assignment is refused", async () => {
-        // care-staff belongs only to the "Staff" responsibility, as Staff.
-        await addAssignment(page, sheet, "Staff", "Member");
-        await expectAndDismissToast(page, REFUSED);
-        await expect(sheetAssignmentName(sheet, "Staff")).toHaveCount(0);
-        expect(await findMembership(staffId, person.username)).toBeUndefined();
-      });
+        await test.step("Removing an assignment is refused", async () => {
+          await deleteIcon(sheet, "Nurse").click();
+          await expectToast(page, REFUSED);
+          await expect(sheetAssignment(sheet, "Nurse")).toContainText("Member");
+        });
 
-      await test.step("Removing an assignment is refused", async () => {
-        await deleteIcon(sheet, "Nurse").click();
-        await expectToast(page, REFUSED);
-        await expect(sheetAssignment(sheet, "Nurse")).toContainText("Member");
-      });
-
-      await page.reload();
-      await expect(
-        sectionAssignment(page, "Nurse").getByText("Member", { exact: true }),
-      ).toBeVisible();
-      await expect(sectionAssignment(page, "Staff")).toHaveCount(0);
-      expect((await findMembership(nurseId, person.username))?.role.name).toBe(
-        "Member",
-      );
+        await page.reload();
+        await expect(
+          sectionAssignment(page, "Nurse").getByText("Member", { exact: true }),
+        ).toBeVisible();
+        await expect(sectionAssignment(page, "Staff")).toHaveCount(0);
+        expect(
+          (await findMembership(nurseId, person.username))?.role.name,
+        ).toBe("Member");
+      } finally {
+        await removeMembershipIfPresent(nurseId, person.username);
+        await removeMembershipIfPresent(staffId, person.username);
+      }
     });
   });
 
@@ -251,6 +261,7 @@ test.describe("Responsibility Assignments on a profile", () => {
       );
     } finally {
       await context.close();
+      await removeMembershipIfPresent(nurseId, person.username);
     }
   });
 
@@ -298,6 +309,8 @@ test.describe("Responsibility Assignments on a profile", () => {
       });
     } finally {
       await context.close();
+      await removeMembershipIfPresent(nurseId, person.username);
+      await removeMembershipIfPresent(doctorId, person.username);
     }
   });
 });
