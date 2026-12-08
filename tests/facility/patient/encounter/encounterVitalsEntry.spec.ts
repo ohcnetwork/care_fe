@@ -52,12 +52,22 @@ test.describe("Direct vitals entry", () => {
       await expect(sheet.getByText("Enter at least 1 reading.")).toBeVisible();
     });
 
-    await test.step("Save a pulse and a temperature in °F", async () => {
-      await sheet.getByRole("spinbutton", { name: "Pulse" }).fill("82");
-      await sheet.getByRole("spinbutton", { name: "Temperature" }).fill("99.1");
-      await sheet.getByRole("combobox", { name: "Temperature unit" }).click();
-      await page.getByRole("option", { name: "°F", exact: true }).click();
-      await sheet.getByRole("textbox", { name: "Note" }).fill(note);
+    await test.step("Flag a reading outside the normal range as it is typed", async () => {
+      const pulse = sheet.getByRole("textbox", { name: "Pulse", exact: true });
+      await pulse.fill("150");
+      await expect(sheet.getByText("Critically high")).toBeVisible();
+      await pulse.fill("82");
+      await expect(sheet.getByText("Critically high")).toHaveCount(0);
+    });
+
+    await test.step("Save blood pressure, a pulse and a temperature in °F", async () => {
+      await sheet.getByRole("textbox", { name: "Systolic" }).fill("128");
+      await sheet.getByRole("textbox", { name: "Diastolic" }).fill("84");
+      await sheet
+        .getByRole("textbox", { name: "Temperature", exact: true })
+        .fill("99.1");
+      await sheet.getByRole("button", { name: "°F", exact: true }).click();
+      await sheet.getByRole("textbox", { name: /^Note/ }).fill(note);
 
       const batch = page.waitForRequest(
         (request) =>
@@ -69,7 +79,7 @@ test.describe("Direct vitals entry", () => {
         await batch
       ).postDataJSON() as BatchRequestBody<ObservationDirectCreate>;
 
-      expect(body.requests).toHaveLength(2);
+      expect(body.requests).toHaveLength(4);
       for (const request of body.requests) {
         expect(request.url).toBe(`/api/v1/patient/${patientId}/observation/`);
         expect(request.body.encounter).toBe(encounterId);
@@ -83,6 +93,8 @@ test.describe("Direct vitals entry", () => {
           value.unit?.code,
         ]),
       ).toEqual([
+        ["8480-6", "128", "http://unitsofmeasure.org", "mm[Hg]"],
+        ["8462-4", "84", "http://unitsofmeasure.org", "mm[Hg]"],
         ["8867-4", "82", "http://unitsofmeasure.org", "/min"],
         ["8310-5", "99.1", "http://unitsofmeasure.org", "[degF]"],
       ]);
@@ -97,12 +109,20 @@ test.describe("Direct vitals entry", () => {
       ).toBeVisible();
     });
 
-    await test.step("Mark the pulse as entered in error", async () => {
+    await test.step("Show the details of the pulse and mark it as entered in error", async () => {
       await vitals
-        .getByRole("button", { name: "Mark 82 /min as entered in error" })
+        .getByRole("button", { name: "Details of Pulse, 82 /min" })
         .click();
+      const details = page.getByRole("dialog", { name: "Pulse" });
+      await expect(details).toContainText(note);
+      await expect(details).toContainText("Entered directly");
+      await details
+        .getByRole("button", { name: "Mark as entered in error" })
+        .click();
+
       const confirm = page.getByRole("alertdialog");
-      await expect(confirm).toContainText("Pulse: 82 /min");
+      await expect(confirm).toContainText("Pulse");
+      await expect(confirm).toContainText("82");
       await confirm
         .getByRole("button", { name: "Mark as entered in error" })
         .click();

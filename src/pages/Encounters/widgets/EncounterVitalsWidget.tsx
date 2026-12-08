@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import type { TFunction } from "i18next";
-import { History, Plus } from "lucide-react";
+import { Ban, History, Plus } from "lucide-react";
 import { ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -19,6 +19,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -56,6 +64,7 @@ import query from "@/Utils/request/query";
 import { formatDateTime, formatName } from "@/Utils/utils";
 
 import { formatRange, formatValue } from "@/components/Plots/plotAxis";
+import { PlotFlagChip } from "@/components/Plots/PlotFlagChip";
 import { PlotFlagGlyph } from "@/components/Plots/PlotFlagGlyph";
 import {
   classifyValue,
@@ -63,6 +72,7 @@ import {
   interpretationSeverity,
   matchQualifiedRange,
   normalBand,
+  type ReadingFlag as PlotReadingFlag,
   type RangeSubject,
   resolveReadingReference,
   toBands,
@@ -171,9 +181,9 @@ interface VitalRow {
   code: Code;
   codes: Code[];
   label: string;
+  /** The row's configuration: unit, ranges and precision. */
+  spec: VitalRowSpec;
   latest?: ObservationListRead;
-  /** The unit of the row's ranges, from its configuration. */
-  configuredUnit?: Code;
   unit?: string;
   range?: string;
   cells: Map<number, VitalCell>;
@@ -358,8 +368,8 @@ function buildMatrix(
       code,
       codes,
       label: spec.label || code.display || code.code,
+      spec,
       latest,
-      configuredUnit: spec.unit,
       unit: (latest ? readingValue(latest).unit : undefined) ?? spec.unit?.code,
       // The row's own ranges are in its unit, so they are not shown beside a
       // reading in another unit.
@@ -463,9 +473,10 @@ function VitalsMatrix({
     enabled: codes.length > 0,
   });
   const { patient, encounter } = usePlotSubject(patientId, encounterId);
+  const subject = useMemo(() => ({ patient, encounter }), [patient, encounter]);
   const { rows, columns } = useMemo(
-    () => buildMatrix(data?.results ?? [], specs, { patient, encounter }),
-    [specs, data?.results, patient, encounter],
+    () => buildMatrix(data?.results ?? [], specs, subject),
+    [specs, data?.results, subject],
   );
   const visibleColumns = columns.slice(0, VISIBLE_READINGS);
   const isAbnormal = (row: VitalRow) =>
@@ -504,7 +515,8 @@ function VitalsMatrix({
       )
     : undefined;
 
-  const hasActions = columns.length > 0 || canAdd;
+  // An empty panel offers the add action in its body instead.
+  const hasActions = columns.length > 0;
   const actions = hasActions ? (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
       {abnormalRows > 0 && (
@@ -559,6 +571,7 @@ function VitalsMatrix({
           patientId={patientId}
           encounterId={encounterId}
           entries={entries}
+          subject={subject}
         />
       )}
       <AlertDialog
@@ -573,23 +586,39 @@ function VitalsMatrix({
               {t("vitals_mark_entered_in_error_title")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {errorTarget &&
-                errorReading &&
-                t("vitals_mark_entered_in_error_description", {
-                  name: errorTarget.row.label,
-                  value: [errorReading.text, errorReading.unit]
-                    .filter(Boolean)
-                    .join(" "),
-                  time: formatDateTime(
-                    errorReading.observation.effective_datetime,
-                  ),
-                  user: formatName(
-                    errorReading.observation.data_entered_by ??
-                      errorReading.observation.created_by,
-                  ),
-                })}
+              {t("vitals_mark_entered_in_error_description")}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {errorTarget && errorReading && (
+            <div className="mx-4 mb-4 rounded-lg border border-border bg-muted-background px-3 py-2.5 text-sm md:mx-6 md:mb-6">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-medium text-foreground">
+                  {errorTarget.row.label}
+                </span>
+                <span className="text-base font-semibold whitespace-nowrap text-foreground tabular-nums">
+                  {errorReading.text}
+                  {(errorReading.observation.value.unit?.display ||
+                    errorReading.unit) && (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">
+                      {errorReading.observation.value.unit?.display ||
+                        errorReading.unit}
+                    </span>
+                  )}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {[
+                  formatDateTime(errorReading.observation.effective_datetime),
+                  t("vitals_entered_by", {
+                    name: formatName(
+                      errorReading.observation.data_entered_by ??
+                        errorReading.observation.created_by,
+                    ),
+                  }),
+                ].join(" · ")}
+              </p>
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={markError.isPending}>
               {t("cancel")}
@@ -621,9 +650,31 @@ function VitalsMatrix({
       ) : isError ? (
         <ClinicalListError isFetching={isFetching} onRetry={refetch} />
       ) : !columns.length ? (
-        <p className="p-2 text-sm text-soft-foreground">
-          {t("no_vitals_recorded")}
-        </p>
+        canAdd ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-1 py-1.5">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                {t("no_vitals_recorded")}
+              </p>
+              <p className="text-xs text-soft-foreground">
+                {t("vitals_empty_description")}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setAdding(true)}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t("vitals_add")}
+            </Button>
+          </div>
+        ) : (
+          <p className="p-2 text-sm text-soft-foreground">
+            {t("no_vitals_recorded")}
+          </p>
+        )
       ) : (
         <div className="-mx-2 -mb-2 min-w-0">
           <p className="px-3 pb-2 text-xs text-soft-foreground">
@@ -722,6 +773,7 @@ function VitalsMatrix({
                       <VitalMatrixCell
                         key={column.key}
                         cell={row.cells.get(column.key)}
+                        label={row.label}
                         rowUnit={row.unit}
                         latest={index === 0}
                         onMarkError={
@@ -756,17 +808,21 @@ function columnLabel(time: string, previous: string | undefined, t: TFunction) {
 
 function VitalMatrixCell({
   cell,
+  label,
   rowUnit,
   latest,
   onMarkError,
 }: {
   cell?: VitalCell;
+  /** The row's name, for the reading's details. */
+  label: string;
   rowUnit?: string;
   latest: boolean;
   /** Offered for readings entered directly, which can be corrected. */
   onMarkError?: (cell: VitalCell) => void;
 }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   if (!cell) {
     return (
       <td
@@ -780,25 +836,20 @@ function VitalMatrixCell({
       </td>
     );
   }
-  const reading = (
-    <span className="inline-flex items-center justify-end gap-1">
-      {cell.text}
-      {cell.unit && cell.unit !== rowUnit && (
-        <span className="whitespace-pre text-xs text-placeholder-foreground">
-          {" "}
-          {cell.unit}
-        </span>
-      )}
-      {cell.flag && (
-        <PlotFlagGlyph
-          flag={{
-            severity: cell.critical ? "critical" : "abnormal",
-            direction: cell.flag === "abnormal" ? undefined : cell.flag,
-          }}
-        />
-      )}
-    </span>
-  );
+  const flag: PlotReadingFlag | undefined = cell.flag
+    ? {
+        severity: cell.critical ? "critical" : "abnormal",
+        direction: cell.flag === "abnormal" ? undefined : cell.flag,
+        interpretation: cell.interpretation
+          ? { display: cell.interpretation }
+          : undefined,
+      }
+    : undefined;
+  const { observation } = cell;
+  const value = [cell.text, cell.unit].filter(Boolean).join(" ");
+  // As in the charts' reading details: the reading's own name for its unit.
+  const unitText = observation.value.unit?.display || cell.unit;
+  const canMarkError = !!onMarkError && !!observation.is_random;
   return (
     <td
       title={cell.interpretation}
@@ -826,21 +877,75 @@ function VitalMatrixCell({
             ),
       )}
     >
-      {onMarkError && cell.observation.is_random ? (
-        <button
-          type="button"
-          title={t("vitals_entered_directly_hint")}
-          aria-label={t("vitals_mark_entered_in_error_label", {
-            value: [cell.text, cell.unit].filter(Boolean).join(" "),
-          })}
-          onClick={() => onMarkError(cell)}
-          className="rounded-sm underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {reading}
-        </button>
-      ) : (
-        reading
-      )}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={t("vitals_reading_details", { name: label, value })}
+            className="-mx-1.5 -my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/5"
+          >
+            {cell.text}
+            {cell.unit && cell.unit !== rowUnit && (
+              <span className="text-xs font-normal text-placeholder-foreground">
+                {cell.unit}
+              </span>
+            )}
+            <PlotFlagGlyph flag={flag} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 gap-3 text-left">
+          <PopoverHeader className="gap-0.5">
+            <PopoverTitle className="text-sm font-semibold">
+              {label}
+            </PopoverTitle>
+            <PopoverDescription className="text-xs">
+              {formatDateTime(observation.effective_datetime)}
+            </PopoverDescription>
+          </PopoverHeader>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="text-2xl leading-none font-semibold text-foreground tabular-nums">
+              {cell.text}
+              {unitText && (
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  {unitText}
+                </span>
+              )}
+            </p>
+            <PlotFlagChip flag={flag} />
+          </div>
+          {observation.note && (
+            <p className="rounded-md bg-muted px-2 py-1.5 text-xs whitespace-pre-line text-foreground">
+              {observation.note}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {[
+              t("vitals_entered_by", {
+                name: formatName(
+                  observation.data_entered_by ?? observation.created_by,
+                ),
+              }),
+              observation.is_random && t("vitals_entered_directly"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {canMarkError && (
+            <Button
+              variant="destructive"
+              size="xs"
+              className="self-start"
+              onClick={() => {
+                setOpen(false);
+                onMarkError(cell);
+              }}
+            >
+              <Ban aria-hidden="true" />
+              {t("vitals_mark_entered_in_error")}
+            </Button>
+          )}
+        </PopoverContent>
+      </Popover>
     </td>
   );
 }
