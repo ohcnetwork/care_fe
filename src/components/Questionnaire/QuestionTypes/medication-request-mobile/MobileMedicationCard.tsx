@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -153,9 +154,14 @@ export function MobileMedicationCard({
     const frequency = describeFrequency(di);
     const bounds = getTimingBounds(di.timing?.repeat);
     const issue = getCopiedPeriodIssue(medication, step);
-    const administration = [di.site?.display, di.method?.display]
-      .filter(Boolean)
-      .join(" · ");
+    // Route, site and method, those that are set.
+    const administration = (["route", "site", "method"] as const).flatMap(
+      (field) => {
+        const display = di[field]?.display || di[field]?.code;
+        return display ? [{ field, display }] : [];
+      },
+    );
+    const instructions = di.additional_instruction ?? [];
     const open = (field: MobileField) => () => onOpenField(field, step);
     return (
       <div className="flex flex-col">
@@ -205,10 +211,32 @@ export function MobileMedicationCard({
         <MobileSettingRow
           id={`${id}-instructions-${step}`}
           label={t("instructions")}
-          value={di.additional_instruction
-            ?.map((instruction) => instruction.display)
-            .filter(Boolean)
-            .join(", ")}
+          stacked={instructions.length > 0}
+          value={
+            instructions.length ? (
+              // As in the desktop grid: each instruction a badge, the first
+              // two, then how many more.
+              <span className="flex min-w-0 flex-wrap gap-1">
+                {instructions.slice(0, 2).map((instruction) => (
+                  <Badge
+                    key={instruction.code}
+                    variant="pink"
+                    size="sm"
+                    className="max-w-full min-w-0 shrink"
+                  >
+                    <span className="truncate">
+                      {instruction.display || instruction.code}
+                    </span>
+                  </Badge>
+                ))}
+                {instructions.length > 2 && (
+                  <Badge variant="neutral" size="sm" className="shrink-0">
+                    {t("plus_count_more", { count: instructions.length - 2 })}
+                  </Badge>
+                )}
+              </span>
+            ) : undefined
+          }
           placeholder={t("no_instructions_selected")}
           readOnly={locked}
           onClick={open("instructions")}
@@ -216,8 +244,23 @@ export function MobileMedicationCard({
         <MobileSettingRow
           id={`${id}-administration-${step}`}
           label={t("route_site_method")}
-          value={di.route?.display}
-          sub={administration || undefined}
+          stacked={administration.length > 0}
+          value={
+            administration.length ? (
+              // One line each, named, the names in a column of their own: a
+              // long site wraps under itself, not under "Site".
+              <dl className="table border-separate border-spacing-y-0.5">
+                {administration.map(({ field, display }) => (
+                  <div key={field} className="table-row">
+                    <dt className="text-muted-foreground table-cell pe-3 font-normal">
+                      {t(field)}
+                    </dt>
+                    <dd className="table-cell wrap-break-word">{display}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : undefined
+          }
           placeholder={t("not_specified")}
           readOnly={locked}
           onClick={open("administration")}
@@ -371,118 +414,122 @@ export function MobileMedicationCard({
         {tapering ? (
           // A taper reads top to bottom, the way it's written: this step,
           // then the next, joined by a line down the step numbers.
-          <ol aria-label={t("dosage")} className="flex flex-col">
-            {steps.map((di, step) => {
-              const open = openStep === step;
-              const headId = `${id}-step-${step}`;
-              const panelId = `${id}-step-panel-${step}`;
-              const last = step === steps.length - 1;
-              return (
-                <li key={step} className="relative flex flex-col">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "bg-border absolute start-5 w-px -translate-x-1/2 rtl:translate-x-1/2",
-                      step === 0 ? "top-7" : "top-0",
-                      last && locked ? "h-7" : "bottom-0",
-                    )}
-                  />
-                  <Item
-                    asChild
-                    size="sm"
-                    className="min-h-14 flex-nowrap items-start px-1 text-left active:bg-muted"
-                  >
-                    <button
-                      type="button"
-                      id={headId}
-                      aria-expanded={open}
-                      aria-controls={open ? panelId : undefined}
-                      onClick={() => onOpenStepChange(open ? null : step)}
+          <div className="flex flex-col">
+            <ol aria-label={t("dosage")} className="flex flex-col">
+              {steps.map((di, step) => {
+                const open = openStep === step;
+                const headId = `${id}-step-${step}`;
+                const panelId = `${id}-step-panel-${step}`;
+                const last = step === steps.length - 1;
+                return (
+                  <li key={step} className="relative flex flex-col">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "bg-border absolute inset-s-3.5 w-px -translate-x-1/2 rtl:translate-x-1/2",
+                        step === 0 ? "top-5.5" : "top-0",
+                        // The line ends at the last step's number.
+                        last ? "h-5.5" : "bottom-0",
+                      )}
+                    />
+                    <Item
+                      asChild
+                      size="sm"
+                      className="min-h-14 flex-nowrap items-start px-0 text-left active:bg-muted"
                     >
-                      <span
-                        aria-hidden="true"
+                      <button
+                        type="button"
+                        id={headId}
+                        aria-expanded={open}
+                        aria-controls={open ? panelId : undefined}
+                        onClick={() => onOpenStepChange(open ? null : step)}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "relative flex size-6.5 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums",
+                            open
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "bg-background text-muted-foreground",
+                          )}
+                        >
+                          {step + 1}
+                        </span>
+                        {/* At least as tall as the number, so the title alone
+                          sits on its middle and the chevron with it. */}
+                        <ItemContent className="min-h-6 min-w-0 justify-center gap-0.5">
+                          <ItemTitle className="line-clamp-none">
+                            {step === 0
+                              ? t("dosage_step_number", { number: 1 })
+                              : t("then_dosage_step_number", {
+                                  number: step + 1,
+                                })}
+                          </ItemTitle>
+                          {!open && (
+                            <ItemDescription className="line-clamp-none tabular-nums">
+                              {stepSummary(di, step)}
+                            </ItemDescription>
+                          )}
+                        </ItemContent>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={cn(
+                            "text-muted-foreground mt-0.5 size-5 shrink-0 transition-transform motion-reduce:transition-none",
+                            open && "rotate-180",
+                          )}
+                        />
+                      </button>
+                    </Item>
+                    {open && (
+                      <div
+                        id={panelId}
+                        role="group"
+                        aria-labelledby={headId}
+                        // Space under the step, so the next step reads as
+                        // apart from it; the last one ends at the border.
                         className={cn(
-                          "relative flex size-8 shrink-0 items-center justify-center rounded-full border text-sm tabular-nums",
-                          open
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "bg-background text-muted-foreground",
+                          "flex flex-col ps-8.5",
+                          last ? "pb-1" : "pb-4",
                         )}
                       >
-                        {step + 1}
-                      </span>
-                      <ItemContent className="min-w-0 gap-0.5">
-                        <ItemTitle className="line-clamp-none">
-                          {step === 0
-                            ? t("dosage_step_number", { number: 1 })
-                            : t("then_dosage_step_number", {
-                                number: step + 1,
-                              })}
-                        </ItemTitle>
-                        {!open && (
-                          <ItemDescription className="line-clamp-none tabular-nums">
-                            {stepSummary(di, step)}
-                          </ItemDescription>
+                        {stepFields(di, step)}
+                        {!locked && (
+                          // Right under the step's fields, as part of the step;
+                          // quiet, as one doesn't remove a step often.
+                          <div className="flex justify-end border-t pt-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="lg"
+                              className="-me-1.5 max-w-full text-red-700 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-destructive/10 dark:hover:text-red-400"
+                              onClick={() => onRemoveStep(step)}
+                            >
+                              <Trash2
+                                aria-hidden="true"
+                                data-icon="inline-start"
+                              />
+                              <span className="truncate">
+                                {t("remove_dosage_step_number", {
+                                  number: step + 1,
+                                })}
+                              </span>
+                            </Button>
+                          </div>
                         )}
-                      </ItemContent>
-                      <ChevronDown
-                        aria-hidden="true"
-                        className={cn(
-                          "text-muted-foreground mt-1.5 size-5 shrink-0 transition-transform motion-reduce:transition-none",
-                          open && "rotate-180",
-                        )}
-                      />
-                    </button>
-                  </Item>
-                  {open && (
-                    <div
-                      id={panelId}
-                      role="group"
-                      aria-labelledby={headId}
-                      className="flex flex-col ps-10"
-                    >
-                      {stepFields(di, step)}
-                      {!locked && (
-                        <div className="flex justify-end border-t pt-2">
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="lg"
-                            className="max-w-full"
-                            onClick={() => onRemoveStep(step)}
-                          >
-                            <Trash2
-                              aria-hidden="true"
-                              data-icon="inline-start"
-                            />
-                            <span className="truncate">
-                              {t("remove_dosage_step_number", {
-                                number: step + 1,
-                              })}
-                            </span>
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-            {/* The open slot at the end of the line: the next step. */}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            {/* Under the timeline, across the card: the next step. */}
             {!locked && (
-              <li className="relative flex items-center gap-2.5 px-1 pt-4">
-                <span
-                  aria-hidden="true"
-                  className="bg-border absolute top-0 start-5 h-9 w-px -translate-x-1/2 rtl:translate-x-1/2"
-                />
-                <span
-                  aria-hidden="true"
-                  className="bg-background border-stronger-border relative size-8 shrink-0 rounded-full border border-dashed"
-                />
+              <div className="border-t pt-3">
                 <Button
                   type="button"
                   variant="outline"
                   size="lg"
-                  className="max-w-full min-w-0"
+                  className="w-full"
                   onClick={onAddStep}
                 >
                   <Plus aria-hidden="true" data-icon="inline-start" />
@@ -490,9 +537,9 @@ export function MobileMedicationCard({
                     {t("add_dosage_step_number", { number: steps.length + 1 })}
                   </span>
                 </Button>
-              </li>
+              </div>
             )}
-          </ol>
+          </div>
         ) : (
           steps[0] && (
             <div className="flex flex-col">
@@ -503,7 +550,7 @@ export function MobileMedicationCard({
                     type="button"
                     variant="outline"
                     size="lg"
-                    className="max-w-full"
+                    className="w-full"
                     onClick={onAddStep}
                   >
                     <Plus aria-hidden="true" data-icon="inline-start" />
@@ -545,7 +592,7 @@ export function MobileMedicationCard({
             <Item
               asChild
               size="sm"
-              className="min-h-14 flex-nowrap px-1 text-left active:bg-muted"
+              className="min-h-14 flex-nowrap text-left active:bg-muted"
             >
               <button type="button">
                 <ItemContent className="min-w-0 gap-0.5">
