@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
 import {
@@ -123,11 +124,17 @@ test.describe("Facility value sets", () => {
 
   test("customize an instance value set into a facility override", async ({
     page,
+    request,
   }) => {
     const parentSlug = "system-nutrients";
     const parentName = "Nutrients";
     const name = `${parentName} for facility ${Date.now()}`;
-    await deleteFacilityValueSetsBySlug(facilityId, parentSlug);
+    // A facility of its own: the override replaces Nutrients in every picker
+    // of its facility, and its slug is unique per facility, so another copy
+    // of this test would delete it or fail to create its own.
+    const { id: facilityId } = await createFacility(request);
+    const basePath = `/facility/${facilityId}/settings/valuesets`;
+    await page.goto(basePath);
 
     try {
       await test.step("Shared catalogue offers Preview and Customize per row", async () => {
