@@ -187,8 +187,9 @@ export function summarizeDose(
 }
 
 /**
- * A new taper/titration step: the previous step's unit, frequency,
- * instructions and route, with the amount and the duration left to fill in.
+ * A new taper/titration step: the previous step's unit, instructions and
+ * route, with the amount, the frequency (or as needed) and the duration left
+ * to fill in, as a step usually changes how often as well as how much.
  */
 export function nextDosageStep(
   previous?: MedicationRequestDosageInstruction,
@@ -198,13 +199,7 @@ export function nextDosageStep(
     previous.dose_and_rate?.dose_quantity?.unit ??
     previous.dose_and_rate?.dose_range?.high?.unit;
   return {
-    as_needed_boolean: previous.as_needed_boolean,
-    as_needed_for: previous.as_needed_for,
-    text: previous.text,
-    timing: previous.timing && {
-      ...previous.timing,
-      repeat: { ...previous.timing.repeat, ...timingBoundsToRepeat() },
-    },
+    as_needed_boolean: false,
     additional_instruction: previous.additional_instruction,
     route: previous.route,
     dose_and_rate: unit
