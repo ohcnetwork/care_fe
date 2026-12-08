@@ -206,7 +206,7 @@ function OrganizationSearchResults({
   };
 
   if (isLoading) return <LocationTreeSkeleton />;
-  if (isError) return <ErrorWithRetry onRetry={() => refetch()} />;
+  if (isError && !data) return <ErrorWithRetry onRetry={() => refetch()} />;
 
   const results = data?.results ?? [];
   if (!results.length) {
@@ -266,7 +266,6 @@ function OrganizationTree({
       queryParams: { parent: "", limit: 100 },
     }),
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
   });
 
   if (isError) return <ErrorWithRetry onRetry={() => refetch()} />;
