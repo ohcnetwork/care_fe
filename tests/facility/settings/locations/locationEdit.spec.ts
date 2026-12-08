@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   createLocation,
   createLocationHierarchy,
@@ -39,8 +40,12 @@ test.describe("Facility Location Edit", () => {
 
   test("Modify an existing location and verify its updates", async ({
     page,
+    request,
   }) => {
-    const locationName = faker.company.name();
+    // A facility of its own: the location is top-level, and turns Inactive.
+    facilityId = (await createFacility(request)).id;
+    await page.goto(`/facility/${facilityId}/settings/locations`);
+    const locationName = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
     const updatedDescription = faker.lorem.sentence();
     let newStatus: string;
     let newOperationalStatus: string;

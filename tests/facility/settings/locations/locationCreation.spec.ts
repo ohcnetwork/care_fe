@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   createLocation,
   createLocationHierarchy,
@@ -48,9 +49,15 @@ test.describe("Facility Location Creation", () => {
     await page.goto(`/facility/${facilityId}/settings/locations`);
   });
 
-  test("Add a new location with mandatory fields", async ({ page }) => {
+  test("Add a new location with mandatory fields", async ({
+    page,
+    request,
+  }) => {
+    // A facility of its own: the location is top-level, with a random status.
+    facilityId = (await createFacility(request)).id;
+    await page.goto(`/facility/${facilityId}/settings/locations`);
     const location = faker.helpers.arrayElement(locationTypes);
-    const locationName = faker.company.name();
+    const locationName = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
     const status = faker.helpers.arrayElement(statusOptions);
     const operationalStatus = faker.helpers.arrayElement(
       operationalStatusOptions,
@@ -116,9 +123,12 @@ test.describe("Facility Location Creation", () => {
     });
   });
 
-  test("Add a new location with all fields", async ({ page }) => {
+  test("Add a new location with all fields", async ({ page, request }) => {
+    // A facility of its own: the location is top-level, with a random status.
+    facilityId = (await createFacility(request)).id;
+    await page.goto(`/facility/${facilityId}/settings/locations`);
     const location = faker.helpers.arrayElement(locationTypes);
-    const locationName = faker.company.name();
+    const locationName = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
     const locationDescription = faker.lorem.sentence();
     const status = faker.helpers.arrayElement(statusOptions);
     const operationalStatus = faker.helpers.arrayElement(

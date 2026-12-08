@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 
+import { createFacility } from "tests/helper/facilitySeed";
 import { ensureTokenCategory } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
-import { getFacilityId } from "tests/support/facilityId";
 
 /** The API's resource type of each section of the token category page. */
 const resourceTypeKeys = {
@@ -35,14 +35,16 @@ test.describe("Token Category Edit - Permission Tests", () => {
     // Generate data for updates
     updatedName = faker.company.name();
     updatedShorthand = faker.string.alphanumeric(4).toUpperCase();
-    facilityId = getFacilityId();
   });
 
   test.describe("Admin Access", () => {
     // Use admin authenticated state
     test.use({ storageState: "tests/.auth/user.json" });
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, request }) => {
+      // A facility of its own: the tests rename categories and change the
+      // facility's default category, which other specs' tokens use.
+      facilityId = (await createFacility(request)).id;
       // Create a token category to edit / view
       await page.goto(`/facility/${facilityId}/settings/token_category`);
       await expect(
@@ -128,7 +130,7 @@ test.describe("Token Category Edit - Permission Tests", () => {
       const previousDefault = await ensureTokenCategory(
         request,
         resourceTypeKeys[resourceType],
-        { default: true },
+        { facilityId, default: true },
       );
       const section = page.getByRole("region", {
         name: resourceType,
