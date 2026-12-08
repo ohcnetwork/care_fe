@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
+import { createTestPatient } from "tests/helper/patient";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -22,6 +22,8 @@ test("lists patient-linked delivery orders as medication returns", async ({
     throw new Error(`Could not find location ID in ${pharmacyPath}`);
   }
 
+  // A patient of its own, so the fixture patient gets no return.
+  const patientId = await createTestPatient("E2E Return");
   const returnName = `Medication return ${faker.string.alphanumeric(10)}`;
   const response = await page.request.post(
     `${getApiUrl()}/api/v1/facility/${facilityId}/order/delivery/`,
@@ -31,7 +33,7 @@ test("lists patient-linked delivery orders as medication returns", async ({
         name: returnName,
         status: "draft",
         destination: locationId,
-        patient: getPatientId(),
+        patient: patientId,
         extensions: {},
       },
     },
@@ -45,7 +47,7 @@ test("lists patient-linked delivery orders as medication returns", async ({
   const returnRow = page.getByRole("row").filter({ hasText: returnName });
   await expect(returnRow).toBeVisible();
   const patient = await page.request.get(
-    `${getApiUrl()}/api/v1/patient/${getPatientId()}/`,
+    `${getApiUrl()}/api/v1/patient/${patientId}/`,
     { headers: getApiHeaders() },
   );
   await expect(patient).toBeOK();

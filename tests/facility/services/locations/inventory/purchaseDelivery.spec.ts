@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, type Page, test } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createResourceCategory, createTagConfig } from "tests/helper/billing";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   createPurchaseOrder,
   createSupplier,
@@ -9,6 +10,7 @@ import {
   seedStock,
   setDeliveryOrderStatus,
 } from "tests/helper/inventory";
+import { createLocation } from "tests/helper/locations";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import {
   addInternalDeliveryItem,
@@ -463,7 +465,11 @@ test.describe("Purchase deliveries", () => {
         ),
       ),
     );
-    const order = await createDeliveryOrder({ destination: pharmacy.id });
+    const supplier = await createSupplier();
+    const order = await createDeliveryOrder({
+      destination: pharmacy.id,
+      supplier: supplier.id,
+    });
     const products: Record<string, string> = {};
     for (const [knowledge, quantity] of [
       [damaged, 4],
@@ -583,6 +589,13 @@ test.describe("Purchase deliveries", () => {
         `${locationPath(pharmacy.id)}/inventory/external/deliveries/incoming`,
       );
       await page.getByRole("tab", { name: "Completed" }).click();
+      // Other specs complete deliveries to the Pharmacy all the time.
+      await chooseAutocompleteOption(
+        page,
+        page.getByRole("combobox").filter({ hasText: "Search by supplier" }),
+        "Search vendor",
+        supplier.name,
+      );
       await expect(orderRow(page, order.name)).toContainText("Completed");
     });
 
@@ -733,37 +746,52 @@ test.describe("Purchase deliveries", () => {
 
   test("finds a delivery by supplier and reads its details and tags", async ({
     page,
+    request,
   }) => {
-    const pharmacy = await getPharmacyLocation(facilityId);
     const stamp = faker.string.alphanumeric(8);
+    // A store of its own facility: the unfiltered list then holds only these
+    // two deliveries, however many other specs add to the shared Pharmacy.
+    const storeFacilityId = (await createFacility(request)).id;
+    const store = await createLocation(request, storeFacilityId, {
+      name: `E2E Store ${stamp}`,
+      inventoryUsage: "store",
+    });
     const [supplier, otherSupplier] = await Promise.all([
       createSupplier(),
       createSupplier(),
     ]);
     const order = await createDeliveryOrder({
-      destination: pharmacy.id,
+      facilityId: storeFacilityId,
+      destination: store.id,
       supplier: supplier.id,
       name: `E2E Find delivery ${stamp}`,
       note: `Invoice INV-${stamp}`,
     });
     const otherOrder = await createDeliveryOrder({
-      destination: pharmacy.id,
+      facilityId: storeFacilityId,
+      destination: store.id,
       supplier: otherSupplier.id,
       name: `E2E Other delivery ${stamp}`,
     });
-    const productKnowledge = await createProductKnowledge();
+    const productKnowledge = await createProductKnowledge(
+      undefined,
+      storeFacilityId,
+    );
     await addPurchaseDeliveryItem(order.id, {
-      productId: await createProduct({ productKnowledge }),
+      productId: await createProduct({
+        productKnowledge,
+        facilityId: storeFacilityId,
+      }),
       quantity: 2,
     });
-    const tag = await createTagConfig(facilityId, {
+    const tag = await createTagConfig(storeFacilityId, {
       resource: "supply_delivery_order",
       display: `E2E Delivery tag ${stamp}`,
     });
 
     await test.step("Search by supplier leaves only that supplier's deliveries", async () => {
       await page.goto(
-        `${locationPath(pharmacy.id)}/inventory/external/deliveries/incoming`,
+        `${locationPath(store.id, storeFacilityId)}/inventory/external/deliveries/incoming`,
       );
       await expect(orderRow(page, otherOrder.name)).toBeVisible();
       await chooseAutocompleteOption(
@@ -776,7 +804,7 @@ test.describe("Purchase deliveries", () => {
       await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
       const row = orderRow(page, order.name);
       await expect(row).toContainText(supplier.name);
-      await expect(row).toContainText("Pharmacy");
+      await expect(row).toContainText(store.name);
       await expect(row).toContainText("Draft");
       await expect(row).toContainText("Admin User");
       await row.getByRole("link", { name: "View Details" }).click();
@@ -786,7 +814,7 @@ test.describe("Purchase deliveries", () => {
       await expect(
         page.getByRole("heading", { name: order.name, exact: true }),
       ).toBeVisible();
-      await expect(detailValue(page, "Deliver To")).toHaveText("Pharmacy");
+      await expect(detailValue(page, "Deliver To")).toHaveText(store.name);
       await expect(detailValue(page, "Supplier")).toHaveText(supplier.name);
       await expect(detailValue(page, "Status")).toHaveText("Draft");
       await expect(detailValue(page, "Note")).toHaveText(
