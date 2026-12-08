@@ -118,90 +118,96 @@ test.describe("Manage departments/teams association to an encounter", () => {
   });
 
   test("An added department is listed and cannot be added again", async ({
-    page,
+    browser,
     request,
   }) => {
-    // With the admin's only department (Administration) already linked, the
-    // picker selects nothing for the admin when the sheet opens.
+    // A user of its own, whose only department is Administration: with it
+    // already linked, the picker selects nothing when the sheet opens. (The
+    // admin's departments are shared, so other tests can change them.)
+    const user = await createRoleUser({ role: "Facility Admin" });
     const administrationId = await facilityRootOrganizationId(facilityId);
     await apiRequest(`/api/v1/encounter/${encounterId}/organizations_add/`, {
       body: { organization: administrationId },
     });
     const department = await createDepartment(request, facilityId);
-
-    await test.step("Nothing selected: Add Organizations is disabled", async () => {
-      await openDepartmentsDialog(page);
-      await expect(
-        dialog(page).getByText(
-          "Add or remove organizations from this encounter",
-        ),
-      ).toBeVisible();
-      await expect(dialog(page)).toContainText(
-        "Current OrganizationsAdministration",
-      );
-      await expect(departmentCards(dialog(page))).toHaveCount(0);
-      await expect(
-        dialog(page).getByRole("button", { name: "Add Organizations" }),
-      ).toBeDisabled();
-    });
-
-    await test.step("A linked department is marked Linked and cannot be picked", async () => {
-      await departmentTrigger(dialog(page)).click();
-      const linked = await pickerRow(page, "Administration");
-      await expect(linked.getByText("Linked", { exact: true })).toBeVisible();
-      await expect(
-        linked.getByRole("checkbox", { name: "Administration", exact: true }),
-      ).toBeDisabled();
-      // With nothing picked, the picker offers Close rather than Done.
-      await page.keyboard.press("Escape");
-      await expect(
-        page.getByRole("combobox", { name: "Search departments" }),
-      ).toBeHidden();
-      await expect(dialog(page)).toBeVisible();
-    });
-
-    await test.step("Add the new department", async () => {
-      await selectDepartment(page, dialog(page), department.name, {
-        multiple: true,
+    const { context, page } = await newSignedInPage(browser, user);
+    try {
+      await test.step("Nothing selected: Add Organizations is disabled", async () => {
+        await openDepartmentsDialog(page);
+        await expect(
+          dialog(page).getByText(
+            "Add or remove organizations from this encounter",
+          ),
+        ).toBeVisible();
+        await expect(dialog(page)).toContainText(
+          "Current OrganizationsAdministration",
+        );
+        await expect(departmentCards(dialog(page))).toHaveCount(0);
+        await expect(
+          dialog(page).getByRole("button", { name: "Add Organizations" }),
+        ).toBeDisabled();
       });
-      await expect(departmentCards(dialog(page))).toHaveText([
-        new RegExp(department.name),
-      ]);
-      await dialog(page)
-        .getByRole("button", { name: "Add Organizations" })
-        .click();
-      await expectToast(page, "Organization added successfully");
-      await expect(dialog(page)).toBeHidden();
-      expect(await encounterDepartmentIds()).toEqual(
-        expect.arrayContaining([administrationId, department.id]),
-      );
-    });
 
-    await test.step("The panel and Current Organizations list it", async () => {
-      await page.getByRole("tab", { name: "Details", exact: true }).click();
-      await expect(
-        departmentsPanel(page).getByText(department.name, { exact: true }),
-      ).toBeVisible();
-      await expect(
-        departmentsPanel(page).getByText("Administration", { exact: true }),
-      ).toBeVisible();
-      await page.reload();
-      await departmentsPanel(page)
-        .getByRole("button", { name: "Update Department" })
-        .click();
-      await expect(dialog(page)).toHaveText(
-        new RegExp(`Current Organizations[\\s\\S]*${department.name}`),
-      );
-    });
+      await test.step("A linked department is marked Linked and cannot be picked", async () => {
+        await departmentTrigger(dialog(page)).click();
+        const linked = await pickerRow(page, "Administration");
+        await expect(linked.getByText("Linked", { exact: true })).toBeVisible();
+        await expect(
+          linked.getByRole("checkbox", { name: "Administration", exact: true }),
+        ).toBeDisabled();
+        // With nothing picked, the picker offers Close rather than Done.
+        await page.keyboard.press("Escape");
+        await expect(
+          page.getByRole("combobox", { name: "Search departments" }),
+        ).toBeHidden();
+        await expect(dialog(page)).toBeVisible();
+      });
 
-    await test.step("The picker now marks it Linked", async () => {
-      await departmentTrigger(dialog(page)).click();
-      const row = await pickerRow(page, department.name);
-      await expect(row.getByText("Linked", { exact: true })).toBeVisible();
-      await expect(
-        row.getByRole("checkbox", { name: department.name, exact: true }),
-      ).toBeDisabled();
-    });
+      await test.step("Add the new department", async () => {
+        await selectDepartment(page, dialog(page), department.name, {
+          multiple: true,
+        });
+        await expect(departmentCards(dialog(page))).toHaveText([
+          new RegExp(department.name),
+        ]);
+        await dialog(page)
+          .getByRole("button", { name: "Add Organizations" })
+          .click();
+        await expectToast(page, "Organization added successfully");
+        await expect(dialog(page)).toBeHidden();
+        expect(await encounterDepartmentIds()).toEqual(
+          expect.arrayContaining([administrationId, department.id]),
+        );
+      });
+
+      await test.step("The panel and Current Organizations list it", async () => {
+        await page.getByRole("tab", { name: "Details", exact: true }).click();
+        await expect(
+          departmentsPanel(page).getByText(department.name, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          departmentsPanel(page).getByText("Administration", { exact: true }),
+        ).toBeVisible();
+        await page.reload();
+        await departmentsPanel(page)
+          .getByRole("button", { name: "Update Department" })
+          .click();
+        await expect(dialog(page)).toHaveText(
+          new RegExp(`Current Organizations[\\s\\S]*${department.name}`),
+        );
+      });
+
+      await test.step("The picker now marks it Linked", async () => {
+        await departmentTrigger(dialog(page)).click();
+        const row = await pickerRow(page, department.name);
+        await expect(row.getByText("Linked", { exact: true })).toBeVisible();
+        await expect(
+          row.getByRole("checkbox", { name: department.name, exact: true }),
+        ).toBeDisabled();
+      });
+    } finally {
+      await context.close();
+    }
   });
 
   test("Linking a department gives its members access to the encounter", async ({

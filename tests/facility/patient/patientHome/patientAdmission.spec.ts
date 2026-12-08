@@ -20,6 +20,7 @@ import { createLocationHierarchy } from "tests/helper/locations";
 import { createTestPatient } from "tests/helper/patient";
 import { openPatientHome } from "tests/helper/patientHome";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { apiStorageState, createRoleUser } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -198,6 +199,16 @@ const visibleText = (page: Page, text: string) =>
   page.getByText(text).filter({ visible: true }).first();
 
 test.describe("Patient admission", () => {
+  // A Facility Admin of its own, whose only department is Administration,
+  // so the department picker starts with it. (The admin's departments are
+  // shared, so other tests can change them.)
+  test.use({
+    storageState: async ({ baseURL }, use) => {
+      const user = await createRoleUser({ role: "Facility Admin" });
+      await use(await apiStorageState(user, baseURL));
+    },
+  });
+
   let facilityId: string;
   let patientId: string;
 

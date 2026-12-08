@@ -7,14 +7,10 @@ import {
 import { visibleText } from "tests/helper/clinicalRecordsUi";
 import { listProcedures, seedProcedures } from "tests/helper/procedure";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
-import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// Each test draws from its own codes so rows never collide across tests;
-// the form lists the newest record first, so `.first()` is this run's row.
 const RECORD_PROCEDURES = ["Tonsillectomy", "Cholecystectomy", "Hernia repair"];
 const REMOVE_PROCEDURES = ["Colonoscopy", "Total knee replacement"];
 const HISTORY_PROCEDURES = ["Caesarean section", "Extraction of cataract"];
@@ -56,10 +52,13 @@ test.describe("Procedure Questionnaire", () => {
   let encounterId: string;
   let questionnaireUrl: string;
 
-  test.beforeEach(() => {
+  // An encounter per test: the form loads every saved procedure of the
+  // encounter, so a shared one would also list (and let the test change)
+  // the rows of other tests.
+  test.beforeEach(async () => {
     facilityId = getFacilityId();
-    patientId = getPatientId();
-    encounterId = getEncounterId();
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
     questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/procedure`;
   });
 
@@ -166,16 +165,15 @@ test.describe("Procedure Questionnaire", () => {
   test("lists recorded procedures in clinical history", async ({ page }) => {
     const procedureName = faker.helpers.arrayElement(HISTORY_PROCEDURES);
     // Its own patient, so the list holds only this run's procedure.
-    const own = await createQuestionnaireEncounter(facilityId);
     await seedProcedure(
-      own.patientId,
-      own.encounterId,
+      patientId,
+      encounterId,
       procedureName,
       `History ${faker.string.alphanumeric(10)}`,
     );
 
     await page.goto(
-      `/facility/${facilityId}/patient/${own.patientId}/history/procedures`,
+      `/facility/${facilityId}/patient/${patientId}/history/procedures`,
     );
 
     const tab = pastProcedures(page);

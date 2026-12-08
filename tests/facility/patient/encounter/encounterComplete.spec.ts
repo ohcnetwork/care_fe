@@ -12,6 +12,7 @@ import {
   sidePanelTab,
   statusBadge,
 } from "tests/facility/patient/encounter/encounterLifecycle";
+import { createTestEncounter } from "tests/helper/encounter";
 import {
   assignLocationToEncounter,
   createLocationHierarchy,
@@ -19,8 +20,6 @@ import {
 import { apiRequest } from "tests/helper/roleUser";
 import { createTestAppointment } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
-
-import type { EncounterRead } from "@/types/emr/encounter/encounter";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -170,21 +169,9 @@ test.describe("Complete an encounter", () => {
         patientNamePrefix: "Encounter Complete",
       },
     );
-    const { id: encounterId } = await apiRequest<EncounterRead>(
-      "/api/v1/encounter/",
-      {
-        body: {
-          patient: patientId,
-          facility: facilityId,
-          status: "in_progress",
-          encounter_class: "amb",
-          period: { start: new Date().toISOString() },
-          priority: "routine",
-          organizations: [],
-          appointment: appointment.id,
-        },
-      },
-    );
+    const encounterId = await createTestEncounter(facilityId, patientId, {
+      appointment: appointment.id,
+    });
     const bar = page.locator('[data-cy="encounter-appointment-bar"]');
     const barActions = bar.getByRole("group", {
       name: "Encounter Actions",

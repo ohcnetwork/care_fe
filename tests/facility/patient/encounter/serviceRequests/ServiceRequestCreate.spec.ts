@@ -15,6 +15,7 @@ import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 import {
   ACTIVITY_DEFINITIONS,
+  categoryDefinition,
   createServiceRequest,
   reportTypeCombobox,
   rootCategory,
@@ -424,7 +425,7 @@ test.describe("Patient Service Request Tab", () => {
     const tree = page.getByRole("tree");
     const labTests = await rootCategory(page, "Lab Tests");
     await labTests.getByRole("button", { name: "Expand Lab Tests" }).click();
-    await tree.getByRole("checkbox", { name: first, exact: true }).check();
+    await (await categoryDefinition(page, first)).check();
     const cards = block.locator('[data-slot="collapsible"]');
     await expect(cards.filter({ hasText: first })).toBeVisible();
 
@@ -440,7 +441,7 @@ test.describe("Patient Service Request Tab", () => {
       exact: true,
     });
     try {
-      await tree.getByRole("checkbox", { name: second, exact: true }).check();
+      await (await categoryDefinition(page, second)).check();
       await expect.poll(details.count).toBe(1);
       await page.getByRole("button", { name: /^Done\b/ }).click();
       await expect(save).toBeDisabled();
@@ -645,10 +646,7 @@ test.describe("Patient Service Request Tab", () => {
     await page.unroute(categoryDefinitions);
     await tree.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(
-      tree.getByRole("checkbox", {
-        name: ACTIVITY_DEFINITIONS[0],
-        exact: true,
-      }),
+      await categoryDefinition(page, ACTIVITY_DEFINITIONS[0]),
     ).toBeVisible();
     await expect(tree.getByText("Couldn't load these options.")).toBeHidden();
   });

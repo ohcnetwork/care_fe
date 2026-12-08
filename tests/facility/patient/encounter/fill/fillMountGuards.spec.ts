@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { type Page, expect, test } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -112,26 +113,10 @@ async function createEncounter(
     throw new Error(`No organization found for facility ${facilityId}`);
   }
 
-  const res = await fetch(`${apiBaseUrl()}/api/v1/encounter/`, {
-    method: "POST",
-    headers: adminApiHeaders(),
-    body: JSON.stringify({
-      patient: patientId,
-      facility: facilityId,
-      status: "in_progress",
-      encounter_class: "amb",
-      period: { start: new Date().toISOString() },
-      priority: "routine",
-      organizations: [organizationId],
-    }),
+  // The helper retries the facility's encounter-create lock.
+  return createTestEncounter(facilityId, patientId, {
+    organizations: [organizationId],
   });
-  if (!res.ok) {
-    throw new Error(
-      `Failed to create encounter: ${res.status} — ${await res.text()}`,
-    );
-  }
-  const data = (await res.json()) as { id: string };
-  return data.id;
 }
 
 test.describe("Fill mount guards", () => {

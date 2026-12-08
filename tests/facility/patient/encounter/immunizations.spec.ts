@@ -231,6 +231,7 @@ test.describe("Encounter immunizations", () => {
     page,
     request,
   }) => {
+    test.slow();
     const series = `Policy ${faker.string.uuid()}`;
     const policy = dosePolicy(series, 20);
     const oversizedPolicy = dosePolicy(series, 21);
@@ -269,7 +270,11 @@ test.describe("Encounter immunizations", () => {
     await expect(preview).toContainText("Due 29 Jan 2026");
 
     const [response] = await Promise.all([
-      page.waitForResponse((response) => isBatch(response.request())),
+      // Twenty creates in one batch can take longer than the default wait
+      // on a busy backend.
+      page.waitForResponse((response) => isBatch(response.request()), {
+        timeout: 30_000,
+      }),
       dialog.getByRole("button", { name: "Add 20 recommendations" }).click(),
     ]);
     expect(response.ok()).toBeTruthy();
