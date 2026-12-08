@@ -47,7 +47,7 @@ test.describe("Facility Device Edit", () => {
     await page.getByRole("link", { name: "Edit", exact: true }).click();
 
     // Generate new random data for all editable fields
-    const newDeviceName = faker.commerce.productName();
+    const newDeviceName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
     const newUserFriendlyName = faker.word.words(2);
     const newIdentifier = faker.string.alphanumeric(10);
     const newManufacturer = faker.company.name();
@@ -308,7 +308,7 @@ test.describe("Facility Device Edit", () => {
     await page.getByRole("link", { name: "Edit", exact: true }).click();
 
     // Make some changes
-    const newDeviceName = faker.commerce.productName();
+    const newDeviceName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
     const registeredNameInput = page.getByRole("textbox", {
       name: "Registered Name *",
     });

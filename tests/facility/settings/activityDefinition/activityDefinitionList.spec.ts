@@ -28,17 +28,18 @@ test.beforeAll(() => {
 
 /**
  * Convenience wrapper to filter and verify activity definition table content
+ * in the created definition's own category
  */
 async function filterAndVerify(
   page: Page,
   filterType: "status" | "classification",
   filterValue: string,
-  createdADTitle: string,
+  createdAD: { title: string; categorySlug: string },
 ) {
-  const url = `/facility/${facilityId}/settings/activity_definitions/categories/${categorySlug}`;
+  const url = `/facility/${facilityId}/settings/activity_definitions/categories/${createdAD.categorySlug}`;
   const filterLabel = filterType === "status" ? /status/i : /category/i;
   await applyTableFilter(page, url, filterLabel, filterValue);
-  await verifyTableBadges(page, filterValue, createdADTitle);
+  await verifyTableBadges(page, filterValue, createdAD.title);
 }
 
 test.describe("Activity Definition List", () => {
@@ -50,7 +51,7 @@ test.describe("Activity Definition List", () => {
         status: "Draft",
       });
 
-      await filterAndVerify(page, "status", "Draft", draftAD.title);
+      await filterAndVerify(page, "status", "Draft", draftAD);
     });
 
     test("should filter activity definitions by active status", async ({
@@ -60,7 +61,7 @@ test.describe("Activity Definition List", () => {
         status: "Active",
       });
 
-      await filterAndVerify(page, "status", "Active", activeAD.title);
+      await filterAndVerify(page, "status", "Active", activeAD);
     });
 
     test("should filter activity definitions by retired status", async ({
@@ -75,7 +76,7 @@ test.describe("Activity Definition List", () => {
         },
       );
 
-      await filterAndVerify(page, "status", "Retired", retiredAD.title);
+      await filterAndVerify(page, "status", "Retired", retiredAD);
     });
 
     test("should filter activity definitions by unknown status", async ({
@@ -90,7 +91,7 @@ test.describe("Activity Definition List", () => {
         },
       );
 
-      await filterAndVerify(page, "status", "Unknown", unknownAD.title);
+      await filterAndVerify(page, "status", "Unknown", unknownAD);
     });
   });
 
@@ -108,12 +109,7 @@ test.describe("Activity Definition List", () => {
         },
       );
 
-      await filterAndVerify(
-        page,
-        "classification",
-        "Laboratory",
-        laboratoryAD.title,
-      );
+      await filterAndVerify(page, "classification", "Laboratory", laboratoryAD);
     });
 
     test("should filter activity definitions by imaging classification", async ({
@@ -129,7 +125,7 @@ test.describe("Activity Definition List", () => {
         },
       );
 
-      await filterAndVerify(page, "classification", "Imaging", imagingAD.title);
+      await filterAndVerify(page, "classification", "Imaging", imagingAD);
     });
 
     test("should filter activity definitions by procedure classification", async ({
@@ -145,12 +141,7 @@ test.describe("Activity Definition List", () => {
         },
       );
 
-      await filterAndVerify(
-        page,
-        "classification",
-        "Procedure",
-        surgicalAD.title,
-      );
+      await filterAndVerify(page, "classification", "Procedure", surgicalAD);
     });
 
     test("should filter activity definitions by counselling classification", async ({
@@ -170,7 +161,7 @@ test.describe("Activity Definition List", () => {
         page,
         "classification",
         "Counselling",
-        counsellingAD.title,
+        counsellingAD,
       );
     });
   });
@@ -184,7 +175,7 @@ test.describe("Activity Definition List", () => {
     });
 
     await page.goto(
-      `/facility/${facilityId}/settings/activity_definitions/categories/${categorySlug}`,
+      `/facility/${facilityId}/settings/activity_definitions/categories/${testAD.categorySlug}`,
     );
     await clearFilter(page);
     await page
@@ -284,7 +275,7 @@ test.describe("Activity Definition List", () => {
     });
 
     await page.goto(
-      `/facility/${facilityId}/settings/activity_definitions/categories/${categorySlug}`,
+      `/facility/${facilityId}/settings/activity_definitions/categories/${testAD.categorySlug}`,
     );
     await clearFilter(page);
     await page

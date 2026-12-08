@@ -48,7 +48,7 @@ test.describe("Device Organization Association", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    deviceName = faker.commerce.productName();
+    deviceName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
 
     // Create a device first
     await page.goto(`/facility/${facilityId}/settings/devices`);

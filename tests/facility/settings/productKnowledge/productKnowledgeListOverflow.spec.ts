@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, Locator, Page, test } from "@playwright/test";
+import { openTopLevelCategory } from "tests/helper/productKnowledge";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -69,8 +70,7 @@ test.describe("Product Knowledge list with long values", () => {
   });
 
   async function openCategory(page: Page) {
-    await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-    await page.getByRole("heading", { name: "Medications" }).click();
+    await openTopLevelCategory(page, "Medications", facilityId);
   }
 
   test("desktop table keeps long values within the table", async ({ page }) => {

@@ -77,7 +77,9 @@ test.describe("Specimen Definitions Create", () => {
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
 
-    definitionTitle = faker.science.chemicalElement().name;
+    // Unique, and picked by its exact name: element names repeat and nest
+    // ("Tin" is in "Platinum").
+    definitionTitle = `${faker.science.chemicalElement().name} ${faker.string.alphanumeric(6)}`;
     definitionDescription = faker.lorem.sentence();
     const randomHex = faker.string
       .hexadecimal({ length: MIN_SLUG_LENGTH, prefix: "" })
@@ -242,7 +244,13 @@ test.describe("Specimen Definitions Create", () => {
     await expect(tableBody).toContainText(status);
 
     // Navigate to View page to verify all details
-    await page.getByRole("link", { name: /view/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /view/i })
+      .click();
 
     // Verify all fields on detail page
     await expect(
@@ -331,7 +339,13 @@ test.describe("Specimen Definitions Create", () => {
     await expect(tableBody).toContainText(status);
 
     // Navigate to View page to verify all details
-    await page.getByRole("link", { name: /view/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /view/i })
+      .click();
 
     // Verify all fields on detail page
     await expect(

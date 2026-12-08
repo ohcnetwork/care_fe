@@ -33,7 +33,7 @@ test.describe("Specimen Definitions Edit", () => {
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
 
-    definitionTitle = faker.company.name();
+    definitionTitle = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
     definitionDescription = faker.lorem.sentence();
     const randomHex = faker.string
       .hexadecimal({ length: MIN_SLUG_LENGTH, prefix: "" })
@@ -79,7 +79,13 @@ test.describe("Specimen Definitions Edit", () => {
       .getByRole("textbox", { name: "Search definitions" })
       .fill(definitionTitle);
 
-    await page.getByRole("link", { name: /edit/i }).first().click();
+    await page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: definitionTitle, exact: true }),
+      })
+      .getByRole("link", { name: /edit/i })
+      .click();
 
     // Edit all fields
     await page

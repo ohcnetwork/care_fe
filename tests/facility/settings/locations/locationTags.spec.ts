@@ -69,7 +69,7 @@ test.describe("Facility Location Tags", () => {
     page,
   }) => {
     const tagName = `Loc Tag ${Date.now()}`;
-    const locationName = faker.company.name();
+    const locationName = `${faker.company.name()} ${faker.string.alphanumeric(6)}`;
 
     await test.step("Create a location tag config", async () => {
       await page.goto(`/facility/${facilityId}/settings/tag_config`);
