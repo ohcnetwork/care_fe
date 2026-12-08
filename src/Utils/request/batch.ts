@@ -185,6 +185,37 @@ export function batchQuery<T = unknown>(
 }
 
 /**
+ * Calls the batch request API, outside a hook. {@link useBatchRequest} uses
+ * it, and the same error handling applies.
+ */
+export async function callBatchRequest(
+  requests: BatchRequestObject[],
+  { silent = false }: { silent?: boolean } = {},
+) {
+  try {
+    return await mutate(batchRequestApi)(buildBatchRequestBody(requests));
+  } catch (error) {
+    // Re-throw any error that is not a batch response so the global
+    // error handler and the caller handle it as usual.
+    if (!(error instanceof HTTPError) || !isBatchResponse(error.cause)) {
+      throw error;
+    }
+
+    if (!silent) {
+      handleBatchSubErrors(error.cause.results);
+    }
+
+    // We still need to throw so the caller treats this mutation as failed.
+    throw new HTTPError({
+      message: "Batch Request Failed",
+      status: error.status,
+      silent: true,
+      cause: error.cause,
+    });
+  }
+}
+
+/**
  * A hook to call the batch request API.
  *
  * The backend runs all the given requests in series in one atomic
@@ -226,29 +257,8 @@ export function useBatchRequest<TError = DefaultError, TContext = unknown>(
 
   return useMutation(
     {
-      mutationFn: async (requests: BatchRequestObject[]) => {
-        try {
-          return await mutate(batchRequestApi)(buildBatchRequestBody(requests));
-        } catch (error) {
-          // Re-throw any error that is not a batch response so the global
-          // error handler and the caller handle it as usual.
-          if (!(error instanceof HTTPError) || !isBatchResponse(error.cause)) {
-            throw error;
-          }
-
-          if (!silent) {
-            handleBatchSubErrors(error.cause.results);
-          }
-
-          // We still need to throw so the caller treats this mutation as failed.
-          throw new HTTPError({
-            message: "Batch Request Failed",
-            status: error.status,
-            silent: true,
-            cause: error.cause,
-          });
-        }
-      },
+      mutationFn: (requests: BatchRequestObject[]) =>
+        callBatchRequest(requests, { silent }),
       ...mutationOptions,
     },
     queryClient,
