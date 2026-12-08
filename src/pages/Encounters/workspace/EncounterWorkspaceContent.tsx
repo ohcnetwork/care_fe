@@ -13,7 +13,6 @@ import { TAB_ICONS } from "@/components/Workspace/workspaceTabIcons";
 import EncounterNavigation, {
   EncounterTab,
 } from "@/pages/Encounters/EncounterNavigation";
-import { ClinicalHistoryOverview } from "@/pages/Encounters/tabs/overview/clinical-history-overview";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 
 import { EncounterWorkspacePage } from "./EncounterWorkspacePage";
@@ -33,8 +32,7 @@ export function EncounterWorkspaceContent({
 }: EncounterWorkspaceContentProps) {
   const { t } = useTranslation();
   const initializedEncounter = useRef<string | undefined>(undefined);
-  const { selectedEncounter, isSelectedEncounterLoading, canReadClinicalData } =
-    useEncounter();
+  const { selectedEncounter, isSelectedEncounterLoading } = useEncounter();
   const { defaults, list, workspace } = useEncounterWorkspaces(
     selectedEncounter?.encounter_class,
   );
@@ -60,8 +58,6 @@ export function EncounterWorkspaceContent({
             page.icon && Object.hasOwn(TAB_ICONS, page.icon)
               ? TAB_ICONS[page.icon]
               : LayoutDashboard,
-          // Custom tabs replace the Overview, which holds this link otherwise.
-          titleAction: canReadClinicalData && <ClinicalHistoryOverview />,
           component: <EncounterWorkspacePage page={page} />,
         };
       } else {

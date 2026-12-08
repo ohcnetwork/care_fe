@@ -28,10 +28,12 @@ import {
   getAppointmentsSchedulingTimeZone,
   getClinicTodayYmd,
 } from "@/pages/Appointments/schedulingTimeZone";
+import { CallNextTokenAction } from "@/pages/Encounters/CallNextTokenAction";
 import {
   encounterRequiresDischarge,
   useEncounterProgressController,
 } from "@/pages/Encounters/utils/useEncounterProgressController";
+import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import patientApi from "@/types/emr/patient/patientApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
@@ -226,6 +228,7 @@ export const AppointmentEncounterHeader = ({
   );
   const encounterActions = canWritePrimaryEncounter && (
     <AppointmentEncounterHeaderActions
+      appointment={appointment}
       encounter={encounter}
       onStart={handleStartEncounter}
       onComplete={completeEverything}
@@ -279,6 +282,7 @@ export const AppointmentEncounterHeader = ({
                   {t("appointment")}
                 </DropdownMenuLabel>
                 {appointmentActions}
+                <CallNextTokenAction appointment={appointment} asMenuItem />
               </DropdownMenuGroup>
               {canWritePrimaryEncounter && (
                 <>
@@ -294,14 +298,22 @@ export const AppointmentEncounterHeader = ({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          encounterActions
+          <>
+            {encounterActions}
+            {/* Outside encounterActions, which hide once the encounter is
+                completed: serving the next patient comes after that. */}
+            <CallNextTokenAction appointment={appointment} />
+          </>
         )}
       </div>
+      {/* Outside the compact menu, which closes when the action is picked. */}
+      <TokenEncounterProgress />
     </div>
   );
 };
 
 const AppointmentEncounterHeaderActions = ({
+  appointment,
   encounter,
   onStart,
   onComplete,
@@ -309,6 +321,7 @@ const AppointmentEncounterHeaderActions = ({
   isPending,
   asMenuItems = false,
 }: {
+  appointment: AppointmentRead;
   encounter: EncounterRead;
   onStart: () => void;
   onComplete: () => void;
@@ -371,6 +384,9 @@ const AppointmentEncounterHeaderActions = ({
               </div>
             </DropdownMenuItem>
           )}
+        {encounter.status !== EncounterStatus.COMPLETED && (
+          <CallNextTokenAction appointment={appointment} asMenuItem recall />
+        )}
       </>
     );
   }
@@ -477,6 +493,11 @@ const AppointmentEncounterHeaderActions = ({
                   </p>
                 </div>
               </DropdownMenuItem>
+              <CallNextTokenAction
+                appointment={appointment}
+                asMenuItem
+                recall
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         )}

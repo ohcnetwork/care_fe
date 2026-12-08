@@ -34,6 +34,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { queueBoardSearch } from "@/lib/router/search/queues";
 import { cn } from "@/lib/utils";
 import { OngoingQueueTokenCardsList } from "@/pages/Facility/queues/OngoingQueueTokenCard";
+import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import { usePreferredServicePointCategory } from "@/pages/Facility/queues/usePreferredServicePointCategory";
 import { getTokenQueueStatusCount } from "@/pages/Facility/queues/utils";
 import { TokenRead, TokenStatus } from "@/types/tokens/token/token";
@@ -84,6 +85,7 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
+      <TokenEncounterProgress />
       {/* Mobile/tablet: collapsible filter trigger */}
       <Collapsible
         open={filtersOpen}

@@ -20,6 +20,7 @@ import { PatientHoverCard } from "@/pages/Facility/services/serviceRequests/Pati
 import {
   BloodGroupChoices,
   getPatientIdentifiers,
+  getPatientTags,
   PatientListRead,
   PatientRead,
   PublicPatientRead,
@@ -187,6 +188,9 @@ export function PatientHeader({
     );
   }
 
+  const identifiers = getPatientIdentifiers(patient);
+  const hasTags = getPatientTags(patient).length > 0;
+
   return (
     <div
       className={cn(
@@ -194,8 +198,8 @@ export function PatientHeader({
         className,
       )}
     >
-      <div className="flex flex-col md:flex-row gap-4 xl:gap-8 xl:items-center">
-        <div className="flex min-w-0 md:max-w-1/2 md:shrink-0">
+      <div className="flex min-w-0 flex-col gap-4 md:grow md:flex-row md:flex-wrap xl:items-center xl:gap-x-8">
+        <div className="flex min-w-0 max-w-full">
           <PatientHoverCard
             key={`${patient.id}:${isPatientPage || !showDetails}`}
             patient={patient}
@@ -203,20 +207,33 @@ export function PatientHeader({
             disabled={isPatientPage || !showDetails}
           />
         </div>
-        <div className="flex flex-wrap xl:gap-5 gap-2">
-          {getPatientIdentifiers(patient).map((identifier) => (
-            <div
-              key={identifier.config.id}
-              className="flex flex-col gap-1 items-start md:hidden xl:flex"
-            >
-              <span className="text-xs text-gray-700 md:w-auto">
-                {identifier.config.config.display}:{" "}
-              </span>
-              <span className="text-sm font-semibold">{identifier.value}</span>
+        {(identifiers.length > 0 || hasTags) && (
+          <div className={cn("md:grow", !hasTags && "md:max-xl:hidden")}>
+            <div className="flex flex-wrap xl:gap-5 gap-2 md:max-w-96 md:min-w-full">
+              {identifiers.map((identifier) => (
+                <div
+                  key={identifier.config.id}
+                  className="flex flex-col gap-1 items-start md:hidden xl:flex"
+                >
+                  <span className="text-xs text-gray-700 md:w-auto">
+                    {identifier.config.config.display}:{" "}
+                  </span>
+                  <span className="text-sm font-semibold">
+                    {identifier.value}
+                  </span>
+                </div>
+              ))}
+              {hasTags && (
+                <div className="flex-1 max-md:basis-auto">
+                  <PatientTagsDisplay
+                    patient={patient}
+                    className="text-xs max-md:max-w-56 max-md:min-w-full"
+                  />
+                </div>
+              )}
             </div>
-          ))}
-          <PatientTagsDisplay patient={patient} className="text-xs flex-1" />
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

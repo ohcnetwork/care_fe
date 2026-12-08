@@ -284,6 +284,7 @@ export default function DeviceShow({
                 key={value}
                 value={value}
                 asChild
+                className="data-active:bg-soft-background!"
                 onKeyDown={(event) => {
                   if (event.key === " ") {
                     event.preventDefault();
@@ -298,7 +299,7 @@ export default function DeviceShow({
         </TabsList>
         <TabsContent
           value="overview"
-          className="space-y-4 pt-4"
+          className="space-y-4 bg-transparent! pt-4"
           data-cy="device-overview-panel"
         >
           <Card className={cardClassName}>
@@ -533,7 +534,7 @@ export default function DeviceShow({
         </TabsContent>
         <TabsContent
           value="responses"
-          className="pt-4"
+          className="bg-transparent! pt-4"
           data-cy="device-responses-panel"
         >
           <DeviceResponses
