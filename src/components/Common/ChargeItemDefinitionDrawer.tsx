@@ -40,7 +40,10 @@ export function ChargeItemDefinitionDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent height="fixed">
-        <DrawerHeader showCloseButton className="p-3">
+        <DrawerHeader
+          showCloseButton
+          className="mx-auto w-full max-w-4xl px-4 py-3"
+        >
           <DrawerTitle>{t("create_charge_item_definition")}</DrawerTitle>
           <DrawerDescription>
             {t("create_charge_item_definition_description")}
