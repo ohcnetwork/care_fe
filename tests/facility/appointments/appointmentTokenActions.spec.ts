@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+import { createPractitioner } from "tests/helper/appointments";
 import {
   createTestAppointment,
   ensureTokenCategory,
@@ -15,6 +16,9 @@ async function createAppointmentWithToken(request: APIRequestContext) {
   const { facilityId, appointment, path } = await createTestAppointment(
     request,
     {
+      // A practitioner of its own: the shared admin's schedules would pile
+      // up on the day in every run.
+      resourceId: (await createPractitioner()).id,
       patientNamePrefix: "Appointment token",
       name: `Token actions ${faker.string.alphanumeric(8)}`,
       sessionName: "Token session",

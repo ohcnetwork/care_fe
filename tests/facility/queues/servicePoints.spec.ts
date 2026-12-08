@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   createQueueBoard,
   queueColumn,
@@ -10,7 +11,6 @@ import {
 } from "tests/helper/queueBoard";
 import { createHealthcareService } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
-import { getFacilityId } from "tests/support/facilityId";
 
 // Setting up service points (flows/scheduling/token/set-up-service-points.mdx)
 // from the Service Points panel of a queue list, on the real backend. Each
@@ -39,7 +39,9 @@ const servicePointCard = (scope: Locator, name: string) =>
 
 test.describe("Service points", () => {
   test("adds a service point for a resource", async ({ page, request }) => {
-    const facilityId = getFacilityId();
+    // A facility of its own: services left in the fixture facility push
+    // other tests' services off its unsearched Services list.
+    const { id: facilityId } = await createFacility(request);
     const service = await createHealthcareService(request, facilityId, {
       name: `Service point service ${faker.string.alphanumeric(6)}`,
       internalType: "scheduling",

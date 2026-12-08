@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { createPractitioner } from "tests/helper/appointments";
 import { createTestAppointment } from "tests/helper/scheduling";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -11,6 +12,9 @@ test("appointment notes keep typed letters and save and render Markdown", async 
   const { facilityId, appointment, path } = await createTestAppointment(
     request,
     {
+      // A practitioner of its own: the shared admin's schedules would pile
+      // up on the day in every run.
+      resourceId: (await createPractitioner()).id,
       patientNamePrefix: "Appointment Markdown",
       name: `Markdown notes ${faker.string.alphanumeric(8)}`,
       sessionName: "Notes session",

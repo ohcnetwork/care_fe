@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -19,19 +19,11 @@ const validPeriod = (sheet: Locator) =>
 test.describe("Location schedule search params", () => {
   let schedulePath: string;
 
-  test.beforeEach(async ({ request }) => {
+  test.beforeEach(async () => {
     const facilityId = getFacilityId();
-    const locations = await request.get(
-      `${getApiUrl()}/api/v1/facility/${facilityId}/location/?limit=1&mode=kind`,
-      { headers: getApiHeaders() },
-    );
-    expect(locations.ok()).toBe(true);
-    const [location] = (
-      (await locations.json()) as {
-        results: { id: string }[];
-      }
-    ).results;
-    expect(location, "The facility needs a location").toBeDefined();
+    // The fixture Pharmacy, by name: the facility's newest location is
+    // another test's, which it may change or delete meanwhile.
+    const location = await getPharmacyLocation(facilityId);
     schedulePath = `/facility/${facilityId}/locations/${location.id}/schedule`;
   });
 
