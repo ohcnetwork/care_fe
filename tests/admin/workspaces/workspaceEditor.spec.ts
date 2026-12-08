@@ -3899,7 +3899,7 @@ test("each starter builds its documented tabs and sections", async ({
       "Service Requests",
       "Referrals",
       "Diagnostic Reports",
-      "Plots",
+      "Observation charts",
       "Files",
       "Notes",
       "Devices",
