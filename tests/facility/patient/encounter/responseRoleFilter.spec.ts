@@ -34,9 +34,11 @@ const responseFilters = (page: Page) =>
   page.getByRole("group", { name: "Filters", exact: true });
 
 async function selectAuthorRole(page: Page, name: string) {
-  await responseFilters(page)
-    .getByRole("button", { name: "Add Filter", exact: true })
-    .click();
+  const addFilter = responseFilters(page).getByRole("button", {
+    name: "Add Filter",
+    exact: true,
+  });
+  await addFilter.click();
   // An applied field's option also shows its count of values.
   await page
     .getByRole("dialog", { name: "Add Filter", exact: true })
@@ -46,6 +48,10 @@ async function selectAuthorRole(page: Page, name: string) {
     .getByRole("searchbox", { name: "Search organization", exact: true })
     .fill(name);
   await page.getByRole("menuitemradio", { name, exact: true }).click();
+  // The menu gives focus back to Add Filter once it has closed, and that
+  // scrolls the page back up to the filters: a scroll made before then is
+  // undone before the list can load its next page.
+  await expect(addFilter).toBeFocused();
 }
 
 /** Opens the Active filters list and returns the applied author role's row. */
