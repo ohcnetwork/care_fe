@@ -6447,5 +6447,6 @@
   "you_cannot_change_once_submitted": "You cannot change once submitted.",
   "zoom_in": "Zoom In",
   "zoom_out": "Zoom Out",
-  "℞": "℞"
+  "℞": "℞",
+  "call_next_patient_recall_description": "Moves this token to Awaiting Re-Call"
 }
