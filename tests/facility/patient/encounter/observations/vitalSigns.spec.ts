@@ -78,7 +78,7 @@ test.describe("Vitals panel", () => {
     facilityId = getFacilityId();
   });
 
-  test("shows the Vitals panel only after a vital is recorded, with the standard rows and units", async ({
+  test("shows the Vitals panel only after a vital is recorded, with the standard rows, units and default ranges", async ({
     page,
   }) => {
     const encounter = await newObservationEncounter(facilityId);
@@ -111,10 +111,18 @@ test.describe("Vitals panel", () => {
       await expect(panel.getByRole("row").getByRole("button")).toHaveText(
         VITAL_ROWS.map(({ name }) => name),
       );
-      const units = ["mm[Hg]", "mm[Hg]", "/min", "Cel", "/min", "%"];
-      await expect(panel.getByRole("rowheader")).toHaveText(
-        VITAL_ROWS.map(({ name }, index) => `${name}${units[index]}`),
-      );
+      // A form records no range, so each row takes the normal range of its
+      // chart's adult default (NEWS2), where the chart has one: the
+      // diastolic pressure has none. A bound shared with a flagged range
+      // belongs to that range, so the normal range starts above it.
+      await expect(panel.getByRole("rowheader")).toHaveText([
+        "Systolic(111–219 mm[Hg])",
+        "Diastolicmm[Hg]",
+        "Pulse(51–90 /min)",
+        "Temperature(36.1–38.0 Cel)",
+        "Respiratory Rate(12–20 /min)",
+        "SpO2(96–100 %)",
+      ]);
     });
 
     await test.step("One column, marked as the latest reading, with each value", async () => {
@@ -143,10 +151,7 @@ test.describe("Vitals panel", () => {
       ).toBeVisible();
     });
 
-    await test.step("A vital recorded with a form has no normal range and no flag", async () => {
-      await expect(
-        panel.getByRole("rowheader").filter({ hasText: "(" }),
-      ).toHaveCount(0);
+    await test.step("Values inside the default ranges are not flagged", async () => {
       await expect(
         panel.getByRole("switch", { name: "Abnormal only" }),
       ).toHaveCount(0);
@@ -279,7 +284,8 @@ test.describe("Vitals panel", () => {
         normal: { min: 95, max: 100 },
       }),
     ]);
-    await submitObservationAnswers(encounter, { temperature: 36.8 });
+    // Above the adult default range of the Temperature chart (36.1–38.0).
+    await submitObservationAnswers(encounter, { temperature: 38.6 });
     const order = await orderLabTest(
       facilityId,
       encounter.encounterId,
@@ -310,13 +316,13 @@ test.describe("Vitals panel", () => {
       await expect(low).toHaveAttribute("title", "Low");
     });
 
-    await test.step("A vital recorded with a form keeps no range and no flag", async () => {
+    await test.step("A vital recorded with a form is flagged by its chart's default range", async () => {
       await expect(temperature.getByRole("rowheader")).toHaveText(
-        `Temperature${CELSIUS.code}`,
+        `Temperature(36.1–38.0 ${CELSIUS.code})`,
       );
-      await expect(
-        temperature.getByRole("cell", { name: "36.8 Cel", exact: true }),
-      ).toBeVisible();
+      const high = temperature.getByRole("cell", { name: "38.6 Cel High" });
+      await expect(high).toHaveText("38.6");
+      await expect(high).toHaveAttribute("title", "High");
     });
 
     await test.step("Abnormal only shows just the rows with a flagged value", async () => {
@@ -329,6 +335,7 @@ test.describe("Vitals panel", () => {
       await expect(abnormalOnly).toBeChecked();
       await expect(panel.getByRole("row").getByRole("button")).toHaveText([
         "Pulse",
+        "Temperature",
         "SpO2",
       ]);
       await abnormalOnly.click();

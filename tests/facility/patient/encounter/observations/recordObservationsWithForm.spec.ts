@@ -34,7 +34,7 @@ test.describe("Record observations with a form", () => {
     facilityId = getFacilityId();
   });
 
-  test("a coded answer becomes an observation shown on Vitals, Observations and Plots", async ({
+  test("a coded answer becomes an observation shown on Vitals, Observations and Observation charts", async ({
     page,
   }) => {
     const encounter = await newObservationEncounter(facilityId);
@@ -99,7 +99,7 @@ test.describe("Record observations with a form", () => {
       expect(await listObservations(encounter.patientId)).toHaveLength(2);
     });
 
-    await test.step("The values show on the Vitals panel, with no range or flag", async () => {
+    await test.step("The values show on the Vitals panel, in range and so unflagged", async () => {
       const panel = vitalsPanel(page);
       await expect(
         vitalRow(panel, "Pulse").getByRole("cell", {
@@ -131,15 +131,24 @@ test.describe("Record observations with a form", () => {
       await expect(page.getByText("Comfortable at rest")).toHaveCount(0);
     });
 
-    await test.step("The Pulse chart on the Plots tab has the value", async () => {
-      await page.getByRole("tab", { name: "Plots" }).click();
-      const pulse = chartCard(page, "Pulse");
-      await pulse
-        .getByRole("tab", { name: "Recent Data", exact: true })
+    await test.step("The Pulse and Temperature charts draw the values, entered by the user", async () => {
+      await page
+        .getByRole("tab", { name: "Observation charts", exact: true })
         .click();
+      const pulse = chartCard(page, "Pulse").getByRole("group", {
+        name: /^Pulse: 1 readings, latest 84 bpm, 0 outside the normal range\./,
+      });
+      await expect(pulse).toBeVisible();
       await expect(
-        pulse.getByRole("row").filter({ hasText: "Pulse:" }),
-      ).toHaveText([new RegExp(`Pulse:84.*${admin}`)]);
+        chartCard(page, "Temperature").getByRole("group", {
+          name: /^Temperature: 1 readings, latest 37\.2 °C, 0 outside the normal range\./,
+        }),
+      ).toBeVisible();
+      await pulse.focus();
+      await page.keyboard.press("Enter");
+      const details = page.getByRole("dialog");
+      await expect(details).toContainText("84");
+      await expect(details).toContainText(`Entered by ${admin}`);
     });
   });
 
