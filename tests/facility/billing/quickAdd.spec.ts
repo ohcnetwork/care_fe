@@ -1,15 +1,15 @@
 import { faker } from "@faker-js/faker";
+import { createTestPatient } from "tests/helper/patient";
+import { expectToast } from "tests/helper/ui";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { getFacilityId } from "tests/support/facilityId";
 import {
   expect,
   test,
   type APIResponse,
   type Page,
   type Response,
-} from "@playwright/test";
-import { createTestPatient } from "tests/helper/patient";
-import { expectToast } from "tests/helper/ui";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
+} from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

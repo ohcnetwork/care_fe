@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { trackQuestionnaireCreateRequests } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // The backend's SlugType accepts 5–50 characters. Keep this contract
 // independent of the frontend schema so a changed bound cannot bless itself.

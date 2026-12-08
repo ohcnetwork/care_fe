@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request } from "tests/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

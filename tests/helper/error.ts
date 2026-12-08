@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { Locator } from "tests/test";
 
 /**
  * Gets the error message element for a form field.

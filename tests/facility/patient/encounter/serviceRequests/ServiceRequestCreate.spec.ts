@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -10,6 +9,7 @@ import {
   selectComboboxOption,
 } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 import {
   ACTIVITY_DEFINITIONS,
   createServiceRequest,

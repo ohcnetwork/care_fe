@@ -4,7 +4,7 @@ import {
   type BrowserContext,
   expect,
   type Page,
-} from "@playwright/test";
+} from "tests/test";
 
 export const DEFAULT_DISPOSABLE_USER_PASSWORD = "Ohcn@123";
 

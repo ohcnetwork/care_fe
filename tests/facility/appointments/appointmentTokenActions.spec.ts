@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type APIRequestContext } from "@playwright/test";
 import { addDays, format } from "date-fns";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 import { createTestPatient } from "tests/helper/patient";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";

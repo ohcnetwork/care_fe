@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { getFacilityId, getFacilityName } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

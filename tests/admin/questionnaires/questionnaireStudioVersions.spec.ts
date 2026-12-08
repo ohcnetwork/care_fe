@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   createStudioQuestionnaire,
   fetchStudioQuestionnaire,
@@ -11,6 +10,7 @@ import {
   studioHeaderBadges,
   studioQuestion,
 } from "tests/helper/questionnaireStudio";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

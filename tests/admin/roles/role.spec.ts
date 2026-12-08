@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { permissions } from "tests/admin/roles/permissions";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { expectToast } from "tests/helper/ui";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { format, subDays, subHours } from "date-fns";
 import {
   ConsentEncounter,
@@ -9,6 +8,7 @@ import {
   goToConsentsTab,
 } from "tests/helper/consent";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

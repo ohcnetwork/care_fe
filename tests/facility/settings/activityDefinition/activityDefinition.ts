@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "tests/test";
 
 import { BODY_SITES } from "tests/helper/commonConstants";
 import {

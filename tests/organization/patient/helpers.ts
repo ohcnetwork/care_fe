@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
 import { openFixtureGovernmentOrganization } from "tests/helper/organization";
+import { expect, type Page } from "tests/test";
 
 /**
  * Get the patient name from the first encounter card on All Encounters.

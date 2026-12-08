@@ -1,4 +1,4 @@
-import { expect, Page } from "@playwright/test";
+import { expect, Page } from "tests/test";
 
 const ORDER_UPDATE_PATH = /\/order\/(request|delivery)\/[^/]+\/$/;
 

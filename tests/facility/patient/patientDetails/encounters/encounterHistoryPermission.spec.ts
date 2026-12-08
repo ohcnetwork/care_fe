@@ -1,7 +1,7 @@
-import { type Browser, expect, test } from "@playwright/test";
 import { createPatient } from "tests/helper/patient";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Browser, expect, test } from "tests/test";
 
 /**
  * The empty-state "Create Encounter" button must follow the

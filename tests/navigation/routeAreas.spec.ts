@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 const signedOut = { cookies: [], origins: [] };
 

@@ -1,12 +1,7 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-} from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 import { filterSelectButton, waitForApiList, withSearch } from "./searchParams";
 import { expectAndDismissToast, expectToast } from "./ui";

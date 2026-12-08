@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import fs from "fs";
 import { getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 // pinPageShortcut.spec.ts pins pages as the admin user. Seeding here replaces
 // the user's whole pinned links list, so use a different user to avoid a

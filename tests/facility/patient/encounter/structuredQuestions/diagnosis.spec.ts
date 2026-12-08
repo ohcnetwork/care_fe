@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Page, expect, test } from "@playwright/test";
 import {
   BODY_SITES,
   changeBodySite,
@@ -13,6 +12,7 @@ import {
 import { valueSetColumn } from "tests/helper/ui";
 import { firstValueSetDisplay } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Page, expect, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

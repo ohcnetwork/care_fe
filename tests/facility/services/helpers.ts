@@ -1,4 +1,4 @@
-import { expect, Page } from "@playwright/test";
+import { expect, Page } from "tests/test";
 
 export async function createHealthcareService(
   page: Page,

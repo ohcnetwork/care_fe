@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, type APIRequestContext } from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, type APIRequestContext } from "tests/test";
 
 // The creation UI has its own workflow test. These fixtures let the management
 // and record-sharing journeys begin at a persisted referral with real forms.
