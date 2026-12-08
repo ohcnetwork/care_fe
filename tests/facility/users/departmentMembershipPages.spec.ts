@@ -1,7 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
+import { roleIdByName } from "tests/helper/roleUser";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -9,7 +10,9 @@ test("all department memberships and their roles remain reachable beyond the fir
   page,
   request,
 }) => {
-  const facilityId = getFacilityId();
+  // A facility of its own: the 16 departments would otherwise crowd the
+  // fixture facility's department lists.
+  const { id: facilityId } = await createFacility(request);
   const headers = getApiHeaders();
   const api = getApiUrl();
   const stamp = faker.string.alphanumeric(8);
@@ -28,15 +31,8 @@ test("all department memberships and their roles remain reachable beyond the fir
   });
   expect(userResponse.ok(), await userResponse.text()).toBe(true);
   const user = (await userResponse.json()) as { id: string };
-  const rolesResponse = await request.get(`${api}/api/v1/role/?limit=100`, {
-    headers,
-  });
-  expect(rolesResponse.ok()).toBe(true);
-  const roles = (await rolesResponse.json()) as {
-    results: { id: string; name: string }[];
-  };
-  const role = roles.results.find((item) => item.name === "Nurse");
-  expect(role).toBeDefined();
+  // By name: other tests' custom roles push it off the newest-first list.
+  const roleId = await roleIdByName("Nurse");
   const names: string[] = [];
   for (let index = 0; index < 16; index++) {
     const name = `Membership ${stamp} ${String(index).padStart(2, "0")}`;
@@ -49,7 +45,7 @@ test("all department memberships and their roles remain reachable beyond the fir
     const department = (await created.json()) as { id: string };
     const assigned = await request.post(
       `${api}/api/v1/facility/${facilityId}/organizations/${department.id}/users/`,
-      { headers, data: { user: user.id, role: role!.id } },
+      { headers, data: { user: user.id, role: roleId } },
     );
     expect(assigned.ok(), await assigned.text()).toBe(true);
   }

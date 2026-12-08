@@ -19,7 +19,6 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 /**
  * Editing an account from the account page.
@@ -54,8 +53,10 @@ test("shows translated closed billing statuses without offering them as new choi
     ["closed_combined", "Closed Combined"],
   ];
 
+  // A patient of its own: accounts left on the fixture patient pile up.
+  const patientId = await createTestPatient("Account closed statuses");
   for (const [status, label] of statuses) {
-    const account = await createAccount(facilityId, getPatientId(), {
+    const account = await createAccount(facilityId, patientId, {
       name: `Account editor ${faker.string.alphanumeric(12)}`,
       billing_status: status,
     });

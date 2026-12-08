@@ -5,11 +5,14 @@ import {
 } from "tests/helper/accountSecurity";
 import { createDepartment } from "tests/helper/facilitySeed";
 import {
-  createOrganization,
   createUserViaApi,
   linkUserToOrganization,
   type ApiUser,
 } from "tests/helper/governanceApi";
+import {
+  createArea,
+  deleteOrganizationIfPresent,
+} from "tests/helper/governmentOrganization";
 import { setFacilityOrganizationRole } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
@@ -87,13 +90,22 @@ async function searchOrganizationUsers(
 }
 
 test.describe("Deactivate a user account", () => {
+  // Areas below this worker's test district, deleted after each test: a new
+  // top-level organization joins every superuser's Governance lists.
+  const areaIds: string[] = [];
+
+  test.afterEach(async () => {
+    for (const id of areaIds.splice(0)) await deleteOrganizationIfPresent(id);
+  });
+
   test("deleting a user who has signed in archives them and blocks sign-in", async ({
     page,
     browser,
     request,
   }) => {
     const facilityId = getFacilityId();
-    const area = await createOrganization();
+    const area = await createArea();
+    areaIds.push(area.id);
     const department = await createDepartment(request, facilityId);
     const user = await createUserViaApi({ usernamePrefix: "e2e-archive" });
     await linkUserToOrganization(area.id, user.id, "Staff");
@@ -142,7 +154,8 @@ test.describe("Deactivate a user account", () => {
   });
 
   test("deleting a user who never signed in removes them", async ({ page }) => {
-    const area = await createOrganization();
+    const area = await createArea();
+    areaIds.push(area.id);
     const user = await createUserViaApi({ usernamePrefix: "e2e-remove" });
     await linkUserToOrganization(area.id, user.id, "Staff");
 

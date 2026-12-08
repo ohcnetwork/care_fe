@@ -1,6 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
-import { FACILITY_TIME_ZONE, facilityDay } from "tests/helper/appointments";
+import {
+  FACILITY_TIME_ZONE,
+  createPractitioner,
+  facilityDay,
+} from "tests/helper/appointments";
+import { createFacility } from "tests/helper/facilitySeed";
 import { createHealthcareService } from "tests/helper/scheduling";
 import {
   expectAndDismissToast,
@@ -25,16 +30,26 @@ async function openQueueEditMenu(page: Page, queueName: string) {
   await page.getByRole("menuitem", { name: /edit queue name/i }).click();
 }
 
+/** A queue name no other test (or copy of this one) uses. */
+const newQueueName = (words: number) =>
+  `${faker.lorem.words(words)} ${faker.string.alphanumeric(6)}`;
+
 test.describe("Queue Creation & Editing", () => {
   let facilityId: string;
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    await page.goto(`/facility/${facilityId}/queues`);
+    // The queues of a practitioner of its own: the first queue of a day
+    // becomes the practitioner's primary queue, where the shared admin's
+    // walk-in tokens of the day would go.
+    const practitioner = await createPractitioner();
+    await page.goto(
+      `/facility/${facilityId}/queues?resource_id=${practitioner.id}`,
+    );
   });
 
   test("should create a new queue", async ({ page }) => {
-    const uniqueQueueName = faker.lorem.words(3);
+    const uniqueQueueName = newQueueName(3);
     await createQueue(page, uniqueQueueName);
     await expect(
       page.getByRole("row").filter({ hasText: uniqueQueueName }),
@@ -42,8 +57,8 @@ test.describe("Queue Creation & Editing", () => {
   });
 
   test("should edit queue name", async ({ page }) => {
-    const uniqueQueueName = faker.lorem.words(3);
-    const modifiedQueueName = faker.lorem.words(4);
+    const uniqueQueueName = newQueueName(3);
+    const modifiedQueueName = newQueueName(4);
     await createQueue(page, uniqueQueueName);
     await openQueueEditMenu(page, uniqueQueueName);
     const name = page.getByRole("textbox", { name: /queue name/i });
@@ -66,8 +81,8 @@ test.describe("Queue Creation & Editing", () => {
   test("should allow typing when editing from the queue board", async ({
     page,
   }) => {
-    const queueName = faker.lorem.words(3);
-    const modifiedQueueName = faker.lorem.words(4);
+    const queueName = newQueueName(3);
+    const modifiedQueueName = newQueueName(4);
     await createQueue(page, queueName);
     const row = page.getByRole("row").filter({ hasText: queueName });
     await row.getByRole("link", { name: /^open$/i }).click();
@@ -108,7 +123,7 @@ test.describe("Queue Creation & Editing", () => {
   test("should choose the board's assigned service points from the settings menu on the finished tab", async ({
     page,
   }) => {
-    const queueName = faker.lorem.words(3);
+    const queueName = newQueueName(3);
     const servicePoint = {
       id: faker.string.uuid(),
       name: faker.lorem.words(2),
@@ -170,7 +185,7 @@ test.describe("Queue Creation & Editing", () => {
   test("should show empty and error states in the board's assigned service points dialog", async ({
     page,
   }) => {
-    const queueName = faker.lorem.words(3);
+    const queueName = newQueueName(3);
     await createQueue(page, queueName);
     const boardUrl = await page
       .getByRole("row")
@@ -227,7 +242,7 @@ test.describe("Queue Creation & Editing", () => {
   test("should not allow editing queue name when no changes made", async ({
     page,
   }) => {
-    const uniqueQueueName = faker.lorem.words(3);
+    const uniqueQueueName = newQueueName(3);
     await createQueue(page, uniqueQueueName);
     await openQueueEditMenu(page, uniqueQueueName);
     const updateButton = page.getByRole("button", { name: /update queue/i });
@@ -235,7 +250,7 @@ test.describe("Queue Creation & Editing", () => {
   });
 
   test("should not allow editing queue name when invalid", async ({ page }) => {
-    const uniqueQueueName = faker.lorem.words(3);
+    const uniqueQueueName = newQueueName(3);
     await createQueue(page, uniqueQueueName);
     await openQueueEditMenu(page, uniqueQueueName);
     await page.getByRole("textbox", { name: /queue name/i }).fill("");
@@ -264,7 +279,9 @@ test.describe("Queues of a healthcare service", () => {
     page,
     request,
   }) => {
-    const facilityId = getFacilityId();
+    // A facility of its own: services left in the fixture facility push
+    // other tests' services off its unsearched Services list.
+    const { id: facilityId } = await createFacility(request);
     const service = await createHealthcareService(request, facilityId, {
       name: `Queue list service ${faker.string.alphanumeric(6)}`,
       internalType: "scheduling",
@@ -328,6 +345,8 @@ test.describe("Queues of a healthcare service", () => {
         page.getByRole("menuitem", { name: "Set as Primary" }),
       ).toBeDisabled();
       await page.keyboard.press("Escape");
+      // A menu still closing would offer a second Set as Primary.
+      await expect(page.getByRole("menu")).toBeHidden();
       await openRowMenu(page, second);
       await page.getByRole("menuitem", { name: "Set as Primary" }).click();
       await expect(
@@ -357,7 +376,9 @@ test.describe("Queues of a healthcare service", () => {
     page,
     request,
   }) => {
-    const facilityId = getFacilityId();
+    // A facility of its own: services left in the fixture facility push
+    // other tests' services off its unsearched Services list.
+    const { id: facilityId } = await createFacility(request);
     const service = await createHealthcareService(request, facilityId, {
       name: `Queue list service ${faker.string.alphanumeric(6)}`,
       internalType: "scheduling",

@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 import { format } from "date-fns";
 
+import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -281,22 +282,11 @@ test.describe("Appointment list search params", () => {
 });
 
 test.describe("Location appointment list search params", () => {
-  test("restores the status from a bookmarked URL", async ({
-    page,
-    request,
-  }) => {
+  test("restores the status from a bookmarked URL", async ({ page }) => {
     const facilityId = getFacilityId();
-    const locations = await request.get(
-      `${getApiUrl()}/api/v1/facility/${facilityId}/location/?limit=1&mode=kind`,
-      { headers: getApiHeaders() },
-    );
-    expect(locations.ok()).toBe(true);
-    const [location] = (
-      (await locations.json()) as {
-        results: { id: string }[];
-      }
-    ).results;
-    expect(location, "The facility needs a location").toBeDefined();
+    // The fixture Pharmacy, by name: the facility's newest location is
+    // another test's, which it may change or delete meanwhile.
+    const location = await getPharmacyLocation(facilityId);
 
     await page.goto(
       `/facility/${facilityId}/locations/${location.id}/appointments?${new URLSearchParams(

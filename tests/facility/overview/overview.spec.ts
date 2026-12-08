@@ -69,8 +69,8 @@ test.describe("Facility Overview", () => {
     const pinnedTitle = "Admin Availability";
     const pinnedPath = `/facility/${facilityId}/users/admin/availability`;
     // Pinned links are the user's own, and a pinned page offers Unpin
-    // instead. A new user has none, and pinPageShortcut.spec pins pages as
-    // the admin meanwhile (each save sends the whole list).
+    // instead. A new user has none, and no other test saves its list (each
+    // save sends the whole list).
     const user = await createRoleUser({ role: "Facility Admin" });
     const { context, page } = await newSignedInPage(browser, user);
     try {

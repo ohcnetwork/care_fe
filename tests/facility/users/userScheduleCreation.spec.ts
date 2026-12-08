@@ -268,7 +268,7 @@ class ScheduleEditSheetPage {
 class ScheduleTestDataFactory {
   static createWeekdaySchedule(): ScheduleTestData {
     return {
-      templateName: faker.lorem.words(2),
+      templateName: `${faker.lorem.words(2)} ${faker.string.alphanumeric(6)}`,
       sessionTitle: faker.lorem.words(2),
       startTime: "10:00",
       endTime: "15:00",
@@ -284,7 +284,10 @@ test.describe("Schedule Template Management", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    await page.goto(`/facility/${facilityId}/users/admin`);
+    // A practitioner of its own: templates for the shared admin would add
+    // slots to every admin schedule of those days.
+    const practitioner = await createPractitioner();
+    await page.goto(`/facility/${facilityId}/users/${practitioner.username}`);
     await page.getByRole("tab", { name: "Availability" }).click();
   });
 

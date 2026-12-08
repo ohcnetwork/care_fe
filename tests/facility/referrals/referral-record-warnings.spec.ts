@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { createReferralFixture } from "tests/helper/referrals";
+import { getAdminUserId } from "tests/helper/scheduling";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -14,15 +15,9 @@ test("retains a do-not-perform order warning in a shared service-request preview
   let attachmentId: string;
 
   await test.step("Attach a real order marked do not perform", async () => {
-    const membersResponse = await request.get(
-      `${apiBaseUrl()}/api/v1/facility/${fixture.facilityId}/users/?limit=1`,
-      { headers },
-    );
-    expect(membersResponse.ok(), await membersResponse.text()).toBeTruthy();
-    const members = (await membersResponse.json()) as {
-      results: { id: string }[];
-    };
-    expect(members.results.length).toBeGreaterThan(0);
+    // The admin requests it: the facility's newest member is another
+    // test's user, which that test may delete meanwhile.
+    const requester = await getAdminUserId(request);
     const codesResponse = await request.post(
       `${apiBaseUrl()}/api/v1/valueset/expand_slug/`,
       {
@@ -53,7 +48,7 @@ test("retains a do-not-perform order warning in a shared service-request preview
           category: "laboratory",
           do_not_perform: true,
           code: { code, system, display },
-          requester: members.results[0].id,
+          requester,
           locations: [],
         },
       },
