@@ -1,13 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import type { TFunction } from "i18next";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  History,
-  Plus,
-  TriangleAlert,
-} from "lucide-react";
+import { History, Plus } from "lucide-react";
 import { ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -33,15 +27,13 @@ import { ObservationDetailSheet } from "@/components/Common/Charts/ObservationDe
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
 
-import mutate from "@/Utils/request/mutate";
-import query from "@/Utils/request/query";
-import { formatDateTime, formatName } from "@/Utils/utils";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
 import {
   AddVitalsSheet,
   refreshObservations,
   vitalEntries,
 } from "@/pages/Encounters/widgets/AddVitalsSheet";
+import { usePlotSubject } from "@/pages/Encounters/widgets/usePlotSubject";
 import type { Code } from "@/types/base/code/code";
 import {
   ObservationAnalyzeGroup,
@@ -58,6 +50,24 @@ import {
   type VitalRowSpec,
 } from "@/types/workspace/standardVitals";
 import { vitalsConfigSchema } from "@/types/workspace/widgetConfigSchemas";
+import { vitalRowsFromConfig } from "@/types/workspace/widgetMeasurements";
+import mutate from "@/Utils/request/mutate";
+import query from "@/Utils/request/query";
+import { formatDateTime, formatName } from "@/Utils/utils";
+
+import { formatRange, formatValue } from "@/components/Plots/plotAxis";
+import { PlotFlagGlyph } from "@/components/Plots/PlotFlagGlyph";
+import {
+  classifyValue,
+  effectiveBounds,
+  interpretationSeverity,
+  matchQualifiedRange,
+  normalBand,
+  type RangeSubject,
+  resolveReadingReference,
+  toBands,
+  unitsMatch,
+} from "@/components/Plots/referenceRange";
 
 interface EncounterVitalsWidgetProps {
   patientId: string;
@@ -82,9 +92,11 @@ export function EncounterVitalsWidget({
 }: EncounterVitalsWidgetProps) {
   const { t } = useTranslation();
   const parsedConfig = vitalsConfigSchema.safeParse(config);
+  const configuredRows = parsedConfig.data?.rows;
   const configuredCodes = parsedConfig.data?.codes;
+  const configured = !!configuredRows || !!configuredCodes;
   const defaults = useDefaultVitalRows(
-    canReadClinicalData && parsedConfig.success && !configuredCodes,
+    canReadClinicalData && parsedConfig.success && !configured,
   );
 
   if (!canReadClinicalData) return null;
@@ -100,7 +112,7 @@ export function EncounterVitalsWidget({
       </section>
     );
   }
-  if (!configuredCodes && (defaults.isLoading || defaults.isError)) {
+  if (!configured && (defaults.isLoading || defaults.isError)) {
     return (
       <VitalsPanel title={heading}>
         {defaults.isError ? (
@@ -122,9 +134,11 @@ export function EncounterVitalsWidget({
       patientId={patientId}
       encounterId={encounterId}
       specs={
-        configuredCodes
-          ? vitalRowsFromCodes(configuredCodes)
-          : (defaults.data ?? [])
+        configuredRows
+          ? vitalRowsFromConfig(configuredRows)
+          : configuredCodes
+            ? vitalRowsFromCodes(configuredCodes)
+            : (defaults.data ?? [])
       }
       title={heading}
       showEmpty={showEmpty}
@@ -150,12 +164,16 @@ interface VitalCell {
   unit?: string;
   flag?: ReadingFlag;
   interpretation?: string;
+  critical?: boolean;
 }
 
 interface VitalRow {
   code: Code;
   codes: Code[];
+  label: string;
   latest?: ObservationListRead;
+  /** The unit of the row's ranges, from its configuration. */
+  configuredUnit?: Code;
   unit?: string;
   range?: string;
   cells: Map<number, VitalCell>;
@@ -207,7 +225,11 @@ function readingFlag(observation: ObservationListRead) {
     : code.startsWith("L")
       ? "low"
       : "abnormal";
-  return { flag, interpretation: interpretation.display };
+  return {
+    flag,
+    interpretation: interpretation.display,
+    critical: interpretationSeverity(interpretation).severity === "critical",
+  };
 }
 
 function normalRangeText(ranges?: ObservationReferenceRange[]) {
@@ -234,9 +256,75 @@ function rangeText(observation: ObservationListRead) {
   return normalRangeText(observation.reference_range);
 }
 
-function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
+// A row's own ranges flag readings that were recorded without ranges.
+function configuredFlag(
+  observation: ObservationListRead,
+  spec: VitalRowSpec,
+  subject: RangeSubject,
+): Pick<VitalCell, "flag" | "interpretation" | "critical"> | undefined {
+  const raw = observation.value.value;
+  if (
+    !spec.qualifiedRanges?.length ||
+    raw === null ||
+    raw === undefined ||
+    raw === ""
+  )
+    return undefined;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return undefined;
+  const reference = resolveReadingReference({
+    recordedRanges: observation.reference_range,
+    qualifiedRanges: spec.qualifiedRanges,
+    readingUnit: observation.value.unit,
+    configuredUnit: spec.unit,
+    subject,
+    time: Date.parse(observation.effective_datetime),
+    readingEncounter: observation.encounter,
+  });
+  // Ranges recorded with a reading come with the server's reading of them,
+  // which did not highlight this one.
+  if (reference.source === "observation" && observation.interpretation?.display)
+    return undefined;
+  const flag = classifyValue(value, reference.bands);
+  if (!flag || flag.severity === "normal") return undefined;
+  return {
+    flag: flag.direction ?? "abnormal",
+    interpretation: flag.interpretation?.display,
+    critical: flag.severity === "critical",
+  };
+}
+
+// The row's own ranges for the patient now, as the latest reading would take them.
+function configuredRangeText(spec: VitalRowSpec, subject: RangeSubject) {
+  const set = matchQualifiedRange(
+    spec.qualifiedRanges ?? [],
+    subject,
+    Date.now(),
+    subject.encounter?.id,
+  );
+  const bands = toBands(set?.ranges ?? []);
+  const normal = normalBand(bands);
+  return normal
+    ? formatRange(effectiveBounds(normal, bands), spec.precision)
+    : undefined;
+}
+
+// Rounds a plain number to the row's decimal places; other values stay as recorded.
+function withPrecision(text: string, precision?: number) {
+  const value = Number(text);
+  return precision === undefined || text === "" || !Number.isFinite(value)
+    ? text
+    : formatValue(value, precision);
+}
+
+function buildMatrix(
+  groups: ObservationAnalyzeGroup[],
+  specs: VitalRowSpec[],
+  subject: RangeSubject,
+) {
   const columns = new Map<number, VitalColumn>();
-  const rows: VitalRow[] = specs.map(({ code, codes }) => {
+  const rows: VitalRow[] = specs.map((spec) => {
+    const { code, codes } = spec;
     const keys = new Set(codes.map(vitalCodeKey));
     const readings = groups
       .filter((group) => keys.has(vitalCodeKey(group.code)))
@@ -253,21 +341,33 @@ function buildMatrix(groups: ObservationAnalyzeGroup[], specs: VitalRowSpec[]) {
     for (const observation of readings) {
       const key = minuteKey(observation);
       if (cells.has(key)) continue;
+      const value = readingValue(observation);
       cells.set(key, {
         observation,
-        ...readingValue(observation),
-        ...readingFlag(observation),
+        ...value,
+        text: withPrecision(value.text, spec.precision),
+        ...(readingFlag(observation) ??
+          configuredFlag(observation, spec, subject)),
       });
       if (!columns.has(key))
         columns.set(key, { key, time: observation.effective_datetime });
     }
     const latest = readings[0];
+    const latestUnit = latest?.value.unit ?? latest?.component?.[0]?.value.unit;
     return {
       code,
       codes,
+      label: spec.label || code.display || code.code,
       latest,
-      unit: latest ? readingValue(latest).unit : undefined,
-      range: latest ? rangeText(latest) : undefined,
+      configuredUnit: spec.unit,
+      unit: (latest ? readingValue(latest).unit : undefined) ?? spec.unit?.code,
+      // The row's own ranges are in its unit, so they are not shown beside a
+      // reading in another unit.
+      range:
+        (latest ? rangeText(latest) : undefined) ??
+        (unitsMatch(latestUnit, spec.unit)
+          ? configuredRangeText(spec, subject)
+          : undefined),
       cells,
     };
   });
@@ -362,9 +462,10 @@ function VitalsMatrix({
     }),
     enabled: codes.length > 0,
   });
+  const { patient, encounter } = usePlotSubject(patientId, encounterId);
   const { rows, columns } = useMemo(
-    () => buildMatrix(data?.results ?? [], specs),
-    [specs, data?.results],
+    () => buildMatrix(data?.results ?? [], specs, { patient, encounter }),
+    [specs, data?.results, patient, encounter],
   );
   const visibleColumns = columns.slice(0, VISIBLE_READINGS);
   const isAbnormal = (row: VitalRow) =>
@@ -475,8 +576,7 @@ function VitalsMatrix({
               {errorTarget &&
                 errorReading &&
                 t("vitals_mark_entered_in_error_description", {
-                  name:
-                    errorTarget.row.code.display ?? errorTarget.row.code.code,
+                  name: errorTarget.row.label,
                   value: [errorReading.text, errorReading.unit]
                     .filter(Boolean)
                     .join(" "),
@@ -536,7 +636,7 @@ function VitalsMatrix({
             tabIndex={0}
             className="min-w-0 max-w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
+            <table className="w-full border-separate border-spacing-0 text-sm">
               <caption className="sr-only">{title}</caption>
               <thead>
                 <tr>
@@ -591,10 +691,13 @@ function VitalsMatrix({
                       scope="row"
                       className="sticky left-0 z-10 border-b border-soft-border bg-card px-3 py-2 text-left font-normal"
                     >
-                      <div className="flex min-w-36 items-baseline justify-between gap-3">
+                      {/* In a narrow column the range goes under the name,
+                          so the name column leaves room for the latest
+                          reading. */}
+                      <div className="flex min-w-28 flex-wrap items-baseline justify-between gap-x-3">
                         <ObservationDetailSheet
                           codes={row.codes}
-                          title={row.code.display ?? row.code.code}
+                          title={row.label}
                           patientId={patientId}
                           encounterId={encounterId}
                           trigger={
@@ -602,7 +705,7 @@ function VitalsMatrix({
                               type="button"
                               className="rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             >
-                              {row.code.display ?? row.code.code}
+                              {row.label}
                             </button>
                           }
                         />
@@ -651,12 +754,6 @@ function columnLabel(time: string, previous: string | undefined, t: TFunction) {
   return `${day} · ${clock}`;
 }
 
-const FLAG_ICONS = {
-  high: ArrowUpRight,
-  low: ArrowDownRight,
-  abnormal: TriangleAlert,
-} as const;
-
 function VitalMatrixCell({
   cell,
   rowUnit,
@@ -683,7 +780,6 @@ function VitalMatrixCell({
       </td>
     );
   }
-  const FlagIcon = cell.flag ? FLAG_ICONS[cell.flag] : undefined;
   const reading = (
     <span className="inline-flex items-center justify-end gap-1">
       {cell.text}
@@ -693,8 +789,13 @@ function VitalMatrixCell({
           {cell.unit}
         </span>
       )}
-      {FlagIcon && (
-        <FlagIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      {cell.flag && (
+        <PlotFlagGlyph
+          flag={{
+            severity: cell.critical ? "critical" : "abnormal",
+            direction: cell.flag === "abnormal" ? undefined : cell.flag,
+          }}
+        />
       )}
     </span>
   );
@@ -712,11 +813,17 @@ function VitalMatrixCell({
         .join(" ")}
       className={cn(
         "border-b border-soft-border px-3 py-2 text-right whitespace-nowrap tabular-nums",
-        cell.flag
-          ? "bg-warning-50 font-semibold text-warning-900 dark:bg-warning-950/40 dark:text-warning-200"
-          : latest
-            ? "bg-primary/5 font-medium text-foreground"
-            : "text-muted-foreground",
+        // As in the charts' table: only critical cells are tinted.
+        cell.flag && cell.critical
+          ? "bg-plot-critical-surface font-bold text-plot-critical-text"
+          : cn(
+              latest && "bg-primary/5",
+              cell.flag
+                ? "font-semibold text-plot-abnormal-text"
+                : latest
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground",
+            ),
       )}
     >
       {onMarkError && cell.observation.is_random ? (

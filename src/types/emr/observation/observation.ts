@@ -126,12 +126,3 @@ export interface ObservationBatchUpsertRequest {
 export interface ObservationBatchUpsertResponse {
   message: string;
 }
-
-export type ObservationPlotConfig = {
-  id: string;
-  name: string;
-  groups: {
-    title: string;
-    codes: Code[];
-  }[];
-}[];

@@ -68,17 +68,24 @@ const TEMPERATURE_UNITS = [
 
 interface VitalEntry {
   code: Code;
+  label: string;
   unit?: Code;
 }
 
 /**
  * The vitals that can be entered as one number, with the unit to record.
  * Coded and multi-part readings (the latest reading tells) are left out.
+ * A configured unit comes first, so that the row's ranges apply to the reading.
  */
 export function vitalEntries(
-  rows: { code: Code; latest?: ObservationListRead }[],
+  rows: {
+    code: Code;
+    label: string;
+    latest?: ObservationListRead;
+    configuredUnit?: Code;
+  }[],
 ): VitalEntry[] {
-  return rows.flatMap(({ code, latest }) => {
+  return rows.flatMap(({ code, label, latest, configuredUnit }) => {
     const value = latest?.value.value;
     if (
       latest &&
@@ -92,14 +99,22 @@ export function vitalEntries(
     }
     const latestUnit = latest?.value.unit ?? undefined;
     if (isBodyTemperature(code)) {
+      const preferred = latestUnit ?? configuredUnit;
       return [
         {
           code,
-          unit: latestUnit?.code === FAHRENHEIT.code ? FAHRENHEIT : CELSIUS,
+          label,
+          unit: preferred?.code === FAHRENHEIT.code ? FAHRENHEIT : CELSIUS,
         },
       ];
     }
-    return [{ code, unit: standardVitalUnit(code) ?? latestUnit }];
+    return [
+      {
+        code,
+        label,
+        unit: configuredUnit ?? standardVitalUnit(code) ?? latestUnit,
+      },
+    ];
   });
 }
 
@@ -110,6 +125,7 @@ export function refreshObservations(
 ) {
   for (const key of [
     "observations",
+    "plot-observations",
     "observation-history",
     "infinite-observations",
   ]) {
@@ -293,9 +309,7 @@ function AddVitalsForm({
                   name={`values.${index}`}
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>
-                        {entry.code.display ?? entry.code.code}
-                      </FormLabel>
+                      <FormLabel>{entry.label}</FormLabel>
                       <div
                         className={cn(
                           isBodyTemperature(entry.code) &&

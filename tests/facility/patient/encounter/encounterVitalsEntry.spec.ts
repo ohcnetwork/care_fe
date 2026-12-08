@@ -76,33 +76,15 @@ test.describe("Direct vitals entry", () => {
         expect(request.body.note).toBe(note);
       }
       expect(
-        body.requests.map((request) => [
-          request.body.main_code.code,
-          request.body.value,
+        body.requests.map(({ body: { main_code, value } }) => [
+          main_code.code,
+          value.value,
+          value.unit?.system,
+          value.unit?.code,
         ]),
       ).toEqual([
-        [
-          "8867-4",
-          {
-            value: "82",
-            unit: {
-              system: "http://unitsofmeasure.org",
-              code: "/min",
-              display: "per minute",
-            },
-          },
-        ],
-        [
-          "8310-5",
-          {
-            value: "99.1",
-            unit: {
-              system: "http://unitsofmeasure.org",
-              code: "[degF]",
-              display: "degree Fahrenheit",
-            },
-          },
-        ],
+        ["8867-4", "82", "http://unitsofmeasure.org", "/min"],
+        ["8310-5", "99.1", "http://unitsofmeasure.org", "[degF]"],
       ]);
 
       await expectToast(page, "Vitals saved");

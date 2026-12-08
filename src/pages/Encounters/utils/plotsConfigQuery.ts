@@ -1,7 +1,10 @@
 import careConfig from "@careConfig";
 import { queryOptions } from "@tanstack/react-query";
 
-import { ObservationPlotConfig } from "@/types/emr/observation/observation";
+import {
+  normalizePlotConfig,
+  type ObservationPlotConfig,
+} from "@/types/emr/observation/plotConfig";
 
 /** Every reader shares one cache entry, so they must also share one fetch. */
 export const plotsConfigQueryOptions = queryOptions<ObservationPlotConfig>({
@@ -13,6 +16,6 @@ export const plotsConfigQueryOptions = queryOptions<ObservationPlotConfig>({
     });
     if (!response.ok)
       throw new Error("Unable to load vital signs configuration");
-    return response.json();
+    return normalizePlotConfig(await response.json());
   },
 });
