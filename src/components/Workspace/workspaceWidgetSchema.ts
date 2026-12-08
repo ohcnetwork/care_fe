@@ -62,12 +62,36 @@ function withoutDefaults(schema: JSONSchemaProperty): JSONSchemaProperty {
   return result;
 }
 
+/** Options that purpose-built pickers edit instead of the generic schema form. */
+export const WIDGET_CUSTOM_FIELDS: Partial<Record<string, readonly string[]>> =
+  {
+    questionnaire_responses: ["questionnaire", "questionnaire_slug", "role"],
+    vitals: ["rows", "codes"],
+    observation_chart: ["charts", "plot", "groups"],
+  };
+
 export function prepareWidgetConfigSchema(
   schema: JSONSchema2020,
   t: TFunction,
+  widgetType?: string,
 ) {
   try {
-    if (schema.type !== "object" || !canRender(schema)) return undefined;
+    // Options with their own editors need not fit the generic form: the
+    // ranges of a chart have conditions of several shapes.
+    const custom = new Set(
+      widgetType && Object.hasOwn(WIDGET_CUSTOM_FIELDS, widgetType)
+        ? WIDGET_CUSTOM_FIELDS[widgetType]
+        : [],
+    );
+    const rendered = {
+      ...schema,
+      properties: Object.fromEntries(
+        Object.entries(schema.properties ?? {}).filter(
+          ([key]) => !custom.has(key),
+        ),
+      ),
+    };
+    if (schema.type !== "object" || !canRender(rendered)) return undefined;
     const validator = z.fromJSONSchema(
       withoutDefaults(schema) as Parameters<typeof z.fromJSONSchema>[0],
     );
