@@ -5106,7 +5106,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(observationHistory).toBeVisible();
   await expect(observationHistory).toContainText("All Encounters");
   await expect(observationHistory).toContainText("3 recordings");
-  // The sheet opens on its plots; the reading-time matrix is the Table tab.
+  // The sheet opens on its charts; the reading-time matrix is the Table tab.
   const historyTable = observationHistory.getByRole("tab", {
     name: "Table",
     exact: true,
@@ -5145,10 +5145,28 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   ).toHaveText("-");
   await expect(temperature).not.toContainText(/\d/);
   await expect(vitals).toContainText(`by ${actorName}`);
+  // An ambulatory visit picks its window from the readings. These are months
+  // old, so the chart opens on all of them, across encounters.
+  const pulseTrend = page.getByRole("region", {
+    name: "Pulse trend",
+    exact: true,
+  });
   await expect(
-    page
-      .getByRole("region", { name: "Pulse trend", exact: true })
-      .locator(".recharts-line-curve"),
+    pulseTrend.getByRole("tab", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    pulseTrend.getByText(
+      "No readings in the last 7 days, so this shows all readings.",
+    ),
+  ).toBeVisible();
+  await expect(
+    pulseTrend.getByRole("group", { name: /^Pulse: 3 readings/ }),
+  ).toBeVisible();
+  await pulseTrend
+    .getByRole("tab", { name: "This encounter", exact: true })
+    .click();
+  await expect(
+    pulseTrend.getByRole("group", { name: /^Pulse: 2 readings/ }),
   ).toBeVisible();
   // The tiles ask the analysis endpoint for the latest valid readings per
   // code, scoped to the current encounter, instead of listing every
@@ -5277,7 +5295,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(outside).toContainText("Metformin 500 mg tablet");
   await expect(outside).not.toContainText("Paracetamol");
 
-  // Chart: only the selected group renders, with its analysis request.
+  // Chart: only the selected group renders, loaded from the list of its codes.
   const chart = page.getByRole("region", { name: "Pulse trend", exact: true });
   await expect(
     chart.getByRole("heading", { name: "Pulse", exact: true }),
@@ -5289,7 +5307,8 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   expect(
     fixture.sectionReads.some(
       (url) =>
-        url.pathname.endsWith("/observation/analyse/") &&
+        url.pathname === `/api/v1/patient/${fixture.patient.id}/observation/` &&
+        url.searchParams.get("codes") === "8867-4" &&
         url.searchParams.get("encounter") === fixture.currentEncounter.id,
     ),
   ).toBe(true);
@@ -5468,4 +5487,240 @@ test("history falls back to standard tabs when the workspace fails to load", asy
       page.getByRole("region", { name: "All diagnoses", exact: true }),
     ).toBeVisible();
   });
+});
+
+test("vitals rows and charts defined in a widget name, flag and draw their readings", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page, {
+    includeSectionData: true,
+    includeWidgetData: true,
+  });
+  const loinc = (code: string, display: string) => ({
+    system: "http://loinc.org",
+    code,
+    display,
+  });
+  const perMinute = {
+    system: "http://unitsofmeasure.org",
+    code: "/min",
+    display: "/min",
+  };
+  const flag = (code: string, display: string) => ({
+    display,
+    highlight: true,
+    code: {
+      system:
+        "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+      code,
+      display,
+    },
+  });
+  // Ranges that list only what is out of range, as authors often do: a
+  // reading that no range holds is not flagged with the nearest one.
+  const pulseRanges = [
+    { min: 80, max: 100, interpretation: flag("H", "High") },
+    { min: 120, interpretation: flag("HH", "Critical high") },
+  ];
+  fixture.workspace.template = {
+    schema_version: 2,
+    surface: "encounter",
+    pages: [
+      {
+        kind: "custom",
+        key: "summary",
+        title: "Clinical summary",
+        // Quarter-width columns at the sides, as on a bed-side monitor.
+        columns: [
+          {
+            span: 3,
+            widgets: [
+              {
+                type: "vitals",
+                title: "Ward vitals",
+                config: {
+                  rows: [
+                    {
+                      label: "Heart rate",
+                      codes: [loinc("8867-4", "Pulse")],
+                      unit: perMinute,
+                      qualified_ranges: [{ ranges: pulseRanges }],
+                    },
+                    {
+                      codes: [loinc("2708-6", "Oxygen saturation")],
+                      qualified_ranges: [
+                        {
+                          ranges: [
+                            {
+                              max: 98,
+                              interpretation: flag("LL", "Critical low"),
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            span: 6,
+            widgets: [
+              {
+                // A chart the observation charts do not have.
+                type: "observation_chart",
+                title: "Growth",
+                config: {
+                  charts: [
+                    {
+                      title: "Head circumference",
+                      unit: {
+                        system: "http://unitsofmeasure.org",
+                        code: "cm",
+                        display: "cm",
+                      },
+                      series: [
+                        {
+                          codes: [
+                            loinc(
+                              "9843-4",
+                              "Head Occipital-frontal circumference",
+                            ),
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            span: 3,
+            widgets: [
+              {
+                type: "observation_chart",
+                title: "Heart rate trend",
+                config: {
+                  charts: [
+                    {
+                      title: "Heart rate",
+                      type: "line",
+                      unit: perMinute,
+                      series: [
+                        {
+                          codes: [loinc("8867-4", "Pulse")],
+                          qualified_ranges: [{ ranges: pulseRanges }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  await page.route(
+    /\/api\/v1\/patient\/[^/]+\/observation\/\?/,
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("codes") !== "9843-4") return route.fallback();
+      await route.fulfill({
+        json: {
+          count: 2,
+          results: [34.2, 35.5].map((value, index) => ({
+            id: `head-circumference-${index}`,
+            status: "final",
+            main_code: loinc("9843-4", "Head Occipital-frontal circumference"),
+            effective_datetime: hoursAgo(index ? 10 : 40),
+            value: {
+              value: String(value),
+              unit: { system: "http://unitsofmeasure.org", code: "cm" },
+            },
+          })),
+        },
+      });
+    },
+  );
+  const vitals = page.getByRole("region", { name: "Ward vitals", exact: true });
+  const vitalRow = (name: string) =>
+    vitals.getByRole("row").filter({
+      has: page.getByRole("button", { name, exact: true }),
+    });
+
+  await page.goto(`${fixture.basePath}/summary`);
+
+  await test.step("Verify the rows use their names and flag by their ranges", async () => {
+    const heartRate = vitalRow("Heart rate");
+    await expect(heartRate.getByRole("cell").first()).toHaveAccessibleName(
+      "82 /min High",
+    );
+    // Below every range, so nothing says it is out of range.
+    await expect(
+      heartRate.getByRole("cell", { name: "76 /min", exact: true }),
+    ).toBeVisible();
+    await expect(
+      vitalRow("Oxygen saturation").getByRole("cell", {
+        name: "97 % Critical low",
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+
+  await test.step("Verify the latest reading shows in a narrow column without scrolling", async () => {
+    const latest = vitalRow("Heart rate").getByRole("cell").first();
+    const [cell, panel] = await Promise.all([
+      latest.boundingBox(),
+      vitals.boundingBox(),
+    ]);
+    expect(cell!.x + cell!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
+  });
+
+  const chart = page.getByRole("region", {
+    name: "Heart rate trend",
+    exact: true,
+  });
+
+  await test.step("Verify the widget draws its own chart with the same flags", async () => {
+    await expect(
+      chart.getByRole("group", {
+        name: /^Heart rate: 3 readings, latest 82 \/min, 1 outside the normal range/,
+      }),
+    ).toBeVisible();
+  });
+
+  await test.step("Verify the time windows stay inside a narrow column", async () => {
+    const windows = chart.getByRole("tablist", {
+      name: "Time window",
+      exact: true,
+    });
+    await expect(
+      windows.getByRole("tab", { name: "All", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    const [frame, panel] = await Promise.all([
+      windows.locator("..").boundingBox(),
+      chart.boundingBox(),
+    ]);
+    expect(frame!.x + frame!.width).toBeLessThanOrEqual(
+      panel!.x + panel!.width,
+    );
+  });
+
+  await test.step("Verify a chart the observation charts do not have draws its readings", async () => {
+    await expect(
+      page
+        .getByRole("region", { name: "Growth", exact: true })
+        .getByRole("group", {
+          name: /^Head circumference: 2 readings, latest 35\.5 cm/,
+        }),
+    ).toBeVisible();
+  });
+
+  expect(fixture.writes).toEqual([]);
 });

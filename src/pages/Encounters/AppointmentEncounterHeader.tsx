@@ -221,6 +221,7 @@ export const AppointmentEncounterHeader = ({
   );
   const encounterActions = canWritePrimaryEncounter && (
     <AppointmentEncounterHeaderActions
+      appointment={appointment}
       encounter={encounter}
       onStart={handleStartEncounter}
       onComplete={completeEverything}
@@ -305,6 +306,7 @@ export const AppointmentEncounterHeader = ({
 };
 
 const AppointmentEncounterHeaderActions = ({
+  appointment,
   encounter,
   onStart,
   onComplete,
@@ -312,6 +314,7 @@ const AppointmentEncounterHeaderActions = ({
   isPending,
   asMenuItems = false,
 }: {
+  appointment: AppointmentRead;
   encounter: EncounterRead;
   onStart: () => void;
   onComplete: () => void;
@@ -374,6 +377,9 @@ const AppointmentEncounterHeaderActions = ({
               </div>
             </DropdownMenuItem>
           )}
+        {encounter.status !== EncounterStatus.COMPLETED && (
+          <CallNextTokenAction appointment={appointment} asMenuItem recall />
+        )}
       </>
     );
   }
@@ -480,6 +486,11 @@ const AppointmentEncounterHeaderActions = ({
                   </p>
                 </div>
               </DropdownMenuItem>
+              <CallNextTokenAction
+                appointment={appointment}
+                asMenuItem
+                recall
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         )}

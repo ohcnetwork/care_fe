@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ObservationPlotConfig } from "@/types/emr/observation/observation";
+import { normalizePlotConfig } from "@/types/emr/observation/plotConfig";
 
 import { standardVitalRows } from "./standardVitals";
 
@@ -12,7 +12,7 @@ const loinc = (code: string, display: string) => ({
 });
 
 test("default vitals keep only standard vital signs and merge SpO2 aliases", () => {
-  const plots: ObservationPlotConfig = [
+  const plots = normalizePlotConfig([
     {
       id: "primary-parameters",
       name: "Primary Parameters",
@@ -47,7 +47,7 @@ test("default vitals keep only standard vital signs and merge SpO2 aliases", () 
       name: "Respiratory Support",
       groups: [{ title: "Resp Rate", codes: [loinc("19834-1", "RR")] }],
     },
-  ];
+  ]);
 
   const rows = standardVitalRows(plots);
 
@@ -69,17 +69,19 @@ test("default vitals keep only standard vital signs and merge SpO2 aliases", () 
 });
 
 test("default vitals skip vitals the deployment does not chart", () => {
-  const rows = standardVitalRows([
-    {
-      id: "primary-parameters",
-      name: "Primary Parameters",
-      groups: [
-        { title: "Pulse", codes: [loinc("8867-4", "Heart rate")] },
-        { title: "SpO2", codes: [loinc("59408-5", "SpO2")] },
-        { title: "Unnamed", codes: [loinc("8310-5", "")] },
-      ],
-    },
-  ]);
+  const rows = standardVitalRows(
+    normalizePlotConfig([
+      {
+        id: "primary-parameters",
+        name: "Primary Parameters",
+        groups: [
+          { title: "Pulse", codes: [loinc("8867-4", "Heart rate")] },
+          { title: "SpO2", codes: [loinc("59408-5", "SpO2")] },
+          { title: "Unnamed", codes: [loinc("8310-5", "")] },
+        ],
+      },
+    ]),
+  );
 
   assert.deepEqual(
     rows.map((row) => [row.code.display, row.codes.length]),
