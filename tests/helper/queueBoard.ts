@@ -338,6 +338,14 @@ export async function expectTokenLabel(
   label: "Waiting" | "Call Next" | "Serving" | "Recall",
   number: string,
 ) {
+  // A service point section lists Now Serving and its called tokens from
+  // separate requests, refetched one by one after a change: a token moving
+  // between them shows in both for a moment. Wait for the card with the new
+  // label, then for the old card to go.
+  await expect(
+    card.filter({ has: card.page().getByText(`${label}:`, { exact: true }) }),
+  ).toBeVisible();
+  await expect(card).toHaveCount(1);
   await expect(card).toBeVisible();
   await expect(card.getByText(`${label}:`, { exact: true })).toBeVisible();
   await expect(card.getByText(number, { exact: true })).toBeVisible();
