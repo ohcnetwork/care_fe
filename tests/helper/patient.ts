@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { setTimeout as delay } from "node:timers/promises";
+import { retryOnCreateLock } from "tests/helper/createLock";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { apiRequest } from "tests/helper/roleUser";
 
 async function getGovtOrganizationId(
   headers: Record<string, string>,
@@ -37,37 +38,19 @@ export async function createTestPatient(
   const headers = adminApiHeaders();
   const geoOrganization =
     geoOrganizationId ?? (await getGovtOrganizationId(headers));
-  const body = JSON.stringify({
+  const body = {
     name: `${namePrefix} ${faker.string.alphanumeric(12)}`,
     gender: "male",
     phone_number: `+91${faker.helpers.fromRegExp(/[6-9][0-9]{9}/)}`,
     date_of_birth: "1990-01-15",
     geo_organization: geoOrganization,
     identifiers: [],
-  });
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`${apiBaseUrl()}/api/v1/patient/`, {
-      method: "POST",
-      headers,
-      body,
-    });
-    if (response.ok) {
-      return ((await response.json()) as { id: string }).id;
-    }
-    const error = await response.text();
-    // The backend serializes patient creation with a global lock. Only
-    // retry its explicit pre-create rejection, never an ambiguous failure.
-    if (
-      attempt >= 4 ||
-      response.status !== 400 ||
-      !error.includes("Patient creation failed, try again after a while")
-    ) {
-      throw new Error(
-        `Failed to create test patient: ${response.status} — ${error}`,
-      );
-    }
-    await delay(250 * (attempt + 1));
-  }
+  };
+  // The backend creates one patient at a time.
+  const { id } = await retryOnCreateLock(() =>
+    apiRequest<{ id: string }>("/api/v1/patient/", { body, headers }),
+  );
+  return id;
 }
 
 /** Same as {@link createTestPatient}. */

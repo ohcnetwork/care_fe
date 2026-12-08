@@ -5,13 +5,13 @@ import {
   type Page,
 } from "@playwright/test";
 import { format, parse, parseISO } from "date-fns";
-import { setTimeout as delay } from "node:timers/promises";
 
 import type { AppointmentRead } from "@/types/scheduling/schedule";
 import type { TokenRead } from "@/types/tokens/token/token";
 
+import { isCreateLocked, retryOnCreateLock } from "tests/helper/createLock";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
-import { createRoleUser, type RoleUser } from "tests/helper/roleUser";
+import { ApiError, createRoleUser, type RoleUser } from "tests/helper/roleUser";
 import {
   getSlots,
   tokenUrl,
@@ -29,9 +29,6 @@ import { getCardByTitle } from "tests/helper/ui";
  * CI runs in UTC, where a 00:00 slot shows on the day before.
  */
 export const FACILITY_TIME_ZONE = "Asia/Kolkata";
-
-/** The backend's refusal of an encounter create while another one runs. */
-const ENCOUNTER_LOCKED = "Encounter creation failed, try again after a while";
 
 /** The day `offset` days from today in the facility's time zone, `yyyy-MM-dd`. */
 export function facilityDay(offset = 0): string {
@@ -187,7 +184,8 @@ export async function createAppointmentEncounter(
     organizations?: string[];
   },
 ): Promise<string> {
-  for (let attempt = 0; ; attempt++) {
+  // The backend creates one encounter at a time per facility.
+  return retryOnCreateLock(async () => {
     const response = await request.post(`${apiBaseUrl()}/api/v1/encounter/`, {
       headers: adminApiHeaders(),
       data: {
@@ -202,15 +200,16 @@ export async function createAppointmentEncounter(
         tags: [],
       },
     });
-    if (response.ok()) return ((await response.json()) as { id: string }).id;
-    const error = await response.text();
-    // The backend serializes encounter creation per facility and rejects a
-    // parallel create (rolled back) with this message: only retry that.
-    if (attempt >= 4 || !error.includes(ENCOUNTER_LOCKED)) {
-      throw new Error(`Encounter create failed: ${response.status()} ${error}`);
+    const body = await response.text();
+    if (!response.ok()) {
+      throw new ApiError(
+        response.status(),
+        body,
+        `Encounter create failed: ${response.status()} ${body}`,
+      );
     }
-    await delay(250 * (attempt + 1));
-  }
+    return (JSON.parse(body) as { id: string }).id;
+  });
 }
 
 /**
@@ -223,18 +222,25 @@ export async function createAppointmentEncounter(
 export async function retryEncounterCreateOnLock(page: Page) {
   await page.route("**/api/v1/encounter/", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    for (let attempt = 0; ; attempt++) {
-      const response = await route.fetch();
-      const body = await response.text();
-      if (
-        attempt < 4 &&
-        response.status() === 400 &&
-        body.includes(ENCOUNTER_LOCKED)
-      ) {
-        await delay(250 * (attempt + 1));
-        continue;
-      }
-      return route.fulfill({ response, body });
+    try {
+      await route.fulfill(
+        await retryOnCreateLock(async () => {
+          const response = await route.fetch();
+          const body = await response.text();
+          if (isCreateLocked(response.status(), body)) {
+            throw new ApiError(response.status(), body, body);
+          }
+          return { response, body };
+        }),
+      );
+    } catch (error) {
+      // Still refused once the retries are used up: the page gets that.
+      if (!(error instanceof ApiError)) throw error;
+      await route.fulfill({
+        status: error.status,
+        contentType: "application/json",
+        body: error.body,
+      });
     }
   });
 }
