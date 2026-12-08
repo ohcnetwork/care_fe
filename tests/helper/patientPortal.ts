@@ -9,15 +9,15 @@ import {
   type Page,
 } from "@playwright/test";
 import { differenceInCalendarMonths, format, parseISO } from "date-fns";
-import { setTimeout as delay } from "node:timers/promises";
 
 import type { PublicAppointment } from "@/types/scheduling/schedule";
 
 import { FACILITY_TIME_ZONE, facilityDay } from "tests/helper/appointments";
+import { retryOnCreateLock } from "tests/helper/createLock";
 import { createFacility, type SeededFacility } from "tests/helper/facilitySeed";
 import { leafGovtOrganizationId } from "tests/helper/patientSeed";
 import { apiBaseUrl } from "tests/helper/questionnaireV2";
-import { ApiError, apiRequest } from "tests/helper/roleUser";
+import { apiRequest } from "tests/helper/roleUser";
 import {
   PATIENT_TEST_OTP,
   randomPatientPhone,
@@ -124,25 +124,11 @@ export async function createPortalPatient({
     geo_organization: geoOrganizationId ?? (await leafGovtOrganizationId()),
     identifiers: [],
   };
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const { id } = await apiRequest<{ id: string }>("/api/v1/patient/", {
-        body,
-      });
-      return { id, name, phoneNumber, gender, dateOfBirth };
-    } catch (error) {
-      // The backend creates one patient at a time and rejects the others
-      // with "try again" (rolled back), so retry only that rejection.
-      if (
-        attempt >= 4 ||
-        !(error instanceof ApiError) ||
-        !error.body.includes("Patient creation failed, try again")
-      ) {
-        throw error;
-      }
-      await delay(250 * (attempt + 1));
-    }
-  }
+  // The backend creates one patient at a time.
+  const { id } = await retryOnCreateLock(() =>
+    apiRequest<{ id: string }>("/api/v1/patient/", { body }),
+  );
+  return { id, name, phoneNumber, gender, dateOfBirth };
 }
 
 /** A patient token for the phone number, from the test OTP. */

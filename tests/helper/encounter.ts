@@ -1,5 +1,6 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { retryOnCreateLock } from "tests/helper/createLock";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { apiRequest } from "tests/helper/roleUser";
 
 interface TestEncounterOptions {
   status?: string;
@@ -8,20 +9,6 @@ interface TestEncounterOptions {
   organizations?: string[];
   /** Links the encounter to this appointment, as Start Consultation does. */
   appointment?: string;
-}
-
-/**
- * How long to wait before retrying an encounter create that met the
- * facility's create lock, or `undefined` once the retries are used up. The
- * backend creates one encounter at a time per facility and rejects (and
- * rolls back) a create that arrives meanwhile. With several workers creating
- * at once on a loaded backend, a few quick retries are not enough: the waits
- * double up to 4 s, with jitter so that the workers spread out, for about
- * 20 s in all.
- */
-function encounterLockRetryDelay(attempt: number): number | undefined {
-  if (attempt >= 8) return undefined;
-  return Math.min(250 * 2 ** attempt, 4000) + Math.random() * 250;
 }
 
 /**
@@ -39,40 +26,22 @@ export async function createTestEncounter(
     appointment,
   }: TestEncounterOptions = {},
 ): Promise<string> {
-  const headers = adminApiHeaders();
-  const body = JSON.stringify({
-    patient: patientId,
-    facility: facilityId,
-    status,
-    encounter_class: encounterClass,
-    period,
-    priority: "routine",
-    organizations,
-    ...(appointment && { appointment }),
-  });
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`${apiBaseUrl()}/api/v1/encounter/`, {
-      method: "POST",
-      headers,
-      body,
-    });
-    if (response.ok) {
-      return ((await response.json()) as { id: string }).id;
-    }
-    const error = await response.text();
-    // Retry only the facility lock's rejection.
-    const wait = encounterLockRetryDelay(attempt);
-    if (
-      wait === undefined ||
-      response.status !== 400 ||
-      !error.includes("Encounter creation failed, try again after a while")
-    ) {
-      throw new Error(
-        `Failed to create test encounter: ${response.status} — ${error}`,
-      );
-    }
-    await delay(wait);
-  }
+  // The backend creates one encounter at a time per facility.
+  const { id } = await retryOnCreateLock(() =>
+    apiRequest<{ id: string }>("/api/v1/encounter/", {
+      body: {
+        patient: patientId,
+        facility: facilityId,
+        status,
+        encounter_class: encounterClass,
+        period,
+        priority: "routine",
+        organizations,
+        ...(appointment && { appointment }),
+      },
+    }),
+  );
+  return id;
 }
 
 /** Encounter statuses, as the API takes them. */

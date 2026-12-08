@@ -4,8 +4,8 @@
  * assigned to a patient. All calls act as the admin.
  */
 import { faker } from "@faker-js/faker";
-import { setTimeout as delay } from "node:timers/promises";
-import { ApiError, apiRequest, roleIdByName } from "tests/helper/roleUser";
+import { retryOnCreateLock } from "tests/helper/createLock";
+import { apiRequest, roleIdByName } from "tests/helper/roleUser";
 
 interface Paginated<T> {
   count: number;
@@ -88,22 +88,10 @@ export async function createSeededPatient({
     deceased_datetime: deceasedDatetime,
     identifiers,
   };
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await apiRequest<SeededPatient>("/api/v1/patient/", { body });
-    } catch (error) {
-      // The backend creates one patient at a time and rejects the others
-      // with "try again" (rolled back), so retry only that rejection.
-      if (
-        attempt >= 4 ||
-        !(error instanceof ApiError) ||
-        !error.body.includes("Patient creation failed, try again")
-      ) {
-        throw error;
-      }
-      await delay(250 * (attempt + 1));
-    }
-  }
+  // The backend creates one patient at a time.
+  return retryOnCreateLock(() =>
+    apiRequest<SeededPatient>("/api/v1/patient/", { body }),
+  );
 }
 
 /** Reads a patient as the admin. */
