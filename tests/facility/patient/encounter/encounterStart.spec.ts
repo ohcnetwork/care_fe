@@ -11,12 +11,10 @@ import {
   saveChangesButton,
   statusBadge,
 } from "tests/facility/patient/encounter/encounterLifecycle";
+import { createTestEncounter } from "tests/helper/encounter";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
-import { apiRequest } from "tests/helper/roleUser";
 import { createTestAppointment } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
-
-import type { EncounterRead } from "@/types/emr/encounter/encounter";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -167,21 +165,11 @@ test.describe("Start a planned encounter", () => {
     );
     const start = addHours(new Date(), -1);
     start.setSeconds(0, 0);
-    const { id: encounterId } = await apiRequest<EncounterRead>(
-      "/api/v1/encounter/",
-      {
-        body: {
-          patient: patientId,
-          facility: facilityId,
-          status: "planned",
-          encounter_class: "amb",
-          period: { start: start.toISOString() },
-          priority: "routine",
-          organizations: [],
-          appointment: appointment.id,
-        },
-      },
-    );
+    const encounterId = await createTestEncounter(facilityId, patientId, {
+      status: "planned",
+      period: { start: start.toISOString() },
+      appointment: appointment.id,
+    });
     const bar = page.locator('[data-cy="encounter-appointment-bar"]');
     const barActions = bar.getByRole("group", {
       name: "Encounter Actions",

@@ -6,6 +6,22 @@ interface TestEncounterOptions {
   encounterClass?: string;
   period?: { start: string; end?: string };
   organizations?: string[];
+  /** Links the encounter to this appointment, as Start Consultation does. */
+  appointment?: string;
+}
+
+/**
+ * How long to wait before retrying an encounter create that met the
+ * facility's create lock, or `undefined` once the retries are used up. The
+ * backend creates one encounter at a time per facility and rejects (and
+ * rolls back) a create that arrives meanwhile. With several workers creating
+ * at once on a loaded backend, a few quick retries are not enough: the waits
+ * double up to 4 s, with jitter so that the workers spread out, for about
+ * 20 s in all.
+ */
+function encounterLockRetryDelay(attempt: number): number | undefined {
+  if (attempt >= 8) return undefined;
+  return Math.min(250 * 2 ** attempt, 4000) + Math.random() * 250;
 }
 
 /**
@@ -20,6 +36,7 @@ export async function createTestEncounter(
     encounterClass = "amb",
     period = { start: new Date().toISOString() },
     organizations = [],
+    appointment,
   }: TestEncounterOptions = {},
 ): Promise<string> {
   const headers = adminApiHeaders();
@@ -31,6 +48,7 @@ export async function createTestEncounter(
     period,
     priority: "routine",
     organizations,
+    ...(appointment && { appointment }),
   });
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`${apiBaseUrl()}/api/v1/encounter/`, {
@@ -42,10 +60,10 @@ export async function createTestEncounter(
       return ((await response.json()) as { id: string }).id;
     }
     const error = await response.text();
-    // The backend serializes encounter creation per facility with a lock
-    // (the rejected create is rolled back), so retry only that rejection.
+    // Retry only the facility lock's rejection.
+    const wait = encounterLockRetryDelay(attempt);
     if (
-      attempt >= 4 ||
+      wait === undefined ||
       response.status !== 400 ||
       !error.includes("Encounter creation failed, try again after a while")
     ) {
@@ -53,7 +71,7 @@ export async function createTestEncounter(
         `Failed to create test encounter: ${response.status} — ${error}`,
       );
     }
-    await delay(250 * (attempt + 1));
+    await delay(wait);
   }
 }
 
