@@ -10,7 +10,15 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { KeyboardEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  KeyboardEvent,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -35,6 +43,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+import { isBusyElsewhere } from "@/components/Questionnaire/QuestionTypes/isBusyElsewhere";
 import {
   CategoryStep,
   MedicationResultRow,
@@ -95,6 +104,11 @@ interface DesktopMedicationPickerProps {
   isCodeListed: (code: Code) => boolean;
   onPickProduct: (product: ProductKnowledgeBase) => void;
   onPickCode: (code: Code) => void;
+  /**
+   * Open the list once it renders, as the diagnosis question does, unless
+   * someone is busy in another field or dialog.
+   */
+  autoOpen?: boolean;
 }
 
 /**
@@ -112,6 +126,7 @@ export function DesktopMedicationPicker({
   isCodeListed,
   onPickProduct,
   onPickCode,
+  autoOpen,
 }: DesktopMedicationPickerProps) {
   const { t } = useTranslation();
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -133,6 +148,28 @@ export function DesktopMedicationPicker({
     keepOpen.current = true;
     requestAnimationFrame(() => (keepOpen.current = false));
   };
+
+  // Decided once, on the first render.
+  const autoOpenDecided = useRef(false);
+  const openOnLoad = useEffectEvent(() => {
+    if (autoOpenDecided.current) return;
+    autoOpenDecided.current = true;
+    if (!autoOpen || disabled || isBusyElsewhere()) return;
+    const field = fieldRef.current;
+    if (!field) return;
+    // A form added at the end of the page may be out of view.
+    const { top, bottom } = field.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) {
+      field.scrollIntoView({ block: "center" });
+    }
+    field.querySelector<HTMLInputElement>("input")?.focus();
+    setOpen(true);
+  });
+  useEffect(() => {
+    // After this frame, so a picker that just added the form has let go.
+    const frame = requestAnimationFrame(() => openOnLoad());
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const { groups, resultCount, loading, failed } = useMedicationSearch({
     enabled: open && !browsing,
@@ -328,7 +365,9 @@ export function DesktopMedicationPicker({
           data-row-key={key}
           // The end keeps room for the "In list" badge and the star.
           className={cn(
-            "min-h-12 flex-1 gap-3 py-1.5 ps-3",
+            // The default list row, as in the diagnosis list: 48px to tap
+            // on a phone, 40px from md.
+            "min-h-12 flex-1 gap-3 py-1.5 ps-3 md:min-h-10",
             row.listed ? "pe-30 sm:pe-36" : "pe-12",
           )}
         >
@@ -358,7 +397,7 @@ export function DesktopMedicationPicker({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             className="absolute end-1"
             aria-label={`${row.starred ? t("unstar") : t("star")}: ${row.title}`}
             aria-pressed={row.starred}
@@ -385,7 +424,11 @@ export function DesktopMedicationPicker({
   const renderCategory = (value: string) => {
     if (value === SHOW_ALL) {
       return (
-        <ComboboxItem key={value} value={value} className="min-h-10 gap-3">
+        <ComboboxItem
+          key={value}
+          value={value}
+          className="min-h-12 gap-3 md:min-h-10"
+        >
           <List aria-hidden="true" className="text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">
             {t("show_all_in_category", { category: parent?.title })}
@@ -398,7 +441,11 @@ export function DesktopMedicationPicker({
     );
     if (!category) return null;
     return (
-      <ComboboxItem key={value} value={value} className="min-h-10 gap-3">
+      <ComboboxItem
+        key={value}
+        value={value}
+        className="min-h-12 gap-3 md:min-h-10"
+      >
         <Folder aria-hidden="true" className="text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{category.title}</span>
         {category.has_children && (
@@ -555,7 +602,14 @@ export function DesktopMedicationPicker({
           </InputGroupAddon>
         </ComboboxInput>
       </div>
-      <ComboboxContent anchor={fieldRef} side="top">
+      <ComboboxContent
+        anchor={fieldRef}
+        align="start"
+        // Like the diagnosis list: below the field (above when there is no
+        // room), as wide as the field between 24rem and 2xl, and a column,
+        // so the list shrinks to the room on screen.
+        className="flex max-w-2xl min-w-96 flex-col data-[chips=true]:min-w-96"
+      >
         {browsing && (
           <BackHeader
             label={path.length ? t("back") : t("back_to_medicines")}
@@ -570,11 +624,16 @@ export function DesktopMedicationPicker({
             onBack={() => removeCategory(path.length - 1)}
           />
         )}
-        <ComboboxList id={listId} showScrollbar>
+        <ComboboxList
+          id={listId}
+          showScrollbar
+          // Up to 24rem tall, as the diagnosis list.
+          className="max-h-96 min-h-0"
+        >
           {(group: PickerGroup) => (
             <ComboboxGroup key={group.value} items={group.items}>
               {group.heading && (
-                <ComboboxLabel className="px-2 py-2 text-xs font-medium">
+                <ComboboxLabel className="flex min-h-8 items-center px-2 py-0 text-xs font-medium text-muted-foreground">
                   {group.heading}
                 </ComboboxLabel>
               )}

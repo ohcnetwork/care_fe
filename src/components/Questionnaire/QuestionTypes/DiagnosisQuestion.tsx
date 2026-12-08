@@ -20,6 +20,7 @@ import { AddDiagnosisTrigger } from "@/components/Questionnaire/QuestionTypes/di
 import { DiagnosisQuestionMobile } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionMobile";
 import { DiagnosisQuestionTable } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionTable";
 import { diagnosisKey } from "@/components/Questionnaire/QuestionTypes/diagnosis/diagnosisDisplay";
+import { isBusyElsewhere } from "@/components/Questionnaire/QuestionTypes/isBusyElsewhere";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -99,20 +100,6 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
     created_date: diagnosis.created_date,
     dirty: false,
   };
-}
-
-/** Focus in a field, or in an open dialog or popup: someone is busy there. */
-function isBusyElsewhere() {
-  const active = document.activeElement;
-  if (!(active instanceof HTMLElement)) return false;
-  // A popup that is closing (such as the questionnaire picker that just
-  // added this form) is done with.
-  if (active.closest("[data-closed], [data-ending-style]")) return false;
-  return (
-    active.isContentEditable ||
-    active.matches("input, textarea, select") ||
-    !!active.closest('[role="dialog"], [role="alertdialog"]')
-  );
 }
 
 function checkForDuplicateDiagnosis(

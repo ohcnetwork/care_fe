@@ -182,6 +182,8 @@ interface MedicationRequestQuestionProps {
   questionnaireId?: string;
   questionnaireSlug?: string;
   question: Question;
+  /** Open the add picker on load while nothing is prescribed (desktop). */
+  autoOpenAdd?: boolean;
 }
 
 const MEDICATION_REQUEST_FIELDS = {
@@ -343,6 +345,7 @@ export function MedicationRequestQuestion({
   errors,
   questionnaireId: _questionnaireId,
   questionnaireSlug,
+  autoOpenAdd,
 }: MedicationRequestQuestionProps) {
   const authUser = useAuthUser();
   const { t } = useTranslation();
@@ -1236,6 +1239,7 @@ export function MedicationRequestQuestion({
           disabled={disabled}
           facilityId={facilityId}
           canAdd={!prescriptionId}
+          autoOpenAdd={autoOpenAdd && !isPreview}
           addPlaceholder={addMedicationPlaceholder}
           note={prescriptionNoteField}
           onAddProduct={handleAddProductMedication}

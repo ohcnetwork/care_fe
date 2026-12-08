@@ -49,6 +49,8 @@ interface MedicationRequestDesktopProps {
   facilityId?: string;
   /** False while editing an existing prescription: nothing can be added. */
   canAdd: boolean;
+  /** Open the add picker on load while nothing is prescribed. */
+  autoOpenAdd?: boolean;
   addPlaceholder: string;
   /** The prescription's note. */
   note?: ReactNode;
@@ -105,6 +107,7 @@ export function MedicationRequestDesktop({
   disabled,
   facilityId,
   canAdd,
+  autoOpenAdd,
   addPlaceholder,
   note,
   onAddProduct,
@@ -421,6 +424,7 @@ export function MedicationRequestDesktop({
           isCodeListed={(code) => codeIndex(code) >= 0}
           onPickProduct={pickProduct}
           onPickCode={pickCode}
+          autoOpen={autoOpenAdd && !disabled && medications.length === 0}
         />
       )}
       {medications.length > 1 && (
