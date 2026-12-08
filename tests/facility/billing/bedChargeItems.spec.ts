@@ -24,16 +24,23 @@ import {
   createTestEncounter,
   setEncounterStatus,
 } from "tests/helper/encounter";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   assignLocationToEncounter,
   createLocation,
 } from "tests/helper/locations";
 import { expectToast } from "tests/helper/ui";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const facilityId = getFacilityId();
+// A facility of its own per test: each test adds a ward and a bed, which in
+// the fixture facility would become its newest locations, and bed charge
+// categories that the Bed Charge Items picker lists.
+let facilityId: string;
+
+test.beforeEach(async ({ request }) => {
+  facilityId = (await createFacility(request)).id;
+});
 
 interface BedChargeSetup {
   bedCategory: SeededDefinition;
