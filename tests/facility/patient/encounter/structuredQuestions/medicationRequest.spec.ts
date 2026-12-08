@@ -576,6 +576,11 @@ test.describe("Medication Request Questionnaire", () => {
 
     await test.step("Pick the doctor for the first medicine and apply to all", async () => {
       await requesters.nth(0).click();
+      // The picker lists the facility's users 50 at a time, and other tests
+      // add users to the facility, so search for this one.
+      await page
+        .getByRole("combobox", { name: "Search", exact: true })
+        .fill("care-doctor");
       await page
         .getByRole("option", { name: `${doctor.name} care-doctor` })
         .click();
