@@ -25,11 +25,26 @@ import { otpErrorMessages } from "@/components/Auth/otpErrorMessages";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 
+import { loginPageSearch } from "@/lib/router/search/auth";
+
 import mutate from "@/Utils/request/mutate";
 import { LoginByOtpResponse, OTP_LENGTH } from "@/types/otp/otp";
 import otpApi from "@/types/otp/otpApi";
 
-export function PatientLoginForm() {
+function afterSignIn() {
+  const { redirect } = loginPageSearch.parse(
+    Object.fromEntries(new URLSearchParams(window.location.search)),
+  );
+  if (!redirect) return "/patient/home";
+  const url = new URL(redirect, window.location.origin);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+interface PatientLoginFormProps {
+  redirectTo?: string;
+}
+
+export function PatientLoginForm({ redirectTo }: PatientLoginFormProps = {}) {
   const { t } = useTranslation();
   const { patientLogin } = useAuthContext();
   const [step, setStep] = useState<"phone" | "otp">("phone");
@@ -74,7 +89,7 @@ export function PatientLoginForm() {
           phoneNumber: phone,
           createdAt: new Date().toISOString(),
         },
-        "/patient/home",
+        redirectTo ?? afterSignIn(),
       );
     },
     onError: (error) => {

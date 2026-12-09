@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -40,8 +41,8 @@ import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import { PublicAppointment } from "@/types/scheduling/schedule";
 
 type PatientRegistrationProps = {
-  facilityId: string;
-  staffId: string;
+  facilityId?: string;
+  staffId?: string;
 };
 
 export default function PublicPatientRegistration(
@@ -49,16 +50,20 @@ export default function PublicPatientRegistration(
 ) {
   const { staffId } = props;
   const { t } = useTranslation();
-  const { slotId, reason } = useSearch({
-    from: "/_patient/facility/$facilityId/appointments/$staffId/patient-registration",
-  });
+  const { slotId, reason, date } = useSearch({ strict: false });
+  const isBooking = !!(props.facilityId && staffId);
 
   const queryClient = useQueryClient();
 
   const goBackToPatientSelect = () => {
+    if (!isBooking) {
+      goBack("/patient/profile");
+      return;
+    }
     const search = new URLSearchParams();
     if (slotId) search.set("slotId", slotId);
     if (reason) search.set("reason", reason);
+    if (date) search.set("date", date);
     const query = search.toString();
     goBack(
       `/facility/${props.facilityId}/appointments/${staffId}/patient-select${query ? `?${query}` : ""}`,
@@ -140,13 +145,20 @@ export default function PublicPatientRegistration(
         });
         navigate({
           to: "/facility/$facilityId/appointments/$appointmentId/success",
-          params: { facilityId: props.facilityId, appointmentId: data.id },
+          params: {
+            facilityId: props.facilityId ?? "",
+            appointmentId: data.id,
+          },
           replace: true,
         });
       },
     });
 
-  const { mutate: createPatient } = useMutation({
+  const {
+    mutate: createPatient,
+    isPending: isCreatingPatient,
+    isSuccess: isPatientCreated,
+  } = useMutation({
     mutationFn: mutate(publicPatientApi.create, {
       headers: {
         Authorization: `Bearer ${tokenData.token}`,
@@ -157,6 +169,11 @@ export default function PublicPatientRegistration(
       queryClient.invalidateQueries({
         queryKey: ["patients"],
       });
+      if (!isBooking) {
+        patientUserContext?.setSelectedPatient(data);
+        navigate({ to: "/patient/profile", replace: true });
+        return;
+      }
       createAppointment({
         patient: data.id,
         note: reason ?? "",
@@ -180,8 +197,13 @@ export default function PublicPatientRegistration(
     createPatient(formattedData);
   });
 
+  // `isDirty` is true after empty fields report on mount, so count real changes.
+  const hasChanges = Object.keys(form.formState.dirtyFields).length > 0;
   useNavigationBlocker(
-    form.formState.isDirty && !isCreatingAppointment,
+    hasChanges &&
+      !isCreatingAppointment &&
+      !isCreatingPatient &&
+      !isPatientCreated,
     t("unsaved_changes"),
   );
 
@@ -189,21 +211,22 @@ export default function PublicPatientRegistration(
 
   return (
     <>
-      <div className="container mx-auto p-4 max-w-4xl flex justify-start">
+      <div className="container mx-auto max-w-3xl px-4 pt-6">
         <Button
-          variant="outline"
-          className="border border-secondary-400"
+          variant="ghost"
+          size="sm"
           type="button"
           onClick={goBackToPatientSelect}
         >
-          <span className="text-sm underline">{t("back")}</span>
+          <ArrowLeft />
+          {t("back")}
         </Button>
       </div>
       <Form {...form}>
         <form onSubmit={onSubmit} className="mx-auto space-y-6">
           <div className="container mx-auto p-4 max-w-3xl">
             <h2 className="text-xl font-semibold">
-              {t("patient_registration")}
+              {isBooking ? t("patient_registration") : t("add_a_person")}
             </h2>
 
             <div className="mt-4 space-y-6 flex flex-col bg-white border border-gray-200/50 rounded-md p-8 shadow-md">
@@ -407,24 +430,23 @@ export default function PublicPatientRegistration(
             </div>
           </div>
 
-          <div className="bg-secondary-200 pt-3 pb-8">
-            <div className="flex flex-row gap-2 justify-center sm:ml-64 mt-4">
+          <div className="sticky bottom-0 z-20 border-t bg-card/95 shadow-[0_-4px_12px_-6px_rgb(0_0_0/0.08)] backdrop-blur">
+            <div className="container mx-auto flex max-w-3xl items-center justify-end gap-3 px-4 py-3">
               <Button
-                variant="white"
-                className="sm:w-1/5"
+                variant="outline"
+                size="lg"
                 type="button"
                 onClick={goBackToPatientSelect}
               >
-                <span className="bg-linear-to-b from-white/15 to-transparent" />
                 {t("cancel")}
               </Button>
               <Button
-                variant="primary_gradient"
-                className="sm:w-1/5"
+                variant="primary"
+                size="lg"
                 type="submit"
+                disabled={isCreatingAppointment || isCreatingPatient}
               >
-                <span className="bg-linear-to-b from-white/15 to-transparent" />
-                {t("register_patient")}
+                {isBooking ? t("register_patient") : t("add_a_person")}
               </Button>
             </div>
           </div>

@@ -44,8 +44,6 @@ export function AppointmentSlotPicker({
   selectedDate,
   resourceType,
 }: AppointmentSlotPickerProps) {
-  const { t } = useTranslation();
-
   const slotsQuery = useQuery({
     queryKey: ["slots", facilityId, resourceId, dateQueryString(selectedDate)],
     queryFn: query(scheduleApi.slots.getSlotsForDay, {
@@ -83,13 +81,51 @@ export function AppointmentSlotPicker({
     [onSlotSelect, onSlotDetailsChange, slotsQuery.data],
   );
 
+  return (
+    <AppointmentSlotList
+      slots={slotsQuery.data}
+      isFetching={slotsQuery.isFetching}
+      selectedDate={selectedDate}
+      selectedSlotId={selectedSlotId}
+      onSlotSelect={handleSlotSelect}
+      disabled={!resourceId}
+    />
+  );
+}
+
+interface AppointmentSlotListProps {
+  slots: TokenSlot[] | undefined;
+  isFetching: boolean;
+  selectedDate: Date;
+  selectedSlotId?: string;
+  /** Must be stable (memoized): it pre-selects the first slot on change. */
+  onSlotSelect: (slotId: string | undefined) => void;
+  disabled?: boolean;
+  autoSelectFirst?: boolean;
+  showDateHeader?: boolean;
+  slotGridClassName?: string;
+}
+
+export function AppointmentSlotList({
+  slots,
+  isFetching,
+  selectedDate,
+  selectedSlotId,
+  onSlotSelect,
+  disabled,
+  autoSelectFirst = true,
+  showDateHeader = true,
+  slotGridClassName,
+}: AppointmentSlotListProps) {
+  const { t } = useTranslation();
+
   const { slotGroups, availableSlots, uniqueSchedules } = useMemo(() => {
-    const allSlots = slotsQuery.data || [];
+    const allSlots = slots || [];
     const uniqueSchedules = getUniqueSchedulesFromSlots(allSlots);
     const slotGroups = groupSlotsByAvailability(allSlots);
     const availableSlots = slotGroups.flatMap((group) => group.slots);
     return { slotGroups, availableSlots, uniqueSchedules };
-  }, [slotsQuery.data]);
+  }, [slots]);
 
   // State for selected schedule filter
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(
@@ -113,12 +149,12 @@ export function AppointmentSlotPicker({
         ...group,
         slots: group.slots.filter(
           (slot) =>
-            slotsQuery.data?.find((s) => s.id === slot.id)?.availability
-              .schedule.id === selectedScheduleId,
+            slots?.find((s) => s.id === slot.id)?.availability.schedule.id ===
+            selectedScheduleId,
         ),
       }))
       .filter((group) => group.slots.length > 0);
-  }, [slotGroups, selectedScheduleId, slotsQuery.data]);
+  }, [slotGroups, selectedScheduleId, slots]);
 
   const filteredAvailableSlots = useMemo(() => {
     return filteredSlotGroups.flatMap((group) => group.slots);
@@ -127,39 +163,44 @@ export function AppointmentSlotPicker({
   // Pre-select the first slot for current date if there are any slots available
   // Also triggers when selected schedule changes
   useEffect(() => {
-    handleSlotSelect(filteredAvailableSlots?.[0]?.id);
-  }, [filteredAvailableSlots, handleSlotSelect]);
+    if (!autoSelectFirst) return;
+    onSlotSelect(filteredAvailableSlots?.[0]?.id);
+  }, [autoSelectFirst, filteredAvailableSlots, onSlotSelect]);
 
   return (
     <div
       className={cn(
         "sm:flex flex-col gap-3 w-full overflow-y-auto",
-        !resourceId && "opacity-50 pointer-events-none",
+        disabled && "opacity-50 pointer-events-none",
       )}
     >
-      <div className="hidden sm:flex sm:justify-between items-center lg:flex-col xl:flex-row lg:gap-1 xl:justify-between">
-        <span className="font-semibold text-gray-950 text-base">
-          {format(selectedDate, "MMMM d yyyy")}
-        </span>
-        {!!slotsQuery.data?.length && (
-          <span className="text-sm font-medium text-gray-700">
-            {availableSlots.length} {t("available_time_slots")}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-col gap-2 sm:hidden">
-        <span className="font-semibold text-lg text-gray-950 mb-2">
-          {format(selectedDate, "MMMM d yyyy")}
-        </span>
-        <div className="mb-2">
-          {!!slotsQuery.data?.length && (
-            <span className="text-sm font-medium text-gray-700">
-              {slotsQuery.data?.length} {t("available_time_slots")}
+      {showDateHeader && (
+        <>
+          <div className="hidden sm:flex sm:justify-between items-center lg:flex-col xl:flex-row lg:gap-1 xl:justify-between">
+            <span className="font-semibold text-gray-950 text-base">
+              {format(selectedDate, "MMMM d yyyy")}
             </span>
-          )}
-        </div>
-      </div>
-      <div className="border-b border-gray-200 w-full" />
+            {!!slots?.length && (
+              <span className="text-sm font-medium text-gray-700">
+                {availableSlots.length} {t("available_time_slots")}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col gap-2 sm:hidden">
+            <span className="font-semibold text-lg text-gray-950 mb-2">
+              {format(selectedDate, "MMMM d yyyy")}
+            </span>
+            <div className="mb-2">
+              {!!slots?.length && (
+                <span className="text-sm font-medium text-gray-700">
+                  {slots?.length} {t("available_time_slots")}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="border-b border-gray-200 w-full" />
+        </>
+      )}
       {/* Schedule Filter */}
       {uniqueSchedules.length > 1 && (
         <RadioInput
@@ -172,7 +213,7 @@ export function AppointmentSlotPicker({
           required
         />
       )}
-      {slotsQuery.isFetching ? (
+      {isFetching ? (
         <div className="flex flex-wrap gap-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <Skeleton key={index} className="h-10 w-20" />
@@ -180,7 +221,7 @@ export function AppointmentSlotPicker({
         </div>
       ) : (
         <div>
-          {slotsQuery.data == null && (
+          {slots == null && (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-3">
                 <div className="w-32 h-4 bg-gray-50 rounded" />
@@ -211,14 +252,14 @@ export function AppointmentSlotPicker({
             </div>
           )}
 
-          {slotsQuery.data?.length === 0 && (
+          {slots?.length === 0 && (
             <div className="flex items-center justify-center py-32 border-2 border-gray-200 border-dashed rounded-lg text-center">
               <p className="text-gray-400">
                 {t("no_slots_available_for_this_date")}
               </p>
             </div>
           )}
-          {!!slotsQuery.data?.length &&
+          {!!slots?.length &&
             filteredSlotGroups.map(({ availability, slots }) => (
               <div key={availability.name} className="flex flex-col">
                 <div className="flex flex-row gap-2 items-center mb-2 mt-2 sm:mt-0">
@@ -227,7 +268,12 @@ export function AppointmentSlotPicker({
                     {availability.name}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-1 xl:grid-cols-3 2xl:grid-cols-5 gap-2">
+                <div
+                  className={cn(
+                    "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-1 xl:grid-cols-3 2xl:grid-cols-5 gap-2",
+                    slotGridClassName,
+                  )}
+                >
                   {slots.map((slot) => (
                     <TokenSlotButton
                       key={slot.id}
@@ -235,7 +281,7 @@ export function AppointmentSlotPicker({
                       availability={availability}
                       selectedSlotId={selectedSlotId}
                       onClick={() => {
-                        handleSlotSelect(
+                        onSlotSelect(
                           selectedSlotId === slot.id ? undefined : slot.id,
                         );
                       }}

@@ -1,215 +1,203 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import dayjs from "dayjs";
-import { useState } from "react";
+import { CalendarCheck, CalendarPlus, History, Hospital } from "lucide-react";
+import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
-import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { ButtonLink } from "@/components/Common/ButtonLink";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
-import query from "@/Utils/request/query";
-import { navigate } from "@/lib/router/navigate";
-import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
+import { AppointmentFinalStatuses } from "@/types/scheduling/schedule";
+
 import {
-  APPOINTMENT_STATUS_COLORS,
-  PublicAppointment,
-  formatScheduleResourceName,
-} from "@/types/scheduling/schedule";
+  NextAppointmentCard,
+  PatientAppointmentRow,
+  usePatientAppointments,
+} from "./components/PatientAppointments";
 
-import { ButtonLink } from "@/components/Common/ButtonLink";
-import AppointmentDialog from "./components/AppointmentDialog";
+const UPCOMING_LIMIT = 3;
+const RECENT_LIMIT = 3;
 
-function PatientPortalIndex() {
-  const { t } = useTranslation();
+function greetingKey() {
+  const hour = dayjs().hour();
+  if (hour < 12) return "good_morning";
+  if (hour < 17) return "good_afternoon";
+  return "good_evening";
+}
 
-  const [selectedAppointment, setSelectedAppointment] = useState<
-    PublicAppointment | undefined
-  >();
-  const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
+const actionTileClass =
+  "flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs transition-[box-shadow,border-color] sm:p-4 hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-  const patient = usePatientContext();
-  const selectedPatient = patient?.selectedPatient;
-  const tokenData = patient?.tokenData;
-
-  if (!tokenData) {
-    navigate({ to: "/login" });
-  }
-
-  const { data: appointmentsData, isLoading } = useQuery({
-    queryKey: ["appointment", tokenData?.phoneNumber],
-    queryFn: query(PublicAppointmentApi.getAppointments, {
-      headers: {
-        Authorization: `Bearer ${tokenData?.token}`,
-      },
-    }),
-    enabled: !!tokenData?.token,
-  });
-
-  if (isLoading) {
-    return (
-      <div>
-        <div className="flex justify-between w-full mb-8">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-8 w-48" />
-        </div>
-        <Skeleton className="h-8 w-48" />
-        <div className="grid gap-4 mt-4">
-          <CardListSkeleton count={6} />
-        </div>
-      </div>
-    );
-  }
-
-  const appointments = appointmentsData?.results
-    .filter((appointment) => appointment?.patient.id == selectedPatient?.id)
-    .sort(
-      (a, b) =>
-        new Date(a.token_slot.start_datetime).getTime() -
-        new Date(b.token_slot.start_datetime).getTime(),
-    );
-
-  const pastAppointments = appointments?.filter((appointment) =>
-    dayjs().isAfter(dayjs(appointment.token_slot.start_datetime)),
-  );
-
-  const scheduledAppointments = appointments?.filter((appointment) =>
-    dayjs().isBefore(dayjs(appointment.token_slot.start_datetime)),
-  );
-
-  const getAppointmentCard = (appointment: PublicAppointment) => {
-    const appointmentTime = dayjs(appointment.token_slot.start_datetime);
-    const appointmentDate = appointmentTime.format("DD MMMM YYYY");
-    const appointmentTimeSlot = appointmentTime.format("hh:mm a");
-    return (
-      <Card key={appointment.id} className="shadow-sm overflow-hidden">
-        <CardHeader className="px-6 pb-3 bg-secondary-200 flex flex-col md:flex-row justify-between">
-          <CardTitle>
-            <div className="flex flex-col">
-              <span className="text-xs font-medium">
-                {t(appointment.resource_type, { count: 1 })}:{" "}
-              </span>
-              <span className="text-sm">
-                {formatScheduleResourceName(appointment)}
-              </span>
-            </div>
-          </CardTitle>
-          <Button
-            variant="secondary"
-            className="border border-secondary-400"
-            onClick={() => {
-              setSelectedAppointment(appointment);
-              setAppointmentDialogOpen(true);
-            }}
-          >
-            <span>{t("view_details")}</span>
-          </Button>
-        </CardHeader>
-
-        <CardContent className="mt-2 pt-2 px-6 pb-3">
-          <div className="flex flex-col md:flex-row gap-4 justify-between">
-            <div className="flex flex-row gap-3 justify-between md:flex-row md:flex-grow md:mr-6">
-              <div className="flex flex-col gap-0 items-start md:flex-grow md:mr-4">
-                <span className="text-xs font-medium">{t("location")}: </span>
-                <span className="text-sm">
-                  <Link
-                    to="/facility/$id"
-                    params={{ id: appointment.facility.id }}
-                  >
-                    <span className="text-sm underline underline-offset-2 hover:cursor-pointer">
-                      {appointment.facility?.name}
-                    </span>
-                  </Link>
-                </span>
-              </div>
-              <div className="flex flex-col gap-0 items-start md:flex-none">
-                <span className="text-xs font-medium">{t("status")}: </span>
-                <span>
-                  <Badge
-                    variant={APPOINTMENT_STATUS_COLORS[appointment.status]}
-                  >
-                    {t(appointment.status)}
-                  </Badge>
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-row gap-3 justify-between md:flex-none">
-              <div className="flex flex-col gap-0 items-start">
-                <span className="text-xs font-medium">{t("date")}: </span>
-                <span className="text-sm">{appointmentDate}</span>
-              </div>
-              <div className="flex flex-col gap-0 items-start">
-                <span className="text-xs font-medium">{t("time_slot")}: </span>
-                <span className="text-sm">{appointmentTimeSlot}</span>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  };
-
-  const getAppointmentCardContent = (
-    appointments: PublicAppointment[] | undefined,
-  ) => {
-    return (
-      <div className="grid gap-4 mb-2">
-        {appointments && appointments.length > 0 ? (
-          appointments.map((appointment) => getAppointmentCard(appointment))
-        ) : (
-          <div className="col-span-full text-center bg-white shadow-sm rounded p-4 font-medium">
-            {t("no_appointments")}
-          </div>
-        )}
-      </div>
-    );
-  };
-
+function ActionTileContent({
+  icon,
+  title,
+  description,
+  iconClassName,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  iconClassName: string;
+}) {
   return (
     <>
-      <AppointmentDialog
-        setAppointmentDialogOpen={setAppointmentDialogOpen}
-        appointment={selectedAppointment}
-        open={appointmentDialogOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedAppointment(undefined);
-          }
-          setAppointmentDialogOpen(open);
-        }}
-      />
-      <div className="container mx-auto mt-2">
-        <div className="flex justify-between w-full">
-          <span className="text-xl font-bold">{t("appointments")}</span>
-          <ButtonLink
-            variant="primary_gradient"
-            className="sticky right-0"
-            to="/facilities"
-          >
-            <span>{t("book_appointment")}</span>
-          </ButtonLink>
-        </div>
-        <Tabs defaultValue="scheduled" className="mt-4">
-          <TabsList>
-            <TabsTrigger value="scheduled">{t("scheduled")}</TabsTrigger>
-            <TabsTrigger value="history">{t("history")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="scheduled">
-            {getAppointmentCardContent(scheduledAppointments)}
-          </TabsContent>
-          <TabsContent value="history">
-            {getAppointmentCardContent(pastAppointments)}
-          </TabsContent>
-        </Tabs>
-      </div>
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5",
+          iconClassName,
+        )}
+      >
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-semibold sm:text-base">{title}</span>
+        <span className="hidden text-sm text-muted-foreground sm:block">
+          {description}
+        </span>
+      </span>
     </>
   );
 }
 
-export default PatientPortalIndex;
+function ListPanel({
+  title,
+  linkLabel,
+  children,
+}: {
+  title: string;
+  linkLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <Link
+          to="/patient/visits"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          {linkLabel}
+        </Link>
+      </div>
+      <div className="divide-y">{children}</div>
+    </section>
+  );
+}
+
+export default function PatientPortalHome() {
+  const { t } = useTranslation();
+  const { selectedPatient, scheduled, past, isLoading } =
+    usePatientAppointments();
+  const isLoadingPatients = !usePatientContext()?.patients;
+
+  const next = scheduled?.find(
+    (appointment) => !AppointmentFinalStatuses.includes(appointment.status),
+  );
+  const upcoming = (scheduled ?? [])
+    .filter((appointment) => appointment !== next)
+    .slice(0, UPCOMING_LIMIT);
+  const recent = past?.slice(0, RECENT_LIMIT) ?? [];
+  const firstName = selectedPatient?.name?.split(" ")[0];
+
+  return (
+    <div className="container mx-auto max-w-5xl space-y-6 py-6 md:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-muted-foreground">
+            {dayjs().format("dddd, D MMMM")}
+          </p>
+          {isLoadingPatients ? (
+            <Skeleton className="h-9 w-64" />
+          ) : (
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+              {selectedPatient
+                ? t(greetingKey(), { name: firstName })
+                : t("welcome_back")}
+            </h1>
+          )}
+        </div>
+        <ButtonLink variant="primary" size="lg" to="/facilities">
+          <CalendarPlus />
+          {t("book_appointment")}
+        </ButtonLink>
+      </header>
+
+      {isLoading ? (
+        <Skeleton className="h-40 w-full rounded-2xl" />
+      ) : next ? (
+        <NextAppointmentCard appointment={next} />
+      ) : (
+        <EmptyState
+          className="rounded-2xl border bg-linear-to-br from-primary-50/80 via-card to-card shadow-sm"
+          icon={<CalendarCheck className="size-6 text-primary-700" />}
+          title={t("patient_home_no_upcoming_title")}
+          description={t("patient_home_no_upcoming_description")}
+        />
+      )}
+
+      <section
+        aria-label={t("quick_actions")}
+        className="grid grid-cols-2 gap-3"
+      >
+        <Link
+          to="/facilities"
+          className={cn(actionTileClass, "hover:border-sky-200")}
+        >
+          <ActionTileContent
+            icon={<Hospital />}
+            title={t("nearby_facilities")}
+            iconClassName="bg-sky-100 text-sky-700"
+            description={t("patient_home_nearby_description")}
+          />
+        </Link>
+        <Link
+          to="/patient/visits"
+          className={cn(actionTileClass, "hover:border-amber-200")}
+        >
+          <ActionTileContent
+            icon={<History />}
+            title={t("visit_history")}
+            iconClassName="bg-amber-100 text-amber-700"
+            description={t("patient_home_visits_description")}
+          />
+        </Link>
+      </section>
+
+      {!isLoading && (upcoming.length > 0 || recent.length > 0) && (
+        <div
+          className={cn(
+            "grid gap-4",
+            upcoming.length > 0 && recent.length > 0 && "md:grid-cols-2",
+          )}
+        >
+          {upcoming.length > 0 && (
+            <ListPanel title={t("also_coming_up")} linkLabel={t("view_all")}>
+              {upcoming.map((appointment) => (
+                <PatientAppointmentRow
+                  key={appointment.id}
+                  appointment={appointment}
+                />
+              ))}
+            </ListPanel>
+          )}
+          {recent.length > 0 && (
+            <ListPanel title={t("recent_visits")} linkLabel={t("view_history")}>
+              {recent.map((appointment) => (
+                <PatientAppointmentRow
+                  key={appointment.id}
+                  appointment={appointment}
+                />
+              ))}
+            </ListPanel>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

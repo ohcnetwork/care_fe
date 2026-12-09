@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useEffect, useState } from "react";
+import { createContext } from "react";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
+import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
 import query from "@/Utils/request/query";
 import { navigate } from "@/lib/router/navigate";
@@ -25,10 +26,6 @@ interface Props {
 }
 
 export default function PatientUserProvider({ children }: Props) {
-  const [patients, setPatients] = useState<PublicPatientRead[]>([]);
-  const [selectedPatient, setSelectedPatient] =
-    useState<PublicPatientRead | null>(null);
-
   const { patientToken: tokenData } = useAuthContext();
 
   const { data: userData } = useQuery({
@@ -41,12 +38,12 @@ export default function PatientUserProvider({ children }: Props) {
     enabled: !!tokenData?.token,
   });
 
-  useEffect(() => {
-    if (userData?.results && userData.results.length > 0) {
-      setPatients(userData.results);
-      setSelectedPatient(userData.results[0]);
-    }
-  }, [userData]);
+  const patients = userData?.results;
+  const [selectedId, setSelectedId] = useSelectedPatientId();
+  const selectedPatient =
+    patients?.find((patient) => patient.id === selectedId) ??
+    patients?.[0] ??
+    null;
 
   if (!tokenData) {
     navigate({ to: "/" });
@@ -58,7 +55,7 @@ export default function PatientUserProvider({ children }: Props) {
       value={{
         patients,
         selectedPatient,
-        setSelectedPatient,
+        setSelectedPatient: (patient) => setSelectedId(patient.id),
         tokenData: tokenData,
       }}
     >

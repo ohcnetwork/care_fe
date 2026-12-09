@@ -16,6 +16,7 @@ interface OrganizationLevelProps {
   orgTypes: string[];
   setOrgTypes: React.Dispatch<React.SetStateAction<string[]>>;
   onChange: (Filter: FilterState, index?: number) => void;
+  popoverClassName?: string;
 }
 
 export function OrganizationLevel({
@@ -25,6 +26,7 @@ export function OrganizationLevel({
   orgTypes,
   setOrgTypes,
   onChange,
+  popoverClassName,
 }: OrganizationLevelProps) {
   const { t } = useTranslation();
   const { options, handleChange, handleSearch } = useOrganizationLevel({
@@ -40,10 +42,7 @@ export function OrganizationLevel({
 
   return (
     <Autocomplete
-      popoverClassName={cn(
-        "lg:border-0 lg:border-0 lg:shadow-none lg:rounded-none min-w-56 lg:max-w-72",
-        index !== 0 && "lg:border-l lg:border-secondary-400",
-      )}
+      popoverClassName={cn("bg-card", popoverClassName)}
       key={`dropdown-${index}`}
       value={selectedLevels[index]?.id || ""}
       options={options}
@@ -58,7 +57,7 @@ export function OrganizationLevel({
       }
       disabled={index > selectedLevels.length}
       align="start"
-      showClearButton={false}
+      showClearButton
     />
   );
 }

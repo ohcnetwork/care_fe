@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { BadgeCheck, ChevronsUpDown, LogOut, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -210,6 +211,13 @@ export function PatientNavUser() {
                 </div>
               </div>
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/patient/profile">
+                <BadgeCheck />
+                {t("profile")}
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={signOut}>
               <LogOut />
