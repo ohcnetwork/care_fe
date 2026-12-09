@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 
 import UserSelector from "@/components/Common/UserSelector";
 
+import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 import { isDurationDisabled } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import { Code } from "@/types/base/code/code";
@@ -735,6 +736,10 @@ export function MedicationRequestMobile({
     />
   );
 
+  const startActionsRow = startActions && (
+    <div className="grid auto-cols-fr grid-flow-col gap-2">{startActions}</div>
+  );
+
   const sharedRequester = medications.every(
     (entry) =>
       entry.requester?.username === medications[0]?.requester?.username,
@@ -784,12 +789,8 @@ export function MedicationRequestMobile({
           </p>
         </div>
       )}
-      {addBar}
-      {startActions && (
-        <div className="grid auto-cols-fr grid-flow-col gap-2">
-          {startActions}
-        </div>
-      )}
+      {medications.length === 0 && addBar}
+      {medications.length === 0 && startActionsRow}
 
       {(note || medications.length > 1) && (
         <div className="bg-card flex flex-col gap-4 rounded-lg border p-3">
@@ -807,6 +808,13 @@ export function MedicationRequestMobile({
           )}
           {note}
         </div>
+      )}
+
+      {/* With medicines listed, the add field stays at the bottom of the
+          screen while the list scrolls past, as on desktop. */}
+      {medications.length > 0 && startActionsRow}
+      {medications.length > 0 && addBar && (
+        <StickyAddBar sticky>{addBar}</StickyAddBar>
       )}
 
       {!cardOpen && search}

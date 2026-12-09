@@ -1,4 +1,4 @@
-import { Pill } from "lucide-react";
+import { ChevronDown, Pill } from "lucide-react";
 import {
   KeyboardEvent,
   ReactNode,
@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -16,14 +17,22 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
+import { Avatar } from "@/components/Common/Avatar";
 import UserSelector from "@/components/Common/UserSelector";
 import {
   nextDosageStep,
   numberDosageSteps,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
+import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 
 import { Code } from "@/types/base/code/code";
 import {
@@ -34,7 +43,7 @@ import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/product
 import { QuestionValidationError } from "@/types/questionnaire/batch";
 import { UserReadMinimal } from "@/types/user/user";
 
-import { cn } from "@/lib/utils";
+import { formatName } from "@/Utils/utils";
 
 import { DesktopMedicationPicker } from "./DesktopMedicationPicker";
 import { DesktopMedicationRows } from "./DesktopMedicationRows";
@@ -162,6 +171,7 @@ export function MedicationRequestDesktop({
   const { t } = useTranslation();
   const baseId = useId();
   const searchId = `${baseId}-search`;
+  const requesterLabelId = `${baseId}-requester`;
   const gridRef = useRef<HTMLDivElement>(null);
   const addBarRef = useRef<HTMLDivElement>(null);
   const idPrefix = (index: number) => `${baseId}-med-${index}`;
@@ -462,6 +472,65 @@ export function MedicationRequestDesktop({
                 onRemove={() => onRemove(index)}
               />
             ))}
+            {/* The requester sits with the medicines it applies to. */}
+            <TableFooter className="font-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:bg-transparent">
+              <TableRow className="hover:bg-transparent @max-4xl:block">
+                <TableCell
+                  colSpan={7}
+                  className="p-2 @max-4xl:block @max-4xl:p-0"
+                >
+                  <div
+                    role="group"
+                    aria-labelledby={requesterLabelId}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2"
+                  >
+                    <span id={requesterLabelId} className="text-sm font-medium">
+                      {t("requester_for_all_entries")}
+                    </span>
+                    {/* Just the person: a quiet button that opens the list. */}
+                    <UserSelector
+                      selected={sharedRequester}
+                      onChange={onCopyRequesterToAll}
+                      placeholder={t("select_requester")}
+                      facilityId={facilityId}
+                      disabled={disabled}
+                      contentClassName="w-72"
+                      trigger={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={disabled}
+                          className="max-w-80 gap-2 px-2"
+                        >
+                          {sharedRequester ? (
+                            <>
+                              <Avatar
+                                imageUrl={sharedRequester.profile_picture_url}
+                                name={formatName(sharedRequester, true)}
+                                className="size-6"
+                              />
+                              <span className="truncate font-medium">
+                                {formatName(sharedRequester)}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-placeholder-foreground">
+                              {t("select_requester")}
+                            </span>
+                          )}
+                          <ChevronDown
+                            aria-hidden="true"
+                            data-icon="inline-end"
+                            className="text-muted-foreground"
+                          />
+                        </Button>
+                      }
+                    />
+                  </div>
+                </TableCell>
+              </TableRow>
+            </TableFooter>
           </Table>
         </div>
       )}
@@ -478,36 +547,11 @@ export function MedicationRequestDesktop({
           </EmptyHeader>
         </Empty>
       )}
-      {/* As in the CareUI template: the requester and the note under the
-          list, and the add field in a bar that stays at the bottom of the
-          screen while the list scrolls past. */}
-      {(medications.length > 0 || note) && (
-        <div className="@container">
-          <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-start">
-            {medications.length > 0 && (
-              <Field className="@3xl:w-72 @3xl:shrink-0">
-                <FieldLabel>{t("requester_for_all_entries")}</FieldLabel>
-                <UserSelector
-                  selected={sharedRequester}
-                  onChange={onCopyRequesterToAll}
-                  placeholder={t("select_requester")}
-                  facilityId={facilityId}
-                  disabled={disabled}
-                />
-              </Field>
-            )}
-            {note && <div className="min-w-0 flex-1">{note}</div>}
-          </div>
-        </div>
-      )}
+      {note}
+      {/* As in the CareUI template, the add field stays at the bottom of
+          the screen while the list scrolls past. */}
       {canAdd && (
-        <div
-          ref={addBarRef}
-          className={cn(
-            medications.length > 0 &&
-              "sticky bottom-0 z-20 -mx-2 border-t border-border bg-soft-background/95 px-2 py-3 backdrop-blur md:-mx-3 md:px-3",
-          )}
-        >
+        <StickyAddBar sticky={medications.length > 0} barRef={addBarRef}>
           <DesktopMedicationPicker
             id={searchId}
             placeholder={addPlaceholder}
@@ -519,7 +563,7 @@ export function MedicationRequestDesktop({
             onPickCode={pickCode}
             autoOpen={autoOpenAdd && !disabled && medications.length === 0}
           />
-        </div>
+        </StickyAddBar>
       )}
       <DesktopOptionsSheet
         medications={medications}
