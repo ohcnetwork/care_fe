@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { ReactNode } from "react";
+import { ReactNode, useId } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -52,6 +52,7 @@ export function MobileSettingRow({
   warning,
 }: MobileSettingRowProps) {
   const interactive = !!onClick && !readOnly;
+  const errorId = useId();
   const content = (
     <>
       {/* The label at the start, the value at the end, wrapping onto more
@@ -117,6 +118,7 @@ export function MobileSettingRow({
             id={id}
             aria-haspopup="dialog"
             aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
             onClick={onClick}
           >
             {content}
@@ -127,7 +129,11 @@ export function MobileSettingRow({
           {content}
         </Item>
       )}
-      {error && <FieldError className="mx-1 mb-2">{error}</FieldError>}
+      {error && (
+        <FieldError id={errorId} className="mx-1 mb-2">
+          {error}
+        </FieldError>
+      )}
       {warning && !error && (
         <p
           className={cn(

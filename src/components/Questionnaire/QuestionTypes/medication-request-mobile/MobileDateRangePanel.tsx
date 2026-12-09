@@ -95,8 +95,9 @@ export function MobileDateRangePanel({
   return (
     <>
       <DrawerBody className="flex flex-col gap-2 pt-0">
+        {/* Toggle buttons, each its own tab stop: Start or End is pressed. */}
         <div
-          role="radiogroup"
+          role="group"
           aria-label={t("custom_date_range")}
           className="grid grid-cols-2 gap-2"
         >
@@ -115,8 +116,7 @@ export function MobileDateRangePanel({
               >
                 <button
                   type="button"
-                  role="radio"
-                  aria-checked={checked}
+                  aria-pressed={checked}
                   onClick={() => aimAt(which)}
                 >
                   <ItemContent className="min-w-0 gap-0">

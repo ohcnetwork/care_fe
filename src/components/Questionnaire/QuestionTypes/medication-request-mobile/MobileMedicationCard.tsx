@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import {
   ChevronDown,
   ChevronLeft,
@@ -106,8 +105,6 @@ interface MobileMedicationCardProps {
   footer?: ReactNode;
 }
 
-const intentLabel = (intent?: string) => intent?.replace(/_/g, " ") ?? "";
-
 /** One medicine, full height: its steps, its note, then its order details. */
 export function MobileMedicationCard({
   medication,
@@ -137,9 +134,10 @@ export function MobileMedicationCard({
   onCopyRequesterToAll,
   footer,
 }: MobileMedicationCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const intentLabel = (intent?: string) => (intent ? t(intent) : "");
   const detailsId = `${id}-details`;
   const locked = readOnly || !!disabled;
   const steps = medication.dosage_instruction;
@@ -307,7 +305,14 @@ export function MobileMedicationCard({
   const orderPreview = [
     intentLabel(medication.intent),
     medication.requester ? formatName(medication.requester) : "",
-    authoredOn ? format(authoredOn, "d MMM, h:mm a") : "",
+    authoredOn
+      ? new Intl.DateTimeFormat(i18n.language, {
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(authoredOn)
+      : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -569,6 +574,7 @@ export function MobileMedicationCard({
             value={medication.note || ""}
             placeholder={t("additional_notes")}
             disabled={disabled}
+            className="bg-background"
             onChange={(event) => onUpdate({ note: event.target.value })}
           />
         </Field>

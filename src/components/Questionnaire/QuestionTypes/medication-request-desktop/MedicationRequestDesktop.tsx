@@ -83,6 +83,12 @@ function rowIndexOf(target: EventTarget | null) {
   return key === undefined ? undefined : Number(key);
 }
 
+/** Tells medicines apart when the list shifts under the same index. */
+const medicationKey = (medication?: MedicationRequestCreate) =>
+  medication
+    ? `${medication.id ?? ""}|${medication.requested_product ?? ""}|${medication.medication?.code ?? ""}`
+    : "";
+
 const isInactive = (medication: MedicationRequestCreate) =>
   INACTIVE_MEDICATION_STATUSES.includes(
     medication.status as (typeof INACTIVE_MEDICATION_STATUSES)[number],
@@ -126,10 +132,23 @@ export function MedicationRequestDesktop({
     `${idPrefix(index)}-${step}-dose`;
 
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [duplicateIndex, setDuplicateIndex] = useState<number | null>(null);
-  const [optionsTarget, setOptionsTarget] = useState<OptionsTarget | null>(
-    null,
-  );
+  // The duplicate notice and the options sheet follow a medicine, not its
+  // index: removing one above it must not move them to another medicine.
+  const [duplicateKey, setDuplicateKey] = useState<string | null>(null);
+  const [optionsSelection, setOptionsSelection] = useState<{
+    key: string;
+    step: number;
+  } | null>(null);
+  const optionsIndex = optionsSelection
+    ? medications.findIndex(
+        (medication) => medicationKey(medication) === optionsSelection.key,
+      )
+    : -1;
+  // Closed once its medicine is gone from the list.
+  const optionsTarget: OptionsTarget | null =
+    optionsSelection && optionsIndex >= 0
+      ? { index: optionsIndex, step: optionsSelection.step }
+      : null;
   const optionsReturnRef = useRef<HTMLElement | null>(null);
   const duplicateTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -180,9 +199,9 @@ export function MedicationRequestDesktop({
 
   const showExisting = (index: number) => {
     clearTimeout(duplicateTimer.current);
-    setDuplicateIndex(index);
+    setDuplicateKey(medicationKey(medications[index]));
     duplicateTimer.current = setTimeout(
-      () => setDuplicateIndex(null),
+      () => setDuplicateKey(null),
       DUPLICATE_NOTICE_MS,
     );
     focusDose(index, 0);
@@ -226,14 +245,19 @@ export function MedicationRequestDesktop({
         .map((i) => (i > step ? i - 1 : i)),
     });
     if (optionsTarget?.index === index) {
-      setOptionsTarget({ index, step: 0 });
+      setOptionsSelection({ key: medicationKey(medication), step: 0 });
     }
     focusDose(index, Math.max(0, step - 1));
   };
 
   // ─── More options ───────────────────────────────────────────────────────
   const changeOptionsTarget = (target: OptionsTarget | null) => {
-    setOptionsTarget(target);
+    setOptionsSelection(
+      target && {
+        key: medicationKey(medications[target.index]),
+        step: target.step,
+      },
+    );
     if (!target) return;
     setActiveIndex(target.index);
     // Closing the sheet returns to the options button of the line it shows.
@@ -253,16 +277,21 @@ export function MedicationRequestDesktop({
 
   // ─── Row focus and keys ─────────────────────────────────────────────────
   const moveTo = (index: number, col: string) => {
-    const row = gridRef.current?.querySelector(`[data-row-key="${index}"]`);
-    const control =
-      row?.querySelector<HTMLElement>(
-        `[data-col="${col}"] :is(${FOCUSABLE})`,
-      ) ??
-      row?.querySelector<HTMLElement>(`[data-col="dose"] :is(${FOCUSABLE})`) ??
-      row?.querySelector<HTMLElement>(FOCUSABLE);
     setActiveIndex(index);
-    control?.focus();
-    control?.scrollIntoView({ block: "nearest" });
+    // After the row renders as active: its note preview becomes a field.
+    requestAnimationFrame(() => {
+      const row = gridRef.current?.querySelector(`[data-row-key="${index}"]`);
+      const control =
+        row?.querySelector<HTMLElement>(
+          `[data-col="${col}"] :is(${FOCUSABLE})`,
+        ) ??
+        row?.querySelector<HTMLElement>(
+          `[data-col="dose"] :is(${FOCUSABLE})`,
+        ) ??
+        row?.querySelector<HTMLElement>(FOCUSABLE);
+      control?.focus();
+      control?.scrollIntoView({ block: "nearest" });
+    });
   };
 
   // Focus outside the table and its popups ends the active row.
@@ -371,7 +400,7 @@ export function MedicationRequestDesktop({
                 index={index}
                 idPrefix={idPrefix(index)}
                 active={activeIndex === index}
-                duplicate={duplicateIndex === index}
+                duplicate={duplicateKey === medicationKey(medication)}
                 disabled={disabled}
                 inactive={isInactive(medication)}
                 errorFor={errorFor(index)}

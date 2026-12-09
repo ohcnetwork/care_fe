@@ -460,7 +460,13 @@ export function DesktopMedicationRows({
                 />
               </Field>
             ))}
-            {medication.note && !active ? (
+            {medication.note && !active && disabled ? (
+              // A disabled form shows the note as text, not to be edited.
+              <p className="py-1.5 text-sm wrap-anywhere">
+                <span className="font-medium">{`${t("note")}:`}</span>{" "}
+                {medication.note}
+              </p>
+            ) : medication.note && !active ? (
               <button
                 type="button"
                 data-medication-note-preview
@@ -484,7 +490,8 @@ export function DesktopMedicationRows({
                 value={medication.note ?? ""}
                 ref={editNote ? focusNoteAtEnd : undefined}
                 onBlur={() => setEditNote(false)}
-                disabled={!!disabled || inactive}
+                // As in the mobile card: an inactive order keeps its note editable.
+                disabled={!!disabled}
                 onChange={(event) => onUpdate({ note: event.target.value })}
                 className="bg-background min-h-10 resize-none"
               />

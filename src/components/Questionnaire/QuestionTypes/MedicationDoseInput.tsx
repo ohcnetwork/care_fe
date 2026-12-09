@@ -136,7 +136,8 @@ export function MedicationDoseInput({
 
   /** The range typed so far; with both ends, it is the dose. */
   const emitRange = (next: { low: string; high: string }, nextUnit?: Code) => {
-    const chosen = nextUnit ?? unit ?? DOSAGE_UNITS_CODES[0];
+    // A unit picked while one end was still empty stays for the range.
+    const chosen = nextUnit ?? ownUnit ?? unit ?? DOSAGE_UNITS_CODES[0];
     setOwnUnit(chosen);
     if (next.low && next.high) {
       onRangeChange?.(asRange(next, chosen) as DoseRange);
@@ -179,6 +180,8 @@ export function MedicationDoseInput({
       emit(range.low.value, unit);
       setTyped(range.low.value);
     } else if (draft.low) {
+      // The minimum is now the dose, kept once the field loses focus.
+      emit(draft.low, ownUnit ?? unit);
       setTyped(draft.low);
     }
     focusById(id, selectAmount);
@@ -241,7 +244,8 @@ export function MedicationDoseInput({
 
   const changeEnd = (end: "low" | "high", value: string) => {
     if (!AMOUNT.test(value)) return;
-    const next = { ...draft, [end]: value };
+    // A lone "." isn't a number yet: "0.", as parseDoseText reads it.
+    const next = { ...draft, [end]: value === "." ? "0." : value };
     setDraft(next);
     emitRange(next);
   };

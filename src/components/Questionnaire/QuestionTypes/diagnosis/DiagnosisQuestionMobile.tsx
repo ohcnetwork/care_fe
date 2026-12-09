@@ -585,7 +585,7 @@ function DiagnosisCard({
           </Label>
           <Textarea
             id={`${id}-note`}
-            className="min-h-20 text-base"
+            className="min-h-20 bg-background text-base"
             placeholder={t("add_note")}
             value={diagnosis.note || ""}
             onChange={(e) => onUpdate({ note: e.target.value })}

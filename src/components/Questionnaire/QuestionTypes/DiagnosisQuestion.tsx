@@ -341,10 +341,14 @@ export function DiagnosisQuestion({
   const handleAddHistoricalDiagnoses = async (
     selectedDiagnoses: DiagnosisRequest[],
   ) => {
-    // Filter out duplicates before adding
-    const nonDuplicateDiagnoses = selectedDiagnoses.filter(
-      (diagnosis) => !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis, t),
-    );
+    // Filter out duplicates before adding, also within the selection: past
+    // encounters can hold the same code, and unsaved rows are keyed by it.
+    const pickedCodes = new Set<string>();
+    const nonDuplicateDiagnoses = selectedDiagnoses.filter((diagnosis) => {
+      if (pickedCodes.has(diagnosis.code.code)) return false;
+      pickedCodes.add(diagnosis.code.code);
+      return !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis, t);
+    });
 
     if (nonDuplicateDiagnoses.length === 0) {
       return;

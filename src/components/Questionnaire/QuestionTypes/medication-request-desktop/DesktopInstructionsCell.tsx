@@ -274,7 +274,11 @@ export function DesktopInstructionsCell({
           }}
         />
         <ComboboxEmpty>
-          {searchQuery.isFetching ? t("searching") : t("no_instructions_found")}
+          {searchQuery.isFetching
+            ? t("searching")
+            : searchQuery.isError
+              ? t("something_went_wrong")
+              : t("no_instructions_found")}
         </ComboboxEmpty>
         <ComboboxList showScrollbar className="min-h-0 flex-1">
           {(group: InstructionGroup) => (

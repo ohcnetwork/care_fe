@@ -227,6 +227,10 @@ describe("partial and unknown input", () => {
       "12 ma",
       "12 mar 2",
       "12 march 202",
+      "12t",
+      "12th",
+      "12th ma",
+      "1st m",
     ]) {
       failsWith(text, "incomplete");
     }
@@ -239,6 +243,10 @@ describe("partial and unknown input", () => {
       "12 foo 2025",
       "14/11/20266",
       "3 weeks later",
+      "12th foo",
+      // Words on every object, not units.
+      "3 constructor",
+      "3 constructor ago",
     ]) {
       failsWith(text, "unrecognised");
     }

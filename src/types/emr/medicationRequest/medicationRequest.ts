@@ -277,7 +277,9 @@ export function getDosageInstructionWindows(
   let anchor = authoredStart;
   for (let at = 0; at < order.length;) {
     const sequence = order[at].sequence;
-    let groupEnd: Date | undefined = anchor;
+    // The group's latest end, so the next step starts where these really
+    // end, even before the anchor (a past fixed period).
+    let groupEnd: Date | undefined;
     let groupOpen = false;
     for (; at < order.length && order[at].sequence === sequence; at++) {
       const { index } = order[at];

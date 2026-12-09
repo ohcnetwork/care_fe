@@ -246,10 +246,13 @@ export function MedicationRequestMobile({
     requestAnimationFrame(() => setAnnouncement(message));
   };
 
-  // The latest list, for an Undo that runs after other edits.
+  // The latest list and updater, for an Undo that runs after other edits:
+  // an updater from an earlier render would write that render's list back.
   const latest = useRef(medications);
+  const latestUpdate = useRef(onUpdate);
   useEffect(() => {
     latest.current = medications;
+    latestUpdate.current = onUpdate;
   });
 
   const { getError } = useFieldError(questionId, errors, index ?? undefined);
@@ -376,11 +379,14 @@ export function MedicationRequestMobile({
         label: t("undo"),
         onClick: () => {
           // Only into the same medicine, wherever the list has got to.
-          const current = latest.current[at];
-          if (!current || medicationKey(current) !== key) return;
+          const now = latest.current.findIndex(
+            (entry) => medicationKey(entry) === key,
+          );
+          const current = latest.current[now];
+          if (!current || current.id) return;
           const steps = [...current.dosage_instruction];
           steps.splice(step, 0, removed);
-          onUpdate(at, {
+          latestUpdate.current(now, {
             dosage_instruction: numberDosageSteps(steps),
             unconfirmed_period_indexes: [
               ...(current.unconfirmed_period_indexes ?? []).map((i) =>
@@ -458,11 +464,7 @@ export function MedicationRequestMobile({
               value={medication.intent}
               options={MEDICATION_REQUEST_INTENT.map((intent) => ({
                 value: intent,
-                label: (
-                  <span className="capitalize">
-                    {intent.replace(/_/g, " ")}
-                  </span>
-                ),
+                label: t(intent),
               }))}
               onSelect={(intent) => {
                 if (!locked)

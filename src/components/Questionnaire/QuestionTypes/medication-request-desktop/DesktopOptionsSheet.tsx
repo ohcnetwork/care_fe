@@ -215,8 +215,13 @@ export function DesktopOptionsSheet({
                 )}
                 {ADMINISTRATION.map(({ field, system, search }) => (
                   <Field key={field}>
-                    <FieldLabel>{t(field)}</FieldLabel>
+                    <FieldLabel id={`${id}-${field}-label`}>
+                      {t(field)}
+                    </FieldLabel>
                     <ValueSetSelect
+                      // Named by its label and then its value.
+                      id={`${id}-${field}`}
+                      aria-labelledby={`${id}-${field}-label ${id}-${field}`}
                       system={system}
                       value={instruction[field] ?? null}
                       placeholder={t(search)}
@@ -237,20 +242,13 @@ export function DesktopOptionsSheet({
                     }
                     disabled={locked}
                   >
-                    <SelectTrigger
-                      id={`${id}-intent`}
-                      className="w-full capitalize"
-                    >
+                    <SelectTrigger id={`${id}-intent`} className="w-full">
                       <SelectValue placeholder={t("select_intent")} />
                     </SelectTrigger>
                     <SelectContent>
                       {MEDICATION_REQUEST_INTENT.map((intent) => (
-                        <SelectItem
-                          key={intent}
-                          value={intent}
-                          className="capitalize"
-                        >
-                          {intent.replace(/_/g, " ")}
+                        <SelectItem key={intent} value={intent}>
+                          {t(intent)}
                         </SelectItem>
                       ))}
                     </SelectContent>

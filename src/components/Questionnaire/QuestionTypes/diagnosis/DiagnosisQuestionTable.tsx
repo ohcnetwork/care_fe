@@ -181,7 +181,10 @@ export function DiagnosisQuestionTable({
       if (pending !== undefined) setActiveKey(pending);
     };
     const handleFocusIn = (event: FocusEvent) => {
-      if (isOutside(event.target as Element)) activate(null);
+      if (!isOutside(event.target as Element)) return;
+      activate(null);
+      // A pending move into a row must not pull focus back.
+      setFocusTarget(null);
     };
     window.addEventListener("pointerdown", handlePointerDown, true);
     window.addEventListener("pointerup", handlePointerUp, true);
@@ -195,8 +198,16 @@ export function DiagnosisQuestionTable({
     };
   }, [activate]);
 
+  /** The nearest editable row from `index` in `step`'s direction. */
+  const editableFrom = (index: number, step: 1 | -1) => {
+    for (let at = index + step; at >= 0 && at < diagnoses.length; at += step) {
+      if (!rowDisabled(at)) return diagnoses[at];
+    }
+    return undefined;
+  };
+
   const remove = (index: number) => {
-    const target = diagnoses[index + 1] ?? diagnoses[index - 1];
+    const target = editableFrom(index, 1) ?? editableFrom(index, -1);
     onRemove(index);
     // A saved diagnosis stays as entered in error, so focus moves on to the
     // same field of the next row, as it does when a new one is deleted.
@@ -235,7 +246,7 @@ export function DiagnosisQuestionTable({
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventDefault();
           event.stopPropagation();
-          const target = diagnoses[index + (event.key === "ArrowUp" ? -1 : 1)];
+          const target = editableFrom(index, event.key === "ArrowUp" ? -1 : 1);
           if (!target) return;
           const col =
             (event.target as Element).closest<HTMLElement>("[data-col]")
@@ -249,7 +260,8 @@ export function DiagnosisQuestionTable({
         ) {
           event.preventDefault();
           event.stopPropagation();
-          remove(index);
+          // Holding the keys down removes one row, not one per repeat.
+          if (!event.repeat) remove(index);
         }
       }}
       onKeyDown={(event) => {

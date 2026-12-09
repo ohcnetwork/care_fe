@@ -83,6 +83,9 @@ const UNITS: Record<string, "day" | "week" | "month" | "year"> = {
   years: "year",
 };
 const UNIT_WORDS = Object.keys(UNITS);
+/** Only UNITS' own words: "constructor" or "toString" are not units. */
+const unitOf = (word: string) =>
+  Object.hasOwn(UNITS, word) ? UNITS[word] : undefined;
 const SUBTRACT = {
   day: subDays,
   week: subWeeks,
@@ -161,7 +164,7 @@ function parseShape(
 
   if (relative) {
     const duration = value.match(/^(\d{1,4})\s*([a-z]+)(?:\s+ago)?$/);
-    const unit = duration && UNITS[duration[2]];
+    const unit = duration && unitOf(duration[2]);
     if (duration && unit) return SUBTRACT[unit](today, Number(duration[1]));
   }
   return undefined;
@@ -175,16 +178,23 @@ function isIncomplete(value: string, { relative = true, loose = true }) {
   if (/^\d{1,7}$/.test(value)) return true;
   if (!loose && !relative) return false;
   if ("today".startsWith(value) || "yesterday".startsWith(value)) return true;
+  const startsMonth = (word: string) =>
+    MONTHS.some((names) => names.some((n) => n.startsWith(word)));
+  // A day with its ordinal part way through (12t, 1s), or then the start of
+  // a month (12th, 12th ma): only dates take one.
+  if (/^\d{1,2}[snrt]$/.test(value)) return loose;
+  const ordinal = value.match(/^\d{1,2}(?:st|nd|rd|th)\s*([a-z]*)$/);
+  if (ordinal) return loose && startsMonth(ordinal[1]);
   const words = value.match(/^\d{1,4}\s*([a-z]*)(?:\s+([a-z]*))?$/);
   if (words) {
     const [, word, ago] = words;
     if (ago === undefined) {
       return (
         (relative && UNIT_WORDS.some((unit) => unit.startsWith(word))) ||
-        (loose && MONTHS.some((names) => names.some((n) => n.startsWith(word))))
+        (loose && startsMonth(word))
       );
     }
-    return relative && word in UNITS && "ago".startsWith(ago);
+    return relative && !!unitOf(word) && "ago".startsWith(ago);
   }
   // A month name with the year part way through: 12 mar 2, 12 march 202.
   const named = value.match(

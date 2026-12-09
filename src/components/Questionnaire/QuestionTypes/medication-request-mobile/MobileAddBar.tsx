@@ -23,7 +23,12 @@ export function MobileAddBar({
   onActivate,
 }: MobileAddBarProps) {
   return (
-    <InputGroup data-disabled={disabled || undefined}>
+    <InputGroup
+      data-disabled={disabled || undefined}
+      // A tap anywhere on the bar, the plus included, opens the search.
+      className="cursor-pointer"
+      onClick={disabled ? undefined : onActivate}
+    >
       <InputGroupAddon>
         <Plus aria-hidden="true" />
       </InputGroupAddon>
@@ -34,7 +39,6 @@ export function MobileAddBar({
         aria-label={placeholder}
         placeholder={placeholder}
         className="cursor-pointer"
-        onClick={onActivate}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();

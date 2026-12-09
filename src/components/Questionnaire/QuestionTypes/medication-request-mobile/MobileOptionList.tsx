@@ -39,11 +39,15 @@ interface MobileOptionListProps {
 
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const group = event.currentTarget;
+  // A nested list (an option's sub-options) moves within itself; its keys
+  // bubbling up here are not this list's.
+  if ((event.target as Element).closest('[role="radiogroup"]') !== group) {
+    return;
+  }
   const radios = Array.from(
-    event.currentTarget.querySelectorAll<HTMLButtonElement>(
-      ':scope > [role="radio"]:not(:disabled), :scope > div > [role="radio"]:not(:disabled)',
-    ),
-  );
+    group.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+  ).filter((radio) => radio.closest('[role="radiogroup"]') === group);
   const index = radios.indexOf(event.target as HTMLButtonElement);
   if (index < 0) return;
   event.preventDefault();

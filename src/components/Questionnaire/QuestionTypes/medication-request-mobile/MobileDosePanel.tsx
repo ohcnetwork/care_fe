@@ -103,7 +103,9 @@ export function MobileDosePanel({
 
   const single = doseAndRate?.dose_quantity;
 
-  const setSingle = (value: DosageQuantity) =>
+  const setSingle = (value: DosageQuantity) => {
+    // A single dose replaces the range draft, so Dose range starts from it.
+    setRange({ low: value, high: value });
     onChange({
       dose_and_rate: {
         type: "ordered",
@@ -111,6 +113,7 @@ export function MobileDosePanel({
         dose_range: undefined,
       },
     });
+  };
 
   /** Puts the cursor at the end of a field once its tab shows. */
   const focusEnd = (fieldId: string) =>
