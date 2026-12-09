@@ -35,9 +35,6 @@ interface StoredOrder {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const CONFIRM_DATES = "Confirm the copied dates";
-const DATES_ENDED = "These dates have ended. Pick new dates.";
-
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * DAY_MS).toISOString();
 }
@@ -51,12 +48,19 @@ function periodDate(daysBack: number, endOfDay = false): string {
   return `${date}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`;
 }
 
-/** "Nov 2026": the date range picker's caption for a period bound's month. */
-function monthLabel(periodBound: string): string {
-  return new Date(`${periodBound.slice(0, 10)}T00:00:00`).toLocaleString(
-    "en-US",
-    { month: "short", year: "numeric" },
-  );
+/** The local calendar date `days` from today, as "YYYY-MM-DD". */
+function localDate(days = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+}
+
+/** The first and last day of an order's fixed dates, as "YYYY-MM-DD". */
+function datesOf(order: StoredOrder, step = 0) {
+  const period = order.dosage_instruction[step].timing.repeat.bounds_period;
+  return [period?.start.slice(0, 10), period?.end.slice(0, 10)];
 }
 
 function order(
@@ -173,6 +177,53 @@ async function addFromHistory(page: Page, medicines: Medicine[]) {
   await expect(history).toBeHidden();
 }
 
+/** Creates a medication template through the API, for the admin user. */
+async function seedTemplate(
+  name: string,
+  medication: ReturnType<typeof order>,
+) {
+  const response = await fetch(
+    `${apiBaseUrl()}/api/v1/questionnaire_response_template/`,
+    {
+      method: "POST",
+      headers: adminApiHeaders(),
+      body: JSON.stringify({
+        name,
+        description: "",
+        facility: getFacilityId(),
+        template_data: {
+          medication_request: [medication],
+          service_request: [],
+        },
+        users: ["admin"],
+        facility_organizations: [],
+      }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Failed to seed template: ${response.status} — ${await response.text()}`,
+    );
+  }
+}
+
+async function applyTemplate(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Templates/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Response Templates" });
+  await sheet.getByPlaceholder("Search templates").fill(name);
+  const apply = sheet.getByRole("button", { name: "Apply", exact: true });
+  await expect(apply).toHaveCount(1);
+  await apply.click();
+  await expect(sheet).toBeHidden();
+}
+
+async function save(page: Page) {
+  await page.getByRole("button", { name: "Save Changes" }).click();
+  await expect(
+    page.getByText("Questionnaire submitted successfully"),
+  ).toBeVisible();
+}
+
 test.describe("Re-prescribing from medication history", () => {
   let patientId: string;
   let encounterId: string;
@@ -230,66 +281,49 @@ test.describe("Re-prescribing from medication history", () => {
     expect(durationOf(DOXEPIN)).toEqual({ value: "5", unit: "d" });
   });
 
-  test("copied dates that have ended must be replaced before saving", async ({
+  test("copied dates that started before today move to start today", async ({
     page,
   }) => {
-    const period = { start: periodDate(30), end: periodDate(23, true) };
     const seeded = await seedOrders(patientId, encounterId, [
+      // An 8-day course that is over.
       order(IBUPROFEN, {
-        status: "active",
+        status: "ended",
         authoredOn: daysAgo(30),
-        bounds: { bounds_period: period },
+        bounds: {
+          bounds_period: { start: periodDate(30), end: periodDate(23, true) },
+        },
+      }),
+      // A course that has not started yet.
+      order(ASPIRIN, {
+        status: "active",
+        authoredOn: daysAgo(1),
+        bounds: {
+          bounds_period: { start: periodDate(-3), end: periodDate(-9, true) },
+        },
       }),
     ]);
 
-    await addFromHistory(page, [IBUPROFEN]);
-    const datesEnded = page.getByText(DATES_ENDED);
-    await expect(datesEnded).toBeVisible();
+    await addFromHistory(page, [IBUPROFEN, ASPIRIN]);
+    await save(page);
 
-    await test.step("Saving is blocked", async () => {
-      await page.getByRole("button", { name: "Save Changes" }).click();
-      await expect(page.getByText("Validation failed")).toBeVisible();
-      expect(await listOrders(patientId, encounterId)).toHaveLength(1);
-    });
-
-    await test.step("Keeping the ended dates does not clear the prompt", async () => {
-      const duration = page.getByRole("textbox", { name: "Duration" });
-      await duration.click();
-      const popover = page.locator('[data-slot="popover-content"]');
-      // The calendar opens on the copied dates, not on today's month.
-      await expect(popover.getByText(monthLabel(period.start))).toBeVisible();
-      await popover.getByRole("button", { name: "Apply" }).click();
-      await expect(datesEnded.first()).toBeVisible();
-    });
-
-    await test.step("Replace the dates with a duration", async () => {
-      const duration = page.getByRole("textbox", { name: "Duration" });
-      await duration.click();
-      await duration.fill("7 days");
-      await page
-        .locator('[data-slot="popover-content"]')
-        .getByRole("button", { name: "7 days", exact: true })
-        .click();
-      await expect(datesEnded).toHaveCount(0);
-    });
-
-    await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(
-      page.getByText("Questionnaire submitted successfully"),
-    ).toBeVisible();
-
-    const [copy] = (await listOrders(patientId, encounterId)).filter(
+    const copies = (await listOrders(patientId, encounterId)).filter(
       (o) => !seeded.includes(o.id),
     );
-    const { repeat } = copy.dosage_instruction[0].timing;
-    expect(repeat.bounds_duration).toEqual({ value: "7", unit: "d" });
-    expect(repeat.bounds_period ?? null).toBeNull();
+    const copyOf = (medicine: Medicine) =>
+      copies.find((c) => c.medication.code === medicine.code)!;
+    expect(datesOf(copyOf(IBUPROFEN))).toEqual([localDate(0), localDate(7)]);
+    expect(datesOf(copyOf(ASPIRIN))).toEqual([
+      periodDate(-3).slice(0, 10),
+      periodDate(-9).slice(0, 10),
+    ]);
   });
 
-  test("fixed dates reused through a template still need confirmation", async ({
+  test("past dates applied from a template move to start today", async ({
     page,
   }) => {
-    await seedOrders(patientId, encounterId, [
+    const templateName = `E2E Fixed dates ${faker.string.alphanumeric(8)}`;
+    await seedTemplate(
+      templateName,
       order(IBUPROFEN, {
         status: "active",
         authoredOn: daysAgo(30),
@@ -297,128 +331,70 @@ test.describe("Re-prescribing from medication history", () => {
           bounds_period: { start: periodDate(30), end: periodDate(23, true) },
         },
       }),
-    ]);
-    const templateName = `E2E Fixed dates ${faker.string.alphanumeric(8)}`;
+    );
 
-    await addFromHistory(page, [IBUPROFEN]);
-    const datesEnded = page.getByText(DATES_ENDED);
-    await expect(datesEnded).toHaveCount(1);
+    await applyTemplate(page, templateName);
+    await save(page);
 
-    await test.step("Save the unconfirmed copy as a new template", async () => {
-      await page.getByRole("button", { name: "Medication actions" }).click();
-      await page.getByRole("menuitem", { name: "Add to template" }).click();
-      const dialog = page.getByRole("dialog", { name: "Add to template" });
-      await dialog.getByRole("button", { name: /Create New Template/ }).click();
-      await page
-        .getByRole("textbox", { name: "Template Name" })
-        .fill(templateName);
-      await page.getByRole("button", { name: "Create Template" }).click();
-      await expect(
-        page.getByText(`Template "${templateName}" created with medication`),
-      ).toBeVisible();
-    });
-
-    await test.step("Apply the template on top of the copy", async () => {
-      await page.getByRole("button", { name: /^Templates/ }).click();
-      const sheet = page.getByRole("dialog", { name: "Response Templates" });
-      await sheet.getByPlaceholder("Search templates").fill(templateName);
-      const apply = sheet.getByRole("button", { name: "Apply", exact: true });
-      await expect(apply).toHaveCount(1);
-      await apply.click();
-      await expect(sheet).toBeHidden();
-    });
-
-    // Both the copy and the template's row ask for the dates again.
-    await expect(datesEnded).toHaveCount(2);
-    await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(page.getByText("Validation failed")).toBeVisible();
-    expect(await listOrders(patientId, encounterId)).toHaveLength(1);
+    const [copy] = await listOrders(patientId, encounterId);
+    expect(datesOf(copy)).toEqual([localDate(0), localDate(7)]);
   });
 
-  test("an as-needed order's current copied dates can be confirmed", async ({
+  test("every step of a tapered course moves by the same number of days", async ({
     page,
   }) => {
-    const period = { start: periodDate(2), end: periodDate(-5, true) };
+    const taper = order(IBUPROFEN, {
+      status: "ended",
+      authoredOn: daysAgo(30),
+      bounds: {
+        bounds_period: { start: periodDate(30), end: periodDate(26, true) },
+      },
+    });
+    const [firstStep] = taper.dosage_instruction;
+    taper.dosage_instruction.push({
+      ...firstStep,
+      timing: {
+        ...firstStep.timing,
+        repeat: {
+          ...firstStep.timing.repeat,
+          bounds_period: { start: periodDate(25), end: periodDate(21, true) },
+        },
+      },
+    });
+    const seeded = await seedOrders(patientId, encounterId, [taper]);
+
+    await addFromHistory(page, [IBUPROFEN]);
+    await save(page);
+
+    const [copy] = (await listOrders(patientId, encounterId)).filter(
+      (o) => !seeded.includes(o.id),
+    );
+    expect(datesOf(copy, 0)).toEqual([localDate(0), localDate(4)]);
+    expect(datesOf(copy, 1)).toEqual([localDate(5), localDate(9)]);
+  });
+
+  test("an as-needed copy's dates move too, and stay editable", async ({
+    page,
+  }) => {
     const seeded = await seedOrders(patientId, encounterId, [
       order(IBUPROFEN, {
         status: "active",
         authoredOn: daysAgo(30),
-        bounds: { bounds_period: period },
+        bounds: {
+          bounds_period: { start: periodDate(2), end: periodDate(-5, true) },
+        },
         asNeeded: true,
       }),
     ]);
 
     await addFromHistory(page, [IBUPROFEN]);
-    const confirmDates = page.getByText(CONFIRM_DATES);
-    await expect(confirmDates).toBeVisible();
-
-    const duration = page.getByRole("textbox", { name: "Duration" });
-    await expect(duration).toBeEnabled();
-    await duration.click();
-    await page
-      .locator('[data-slot="popover-content"]')
-      .getByRole("button", { name: "Apply" })
-      .click();
-    await expect(confirmDates).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(
-      page.getByText("Questionnaire submitted successfully"),
-    ).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Duration" })).toBeEnabled();
+    await save(page);
 
     const [copy] = (await listOrders(patientId, encounterId)).filter(
       (o) => !seeded.includes(o.id),
     );
-    expect(copy.status).toBe("active");
-    const [instruction] = copy.dosage_instruction;
-    expect(instruction.as_needed_boolean).toBe(true);
-    expect(instruction.timing.repeat.bounds_period?.start.slice(0, 10)).toBe(
-      period.start.slice(0, 10),
-    );
-  });
-
-  test.describe("on a phone", () => {
-    test.use({ viewport: { width: 375, height: 812 } });
-
-    test("points to the medicine whose copied dates need attention", async ({
-      page,
-    }) => {
-      await seedOrders(patientId, encounterId, [
-        order(ASPIRIN, {
-          status: "active",
-          authoredOn: daysAgo(21),
-          bounds: { bounds_duration: { value: "14", unit: "d" } },
-        }),
-        order(IBUPROFEN, {
-          status: "active",
-          authoredOn: daysAgo(30),
-          bounds: {
-            bounds_period: { start: periodDate(30), end: periodDate(23, true) },
-          },
-        }),
-      ]);
-
-      await addFromHistory(page, [ASPIRIN, IBUPROFEN]);
-
-      // The flagged copy is the expanded card, not the first one added.
-      const card = (medicine: Medicine) =>
-        page
-          .locator('[data-slot="card"]')
-          .filter({ hasText: medicine.display });
-      await expect(
-        card(IBUPROFEN).getByRole("button", { name: "Collapse medication" }),
-      ).toBeVisible();
-      await expect(
-        card(ASPIRIN).getByRole("button", { name: "Expand medication" }),
-      ).toBeVisible();
-      await expect(page.getByText(DATES_ENDED)).toBeVisible();
-
-      await page.getByRole("button", { name: "Save Changes" }).click();
-      await expect(
-        page
-          .getByRole("alert")
-          .filter({ hasText: `${IBUPROFEN.display}: ${DATES_ENDED}` }),
-      ).toBeVisible();
-    });
+    expect(copy.dosage_instruction[0].as_needed_boolean).toBe(true);
+    expect(datesOf(copy)).toEqual([localDate(0), localDate(7)]);
   });
 });

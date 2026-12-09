@@ -1,3 +1,11 @@
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  min,
+  startOfToday,
+} from "date-fns";
+
 import { Code } from "@/types/base/code/code";
 import {
   PrescriptionCreate,
@@ -209,9 +217,46 @@ function periodBoundToLocalDate(iso: string, endOfDay = false): Date {
   return new Date(`${dateOnly(iso)}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
 }
 
-/** True once the last day of a fixed-dates bound is over (local calendar). */
-export function hasPeriodEnded(period: PeriodSpec, now = new Date()): boolean {
-  return !!period.end && periodBoundToLocalDate(period.end, true) < now;
+/**
+ * A copy of an order (from history or a template) is placed today. If its
+ * fixed dates start before today, move them all by the same number of days so
+ * the earliest starts today: each course keeps its length, and the steps of a
+ * taper stay in order.
+ */
+export function shiftPastPeriodsToToday(
+  instructions: MedicationRequestDosageInstruction[],
+): MedicationRequestDosageInstruction[] {
+  const starts = instructions.flatMap((di) => {
+    const start = di.timing?.repeat?.bounds_period?.start;
+    return start ? [periodBoundToLocalDate(start)] : [];
+  });
+  if (!starts.length) return instructions;
+  const days = differenceInCalendarDays(startOfToday(), min(starts));
+  if (days <= 0) return instructions;
+
+  const shift = (iso?: string, endOfDay = false) =>
+    iso &&
+    dateOnlyToIso(
+      format(addDays(periodBoundToLocalDate(iso), days), "yyyy-MM-dd"),
+      endOfDay,
+    );
+  return instructions.map((di) => {
+    const period = di.timing?.repeat?.bounds_period;
+    if (!di.timing || !period) return di;
+    return {
+      ...di,
+      timing: {
+        ...di.timing,
+        repeat: {
+          ...di.timing.repeat,
+          bounds_period: {
+            start: shift(period.start),
+            end: shift(period.end, true),
+          },
+        },
+      },
+    };
+  });
 }
 
 function formatBoundDate(iso?: string): string {
@@ -438,13 +483,6 @@ export type MedicationRequestTemplateSpec = Omit<
 export interface MedicationRequestCreate extends MedicationRequest {
   create_prescription?: PrescriptionCreate;
   dirty?: boolean;
-  /**
-   * Client-only. Indexes of dosage instructions whose fixed start/end dates
-   * (`bounds_period`) were copied from a past order or a template. Those dates
-   * override `authored_on`, so the prescriber must pick them again before
-   * saving.
-   */
-  unconfirmed_period_indexes?: number[];
 }
 
 export interface MedicationRequestRequest extends Omit<
