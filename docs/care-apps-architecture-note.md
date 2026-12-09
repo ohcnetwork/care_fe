@@ -15,9 +15,10 @@ Build-time plugin identity:
 
 `REACT_ENABLED_APPS` format:
 
-- Each entry is expected in the form `org/repo` or `org/repo@host/path/to/remoteEntry.js`.
+- Each entry is expected in the form `org/repo`, `org/repo@host/path/to/remoteEntry.js`, or `org/repo@/path/to/remoteEntry.js`.
 - If `@host/path` is omitted, CARE defaults to GitHub Pages: `https://{org}.github.io/{repo}`.
 - If the host contains `localhost`, CARE prefixes it with `http://`; otherwise it prefixes it with `https://`.
+- If the URL starts with `/` (e.g. `ohcnetwork/care_scribe_fe@/plugs/care_scribe_fe/assets/remoteEntry.js`), it is kept relative and resolved against the current page origin at load time.
 - In host dev mode, CARE auto-discovers valid local plugin apps from `apps/*/src/manifest.*` (any TS/JS extension) and loads them directly through the host Vite graph.
 - Example remote entry for non-hosted local testing or preview flows: `ohcnetwork/care_hello_fe@localhost:4173/assets/remoteEntry.js`.
 
@@ -31,8 +32,8 @@ Merge behavior:
 
 For each resolved plugin config, `PluginEngine`:
 
-1. Validates `config.meta.url`.
-2. Registers the remote with Vite federation using the plugin `slug`.
+1. Checks that `config.meta.url` is set.
+2. Registers the remote with Vite federation using the plugin `slug`, resolving `config.meta.url` against the current page (`new URL(url, window.location.href)`). Both absolute and relative URLs (e.g. `/plugs/<slug>/assets/remoteEntry.js`) are supported.
 3. Loads `./manifest` from the remote.
 4. Combines the manifest with `config.meta` and exposes the frozen metadata on `window.__CARE_PLUGIN_RUNTIME__.meta`.
 5. Registers plugin overrides through `addOverride(...)`.
@@ -43,6 +44,11 @@ Failure behavior:
 - If `config.meta.url` is missing or invalid, the plugin is logged and skipped.
 - If the remote manifest cannot be loaded, the plugin is logged and skipped.
 - These failures do not prevent the rest of the app or other plugins from loading.
+
+Same-origin (relative URL) deployments:
+
+- Relative URLs let a single reverse proxy serve CARE and its plugs (e.g. `/api` → backend, `/plugs/<slug>/` → plug assets, fallback → CARE's `index.html`) and work under any origin it is reached through (LAN IP, mDNS, Tailscale, tunnels), similar to an empty `REACT_CARE_API_URL`.
+- Plugin translations are fetched from `{origin of meta.url}/locale/{lng}.json`, which is not resolved for relative URLs. Set `meta.localPath` (e.g. `/plugs/<slug>`) to load them from `{localPath}/locale/{lng}.json`.
 
 `PLUGIN_Component` renders plugin-provided React components by looking them up in each loaded manifest's `components` map.
 
@@ -69,6 +75,35 @@ Host-to-plugin data sharing via `window` globals (set in `src/index.tsx`):
 - `window.AuthUserContext` — The React context object for auth state (`AuthUserContext`). Since `react` is a shared dependency, plugins can call `React.useContext(window.AuthUserContext)` to access `signIn`, `signOut`, `user`, etc., because the plugin component tree renders inside the host's `AuthUserProvider`.
 - `window.__CORE_ENV__` — The full `careConfig` object (API URLs, feature flags, locale settings, plugin config).
 - `window.__CARE_PLUGIN_RUNTIME__` — Plugin-specific runtime metadata (`{ meta: PlugConfigMeta }`) set by `PluginEngine` after the plugin manifest loads.
+
+## Hiding core navigation items
+
+A plugin hides sidebar links by listing their ids in `hiddenNavItems`:
+
+```ts
+const manifest = {
+  plugin: "care_example_fe",
+  hiddenNavItems: ["facility.queues", "facility.billing"],
+};
+```
+
+- `NavMain` applies the list to every sidebar. `NavigationLink.id` is required, so every link can be hidden. A hidden child link (`facility.billing.invoices`) leaves its parent in place; a parent whose children are all hidden is removed.
+- A link is hidden if any enabled plugin lists it. Section labels and empty sections behave as they do for links hidden by permissions.
+- Hiding only removes the link. The page still opens by URL, and the backend still enforces permissions. To send users elsewhere, override the page component (see `docs/care-apps-plugin-overrides.md`).
+- Ids are part of the plugin contract: do not rename them.
+- Links a plugin adds (`navItems`, `billingNavItems`, `adminNavItems`, `userNavItems`) need an id too. Start it with the plugin name (`care_example_fe.reports`) so it does not clash with core or another plugin. `userNavItems` render in the user menu, not `NavMain`, so they cannot be hidden.
+
+| Sidebar                                                                        | Ids                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facility (`facility/facility-nav.tsx`)                                         | `facility.overview`, `facility.appointments`, `facility.queues`, `facility.patients`, `facility.encounters`, `facility.locations`, `facility.services`, `facility.referrals`, `facility.resources`, `facility.users`, `facility.billing` (`.accounts`, `.invoices`, `.payments`), `facility.settings`                                                |
+| Facility settings (`facility/settings/facility-settings-nav.tsx`)              | `facility.settings.<page>`, where `<page>` is the page's path after `settings/` (`facility.settings.general`, `facility.settings.print-templates`, `facility.settings.template`, …); billing pages are `facility.settings.billing.<page>` (`facility.settings.billing.tax_codes`, …)                                                                 |
+| Location (`facility/location/location-nav.tsx`)                                | `location.overview`, `location.beds`, `location.service_requests`, `location.pharmacy` (`.prescription_queue`, `.dispense`, `.medication_return`), `location.inventory` (`.items`, `.to_receive`, `.to_dispatch`, `.purchase_orders`, `.purchase_deliveries`), `location.schedule`, `location.appointments`, `location.queues`, `location.responses` |
+| Service (`facility/service/service-nav.tsx`)                                   | `service.locations`, `service.schedule`, `service.appointments`, `service.queues`                                                                                                                                                                                                                                                                    |
+| Admin (`admin-nav.tsx`)                                                        | `admin.questionnaires`, `admin.actions`, `admin.immunization_policies`, `admin.valuesets`, `admin.patient_identifier_config`, `admin.tag_config`, `admin.rbac` (`.permissions`, `.roles`), `admin.organizations` (`.govt`, `.suppliers`, `.responsibilities`), `admin.workspaces`, `admin.apps`                                                      |
+| Patient portal (`patient-nav.tsx`)                                             | `patient.appointments`, `patient.nearby_facilities`                                                                                                                                                                                                                                                                                                  |
+| Organizations, responsibilities (`org-nav.tsx`, `responsibility-switcher.tsx`) | `organization.<organization id>`, `responsibility.<organization id>`                                                                                                                                                                                                                                                                                 |
+
+A child id in parentheses is the parent id plus that suffix: `.invoices` under `facility.billing` is `facility.billing.invoices`. Paths are relative to `src/components/ui/sidebar/`.
 
 ## Encounter workspace widgets
 
@@ -115,6 +150,9 @@ the latest matching response; `5` shows the latest five. Responses are ordered
 newest first by the backend. With no limit, the list keeps its usual pagination.
 Omit the slug to include all forms. `only_unstructured: true` excludes structured
 clinical entries; omit it or set it to `false` to include both.
+`include_other_encounters: true` makes an encounter page list the patient's
+responses from every encounter, read-only, for users who can view the patient's
+form responses. History pages always list every encounter.
 
 `service_requests` accepts `config.status` and `config.limit` (1–100). The exact
 supported statuses are `draft`, `active`, `on_hold`, `entered_in_error`, `ended`,

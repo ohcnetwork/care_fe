@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArrowUpRightSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,11 +20,17 @@ import { CreateDispenseSheet } from "@/pages/Facility/services/pharmacy/CreateDi
 import { MedicationReturnSheet } from "@/pages/Facility/services/pharmacy/MedicationReturnSheet";
 
 import useFilters from "@/hooks/useFilters";
+import { dispenseOrderListSearch } from "@/lib/router/search/pharmacy";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import query from "@/Utils/request/query";
-import { dateQueryString, formatDateTime } from "@/Utils/utils";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import {
+  dateQueryString,
+  dateTimeQueryString,
+  formatDateTime,
+} from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
@@ -59,8 +64,8 @@ export default function MedicationDispenseHistory({
   const { t } = useTranslation();
   const authUser = useAuthUser();
   const { qParams, Pagination, updateQuery, resultsPerPage } = useFilters({
+    schema: dispenseOrderListSearch,
     limit: 14,
-    disableCache: true,
   });
   const [selectedDispenses, setSelectedDispenses] = useState<string[]>([]);
 
@@ -144,8 +149,12 @@ export default function MedicationDispenseHistory({
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
         created_by: qParams.created_by,
-        created_date_after: qParams.created_date_after,
-        created_date_before: qParams.created_date_before,
+        created_date_after: qParams.created_date_after
+          ? dateTimeQueryString(qParams.created_date_after)
+          : undefined,
+        created_date_before: qParams.created_date_before
+          ? dateTimeQueryString(qParams.created_date_before, true)
+          : undefined,
       },
     }),
   });
@@ -236,10 +245,10 @@ export default function MedicationDispenseHistory({
           onValueChange={(value) => updateQuery({ exclude_status: value })}
           className="w-full"
         >
-          <div className="w-full overflow-x-auto pb-1">
+          <div className="w-full overflow-x-auto">
             <TabsList
               variant="line"
-              className="w-full justify-evenly border-b border-border sm:justify-start"
+              className="justify-evenly sm:justify-start"
             >
               {Object.entries(DISPENSE_STATUS_OPTIONS).map(
                 ([key, { label }]) => (
@@ -261,8 +270,7 @@ export default function MedicationDispenseHistory({
                 patient_name: patientName,
               })
             }
-            placeholder={t("filter_by_identifier")}
-            className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+            className="w-full sm:w-96"
             patientId={qParams.patientId}
             patientName={qParams.patient_name}
           />
@@ -369,22 +377,21 @@ export default function MedicationDispenseHistory({
                     </TableCell>
 
                     <TableCell>
-                      <Button variant="outline" asChild>
-                        <Link
-                          to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
-                          params={{
-                            facilityId,
-                            locationId,
-                            dispenseOrderId: item.id,
-                          }}
-                        >
-                          <ArrowUpRightSquare
-                            strokeWidth={1.5}
-                            className="size-4"
-                          />
-                          {t("view_order")}
-                        </Link>
-                      </Button>
+                      <ButtonLink
+                        variant="outline"
+                        to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+                        params={{
+                          facilityId,
+                          locationId,
+                          dispenseOrderId: item.id,
+                        }}
+                      >
+                        <ArrowUpRightSquare
+                          strokeWidth={1.5}
+                          className="size-4"
+                        />
+                        {t("view_order")}
+                      </ButtonLink>
                     </TableCell>
                   </TableRow>
                 );

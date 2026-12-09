@@ -60,6 +60,8 @@ import AddChargeItemSheet from "@/components/Billing/Invoice/AddChargeItemSheet"
 import { EditInvoiceDetailsDialog } from "@/components/Billing/Invoice/EditInvoiceDetailsDialog";
 import { EditInvoiceDialog } from "@/components/Billing/Invoice/EditInvoiceDialog";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { DisablingCover } from "@/components/Common/DisablingCover";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { formatPatientAddress } from "@/components/Patient/utils";
@@ -70,6 +72,7 @@ import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { useCareApps } from "@/hooks/useCareApps";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { invoiceShowSearch } from "@/lib/router/search/billing";
 import { cn } from "@/lib/utils";
 import { isAccountActiveAndBillable } from "@/pages/Facility/billing/account/utils";
 import {
@@ -96,7 +99,7 @@ import { add, multiply, round, subtract } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
-import { formatDateTime, formatName } from "@/Utils/utils";
+import { formatDateTime, formatName, goBack } from "@/Utils/utils";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
@@ -112,16 +115,14 @@ function InvoiceShow({
   paymentType?: "pay";
 }) {
   const { t } = useTranslation();
-  const [qParams] = useQueryParams<{
-    sourceUrl?: string;
-    relatedInvoices?: string;
-  }>();
+  const [qParams] = useQueryParams(invoiceShowSearch);
   const openPaymentSheet = () => {
     navigate({
       to: "/facility/$facilityId/billing/invoices/$invoiceId/pay",
       params: { facilityId, invoiceId },
       replace: true,
       search: qParams,
+      resetScroll: false,
     });
   };
   const closePaymentSheet = () => {
@@ -130,6 +131,7 @@ function InvoiceShow({
       params: { facilityId, invoiceId },
       replace: true,
       search: qParams,
+      resetScroll: false,
     });
   };
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -348,15 +350,14 @@ function InvoiceShow({
         <div className="text-center">
           <h2 className="text-2xl font-bold">{t("invoice_not_found")}</h2>
           <p className="mt-2 text-gray-600">{t("invoice_may_not_exist")}</p>
-          <Button asChild className="mt-4">
-            <Link
-              to="/facility/$facilityId/billing/invoices"
-              params={{ facilityId }}
-              data-shortcut-id="go-back"
-            >
-              {t("back_to_invoices")}
-            </Link>
-          </Button>
+          <ButtonHrefLink
+            className="mt-4"
+            href={`/facility/${facilityId}/billing/invoices`}
+            back
+            data-shortcut-id="go-back"
+          >
+            {t("back_to_invoices")}
+          </ButtonHrefLink>
         </div>
       </div>
     );
@@ -632,29 +633,35 @@ function InvoiceShow({
                 <Button
                   variant="outline"
                   className="border-gray-400 gap-1 flex-1 sm:flex-initial"
-                  onClick={() => {
-                    if (relatedInvoices) {
-                      // Navigate to multi-invoice print with all invoices
-                      const allInvoiceIds = [
-                        ...relatedInvoices.split(","),
-                        invoiceId,
-                      ].join(",");
-                      navigate({
-                        to: "/facility/$facilityId/billing/invoices/$invoiceIds/print",
-                        params: { facilityId, invoiceIds: allInvoiceIds },
-                      });
-                    } else {
-                      // Navigate to single invoice print
-                      navigate({
-                        to: "/facility/$facilityId/billing/invoice/$invoiceId/print",
-                        params: { facilityId, invoiceId },
-                      });
-                    }
-                  }}
+                  asChild
                 >
-                  <CareIcon icon="l-print" className="size-4" />
-                  {t("print")}
-                  <ShortcutBadge actionId="print-invoice" />
+                  {relatedInvoices ? (
+                    // Multi-invoice print with all invoices
+                    <Link
+                      to="/facility/$facilityId/billing/invoices/$invoiceIds/print"
+                      params={{
+                        facilityId,
+                        invoiceIds: [
+                          ...relatedInvoices.split(","),
+                          invoiceId,
+                        ].join(","),
+                      }}
+                    >
+                      <CareIcon icon="l-print" className="size-4" />
+                      {t("print")}
+                      <ShortcutBadge actionId="print-invoice" />
+                    </Link>
+                  ) : (
+                    // Single invoice print
+                    <Link
+                      to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+                      params={{ facilityId, invoiceId }}
+                    >
+                      <CareIcon icon="l-print" className="size-4" />
+                      {t("print")}
+                      <ShortcutBadge actionId="print-invoice" />
+                    </Link>
+                  )}
                 </Button>
                 {canEdit && (
                   <DropdownMenu>
@@ -1244,46 +1251,32 @@ function InvoiceShow({
                                     </div>
 
                                     <div className="flex gap-2">
-                                      <Button
+                                      <ButtonLink
                                         variant="outline"
                                         size="sm"
                                         className="text-gray-800 font-semibold text-xs p-2"
-                                        onClick={() => {
-                                          navigate({
-                                            to: "/facility/$facilityId/billing/payments/$paymentReconciliationId",
-                                            params: {
-                                              facilityId,
-                                              paymentReconciliationId:
-                                                payment.id,
-                                            },
-                                          });
+                                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                                        params={{
+                                          facilityId,
+                                          paymentReconciliationId: payment.id,
                                         }}
                                       >
-                                        <>
-                                          <EyeIcon className="size-3" />
-                                          {t("view")}
-                                        </>
-                                      </Button>
-                                      <Button
+                                        <EyeIcon className="size-3" />
+                                        {t("view")}
+                                      </ButtonLink>
+                                      <ButtonLink
                                         variant="outline"
                                         size="sm"
                                         className="text-gray-800 font-semibold text-xs p-2"
-                                        onClick={() => {
-                                          navigate({
-                                            to: "/facility/$facilityId/billing/payments/$paymentReconciliationId/print",
-                                            params: {
-                                              facilityId,
-                                              paymentReconciliationId:
-                                                payment.id,
-                                            },
-                                          });
+                                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+                                        params={{
+                                          facilityId,
+                                          paymentReconciliationId: payment.id,
                                         }}
                                       >
-                                        <>
-                                          <PrinterIcon className="size-3" />
-                                          {t("print")}
-                                        </>
-                                      </Button>
+                                        <PrinterIcon className="size-3" />
+                                        {t("print")}
+                                      </ButtonLink>
                                     </div>
                                   </div>
                                 </TableCell>
@@ -1402,46 +1395,32 @@ function InvoiceShow({
                                   </div>
 
                                   <div className="flex gap-2">
-                                    <Button
+                                    <ButtonLink
                                       variant="outline"
                                       size="sm"
                                       className="text-gray-800 font-semibold text-xs p-2"
-                                      onClick={() => {
-                                        navigate({
-                                          to: "/facility/$facilityId/billing/payments/$paymentReconciliationId",
-                                          params: {
-                                            facilityId,
-                                            paymentReconciliationId:
-                                              creditNote.id,
-                                          },
-                                        });
+                                      to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                                      params={{
+                                        facilityId,
+                                        paymentReconciliationId: creditNote.id,
                                       }}
                                     >
-                                      <>
-                                        <EyeIcon className="size-3" />
-                                        {t("view")}
-                                      </>
-                                    </Button>
-                                    <Button
+                                      <EyeIcon className="size-3" />
+                                      {t("view")}
+                                    </ButtonLink>
+                                    <ButtonLink
                                       variant="outline"
                                       size="sm"
                                       className="text-gray-800 font-semibold text-xs p-2"
-                                      onClick={() => {
-                                        navigate({
-                                          to: "/facility/$facilityId/billing/payments/$paymentReconciliationId/print",
-                                          params: {
-                                            facilityId,
-                                            paymentReconciliationId:
-                                              creditNote.id,
-                                          },
-                                        });
+                                      to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+                                      params={{
+                                        facilityId,
+                                        paymentReconciliationId: creditNote.id,
                                       }}
                                     >
-                                      <>
-                                        <PrinterIcon className="size-3" />
-                                        {t("print")}
-                                      </>
-                                    </Button>
+                                      <PrinterIcon className="size-3" />
+                                      {t("print")}
+                                    </ButtonLink>
                                   </div>
                                 </div>
                               </TableCell>
@@ -1621,7 +1600,7 @@ function InvoiceShow({
               <div className="flex items-center bg-white rounded-r-lg p-2 pl-0">
                 <Button
                   variant="primary"
-                  onClick={() => navigate({ href: sourceUrl })}
+                  onClick={() => goBack(sourceUrl)}
                   className="shadow ml-2"
                 >
                   <CareIcon icon="l-arrow-left" className="mr-2 size-4" />

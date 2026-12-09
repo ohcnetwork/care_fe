@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { PLUGIN_Component } from "@/PluginEngine";
 
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { OrgSelect } from "@/components/Common/OrgSelect";
@@ -12,10 +11,11 @@ import Page from "@/components/Common/Page";
 
 import useFilters from "@/hooks/useFilters";
 
-import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { externalSupplyListSearch } from "@/lib/router/search/inventory";
 import query from "@/Utils/request/query";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import DeliveryOrderTable from "@/pages/Facility/services/inventory/externalSupply/components/DeliveryOrderTable";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
@@ -36,7 +36,7 @@ export function DeliveryOrderList({
 }: Props) {
   const { t } = useTranslation();
 
-  const [qParams, setQueryParams] = useQueryParams();
+  const [qParams, setQueryParams] = useQueryParams(externalSupplyListSearch);
 
   const TABS_CONFIG = internal
     ? isRequester
@@ -63,10 +63,13 @@ export function DeliveryOrderList({
       ] as const);
 
   type Tab = (typeof TABS_CONFIG)[number]["value"];
-  const currentTab = (qParams.tab as Tab) || TABS_CONFIG[0].value;
+  // An unknown `tab` selects the first tab, as the request does.
+  const currentTab: Tab =
+    TABS_CONFIG.find((tab) => tab.value === qParams.tab)?.value ??
+    TABS_CONFIG[0].value;
   const { updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: externalSupplyListSearch,
     limit: 14,
-    disableCache: true,
   });
 
   const handleTabChange = (value: string) => {
@@ -144,34 +147,30 @@ export function DeliveryOrderList({
                   locationId={locationId}
                 />
               )}
-              <Button
+              <ButtonHrefLink
                 variant="primary"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      internal,
-                      false,
-                      isRequester,
-                      "new",
-                    ),
-                  })
-                }
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  internal,
+                  false,
+                  isRequester,
+                  "new",
+                )}
               >
                 <CareIcon icon="l-plus" />
                 {t("create_delivery")}
                 <ShortcutBadge actionId="create-order" />
-              </Button>
+              </ButtonHrefLink>
             </div>
           )}
         </div>
 
         <Tabs value={currentTab} onValueChange={handleTabChange}>
-          <div className="w-full overflow-x-auto pb-1">
+          <div className="w-full overflow-x-auto">
             <TabsList
               variant="line"
-              className="w-full justify-evenly border-b border-border sm:justify-start"
+              className="justify-evenly sm:justify-start"
             >
               {TABS_CONFIG.map((tab) => (
                 <TabsTrigger key={tab.value} value={tab.value}>

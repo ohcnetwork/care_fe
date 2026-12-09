@@ -71,14 +71,13 @@ export function FacilityHomeCover({
         {canUpdateFacility && (
           <Button
             variant="link"
+            className="decoration-white"
             onClick={onEditCoverImage}
             aria-label={t("edit_cover_photo")}
             size="sm"
           >
             <CareIcon icon="l-pen" className="text-white" aria-hidden="true" />
-            <span className="underline text-white">
-              {t("edit_cover_photo")}
-            </span>
+            <span className="text-white">{t("edit_cover_photo")}</span>
           </Button>
         )}
       </div>

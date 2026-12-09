@@ -35,6 +35,7 @@ import Page from "@/components/Common/Page";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
+import { queueListSearch } from "@/lib/router/search/queues";
 
 import query from "@/Utils/request/query";
 import useAuthUser from "@/hooks/useAuthUser";
@@ -62,6 +63,7 @@ import ManageServicePointSheet from "./ManageServicePointSheet";
 import QueueFormSheet from "./QueueFormSheet";
 import SubQueueFormSheet from "./SubQueueFormSheet";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { getQueueBoardPath } from "./utils";
 
 interface QueueRowProps {
@@ -122,14 +124,14 @@ function QueueRow({
               </Badge>
             )}
           </div>
-          <Button
+          <ButtonHrefLink
             variant="outline"
             size="sm"
             className="h-7 px-3 text-xs border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-            asChild
+            href={queueLink}
           >
-            <HrefLink href={queueLink}>{t("open")}</HrefLink>
-          </Button>
+            {t("open")}
+          </ButtonHrefLink>
         </div>
       </TableCell>
       <TableCell className="border-r border-gray-200 bg-white">
@@ -193,14 +195,10 @@ function SubQueueCard({ subQueue }: SubQueueCardProps) {
   return (
     <Card className="hover:shadow-md transition-all bg-gray-50 duration-200 border-gray-200 shadow-none rounded-sm">
       <CardContent className="py-1 px-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 flex-1">
-            <div className="flex-1 min-w-0">
-              <h3 className="font-medium text-base text-gray-900 truncate">
-                {subQueue.name}
-              </h3>
-            </div>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 flex-1 wrap-break-word font-medium text-base text-gray-900">
+            {subQueue.name}
+          </h3>
 
           <Badge
             variant={
@@ -208,7 +206,7 @@ function SubQueueCard({ subQueue }: SubQueueCardProps) {
                 ? "primary"
                 : "outline"
             }
-            className="text-xs"
+            className="shrink-0 text-xs"
           >
             {t(subQueue.status)}
           </Badge>
@@ -229,7 +227,7 @@ export default function QueuesIndex({
 }) {
   const { t } = useTranslation();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
-    disableCache: true,
+    schema: queueListSearch,
   });
 
   const { id: currentUserId } = useAuthUser();
@@ -244,7 +242,7 @@ export default function QueuesIndex({
     resourceId ||
     (resourceType === SchedulableResourceType.Practitioner
       ? cachedPractitionerId || currentUserId
-      : undefined);
+      : "");
 
   // Fetch available users for practitioner resource type
   const { data: availableUsersData } = useQuery({

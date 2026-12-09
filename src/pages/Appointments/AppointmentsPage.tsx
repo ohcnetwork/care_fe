@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagBadge from "@/components/Tags/TagBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,7 @@ import {
 } from "@/components/Common/SkeletonLoading";
 
 import useFilters, { FilterState } from "@/hooks/useFilters";
+import { appointmentListSearch } from "@/lib/router/search/appointments";
 
 import { getPermissions } from "@/common/Permissions";
 
@@ -78,7 +79,6 @@ import query from "@/Utils/request/query";
 import { useView } from "@/Utils/useView";
 import { dateQueryString, formatDateTime, goBack } from "@/Utils/utils";
 
-import { booleanFromString } from "@/common/utils";
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
 import {
@@ -106,6 +106,7 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import careConfig from "@careConfig";
 import { PractitionerSelector } from "./components/PractitionerSelector";
 
+import { Link } from "@tanstack/react-router";
 import { getAppointmentsPath } from "./utils";
 
 type AppointmentStatusGroup = {
@@ -187,7 +188,9 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
     resourceType === SchedulableResourceType.Practitioner && !resourceId;
 
   const { qParams, updateQuery, resultsPerPage, Pagination } = useFilters({
+    schema: appointmentListSearch,
     limit: 15,
+    cache: true,
     defaultQueryParams: {
       ...(practitionerFilterEnabled ? { practitioners: authUser.id } : {}),
       ...getDefaultDateFilter(),
@@ -332,10 +335,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
     return <Loading />;
   }
 
-  const shouldAutoRefresh = booleanFromString(
-    qParams.autoRefresh ?? "",
-    careConfig.enableAutoRefresh,
-  );
+  const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
+  const isPrintDisabled =
+    !qParams.date_from ||
+    differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31;
 
   return (
     <Page
@@ -395,7 +398,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 items-start sm:items-center">
           <div className="flex items-center justify-between gap-2">
             <Label className="text-sm font-medium">{t("auto_refresh")}</Label>
             <Switch
@@ -425,36 +428,30 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           {activeTab === "list" && (
             <Button
               variant="outline"
-              disabled={
-                !qParams.date_from ||
-                differenceInDays(
-                  qParams.date_to ?? new Date(),
-                  qParams.date_from,
-                ) >= 31
+              disabled={isPrintDisabled}
+              render={
+                isPrintDisabled ? undefined : resourceType ===
+                  SchedulableResourceType.Location ? (
+                  <Link
+                    to="/facility/$facilityId/locations/$locationId/appointments/print"
+                    params={{ facilityId, locationId: resourceId! }}
+                    search={qParams}
+                  />
+                ) : resourceType ===
+                  SchedulableResourceType.HealthcareService ? (
+                  <Link
+                    to="/facility/$facilityId/services/$serviceId/appointments/print"
+                    params={{ facilityId, serviceId: resourceId! }}
+                    search={qParams}
+                  />
+                ) : (
+                  <Link
+                    to="/facility/$facilityId/appointments/print"
+                    params={{ facilityId }}
+                    search={qParams}
+                  />
+                )
               }
-              onClick={() => {
-                if (resourceType === SchedulableResourceType.Location) {
-                  navigate({
-                    to: "/facility/$facilityId/locations/$locationId/appointments/print",
-                    params: { facilityId, locationId: resourceId! },
-                    search: qParams,
-                  });
-                } else if (
-                  resourceType === SchedulableResourceType.HealthcareService
-                ) {
-                  navigate({
-                    to: "/facility/$facilityId/services/$serviceId/appointments/print",
-                    params: { facilityId, serviceId: resourceId! },
-                    search: qParams,
-                  });
-                } else {
-                  navigate({
-                    to: "/facility/$facilityId/appointments/print",
-                    params: { facilityId },
-                    search: qParams,
-                  });
-                }
-              }}
             >
               <CareIcon icon="l-print" className="text-lg" />
               {t("print")}
@@ -465,11 +462,9 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
             onSelect={(patientId, patientName) =>
               updateQuery({ patient: patientId, patient_name: patientName })
             }
-            placeholder={t("search_patients")}
-            className="w-full sm:w-auto"
+            className="w-full sm:w-96 sm:shrink-0"
             patientId={qParams.patient}
             patientName={qParams.patient_name}
-            align="end"
           />
         </div>
       </div>
@@ -532,8 +527,8 @@ function AppointmentColumn(props: {
   slot?: string | null;
   tags?: string[];
   tags_behavior?: string;
-  date_from: string | null;
-  date_to: string | null;
+  date_from?: string;
+  date_to?: string;
   canViewAppointments: boolean;
   patient?: string;
   resourceType: SchedulableResourceType;
@@ -786,10 +781,7 @@ function AppointmentCard({
       {showPractitioner &&
         appointment.resource_type === SchedulableResourceType.Practitioner && (
           <div className="flex items-center justify-start gap-1 pr-2 bg-gray-100 w-fit rounded-full mt-1">
-            <ScheduleResourceIcon
-              resource={appointment}
-              className="size-5 rounded-full"
-            />
+            <ScheduleResourceIcon resource={appointment} className="size-5" />
             <span className="text-xs font-semibold text-gray-500">
               {formatScheduleResourceName(appointment)}
             </span>
@@ -800,7 +792,7 @@ function AppointmentCard({
 }
 
 function AppointmentRow(props: {
-  page: number | null;
+  page?: number;
   practitioners: string | null;
   Pagination: ({
     totalCount,
@@ -811,10 +803,10 @@ function AppointmentRow(props: {
   }) => React.ReactNode;
   updateQuery: (filter: FilterState) => void;
   resultsPerPage: number;
-  slot: string | null;
-  status: AppointmentStatus;
-  date_from: string | null;
-  date_to: string | null;
+  slot?: string;
+  status?: string;
+  date_from?: string;
+  date_to?: string;
   canViewAppointments: boolean;
   tags?: string[];
   tags_behavior?: string;

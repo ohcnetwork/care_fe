@@ -35,6 +35,7 @@ import {
 } from "@/types/emr/immunizationPolicy/immunizationPolicy";
 import immunizationPolicyApi from "@/types/emr/immunizationPolicy/immunizationPolicyApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import { PolicyTemplateEditor } from "./PolicyTemplateEditor";
 import {
@@ -96,12 +97,10 @@ export default function ImmunizationPolicyForm({
             </AlertDescription>
           </Alert>
           <div className="flex gap-2">
-            <Button variant="outline" asChild>
-              <HrefLink href={scope.basePath}>
-                <ArrowLeft className="size-4" />
-                {t("back")}
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink variant="outline" href={scope.basePath} back>
+              <ArrowLeft className="size-4" />
+              {t("back")}
+            </ButtonHrefLink>
             {isError && (
               <Button variant="outline" onClick={() => refetch()}>
                 {t("immunization_retry")}
@@ -176,7 +175,7 @@ function ImmunizationPolicyEditor({
       ),
     );
     flushSync(() => form.reset(form.getValues()));
-    navigate({ href: scope.basePath });
+    navigate({ href: scope.basePath, replace: true });
   };
 
   const create = useMutation({
@@ -211,6 +210,7 @@ function ImmunizationPolicyEditor({
           <header className="space-y-4 border-b border-gray-200 pb-5">
             <HrefLink
               href={scope.basePath}
+              back
               className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />

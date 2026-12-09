@@ -21,7 +21,7 @@ import {
   ScheduleTemplateUpdateRequest,
 } from "@/types/scheduling/schedule";
 import { TokenGenerate, TokenRetrieve } from "@/types/tokens/token/token";
-import { UserReadMinimal } from "@/types/user/user";
+import { PublicUserRead, UserReadMinimal } from "@/types/user/user";
 
 export default {
   /**
@@ -142,7 +142,9 @@ export default {
       method: HttpMethod.GET,
       TRes: Type<PaginatedResponse<AppointmentRead>>(),
       defaultQueryParams: {
-        ordering: "token_slot__start_datetime",
+        // Bookings of a slot share their start time. `created_date` breaks
+        // the tie so that limit-offset pages don't overlap or skip bookings.
+        ordering: "token_slot__start_datetime,created_date",
       },
     },
     retrieve: {
@@ -185,7 +187,7 @@ export default {
     getPublicScheduleableFacilityUser: {
       path: "/api/v1/facility/{facility_id}/schedulable_users/{user_id}/",
       method: HttpMethod.GET,
-      TRes: Type<UserReadMinimal>(),
+      TRes: Type<PublicUserRead>(),
     },
     /**
      * Get appointments across facilities

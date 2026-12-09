@@ -1,10 +1,12 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronRight, Info, Search } from "lucide-react";
 import { HrefLink as Link } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { searchString } from "@/lib/router/search/fields";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { ChevronRight, Info, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
 import { InfiniteScrollSentinel } from "@/components/Common/InfiniteScrollSentinel";
 import { Input } from "@/components/ui/input";
@@ -41,14 +43,16 @@ function districtOrganization(
   return organization;
 }
 
+const bookFacilitySearch = z.object({
+  organization: searchString(),
+  facility_type: searchString(),
+});
+
 export default function BookFacility() {
   const { t } = useTranslation();
   const { selectedPatient } = usePatientContext();
   const [search, setSearch] = useState("");
-  const [qParams, setQParams] = useQueryParams<{
-    organization?: string;
-    facility_type?: string;
-  }>();
+  const [qParams, setQParams] = useQueryParams(bookFacilitySearch);
 
   // Default to the patient's own district; a state-level deployment has far too
   // many facilities to list, and the filter lets them widen or move area.

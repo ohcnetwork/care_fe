@@ -1,17 +1,15 @@
 import { test } from "@playwright/test";
 import fs from "fs";
 
-test.use({ storageState: "tests/.auth/user.json" });
+test.use({ storageState: "tests/.auth/facilityAdmin.json" });
 
 test("enter facility via UI and save facility id", async ({ page }) => {
   await page.goto("/");
 
-  // Wait for the page to load and check if the facility link exists
   try {
-    await page
-      .getByRole("link", { name: "Facility with Patient" })
-      .first()
-      .click();
+    // The fixture assigns this administrator to the hospital with the patient charts.
+    await page.getByRole("tab", { name: "Facilities" }).click();
+    await page.getByRole("tabpanel").getByRole("link").click();
     await page.waitForURL(/\/facility\/([^/]+)\/overview$/);
 
     const id = page.url().match(/\/facility\/([^/]+)\/overview$/)?.[1];

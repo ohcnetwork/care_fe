@@ -1,4 +1,4 @@
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { useScheduleResourceFromPath } from "@/components/Schedule/useScheduleResource";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,8 +31,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { queueBoardSearch } from "@/lib/router/search/queues";
 import { cn } from "@/lib/utils";
 import { OngoingQueueTokenCardsList } from "@/pages/Facility/queues/OngoingQueueTokenCard";
+import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import { usePreferredServicePointCategory } from "@/pages/Facility/queues/usePreferredServicePointCategory";
 import { getTokenQueueStatusCount } from "@/pages/Facility/queues/utils";
 import { TokenRead, TokenStatus } from "@/types/tokens/token/token";
@@ -66,7 +68,7 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
   const { preferredServicePointCategories } = usePreferredServicePointCategory({
     facilityId,
   });
-  const [qParams, setQueryParams] = useQueryParams();
+  const [qParams, setQueryParams] = useQueryParams(queueBoardSearch);
   const { autoRefresh, search, patient, patient_name } = qParams;
   const [mobileSection, setMobileSection] = useState<"waiting" | "serving">(
     "waiting",
@@ -78,11 +80,12 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
     queryFn: query(tokenQueueApi.summary, {
       pathParams: { facility_id: facilityId, id: queueId },
     }),
-    refetchInterval: autoRefresh === "true" ? 10000 : false,
+    refetchInterval: autoRefresh === true ? 10000 : false,
   });
 
   return (
     <div className="flex flex-col gap-4">
+      <TokenEncounterProgress />
       {/* Mobile/tablet: collapsible filter trigger */}
       <Collapsible
         open={filtersOpen}
@@ -295,9 +298,9 @@ function FilterControls({
   search: string | undefined;
   patient: string | undefined;
   patientName: string | undefined;
-  qParams: Record<string, string | undefined>;
+  qParams: Record<string, unknown>;
   setQueryParams: (
-    params: Record<string, string | undefined>,
+    params: Record<string, unknown>,
     options?: { overwrite?: boolean; replace?: boolean },
   ) => void;
   hideSearchLabel?: boolean;
@@ -344,8 +347,7 @@ function FilterControls({
                 setQueryParams(next, { replace: true });
               }
             }}
-            placeholder={t("filter_by_identifier")}
-            className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+            className="w-full sm:w-96"
             patientId={patient}
             patientName={patientName}
           />

@@ -1,3 +1,4 @@
+import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
@@ -13,7 +14,6 @@ import WeekdayCheckbox, {
 } from "@/CAREUI/interactive/WeekdayCheckbox";
 
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
 import {
   Form,
   FormControl,
@@ -45,7 +45,9 @@ import { Time } from "@/Utils/types";
 import { dateQueryString } from "@/Utils/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { scheduleHomeSearch } from "@/lib/router/search/scheduling";
 import { ScheduleEncounterDefaultsFields } from "@/pages/Scheduling/components/ScheduleEncounterDefaultsFields";
+import { ScheduleValidityField } from "@/pages/Scheduling/components/ScheduleValidityField";
 import {
   calculateSlotDuration,
   getSlotsPerSession,
@@ -80,7 +82,7 @@ export default function CreateScheduleTemplateSheet({
   const queryClient = useQueryClient();
 
   // Voluntarily masking the setQParams function to merge with other query params if any (since path is not unique within the user availability tab)
-  const [qParams, _setQParams] = useQueryParams<QueryParams>();
+  const [qParams, _setQParams] = useQueryParams(scheduleHomeSearch);
   const setQParams = (p: QueryParams) => _setQParams(p, { overwrite: false });
 
   const weekdayFormat = useBreakpoints({
@@ -98,6 +100,8 @@ export default function CreateScheduleTemplateSheet({
         }),
       valid_to: z.date({ error: t("field_required") }),
       is_public: z.boolean(),
+      encounter_type: z.enum(careConfig.encounterClasses).nullable(),
+      questionnaire_id: z.string().nullable(),
       organizations: z.array(z.string()),
       care_team: z.array(z.custom<CareTeamResponse>()),
 
@@ -215,6 +219,8 @@ export default function CreateScheduleTemplateSheet({
       valid_to: undefined,
       weekdays: [],
       is_public: false,
+      encounter_type: null,
+      questionnaire_id: null,
       organizations: [],
       care_team: [],
       availabilities: [
@@ -255,6 +261,8 @@ export default function CreateScheduleTemplateSheet({
       resource_type: resourceType,
       resource_id: resourceId,
       is_public: values.is_public,
+      encounter_type: values.encounter_type,
+      questionnaire_id: values.questionnaire_id,
       organizations: values.organizations,
       care_team: toCareTeamMembers(values.care_team),
       availabilities: values.availabilities.map(
@@ -386,43 +394,7 @@ export default function CreateScheduleTemplateSheet({
                   )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="valid_from"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel aria-required>{t("valid_from")}</FormLabel>
-                        <DatePicker
-                          date={field.value}
-                          onChange={(date) => field.onChange(date)}
-                          disabled={(date) =>
-                            dayjs(date).isBefore(dayjs(), "day")
-                          }
-                        />
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="valid_to"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel aria-required>{t("valid_to")}</FormLabel>
-                        <DatePicker
-                          date={field.value}
-                          onChange={(date) => field.onChange(date)}
-                          disabled={(date) =>
-                            dayjs(date).isBefore(dayjs(), "day")
-                          }
-                        />
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <ScheduleValidityField disablePast />
 
                 <div>
                   <FormLabel className="text-lg font-semibold">
@@ -476,6 +448,12 @@ export default function CreateScheduleTemplateSheet({
                 />
                 <ScheduleEncounterDefaultsFields
                   facilityId={facilityId}
+                  encounterType={form.watch("encounter_type")}
+                  onEncounterTypeChange={(value) =>
+                    form.setValue("encounter_type", value, {
+                      shouldDirty: true,
+                    })
+                  }
                   organizations={form.watch("organizations")}
                   onOrganizationsChange={(value) =>
                     form.setValue("organizations", value, { shouldDirty: true })
@@ -483,6 +461,12 @@ export default function CreateScheduleTemplateSheet({
                   careTeam={form.watch("care_team")}
                   onCareTeamChange={(value) =>
                     form.setValue("care_team", value, { shouldDirty: true })
+                  }
+                  questionnaireId={form.watch("questionnaire_id")}
+                  onQuestionnaireChange={(value) =>
+                    form.setValue("questionnaire_id", value, {
+                      shouldDirty: true,
+                    })
                   }
                   disabled={isPending}
                 />

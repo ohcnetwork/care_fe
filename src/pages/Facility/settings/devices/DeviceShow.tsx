@@ -41,6 +41,7 @@ import {
 } from "@/types/device/device";
 import deviceApi from "@/types/device/deviceApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import DeviceEncounterHistory from "./DeviceEncounterHistory";
 import { DeviceResponses } from "./components/DeviceResponses";
 import DeviceServiceHistory from "./components/DeviceServiceHistory";
@@ -257,19 +258,15 @@ export default function DeviceShow({
             subjectType="device"
             subjectId={deviceId}
           />
-          <Button
+          <ButtonLink
             variant="outline"
             className={buttonClassName}
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/settings/devices/$id/edit",
-                params: { facilityId, id: deviceId },
-              })
-            }
+            to="/facility/$facilityId/settings/devices/$id/edit"
+            params={{ facilityId, id: deviceId }}
           >
             <Pencil className="size-5" />
             {t("edit")}
-          </Button>
+          </ButtonLink>
         </div>
       </header>
 
@@ -277,7 +274,7 @@ export default function DeviceShow({
         <TabsList
           variant="browser"
           aria-label={t("device")}
-          className="overflow-x-auto"
+          className="overflow-x-auto overflow-y-hidden"
         >
           {(["overview", "responses"] as const).map((value) => {
             const href =
@@ -287,6 +284,7 @@ export default function DeviceShow({
                 key={value}
                 value={value}
                 asChild
+                className="data-active:bg-soft-background!"
                 onKeyDown={(event) => {
                   if (event.key === " ") {
                     event.preventDefault();
@@ -301,7 +299,7 @@ export default function DeviceShow({
         </TabsList>
         <TabsContent
           value="overview"
-          className="space-y-4 pt-4"
+          className="space-y-4 bg-transparent! pt-4"
           data-cy="device-overview-panel"
         >
           <Card className={cardClassName}>
@@ -536,7 +534,7 @@ export default function DeviceShow({
         </TabsContent>
         <TabsContent
           value="responses"
-          className="pt-4"
+          className="bg-transparent! pt-4"
           data-cy="device-responses-panel"
         >
           <DeviceResponses

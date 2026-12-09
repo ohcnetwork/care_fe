@@ -270,7 +270,8 @@ export function CreateInvoicePage({
         onSuccess?.();
       } else {
         onSuccess?.();
-        navigate({ href: invoiceUrl, replace: true });
+        // A source page stays in history: the invoice's back button returns to it
+        navigate({ href: invoiceUrl, replace: !sourceUrl });
       }
     },
   });
@@ -807,7 +808,7 @@ export function CreateInvoicePage({
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                     <FormField
                       control={form.control}
                       name="payment_terms"
@@ -817,6 +818,7 @@ export function CreateInvoicePage({
                           <FormControl>
                             <Textarea
                               {...field}
+                              className="resize-y"
                               disabled={createMutation.isPending}
                               placeholder={t("payment_terms_placeholder")}
                               rows={2}
@@ -835,6 +837,7 @@ export function CreateInvoicePage({
                           <FormControl>
                             <Textarea
                               {...field}
+                              className="resize-y"
                               disabled={createMutation.isPending}
                               placeholder={t("invoice_note_placeholder")}
                               rows={2}
@@ -868,16 +871,16 @@ export function CreateInvoicePage({
               </Button>
               {dispenseOrderId && (
                 <Button
-                  type="button"
                   variant="outline_primary"
                   disabled={!locationId}
-                  onClick={() => {
-                    if (!locationId) return;
-                    navigate({
-                      to: "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId",
-                      params: { facilityId, locationId, dispenseOrderId },
-                    });
-                  }}
+                  render={
+                    locationId ? (
+                      <Link
+                        to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+                        params={{ facilityId, locationId, dispenseOrderId }}
+                      />
+                    ) : undefined
+                  }
                 >
                   {t("dispense_now")}
                   <ShortcutBadge actionId="view-prescriptions" />

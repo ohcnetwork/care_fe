@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Share2, TriangleAlert } from "lucide-react";
 import {
   type ReactNode,
@@ -49,6 +50,7 @@ export default function TypstPrintPreview<TContent>({
   ...options
 }: Props<TContent>) {
   const { t } = useTranslation();
+  const router = useRouter();
   useShortcutSubContext();
 
   const { pdf, error, isLoading, isFetching, retry, failedAssets, autoPrint } =
@@ -101,40 +103,34 @@ export default function TypstPrintPreview<TContent>({
       autoPrinted.current = true;
       print();
       void waitForPrintDialogToClose().then(() => {
-        if (!isTouchDevice && window.history.length > 1) window.history.go(-1);
+        if (!isTouchDevice && router.history.canGoBack()) router.history.back();
       });
     }
-  }, [autoPrint, printDisabled, method, iframeLoaded, print]);
+  }, [autoPrint, printDisabled, method, iframeLoaded, print, router]);
 
   return (
     <div className="min-w-0">
-      <div className="sticky top-0 z-20 -mx-4 bg-soft-background px-4 py-4 md:-mx-6 md:px-6">
-        <PageTitle
-          title={options.title}
-          isInsidePage
-          actions={
-            <div className="flex items-center gap-2">
-              {showBackButton !== false && (
-                <BackButton variant="outline">
-                  <ArrowLeft />
-                  {t("back")}
-                  <ShortcutBadge actionId="cancel-action" />
-                </BackButton>
-              )}
-              <Button
-                variant="primary"
-                disabled={!url || printDisabled}
-                onClick={print}
-                data-shortcut-id="print-button"
-              >
-                {method === "share" ? <Share2 /> : <Printer />}
-                {method === "share" ? t("share") : t("print")}
-                <ShortcutBadge actionId="print-button" className="bg-white" />
-              </Button>
-            </div>
-          }
-        />
+      <div className="sticky top-0 z-20 -mx-4 flex items-center gap-4 bg-soft-background px-4 py-4 md:-mx-6 md:px-6">
+        {showBackButton !== false && (
+          <BackButton variant="outline">
+            <ArrowLeft />
+            {t("back")}
+            <ShortcutBadge actionId="cancel-action" />
+          </BackButton>
+        )}
+        <Button
+          variant="primary"
+          className="ml-auto"
+          disabled={!url || printDisabled}
+          onClick={print}
+          data-shortcut-id="print-button"
+        >
+          {method === "share" ? <Share2 /> : <Printer />}
+          {method === "share" ? t("share") : t("print")}
+          <ShortcutBadge actionId="print-button" className="bg-white" />
+        </Button>
       </div>
+      <PageTitle title={options.title} isInsidePage />
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto my-4 sm:my-8 flex w-full max-w-4xl flex-col gap-4">
           {toolbar}

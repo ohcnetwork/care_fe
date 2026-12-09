@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { useQueryParams } from "@/lib/router/queryParams";
+import { resourceCommentListSearch } from "@/lib/router/search/resource";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ const CommentSection = ({ id }: { id: string }) => {
   const [commentBox, setCommentBox] = useState("");
   const queryClient = useQueryClient();
 
-  const [qParams, setQueryParams] = useQueryParams<{ page?: number }>();
+  const [qParams, setQueryParams] = useQueryParams(resourceCommentListSearch);
 
   const { data: resourceComments, isLoading } = useQuery({
     queryKey: ["resourceComments", id, qParams],
@@ -146,7 +147,7 @@ export const Comment = ({ comment, created_by, created_date }: CommentRead) => (
           <Avatar
             name={formatName(created_by, true)}
             imageUrl={created_by?.profile_picture_url}
-            className="size-8 rounded-full object-cover"
+            className="size-8 object-cover"
           />
         </div>
       </TooltipComponent>

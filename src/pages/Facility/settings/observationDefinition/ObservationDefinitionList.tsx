@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -27,11 +26,12 @@ import {
 import { ActionButtons } from "@/pages/Facility/settings/ActionButtons";
 
 import useFilters from "@/hooks/useFilters";
+import { observationDefinitionListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
 import { valuesOf } from "@/Utils/utils";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   OBSERVATION_DEFINITION_STATUS_COLORS,
   ObservationDefinitionCategory,
@@ -91,8 +91,8 @@ export default function ObservationDefinitionList({
 }) {
   const { t } = useTranslation();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: observationDefinitionListSearch,
     limit: 15,
-    disableCache: true,
     defaultQueryParams: {
       status: ObservationDefinitionStatus.ACTIVE,
     },
@@ -127,17 +127,13 @@ export default function ObservationDefinitionList({
                 {t("manage_observation_definitions")}
               </p>
             </div>
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/observation_definitions/new",
-                  params: { facilityId },
-                })
-              }
+            <ButtonLink
+              to="/facility/$facilityId/settings/observation_definitions/new"
+              params={{ facilityId }}
             >
               <CareIcon icon="l-plus" className="mr-2" />
               {t("add_observation_definition")}
-            </Button>
+            </ButtonLink>
           </div>
 
           <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">

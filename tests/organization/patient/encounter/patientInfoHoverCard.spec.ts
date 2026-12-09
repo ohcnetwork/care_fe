@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { navigateToOrganizationPatient } from "tests/organization/patient/helpers";
+import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -8,7 +9,7 @@ test.describe("PatientInfoHoverCard Conditional Rendering", () => {
   test("should NOT show Patient Home button in encounter accessed via organization route", async ({
     page,
   }) => {
-    await navigateToOrganizationPatient(page);
+    await navigateToOrganizationPatient(page, getFacilityId());
 
     // Go to Encounters tab
     await page.getByRole("tab", { name: "Encounters" }).click();
@@ -27,9 +28,7 @@ test.describe("PatientInfoHoverCard Conditional Rendering", () => {
       .click();
 
     // Verify that Patient Home button is NOT visible (because facilityId is not available)
-    await expect(
-      page.getByRole("link", { name: "Patient Home" }),
-    ).not.toBeVisible();
+    await expect(page.getByRole("link", { name: "Patient Home" })).toBeHidden();
 
     // But View Profile button should still be visible
     await expect(page.getByRole("link", { name: "View Profile" })).toBeVisible({

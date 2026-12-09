@@ -3,49 +3,68 @@ import { useTranslation } from "react-i18next";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { ObservationVisualizer } from "@/components/Common/Charts/ObservationChart";
 import Loading from "@/components/Common/Loading";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
+import { defaultPlotWindow } from "@/components/Plots/plotData";
+import { PlotsBoard } from "@/components/Plots/PlotsBoard";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { useScopedQueryParams } from "@/hooks/useScopedQueryParams";
+import { plotsSearch } from "@/lib/router/search/encounter";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { plotsConfigQueryOptions } from "@/pages/Encounters/utils/plotsConfigQuery";
-import { ObservationPlotConfig } from "@/types/emr/observation/observation";
-
-type QueryParams = {
-  plot: ObservationPlotConfig[number]["id"];
-};
 
 export const EncounterPlotsTab = () => {
   const { t } = useTranslation();
-  const [qParams, setQParams] = useScopedQueryParams<QueryParams>();
+  const [qParams, setQParams] = useScopedQueryParams(plotsSearch);
 
-  const { patientId, selectedEncounterId: encounterId } = useEncounter();
+  const {
+    patientId,
+    selectedEncounterId: encounterId,
+    selectedEncounter,
+    isSelectedEncounterLoading,
+    isPatientLoading,
+    canReadPatientHistory,
+    patient,
+  } = useEncounter();
 
   const plotColumns = useBreakpoints({ default: 1, lg: 2 });
 
-  const { data, isLoading } = useQuery(plotsConfigQueryOptions);
+  const { data, isError, isFetching, refetch } = useQuery(
+    plotsConfigQueryOptions,
+  );
 
-  if (isLoading || !data) {
-    return <Loading />;
+  if (!data && isError) {
+    return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
+  }
+  // The default window depends on the encounter class, and whose readings
+  // load on access to the patient's history, so wait for both instead of
+  // loading the encounter's readings and then the patient's. The wait is the
+  // tab's own, so the encounter's controls stay usable.
+  if (!data || isSelectedEncounterLoading || isPatientLoading) {
+    return <Loading holdLoadingScreen={false} />;
   }
 
   const currentTab = data.find((tab) => tab.id === qParams.plot) ?? data[0];
+  const window =
+    qParams.window ?? defaultPlotWindow(selectedEncounter?.encounter_class);
 
   if (!currentTab) {
     return <div>{t("no_plots_configured")}</div>;
   }
 
   return (
-    <div className="mt-2">
+    <div className="space-y-4">
       <Tabs
         value={currentTab.id}
         onValueChange={(value) =>
           setQParams({ plot: value }, { overwrite: false })
         }
       >
-        <div className="overflow-x-scroll w-full">
+        {/* As on the files tab. Narrow screens scroll the tabs sideways,
+            without a scrollbar track under them. */}
+        <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsList>
             {data.map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id}>
@@ -57,11 +76,22 @@ export const EncounterPlotsTab = () => {
 
         {data.map((tab) => (
           <TabsContent key={tab.id} value={tab.id}>
-            <ObservationVisualizer
+            <PlotsBoard
               patientId={patientId}
               encounterId={encounterId}
-              codeGroups={tab.groups}
-              gridCols={plotColumns}
+              encounterPeriod={selectedEncounter?.period}
+              canReadPatientHistory={canReadPatientHistory}
+              groups={tab.groups}
+              window={window}
+              onWindowChange={(next) =>
+                setQParams({ window: next }, { overwrite: false })
+              }
+              view={qParams.view ?? "chart"}
+              onViewChange={(next) =>
+                setQParams({ view: next }, { overwrite: false })
+              }
+              columns={plotColumns}
+              subject={{ patient, encounter: selectedEncounter }}
             />
           </TabsContent>
         ))}

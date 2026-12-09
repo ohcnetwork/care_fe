@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getFacilityId } from "tests/support/facilityId";
+import { getFacilityId, getFacilityName } from "tests/support/facilityId";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
@@ -18,12 +18,19 @@ test.describe("Authenticated User Flow", () => {
     ).toBeVisible();
   });
 
-  test("should be able to navigate to facilities", async ({ page }) => {
+  test("should be able to navigate to facilities", async ({
+    page,
+    request,
+  }) => {
     const facilityPath = `/facility/${getFacilityId()}/overview`;
+    const facilityName = await getFacilityName(request);
     await page.goto("/");
     await page
       .getByRole("tabpanel")
-      .getByRole("link", { name: /facility with patients?/i })
+      .getByRole("link")
+      .filter({
+        has: page.getByRole("heading", { name: facilityName, exact: true }),
+      })
       .click();
     await expect(page).toHaveURL(facilityPath);
     await expect(

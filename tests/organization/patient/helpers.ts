@@ -1,11 +1,21 @@
 import { expect, type Page } from "@playwright/test";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 
 /**
- * Get the patient name from an encounter info card.
+ * Get the patient name from the first encounter card on All Encounters.
+ * The list defaults to today's visits, so widen the dates first: fixture
+ * encounters may be older, and the empty state has a heading of its own.
  */
 export async function getPatientNameFromCard(page: Page): Promise<string> {
-  const target = page.locator("[data-slot='card']").first();
-  const name = await target.locator("h3").innerText();
+  await page.waitForURL(/created_date_after=/);
+  const url = new URL(page.url());
+  url.searchParams.set("created_date_after", "2000-01-01");
+  await page.goto(url.toString());
+  const name = await page
+    .getByRole("article")
+    .first()
+    .getByRole("heading", { level: 3 })
+    .innerText();
   return name.trim();
 }
 
@@ -13,12 +23,11 @@ export async function getPatientNameFromCard(page: Page): Promise<string> {
  * Navigate to an organization's patient page
  * Goes through: Home -> Governance -> Organization -> Patients -> First Patient
  */
-export async function navigateToOrganizationPatient(page: Page) {
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: /facility with patients/i })
-    .first()
-    .click();
+export async function navigateToOrganizationPatient(
+  page: Page,
+  facilityId: string,
+) {
+  await page.goto(`/facility/${facilityId}/overview`);
 
   // The sidebar may already be expanded; only expand it when collapsed.
   const sidebarToggle = page.getByRole("button", {
@@ -36,16 +45,7 @@ export async function navigateToOrganizationPatient(page: Page) {
   const patientName = await getPatientNameFromCard(page);
 
   // Navigate to organization
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Governance" }).click();
-
-  // Click first organization
-  const orgLink = page
-    .getByRole("link")
-    .filter({ hasText: /Government/i })
-    .first();
-  await orgLink.click();
-  await page.waitForURL(/\/organization\/([^/]+)/);
+  await openFixtureGovernmentOrganization(page);
 
   // Go to Patients section
   await page.getByRole("tab", { name: "Patients" }).click();

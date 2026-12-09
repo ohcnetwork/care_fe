@@ -1,14 +1,19 @@
 import i18next from "i18next";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 
 import { visibleWorkspaceColumns } from "@/components/Workspace/visibleWorkspaceColumns";
-import { CORE_WIDGET_CATALOG } from "@/components/Workspace/workspaceEditorCatalog";
+import {
+  CORE_WIDGET_CATALOG,
+  workspaceWidgetLabel,
+} from "@/components/Workspace/workspaceEditorCatalog";
 import {
   HISTORY_STARTERS,
   standardWorkspaceTemplate,
   WORKSPACE_STARTERS,
 } from "@/components/Workspace/workspacePresets";
+import { TAB_ICONS } from "@/components/Workspace/workspaceTabIcons";
 import {
   widgetConfigConsistencyIssues,
   workspaceWidgetIssues,
@@ -28,6 +33,7 @@ import {
   HISTORY_PAGE_KEYS,
   normalizeWorkspaceTemplate,
   SYSTEM_PAGE_KEYS,
+  workspaceStructureSchema,
 } from "./encounterWorkspace";
 import {
   getWidgetAvailability,
@@ -82,8 +88,17 @@ test("version 2 presets are valid and preserve deferred system pages", () => {
       column.widgets.map((widget) => widget.type),
     );
     assert.equal(types[types.indexOf("draft_forms") + 1], "referrals");
+    // Open safety issues sit right below the action strips.
+    assert.equal(types[0], "quick_actions");
+    assert.equal(types[types.indexOf("favorite_forms") + 1], "detected_issues");
   }
-  for (const key of ["notes", "devices", "immunizations", "files"]) {
+  for (const key of [
+    "notes",
+    "devices",
+    "immunizations",
+    "files",
+    "detected_issues",
+  ]) {
     assert.equal(
       template.pages.find((page) => page.key === key)?.kind,
       "system",
@@ -265,6 +280,19 @@ test("quick actions hide on closed encounters, including referral creation", () 
   assert.equal(
     getWidgetAvailability(
       { type: "referrals" },
+      { ...closed, canReadClinicalData: false, canReadSelectedEncounter: true },
+    ).state,
+    "visible",
+  );
+  // Detected issues stay readable after the encounter ends, and have a
+  // permission of their own that the widget checks.
+  assert.equal(
+    getWidgetAvailability({ type: "detected_issues" }, closed).state,
+    "visible",
+  );
+  assert.equal(
+    getWidgetAvailability(
+      { type: "detected_issues" },
       { ...closed, canReadClinicalData: false, canReadSelectedEncounter: true },
     ).state,
     "visible",
@@ -578,6 +606,31 @@ test("questionnaire-response access admits only the history widgets that show re
   );
 });
 
+test("response sections that include other encounters need the patient's response grant", () => {
+  const widget = {
+    type: "questionnaire_responses",
+    config: { include_other_encounters: true },
+  };
+  const encounterOnly = {
+    ...active,
+    canReadPatientHistory: false,
+    canReadPatientResponses: false,
+  };
+  assert.equal(getWidgetAvailability(widget, encounterOnly).state, "denied");
+  assert.equal(
+    getWidgetAvailability(widget, {
+      ...encounterOnly,
+      canReadPatientResponses: true,
+    }).state,
+    "visible",
+  );
+  assert.equal(
+    getWidgetAvailability({ type: "questionnaire_responses" }, encounterOnly)
+      .state,
+    "visible",
+  );
+});
+
 test("the extension slot hides and collapses when no installed app adds encounter content", () => {
   const slot = { type: "encounter_extensions" };
   assert.deepEqual(
@@ -639,6 +692,53 @@ test("encounter-only widgets cannot be published on the patient-history surface"
     ],
   ]);
   assert.equal(workspaceWidgetIssues(template, plugins, i18next.t).length, 2);
+});
+
+test("widget labels use a loaded plugin's title, then the core label, then the type", async () => {
+  const plugins = new Map<string, CareAppEncounterWidget>([
+    [
+      "teleicu.bedside_monitor",
+      {
+        component: () => null,
+        pluginSlug: "teleicu",
+        title: "Bedside monitor",
+        description: "Live vitals from the bed's monitor.",
+      },
+    ],
+    ["teleicu.untitled", { component: () => null, pluginSlug: "teleicu" }],
+  ]);
+  const [core] = CORE_WIDGET_CATALOG;
+  const label = (type: string) =>
+    workspaceWidgetLabel(type, plugins, i18next.t);
+
+  assert.equal(label("teleicu.bedside_monitor"), "Bedside monitor");
+  assert.equal(label(core.type), i18next.t(core.labelKey));
+  // Untitled and unloaded plugin widgets keep showing their type.
+  assert.equal(label("teleicu.untitled"), "teleicu.untitled");
+  assert.equal(label("teleicu.not_loaded"), "teleicu.not_loaded");
+
+  // Save-time validation names the section by the same label.
+  const i18n = i18next.createInstance();
+  await i18n.init({
+    lng: "en",
+    resources: {
+      en: {
+        translation: { workspace_incompatible_widget: "{{name}} needs it" },
+      },
+    },
+  });
+  const template = standardWorkspaceTemplate(i18n.t);
+  template.history_pages = [
+    {
+      kind: "custom",
+      key: "monitors",
+      title: "Monitors",
+      columns: [{ span: 1, widgets: [{ type: "teleicu.bedside_monitor" }] }],
+    },
+  ];
+  assert.deepEqual(workspaceWidgetIssues(template, plugins, i18n.t), [
+    "Monitors: Bedside monitor needs it",
+  ]);
 });
 
 test("status filters and stray default tabs are reported before saving", () => {
@@ -788,4 +888,71 @@ test("standard pages stay system pages instead of full-page sections", () => {
       .filter((page) => page.kind === "custom"),
     [],
   );
+});
+
+test("example encounter workspace and starter presets only reference supported tab icons", () => {
+  const examplePath = new URL(
+    "../../../docs/examples/encounter-workspace.json",
+    import.meta.url,
+  );
+  const exampleTemplate = JSON.parse(readFileSync(examplePath, "utf8"));
+  const parsed = createEncounterWorkspaceSchema().safeParse(exampleTemplate);
+  assert.equal(parsed.success, true);
+
+  const checkPages = (
+    pages: { kind: string; key: string; icon?: string }[],
+    source: string,
+  ) => {
+    for (const page of pages) {
+      if (page.kind === "custom" && page.icon) {
+        assert.equal(
+          Object.hasOwn(TAB_ICONS, page.icon),
+          true,
+          `${source} page "${page.key}" uses unsupported icon "${page.icon}"`,
+        );
+      }
+    }
+  };
+
+  if (parsed.success) {
+    checkPages(
+      [...parsed.data.pages, ...(parsed.data.history_pages ?? [])],
+      "docs/examples/encounter-workspace.json",
+    );
+  }
+  for (const starter of WORKSPACE_STARTERS) {
+    const template = starter.build(i18next.t, []);
+    checkPages(
+      [...template.pages, ...(template.history_pages ?? [])],
+      `starter:${starter.id}`,
+    );
+  }
+  for (const starter of HISTORY_STARTERS) {
+    checkPages(starter.build(i18next.t, []), `history_starter:${starter.id}`);
+  }
+});
+
+test("unsupported tab icons block saving while saved templates still load", () => {
+  const tab = (key: string, icon?: string) => ({
+    key,
+    kind: "custom" as const,
+    title: key,
+    icon,
+    columns: [{ span: 12, widgets: [] }],
+  });
+  const template = standardWorkspaceTemplate(i18next.t);
+  template.pages.push(
+    tab("rounds", "list-checks"),
+    tab("visit", "stethoscope"),
+    tab("plain"),
+  );
+  template.history_pages = [tab("history_info", "info")];
+
+  // Loading stays lenient; the encounter falls back to the dashboard icon.
+  assert.equal(workspaceStructureSchema.safeParse(template).success, true);
+  // Saving reports each unsupported icon, on encounter and history tabs.
+  assert.deepEqual(workspaceWidgetIssues(template, new Map(), i18next.t), [
+    "workspace_unsupported_tab_icon",
+    "workspace_unsupported_tab_icon",
+  ]);
 });

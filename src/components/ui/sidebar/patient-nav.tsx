@@ -31,26 +31,31 @@ function generatePatientLinks(
 
   return [
     {
+      id: "patient.appointments",
       name: t("home"),
       url: "/patient/home",
       icon: <Home />,
     },
     {
+      id: "patient.visits",
       name: t("visits"),
       url: "/patient/visits",
       icon: <CalendarDays />,
     },
     {
+      id: "patient.records",
       name: t("records"),
       url: "/patient/records",
       icon: <FolderClosed />,
     },
     {
+      id: "patient.profile",
       name: t("profile"),
       url: "/patient/profile",
       icon: <User />,
     },
     {
+      id: "patient.nearby_facilities",
       name: t("nearby_facilities"),
       url: `/nearby_facilities/?${queryParams.toString()}`,
       icon: <Hospital />,

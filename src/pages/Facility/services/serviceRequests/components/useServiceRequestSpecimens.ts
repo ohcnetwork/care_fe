@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { useBatchRequest } from "@/Utils/request/batch";
-import mutate from "@/Utils/request/mutate";
 import {
   ServiceRequestReadSpec,
   Status,
@@ -14,9 +13,12 @@ import {
   SpecimenStatus,
 } from "@/types/emr/specimen/specimen";
 import specimenApi from "@/types/emr/specimen/specimenApi";
-import { SpecimenDefinitionRead } from "@/types/emr/specimenDefinition/specimenDefinition";
+import {
+  specimenCollectionDefaults,
+  type SpecimenDefinitionRead,
+} from "@/types/emr/specimenDefinition/specimenDefinition";
 
-function createDraftPayload(
+export function createDraftPayload(
   requirement: SpecimenDefinitionRead,
 ): SpecimenFromDefinitionCreate {
   return {
@@ -27,11 +29,9 @@ function createDraftPayload(
       accession_identifier: "",
       received_time: null,
       collection: {
-        method: requirement.collection || null,
-        body_site: null,
+        ...specimenCollectionDefaults(requirement.collection),
         collector: null,
         collected_date_time: null,
-        quantity: null,
         procedure: null,
         fasting_status_codeable_concept: null,
         fasting_status_duration: null,
@@ -64,24 +64,13 @@ export function useServiceRequestSpecimens({
       queryKey: ["serviceRequest", facilityId, serviceRequestId],
     });
   };
-  const onDraftError = () => toast.error(t("specimen_draft_create_error"));
-  const {
-    mutate: createDraftSpecimenFromDefinition,
-    isPending: isCreatingDraftSpecimen,
-  } = useMutation({
-    mutationFn: mutate(specimenApi.createSpecimenFromDefinition, {
-      pathParams: { facilityId, serviceRequestId },
-    }),
-    onSuccess: invalidateRequest,
-    onError: onDraftError,
-  });
   const { mutate: executeBatch, isPending: isPrintingAllQRCodes } =
     useBatchRequest({
       onSuccess: () => {
         invalidateRequest();
         setIsQRCodeSheetOpen(true);
       },
-      onError: onDraftError,
+      onError: () => toast.error(t("specimen_draft_create_error")),
     });
   const hasActiveSpecimen = (requirement: SpecimenDefinitionRead) =>
     request.specimens.some(
@@ -90,11 +79,6 @@ export function useServiceRequestSpecimens({
         (specimen.status === SpecimenStatus.available ||
           specimen.status === SpecimenStatus.draft),
     );
-  const createDraftSpecimen = (requirement: SpecimenDefinitionRead) => {
-    if (!hasActiveSpecimen(requirement)) {
-      createDraftSpecimenFromDefinition(createDraftPayload(requirement));
-    }
-  };
   const preparePrintAllQRCodes = () => {
     const missingDraftDefinitions =
       request.status === Status.completed
@@ -116,9 +100,7 @@ export function useServiceRequestSpecimens({
   return {
     isQRCodeSheetOpen,
     setIsQRCodeSheetOpen,
-    isCreatingDraftSpecimen,
     isPrintingAllQRCodes,
-    createDraftSpecimen,
     preparePrintAllQRCodes,
   };
 }

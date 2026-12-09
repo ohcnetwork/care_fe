@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
@@ -46,7 +45,9 @@ import {
 } from "@/types/questionnaire/actions";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { goBack } from "@/Utils/utils";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import { ActionConfigurationFields } from "./ActionConfigurationFields";
 import {
@@ -98,10 +99,7 @@ export function ActionConfigurationForm({ id }: ActionConfigurationFormProps) {
             <AlertTitle>{t("error")}</AlertTitle>
             <AlertDescription>{t("no_data_found")}</AlertDescription>
           </Alert>
-          <Button
-            variant="outline"
-            onClick={() => navigate({ to: "/admin/actions" })}
-          >
+          <Button variant="outline" onClick={() => goBack("/admin/actions")}>
             <ArrowLeft className="size-4" />
             {t("back")}
           </Button>
@@ -119,12 +117,10 @@ export function ActionConfigurationForm({ id }: ActionConfigurationFormProps) {
                 {t("action_configuration_context_unsupported")}
               </AlertDescription>
             </Alert>
-            <Button asChild variant="outline">
-              <Link to="/admin/actions">
-                <ArrowLeft className="size-4" />
-                {t("back")}
-              </Link>
-            </Button>
+            <ButtonHrefLink variant="outline" href="/admin/actions" back>
+              <ArrowLeft className="size-4" />
+              {t("back")}
+            </ButtonHrefLink>
           </div>
         </Page>
       );
@@ -309,15 +305,17 @@ function ActionConfigurationEditor({
           noValidate
         >
           <div className="flex flex-wrap items-center gap-3">
-            {/* A router Link (not a bare anchor): the click goes through the
-                router, so a dirty form gets the app's unsaved-changes prompt
-                and a clean one a client-side transition. */}
-            <Button asChild variant="outline" size="xs">
-              <Link to="/admin/actions">
-                <ArrowLeft className="size-4" />
-                {t("back")}
-              </Link>
-            </Button>
+            {/* A left click goes back; a dirty form still gets the app's
+                unsaved-changes prompt. */}
+            <ButtonHrefLink
+              variant="outline"
+              size="xs"
+              href="/admin/actions"
+              back
+            >
+              <ArrowLeft className="size-4" />
+              {t("back")}
+            </ButtonHrefLink>
             <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-gray-900">
               {title}
             </h1>

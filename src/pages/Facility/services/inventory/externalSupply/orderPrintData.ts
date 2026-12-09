@@ -21,6 +21,7 @@ function buildOrderContent({
   tableTitle,
   header,
   rows,
+  widths,
   extensionRows = [],
   t,
 }: {
@@ -29,6 +30,7 @@ function buildOrderContent({
   tableTitle: string;
   header: string[];
   rows: string[][];
+  widths?: (number | null)[];
   extensionRows?: PrintDetailRow[];
   t: TFunction;
 }): DetailsTablePrintContent {
@@ -49,14 +51,14 @@ function buildOrderContent({
       ],
       right: [
         buildDateRow(t),
-        { label: t("status"), value: t(order.status) },
+        { label: t("status"), value: t(String(order.status)) },
         ...extensionRows.filter((_, index) => index % 2 === 1),
       ],
     },
     title: order.name ?? null,
     note: order.note || null,
     table_title: tableTitle,
-    table: { header, rows },
+    table: { header, rows, widths },
     footer: buildGeneratedFooter(t),
   };
 }
@@ -109,6 +111,7 @@ export function buildDeliveryOrderPrintContent({
       t("condition"),
       ...(internal ? [t("lot_batch_number"), t("expiry_date")] : []),
     ],
+    widths: [3, null, null, null, ...(internal ? [1.5, null] : [])],
     rows: supplyDeliveries.map((delivery) => {
       const inventoryProduct = delivery.supplied_inventory_item?.product;
       const productName = internal
@@ -120,7 +123,7 @@ export function buildDeliveryOrderPrintContent({
         productName || "-",
         String(round(delivery.supplied_item_quantity)),
         t(delivery.status),
-        t(delivery.supplied_item_condition || "normal"),
+        t(String(delivery.supplied_item_condition || "normal")),
         ...(internal
           ? [
               inventoryProduct?.batch?.lot_number || "-",

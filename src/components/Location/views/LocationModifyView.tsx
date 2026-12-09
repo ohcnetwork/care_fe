@@ -24,6 +24,7 @@ export function LocationModifyView({
   const {
     sheetState,
     editingState,
+    minStartTime,
     setEditingState,
     setSheetState,
     isPending,
@@ -70,6 +71,7 @@ export function LocationModifyView({
     editingState,
     setEditingState,
     isPending,
+    minStartTime,
     onMove,
     onComplete,
     onUpdateTime,
@@ -101,6 +103,7 @@ export function LocationModifyView({
         <LocationCardWrapper
           location={selectedBedLocation}
           status={sheetState.timeConfig.status}
+          minStartTime={minStartTime}
           editingState={{
             locationId,
             timeConfig: sheetState.timeConfig,
@@ -140,6 +143,7 @@ export function LocationModifyView({
           location={promotingLocation}
           status={sheetState.timeConfig.status}
           readOnly={readOnly}
+          minStartTime={minStartTime}
           editingState={{
             locationId: promotingLocation.id,
             timeConfig: sheetState.timeConfig,

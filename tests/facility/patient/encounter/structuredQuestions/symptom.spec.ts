@@ -1,9 +1,18 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getEncounterId } from "tests/support/encounterId";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  BODY_SITES,
+  changeBodySite,
+  savedBodySite,
+  setBodySite,
+} from "tests/helper/conditionBodySite";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
+import { valueSetColumn } from "tests/helper/ui";
+import { firstValueSetDisplay } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -26,84 +35,56 @@ const SYMPTOM_VERIFICATION_STATUS = [
   "Refuted",
 ] as const;
 
-const symptomOptions = [
-  "Chronic pain",
-  "Chronic respiratory failure due to obstructive sleep apnoea",
-  "Chronic nontraumatic intracranial subdural haematoma",
-  "Adenosine deaminase 2 deficiency",
-  "Malignant melanoma of skin of left wrist",
-  "Small bowel enteroscopy normal",
-  "Renal scarring due to vesicoureteral reflux",
-  "Venous ulcer of toe of left foot",
-  "Acquired arteriovenous malformation of vascular structure of gastrointestinal tract",
-  "Venous ulcer of left ankle",
-  "Acute left-sided ulcerative colitis",
-  "Allergy to hydrogen peroxide",
-];
-const usedSymptoms = new Set<string>(); // To track used symptoms across tests so we don't add duplicate symptoms
-
-interface SymptomRecord {
-  code: { display: string };
-}
-
-/** The symptoms truly on this encounter right now, by display text — read
- *  from the backend rather than trusted from an in-memory Set, which
- *  reflects only what THIS worker has picked and says nothing about a
- *  dirty encounter or what a sibling worker did under fullyParallel. */
-async function fetchExistingSymptomDisplays(
-  patientId: string,
-  encounterId: string,
-): Promise<Set<string>> {
-  const res = await fetch(
-    `${getApiUrl()}/api/v1/patient/${patientId}/symptom/?encounter=${encounterId}&limit=100`,
-    { headers: getApiHeaders() },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to list symptoms: ${res.status}`);
-  }
-  const { results } = (await res.json()) as { results: SymptomRecord[] };
-  return new Set(results.map((s) => s.code.display));
+async function selectSymptom(page: Page, name: string) {
+  await page
+    .getByRole("combobox")
+    .filter({ hasText: /Add (another )?Symptom/i })
+    .click();
+  await page.getByPlaceholder(/Add (another )?Symptom/i).fill(name);
+  await valueSetColumn(page.locator("body"), "search")
+    .getByRole("option", { name, exact: true })
+    .click();
 }
 
 test.describe("Symptom Questionnaire", () => {
-  let facilityId: string;
+  let questionnaireUrl: string;
   let patientId: string;
   let encounterId: string;
-  let questionnaireUrl: string;
   let symptomName: string;
   let status: string;
   let verification: string;
   let severity: string;
 
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
-    patientId = getPatientId();
-    encounterId = getEncounterId();
+  async function openForm(page: Page) {
+    // The form seeds its rows from this encounter's saved symptoms; wait for
+    // that list so every test edits a fully loaded form.
+    const savedSymptoms = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === `/api/v1/patient/${patientId}/symptom/` &&
+        url.searchParams.get("encounter") === encounterId
+      );
+    });
+    await page.goto(questionnaireUrl);
+    await savedSymptoms;
+  }
 
-    const availableSymptomOptions = symptomOptions.filter(
-      (d) => !usedSymptoms.has(d),
-    );
-    symptomName = faker.helpers.arrayElement(availableSymptomOptions);
-    usedSymptoms.add(symptomName); //Add to used symptoms to avoid duplicates
+  test.beforeEach(async ({ page }) => {
+    const facilityId = getFacilityId();
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
+    symptomName = await firstValueSetDisplay("system-symptom-code", facilityId);
 
     status = faker.helpers.arrayElement(SYMPTOM_CLINICAL_STATUS);
     verification = faker.helpers.arrayElement(SYMPTOM_VERIFICATION_STATUS);
     severity = faker.helpers.arrayElement(SYMPTOM_SEVERITY);
 
     questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/symptom`;
-
-    await page.goto(questionnaireUrl);
+    await openForm(page);
   });
 
   test("should add symptom with all fields", async ({ page }) => {
-    await page.waitForLoadState("networkidle");
-
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add (another )?Symptom/i })
-      .click();
-    await page.getByPlaceholder(/Add (another )?Symptom/i).fill(symptomName);
-    await page.getByRole("option", { name: symptomName, exact: true }).click();
+    await selectSymptom(page, symptomName);
     const symptomRow = page.getByRole("row", { name: symptomName });
 
     await symptomRow.getByRole("cell").nth(2).click();
@@ -146,37 +127,7 @@ test.describe("Symptom Questionnaire", () => {
   });
 
   test("verify duplicate symptom cannot be added", async ({ page }) => {
-    // Pick data-aware rather than trusting the module-level `usedSymptoms`
-    // Set: that Set only reflects picks made by THIS worker, so it's blind
-    // to a dirty encounter (leftover symptoms from an earlier run) and to
-    // whatever a sibling worker is doing under fullyParallel — either way
-    // it can hand back a name that's already on the encounter for the
-    // "add" step (turning it into an accidental duplicate) or a name that
-    // was never actually added (turning the "duplicate" step into a false
-    // negative). Ask the encounter itself instead.
-    const existingDisplays = await fetchExistingSymptomDisplays(
-      patientId,
-      encounterId,
-    );
-    const availableOptions = symptomOptions.filter(
-      (s) => !existingDisplays.has(s),
-    );
-    if (availableOptions.length === 0) {
-      throw new Error(
-        "No unused symptom option left to add — every candidate is already on this encounter",
-      );
-    }
-    const newSymptomName = faker.helpers.arrayElement(availableOptions);
-    usedSymptoms.add(newSymptomName);
-
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add (another )?Symptom/i })
-      .click();
-    await page.getByPlaceholder(/Add (another )?Symptom/i).fill(newSymptomName);
-    await page
-      .getByRole("option", { name: newSymptomName, exact: true })
-      .click();
+    await selectSymptom(page, symptomName);
     await page.getByRole("button", { name: "Save Changes" }).click();
 
     await expect(
@@ -184,16 +135,11 @@ test.describe("Symptom Questionnaire", () => {
     ).toBeVisible();
 
     await page.goto(questionnaireUrl);
-    await page.waitForLoadState("networkidle");
+    // The saved symptom is back in the form, so the duplicate check has the
+    // existing row to compare against.
+    await expect(page.getByRole("row", { name: symptomName })).toBeVisible();
 
-    // `newSymptomName` is now guaranteed present on the encounter — no
-    // need to guess a second one, and no reliance on any other test (in
-    // this worker or another) having run first.
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add (another )?Symptom/i })
-      .click();
-    await page.getByRole("option").filter({ hasText: newSymptomName }).click();
+    await selectSymptom(page, symptomName);
 
     await expect(
       page
@@ -201,5 +147,55 @@ test.describe("Symptom Questionnaire", () => {
         .getByRole("listitem")
         .filter({ hasText: "Symptom already exists!" }),
     ).toBeVisible();
+  });
+
+  test("records and changes a body site", async ({ page }) => {
+    const [firstSite, secondSite] = BODY_SITES;
+    const bodySite = () =>
+      savedBodySite("symptom", patientId, encounterId, symptomName);
+    const symptomRow = page.getByRole("row", { name: symptomName });
+
+    await test.step("Record a body site", async () => {
+      await selectSymptom(page, symptomName);
+      await setBodySite(page, symptomRow, firstSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(firstSite);
+    });
+
+    await test.step("Change the saved body site", async () => {
+      await openForm(page);
+      // The backend can't clear a saved site, so it offers no remove button.
+      await expect(
+        symptomRow.getByRole("button", { name: "Remove", exact: true }),
+      ).toHaveCount(0);
+      await changeBodySite(page, symptomRow, firstSite, secondSite);
+      await submitAndExpectSuccess(page);
+      await expect.poll(bodySite).toBe(secondSite);
+    });
+  });
+
+  test("records a body site from the mobile add sheet", async ({ page }) => {
+    const [site] = BODY_SITES;
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    await test.step("Pick a body site in the add sheet and save", async () => {
+      await selectSymptom(page, symptomName);
+      const sheet = page.getByRole("dialog", { name: symptomName });
+      await setBodySite(page, sheet, site);
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await submitAndExpectSuccess(page);
+      await expect
+        .poll(() =>
+          savedBodySite("symptom", patientId, encounterId, symptomName),
+        )
+        .toBe(site);
+    });
+
+    await test.step("Show the site on the saved card after reload", async () => {
+      await openForm(page);
+      await expect(
+        page.getByText(new RegExp(`^${site} · Onset`)),
+      ).toBeVisible();
+    });
   });
 });

@@ -261,7 +261,7 @@ test.describe("Fill page server draft", () => {
 
     // Continue deep-links back with ?continue_draft= and the server copy
     // seeds the store.
-    await savedRow.getByRole("button", { name: /^Continue/ }).click();
+    await savedRow.getByRole("link", { name: /^Continue/ }).click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);
     await expect(noteBox()).toHaveValue(note);
@@ -278,17 +278,25 @@ test.describe("Fill page server draft", () => {
     // PUT branch — saving a resumed draft updates that record instead of
     // creating a second one.
     await noteBox().fill(editedNote);
-    await page.getByRole("button", { name: SAVE_DRAFT }).click();
-    await expectToast(page, "Draft saved successfully");
+    const [updatedResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === "PUT" &&
+          new URL(response.url()).pathname ===
+            `/api/v1/form_submission/${draftId}/`,
+      ),
+      page.getByRole("button", { name: SAVE_DRAFT }).click(),
+    ]);
+    expect(updatedResponse.ok()).toBe(true);
     await page.waitForURL(/\/updates$/);
-    await expect(
-      savedRow.getByRole("button", { name: /^Continue/ }),
-    ).toHaveCount(1);
+    await expect(savedRow.getByRole("link", { name: /^Continue/ })).toHaveCount(
+      1,
+    );
     await expect(
       savedRow.locator("input, textarea, [data-question-id]"),
     ).toHaveCount(0);
 
-    await savedRow.getByRole("button", { name: /^Continue/ }).click();
+    await savedRow.getByRole("link", { name: /^Continue/ }).click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);
     await expect(noteBox()).toHaveValue(editedNote);
@@ -339,7 +347,7 @@ test.describe("Fill page server draft", () => {
     await page.waitForURL(/\/updates$/);
 
     await serverDraftRow(page, draftId)
-      .getByRole("button", { name: /^Continue/ })
+      .getByRole("link", { name: /^Continue/ })
       .click();
     await page.waitForURL(/continue_draft=/);
     await expect(noteBox()).toHaveValue(note);
@@ -359,13 +367,13 @@ test.describe("Fill page server draft", () => {
     await page.getByRole("button", { name: "Close", exact: true }).click();
     const confirmation = page.getByRole("alertdialog");
     await confirmation.getByRole("button", { name: "Cancel" }).click();
-    await expect(confirmation).not.toBeVisible();
+    await expect(confirmation).toBeHidden();
     await expect(noteBox()).toHaveValue(editedNote);
 
     await page.getByRole("button", { name: "Minimize", exact: true }).click();
     await page.waitForURL(/\/updates$/);
     await serverDraftRow(page, draftId)
-      .getByRole("button", { name: /^Continue/ })
+      .getByRole("link", { name: /^Continue/ })
       .click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);
@@ -452,7 +460,7 @@ test.describe("Fill page server draft", () => {
     await page.waitForURL(/\/updates$/);
 
     await serverDraftRow(page, draftId)
-      .getByRole("button", { name: /^Continue/ })
+      .getByRole("link", { name: /^Continue/ })
       .click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);

@@ -1,23 +1,36 @@
-import { format, isBefore, isSameDay, isValid } from "date-fns";
-import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { format, isSameDay, isValid } from "date-fns";
+import type { TFunction } from "i18next";
+import { CalendarDays, Check, ChevronRight } from "lucide-react";
+import {
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
-import { parseLocalDate } from "@/Utils/utils";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-
+import {
+  DateRangePicker,
+  type DateRangePickerHandle,
+} from "@/components/ui/date-range-picker";
+import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/drawer";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
+import FilterFooter from "./filterFooter";
 import FilterHeader from "./filterHeader";
+import {
+  FilterMenuItem,
+  FilterSurfaceContext,
+  useFilterSurface,
+} from "./filterSurface";
 import NavigationHelper from "./utils/navigation-helper";
 import useMultiFilterNavigationShortcuts from "./utils/useMultiFilterNavigationShortcuts";
 import {
@@ -30,146 +43,28 @@ import {
   longDateRangeOptions,
 } from "./utils/Utils";
 
-function CustomDateRange({
-  dateFrom,
-  dateTo,
-  setDateFrom,
-  setDateTo,
-  handleDateChange,
-  onFilterChange,
-  filter,
-  setView,
-}: {
-  dateFrom: Date | undefined;
-  dateTo: Date | undefined;
-  setDateFrom: (date: Date | undefined) => void;
-  setDateTo: (date: Date | undefined) => void;
-  handleDateChange: (date: { from?: Date; to?: Date }) => void;
-  onFilterChange: (filterKey: string, values: FilterValues) => void;
-  filter: FilterConfig;
-  setView: (view: "options" | "custom") => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <FilterHeader
-        label={t("custom_date_range")}
-        onBack={() => setView("options")}
-      />
-      <div className="w-full flex flex-col max-h-[30vh] overflow-y-auto">
-        <Calendar
-          mode="range"
-          selected={{ from: dateFrom, to: dateTo }}
-          onSelect={(range, triggerDate) =>
-            handleDateChange(range ?? { from: triggerDate, to: undefined })
-          }
-          styles={{
-            day: {
-              width: "40px",
-            },
-            weekdays: {
-              width: "100%",
-              justifyContent: "space-between",
-            },
-            nav: {
-              display: "flex",
-              flexDirection: "row",
-              justifyContent: "space-between",
-              padding: "0.5rem",
-            },
-          }}
-          className="w-full"
-          captionLayout="dropdown"
-          endMonth={new Date(2100, 11, 31)}
-          monthCaptionClassName="self-center"
-          rangeMiddleClassName="bg-primary/10 [&>button]:rounded-md"
-        />
-        <div className="my-2">
-          <Separator orientation="horizontal" className="bg-gray-200 h-px" />
-        </div>
-        <div className="flex flex-col gap-2 p-3 pt-0">
-          <div>
-            <label className="text-sm text-gray-600 mb-1 block capitalize">
-              {t("from")}
-            </label>
-            <Input
-              type="date"
-              value={dateFrom ? format(dateFrom, "yyyy-MM-dd") : ""}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setDateFrom(parseLocalDate(e.target.value));
-                } else {
-                  setDateFrom(undefined);
-                }
-              }}
-              placeholder={t("start_date")}
-              className="flex flex-col justify-between text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-sm text-gray-600 mb-1 block capitalize">
-              {t("to")}
-            </label>
-            <Input
-              type="date"
-              value={dateTo ? format(dateTo, "yyyy-MM-dd") : ""}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setDateTo(parseLocalDate(e.target.value));
-                } else {
-                  setDateTo(undefined);
-                }
-              }}
-              placeholder={t("end_date")}
-              className="flex flex-col justify-between text-sm"
-            />
-          </div>
-        </div>
-      </div>
-      <div className="px-3 p-2">
-        <Button
-          variant="primary"
-          className="w-full justify-center"
-          onClick={() => {
-            if (dateFrom && dateTo) {
-              onFilterChange(filter.key, { from: dateFrom, to: dateTo });
-              setView("options");
-            } else if (dateFrom) {
-              onFilterChange(filter.key, { from: dateFrom, to: undefined });
-              setView("options");
-            } else if (dateTo) {
-              onFilterChange(filter.key, { from: undefined, to: dateTo });
-              setView("options");
-            }
-          }}
-          disabled={
-            (!dateFrom && !dateTo) ||
-            (dateFrom && dateTo && isBefore(dateTo, dateFrom))
-          }
-        >
-          {t("confirm")}
-        </Button>
-      </div>
-    </>
-  );
-}
-
 function DateRangeOptions({
   options,
   handleBack,
+  handleClose,
   setView,
   isCustomDateRangeSelected,
   filter,
   handleDateRangeSelect,
   isSameRange,
+  hasSelection,
+  onClear,
 }: {
   options: DateRangeOption[];
   handleBack?: () => void;
+  handleClose?: () => void;
   setView: (view: "options" | "custom") => void;
   isCustomDateRangeSelected: boolean;
   filter: FilterConfig;
   handleDateRangeSelect: (option: DateRangeOption) => void;
   isSameRange: (option: DateRangeOption) => boolean;
+  hasSelection: boolean;
+  onClear?: () => void;
 }) {
   const { t } = useTranslation();
   const [focusItemRef, setFocusItemRef] = useState<HTMLDivElement | null>(null);
@@ -184,123 +79,159 @@ function DateRangeOptions({
 
   return (
     <>
-      {handleBack && <FilterHeader label={filter.label} onBack={handleBack} />}
-      <div className="flex flex-col gap-1 p-2 max-h-[30vh] overflow-y-auto">
+      {(handleBack || handleClose) && (
+        <FilterHeader
+          label={t(filter.label)}
+          icon={filter.icon}
+          onBack={handleBack}
+          onClose={handleClose}
+        />
+      )}
+      <div className="flex flex-col gap-1 p-2">
         {options.map((option, index) => (
-          <DropdownMenuItem
+          <FilterMenuItem
             key={index}
             ref={index === focusItemIndex ? setFocusItemRef : null}
             onFocus={() => setFocusItemIndex(index)}
-            onSelect={(e) => {
-              e.preventDefault();
-              handleDateRangeSelect(option);
-            }}
-            className={cn(
-              "w-full justify-start px-3 font-medium text-sm text-gray-950",
-              isSameRange(option) && "bg-gray-100 border-green-500 border",
-            )}
+            onSelect={() => handleDateRangeSelect(option)}
+            aria-current={isSameRange(option) || undefined}
+            className="w-full justify-start px-3 font-medium text-sm text-gray-950"
           >
             {option.count
               ? t(option.label, { count: option.count })
               : t(option.label)}
-          </DropdownMenuItem>
+            {isSameRange(option) && (
+              <Check aria-hidden="true" className="ms-auto" />
+            )}
+          </FilterMenuItem>
         ))}
-        <DropdownMenuItem
+        <FilterMenuItem
           ref={options.length === focusItemIndex ? setFocusItemRef : null}
-          className={cn(
-            "w-full justify-between px-3 font-medium text-sm text-gray-950",
-            isCustomDateRangeSelected && "bg-gray-100 border-green-500 border",
-          )}
-          onSelect={(e) => {
-            e.preventDefault();
-            setView("custom");
-          }}
+          aria-current={isCustomDateRangeSelected || undefined}
+          className="w-full justify-start px-3 font-medium text-sm text-gray-950"
+          onSelect={() => setView("custom")}
           onFocus={() => setFocusItemIndex(options.length)}
         >
           {t("custom_date_range")}
-          <ChevronRight className="h-4 w-4" />
-        </DropdownMenuItem>
+          {isCustomDateRangeSelected && (
+            <Check aria-hidden="true" className="ms-auto" />
+          )}
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(!isCustomDateRangeSelected && "ms-auto")}
+          />
+        </FilterMenuItem>
       </div>
-      <NavigationHelper isActiveFilter={true} />
+      {handleClose ? (
+        // No Done: picking a preset, or applying a custom range, closes.
+        <FilterFooter
+          multiple={false}
+          selectedCount={hasSelection ? 1 : 0}
+          onClear={onClear}
+        />
+      ) : (
+        <NavigationHelper isActiveFilter={true} />
+      )}
     </>
   );
 }
+
+export interface DateFilterHandle {
+  /** Applies a complete custom range left without pressing Apply. */
+  applyDraft: () => void;
+}
+
+/** Menus hosting the date filter call this so closing, except by Escape, applies the draft. */
+export const applyDateDraftOnClose = (
+  draftRef: { current: DateFilterHandle | null },
+  open: boolean,
+  details: { reason: string },
+) => {
+  if (!open && details.reason !== "escape-key") draftRef.current?.applyDraft();
+};
 
 export default function RenderDateFilter({
   filter,
   selected,
   onFilterChange,
   handleBack,
+  handleClose,
   defaultView,
+  ref,
 }: {
   filter: FilterConfig;
   selected: FilterDateRange;
   onFilterChange: (filterKey: string, values: FilterValues) => void;
   handleBack?: () => void;
+  handleClose?: () => void;
   defaultView?: "options" | "custom";
+  ref?: Ref<DateFilterHandle>;
 }) {
-  const [dateFrom, setDateFrom] = useState<Date | undefined>(selected?.from);
-  const [dateTo, setDateTo] = useState<Date | undefined>(selected?.to);
+  const { t } = useTranslation();
   const [view, setView] = useState<"options" | "custom">(
     defaultView || "options",
   );
-  const options =
-    (filter.meta as DateFilterMeta)?.presetOptions || longDateRangeOptions;
+  const pickerRef = useRef<DateRangePickerHandle>(null);
+  const surface = useFilterSurface();
+  useImperativeHandle(ref, () => ({
+    applyDraft: () => {
+      const range = pickerRef.current?.dismissRange;
+      if (range) onFilterChange(filter.key, range);
+    },
+  }));
+  const meta = filter.meta as DateFilterMeta;
+  const options = meta?.presetOptions || longDateRangeOptions;
 
   const handleDateRangeSelect = (option: DateRangeOption) => {
     const { from, to } = option.getDateRange();
-    setDateFrom(from);
-    setDateTo(to);
     onFilterChange(filter.key, { from, to });
   };
 
-  const handleDateChange = (date: { from?: Date; to?: Date }) => {
-    setDateFrom(date?.from);
-    setDateTo(date?.to);
-  };
-
   const isSameRange = (option: DateRangeOption) =>
-    isSameDateRange({ from: dateFrom, to: dateTo }, option.getDateRange());
+    isSameDateRange(selected, option.getDateRange());
 
   const isCustomDateRangeSelected =
     selected.from || selected.to
       ? !options.some((option) => isSameRange(option))
       : false;
 
-  // Sync from the applied filter by date value, not object identity: the
-  // parent hands over a new `selected` object on every render, which would
-  // otherwise wipe a custom range the user is still typing.
-  const selectedFrom = selected.from?.getTime();
-  const selectedTo = selected.to?.getTime();
-  useEffect(() => {
-    setDateFrom(
-      selectedFrom === undefined ? undefined : new Date(selectedFrom),
-    );
-    setDateTo(selectedTo === undefined ? undefined : new Date(selectedTo));
-  }, [selectedFrom, selectedTo]);
-
   return (
-    <div className="pt-0">
+    <div
+      className={cn(
+        surface === "drawer" &&
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+      )}
+    >
       {view == "custom" ? (
-        <CustomDateRange
-          dateFrom={dateFrom}
-          dateTo={dateTo}
-          setDateFrom={setDateFrom}
-          setDateTo={setDateTo}
-          handleDateChange={handleDateChange}
-          onFilterChange={onFilterChange}
-          filter={filter}
-          setView={setView}
+        <DateRangePicker
+          ref={pickerRef}
+          variant="panel"
+          title={t("custom_date_range")}
+          onBack={() => setView("options")}
+          autoFocus
+          value={selected}
+          minDate={meta?.minDate}
+          maxDate={meta?.maxDate}
+          // Applying closes the picker; the calendar stays on screen while
+          // it fades out rather than switching back to the presets.
+          onApply={(range) => onFilterChange(filter.key, range)}
         />
       ) : (
         <DateRangeOptions
           options={options}
           handleBack={handleBack}
+          handleClose={handleClose}
           setView={setView}
           isCustomDateRangeSelected={isCustomDateRangeSelected}
           filter={filter}
           handleDateRangeSelect={handleDateRangeSelect}
           isSameRange={isSameRange}
+          hasSelection={Boolean(selected.from || selected.to)}
+          onClear={
+            filter.disableClear
+              ? undefined
+              : () => onFilterChange(filter.key, [])
+          }
         />
       )}
     </div>
@@ -321,6 +252,128 @@ export const getDateOperations = (selected: FilterDateRange) => {
   }
   return [];
 };
+
+/**
+ * Wraps a date picker's change handler so a picked range (a preset, or an
+ * applied custom range) closes the picker; clearing keeps it open.
+ */
+function closeOnDatePick(
+  onFilterChange: (key: string, values: FilterValues) => void,
+  close: () => void,
+) {
+  return (key: string, values: FilterValues) => {
+    onFilterChange(key, values);
+    if (!Array.isArray(values)) close();
+  };
+}
+
+export function DateFilterButton({
+  filter,
+  selected,
+  onFilterChange,
+  className,
+}: {
+  filter: FilterConfig;
+  selected: FilterDateRange;
+  onFilterChange: (key: string, values: FilterValues) => void;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const draftRef = useRef<DateFilterHandle>(null);
+  const isMobile = useIsMobile();
+  // One open state for the menu and the drawer, so a pick can close either.
+  const [open, setOpen] = useState(false);
+  const pick = closeOnDatePick(onFilterChange, () => setOpen(false));
+  const hasDate = Boolean(selected.from || selected.to);
+  const button = (
+    <Button
+      variant="outline"
+      className={cn("ml-auto max-w-48 shrink-0 shadow-2xs", className)}
+    >
+      <CalendarDays />
+      <span className={hasDate ? "sr-only" : undefined}>{t(filter.label)}</span>
+      {hasDate && (
+        <SelectedDateBadge
+          filter={filter}
+          selected={selected}
+          interactive={false}
+        />
+      )}
+    </Button>
+  );
+
+  if (isMobile) {
+    return (
+      <Drawer
+        open={open}
+        onOpenChange={(next, details) => {
+          applyDateDraftOnClose(draftRef, next, details);
+          setOpen(next);
+        }}
+      >
+        <DrawerTrigger asChild>{button}</DrawerTrigger>
+        <DrawerContent aria-label={t(filter.label)}>
+          <FilterSurfaceContext.Provider value="drawer">
+            <RenderDateFilter
+              ref={draftRef}
+              filter={filter}
+              selected={selected}
+              onFilterChange={pick}
+              handleClose={() => setOpen(false)}
+            />
+          </FilterSurfaceContext.Provider>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  return (
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next, details) => {
+        applyDateDraftOnClose(draftRef, next, details);
+        setOpen(next);
+      }}
+    >
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 p-0">
+        <RenderDateFilter
+          ref={draftRef}
+          filter={filter}
+          selected={selected}
+          onFilterChange={pick}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A date range as text: its preset's name, or the dates. Empty if unset. */
+export function dateRangeLabel(
+  selected: FilterDateRange,
+  filter: FilterConfig,
+  t: TFunction,
+): string {
+  const hasValidFrom = !!selected.from && isValid(selected.from);
+  const hasValidTo = !!selected.to && isValid(selected.to);
+  if (!hasValidFrom && !hasValidTo) return "";
+  const isSameDate =
+    selected.from && selected.to && isSameDay(selected.from, selected.to);
+  const presentDate = isSameDate ? selected.from : selected.from || selected.to;
+
+  const preset = (filter.meta as DateFilterMeta)?.presetOptions?.find(
+    (option) => isSameDateRange(selected, option.getDateRange()),
+  );
+  if (preset) return t(preset.label, { count: preset.count });
+  if (selected.from && selected.to && !isSameDate) {
+    const needsYear = selected.from.getFullYear() !== selected.to.getFullYear();
+    return [selected.from, selected.to]
+      .map((date) => format(date, needsYear ? "d MMM yy" : "d MMM"))
+      .join(" - ");
+  }
+  return presentDate ? format(presentDate, "d MMM yyyy") : "";
+}
+
 export const SelectedDateBadge = ({
   selected,
   filter,
@@ -333,33 +386,10 @@ export const SelectedDateBadge = ({
   interactive?: boolean;
 }) => {
   const { t } = useTranslation();
-  const hasValidFrom = !!selected.from && isValid(selected.from);
-  const hasValidTo = !!selected.to && isValid(selected.to);
-  if (!hasValidFrom && !hasValidTo) return <></>;
-  const isSameDate =
-    selected.from && selected.to && isSameDay(selected.from, selected.to);
-  const presentDate = isSameDate ? selected.from : selected.from || selected.to;
-
-  const isSameRange = (option: DateRangeOption) =>
-    isSameDateRange(selected, option.getDateRange());
-
-  const isRangeSelected = (filter.meta as DateFilterMeta)?.presetOptions?.find(
-    (option) => isSameRange(option),
-  );
-
-  const selectedDateLabel = isRangeSelected
-    ? t(isRangeSelected.label, { count: isRangeSelected?.count })
-    : selected.from && selected.to && !isSameDate
-      ? (() => {
-          const needsYear =
-            selected.from.getFullYear() !== selected.to.getFullYear();
-          return [selected.from, selected.to]
-            .map((date) => format(date, needsYear ? "d MMM yy" : "d MMM"))
-            .join(" - ");
-        })()
-      : presentDate
-        ? format(presentDate, "d MMM yyyy")
-        : "";
+  const draftRef = useRef<DateFilterHandle>(null);
+  const [open, setOpen] = useState(false);
+  const selectedDateLabel = dateRangeLabel(selected, filter, t);
+  if (!selectedDateLabel) return <></>;
 
   if (!interactive || !onFilterChange) {
     return (
@@ -370,7 +400,13 @@ export const SelectedDateBadge = ({
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next, details) => {
+        applyDateDraftOnClose(draftRef, next, details);
+        setOpen(next);
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -384,9 +420,10 @@ export const SelectedDateBadge = ({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={15} className="w-80 p-0">
         <RenderDateFilter
+          ref={draftRef}
           filter={filter}
           selected={selected}
-          onFilterChange={onFilterChange}
+          onFilterChange={closeOnDatePick(onFilterChange, () => setOpen(false))}
           defaultView="custom"
         />
       </DropdownMenuContent>

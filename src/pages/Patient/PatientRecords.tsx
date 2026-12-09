@@ -1,8 +1,10 @@
+import { useQueryParams } from "@/lib/router/queryParams";
+import { searchEnum } from "@/lib/router/search/fields";
 import dayjs from "dayjs";
 import { FileText } from "lucide-react";
-import { useQueryParams } from "@/lib/router/queryParams";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
 import { cn } from "@/lib/utils";
 
@@ -26,7 +28,10 @@ import {
 } from "@/hooks/usePatientPortalData";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
-type RecordsTab = "prescriptions" | "reports";
+const RECORDS_TABS = ["prescriptions", "reports"] as const;
+type RecordsTab = (typeof RECORDS_TABS)[number];
+
+const recordsSearch = z.object({ tab: searchEnum(RECORDS_TABS) });
 type ReportFilter = "all" | "ready" | "processing";
 
 // Records already arrive newest-first from the API, so grouping only needs to
@@ -78,7 +83,7 @@ function FilterChip({
 export default function PatientRecords() {
   const { t } = useTranslation();
   const { selectedPatient } = usePatientContext();
-  const [{ tab }, setQueryParams] = useQueryParams<{ tab?: RecordsTab }>();
+  const [{ tab }, setQueryParams] = useQueryParams(recordsSearch);
 
   const activeTab: RecordsTab = tab === "reports" ? "reports" : "prescriptions";
   const [reportFilter, setReportFilter] = useState<ReportFilter>("all");

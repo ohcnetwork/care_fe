@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -19,12 +18,14 @@ import {
 import Page from "@/components/Common/Page";
 
 import useFilters from "@/hooks/useFilters";
+import { actionConfigurationListSearch } from "@/lib/router/search/admin";
 
 import { navigate } from "@/lib/router/navigate";
 import { isSupportedActionConfigurationContext } from "@/types/actions/actionConfiguration";
 import actionConfigurationApi from "@/types/actions/actionConfigurationApi";
 import query from "@/Utils/request/query";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { actionContextLabel } from "./labels";
 import { actionConfigurationKeys } from "./queryKeys";
 
@@ -36,8 +37,8 @@ import { actionConfigurationKeys } from "./queryKeys";
 export function ActionConfigurationList() {
   const { t } = useTranslation();
   const { qParams, Pagination, resultsPerPage } = useFilters({
+    schema: actionConfigurationListSearch,
     limit: 15,
-    disableCache: true,
   });
 
   const { data: response, isLoading } = useQuery({
@@ -68,10 +69,10 @@ export function ActionConfigurationList() {
               {t("action_configurations_description")}
             </p>
           </div>
-          <Button onClick={() => navigate({ to: "/admin/actions/new" })}>
+          <ButtonLink to="/admin/actions/new">
             <Plus className="size-4" />
             {t("action_configuration_new")}
-          </Button>
+          </ButtonLink>
         </div>
 
         {isLoading ? (

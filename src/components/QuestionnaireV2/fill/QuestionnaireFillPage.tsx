@@ -1,4 +1,5 @@
 import { ArrowLeft, Plus } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ import {
 import type { SubjectType } from "@/types/questionnaire/questionnaire";
 import { encounterPageKeySchema } from "@/types/workspace/encounterWorkspace";
 
+import { parseEditedResponse } from "./editResponse";
 import { FillPageBody } from "./FillPageBody";
 import { FillShell } from "./FillShell";
 import type { FillSubject } from "./subject";
@@ -22,8 +24,10 @@ import { exitTargetOf, isPatientBound } from "./subject";
 import { useFillPageDrafts } from "./useFillPageDrafts";
 import { useFillPageQueries } from "./useFillPageQueries";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { questionnaireFillSearch } from "@/lib/router/search/questionnaire";
 
 interface FillPageProps {
   /** What this fill is FOR — the union carries exactly the ids the
@@ -60,13 +64,18 @@ export function QuestionnaireFillPage({
       prescription,
       toDischarge,
       return_page: requestedReturnPage,
+      edit_response: editResponseParam,
     },
-  ] = useQueryParams();
+  ] = useQueryParams(questionnaireFillSearch);
   const patientBound = isPatientBound(subject) ? subject : undefined;
   // Server drafts are patient/encounter records — a resource subject can
   // only have local drafts, so the query param is ignored there.
   const continueDraftId = patientBound ? continueDraftParam : undefined;
   const resumeLocalDraft = resumeLocalDraftParam === "true" && !continueDraftId;
+  // Responses are read and marked through the patient-scoped API, and a
+  // server draft is a new submission, never an edit.
+  const editResponseId =
+    patientBound && !continueDraftId ? editResponseParam : undefined;
 
   const {
     questionnaire,
@@ -74,6 +83,9 @@ export function QuestionnaireFillPage({
     encounter,
     encounterId,
     serverDraft,
+    editResponse,
+    isEditResponseLoading,
+    isEditResponseError,
     isQuestionnaireLoading,
     isQuestionnaireError,
     isEncounterLoading,
@@ -86,7 +98,12 @@ export function QuestionnaireFillPage({
     contextRefreshFailed,
     isRetryingContext,
     retryContext,
-  } = useFillPageQueries({ subject, questionnaireId, continueDraftId });
+  } = useFillPageQueries({
+    subject,
+    questionnaireId,
+    continueDraftId,
+    editResponseId,
+  });
   const { scope, sessionKey, localDraft, serverDraftState } = useFillPageDrafts(
     {
       subject,
@@ -96,7 +113,15 @@ export function QuestionnaireFillPage({
       resumeLocalDraft,
       prescription,
       toDischarge,
+      editResponseId,
     },
+  );
+  const editState = useMemo(
+    () =>
+      editResponseId && editResponse && questionnaire
+        ? parseEditedResponse(editResponse, questionnaire, encounterId)
+        : undefined,
+    [editResponseId, editResponse, questionnaire, encounterId],
   );
 
   const defaultExitTarget = exitTargetOf(subject);
@@ -112,7 +137,7 @@ export function QuestionnaireFillPage({
 
   if (!questionnaireId) {
     return (
-      <FillShell onClose={() => navigate({ href: exitTarget })}>
+      <FillShell onClose={() => navigate({ href: exitTarget, replace: true })}>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <h2 className="text-lg font-semibold text-gray-900">
             {t("select_questionnaire_to_fill")}
@@ -162,13 +187,14 @@ export function QuestionnaireFillPage({
     isQuestionnaireLoading ||
     (encounterId && isEncounterLoading) ||
     isPatientLoading ||
-    (continueDraftId && isServerDraftLoading)
+    (continueDraftId && isServerDraftLoading) ||
+    (editResponseId && isEditResponseLoading)
   ) {
     // Same fullscreen shell the loaded page uses, so the layout doesn't
     // jump shells when data lands — and the close affordance exists even
     // while loading.
     return (
-      <FillShell onClose={() => navigate({ href: exitTarget })}>
+      <FillShell onClose={() => navigate({ href: exitTarget, replace: true })}>
         <div className="min-h-0 flex-1 overflow-hidden px-6 py-4">
           <FormSkeleton rows={10} />
         </div>
@@ -227,6 +253,33 @@ export function QuestionnaireFillPage({
   if (isServerDraftError) {
     return (
       <FillErrorPage message={t("draft_load_failed")} exitTarget={exitTarget} />
+    );
+  }
+
+  if (editResponseId && (isEditResponseError || !editState)) {
+    return (
+      <FillErrorPage
+        message={t("amend_response_load_failed")}
+        exitTarget={exitTarget}
+      />
+    );
+  }
+
+  if (editState?.kind === "not_editable") {
+    return (
+      <FillErrorPage
+        message={t("amend_response_not_allowed")}
+        exitTarget={exitTarget}
+      />
+    );
+  }
+
+  if (editState?.kind === "mismatch") {
+    return (
+      <FillErrorPage
+        message={t("amend_response_mismatch")}
+        exitTarget={exitTarget}
+      />
     );
   }
 
@@ -297,10 +350,12 @@ export function QuestionnaireFillPage({
       scope={scope}
       localDraft={localDraft}
       resumeLocalDraft={resumeLocalDraft}
-      serverDraftResponses={
+      initialResponses={
         serverDraftState && !serverDraftState.mismatch
           ? serverDraftState.responses
-          : undefined
+          : editState?.kind === "ready"
+            ? editState.responses
+            : undefined
       }
       serverDraftDropped={
         serverDraftState && !serverDraftState.mismatch
@@ -309,6 +364,11 @@ export function QuestionnaireFillPage({
       }
       continueDraftId={continueDraftId}
       serverDraft={serverDraft}
+      editedResponse={
+        editResponse && editState?.kind === "ready"
+          ? { response: editResponse, skipped: editState.skipped }
+          : undefined
+      }
       exitTarget={exitTarget}
       contextRefreshFailed={contextRefreshFailed}
       isRetryingContext={isRetryingContext}
@@ -335,10 +395,10 @@ function FillErrorPage({
         <AlertTitle>{t("error")}</AlertTitle>
         <AlertDescription>{message}</AlertDescription>
       </Alert>
-      <Button variant="outline" onClick={() => navigate({ href: exitTarget })}>
+      <ButtonHrefLink variant="outline" href={exitTarget} replace>
         <ArrowLeft className="size-4" />
         {t("back")}
-      </Button>
+      </ButtonHrefLink>
     </div>
   );
 }

@@ -47,7 +47,7 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 
 const medicationReturnSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().trim().min(1, "Name is required"),
   note: z.string().optional(),
 });
 
@@ -169,7 +169,6 @@ export function CreateMedicationReturnSheet({
         <SheetBody>
           <div className="space-y-6">
             <PatientIdentifierSelector
-              facilityId={facilityId}
               selectedPatient={selectedPatient}
               onPatientSelect={handlePatientSelect}
               onClearPatient={handleClearPatient}

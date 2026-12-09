@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import useFilters from "@/hooks/useFilters";
+import { bedAvailabilitySearch } from "@/lib/router/search/services";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,9 @@ export default function BedAvailabilityDashboard({
 
   // Use query parameters for filters to enable URL sharing and navigation
   const { qParams, updateQuery } = useFilters({
+    schema: bedAvailabilitySearch,
     limit: 0, // Disable pagination as we want to show all wards
+    cache: true,
     cacheBlacklist: ["refresh"], // Don't cache refresh parameter
   });
 
@@ -85,12 +88,15 @@ export default function BedAvailabilityDashboard({
   const {
     data: locations,
     isLoading,
+    isLoadingError,
     refetch,
   } = useQuery({
     queryKey: ["facility-locations-all", facilityId, qParams.refresh],
-    queryFn: query(locationApi.list, {
+    queryFn: query.paginated(locationApi.list, {
       pathParams: { facility_id: facilityId },
-      queryParams: { limit: 1000 }, // Get all locations
+      // Get all beds. Page in the backend's unique ID order: `sort_index`
+      // restarts under each parent, so paging by it can repeat or skip beds.
+      queryParams: { form: "bd", ordering: undefined },
     }),
     refetchInterval: 30000, // Refresh every 30 seconds
   });
@@ -104,7 +110,9 @@ export default function BedAvailabilityDashboard({
       };
     }
 
-    const allLocations = locations.results;
+    const allLocations = [...locations.results].sort(
+      (a, b) => a.sort_index - b.sort_index,
+    );
     const wardMap = new Map<string, WardStats>();
     let totalBeds = 0;
     let availableBeds = 0;
@@ -200,6 +208,25 @@ export default function BedAvailabilityDashboard({
       <Page title={t("bed_availability_dashboard")} hideTitleOnPage>
         <div className="p-6">
           <CardGridSkeleton count={6} />
+        </div>
+      </Page>
+    );
+  }
+
+  // A failed fetch must not look like a facility with no beds.
+  if (isLoadingError) {
+    return (
+      <Page title={t("bed_availability_dashboard")} hideTitleOnPage>
+        <div
+          role="alert"
+          className="p-6 min-h-[200px] flex flex-col items-center justify-center gap-3"
+        >
+          <p className="text-sm text-gray-500">
+            {t("failed_to_load_locations")}
+          </p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            {t("retry")}
+          </Button>
         </div>
       </Page>
     );

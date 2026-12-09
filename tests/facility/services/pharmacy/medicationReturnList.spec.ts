@@ -1,0 +1,48 @@
+import { faker } from "@faker-js/faker";
+import { expect, test } from "@playwright/test";
+import { openServiceLocation } from "tests/facility/services/helpers";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { getFacilityId } from "tests/support/facilityId";
+import { getPatientId } from "tests/support/patientId";
+
+test.use({ storageState: "tests/.auth/user.json" });
+
+test("lists patient-linked delivery orders as medication returns", async ({
+  page,
+}) => {
+  const facilityId = getFacilityId();
+  const pharmacyPath = await openServiceLocation(
+    page,
+    facilityId,
+    "Main Pharmacy",
+    "Pharmacy",
+  );
+  const locationId = pharmacyPath.match(/\/locations\/([^/]+)/)?.[1];
+  if (!locationId) {
+    throw new Error(`Could not find location ID in ${pharmacyPath}`);
+  }
+
+  const returnName = `Medication return ${faker.string.alphanumeric(10)}`;
+  const response = await page.request.post(
+    `${getApiUrl()}/api/v1/facility/${facilityId}/order/delivery/`,
+    {
+      headers: getApiHeaders(),
+      data: {
+        name: returnName,
+        status: "draft",
+        destination: locationId,
+        patient: getPatientId(),
+        extensions: {},
+      },
+    },
+  );
+  await expect(response).toBeOK();
+
+  // The backend defaults this endpoint to supply orders; patient-linked returns
+  // are included only when the list sends patient_return=true.
+  await page.goto(`${pharmacyPath}/medication_return`);
+
+  const returnRow = page.getByRole("row").filter({ hasText: returnName });
+  await expect(returnRow).toBeVisible();
+  await expect(returnRow.getByRole("cell").nth(1)).not.toBeEmpty();
+});

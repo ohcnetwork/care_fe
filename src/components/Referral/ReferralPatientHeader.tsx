@@ -8,9 +8,9 @@ import {
   PatientHeader,
 } from "@/components/Patient/PatientHeader";
 import { PatientTagsDisplay } from "@/components/Patient/PatientTagsDisplay";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { HrefLink } from "@/lib/router/HrefLink";
+import { Button } from "@/components/ui/button";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { referralContextSearch } from "@/lib/router/search/referral";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
 import { EncounterRead } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
@@ -19,6 +19,7 @@ import { ReferralRetrieve } from "@/types/emr/referral/referral";
 import query from "@/Utils/request/query";
 import { HTTPError } from "@/Utils/request/types";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { appendReferralNativeContext } from "./referralNativeNavigation";
 
 interface ReferralPatientHeaderProps {
@@ -37,10 +38,9 @@ export function ReferralPatientHeader({
   receivingEncounter,
 }: ReferralPatientHeaderProps) {
   const { t } = useTranslation();
-  const [{ sourceUrl, referralAppointmentId }] = useQueryParams<{
-    sourceUrl?: string;
-    referralAppointmentId?: string;
-  }>();
+  const [{ sourceUrl, referralAppointmentId }] = useQueryParams(
+    referralContextSearch,
+  );
   const encounterQuery = useQuery({
     queryKey: [
       "referrals",
@@ -174,16 +174,14 @@ export function ReferralPatientHeader({
               isHistorical={false}
               actions={
                 encounter && (
-                  <HrefLink
+                  <ButtonHrefLink
                     href={encounterUrl}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
+                    variant="outline"
+                    size="sm"
                   >
                     {t("view_encounter")}
                     <ArrowUpRight className="size-4" />
-                  </HrefLink>
+                  </ButtonHrefLink>
                 )
               }
             />

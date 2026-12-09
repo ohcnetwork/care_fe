@@ -17,7 +17,8 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 
 import { LocalStorageKeys } from "@/common/constants";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { TokenData } from "@/types/otp/otp";
 
 export const LoginHeader = () => {
@@ -37,17 +38,17 @@ export const LoginHeader = () => {
     return (
       <header className="w-full">
         <div className="flex justify-end items-center gap-2">
-          <Button
+          <ButtonLink
             variant="ghost"
             className="text-sm font-medium hover:bg-gray-100 px-6"
-            onClick={() => navigate({ to: "/patient/home" })}
+            to="/patient/home"
           >
             {t("home")}
-          </Button>
+          </ButtonLink>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon">
-                <Avatar name={"User"} className="size-7 rounded-full" />
+                <Avatar name={"User"} className="size-7" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -71,20 +72,15 @@ export const LoginHeader = () => {
   return (
     <header className="w-full">
       <div className="flex justify-end items-center">
-        <Button
+        <ButtonHrefLink
           variant="ghost"
           className="text-sm font-medium hover:bg-gray-100 rounded-full px-6"
-          onClick={() =>
-            navigate({
-              href: `/login?mode=${
-                localStorage.getItem(LocalStorageKeys.loginPreference) ??
-                "patient"
-              }`,
-            })
-          }
+          href={`/login?mode=${
+            localStorage.getItem(LocalStorageKeys.loginPreference) ?? "patient"
+          }`}
         >
           {t("sign_in")}
-        </Button>
+        </ButtonHrefLink>
       </div>
     </header>
   );

@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 
@@ -13,9 +12,14 @@ import useFilters from "@/hooks/useFilters";
 
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import {
+  dispatchDeliveryListSearch,
+  dispatchOrderListSearch,
+} from "@/lib/router/search/inventory";
 import query from "@/Utils/request/query";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   dateFilter,
   inventoryPriorityFilter,
@@ -131,10 +135,10 @@ function IncomingOrdersTab({
   ];
   const defaultStatus = EFFECTIVE_STATUSES[0].value;
 
-  const [qParams] = useQueryParams();
+  const [qParams] = useQueryParams(dispatchOrderListSearch);
   const { updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: dispatchOrderListSearch,
     limit: 14,
-    disableCache: true,
     defaultQueryParams: { status: defaultStatus },
   });
   const currentStatus = qParams.status || defaultStatus;
@@ -271,10 +275,10 @@ function OutgoingDeliveriesTab({
   ];
   const defaultStatus = EFFECTIVE_STATUSES[0].value;
 
-  const [qParams] = useQueryParams();
+  const [qParams] = useQueryParams(dispatchDeliveryListSearch);
   const { updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: dispatchDeliveryListSearch,
     limit: 14,
-    disableCache: true,
     defaultQueryParams: { status: defaultStatus },
   });
   const currentStatus = qParams.status || defaultStatus;
@@ -381,25 +385,21 @@ function OutgoingDeliveriesTab({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Button
+          <ButtonHrefLink
             variant="primary"
-            onClick={() =>
-              navigate({
-                href: getInventoryBasePath(
-                  facilityId,
-                  locationId,
-                  internal,
-                  false,
-                  false,
-                  "new",
-                ),
-              })
-            }
+            href={getInventoryBasePath(
+              facilityId,
+              locationId,
+              internal,
+              false,
+              false,
+              "new",
+            )}
           >
             <CareIcon icon="l-plus" />
             {t("create_delivery")}
             <ShortcutBadge actionId="create-order" />
-          </Button>
+          </ButtonHrefLink>
         </div>
       </div>
       <DeliveryOrderTable

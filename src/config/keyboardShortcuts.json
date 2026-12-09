@@ -1,7 +1,7 @@
 {
   "global": [
     { "key": "p", "action": "print-button", "description": "Print" },
-    { "key": "shift+?", "action": "show-shortcuts", "description": "Show Keyboard Shortcuts" },
+    { "key": "cmd+k", "action": "show-shortcuts", "description": "Show Keyboard Shortcuts" },
     { "key": "escape", "action": "cancel-action", "description": "Cancel Current Action" },
     { "key": "shift+enter", "action": "submit-action", "description": "Submit Current Action" },
     { "key": "shift+arrowLeft", "action": "go-back", "description": "Go Back" },
@@ -34,16 +34,16 @@
   ],
 
   "patient:search": [
-    { "key": "shift+?", "action": "show-shortcuts", "description": "Show Keyboard Shortcuts" },
-    { "key": "shift+enter", "action": "submit-action", "description": "Submit Current Action" },
-    { "key": "cmd+k", "action": "search-input-shortcut", "description": "Search Input" }
+    { "key": "cmd+k", "action": "show-shortcuts", "description": "Show Keyboard Shortcuts" },
+    { "key": "shift+enter", "action": "submit-action", "description": "Submit Current Action" }
   ],
 
   "facility:patient:home": [
     { "key": "p", "action": "print-token", "description": "Print Token" },
     { "key": "e", "action": "create-encounter", "description": "Create Encounter" },
     { "key": "s", "action": "schedule-appointment", "description": "Schedule Appointment" },
-    { "key": "a", "action": "view-the-accounts", "description": "View Accounts" }
+    { "key": "a", "action": "view-the-accounts", "description": "View Accounts" },
+    { "key": "i", "action": "admit-patient", "description": "Admit Patient" }
   ],
 
   "facility:appointment": [
@@ -125,7 +125,9 @@
     { "key": "s", "action": "scan-button", "description": "Scan the QR code" },
     { "key": "c", "action": "collect-specimen", "description": "Collect Specimen" },
     { "key": "m", "action": "mark-as-complete", "description": "Mark as Complete" },
-    { "key": "r", "action": "view-report", "description": "View Report" },
+    { "key": "r", "action": "view-report", "description": "View Report" }
+  ],
+  "facility:service:report": [
     { "key": "p", "action": "print-report", "description": "Print Report" }
   ],
 

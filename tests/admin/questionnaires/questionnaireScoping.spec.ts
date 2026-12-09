@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   KITCHEN_SINK_FACILITY_SLUG,
   KITCHEN_SINK_INSTANCE_SLUG,
+  questionnaireSubjectTypeRadio,
 } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -56,9 +57,7 @@ test.describe("Questionnaire v2 per-mount scoping", () => {
         "Device",
         "Facility",
       ]) {
-        await expect(
-          group.getByRole("radio", { name: label, exact: true }),
-        ).toBeVisible();
+        await expect(questionnaireSubjectTypeRadio(page, label)).toBeVisible();
       }
     });
 
@@ -66,9 +65,7 @@ test.describe("Questionnaire v2 per-mount scoping", () => {
       await page.goto(`/facility/${facilityId}/settings/questionnaires/new`);
       const group = page.getByRole("radiogroup", { name: "Subject Type" });
       await expect(group.getByRole("radio")).toHaveCount(5);
-      await expect(
-        group.getByRole("radio", { name: "Patient", exact: true }),
-      ).not.toBeVisible();
+      await expect(questionnaireSubjectTypeRadio(page, "Patient")).toBeHidden();
       for (const label of [
         "Encounter",
         "Referral",
@@ -76,9 +73,7 @@ test.describe("Questionnaire v2 per-mount scoping", () => {
         "Device",
         "Facility",
       ]) {
-        await expect(
-          group.getByRole("radio", { name: label, exact: true }),
-        ).toBeVisible();
+        await expect(questionnaireSubjectTypeRadio(page, label)).toBeVisible();
       }
     });
   });

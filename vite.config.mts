@@ -17,12 +17,12 @@ import { JSDOM } from "jsdom";
 import { marked } from "marked";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
-import { autoRegisterComponents } from "./plugins/autoRegisterComponents";
-import { careConsoleArt } from "./plugins/careConsoleArt";
-import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson";
-import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons";
-import { typstCompilerWasm } from "./plugins/typstCompilerWasm";
-import validateEnv from "./scripts/validate-env";
+import { autoRegisterComponents } from "./plugins/autoRegisterComponents.ts";
+import { careConsoleArt } from "./plugins/careConsoleArt.ts";
+import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson.ts";
+import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons.ts";
+import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
+import validateEnv from "./scripts/validate-env.ts";
 
 const LOCAL_PLUGIN_MODULE_ID = "virtual:care-local-plugins";
 const RESOLVED_LOCAL_PLUGIN_MODULE_ID = `\0${LOCAL_PLUGIN_MODULE_ID}`;
@@ -438,11 +438,11 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         ),
       }),
       tailwindcss(),
-      // Generates src/routeTree.gen.ts from src/routes/** and splits each
-      // route component into its own chunk. Must run before react().
+      // Generates src/routeTree.gen.ts from src/routes/**. Must run before
+      // react().
       tanstackRouter({
         target: "react",
-        autoCodeSplitting: true,
+        autoCodeSplitting: false,
         routesDirectory: "./src/routes",
         generatedRouteTree: "./src/routeTree.gen.ts",
         routeFileIgnorePrefix: "-",
@@ -481,6 +481,8 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         },
         injectManifest: {
           maximumFileSizeToCacheInBytes: 8000000,
+          // Replaced per deployment, so it must always come from the network.
+          globIgnores: ["**/node_modules/**/*", "runtime-env.js"],
         },
         manifest: {
           name: "Care",
@@ -517,9 +519,9 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     ],
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
-        "@careConfig": path.resolve(__dirname, "./care.config.ts"),
-        "@core": path.resolve(__dirname, "src/"),
+        "@": path.resolve(import.meta.dirname, "./src"),
+        "@careConfig": path.resolve(import.meta.dirname, "./care.config.ts"),
+        "@core": path.resolve(import.meta.dirname, "src/"),
       },
       // Dedupe shared packages so locally-served plugin source (apps/*) resolves
       // these from the main app's node_modules instead of the plugin's own copy.
@@ -536,9 +538,12 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         "decimal.js",
       ],
     },
-    // optimizeDeps: {
-    //   include: getPluginDependencies(),
-    // },
+    optimizeDeps: {
+      // `virtual:pwa-register` imports workbox-window. The dependency scanner
+      // cannot follow virtual modules, so without this the dev server finds it
+      // on first load, re-optimizes and reloads the page.
+      include: ["workbox-window"],
+    },
     worker: {
       // The print worker (src/print) loads the Typst compiler with a dynamic
       // import, which needs ES module workers.
@@ -548,9 +553,6 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       target: "es2022",
       outDir: "build",
       sourcemap: mode !== "production",
-    },
-    esbuild: {
-      target: "es2022",
     },
     server: {
       port: Number(process.env.PORT) || 4000,

@@ -37,9 +37,11 @@ import {
 } from "@/components/Common/Table";
 
 import useFilters from "@/hooks/useFilters";
+import { prescriptionQueueSearch } from "@/lib/router/search/pharmacy";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { ButtonLink } from "@/components/Common/ButtonLink";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import {
   dateFilter,
@@ -87,7 +89,9 @@ export default function PrescriptionQueue({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: prescriptionQueueSearch,
     limit: 14,
+    cache: true,
     cacheBlacklist: ["patient_external_id", "patient_name", "status"],
   });
 
@@ -268,10 +272,10 @@ export default function PrescriptionQueue({
           onValueChange={(value) => updateQuery({ status: value })}
           className="w-full"
         >
-          <div className="w-full overflow-x-auto pb-1">
+          <div className="w-full overflow-x-auto">
             <TabsList
               variant="line"
-              className="w-full justify-evenly border-b border-border sm:justify-start"
+              className="justify-evenly sm:justify-start"
             >
               {[
                 PrescriptionStatus.active,
@@ -295,8 +299,7 @@ export default function PrescriptionQueue({
               patient_name: patientName,
             })
           }
-          placeholder={t("or_search_by_id")}
-          className="w-full sm:w-auto rounded-md h-9 text-gray-500 shadow-sm"
+          className="w-full sm:w-96"
           patientId={qParams.patient_external_id}
           patientName={qParams.patient_name}
         />
@@ -358,48 +361,46 @@ export default function PrescriptionQueue({
                 selectedPrescriptionIds.length === 0 && "hidden",
               )}
             >
-              <Button variant="link" className="underline" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
-                  params={{
-                    facilityId,
-                    locationId,
-                    patientId: qParams.patient_external_id,
-                    prescriptionIds: selectedPrescriptionIds.join(","),
-                  }}
-                >
-                  {t("preview_selected_rx")}
-                </Link>
-              </Button>
-              <Button variant="link" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print"
-                  params={{
-                    facilityId,
-                    locationId,
-                    patientId: qParams.patient_external_id,
-                    prescriptionIds: selectedPrescriptionIds.join(","),
-                  }}
-                  className="underline"
-                >
-                  <PrinterIcon />
-                  {t("print_selected_rx")}
-                </Link>
-              </Button>
-              <Button variant="outline_primary" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
-                  params={{
-                    facilityId,
-                    locationId,
-                    patientId: qParams.patient_external_id,
-                    prescriptionIds: selectedPrescriptionIds.join(","),
-                  }}
-                >
-                  {t("bill_selected_prescriptions")}
-                  <ArrowRightIcon />
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="link"
+                className="underline"
+                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
+                params={{
+                  facilityId,
+                  locationId,
+                  patientId: qParams.patient_external_id ?? "",
+                  prescriptionIds: selectedPrescriptionIds.join(","),
+                }}
+              >
+                {t("preview_selected_rx")}
+              </ButtonLink>
+              <ButtonLink
+                variant="link"
+                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print"
+                params={{
+                  facilityId,
+                  locationId,
+                  patientId: qParams.patient_external_id ?? "",
+                  prescriptionIds: selectedPrescriptionIds.join(","),
+                }}
+                className="underline"
+              >
+                <PrinterIcon />
+                {t("print_selected_rx")}
+              </ButtonLink>
+              <ButtonLink
+                variant="outline_primary"
+                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
+                params={{
+                  facilityId,
+                  locationId,
+                  patientId: qParams.patient_external_id ?? "",
+                  prescriptionIds: selectedPrescriptionIds.join(","),
+                }}
+              >
+                {t("bill_selected_prescriptions")}
+                <ArrowRightIcon />
+              </ButtonLink>
             </div>
           </div>
         </div>
@@ -555,23 +556,19 @@ export default function PrescriptionQueue({
                       </span>
                       {item.status === PrescriptionStatus.active &&
                         !isFilteredByPatient && (
-                          <Button
+                          <ButtonLink
                             variant="outline"
                             className="font-semibold text-sm text-gray-950"
-                            asChild
+                            to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
+                            params={{
+                              facilityId,
+                              locationId,
+                              patientId: item.encounter.patient.id,
+                              prescriptionIds: item.id,
+                            }}
                           >
-                            <Link
-                              to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
-                              params={{
-                                facilityId,
-                                locationId,
-                                patientId: item.encounter.patient.id,
-                                prescriptionIds: item.id,
-                              }}
-                            >
-                              {t("bill_now")}
-                            </Link>
-                          </Button>
+                            {t("bill_now")}
+                          </ButtonLink>
                         )}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

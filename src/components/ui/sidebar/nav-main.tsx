@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { navExpansionAtom } from "@/atoms/navExpansionAtom";
+import { useCareApps } from "@/hooks/useCareApps";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,11 @@ const hasActiveChild = (link: NavigationLink, path: string | null) =>
   );
 
 export interface NavigationLink {
+  /**
+   * Stable, untranslated key (e.g. `facility.billing`). Plugins hide links by
+   * id through the manifest's `hiddenNavItems`.
+   */
+  id: string;
   /** Start a section before this item; null starts an unlabeled section. */
   section?: string | null;
   header?: string;
@@ -154,11 +160,32 @@ function groupNavigationLinks(links: NavigationLink[], label?: string) {
   return sections;
 }
 
+/** Marks links whose id a plugin listed in `hiddenNavItems` as not visible. */
+function hideNavigationLinks(
+  links: NavigationLink[],
+  hiddenIds: Set<string>,
+): NavigationLink[] {
+  return links.map((link) => ({
+    ...link,
+    visibility: hiddenIds.has(link.id) ? false : link.visibility,
+    children: link.children && hideNavigationLinks(link.children, hiddenIds),
+  }));
+}
+
 export function NavMain({ links, label }: NavMainProps) {
   const { state, isMobile } = useSidebar();
   const isCollapsed = state === "collapsed" && !isMobile;
   const path = usePathname();
-  const sections = groupNavigationLinks(links, label);
+  const careApps = useCareApps();
+  const hiddenIds = new Set(
+    careApps.flatMap((app) =>
+      app.isLoading ? [] : (app.hiddenNavItems ?? []),
+    ),
+  );
+  const sections = groupNavigationLinks(
+    hiddenIds.size ? hideNavigationLinks(links, hiddenIds) : links,
+    label,
+  );
 
   return (
     <>

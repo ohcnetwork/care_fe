@@ -23,6 +23,7 @@ import useAuthUser from "@/hooks/useAuthUser";
 import { AppointmentDateSelection } from "@/pages/Appointments/BookAppointment/AppointmentDateSelection";
 import { AppointmentFormSection } from "@/pages/Appointments/BookAppointment/AppointmentFormSection";
 import { AppointmentSlotPicker } from "@/pages/Appointments/BookAppointment/AppointmentSlotPicker";
+import { PatientUpcomingAppointments } from "@/pages/Appointments/components/PatientUpcomingAppointments";
 import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import { QuestionValidationError } from "@/types/questionnaire/batch";
@@ -54,6 +55,7 @@ interface AppointmentQuestionProps {
   disabled?: boolean;
   errors: QuestionValidationError[];
   facilityId: string;
+  patientId?: string;
 }
 
 interface AppointmentResponseValue extends CreateAppointmentQuestion {
@@ -114,6 +116,7 @@ export function AppointmentQuestion({
   disabled,
   errors,
   facilityId,
+  patientId,
 }: AppointmentQuestionProps) {
   const { t } = useTranslation();
   const currentUser = useAuthUser();
@@ -332,6 +335,13 @@ export function AppointmentQuestion({
                     onSlotDetailsChange={setSelectedSlot}
                     onSlotSelect={setSelectedSlotId}
                   />
+                  {patientId && (
+                    <PatientUpcomingAppointments
+                      patientId={patientId}
+                      facilityId={facilityId}
+                      selectedSlot={selectedSlotId ? selectedSlot : undefined}
+                    />
+                  )}
                 </div>
               </SheetBody>
               <SheetFooter>

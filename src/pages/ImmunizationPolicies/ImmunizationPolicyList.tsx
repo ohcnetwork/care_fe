@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 
 import useFilters from "@/hooks/useFilters";
+import { immunizationPolicyListSearch } from "@/lib/router/search/admin";
 
 import query from "@/Utils/request/query";
 import { HrefLink } from "@/lib/router/HrefLink";
@@ -30,6 +31,7 @@ import {
 } from "@/types/emr/immunizationPolicy/immunizationPolicy";
 import immunizationPolicyApi from "@/types/emr/immunizationPolicy/immunizationPolicyApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useImmunizationPolicyAccess } from "./useImmunizationPolicyAccess";
 import { fetchImmunizationPolicyCatalogue } from "./useImmunizationPolicyOwnership";
 
@@ -70,8 +72,8 @@ export default function ImmunizationPolicyList({
     isLoading: isAccessLoading,
   } = useImmunizationPolicyAccess(scope);
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: immunizationPolicyListSearch,
     limit: 15,
-    disableCache: true,
   });
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["immunization-policies", scope.facilityId, qParams],
@@ -153,12 +155,14 @@ export default function ImmunizationPolicyList({
           </p>
         </div>
         {canWrite && !isAccessLoading && (
-          <Button asChild size="sm" className="shrink-0">
-            <HrefLink href={`${scope.basePath}/new`}>
-              <Plus className="size-4" aria-hidden="true" />
-              {t("immunization_policy_create_short")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            size="sm"
+            className="shrink-0"
+            href={`${scope.basePath}/new`}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {t("immunization_policy_create_short")}
+          </ButtonHrefLink>
         )}
       </div>
 

@@ -32,8 +32,10 @@ import PageTitle from "@/components/Common/PageTitle";
 import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
+import { deviceListSearch } from "@/lib/router/search/settings";
 
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import DeviceCard from "@/pages/Facility/settings/devices/components/DeviceCard";
 import { usePluginDevices } from "@/pages/Facility/settings/devices/hooks/usePluginDevices";
 import deviceApi from "@/types/device/deviceApi";
@@ -47,7 +49,9 @@ export default function DevicesList({ facilityId }: Props) {
   const pluginDevices = usePluginDevices();
 
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: deviceListSearch,
     limit: 12,
+    cache: true,
   });
 
   // Handle search input change
@@ -138,15 +142,14 @@ export default function DevicesList({ facilityId }: Props) {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button variant="white" asChild>
-            <Link
-              to="/facility/$facilityId/settings/devices/create"
-              params={{ facilityId }}
-            >
-              <PlusIcon className="size-4" />
-              {t("add_device")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="white"
+            to="/facility/$facilityId/settings/devices/create"
+            params={{ facilityId }}
+          >
+            <PlusIcon className="size-4" />
+            {t("add_device")}
+          </ButtonLink>
         )}
       </div>
 

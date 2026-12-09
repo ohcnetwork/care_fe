@@ -58,6 +58,7 @@ export function handleHttpError(error: Error) {
       return;
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     Notifications.BadRequest({ errs });
     return;
   }
@@ -94,7 +95,7 @@ function contentTooLarge(error: HTTPError) {
 
 type PydanticError = {
   type: string;
-  loc?: string[];
+  loc?: (string | number)[];
   msg: string | Record<string, string>;
   input?: unknown;
   url?: string;
@@ -107,19 +108,21 @@ function isStructuredError(err: HTTPError["cause"]): err is StructuredError {
 function handleStructuredErrors(cause: StructuredError) {
   for (const value of Object.values(cause)) {
     if (Array.isArray(value)) {
-      value.forEach((err: any) => {
+      value.forEach((err: unknown) => {
         if (typeof err === "string") {
           toast.error(err);
         } else if (err && typeof err === "object") {
           // Handle object errors - extract meaningful error messages
+          const errorObj = err as Record<string, unknown>;
           const errorFields = ["detail", "msg", "error", "message"] as const;
-          const errorMessage = errorFields.find(
-            (field) => err[field] && typeof err[field] === "string",
-          );
+          const errorMessage = errorFields
+            .map((field) => errorObj[field])
+            .find(
+              (message): message is string =>
+                typeof message === "string" && message.length > 0,
+            );
 
-          toast.error(
-            errorMessage ? err[errorMessage] : t("something_went_wrong"),
-          );
+          toast.error(errorMessage || t("something_went_wrong"));
         }
       });
       return;
@@ -143,7 +146,7 @@ function isPydanticError(errors: unknown): errors is PydanticError[] {
 function handlePydanticErrors(errors: PydanticError[]) {
   errors.map(({ type, loc, msg }) => {
     const message = typeof msg === "string" ? msg : Object.values(msg)[0];
-    if (!loc) {
+    if (!loc?.length) {
       toast.error(message);
       return;
     }
@@ -151,7 +154,7 @@ function handlePydanticErrors(errors: PydanticError[]) {
       .replace("_", " ")
       .replace(/\b\w/g, (char) => char.toUpperCase());
     toast.error(message, {
-      description: `${type}: '${loc.join(".")}'`,
+      description: `${type}: '${loc.map((part) => (typeof part === "number" ? part + 1 : part)).join(".")}'`,
       duration: 8000,
     });
   });

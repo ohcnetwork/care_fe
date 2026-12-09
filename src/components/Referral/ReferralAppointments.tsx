@@ -1,13 +1,12 @@
 import { Spinner } from "@/components/ui/spinner";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { CalendarDays, CalendarPlus, Stethoscope } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { getPermissions } from "@/common/Permissions";
 import CreateEncounterForm from "@/components/Encounter/CreateEncounterForm";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Item,
   ItemActions,
@@ -16,9 +15,9 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { usePermissions } from "@/context/PermissionContext";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
+import { referralContextSearch } from "@/lib/router/search/referral";
 import { EncounterStatus } from "@/types/emr/encounter/encounter";
 import { ReferralRetrieve } from "@/types/emr/referral/referral";
 import { ReferralResource } from "@/types/emr/referral/referralResource";
@@ -27,6 +26,8 @@ import { CancelledAppointmentStatuses } from "@/types/scheduling/schedule";
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { appendReferralNativeContext } from "./referralNativeNavigation";
 import { getReferralResponseUrl } from "./referralNavigation";
 import { ReferralResourceContent } from "./ReferralResourceContent";
@@ -50,7 +51,7 @@ function AppointmentSummary({
   resolved: ResolvedReferralResourceState;
 }) {
   const { t } = useTranslation();
-  const [{ sourceUrl }] = useQueryParams<{ sourceUrl?: string }>();
+  const [{ sourceUrl }] = useQueryParams(referralContextSearch);
   const link = useReferralResourceLink(attachment, referral.patient);
   const facilityId = attachment.metadata?.facility_id ?? destinationFacilityId;
   const visit = useReferralReceivingEncounter({
@@ -114,33 +115,27 @@ function AppointmentSummary({
         </div>
         <div className="flex flex-wrap gap-2">
           {encounterUrl && (
-            <HrefLink
-              href={encounterUrl}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
+            <ButtonHrefLink href={encounterUrl} variant="outline" size="sm">
               {t("view_encounter")}
-            </HrefLink>
+            </ButtonHrefLink>
           )}
           {visit.encounter &&
             canWrite &&
             ["pending", "in_progress"].includes(referral.status) && (
-              <HrefLink
+              <ButtonHrefLink
                 href={getReferralResponseUrl(referral.id, sourceUrl, {
                   appointmentId: attachment.resource_id,
                   facilityId,
                 })}
-                className={buttonVariants({ size: "sm" })}
+                size="sm"
               >
                 {t("referral_respond")}
-              </HrefLink>
+              </ButtonHrefLink>
             )}
           {link.data && !link.isError && (
-            <HrefLink
-              href={link.data}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
+            <ButtonHrefLink href={link.data} variant="outline" size="sm">
               {t("referral_manage_appointment")}
-            </HrefLink>
+            </ButtonHrefLink>
           )}
         </div>
       </div>
@@ -192,12 +187,7 @@ export function ReferralAppointments({
       referralEncounterId,
       referralFacilityId,
     },
-  ] = useQueryParams<{
-    sourceUrl?: string;
-    referralAppointmentId?: string;
-    referralEncounterId?: string;
-    referralFacilityId?: string;
-  }>();
+  ] = useQueryParams(referralContextSearch);
   const {
     canWrite,
     canWriteAtDestination,
@@ -326,7 +316,7 @@ export function ReferralAppointments({
             />
           )}
           {canOfferNewVisit && canBook && destinationFacility && (
-            <Link
+            <ButtonLink
               to="/facility/$facilityId/patient/$patientId/{-$tab}"
               params={{
                 facilityId: destinationFacility.id,
@@ -334,11 +324,12 @@ export function ReferralAppointments({
                 tab: "appointments",
               }}
               search={bookingSearch}
-              className={buttonVariants({ size: "sm", variant: "outline" })}
+              size="sm"
+              variant="outline"
             >
               <CalendarPlus aria-hidden="true" className="size-4" />
               {t("referral_book_appointment")}
-            </Link>
+            </ButtonLink>
           )}
         </div>
       </div>
@@ -385,23 +376,24 @@ export function ReferralAppointments({
             </ItemDescription>
           </ItemContent>
           <ItemActions className="flex-wrap">
-            <HrefLink
+            <ButtonHrefLink
               href={directEncounterUrl}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              variant="outline"
+              size="sm"
             >
               {t("view_encounter")}
-            </HrefLink>
+            </ButtonHrefLink>
             {canWrite &&
               ["pending", "in_progress"].includes(referral.status) && (
-                <HrefLink
+                <ButtonHrefLink
                   href={getReferralResponseUrl(referral.id, sourceUrl, {
                     encounterId: directEncounter.id,
                     facilityId: directEncounter.facility.id,
                   })}
-                  className={buttonVariants({ size: "sm" })}
+                  size="sm"
                 >
                   {t("referral_respond")}
-                </HrefLink>
+                </ButtonHrefLink>
               )}
           </ItemActions>
         </Item>

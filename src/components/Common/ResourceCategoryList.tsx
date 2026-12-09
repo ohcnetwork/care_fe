@@ -32,7 +32,9 @@ import { usePermissions } from "@/context/PermissionContext";
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 import { ResourceCategoryForm } from "@/components/Common/ResourceCategoryForm";
 import useFilters from "@/hooks/useFilters";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
+import { resourceCategoryListSearch } from "@/lib/router/search/settings";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
   ResourceCategoryParent,
@@ -42,6 +44,7 @@ import {
 import resourceCategoryApi from "@/types/base/resourceCategory/resourceCategoryApi";
 import query from "@/Utils/request/query";
 import queryClient from "@/Utils/request/queryClient";
+import { QueryParams } from "@/Utils/request/types";
 
 export interface BaseSearchableItem {
   id: string;
@@ -225,10 +228,10 @@ function ResourceCategoryBreadcrumb({
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink
-            onClick={() => navigate({ href: basePath })}
+            asChild
             className="cursor-pointer hover:underline hover:underline-offset-2"
           >
-            {baseTitle}
+            <HrefLink href={basePath}>{baseTitle}</HrefLink>
           </BreadcrumbLink>
         </BreadcrumbItem>
 
@@ -264,7 +267,7 @@ interface ItemSearchConfig<T extends BaseSearchableItem> {
       TRes: { results: T[]; count: number };
     };
     pathParams?: Record<string, string>;
-    queryParams?: Record<string, unknown>;
+    queryParams?: QueryParams;
   };
   searchParamName?: string;
   queryKeyPrefix: string;
@@ -322,8 +325,8 @@ export function ResourceCategoryList<
   const [monetaryComponentsCategory, setMonetaryComponentsCategory] =
     React.useState<ResourceCategoryRead | null>(null);
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: resourceCategoryListSearch,
     limit: RESULTS_PER_PAGE_LIMIT,
-    disableCache: true,
   });
 
   // Fetch current category by slug

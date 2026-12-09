@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 
-import { Button } from "@/components/ui/button";
 import { Frame, FrameHeader, FramePanel } from "@/components/ui/frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -23,12 +21,14 @@ import SearchInput from "@/components/Common/SearchInput";
 import { SectionHeader } from "@/components/Common/SectionHeader";
 
 import useFilters from "@/hooks/useFilters";
+import { organizationPatientListSearch } from "@/lib/router/search/organization";
 
 import query from "@/Utils/request/query";
 import { navigate } from "@/lib/router/navigate";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import OrganizationLayout, {
   type RouteContext,
 } from "./components/OrganizationLayout";
@@ -47,7 +47,10 @@ export default function OrganizationPatients({
   const { t } = useTranslation();
 
   const { qParams, Pagination, advancedFilter, resultsPerPage, updateQuery } =
-    useFilters({ limit: 15, disableCache: true });
+    useFilters({
+      schema: organizationPatientListSearch,
+      limit: 15,
+    });
 
   const [organization, setOrganization] = useState<Organization | null>(null);
 
@@ -221,16 +224,15 @@ export default function OrganizationPatients({
                               className="px-4 py-3 text-right"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <Button variant="tertiary" asChild>
-                                <Link
-                                  to="/patient/$id/{-$tab}"
-                                  params={{ id: patient.id }}
-                                  aria-label={`${t("open")} ${patient.name}`}
-                                >
-                                  {t("open")}
-                                  <ChevronRight data-icon="inline-end" />
-                                </Link>
-                              </Button>
+                              <ButtonLink
+                                variant="tertiary"
+                                to="/patient/$id/{-$tab}"
+                                params={{ id: patient.id }}
+                                aria-label={`${t("open")} ${patient.name}`}
+                              >
+                                {t("open")}
+                                <ChevronRight data-icon="inline-end" />
+                              </ButtonLink>
                             </TableCell>
                           </TableRow>
                         );

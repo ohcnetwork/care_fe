@@ -1,14 +1,14 @@
 import { t } from "i18next";
 
-import { callApi } from "@/Utils/request/query";
-import { PaginatedResponse } from "@/Utils/request/types";
-import { formatDateTime } from "@/Utils/utils";
+import { formatDosage, formatFrequency } from "@/components/Medicine/utils";
 import consentApi from "@/types/consent/consentApi";
 import allergyIntoleranceApi from "@/types/emr/allergyIntolerance/allergyIntoleranceApi";
 import diagnosisApi from "@/types/emr/diagnosis/diagnosisApi";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import immunizationApi from "@/types/emr/immunization/immunizationApi";
+import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
+import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
 import observationApi from "@/types/emr/observation/observationApi";
 import referralApi from "@/types/emr/referral/referralApi";
 import {
@@ -20,6 +20,9 @@ import { FileType } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
 import questionnaireResponseApi from "@/types/questionnaire/questionnaireResponseApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
+import { callApi } from "@/Utils/request/query";
+import { PaginatedResponse } from "@/Utils/request/types";
+import { formatDateTime } from "@/Utils/utils";
 
 export interface ReferralResourceCandidate {
   id: string;
@@ -66,9 +69,12 @@ export async function loadReferralCandidates({
       // These existing endpoints support encounter filtering; other resources
       // retain their native patient/facility/parent scope.
       ...(encounterId &&
-      ["condition", "questionnaire_response", "diagnostic_report"].includes(
-        resourceType,
-      )
+      [
+        "condition",
+        "questionnaire_response",
+        "diagnostic_report",
+        "medication_request",
+      ].includes(resourceType)
         ? { encounter: encounterId }
         : {}),
     },
@@ -144,6 +150,20 @@ export async function loadReferralCandidates({
           ? formatDateTime(item.occurrence)
           : t(item.status),
       }));
+    case "medication_request":
+      return page(await callApi(medicationRequestApi.list, opts), (item) => ({
+        id: item.id,
+        title: displayMedicationName(item),
+        detail: [
+          item.do_not_perform ? t("do not perform") : undefined,
+          formatDosage(item.dosage_instruction[0]),
+          formatFrequency(item.dosage_instruction[0]),
+          t(item.status),
+          formatDateTime(item.authored_on),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }));
     case "questionnaire_response":
       return page(
         await callApi(questionnaireResponseApi.list, opts),
@@ -154,11 +174,18 @@ export async function loadReferralCandidates({
         }),
       );
     case "service_request":
+      // The list needs an encounter the user can read; show_all widens it to
+      // the patient's requests at that encounter's facility.
       return page(
         await callApi(serviceRequestApi.listServiceRequest, {
           ...opts,
           pathParams: { facilityId },
-          queryParams: { ...opts.queryParams, patient: patientId },
+          queryParams: {
+            ...opts.queryParams,
+            encounter: encounterId,
+            show_all: true,
+            patient: patientId,
+          },
         }),
         (item) => ({
           id: item.id,

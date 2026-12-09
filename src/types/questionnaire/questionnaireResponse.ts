@@ -18,7 +18,10 @@ export interface QuestionnaireResponse {
   id: string;
   created_date: string;
   modified_date: string;
+  /** The revision the response was submitted against. */
   questionnaire?: QuestionnaireRead;
+  /** The current (head) questionnaire of that revision: the one to fill. */
+  questionnaire_latest_revision_id?: string | null;
   subject_id: string;
   responses: Response[];
   encounter: string | null;

@@ -36,12 +36,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Common/Table";
-import PatientIdentifierFilter from "@/components/Patient/PatientIdentifierFilter";
+import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import useFilters from "@/hooks/useFilters";
+import { accountListSearch } from "@/lib/router/search/billing";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 
 import {
@@ -55,7 +56,7 @@ import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import query from "@/Utils/request/query";
 import { dateTimeQueryString } from "@/Utils/utils";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { isPositive, roundWhole } from "@/Utils/decimal";
 import AccountSheet from "./AccountSheet";
 
@@ -87,8 +88,8 @@ export function AccountList({
   const [editingAccount, setEditingAccount] =
     React.useState<AccountRead | null>(null);
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: accountListSearch,
     limit: 15,
-    disableCache: true,
     defaultQueryParams: { status: "active" },
   });
 
@@ -218,8 +219,7 @@ export function AccountList({
                     patient_name: patientName,
                   })
                 }
-                placeholder={t("filter_by_identifier")}
-                className="w-full sm:w-auto sm:max-w-xs rounded-md h-9 text-gray-500 shadow-sm"
+                className="w-full sm:w-96"
                 patientId={qParams.patient_filter}
                 patientName={qParams.patient_name}
               />
@@ -346,20 +346,16 @@ export function AccountList({
                   </TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-col sm:flex-row gap-1 sm:gap-2">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         size="sm"
                         className="font-semibold"
-                        onClick={() =>
-                          navigate({
-                            to: "/facility/$facilityId/billing/account/$accountId",
-                            params: { facilityId, accountId: account.id },
-                          })
-                        }
+                        to="/facility/$facilityId/billing/account/$accountId"
+                        params={{ facilityId, accountId: account.id }}
                       >
                         <ArrowUpRightSquare strokeWidth={1.5} />
                         {t("go_to_account")}
-                      </Button>
+                      </ButtonLink>
                     </div>
                   </TableCell>
                 </TableRow>

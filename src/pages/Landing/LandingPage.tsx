@@ -33,7 +33,7 @@ import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 import { LocalStorageKeys } from "@/common/constants";
 
 import query from "@/Utils/request/query";
-import { navigate } from "@/lib/router/navigate";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 import { TokenData } from "@/types/otp/otp";
@@ -71,13 +71,6 @@ export function LandingPage() {
       ).toLowerCase()
     : "unknown";
 
-  const handleSearch = () => {
-    navigate({
-      to: "/facilities",
-      search: { organization: selectedOrganization?.id.toString() },
-    });
-  };
-
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <main className="relative isolate flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto bg-background p-2 px-4 md:py-6">
@@ -91,17 +84,17 @@ export function LandingPage() {
           {isLoggedIn && (
             <header className="w-full">
               <div className="flex justify-end items-center gap-2">
-                <Button
+                <ButtonLink
                   variant="ghost"
                   className="text-sm font-medium hover:bg-accent px-6"
-                  onClick={() => navigate({ to: "/patient/home" })}
+                  to="/patient/home"
                 >
                   {t("home")}
-                </Button>
+                </ButtonLink>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon">
-                      <Avatar name={"User"} className="size-7 rounded-full" />
+                      <Avatar name={"User"} className="size-7" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -210,14 +203,19 @@ export function LandingPage() {
                   </Combobox>
                 </div>
                 {/* Search Button */}
-                <Button
+                <ButtonLink
                   className="w-full sm:w-3/12"
-                  onClick={handleSearch}
                   disabled={!selectedOrganization}
+                  to="/facilities"
+                  search={
+                    selectedOrganization
+                      ? { organization: selectedOrganization.id.toString() }
+                      : {}
+                  }
                 >
                   <span className="bg-linear-to-b from-white/15 to-transparent"></span>
                   {t("search_facilities")}
-                </Button>
+                </ButtonLink>
               </div>
             </div>
 
@@ -241,15 +239,14 @@ export function LandingPage() {
                       />
                     </div>
                     <div className="flex flex-col items-center">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         className="w-full text-xs md:text-sm border border-primary-600 text-primary-700 hover:text-primary-800 font-semibold"
-                        onClick={() =>
-                          navigate({ to: "/login", search: { mode: "staff" } })
-                        }
+                        to="/login"
+                        search={{ mode: "staff" }}
                       >
                         {t("staff_sign_in")}
-                      </Button>
+                      </ButtonLink>
                       <p className="text-xs mt-2 w-full text-center">
                         {t("staff_login_description")}
                       </p>
@@ -263,18 +260,14 @@ export function LandingPage() {
                       />
                     </div>
                     <div className="flex flex-col items-center">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         className="w-full text-xs md:text-sm border border-primary-600 text-primary-700 hover:text-primary-800 font-semibold"
-                        onClick={() =>
-                          navigate({
-                            to: "/login",
-                            search: { mode: "patient" },
-                          })
-                        }
+                        to="/login"
+                        search={{ mode: "patient" }}
                       >
                         {t("patient_sign_in")}
-                      </Button>
+                      </ButtonLink>
                       <p className="text-xs mt-2 w-full text-center">
                         {t("patient_login_description")}
                       </p>
