@@ -165,9 +165,6 @@ export default function AuthUserProvider({ children }: Props) {
   useQuery({
     queryKey: ["user-refresh-token"],
     queryFn: async ({ signal }) => {
-      // The session this request belongs to is the one whose refresh token
-      // is still stored. Once it has been signed out or replaced (here or in
-      // another tab), the result must not touch the stored tokens.
       const isSameSession = () =>
         !!refreshToken &&
         localStorage.getItem(LocalStorageKeys.refreshToken) === refreshToken;
@@ -326,8 +323,6 @@ export default function AuthUserProvider({ children }: Props) {
         }
       }
 
-      // A refresh that finished during the logout call is removed here, and
-      // one that finishes later finds its session gone and is discarded.
       localStorage.removeItem(LocalStorageKeys.accessToken);
       localStorage.removeItem(LocalStorageKeys.refreshToken);
       localStorage.removeItem(LocalStorageKeys.patientTokenKey);
