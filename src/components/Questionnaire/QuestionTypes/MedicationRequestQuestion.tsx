@@ -1,18 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "i18next";
-import { AlertTriangle, BookmarkIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { AlertTriangle, BookmarkIcon, NotebookPen } from "lucide-react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { useQueryParams } from "@/lib/router/queryParams";
 import { questionnaireFillSearch } from "@/lib/router/search/questionnaire";
 
+import { Indicator } from "@/components/ui/indicator";
 import { Label } from "@/components/ui/label";
 import { Markdown } from "@/components/ui/markdown";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
-import { RichTextEditor } from "@/components/Common/RichTextEditor";
+import {
+  preloadRichTextEditor,
+  RichTextEditor,
+} from "@/components/Common/RichTextEditor";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
@@ -421,6 +425,19 @@ export function MedicationRequestQuestion({
   );
   // Same split as Diagnosis: the list and drawers below md, the table above.
   const isMobile = useBreakpoints({ default: true, md: false });
+  // Whether the desktop prescription note is shown, once the button or
+  // typing has said so (until then it follows the note's text), and whether
+  // to put the cursor in it when it opens.
+  const [prescriptionNoteOpen, setPrescriptionNoteOpen] = useState<boolean>();
+  const [focusPrescriptionNote, setFocusPrescriptionNote] = useState(false);
+  const prescriptionNoteId = useId();
+  // Load the editor while "Add prescription note" is on offer, so text
+  // typed straight after opening the note goes into it, not to the button.
+  const offerPrescriptionNote =
+    !isMobile && !prescriptionId && medications.length > 0;
+  useEffect(() => {
+    if (offerPrescriptionNote) preloadRichTextEditor();
+  }, [offerPrescriptionNote]);
 
   // Derive prescription note from new medications (those without an ID)
   const prescriptionNote =
@@ -1112,34 +1129,87 @@ export function MedicationRequestQuestion({
       />
     ) : null;
 
-  const prescriptionNoteField =
-    prescriptionId || medications.length > 0 ? (
-      <div className="w-full space-y-2">
-        <Label>{t("note")}</Label>
-        {prescriptionId ? (
-          <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
-            {prescription?.note ? (
-              <Markdown
-                content={prescription.note}
-                richText
-                prose={false}
-                className="text-sm"
-              />
-            ) : (
-              <span className="text-gray-400 italic">{t("no_notes")}</span>
-            )}
-          </div>
-        ) : (
-          <RichTextEditor
-            label={t("note")}
-            placeholder={t("prescription_note_placeholder")}
-            value={prescriptionNote}
-            onChange={updatePrescriptionNote}
-            disabled={disabled}
+  // On desktop the editor waits behind "Add prescription note" until it is
+  // asked for, or until the note has text (typed, from a template, or
+  // saved); the button can hide it again without touching the text. Phones
+  // show it directly.
+  const hasPrescriptionNote = !!prescriptionNote.trim();
+  const showPrescriptionNote =
+    isMobile || (prescriptionNoteOpen ?? hasPrescriptionNote);
+
+  const prescriptionNoteField = prescriptionId ? (
+    <div className="w-full space-y-2">
+      <Label>{t("note")}</Label>
+      <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
+        {prescription?.note ? (
+          <Markdown
+            content={prescription.note}
+            richText
+            prose={false}
+            className="text-sm"
           />
+        ) : (
+          <span className="text-gray-400 italic">{t("no_notes")}</span>
         )}
       </div>
-    ) : null;
+    </div>
+  ) : medications.length > 0 && showPrescriptionNote ? (
+    <div id={prescriptionNoteId} className="w-full space-y-2">
+      <Label>{isMobile ? t("note") : t("prescription_note")}</Label>
+      <RichTextEditor
+        label={isMobile ? t("note") : t("prescription_note")}
+        placeholder={t("prescription_note_placeholder")}
+        value={prescriptionNote}
+        onChange={(note) => {
+          // Once written in, the note stays open even if emptied again.
+          setPrescriptionNoteOpen(true);
+          updatePrescriptionNote(note);
+        }}
+        disabled={disabled}
+        autoFocus={focusPrescriptionNote}
+      />
+    </div>
+  ) : null;
+
+  // Left of the desktop requester row: adds, shows or hides the note.
+  // Hiding keeps the text; it is still saved.
+  const hiddenPrescriptionNote = !showPrescriptionNote && hasPrescriptionNote;
+  const prescriptionNoteToggle =
+    prescriptionId || isMobile ? undefined : (
+      <Button
+        type="button"
+        variant="tertiary"
+        size="sm"
+        aria-expanded={showPrescriptionNote}
+        aria-controls={showPrescriptionNote ? prescriptionNoteId : undefined}
+        aria-describedby={
+          hiddenPrescriptionNote ? `${prescriptionNoteId}-added` : undefined
+        }
+        // Showing or hiding changes nothing, so only adding needs an
+        // editable form.
+        disabled={disabled && !hasPrescriptionNote}
+        onClick={() => {
+          setFocusPrescriptionNote(!showPrescriptionNote);
+          setPrescriptionNoteOpen(!showPrescriptionNote);
+        }}
+      >
+        <NotebookPen aria-hidden="true" data-icon="inline-start" />
+        {showPrescriptionNote
+          ? t("hide_prescription_note")
+          : hasPrescriptionNote
+            ? t("show_prescription_note")
+            : t("add_prescription_note")}
+        {/* A hidden note with text gets a trailing dot. */}
+        {hiddenPrescriptionNote && (
+          <>
+            <Indicator variant="filled" tone="primary" size="sm" />
+            <span id={`${prescriptionNoteId}-added`} className="sr-only">
+              {t("note_added")}
+            </span>
+          </>
+        )}
+      </Button>
+    );
 
   return (
     <div className="min-w-0 w-full space-y-4">
@@ -1243,6 +1313,7 @@ export function MedicationRequestQuestion({
           autoOpenAdd={autoOpenAdd && !isPreview}
           addPlaceholder={addMedicationPlaceholder}
           note={prescriptionNoteField}
+          noteToggle={prescriptionNoteToggle}
           onAddProduct={handleAddProductMedication}
           onAddCode={handleAddMedication}
           onUpdate={handleUpdateMedication}

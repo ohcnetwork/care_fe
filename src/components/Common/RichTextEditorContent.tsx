@@ -72,6 +72,7 @@ export default function RichTextEditorContent({
   label,
   placeholder,
   disabled = false,
+  autoFocus = false,
 }: RichTextEditorProps) {
   const { t } = useTranslation();
   const editor = useRef<MDXEditorMethods>(null);
@@ -85,6 +86,14 @@ export default function RichTextEditorContent({
       editor.current?.setMarkdown(value);
     }
   }, [value]);
+
+  // MDXEditor's own autoFocus can run before its content is on the page,
+  // so focus from here once the editor has mounted.
+  useEffect(() => {
+    if (autoFocus && !disabled) {
+      editor.current?.focus(undefined, { defaultSelection: "rootEnd" });
+    }
+  }, [autoFocus, disabled]);
 
   if (hasParseError) {
     return (

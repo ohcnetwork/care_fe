@@ -65,6 +65,8 @@ interface MedicationRequestDesktopProps {
   addPlaceholder: string;
   /** The prescription's note. */
   note?: ReactNode;
+  /** Left of the requester row: what opens the prescription note. */
+  noteToggle?: ReactNode;
   /** Adds a medicine and returns its index. */
   onAddProduct: (product: ProductKnowledgeBase) => number;
   onAddCode: (code: Code) => number;
@@ -161,6 +163,7 @@ export function MedicationRequestDesktop({
   autoOpenAdd,
   addPlaceholder,
   note,
+  noteToggle,
   onAddProduct,
   onAddCode,
   onUpdate,
@@ -479,54 +482,60 @@ export function MedicationRequestDesktop({
                   colSpan={7}
                   className="p-2 @max-4xl:block @max-4xl:p-0"
                 >
-                  <div
-                    role="group"
-                    aria-labelledby={requesterLabelId}
-                    className="flex flex-wrap items-center gap-x-1 gap-y-2"
-                  >
-                    <span id={requesterLabelId} className="text-sm font-medium">
-                      {t("requester_for_all_entries")}
-                    </span>
-                    {/* Just the person: a quiet button that opens the list. */}
-                    <UserSelector
-                      selected={sharedRequester}
-                      onChange={onCopyRequesterToAll}
-                      placeholder={t("select_requester")}
-                      facilityId={facilityId}
-                      disabled={disabled}
-                      contentClassName="w-72"
-                      trigger={
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={disabled}
-                          className="max-w-80 gap-2 px-2"
-                        >
-                          {sharedRequester ? (
-                            <>
-                              <Avatar
-                                imageUrl={sharedRequester.profile_picture_url}
-                                name={formatName(sharedRequester, true)}
-                                className="size-6"
-                              />
-                              <span className="truncate font-medium">
-                                {formatName(sharedRequester)}
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    {noteToggle}
+                    <div
+                      role="group"
+                      aria-labelledby={requesterLabelId}
+                      className="ms-auto flex flex-wrap items-center gap-x-1 gap-y-2"
+                    >
+                      <span
+                        id={requesterLabelId}
+                        className="text-sm font-medium"
+                      >
+                        {t("requester_for_all_entries")}
+                      </span>
+                      {/* Just the person: a tertiary button that opens the list. */}
+                      <UserSelector
+                        selected={sharedRequester}
+                        onChange={onCopyRequesterToAll}
+                        placeholder={t("select_requester")}
+                        facilityId={facilityId}
+                        disabled={disabled}
+                        contentClassName="w-72"
+                        trigger={
+                          <Button
+                            type="button"
+                            variant="tertiary"
+                            size="sm"
+                            disabled={disabled}
+                            className="max-w-80 gap-2 px-2"
+                          >
+                            {sharedRequester ? (
+                              <>
+                                <Avatar
+                                  imageUrl={sharedRequester.profile_picture_url}
+                                  name={formatName(sharedRequester, true)}
+                                  className="size-6"
+                                />
+                                <span className="truncate font-medium">
+                                  {formatName(sharedRequester)}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-placeholder-foreground">
+                                {t("select_requester")}
                               </span>
-                            </>
-                          ) : (
-                            <span className="text-placeholder-foreground">
-                              {t("select_requester")}
-                            </span>
-                          )}
-                          <ChevronDown
-                            aria-hidden="true"
-                            data-icon="inline-end"
-                            className="text-muted-foreground"
-                          />
-                        </Button>
-                      }
-                    />
+                            )}
+                            <ChevronDown
+                              aria-hidden="true"
+                              data-icon="inline-end"
+                              className="text-muted-foreground"
+                            />
+                          </Button>
+                        }
+                      />
+                    </div>
                   </div>
                 </TableCell>
               </TableRow>
