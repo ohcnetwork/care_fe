@@ -143,8 +143,10 @@ export function DesktopMedicationRows({
   const instructionsOf = (step: number): Code[] =>
     steps[step]?.additional_instruction ?? [];
 
-  // An inactive row shows its note as text; a click edits it.
+  // An inactive row shows its note and reasons as text; a click edits them.
   const [editNote, setEditNote] = useState(false);
+  // The step whose reason picker is open, so a click on the text opens it.
+  const [reasonOpen, setReasonOpen] = useState<number | null>(null);
   const focusNoteAtEnd = useCallback((field: HTMLTextAreaElement | null) => {
     if (!field) return;
     field.focus();
@@ -161,11 +163,9 @@ export function DesktopMedicationRows({
       data-row-key={index}
       data-active={active || undefined}
       onFocusCapture={(event) => {
-        // The note preview stays until it is pressed: activating the row on
-        // its focus would swap it for the field while it holds the focus.
-        if (
-          (event.target as Element).closest("[data-medication-note-preview]")
-        ) {
+        // A preview (note, reason) stays until it is pressed: activating the
+        // row on its focus would swap it for the field while it holds focus.
+        if ((event.target as Element).closest("[data-medication-preview]")) {
           return;
         }
         onActivate();
@@ -444,24 +444,53 @@ export function DesktopMedicationRows({
           className="border-t align-top whitespace-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:p-0"
         >
           <div className="flex flex-col gap-2">
-            {asNeededSteps.map(({ instruction, step }) => (
-              <Field key={step}>
-                <FieldLabel>
-                  {multiple
-                    ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
-                    : t("reason")}
-                </FieldLabel>
-                <ValueSetSelect
-                  system="system-as-needed-reason"
-                  value={instruction.as_needed_for || null}
-                  placeholder={t("select_prn_reason")}
-                  onSelect={(value) =>
-                    updateStep(step, { as_needed_for: value || undefined })
-                  }
-                  disabled={locked}
-                />
-              </Field>
-            ))}
+            {asNeededSteps.map(({ instruction, step }) => {
+              const label = multiple
+                ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
+                : t("reason");
+              const reason = instruction.as_needed_for?.display;
+              // Out of focus, a chosen reason is a line of text, as the note.
+              if (reason && !active && reasonOpen !== step) {
+                return locked ? (
+                  <p key={step} className="py-1.5 text-sm wrap-anywhere">
+                    <span className="font-medium">{`${label}:`}</span> {reason}
+                  </p>
+                ) : (
+                  <button
+                    key={step}
+                    type="button"
+                    data-medication-preview
+                    className="focus-visible:ring-ring/50 flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
+                    onClick={() => {
+                      setReasonOpen(step);
+                      onActivate();
+                    }}
+                  >
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      <span className="font-medium">{`${label}:`}</span>{" "}
+                      {reason}
+                    </span>
+                    <span className="sr-only">{t("edit")}</span>
+                  </button>
+                );
+              }
+              return (
+                <Field key={step}>
+                  <FieldLabel>{label}</FieldLabel>
+                  <ValueSetSelect
+                    system="system-as-needed-reason"
+                    value={instruction.as_needed_for || null}
+                    placeholder={t("select_prn_reason")}
+                    open={reasonOpen === step}
+                    onOpenChange={(open) => setReasonOpen(open ? step : null)}
+                    onSelect={(value) =>
+                      updateStep(step, { as_needed_for: value || undefined })
+                    }
+                    disabled={locked}
+                  />
+                </Field>
+              );
+            })}
             {medication.note && !active && disabled ? (
               // A disabled form shows the note as text, not to be edited.
               <p className="py-1.5 text-sm wrap-anywhere">
@@ -471,7 +500,7 @@ export function DesktopMedicationRows({
             ) : medication.note && !active ? (
               <button
                 type="button"
-                data-medication-note-preview
+                data-medication-preview
                 className="focus-visible:ring-ring/50 flex w-full cursor-text items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
                 onClick={() => {
                   setEditNote(true);

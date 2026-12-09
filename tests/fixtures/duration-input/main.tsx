@@ -3,9 +3,11 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 
+import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput";
 import { DurationInput } from "@/components/Medicine/DurationInput";
 
 import {
+  MedicationRequestDosageInstruction,
   orderRange,
   TimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -34,12 +36,22 @@ function Fixture() {
     : params.has("duration")
       ? { type: "duration", value: { value: "5", unit: "d" } }
       : orderRange(1, 3);
+  const [frequency, setFrequency] =
+    useState<MedicationRequestDosageInstruction>({ as_needed_boolean: false });
   const [doses, setDoses] = useState<(TimingBounds | undefined)[]>([
     first,
     undefined,
   ]);
   return (
     <main className="flex w-80 flex-col gap-4 p-2">
+      <section aria-label="Frequency">
+        <DosageFrequencyInput
+          dosageInstruction={frequency}
+          onDosageInstructionChange={(updates) =>
+            setFrequency((current) => ({ ...current, ...updates }))
+          }
+        />
+      </section>
       {doses.map((bounds, index) => (
         <section key={index} aria-label={`Dose ${index + 1}`}>
           <DurationInput

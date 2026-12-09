@@ -151,6 +151,8 @@ export function DosageFrequencyInput({
       value={currentValue}
       onChange={handleChange}
       onSearch={setSearchQuery}
+      // Every opening starts from the whole list, not the last search.
+      onOpenChange={(open) => open && setSearchQuery("")}
       placeholder={t("frequency_placeholder")}
       inputPlaceholder={t("frequency_input_placeholder")}
       noOptionsMessage={t("no_frequency_found")}
@@ -159,6 +161,7 @@ export function DosageFrequencyInput({
       popoverContentClassName="w-80"
       showClearButton={false}
       selectedLabel={(option) => shortFrequencyLabel(option.label)}
+      autoHighlight
     />
   );
 }

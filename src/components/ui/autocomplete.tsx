@@ -64,6 +64,8 @@ interface AutocompleteProps {
   /** What the field shows for the picked option, when shorter than its
    *  label; the full label stays in the list and the field's tooltip. */
   selectedLabel?: (option: AutoCompleteOption) => string;
+  /** While searching, highlight the first match, so Enter picks it. */
+  autoHighlight?: boolean;
 }
 
 export default function Autocomplete({
@@ -87,6 +89,7 @@ export default function Autocomplete({
   ref,
   shortcutId,
   selectedLabel,
+  autoHighlight = false,
   ...props
 }: AutocompleteProps) {
   const { t } = useTranslation();
@@ -104,7 +107,12 @@ export default function Autocomplete({
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (!nextOpen) setQuery("");
+    if (!nextOpen) {
+      // The search box empties on close, so the list it filtered must too:
+      // else, reopened, it still shows only what matched the last search.
+      setQuery("");
+      onSearch?.("");
+    }
     onOpenChange?.(nextOpen);
   };
 
@@ -207,6 +215,7 @@ export default function Autocomplete({
       inline={isMobile}
       disabled={disabled}
       filter={onSearch ? null : undefined}
+      autoHighlight={autoHighlight && !!query}
       isItemEqualToValue={(option, selected) => option.value === selected.value}
       onInputValueChange={(nextQuery, details) => {
         setQuery(nextQuery);

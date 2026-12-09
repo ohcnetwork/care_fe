@@ -188,3 +188,41 @@ test("the list shows every suggestion without scrolling", async ({ page }) => {
     popover(page).getByRole("button", { name: "1 month" }),
   ).toBeInViewport({ ratio: 1 });
 });
+
+test("after picking a frequency by search, reopening lists them all", async ({
+  page,
+}) => {
+  await page.goto("/__duration-test/index.html");
+  const trigger = page
+    .getByRole("region", { name: "Frequency" })
+    .getByRole("combobox");
+  await trigger.click();
+  await page.keyboard.type("sos");
+  await page.getByRole("option", { name: "SOS (As needed)" }).click();
+  await expect(trigger).toHaveText(/SOS/);
+  await trigger.click();
+  await expect(
+    page.getByRole("option", { name: "1-0-1 (Twice a day)" }),
+  ).toBeVisible();
+});
+
+test("typing a frequency and pressing Enter picks the first match", async ({
+  page,
+}) => {
+  await page.goto("/__duration-test/index.html");
+  const trigger = page
+    .getByRole("region", { name: "Frequency" })
+    .getByRole("combobox");
+  const search = page.getByPlaceholder("Type eg. 1-0-1, SOS, Q6H");
+  await trigger.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.type("sos");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveText(/^SOS/);
+
+  await trigger.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.type("1-0-1");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveText(/^1-0-1/);
+});
