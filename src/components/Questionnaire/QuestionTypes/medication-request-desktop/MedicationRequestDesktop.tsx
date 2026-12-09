@@ -34,6 +34,8 @@ import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/product
 import { QuestionValidationError } from "@/types/questionnaire/batch";
 import { UserReadMinimal } from "@/types/user/user";
 
+import { cn } from "@/lib/utils";
+
 import { DesktopMedicationPicker } from "./DesktopMedicationPicker";
 import { DesktopMedicationRows } from "./DesktopMedicationRows";
 import { DesktopOptionsSheet, OptionsTarget } from "./DesktopOptionsSheet";
@@ -72,6 +74,40 @@ function isTypingTarget(target: EventTarget | null) {
     target instanceof HTMLElement &&
     (target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName))
   );
+}
+
+/** The nearest ancestor of `element` that scrolls vertically. */
+function scrollParentOf(element: HTMLElement) {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    if (
+      /(auto|scroll)/.test(getComputedStyle(node).overflowY) &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      return node;
+    }
+  }
+  return null;
+}
+
+/**
+ * Scrolls `field` into view, then further up when the sticky add bar covers
+ * its medicine, so the whole medicine shows above the bar where it fits.
+ */
+function revealField(field: HTMLElement, bar: HTMLElement | null) {
+  field.scrollIntoView({ block: "nearest" });
+  if (!bar) return;
+  const parent = scrollParentOf(field);
+  const row = (field.closest("tbody") ?? field).getBoundingClientRect();
+  const top = parent?.getBoundingClientRect().top ?? 0;
+  const gap = 12;
+  // Keep the field itself on screen when its medicine is taller than the view.
+  const overlap = Math.min(
+    row.bottom - bar.getBoundingClientRect().top + gap,
+    field.getBoundingClientRect().top - top - gap,
+  );
+  if (overlap <= 0) return;
+  if (parent) parent.scrollBy({ top: overlap });
+  else window.scrollBy({ top: overlap });
 }
 
 /** The index of the medicine an element sits in. */
@@ -127,6 +163,7 @@ export function MedicationRequestDesktop({
   const baseId = useId();
   const searchId = `${baseId}-search`;
   const gridRef = useRef<HTMLDivElement>(null);
+  const addBarRef = useRef<HTMLDivElement>(null);
   const idPrefix = (index: number) => `${baseId}-med-${index}`;
   const doseId = (index: number, step: number) =>
     `${idPrefix(index)}-${step}-dose`;
@@ -162,7 +199,7 @@ export function MedicationRequestDesktop({
     field.focus();
     // A product starts with a dose: typing replaces it.
     if (field instanceof HTMLInputElement) field.select();
-    field.scrollIntoView({ block: "nearest" });
+    revealField(field, addBarRef.current);
   });
 
   useEffect(() => () => clearTimeout(duplicateTimer.current), []);
@@ -289,8 +326,9 @@ export function MedicationRequestDesktop({
           `[data-col="dose"] :is(${FOCUSABLE})`,
         ) ??
         row?.querySelector<HTMLElement>(FOCUSABLE);
-      control?.focus();
-      control?.scrollIntoView({ block: "nearest" });
+      if (!control) return;
+      control.focus();
+      revealField(control, addBarRef.current);
     });
   };
 
@@ -440,32 +478,49 @@ export function MedicationRequestDesktop({
           </EmptyHeader>
         </Empty>
       )}
+      {/* As in the CareUI template: the requester and the note under the
+          list, and the add field in a bar that stays at the bottom of the
+          screen while the list scrolls past. */}
+      {(medications.length > 0 || note) && (
+        <div className="@container">
+          <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-start">
+            {medications.length > 0 && (
+              <Field className="@3xl:w-72 @3xl:shrink-0">
+                <FieldLabel>{t("requester_for_all_entries")}</FieldLabel>
+                <UserSelector
+                  selected={sharedRequester}
+                  onChange={onCopyRequesterToAll}
+                  placeholder={t("select_requester")}
+                  facilityId={facilityId}
+                  disabled={disabled}
+                />
+              </Field>
+            )}
+            {note && <div className="min-w-0 flex-1">{note}</div>}
+          </div>
+        </div>
+      )}
       {canAdd && (
-        <DesktopMedicationPicker
-          id={searchId}
-          placeholder={addPlaceholder}
-          disabled={disabled}
-          facilityId={facilityId}
-          isProductListed={(product) => productIndex(product) >= 0}
-          isCodeListed={(code) => codeIndex(code) >= 0}
-          onPickProduct={pickProduct}
-          onPickCode={pickCode}
-          autoOpen={autoOpenAdd && !disabled && medications.length === 0}
-        />
-      )}
-      {medications.length > 1 && (
-        <Field className="max-w-sm">
-          <FieldLabel>{t("requester_for_all_entries")}</FieldLabel>
-          <UserSelector
-            selected={sharedRequester}
-            onChange={onCopyRequesterToAll}
-            placeholder={t("select_requester")}
-            facilityId={facilityId}
+        <div
+          ref={addBarRef}
+          className={cn(
+            medications.length > 0 &&
+              "sticky bottom-0 z-20 -mx-2 border-t border-border bg-soft-background/95 px-2 py-3 backdrop-blur md:-mx-3 md:px-3",
+          )}
+        >
+          <DesktopMedicationPicker
+            id={searchId}
+            placeholder={addPlaceholder}
             disabled={disabled}
+            facilityId={facilityId}
+            isProductListed={(product) => productIndex(product) >= 0}
+            isCodeListed={(code) => codeIndex(code) >= 0}
+            onPickProduct={pickProduct}
+            onPickCode={pickCode}
+            autoOpen={autoOpenAdd && !disabled && medications.length === 0}
           />
-        </Field>
+        </div>
       )}
-      {note}
       <DesktopOptionsSheet
         medications={medications}
         target={optionsTarget}
