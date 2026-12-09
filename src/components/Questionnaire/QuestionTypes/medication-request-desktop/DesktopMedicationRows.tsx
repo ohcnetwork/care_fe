@@ -305,6 +305,7 @@ export function DesktopMedicationRows({
               <StackedLabel>{t("frequency")}</StackedLabel>
               <DosageFrequencyInput
                 dosageInstruction={instruction}
+                defaultDuration={step === 0}
                 onDosageInstructionChange={(updates) =>
                   updateStep(step, updates)
                 }
@@ -320,6 +321,7 @@ export function DesktopMedicationRows({
               <StackedLabel>{t("duration")}</StackedLabel>
               <DurationInput
                 value={getTimingBounds(instruction.timing?.repeat)}
+                previous={getTimingBounds(steps[step - 1]?.timing?.repeat)}
                 onChange={(next) =>
                   updateStep(step, durationToDosageUpdates(instruction, next), {
                     unconfirmed_period_indexes: unconfirmedAfterDurationPick(
@@ -443,7 +445,7 @@ export function DesktopMedicationRows({
         >
           <div className="flex flex-col gap-2">
             {asNeededSteps.map(({ instruction, step }) => (
-              <Field key={step} className="max-w-md">
+              <Field key={step}>
                 <FieldLabel>
                   {multiple
                     ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
@@ -483,18 +485,26 @@ export function DesktopMedicationRows({
                 <span className="sr-only">{t("edit_note")}</span>
               </button>
             ) : (
-              <Textarea
-                rows={1}
-                aria-label={`${t("note")}, ${name}`}
-                placeholder={t("add_note")}
-                value={medication.note ?? ""}
-                ref={editNote ? focusNoteAtEnd : undefined}
-                onBlur={() => setEditNote(false)}
-                // As in the mobile card: an inactive order keeps its note editable.
-                disabled={!!disabled}
-                onChange={(event) => onUpdate({ note: event.target.value })}
-                className="bg-background min-h-10 resize-none"
-              />
+              <Field>
+                <FieldLabel htmlFor={`${idPrefix}-note`}>
+                  {t("note")}
+                </FieldLabel>
+                {/* Grows with the note (field-sizing-content), up to ten
+                    lines, then scrolls. */}
+                <Textarea
+                  id={`${idPrefix}-note`}
+                  rows={1}
+                  aria-label={`${t("note")}, ${name}`}
+                  placeholder={t("add_note")}
+                  value={medication.note ?? ""}
+                  ref={editNote ? focusNoteAtEnd : undefined}
+                  onBlur={() => setEditNote(false)}
+                  // As in the mobile card: an inactive order keeps its note editable.
+                  disabled={!!disabled}
+                  onChange={(event) => onUpdate({ note: event.target.value })}
+                  className="bg-background max-h-56 min-h-10 resize-none"
+                />
+              </Field>
             )}
           </div>
         </TableCell>

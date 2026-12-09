@@ -20,14 +20,25 @@ import {
   dateOnlyToIso,
   decodeDurationValue,
   DURATION_UNIT_LABELS,
+  type DurationView,
   formatDurationLabel,
   formatTimingBounds,
   generateDurationSuggestions,
+  nextPeriodStart,
+  nextRangeStart,
+  nextRangeUnit,
+  orderRange,
   parseDurationString,
+  RANGE_UNITS,
+  rangeDraftError,
+  type RangeUnit,
+  rangeUnitTitle,
   TimingBounds,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import { parseLocalDate } from "@/Utils/utils";
+
+import { stepRangeValue } from "@/components/Medicine/DurationInput";
 
 import { MobileDateRangePanel } from "./MobileDateRangePanel";
 import { MobileDrawerHeader } from "./MobileDrawerHeader";
@@ -35,21 +46,8 @@ import { MobileOptionList } from "./MobileOptionList";
 import { MobilePickFooter } from "./MobilePickFooter";
 import { MobileSegmentedButtons } from "./MobileSegmentedButtons";
 
-export type DurationView = "list" | "range" | "period";
-
-// The desktop range editor offers day-granularity units only.
-const RANGE_UNITS = ["d", "wk", "mo"] as const;
-type RangeUnit = (typeof RANGE_UNITS)[number];
-
 const durationKey = (duration: BoundsDuration) =>
   `${duration.value}-${duration.unit}`;
-
-/** Where a duration opens: in the editor of the bound it already holds. */
-export function initialDurationView(value?: TimingBounds): DurationView {
-  if (value?.type === "range") return "range";
-  if (value?.type === "period") return "period";
-  return "list";
-}
 
 interface MobileDurationPanelProps {
   value?: TimingBounds;
@@ -63,6 +61,9 @@ interface MobileDurationPanelProps {
   onBack?: () => void;
   error?: ReactNode;
   warning?: ReactNode;
+  /** The dose before's bound, in a taper: a day range or fixed dates there
+   *  continue here, starting where it ends. */
+  previous?: TimingBounds;
 }
 
 /**
@@ -79,18 +80,19 @@ export function MobileDurationPanel({
   onBack,
   error,
   warning,
+  previous,
 }: MobileDurationPanelProps) {
   const { t } = useTranslation();
   const id = useId();
   const [search, setSearch] = useState("");
   const [low, setLow] = useState(
-    value?.type === "range" ? value.value.low.value : "5",
+    value?.type === "range" ? value.value.low.value : nextRangeStart(previous),
   );
   const [high, setHigh] = useState(
-    value?.type === "range" ? value.value.high.value : "7",
+    value?.type === "range" ? value.value.high.value : "",
   );
-  const [unit, setUnit] = useState<RangeUnit>(
-    value?.type === "range" ? (value.value.high.unit as RangeUnit) : "d",
+  const [unit, setUnit] = useState<RangeUnit>(() =>
+    nextRangeUnit(value?.type === "range" ? value : previous),
   );
 
   const suggestions = useMemo(
@@ -111,13 +113,9 @@ export function MobileDurationPanel({
     return parsed;
   }, [search, suggestions]);
 
-  const rangeBounds: TimingBounds = {
-    type: "range",
-    value: {
-      low: { value: String(Number(low)), unit },
-      high: { value: String(Number(high)), unit },
-    },
-  };
+  const rangeBounds = orderRange(Number(low), Number(high), unit);
+  const rangeError = rangeDraftError(low, high, unit);
+  const rangeErrorId = `${id}-range-error`;
   const rangeValid =
     low !== "" && high !== "" && validateTimingBounds(rangeBounds) === null;
 
@@ -133,32 +131,64 @@ export function MobileDurationPanel({
         <DrawerBody className="flex flex-col gap-4 pt-0">
           <div className="grid grid-cols-2 gap-3">
             <Field>
-              <FieldLabel htmlFor={`${id}-low`}>{t("start")}</FieldLabel>
+              <FieldLabel htmlFor={`${id}-low`}>
+                {t("range_from", { unit: rangeUnitTitle(unit).toLowerCase() })}
+              </FieldLabel>
               <Input
                 id={`${id}-low`}
                 inputMode="numeric"
                 enterKeyHint="next"
+                placeholder={t("eg_value", { value: 1 })}
+                autoFocus={!low}
+                aria-invalid={rangeError?.field === "low"}
+                aria-describedby={
+                  rangeError?.field === "low" ? rangeErrorId : undefined
+                }
                 value={low}
+                onKeyDown={(event) => stepRangeValue(event, low, setLow)}
+                aria-keyshortcuts="ArrowUp ArrowDown"
                 onChange={(event) =>
                   setLow(event.target.value.replace(/\D/g, ""))
                 }
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${id}-high`}>{t("end")}</FieldLabel>
+              <FieldLabel htmlFor={`${id}-high`}>
+                {t("range_to", { unit: rangeUnitTitle(unit).toLowerCase() })}
+              </FieldLabel>
               <Input
                 id={`${id}-high`}
                 inputMode="numeric"
                 enterKeyHint="done"
+                placeholder={t("eg_value", { value: 3 })}
+                autoFocus={!!low}
+                aria-invalid={rangeError?.field === "high"}
+                aria-describedby={
+                  rangeError?.field === "high" ? rangeErrorId : undefined
+                }
                 value={high}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && rangeValid) onPick(rangeBounds);
+                  stepRangeValue(event, high, setHigh, low);
+                }}
+                aria-keyshortcuts="ArrowUp ArrowDown"
                 onChange={(event) =>
                   setHigh(event.target.value.replace(/\D/g, ""))
                 }
               />
             </Field>
           </div>
+          {rangeError && (
+            <p
+              id={rangeErrorId}
+              role="alert"
+              className="text-destructive -mt-2 text-sm"
+            >
+              {t(rangeError.key, rangeError.values)}
+            </p>
+          )}
           <MobileSegmentedButtons<RangeUnit>
-            label={t("duration")}
+            label={t("unit")}
             value={unit}
             onChange={setUnit}
             options={RANGE_UNITS.map((option) => ({
@@ -166,13 +196,13 @@ export function MobileDurationPanel({
               label: DURATION_UNIT_LABELS[option].plural,
             }))}
           />
-          <FieldDescription>
-            {t("duration_range_help", {
-              low: low || "—",
-              high: high || "—",
-              unit: DURATION_UNIT_LABELS[unit].plural,
-            })}
-          </FieldDescription>
+          {previous?.type === "range" && (
+            <FieldDescription>
+              {t("dose_before_runs", {
+                duration: formatTimingBounds(previous),
+              })}
+            </FieldDescription>
+          )}
         </DrawerBody>
         <MobilePickFooter
           status={rangeValid ? formatTimingBounds(rangeBounds) : ""}
@@ -199,7 +229,9 @@ export function MobileDurationPanel({
                   from: parseLocalDate(dateOnly(value.value.start)),
                   to: parseLocalDate(dateOnly(value.value.end)),
                 }
-              : undefined
+              : nextPeriodStart(previous)
+                ? { from: nextPeriodStart(previous) }
+                : undefined
           }
           onApply={({ from, to }) =>
             onPick({

@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Clock,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import {
   DateRangePicker,
   type DateRangeValue,
 } from "@/components/ui/date-range-picker";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -33,10 +34,20 @@ import {
   dateOnlyToIso,
   decodeDurationValue,
   DURATION_UNIT_LABELS,
+  type DurationView,
   formatDurationLabel,
   formatTimingBounds,
   generateDurationSuggestions,
+  initialDurationView,
+  nextPeriodStart,
+  nextRangeStart,
+  nextRangeUnit,
+  orderRange,
   parseDurationString,
+  RANGE_UNITS,
+  rangeDraftError,
+  type RangeUnit,
+  rangeUnitTitle,
   TimingBounds,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -48,14 +59,27 @@ interface DurationInputProps {
   disabled?: boolean;
   hasError?: boolean;
   className?: string;
+  /** The dose before's bound, in a taper: a day range or fixed dates there
+   *  open this one on the same editor, starting where it ends. */
+  previous?: TimingBounds;
 }
 
-// The dropdown shows duration suggestions, or hosts the range / period editors.
-type View = "list" | "range" | "period";
-
-// Range UI offers day-granularity units only (matches the design).
-const RANGE_UNITS = ["d", "wk", "mo"] as const;
-type RangeUnit = (typeof RANGE_UNITS)[number];
+/**
+ * ↑ / ↓ in a range box: one more or one less, never below 1. An empty box
+ * starts at `empty` (To starts at From).
+ */
+export function stepRangeValue(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  value: string,
+  set: (next: string) => void,
+  empty = "1",
+) {
+  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+  event.preventDefault();
+  if (value === "") return set(empty || "1");
+  const step = event.key === "ArrowUp" ? 1 : -1;
+  set(String(Math.max(1, Number(value) + step)));
+}
 
 const BOUND_ICONS = {
   duration: Clock,
@@ -69,9 +93,11 @@ const BOUND_ICONS = {
  * Built on {@link ComboboxInput}: the field is a native input where the user
  * types a duration ("5 days") and picks from suggestions, exactly like the
  * dosage field. Two dedicated, visually distinct rows switch to a day-range
- * (`bounds_range`) or fixed start/end dates (`bounds_period`). Reopening a field
- * that already holds a range or period drops straight into that editor, seeded
- * with the current value. The three bounds are mutually exclusive.
+ * (`bounds_range`, days of the order: "Day 4–6") or fixed start/end dates
+ * (`bounds_period`). Reopening a field that already holds a range or period
+ * drops straight into that editor, seeded with the current value; an empty one
+ * after a dose with a range or dates continues it. The three bounds are
+ * mutually exclusive.
  */
 export function DurationInput({
   value,
@@ -79,20 +105,22 @@ export function DurationInput({
   disabled = false,
   hasError = false,
   className,
+  previous,
 }: DurationInputProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const id = useId();
 
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<DurationView>("list");
   // While the user is actively typing, the field shows their query; otherwise
   // it shows the committed bound's summary.
   const [typing, setTyping] = useState(false);
   const [search, setSearch] = useState("");
 
-  // Range editor drafts.
-  const [rLow, setRLow] = useState("5");
-  const [rHigh, setRHigh] = useState("7");
+  // Range editor drafts: from day, to day (or hour, week, month).
+  const [rLow, setRLow] = useState("");
+  const [rHigh, setRHigh] = useState("");
   const [rUnit, setRUnit] = useState<RangeUnit>("d");
 
   const inputValue = typing ? search : value ? formatTimingBounds(value) : "";
@@ -123,20 +151,22 @@ export function DurationInput({
 
   // Same rule the submit gate enforces, so the editor and validation agree.
   const rangeValid =
-    validateTimingBounds({
-      type: "range",
-      value: {
-        low: { value: rLow, unit: rUnit },
-        high: { value: rHigh, unit: rUnit },
-      },
-    }) === null;
+    rLow !== "" &&
+    rHigh !== "" &&
+    validateTimingBounds(orderRange(Number(rLow), Number(rHigh), rUnit)) ===
+      null;
+
+  const rangeError = rangeDraftError(rLow, rHigh, rUnit);
+  const rangeErrorId = `${id}-range-error`;
 
   const seedRange = () => {
-    if (value?.type === "range") {
-      setRLow(value.value.low.value);
-      setRHigh(value.value.high.value);
-      setRUnit(value.value.high.unit as RangeUnit);
-    }
+    setRLow(
+      value?.type === "range"
+        ? value.value.low.value
+        : nextRangeStart(previous),
+    );
+    setRHigh(value?.type === "range" ? value.value.high.value : "");
+    setRUnit(nextRangeUnit(value?.type === "range" ? value : previous));
   };
 
   const periodValue: DateRangeValue | undefined =
@@ -145,19 +175,16 @@ export function DurationInput({
           from: parseLocalDate(dateOnly(value.value.start)),
           to: parseLocalDate(dateOnly(value.value.end)),
         }
-      : undefined;
+      : nextPeriodStart(previous)
+        ? { from: nextPeriodStart(previous) }
+        : undefined;
 
   // Preload the editor matching the current bound when the dropdown opens.
   const preloadView = () => {
     if (typing) return;
-    if (value?.type === "range") {
-      seedRange();
-      setView("range");
-    } else if (value?.type === "period") {
-      setView("period");
-    } else {
-      setView("list");
-    }
+    const next = initialDurationView(value, previous);
+    if (next === "range") seedRange();
+    setView(next);
   };
 
   const reset = () => {
@@ -184,13 +211,7 @@ export function DurationInput({
 
   const commitRange = () => {
     if (!rangeValid) return;
-    onChange({
-      type: "range",
-      value: {
-        low: { value: String(Number(rLow)), unit: rUnit },
-        high: { value: String(Number(rHigh)), unit: rUnit },
-      },
-    });
+    onChange(orderRange(Number(rLow), Number(rHigh), rUnit));
     setOpen(false);
     reset();
   };
@@ -250,7 +271,8 @@ export function DurationInput({
     >
       {view === "list" && (
         <>
-          <div className="sm:max-h-56 overflow-y-auto py-1">
+          {/* Room for every suggestion (at most seven), so none is cut off. */}
+          <div className="sm:max-h-72 overflow-y-auto py-1">
             {customDuration && (
               <Button
                 variant="ghost"
@@ -319,7 +341,8 @@ export function DurationInput({
       )}
 
       {view === "range" && (
-        <>
+        // One block, so the popover's gap doesn't open space under the back row.
+        <div className="flex flex-col">
           <Button
             variant="ghost"
             type="button"
@@ -329,55 +352,102 @@ export function DurationInput({
             <ChevronLeft className="size-4 text-muted-foreground" />
             {t("duration_range_title")}
           </Button>
-          <div className="flex flex-col gap-3 p-3.5">
-            <div className="flex items-center gap-2">
-              <Input
-                type="text"
-                inputMode="numeric"
-                aria-label={t("start")}
-                value={rLow}
-                onChange={(e) => setRLow(e.target.value.replace(/\D/g, ""))}
-                className="w-12 text-center text-sm"
-              />
-              <span className="text-muted-foreground">–</span>
-              <Input
-                type="text"
-                inputMode="numeric"
-                aria-label={t("end")}
-                value={rHigh}
-                onChange={(e) => setRHigh(e.target.value.replace(/\D/g, ""))}
-                className="w-12 text-center text-sm"
-              />
-              <Select
-                value={rUnit}
-                onValueChange={(u: RangeUnit) => setRUnit(u)}
+          <form
+            className="flex flex-col gap-3 p-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              commitRange();
+            }}
+          >
+            <div className="grid grid-cols-3 gap-2">
+              <Field className="gap-1.5">
+                <FieldLabel htmlFor={`${id}-from`}>
+                  {t("range_from", {
+                    unit: rangeUnitTitle(rUnit).toLowerCase(),
+                  })}
+                </FieldLabel>
+                <Input
+                  id={`${id}-from`}
+                  inputMode="numeric"
+                  placeholder={t("eg_value", { value: 1 })}
+                  autoFocus={!rLow}
+                  aria-invalid={rangeError?.field === "low"}
+                  aria-describedby={
+                    rangeError?.field === "low" ? rangeErrorId : undefined
+                  }
+                  value={rLow}
+                  onKeyDown={(e) => stepRangeValue(e, rLow, setRLow)}
+                  aria-keyshortcuts="ArrowUp ArrowDown"
+                  onChange={(e) => setRLow(e.target.value.replace(/\D/g, ""))}
+                  className="text-sm tabular-nums"
+                />
+              </Field>
+              <Field className="gap-1.5">
+                <FieldLabel htmlFor={`${id}-to`}>
+                  {t("range_to", { unit: rangeUnitTitle(rUnit).toLowerCase() })}
+                </FieldLabel>
+                <Input
+                  id={`${id}-to`}
+                  inputMode="numeric"
+                  placeholder={t("eg_value", { value: 3 })}
+                  autoFocus={!!rLow}
+                  aria-invalid={rangeError?.field === "high"}
+                  aria-describedby={
+                    rangeError?.field === "high" ? rangeErrorId : undefined
+                  }
+                  value={rHigh}
+                  onKeyDown={(e) => stepRangeValue(e, rHigh, setRHigh, rLow)}
+                  aria-keyshortcuts="ArrowUp ArrowDown"
+                  onChange={(e) => setRHigh(e.target.value.replace(/\D/g, ""))}
+                  className="text-sm tabular-nums"
+                />
+              </Field>
+              <Field className="gap-1.5">
+                <FieldLabel htmlFor={`${id}-unit`}>{t("unit")}</FieldLabel>
+                <Select
+                  value={rUnit}
+                  onValueChange={(unit: RangeUnit) => setRUnit(unit)}
+                >
+                  <SelectTrigger id={`${id}-unit`} className="w-full text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RANGE_UNITS.map((unit) => (
+                      <SelectItem key={unit} value={unit}>
+                        {DURATION_UNIT_LABELS[unit].plural}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            {rangeError && (
+              <p
+                id={rangeErrorId}
+                role="alert"
+                className="text-xs text-destructive"
               >
-                <SelectTrigger className="flex-1 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RANGE_UNITS.map((u) => (
-                    <SelectItem key={u} value={u}>
-                      {DURATION_UNIT_LABELS[u].plural}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {t("duration_range_help", {
-                low: rLow || "—",
-                high: rHigh || "—",
-                unit: DURATION_UNIT_LABELS[rUnit].plural,
-              })}
-            </div>
-          </div>
-          <div className="flex justify-end border-t px-3 py-2.5">
-            <Button size="sm" onClick={commitRange} disabled={!rangeValid}>
-              {t("done")}
+                {t(rangeError.key, rangeError.values)}
+              </p>
+            )}
+            {previous?.type === "range" && (
+              <p className="text-xs text-muted-foreground">
+                {t("dose_before_runs", {
+                  duration: formatTimingBounds(previous),
+                })}
+              </p>
+            )}
+            <Button type="submit" size="sm" disabled={!rangeValid}>
+              {rangeValid
+                ? t("set_duration_to", {
+                    duration: formatTimingBounds(
+                      orderRange(Number(rLow), Number(rHigh), rUnit),
+                    ),
+                  })
+                : t("set_range")}
             </Button>
-          </div>
-        </>
+          </form>
+        </div>
       )}
 
       {view === "period" && (

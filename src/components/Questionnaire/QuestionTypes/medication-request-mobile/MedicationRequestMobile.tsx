@@ -15,8 +15,10 @@ import { isDurationDisabled } from "@/components/Questionnaire/QuestionTypes/med
 import { Code } from "@/types/base/code/code";
 import {
   displayMedicationName,
+  type DurationView,
   getTimingBounds,
   INACTIVE_MEDICATION_STATUSES,
+  initialDurationView,
   MEDICATION_REQUEST_INTENT,
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
@@ -37,11 +39,7 @@ import {
 import { MobileAddBar } from "./MobileAddBar";
 import { MobileDosePanel } from "./MobileDosePanel";
 import { MobileDrawerHeader } from "./MobileDrawerHeader";
-import {
-  DurationView,
-  initialDurationView,
-  MobileDurationPanel,
-} from "./MobileDurationPanel";
+import { MobileDurationPanel } from "./MobileDurationPanel";
 import { MobileFrequencyPanel } from "./MobileFrequencyPanel";
 import { MobileField, MobileMedicationCard } from "./MobileMedicationCard";
 import { MobileMedicationRow } from "./MobileMedicationRow";
@@ -403,13 +401,20 @@ export function MedicationRequestMobile({
     announce(t("dosage_step_removed", { number: step + 1, name }));
   };
 
+  /** The bound of the dose before `step`, which a day range or dates continue. */
+  const previousBounds = (step: number) =>
+    getTimingBounds(medication?.dosage_instruction[step - 1]?.timing?.repeat);
+
   const openField = (field: MobileField, step: number) => {
     const instruction = medication?.dosage_instruction[step];
     if (field === "duration") {
       openDrawer({
         kind: "duration",
         step,
-        view: initialDurationView(getTimingBounds(instruction?.timing?.repeat)),
+        view: initialDurationView(
+          getTimingBounds(instruction?.timing?.repeat),
+          previousBounds(step),
+        ),
       });
     } else if (field === "administration") {
       openDrawer({ kind: "administration", step, view: "menu" });
@@ -431,7 +436,10 @@ export function MedicationRequestMobile({
         kind: "duration",
         step,
         guided: true,
-        view: initialDurationView(getTimingBounds(instruction.timing?.repeat)),
+        view: initialDurationView(
+          getTimingBounds(instruction.timing?.repeat),
+          previousBounds(step),
+        ),
       });
     } else {
       setDrawer({ kind: next, step, guided: true } as DrawerState);
@@ -511,6 +519,7 @@ export function MedicationRequestMobile({
           <MobileFrequencyPanel
             key={`${drawerKey}-frequency`}
             dosageInstruction={instruction}
+            defaultDuration={step === 0}
             description={description}
             onChange={(updates) => updateStep(step, updates)}
             onPicked={(updates) =>
@@ -569,6 +578,7 @@ export function MedicationRequestMobile({
           <MobileDurationPanel
             key={`${drawerKey}-duration`}
             value={getTimingBounds(instruction.timing?.repeat)}
+            previous={previousBounds(step)}
             view={drawer.view}
             onViewChange={(view) => setDrawer({ ...drawer, view })}
             description={description}

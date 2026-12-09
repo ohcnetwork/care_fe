@@ -32,7 +32,7 @@ export function MobileSegmentedButtons<T extends string>({
             variant={pressed ? "secondary" : "outline"}
             aria-pressed={pressed}
             disabled={disabled}
-            className="min-w-0"
+            className="min-w-0 px-2"
             onClick={() => onChange(option.value)}
           >
             <span className="truncate">{option.label}</span>

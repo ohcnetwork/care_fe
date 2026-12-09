@@ -370,7 +370,9 @@ export function MedicationRequestDesktop({
                 <TableHead className="border-e @6xl:w-1/5">
                   {t("medicine")}
                 </TableHead>
-                <TableHead className="w-48 border-e @6xl:w-60">
+                {/* As narrow as a dose range, its short unit and the add
+                    step button allow: "250–500 mg", "1–2 tablets". */}
+                <TableHead className="w-48 border-e">
                   {t("dose")}
                   <span aria-hidden="true" className="text-destructive">
                     *
@@ -382,7 +384,9 @@ export function MedicationRequestDesktop({
                     *
                   </span>
                 </TableHead>
-                <TableHead className="w-40 border-e @6xl:w-44">
+                {/* Fixed dates: "28 Nov – 2 Dec", and from a 72rem table
+                    "28 Dec 2026 – 2 Jan 2027". */}
+                <TableHead className="w-44 border-e @6xl:w-60">
                   {t("duration")}
                 </TableHead>
                 <TableHead className="w-36 border-e @6xl:w-auto">

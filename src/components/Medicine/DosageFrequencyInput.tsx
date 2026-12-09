@@ -5,7 +5,10 @@ import { cn } from "@/lib/utils";
 
 import Autocomplete from "@/components/ui/autocomplete";
 
-import { getFrequencyOptions } from "@/components/Medicine/frequencyOptions";
+import {
+  getFrequencyOptions,
+  shortFrequencyLabel,
+} from "@/components/Medicine/frequencyOptions";
 
 import {
   fhirDosageToFrequencyValue,
@@ -24,16 +27,21 @@ interface DosageFrequencyInputProps {
   disabled?: boolean;
   hasError?: boolean;
   className?: string;
+  /** Give a dose without a duration the frequency's default (1 day). Off
+   *  for a taper's later doses, whose duration continues the dose before. */
+  defaultDuration?: boolean;
 }
 
 /**
  * The dosage instruction changes for a frequency value ("1-0-1", "SOS",
  * "Q6H", or free text; "" clears it). Shared by the frequency field and the
  * mobile frequency picker so both map values to FHIR timing the same way.
+ * Without `defaultDuration`, a dose with no duration is left without one.
  */
 export function frequencyValueToUpdates(
   value: string,
   dosageInstruction: MedicationRequestDosageInstruction,
+  defaultDuration = true,
 ): Partial<MedicationRequestDosageInstruction> {
   if (!value) {
     // Cleared
@@ -76,15 +84,16 @@ export function frequencyValueToUpdates(
   // empty/"0" sentinel, so an unset duration falls back to the preset's
   // default instead of clobbering it with a cleared value.
   const existingBounds = getTimingBounds(dosageInstruction.timing?.repeat);
-  const timing = existingBounds
-    ? {
-        ...fhirMapping.timing,
-        repeat: {
-          ...fhirMapping.timing.repeat,
-          ...timingBoundsToRepeat(existingBounds),
-        },
-      }
-    : fhirMapping.timing;
+  const timing =
+    existingBounds || !defaultDuration
+      ? {
+          ...fhirMapping.timing,
+          repeat: {
+            ...fhirMapping.timing.repeat,
+            ...timingBoundsToRepeat(existingBounds),
+          },
+        }
+      : fhirMapping.timing;
   return {
     timing,
     as_needed_boolean: false,
@@ -107,6 +116,7 @@ export function DosageFrequencyInput({
   disabled = false,
   hasError = false,
   className,
+  defaultDuration = true,
 }: DosageFrequencyInputProps) {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
@@ -132,7 +142,7 @@ export function DosageFrequencyInput({
 
   const handleChange = (value: string) =>
     onDosageInstructionChange(
-      frequencyValueToUpdates(value, dosageInstruction),
+      frequencyValueToUpdates(value, dosageInstruction, defaultDuration),
     );
 
   return (
@@ -148,6 +158,7 @@ export function DosageFrequencyInput({
       className={cn("text-sm", hasError && "border-red-500", className)}
       popoverContentClassName="w-80"
       showClearButton={false}
+      selectedLabel={(option) => shortFrequencyLabel(option.label)}
     />
   );
 }

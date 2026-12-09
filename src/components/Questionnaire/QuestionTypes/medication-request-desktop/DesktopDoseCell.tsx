@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { MedicationDoseInput } from "@/components/Questionnaire/QuestionTypes/MedicationDoseInput";
 
 import { MedicationRequestDosageInstruction } from "@/types/emr/medicationRequest/medicationRequest";
@@ -24,12 +26,14 @@ export function DesktopDoseCell({
   invalid,
   onChange,
 }: DesktopDoseCellProps) {
+  const { t } = useTranslation();
   const doseAndRate = dosageInstruction.dose_and_rate;
   return (
     <MedicationDoseInput
       id={id}
       aria-label={label}
       aria-invalid={invalid || undefined}
+      placeholder={t("dose_placeholder")}
       quantity={doseAndRate?.dose_quantity}
       range={doseAndRate?.dose_range}
       disabled={disabled}

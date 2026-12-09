@@ -7,6 +7,7 @@ import { InventoryRead } from "@/types/inventory/product/inventory";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
 import { UserReadMinimal } from "@/types/user/user";
 import { add, divide, isZero, multiply } from "@/Utils/decimal";
+import { format, isSameDay, isSameMonth } from "date-fns";
 import Decimal from "decimal.js";
 
 export const MEDICATION_REQUEST_STATUS_COLORS = {
@@ -214,13 +215,27 @@ export function hasPeriodEnded(period: PeriodSpec, now = new Date()): boolean {
   return !!period.end && periodBoundToLocalDate(period.end, true) < now;
 }
 
-function formatBoundDate(iso?: string): string {
-  if (!iso) return "—";
-  return periodBoundToLocalDate(iso).toLocaleDateString("en-US", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+/**
+ * Fixed dates as a short range, as CareUI writes them: "9–11 Dec",
+ * "28 Nov – 2 Dec", with the year only when it isn't this year's
+ * ("28 Dec 2026 – 2 Jan 2027").
+ */
+function formatPeriodBounds({ start, end }: PeriodSpec): string {
+  const from = start ? periodBoundToLocalDate(start) : undefined;
+  const to = end ? periodBoundToLocalDate(end) : undefined;
+  if (!from || !to) {
+    const day = (date?: Date) => (date ? format(date, "d MMM yyyy") : "…");
+    return `${day(from)} – ${day(to)}`;
+  }
+  const thisYear = new Date().getFullYear();
+  const withYear =
+    from.getFullYear() !== thisYear || to.getFullYear() !== thisYear;
+  const last = format(to, withYear ? "d MMM yyyy" : "d MMM");
+  if (isSameDay(from, to)) return last;
+  if (isSameMonth(from, to)) return `${format(from, "d")}–${last}`;
+  return from.getFullYear() === to.getFullYear()
+    ? `${format(from, "d MMM")} – ${last}`
+    : `${format(from, "d MMM yyyy")} – ${last}`;
 }
 
 export interface MedicationActiveWindow {
@@ -242,6 +257,9 @@ export interface MedicationActiveWindow {
  * - `bounds_period.start` when present — the prescriber-set start is
  *   authoritative, whether it's in the past (documenting an ongoing course) or
  *   the future (scheduled to begin later).
+ * - `bounds_range` is a range of days of the order ("Day 4–6": low 4, high
+ *   6, day 1 being the day it was written), so it starts on day `low`. Weeks
+ *   and months count the same way; hours count from when it was written.
  * - otherwise where the previous steps end. The first steps (or a step after
  *   an open-ended one) start at `authored_on` — duration/range bounds are
  *   relative durations with no explicit start, so the course is anchored to
@@ -250,15 +268,23 @@ export interface MedicationActiveWindow {
  *
  * End:
  * - `bounds_period` → its explicit end; `bounds_duration` → `start + duration`;
- *   `bounds_range` → `start + high` (longest end, so administration isn't cut
- *   off early — treat `low → high` as a taper-off zone in the UI); no bound →
+ *   `bounds_range` → the end of day (hour, week, month) `high`; no bound →
  *   open-ended.
  */
 export function getDosageInstructionWindows(
   request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
 ): MedicationActiveWindow[] {
   const authoredStart = new Date(request.authored_on);
+  const orderDay = new Date(
+    authoredStart.getFullYear(),
+    authoredStart.getMonth(),
+    authoredStart.getDate(),
+  );
   const instructions = request.dosage_instruction ?? [];
+  // Hour 1 is the hour the order was written; day, week and month 1 start
+  // with its day.
+  const rangeAnchor = (range: TimingRange) =>
+    range.high.unit === "h" ? authoredStart : orderDay;
 
   const addDuration = (from: Date, d: BoundsDuration) =>
     new Date(
@@ -287,7 +313,12 @@ export function getDosageInstructionWindows(
       const start =
         bounds?.type === "period" && bounds.value.start
           ? periodBoundToLocalDate(bounds.value.start)
-          : anchor;
+          : bounds?.type === "range"
+            ? addDuration(rangeAnchor(bounds.value), {
+                ...bounds.value.low,
+                value: String(Number(bounds.value.low.value) - 1),
+              })
+            : anchor;
 
       let end: Date | undefined;
       switch (bounds?.type) {
@@ -300,7 +331,7 @@ export function getDosageInstructionWindows(
           end = addDuration(start, bounds.value);
           break;
         case "range":
-          end = addDuration(start, bounds.value.high);
+          end = addDuration(rangeAnchor(bounds.value), bounds.value.high);
           break;
       }
       windows[index] = { start, end };
@@ -392,6 +423,98 @@ export function getMedicationActiveWindow(
   return { start, end: finalEnd };
 }
 
+export type DurationView = "list" | "range" | "period";
+
+/**
+ * Where a dose's duration picker opens: the editor of the bound it holds, or,
+ * while empty, the one the dose before used, so a taper continues it ("Day
+ * 1–3", then "Day 4–…").
+ */
+export function initialDurationView(
+  value?: TimingBounds,
+  previous?: TimingBounds,
+): DurationView {
+  const type = value ? value.type : previous?.type;
+  return type === "range" || type === "period" ? type : "list";
+}
+
+/** Units a range of the order is counted in: "Hour 1–6" … "Month 1–3". */
+export const RANGE_UNITS = ["h", "d", "wk", "mo"] as const;
+export type RangeUnit = (typeof RANGE_UNITS)[number];
+
+/** Where a range starts after the dose before's: "Day 1–3" → day 4. */
+export function nextRangeStart(previous?: TimingBounds): string {
+  return previous?.type === "range"
+    ? String(Number(previous.value.high.value) + 1)
+    : "";
+}
+
+/** The unit a range continues in: the dose before's, else days. */
+export function nextRangeUnit(previous?: TimingBounds): RangeUnit {
+  const unit = previous?.type === "range" ? previous.value.high.unit : "d";
+  return (RANGE_UNITS as readonly string[]).includes(unit)
+    ? (unit as RangeUnit)
+    : "d";
+}
+
+/** "Day", "Week": a range's unit as it heads one. */
+export function rangeUnitTitle(unit: string): string {
+  const singular = DURATION_UNIT_LABELS[unit as RangeUnit]?.singular ?? unit;
+  return singular.charAt(0).toUpperCase() + singular.slice(1);
+}
+
+/** The date fixed dates start after the dose before's: the day after its end. */
+export function nextPeriodStart(previous?: TimingBounds): Date | undefined {
+  if (previous?.type !== "period" || !previous.value.end) return undefined;
+  const end = periodBoundToLocalDate(previous.value.end);
+  return new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+}
+
+/**
+ * Why a range being typed can't be set, as an i18n key and its values: a
+ * start before 1, or an end before the start. Undefined while it's fine or
+ * not yet filled in.
+ */
+export function rangeDraftError(
+  low: string,
+  high: string,
+  unit: string,
+):
+  | { field: "low" | "high"; key: string; values: Record<string, string> }
+  | undefined {
+  const name = rangeUnitTitle(unit).toLowerCase();
+  if (low !== "" && Number(low) < 1) {
+    return {
+      field: "low",
+      key: "range_start_too_small",
+      values: { unit: name },
+    };
+  }
+  if (low !== "" && high !== "" && Number(high) < Number(low)) {
+    return {
+      field: "high",
+      key: "range_end_before_start",
+      values: { unit: name, low: String(Number(low)) },
+    };
+  }
+  return undefined;
+}
+
+/** Days (or hours, weeks, months) `low`–`high` of the order. */
+export function orderRange(
+  low: number,
+  high: number,
+  unit: RangeUnit = "d",
+): TimingBounds {
+  return {
+    type: "range",
+    value: {
+      low: { value: String(low), unit },
+      high: { value: String(high), unit },
+    },
+  };
+}
+
 /** Human-readable label for a scheduling bound, for read-only render sites. */
 export function formatTimingBounds(bounds: TimingBounds): string {
   switch (bounds.type) {
@@ -399,18 +522,10 @@ export function formatTimingBounds(bounds: TimingBounds): string {
       return formatDurationLabel(bounds.value);
     case "range": {
       const { low, high } = bounds.value;
-      const info = DURATION_UNIT_LABELS[high.unit];
-      const unit = info
-        ? Number(high.value) === 1
-          ? info.singular
-          : info.plural
-        : high.unit;
-      return `${low.value}–${high.value} ${unit}`;
+      return `${rangeUnitTitle(high.unit)} ${low.value}–${high.value}`;
     }
     case "period":
-      return `${formatBoundDate(bounds.value.start)} → ${formatBoundDate(
-        bounds.value.end,
-      )}`;
+      return formatPeriodBounds(bounds.value);
   }
 }
 
@@ -1770,8 +1885,8 @@ export function convertToHours(value: string, unit: string): Decimal {
 
 /**
  * The course length in days from whichever scheduling bound is set: a duration
- * directly, a range by its inclusive span (`high - low + 1`, so e.g. day 4 → day
- * 7 is 4 days), or a period by `end - start`. Null when no usable bound is set.
+ * directly, a range by its inclusive span (`high - low + 1` of its unit, so
+ * day 4 → day 7 is 4 days), or a period by `end - start`. Null when no usable bound is set.
  */
 function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
   if (repeat.bounds_duration && repeat.bounds_duration.value !== "0") {
@@ -1781,16 +1896,12 @@ function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
     );
   }
   if (repeat.bounds_range) {
-    const low = convertToDays(
-      repeat.bounds_range.low.value,
-      repeat.bounds_range.low.unit,
+    const { low, high } = repeat.bounds_range;
+    // Inclusive of both ends: day 4 → day 7 is 4 days, week 1 → 2 is 14.
+    return convertToDays(
+      String(Number(high.value) - Number(low.value) + 1),
+      high.unit,
     );
-    const high = convertToDays(
-      repeat.bounds_range.high.value,
-      repeat.bounds_range.high.unit,
-    );
-    // Inclusive of both the start and end day (day 4 → day 7 = 4 days).
-    return high.minus(low).plus(1);
   }
   if (repeat.bounds_period?.start && repeat.bounds_period.end) {
     const ms =

@@ -61,6 +61,9 @@ interface AutocompleteProps {
   id?: string;
   "aria-labelledby"?: string;
   shortcutId?: string;
+  /** What the field shows for the picked option, when shorter than its
+   *  label; the full label stays in the list and the field's tooltip. */
+  selectedLabel?: (option: AutoCompleteOption) => string;
 }
 
 export default function Autocomplete({
@@ -83,6 +86,7 @@ export default function Autocomplete({
   showClearButton = true,
   ref,
   shortcutId,
+  selectedLabel,
   ...props
 }: AutocompleteProps) {
   const { t } = useTranslation();
@@ -92,6 +96,10 @@ export default function Autocomplete({
   const isMobile = useBreakpoints({ default: true, sm: false });
   const selectedOption = options.find((option) => option.value === value);
   const displayText = selectedOption?.label || (freeInput ? value : "");
+  const shownText =
+    selectedOption && selectedLabel
+      ? selectedLabel(selectedOption)
+      : displayText;
   const clearVisible = !!selectedOption && showClearButton && !disabled;
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -126,7 +134,7 @@ export default function Autocomplete({
           !displayText && "text-placeholder-foreground",
         )}
       >
-        {displayText || placeholder || t("autocomplete_select_placeholder")}
+        {shownText || placeholder || t("autocomplete_select_placeholder")}
       </span>
       <span className="flex items-center gap-1 shrink-0">
         {shortcutId && <ShortcutBadge actionId={shortcutId} />}

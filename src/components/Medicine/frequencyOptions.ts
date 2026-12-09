@@ -4,6 +4,21 @@ import {
   MEDICATION_REQUEST_TIMING_OPTIONS,
 } from "@/types/emr/medicationRequest/medicationRequest";
 
+/** An M-A-N pattern: "1-0-1", "1/2-0-1", "1-1-1-1". */
+const MAN_PATTERN = /^[\d/.½¼¾]+(-[\d/.½¼¾]+)+$/;
+
+/**
+ * A frequency's label as short as the field shows it: its M-A-N pattern when
+ * it has one ("1-0-1 (Twice a day)" → "1-0-1", "BID (1-1-0)" → "1-1-0"),
+ * else its code ("Q6H (Every 6 hours)" → "Q6H", "SOS (As needed)" → "SOS").
+ */
+export function shortFrequencyLabel(label: string): string {
+  const match = label.match(/^(.+?) \((.+)\)$/);
+  if (!match) return label;
+  const [, outer, inner] = match;
+  return MAN_PATTERN.test(inner) ? inner : outer;
+}
+
 /**
  * The frequency suggestions for what the user typed: M-A-N patterns
  * ("1-0-1"), SOS, STAT and the FHIR timing codes ("Q6H").

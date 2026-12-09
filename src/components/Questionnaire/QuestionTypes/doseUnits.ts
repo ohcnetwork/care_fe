@@ -15,6 +15,21 @@ const UNIT_ALIASES: Record<string, readonly string[]> = {
   "{count}": ["count", "no", "nos"],
 };
 
+/** How a unit is written beside an amount where room is short ("mg", "IU");
+ *  it keeps its full name in lists and summaries. */
+const UNIT_SHORT_LABELS: Record<string, string> = {
+  g: "g",
+  mg: "mg",
+  ug: "mcg",
+  mL: "mL",
+  "[drp]": "drops",
+  "[iU]": "IU",
+};
+
+export function shortDoseUnit(unit: Code): string {
+  return UNIT_SHORT_LABELS[unit.code] ?? unit.display ?? unit.code;
+}
+
 /** An amount, then optionally a unit: "5", "2.5 ml", "500mg", "2 international unit". */
 const DOSE_TEXT = /^(\d*\.?\d*)\s*([a-zµ]+(?: [a-zµ]+)*)?$/i;
 

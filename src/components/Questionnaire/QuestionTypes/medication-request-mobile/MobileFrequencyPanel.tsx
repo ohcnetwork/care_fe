@@ -47,6 +47,8 @@ interface MobileFrequencyPanelProps {
   onPicked: (updates: Partial<MedicationRequestDosageInstruction>) => void;
   onBack?: () => void;
   error?: ReactNode;
+  /** See DosageFrequencyInput: off for a taper's later doses. */
+  defaultDuration?: boolean;
 }
 
 /**
@@ -60,6 +62,7 @@ export function MobileFrequencyPanel({
   onPicked,
   onBack,
   error,
+  defaultDuration = true,
 }: MobileFrequencyPanelProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -107,7 +110,11 @@ export function MobileFrequencyPanel({
               };
             })}
             onSelect={(value) => {
-              const updates = frequencyValueToUpdates(value, dosageInstruction);
+              const updates = frequencyValueToUpdates(
+                value,
+                dosageInstruction,
+                defaultDuration,
+              );
               onChange(updates);
               onPicked(updates);
             }}

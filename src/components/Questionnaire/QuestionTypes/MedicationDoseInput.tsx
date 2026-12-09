@@ -24,6 +24,7 @@ import {
   doseUnitOptions,
   matchDoseUnit,
   parseDoseText,
+  shortDoseUnit,
   unitsMatching,
 } from "@/components/Questionnaire/QuestionTypes/doseUnits";
 import { isDoseRangeReversed } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
@@ -390,7 +391,7 @@ export function MedicationDoseInput({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={openList}
               >
-                <span className="truncate">{unit.display}</span>
+                <span className="truncate">{shortDoseUnit(unit)}</span>
               </InputGroupButton>
             </InputGroupAddon>
           )}

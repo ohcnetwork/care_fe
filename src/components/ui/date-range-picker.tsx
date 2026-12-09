@@ -238,11 +238,18 @@ function RangePanel({
     to: fieldDate(initial.to),
   });
   const [errors, setErrors] = useState<FieldText>({ from: "", to: "" });
-  const [activeEdge, setActiveEdge] = useState<Edge>("from");
+  // Opened on a start alone (where a range has to begin), End is next.
+  const [activeEdge, setActiveEdge] = useState<Edge>(
+    initial.from && !initial.to ? "to" : "from",
+  );
   const [hovered, setHovered] = useState<Date>();
 
   useEffect(() => {
-    if (autoFocus) fromRef.current?.focus();
+    if (!autoFocus) return;
+    (latestRange.current.from && !latestRange.current.to
+      ? toRef
+      : fromRef
+    ).current?.focus();
   }, [autoFocus]);
   // Apply may only become enabled once the completed range renders.
   const focusApply = useRef(false);
