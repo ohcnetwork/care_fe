@@ -35,9 +35,6 @@
 
   --muted: var(--color-neutral-100);
 
-  /* Highlighted text in the rich-text editor. */
-  --highlight: var(--color-yellow-200);
-
   --foreground: var(--color-neutral-950);
   --muted-foreground: var(--color-neutral-700);
   --soft-foreground: var(--color-neutral-600);
@@ -96,9 +93,6 @@
   --strong-background: var(--color-neutral-700);
 
   --muted: var(--color-neutral-800);
-
-  /* A dimmed amber that light text still reads on. */
-  --highlight: var(--color-amber-800);
 
   --foreground: var(--color-neutral-50);
   --muted-foreground: var(--color-neutral-200);
@@ -299,7 +293,6 @@
    Strengthens foreground, border, and muted-foreground tokens only.
 */
 .high-contrast:not(.dark) {
-  --highlight: var(--color-yellow-300);
   --foreground: var(--color-neutral-950);
   --muted-foreground: var(--color-neutral-800);
   --soft-foreground: var(--color-neutral-700);
@@ -341,7 +334,6 @@
   --color-muted-background: var(--muted-background);
   --color-strong-background: var(--strong-background);
   --color-muted: var(--muted);
-  --color-highlight: var(--highlight);
 
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);

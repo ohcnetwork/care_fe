@@ -26,10 +26,10 @@ export function MobileAddBar({
     <InputGroup
       data-disabled={disabled || undefined}
       // A tap anywhere on the bar, the plus included, opens the search.
-      className="cursor-pointer"
+      className="border-primary cursor-pointer"
       onClick={disabled ? undefined : onActivate}
     >
-      <InputGroupAddon>
+      <InputGroupAddon className="text-primary">
         <Plus aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput

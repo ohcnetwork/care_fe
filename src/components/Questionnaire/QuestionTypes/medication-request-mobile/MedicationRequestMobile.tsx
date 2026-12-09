@@ -793,7 +793,7 @@ export function MedicationRequestMobile({
       {medications.length === 0 && startActionsRow}
 
       {(note || medications.length > 1) && (
-        <div className="bg-card flex flex-col gap-4 rounded-lg border p-3">
+        <div className="bg-card flex flex-col gap-6 rounded-lg border px-2 py-1.5">
           {medications.length > 1 && (
             <Field>
               <FieldLabel>{t("requester_for_all_entries")}</FieldLabel>

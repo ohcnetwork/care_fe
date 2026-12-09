@@ -482,7 +482,7 @@ export function MedicationRequestDesktop({
                   <div
                     role="group"
                     aria-labelledby={requesterLabelId}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2"
+                    className="flex flex-wrap items-center gap-x-1 gap-y-2"
                   >
                     <span id={requesterLabelId} className="text-sm font-medium">
                       {t("requester_for_all_entries")}

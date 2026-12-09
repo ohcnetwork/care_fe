@@ -524,7 +524,7 @@ export function DesktopMedicationPicker({
           }
           showTrigger={false}
           className={cn(
-            "w-full",
+            "border-primary w-full",
             path.length > 0 && "max-sm:h-auto max-sm:flex-wrap",
           )}
           onKeyDown={onKeyDown}

@@ -10,9 +10,9 @@ import { questionnaireFillSearch } from "@/lib/router/search/questionnaire";
 
 import { Label } from "@/components/ui/label";
 import { Markdown } from "@/components/ui/markdown";
-import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
@@ -1112,34 +1112,34 @@ export function MedicationRequestQuestion({
       />
     ) : null;
 
-  const prescriptionNoteField = prescriptionId ? (
-    <div className="w-full space-y-2">
-      <Label>{t("note")}</Label>
-      <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
-        {prescription?.note ? (
-          <Markdown
-            content={prescription.note}
-            richText
-            prose={false}
-            className="text-sm"
-          />
+  const prescriptionNoteField =
+    prescriptionId || medications.length > 0 ? (
+      <div className="w-full space-y-2">
+        <Label>{t("note")}</Label>
+        {prescriptionId ? (
+          <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
+            {prescription?.note ? (
+              <Markdown
+                content={prescription.note}
+                richText
+                prose={false}
+                className="text-sm"
+              />
+            ) : (
+              <span className="text-gray-400 italic">{t("no_notes")}</span>
+            )}
+          </div>
         ) : (
-          <span className="text-gray-400 italic">{t("no_notes")}</span>
+          <RichTextEditor
+            label={t("note")}
+            placeholder={t("prescription_note_placeholder")}
+            value={prescriptionNote}
+            onChange={updatePrescriptionNote}
+            disabled={disabled}
+          />
         )}
       </div>
-    </div>
-  ) : medications.length > 0 ? (
-    // Saved as markdown, which the prescription views render.
-    <RichTextEditor
-      format="markdown"
-      label={t("note")}
-      placeholder={t("prescription_note_placeholder")}
-      value={prescriptionNote}
-      onChange={updatePrescriptionNote}
-      disabled={disabled}
-      className="w-full"
-    />
-  ) : null;
+    ) : null;
 
   return (
     <div className="min-w-0 w-full space-y-4">

@@ -100,7 +100,7 @@ export function MobileMedicationRow({
       asChild
       size="sm"
       className={cn(
-        "min-h-14 flex-nowrap items-start rounded-none text-left transition-colors duration-700 active:bg-muted motion-reduce:transition-none",
+        "min-h-14 flex-nowrap items-start gap-1.5 rounded-none pr-2 pl-1 text-left transition-colors duration-700 active:bg-muted motion-reduce:transition-none",
         flash && "motion-safe:bg-primary-50 motion-safe:dark:bg-primary-950/40",
       )}
     >
