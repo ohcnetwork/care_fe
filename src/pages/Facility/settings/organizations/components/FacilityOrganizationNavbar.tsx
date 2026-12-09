@@ -268,7 +268,10 @@ function OrganizationTree({
     refetchOnWindowFocus: false,
   });
 
-  if (isError) return <ErrorWithRetry onRetry={() => refetch()} />;
+  // A failed refresh keeps the tree that is already loaded.
+  if (isError && !allOrganizations) {
+    return <ErrorWithRetry onRetry={() => refetch()} />;
+  }
   if (!allOrganizations) return <LocationTreeSkeleton />;
   if (!allOrganizations.results.length) {
     return (
