@@ -13,11 +13,15 @@ import {
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
 import {
+  $getRoot,
   $getSelection,
+  $isDecoratorNode,
+  $isElementNode,
   $isRangeSelection,
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   KEY_ENTER_COMMAND,
+  type LexicalNode,
 } from "lexical";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +29,8 @@ import { useTranslation } from "react-i18next";
 import type { RichTextEditorProps } from "@/components/Common/RichTextEditor";
 import { RichTextEditorToolbar } from "@/components/Common/RichTextEditorToolbar";
 import { Textarea } from "@/components/ui/textarea";
+
+import { cn } from "@/lib/utils";
 
 const careToolbarPlugin = realmPlugin({
   init(realm) {
@@ -66,6 +72,78 @@ const careToolbarPlugin = realmPlugin({
   },
 });
 
+/**
+ * Shows the placeholder on the empty line itself, so it starts where the caret
+ * does, in a quote, a heading or a list as much as in a paragraph. MDXEditor's
+ * own placeholder is a box over the top-left corner of the note.
+ */
+const notePlaceholderPlugin = realmPlugin<{ text?: string }>({
+  init(realm, params) {
+    const text = params?.text;
+    if (!text) return;
+    realm.pub(createRootEditorSubscription$, (editor) => {
+      let marked: HTMLElement | null = null;
+      const mark = () => {
+        const line = editor.getEditorState().read(() => {
+          const root = $getRoot();
+          // No text, and nothing but empty lines: no divider, no table.
+          if (root.getTextContent().trim()) return null;
+          let empty = true;
+          const visit = (node: LexicalNode) => {
+            if ($isDecoratorNode(node)) empty = false;
+            if ($isElementNode(node)) node.getChildren().forEach(visit);
+          };
+          visit(root);
+          if (!empty) return null;
+          // A block of text: a paragraph, heading, quote or list item.
+          const isLine = (node: LexicalNode) =>
+            node !== root &&
+            $isElementNode(node) &&
+            !node.isInline() &&
+            node
+              .getChildren()
+              .every((child) => !$isElementNode(child) || child.isInline());
+          const selection = $getSelection();
+          let target: LexicalNode | null = $isRangeSelection(selection)
+            ? selection.anchor.getNode()
+            : null;
+          while (target && !isLine(target)) target = target.getParent();
+          if (!target) {
+            const findFirst = (node: LexicalNode) => {
+              if (target) return;
+              if (isLine(node)) target = node;
+              else if ($isElementNode(node))
+                node.getChildren().forEach(findFirst);
+            };
+            findFirst(root);
+          }
+          return target ? editor.getElementByKey(target.getKey()) : null;
+        });
+        if (line === marked) return;
+        marked?.removeAttribute("data-placeholder");
+        line?.setAttribute("data-placeholder", text);
+        marked = line;
+      };
+      const root = editor.getRootElement();
+      root?.setAttribute("aria-placeholder", text);
+      const unregister = editor.registerUpdateListener(mark);
+      mark();
+      return () => {
+        unregister();
+        marked?.removeAttribute("data-placeholder");
+      };
+    });
+  },
+});
+
+/** The placeholder on the empty line: a float of no height keeps the caret at
+ *  its start; a checklist item draws its box with ::before, so it uses ::after
+ *  past the box instead. */
+const placeholderClassName = cn(
+  "[&_[data-placeholder]:not([role=checkbox])]:before:pointer-events-none [&_[data-placeholder]:not([role=checkbox])]:before:float-left [&_[data-placeholder]:not([role=checkbox])]:before:h-0 [&_[data-placeholder]:not([role=checkbox])]:before:font-normal [&_[data-placeholder]:not([role=checkbox])]:before:text-placeholder-foreground [&_[data-placeholder]:not([role=checkbox])]:before:content-[attr(data-placeholder)]",
+  "[&_[data-placeholder][role=checkbox]]:after:pointer-events-none [&_[data-placeholder][role=checkbox]]:after:absolute [&_[data-placeholder][role=checkbox]]:after:start-6 [&_[data-placeholder][role=checkbox]]:after:top-0 [&_[data-placeholder][role=checkbox]]:after:whitespace-nowrap [&_[data-placeholder][role=checkbox]]:after:text-placeholder-foreground [&_[data-placeholder][role=checkbox]]:after:content-[attr(data-placeholder)]",
+);
+
 export default function RichTextEditorContent({
   value,
   onChange,
@@ -105,7 +183,10 @@ export default function RichTextEditorContent({
   }
 
   return (
-    <div className="rounded-lg border border-input bg-background">
+    <div
+      data-disabled={disabled || undefined}
+      className="rounded-lg border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-primary-600 focus-within:ring-3 focus-within:ring-primary-100 data-disabled:cursor-not-allowed data-disabled:bg-muted motion-reduce:transition-none"
+    >
       <MDXEditor
         ref={editor}
         markdown={initialValue}
@@ -116,7 +197,6 @@ export default function RichTextEditorContent({
         }}
         onError={() => setHasParseError(true)}
         readOnly={disabled}
-        placeholder={placeholder}
         suppressHtmlProcessing
         translation={(key, defaultValue, interpolations) =>
           key === "contentArea.editableMarkdown"
@@ -127,7 +207,12 @@ export default function RichTextEditorContent({
               })
         }
         className="font-sans! [--font-body:var(--font-sans)]"
-        contentEditableClassName="prose prose-sm min-h-32 max-w-none px-3! py-2! text-foreground wrap-break-word focus:outline-none prose-p:my-2 prose-li:my-0 prose-ul:my-2 prose-ol:my-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0"
+        // Like Textarea: 16px text on a phone, so iOS does not zoom; 14px from
+        // md. It starts at about three lines and grows to 320px, then scrolls.
+        contentEditableClassName={cn(
+          "prose prose-base max-h-80 min-h-20 max-w-none overflow-y-auto px-3! py-2! text-foreground wrap-break-word focus:outline-none md:prose-sm prose-p:my-2 prose-li:my-0 prose-ul:my-2 prose-ol:my-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+          placeholderClassName,
+        )}
         toMarkdownOptions={{ bullet: "-" }}
         plugins={[
           headingsPlugin(),
@@ -137,6 +222,7 @@ export default function RichTextEditorContent({
           thematicBreakPlugin(),
           markdownShortcutPlugin(),
           careToolbarPlugin(),
+          notePlaceholderPlugin({ text: placeholder }),
         ]}
       />
     </div>
