@@ -34,6 +34,7 @@ import {
   ComboboxItem,
   ComboboxLabel,
   ComboboxList,
+  ComboboxSeparator,
 } from "@/components/ui/combobox";
 import { InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
@@ -43,12 +44,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+import { MedicationSourcePills } from "@/components/Questionnaire/QuestionTypes/MedicationSourcePills";
 import { isBusyElsewhere } from "@/components/Questionnaire/QuestionTypes/isBusyElsewhere";
 import {
   CategoryStep,
+  DEFAULT_MEDICATION_SOURCE,
+  MedicationResultGroup,
   MedicationResultRow,
+  MedicationSource,
   productCategoriesOptions,
+  productCategorySearchOptions,
   useMedicationSearch,
+  useWhenVisible,
 } from "@/components/Questionnaire/QuestionTypes/useMedicationSearch";
 
 import { Code } from "@/types/base/code/code";
@@ -57,6 +64,13 @@ import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/product
 const CATEGORY = "category:";
 /** While browsing a category's sub-categories: list the category itself. */
 const SHOW_ALL = "show-all";
+/** After the products a search found: the same search in the catalog. */
+const SEARCH_CATALOG = "search-catalog";
+/** The end of the list: its next page loads once this shows. */
+const LOAD_PAGE = "load-page";
+/** A tier of a search still on its way: its row says so, in its place. */
+const SEARCHING_PRODUCTS = "searching:products";
+const SEARCHING_CATALOG = "searching:catalog";
 
 interface PickerGroup {
   value: string;
@@ -112,10 +126,12 @@ interface DesktopMedicationPickerProps {
 }
 
 /**
- * The search that adds a medicine, over one list of every medicine. "/" (or
- * the filter button) browses the product categories; each picked category is
- * a chip that narrows the list, Backspace takes the last one off. ⌥/Alt+F
- * stars the highlighted medicine.
+ * The search that adds a medicine. Pills pick the source: the inventory's
+ * products, the starred medicines, or the catalog's generic ones; Tab from
+ * the field reaches them. "/" (or the filter button) browses the product
+ * categories; each picked
+ * category is a chip that narrows the list, Backspace takes the last one
+ * off. ⌥/Alt+F stars the highlighted medicine.
  */
 export function DesktopMedicationPicker({
   id,
@@ -135,6 +151,10 @@ export function DesktopMedicationPicker({
   // Picking a category narrows the list: the popup stays open.
   const keepOpen = useRef(false);
   const [search, setSearch] = useState("");
+  const [source, setSource] = useState<MedicationSource>(
+    DEFAULT_MEDICATION_SOURCE,
+  );
+  const pillsRef = useRef<HTMLDivElement>(null);
   /** Whether the popup lists categories (after "/") instead of medicines. */
   const [browsing, setBrowsing] = useState(false);
   const [path, setPath] = useState<CategoryStep[]>([]);
@@ -171,10 +191,62 @@ export function DesktopMedicationPicker({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const { groups, resultCount, loading, failed } = useMedicationSearch({
+  // Children of the deepest picked category (or the top level): to browse
+  // after "/", and as folders after the starred and recent medicines.
+  const parent = path.at(-1);
+  const foldersOn =
+    !browsing && source === "products" && (!parent || parent.hasChildren);
+  const categoriesQuery = useQuery(
+    productCategoriesOptions(
+      facilityId,
+      parent?.slug,
+      open && (browsing || foldersOn),
+    ),
+  );
+  const levelCategories = categoriesQuery.data?.results ?? [];
+  const filterSearch = search.replace(/^\/+/, "").trim().toLowerCase();
+  // After "/", the text filters them by name.
+  const categories = browsing
+    ? levelCategories.filter(
+        (category) =>
+          !filterSearch || category.title.toLowerCase().includes(filterSearch),
+      )
+    : levelCategories;
+  const folders = foldersOn && !search.trim() ? levelCategories : [];
+  // Without categories (or a facility to have them), every product is listed.
+  const listAll =
+    !facilityId ||
+    (!parent && categoriesQuery.isSuccess && !levelCategories.length);
+
+  // Typing in Products also offers the categories it names, as filters.
+  const categorySearch = search.trim();
+  const foundCategoriesQuery = useQuery(
+    productCategorySearchOptions(
+      facilityId,
+      categorySearch,
+      open && source === "products" && !browsing && !path.length,
+    ),
+  );
+  const foundCategories =
+    categorySearch && source === "products" && !browsing && !path.length
+      ? (foundCategoriesQuery.data?.results ?? [])
+      : [];
+
+  const {
+    groups,
+    loading,
+    failed,
+    canSearchCatalog,
+    productsNotFound,
+    productsSearching,
+    catalogSearching,
+    morePages,
+  } = useMedicationSearch({
     enabled: open && !browsing,
+    source,
     search,
     categories: path,
+    listAll,
     facilityId,
     isProductListed,
     isCodeListed,
@@ -182,15 +254,9 @@ export function DesktopMedicationPicker({
     onPickCode,
   });
 
-  // Children of the deepest picked category (or the top level).
-  const parent = path.at(-1);
-  const categoriesQuery = useQuery(
-    productCategoriesOptions(facilityId, parent?.slug, open && browsing),
-  );
-  const filterSearch = search.replace(/^\/+/, "").trim().toLowerCase();
-  const categories = (categoriesQuery.data?.results ?? []).filter(
-    (category) =>
-      !filterSearch || category.title.toLowerCase().includes(filterSearch),
+  const loadPageRef = useWhenVisible(
+    morePages.loadMore,
+    morePages.hasMore && !morePages.loadingMore,
   );
 
   const rowsByKey = useMemo(() => {
@@ -200,6 +266,45 @@ export function DesktopMedicationPicker({
     );
     return map;
   }, [groups]);
+
+  /** A group's rows; the list's end loads its next page. */
+  const medicineGroup = (group: MedicationResultGroup): PickerGroup => ({
+    value: group.key,
+    heading: group.heading,
+    items: [
+      ...group.rows.map((row) => row.key),
+      ...(group.key === "all" && morePages.hasMore ? [LOAD_PAGE] : []),
+    ],
+  });
+  const categoryGroup = (
+    value: string,
+    list: typeof categories,
+    heading = t("categories"),
+  ): PickerGroup[] =>
+    list.length
+      ? [
+          {
+            value,
+            heading,
+            items: list.map((category) => `${CATEGORY}${category.slug}`),
+          },
+        ]
+      : [];
+  // A search's categories: those it names, then every top one, to narrow
+  // the search to (the server's search is fuzzy, so what it found may not be
+  // what was meant).
+  const categoryMatches =
+    !!search.trim() && foldersOn && !parent
+      ? [
+          ...foundCategories,
+          ...levelCategories.filter(
+            (category) =>
+              !foundCategories.some((entry) => entry.slug === category.slug),
+          ),
+        ]
+      : foundCategories;
+  const isPinned = (group: MedicationResultGroup) =>
+    group.key === "starred" || group.key === "recent";
 
   const items: PickerGroup[] = browsing
     ? [
@@ -211,15 +316,57 @@ export function DesktopMedicationPicker({
           ],
         },
       ]
-    : groups.map((group) => ({
-        value: group.key,
-        heading: group.heading,
-        items: group.rows.map((row) => row.key),
-      }));
+    : [
+        // Starred and recent, then the folders (in a category, then its
+        // medicines).
+        ...groups.filter(isPinned).map(medicineGroup),
+        // What starred and recent matched shows at once; the products
+        // follow.
+        ...(productsSearching
+          ? [{ value: "products-searching", items: [SEARCHING_PRODUCTS] }]
+          : []),
+        ...categoryGroup("folders", folders),
+        ...groups
+          .filter((group) => !isPinned(group) && group.key !== "catalog")
+          .map(medicineGroup),
+        // Then the categories, and the catalog's matches.
+        ...categoryGroup(
+          "found-categories",
+          categoryMatches,
+          productsNotFound ? t("no_products_look_in_category") : undefined,
+        ),
+        ...(catalogSearching
+          ? [{ value: "catalog-searching", items: [SEARCHING_CATALOG] }]
+          : []),
+        ...groups
+          .filter((group) => group.key === "catalog")
+          .map((group) => ({
+            ...medicineGroup(group),
+            // The categories above already say no product matched.
+            heading:
+              productsNotFound && categoryMatches.length
+                ? t("from_catalog_not_in_inventory")
+                : group.heading,
+          })),
+        ...(canSearchCatalog
+          ? [{ value: "more", items: [SEARCH_CATALOG] }]
+          : []),
+      ];
+
+  /** A source other than the products drops the category filter. */
+  const changeSource = (next: MedicationSource) => {
+    setSource(next);
+    if (next !== "products") {
+      setPath([]);
+      if (browsing) closeFilters();
+    }
+    setAnnouncement(t(`medication_source_${next}`));
+  };
 
   // ─── Filters ────────────────────────────────────────────────────────────
   /** "/": the categories under the picked one (or the top ones). */
   const openFilters = () => {
+    setSource("products");
     setBrowsing(true);
     setSearch("/");
     setOpen(true);
@@ -235,8 +382,8 @@ export function DesktopMedicationPicker({
   const removeCategory = (depth: number) => {
     stayOpen();
     setPath(path.slice(0, depth));
-    setBrowsing(true);
-    setSearch("/");
+    // Browsing, that level's categories; else its folders and medicines.
+    setSearch(browsing ? "/" : "");
     setOpen(true);
     focusInput();
   };
@@ -261,9 +408,16 @@ export function DesktopMedicationPicker({
       closeFilters();
       return;
     }
+    if (value === SEARCH_CATALOG) {
+      stayOpen();
+      changeSource("catalog");
+      return;
+    }
     if (value.startsWith(CATEGORY)) {
       const slug = value.slice(CATEGORY.length);
-      const category = categories.find((entry) => entry.slug === slug);
+      const category =
+        categories.find((entry) => entry.slug === slug) ??
+        foundCategories.find((entry) => entry.slug === slug);
       if (!category) return;
       stayOpen();
       setPath([
@@ -274,9 +428,13 @@ export function DesktopMedicationPicker({
           hasChildren: category.has_children,
         },
       ]);
-      // Keep browsing into a category that has its own categories.
-      if (category.has_children) setSearch("/");
-      else closeFilters();
+      // Keep browsing into a category that has its own categories. One
+      // found by a search is a filter at once: its products, and those of
+      // its sub-categories. One offered as a place to look keeps the
+      // search, now in it; one the search named was the search.
+      const named = foundCategories.some((entry) => entry.slug === slug);
+      if (browsing && category.has_children) setSearch("/");
+      else if (browsing || named || !search.trim()) closeFilters();
       return;
     }
     const row = rowsByKey.get(value);
@@ -304,8 +462,34 @@ export function DesktopMedicationPicker({
     return key ? rowsByKey.get(key) : undefined;
   };
 
+  const focusPills = () =>
+    pillsRef.current
+      ?.querySelector<HTMLButtonElement>("[aria-pressed=true]")
+      ?.focus();
+
+  /** From the pills back to the field, where the list's keys work. */
+  const onPillsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (["ArrowDown", "Tab", "Escape"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      focusInput();
+    }
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const value = event.currentTarget.value;
+    // Tab reaches the source pills while the list is open.
+    if (
+      event.key === "Tab" &&
+      !event.shiftKey &&
+      open &&
+      !browsing &&
+      pillsRef.current
+    ) {
+      event.preventDefault();
+      focusPills();
+      return;
+    }
     // ⌥F / Alt+F stars the highlighted medicine.
     if (
       event.altKey &&
@@ -363,16 +547,14 @@ export function DesktopMedicationPicker({
         <ComboboxItem
           value={key}
           data-row-key={key}
-          // The end keeps room for the "In list" badge and the star.
-          className={cn(
-            // The default list row, as in the diagnosis list: 48px to tap
-            // on a phone, 40px from md.
-            "min-h-12 flex-1 gap-3 py-1.5 ps-3 md:min-h-10",
-            row.listed ? "pe-30 sm:pe-36" : "pe-12",
-          )}
+          // The default list row, as in the diagnosis list: 48px to tap on a
+          // phone, 40px from md. The end keeps room for the star (pr, to
+          // override the item's own pr-8).
+          className="min-h-12 flex-1 gap-3 py-1.5 ps-3 pr-12 md:min-h-10"
         >
           <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-            <span className="w-full truncate text-sm font-medium">
+            {/* A long name wraps; one without spaces breaks anywhere. */}
+            <span className="w-full text-sm font-medium wrap-anywhere">
               {row.title}
             </span>
             {row.detail && (
@@ -381,18 +563,23 @@ export function DesktopMedicationPicker({
               </span>
             )}
           </span>
-          {row.listed && <span className="sr-only">{t("in_list")}</span>}
+          {/* As CareUI: the source badge at the end, before the star. A
+              product needs none. */}
+          {(row.source === "catalog" || row.listed) && (
+            <span className="flex shrink-0 items-center gap-1.5">
+              {row.source === "catalog" && (
+                <Badge variant="info" size="sm">
+                  {t("catalog")}
+                </Badge>
+              )}
+              {row.listed && (
+                <Badge variant="neutral" size="sm">
+                  {t("in_list")}
+                </Badge>
+              )}
+            </span>
+          )}
         </ComboboxItem>
-        {row.listed && (
-          <Badge
-            variant="neutral"
-            size="sm"
-            aria-hidden="true"
-            className="pointer-events-none absolute end-10 sm:end-14"
-          >
-            {t("in_list")}
-          </Badge>
-        )}
         {row.onToggleStar && (
           <Button
             type="button"
@@ -421,7 +608,49 @@ export function DesktopMedicationPicker({
     );
   };
 
+  const renderSearching = (value: string) => (
+    <ComboboxItem
+      key={value}
+      value={value}
+      disabled
+      className="text-muted-foreground min-h-10 gap-2 ps-3"
+    >
+      <Spinner aria-hidden="true" />
+      {value === SEARCHING_PRODUCTS
+        ? t("searching_products")
+        : t("searching_catalog")}
+    </ComboboxItem>
+  );
+
+  const renderLoadPage = (value: string) => (
+    <ComboboxItem
+      key={value}
+      value={value}
+      disabled
+      className="text-muted-foreground min-h-10 gap-2 ps-3"
+    >
+      <span ref={loadPageRef} className="flex items-center gap-2">
+        <Spinner aria-hidden="true" />
+        {t("loading_more")}
+      </span>
+    </ComboboxItem>
+  );
+
   const renderCategory = (value: string) => {
+    if (value === SEARCH_CATALOG) {
+      return (
+        <ComboboxItem
+          key={value}
+          value={value}
+          className="text-primary min-h-12 gap-3 md:min-h-10"
+        >
+          <Search aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">
+            {t("search_catalog_for", { search: search.trim() })}
+          </span>
+        </ComboboxItem>
+      );
+    }
     if (value === SHOW_ALL) {
       return (
         <ComboboxItem
@@ -436,7 +665,7 @@ export function DesktopMedicationPicker({
         </ComboboxItem>
       );
     }
-    const category = categories.find(
+    const category = [...categories, ...foundCategories].find(
       (entry) => `${CATEGORY}${entry.slug}` === value,
     );
     if (!category) return null;
@@ -447,8 +676,17 @@ export function DesktopMedicationPicker({
         className="min-h-12 gap-3 md:min-h-10"
       >
         <Folder aria-hidden="true" className="text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate">{category.title}</span>
-        {category.has_children && (
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          <span className="w-full wrap-anywhere">{category.title}</span>
+          {/* Found by a search: where it sits. */}
+          {!browsing && !!search.trim() && category.parent && (
+            <span className="text-muted-foreground w-full truncate text-xs">
+              {category.parent.title}
+            </span>
+          )}
+        </span>
+        {/* A folder opens; while browsing, one with sub-categories. */}
+        {(!browsing || category.has_children) && (
           <ChevronRight aria-hidden="true" className="text-muted-foreground" />
         )}
       </ComboboxItem>
@@ -463,13 +701,17 @@ export function DesktopMedicationPicker({
         : !categories.length
           ? "no_categories"
           : null
-    : loading
-      ? "searching"
-      : failed
-        ? "error"
-        : !resultCount
-          ? "none"
-          : null;
+    : items.length
+      ? null
+      : loading || (foldersOn && categoriesQuery.isFetching)
+        ? "searching"
+        : failed
+          ? "error"
+          : search.trim() || source === "products"
+            ? "none"
+            : source === "starred"
+              ? "no_starred"
+              : "type_catalog";
 
   const statusText = {
     no_categories: t("no_categories_match"),
@@ -477,6 +719,8 @@ export function DesktopMedicationPicker({
     searching: t("searching"),
     error: t("something_went_wrong"),
     none: t("no_medicines_match"),
+    no_starred: t("no_starred_medicines"),
+    type_catalog: t("type_to_search_catalog"),
   } as const;
 
   const pathTitle = path.map((step) => step.title).join(" › ");
@@ -501,7 +745,10 @@ export function DesktopMedicationPicker({
         setSearch(value);
         // "/" on its own browses the categories; inside a name, as in
         // "amoxicillin/clavulanate", it's just a "/".
-        if (value === "/" && !browsing) setBrowsing(true);
+        if (value === "/" && !browsing) {
+          setSource("products");
+          setBrowsing(true);
+        }
         if (browsing && !value.startsWith("/")) setBrowsing(false);
       }}
       onValueChange={pick}
@@ -520,7 +767,11 @@ export function DesktopMedicationPicker({
               ? placeholder
               : path.length
                 ? t("search_in_category", { category: path.at(-1)?.title })
-                : t("search_medication_or_filter")
+                : source === "catalog"
+                  ? t("search_catalog")
+                  : source === "starred"
+                    ? t("search_starred_medicines")
+                    : t("search_medication_or_filter")
           }
           showTrigger={false}
           className={cn(
@@ -619,10 +870,21 @@ export function DesktopMedicationPicker({
         )}
         {!browsing && path.length > 0 && (
           <BackHeader
-            label={t("back_to_categories")}
+            label={t("back")}
             title={pathTitle}
             onBack={() => removeCategory(path.length - 1)}
           />
+        )}
+        {!browsing && !path.length && (
+          <div className="border-b p-2">
+            <MedicationSourcePills
+              ref={pillsRef}
+              value={source}
+              keepFocus
+              onChange={changeSource}
+              onKeyDown={onPillsKeyDown}
+            />
+          </div>
         )}
         <ComboboxList
           id={listId}
@@ -630,18 +892,33 @@ export function DesktopMedicationPicker({
           // Up to 24rem tall, as the diagnosis list.
           className="max-h-96 min-h-0"
         >
-          {(group: PickerGroup) => (
-            <ComboboxGroup key={group.value} items={group.items}>
+          {(group: PickerGroup, index: number) => (
+            // As CareUI: an inset rule between groups, not a full-width border.
+            <ComboboxGroup
+              key={group.value}
+              items={group.items}
+              className="border-t-0"
+            >
               {group.heading && (
-                <ComboboxLabel className="flex min-h-8 items-center px-2 py-0 text-xs font-medium text-muted-foreground">
+                <ComboboxLabel className="px-2 py-2 text-xs font-medium text-muted-foreground">
                   {group.heading}
                 </ComboboxLabel>
               )}
               <ComboboxCollection>
                 {(value: string) =>
-                  browsing ? renderCategory(value) : renderRow(value)
+                  rowsByKey.has(value)
+                    ? renderRow(value)
+                    : value === LOAD_PAGE
+                      ? renderLoadPage(value)
+                      : value === SEARCHING_PRODUCTS ||
+                          value === SEARCHING_CATALOG
+                        ? renderSearching(value)
+                        : renderCategory(value)
                 }
               </ComboboxCollection>
+              {index < items.length - 1 && (
+                <ComboboxSeparator className="mx-0" />
+              )}
             </ComboboxGroup>
           )}
         </ComboboxList>
