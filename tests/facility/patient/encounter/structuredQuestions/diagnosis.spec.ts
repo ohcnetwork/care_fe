@@ -202,7 +202,9 @@ test.describe("Diagnosis", () => {
 
     await test.step("Pick the typed term and save it", async () => {
       await addTypedCondition(page, "Diagnosis", typed);
-      await expect(page.getByRole("row", { name: typed })).toBeVisible();
+      await expect(page.getByRole("row", { name: typed })).toContainText(
+        "Not coded",
+      );
       await submitAndExpectSuccess(page);
       await expect
         .poll(() =>

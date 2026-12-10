@@ -50,12 +50,11 @@ import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector"
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
+import { NotCodedBadge } from "@/components/Questionnaire/QuestionTypes/NotCodedBadge";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
-import query from "@/Utils/request/query";
-import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
@@ -74,6 +73,8 @@ import {
   ResponseValue,
 } from "@/types/questionnaire/form";
 import { Question } from "@/types/questionnaire/question";
+import query from "@/Utils/request/query";
+import { dateQueryString, formatName } from "@/Utils/utils";
 
 interface SymptomQuestionProps {
   patientId: string;
@@ -463,6 +464,7 @@ const SymptomRow = React.memo(function SymptomRow({
                         title={symptom.code.display}
                       >
                         {symptom.code.display}
+                        <NotCodedBadge code={symptom.code} className="ml-2" />
                       </CardTitle>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -594,8 +596,14 @@ const SymptomRow = React.memo(function SymptomRow({
     <>
       <TableRow className={cn(disabled && "opacity-40 pointer-events-none")}>
         <TableCell className="font-medium">
-          <div className="truncate max-w-[300px]" title={symptom.code.display}>
-            {symptom.code.display}
+          <div className="flex min-w-0 items-center gap-2">
+            <div
+              className="truncate max-w-[300px]"
+              title={symptom.code.display}
+            >
+              {symptom.code.display}
+            </div>
+            <NotCodedBadge code={symptom.code} />
           </div>
           <div className="mt-1">
             <BodySiteSelect

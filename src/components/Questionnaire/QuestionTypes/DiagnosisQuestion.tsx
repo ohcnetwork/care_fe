@@ -49,12 +49,11 @@ import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector"
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
+import { NotCodedBadge } from "@/components/Questionnaire/QuestionTypes/NotCodedBadge";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
-import query from "@/Utils/request/query";
-import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { cn } from "@/lib/utils";
 import { Code, isCodePresent } from "@/types/base/code/code";
@@ -76,6 +75,8 @@ import {
   ResponseValue,
 } from "@/types/questionnaire/form";
 import { Question } from "@/types/questionnaire/question";
+import query from "@/Utils/request/query";
+import { dateQueryString, formatName } from "@/Utils/utils";
 
 interface DiagnosisQuestionProps {
   patientId: string;
@@ -812,6 +813,7 @@ const DiagnosisTableRow = ({
             >
               {diagnosis.code.display}
             </div>
+            <NotCodedBadge code={diagnosis.code} />
             <div className="text-xs px-2 py-0.5 rounded-full shrink-0 bg-gray-100 text-gray-700">
               {t(`Diagnosis_${diagnosis.category}__title`)}
             </div>
@@ -965,6 +967,7 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
                         title={diagnosis.code.display}
                       >
                         <span className="mr-2">{diagnosis.code.display}</span>
+                        <NotCodedBadge code={diagnosis.code} className="mr-2" />
                         <div
                           className={cn(
                             "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-700",

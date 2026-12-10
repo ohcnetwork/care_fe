@@ -3522,6 +3522,8 @@
   "normal": "Normal",
   "noshow": "No-show",
   "not_billable": "Not Billable",
+  "not_coded": "Not coded",
+  "not_coded_description": "Saved as typed. It is not linked to a code from the list.",
   "not_discharged": "Not Discharged",
   "not_dispensed_yet": "Not dispensed or substituted yet",
   "not_done": "Not Done",

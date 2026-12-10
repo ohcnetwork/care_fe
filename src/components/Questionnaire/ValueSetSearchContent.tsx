@@ -353,29 +353,11 @@ export default function ValueSetSearchContent({
                     />
                   ))}
                 </CommandGroup>
-                {showOtherOption && (
-                  <CommandGroup
-                    className={cn(
-                      resultsWithRecents.length > 0 &&
-                        "border-t border-gray-200",
-                    )}
-                  >
-                    <CommandItem
-                      value={`other-code:${otherText}`}
-                      onSelect={handleSelectOther}
-                      className="cursor-pointer items-start"
-                    >
-                      <PlusIcon className="mt-0.5 size-4 shrink-0" />
-                      <div className="flex min-w-0 flex-col">
-                        <span className="break-words">
-                          {t("use_entered_value", { value: otherText })}
-                        </span>
-                        <span className="text-xs text-gray-500">
-                          {t("use_entered_value_description")}
-                        </span>
-                      </div>
-                    </CommandItem>
-                  </CommandGroup>
+                {/* CommandEmpty stays hidden while the typed option is listed. */}
+                {showOtherOption && !resultsWithRecents.length && (
+                  <p className="p-4 text-sm text-gray-500">
+                    {t("no_results_found")}
+                  </p>
                 )}
               </>
             )}
@@ -433,6 +415,31 @@ export default function ValueSetSearchContent({
             </CommandGroup>
           </div>
         </div>
+        {showOtherOption && (
+          <CommandGroup
+            className={cn(
+              "sticky bottom-0 z-10 border-t border-gray-200 bg-white",
+              activeTab === 0 ? "block" : "hidden",
+              "md:block",
+            )}
+          >
+            <CommandItem
+              value={`other-code:${otherText}`}
+              onSelect={handleSelectOther}
+              className="cursor-pointer items-start"
+            >
+              <PlusIcon className="mt-0.5 size-4 shrink-0" />
+              <div className="flex min-w-0 flex-col">
+                <span className="break-words">
+                  {t("use_entered_value", { value: otherText })}
+                </span>
+                <span className="text-xs text-gray-500">
+                  {t("use_entered_value_description")}
+                </span>
+              </div>
+            </CommandItem>
+          </CommandGroup>
+        )}
       </CommandList>
 
       {/* Slug-addressed pickers inside a facility may have more than one
