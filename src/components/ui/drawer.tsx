@@ -296,6 +296,25 @@ function isTextField(element: Element) {
   return element instanceof HTMLElement && element.isContentEditable;
 }
 
+/**
+ * The caret's line in editable text (a rich-text editor), which is what the
+ * user types into: revealing the top of a long note instead would scroll away
+ * from it, and the editor would scroll back. Undefined for other fields.
+ */
+function caretBox(field: Element) {
+  if (!(field instanceof HTMLElement) || !field.isContentEditable) return;
+  const selection = field.ownerDocument.getSelection();
+  if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return;
+  const box = selection.getRangeAt(0).getBoundingClientRect();
+  if (box.height > 0) return box;
+  // A caret on an empty line has no box: use its line's.
+  const anchor = selection.anchorNode;
+  const line = anchor instanceof Element ? anchor : anchor?.parentElement;
+  return line && field.contains(line)
+    ? line.getBoundingClientRect()
+    : undefined;
+}
+
 // Room kept between a revealed field and the edge of its scroll area.
 const REVEAL_MARGIN = 12;
 // How long the page and the drawer stay still before a field is revealed.
@@ -346,7 +365,7 @@ function useRevealFocusedField(popup: HTMLElement | null, enabled: boolean) {
           area.bottom,
           viewport ? viewport.offsetTop + viewport.height : win.innerHeight,
         );
-        const box = field.getBoundingClientRect();
+        const box = caretBox(field) ?? field.getBoundingClientRect();
         if (box.bottom > bottom) {
           // A field taller than the room shows its top.
           scroller.scrollTop += Math.min(
