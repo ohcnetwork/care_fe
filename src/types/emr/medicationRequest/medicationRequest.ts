@@ -2079,23 +2079,6 @@ export function dateOnlyToIso(
 
 // ─── Shared dose-quantity computation helpers ───────────────────────
 
-export function convertToDays(value: string, unit: string): Decimal {
-  switch (unit) {
-    case "h":
-      return divide(value, 24) as Decimal;
-    case "d":
-      return new Decimal(value);
-    case "wk":
-      return multiply(value, 7) as Decimal;
-    case "mo":
-      return multiply(value, 30) as Decimal;
-    case "a":
-      return multiply(value, 365) as Decimal;
-    default:
-      return new Decimal(0);
-  }
-}
-
 export function convertToHours(value: string, unit: string): Decimal {
   switch (unit) {
     case "h":
