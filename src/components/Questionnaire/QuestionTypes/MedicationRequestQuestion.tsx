@@ -30,6 +30,7 @@ import {
   hasFrequency,
   hasValidDose,
   isDoseRangeReversed,
+  newRowKey,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import useAuthUser from "@/hooks/useAuthUser";
@@ -101,6 +102,7 @@ export function buildMedicationForTemplate(
   delete medicationForTemplate.id;
   delete medicationForTemplate.dispense_status;
   delete medicationForTemplate.unconfirmed_period_indexes;
+  delete medicationForTemplate.row_key;
 
   return medicationForTemplate;
 }
@@ -339,10 +341,26 @@ export function validateMedicationRequestQuestion(
   }, []);
 }
 
+/** Gives each medicine without one a row key, which edits then carry along. */
+function withRowKeys(values: ResponseValue[]): ResponseValue[] {
+  return values.map((entry) =>
+    entry.type === "medication_request" && Array.isArray(entry.value)
+      ? {
+          ...entry,
+          value: (entry.value as MedicationRequestCreate[]).map((medication) =>
+            medication.row_key
+              ? medication
+              : { ...medication, row_key: newRowKey() },
+          ),
+        }
+      : entry,
+  );
+}
+
 export function MedicationRequestQuestion({
   questionnaireResponse,
-  updateQuestionnaireResponseCB,
-  initializeQuestionnaireResponseCB,
+  updateQuestionnaireResponseCB: updateResponse,
+  initializeQuestionnaireResponseCB: initializeResponseCB,
   disabled,
   patientId,
   encounterId,
@@ -362,6 +380,15 @@ export function MedicationRequestQuestion({
   const medications =
     (questionnaireResponse.values?.[0]?.value as MedicationRequestCreate[]) ||
     [];
+  // Every list written from here keeps a row key on each medicine.
+  const updateQuestionnaireResponseCB: typeof updateResponse = (
+    values,
+    questionId,
+    note,
+  ) => updateResponse(withRowKeys(values), questionId, note);
+  const initializeQuestionnaireResponseCB =
+    initializeResponseCB &&
+    ((values: ResponseValue[]) => initializeResponseCB(withRowKeys(values)));
 
   const { data: patientMedications } = useQuery({
     queryKey: ["medication_requests", patientId, encounterId, prescriptionId],
@@ -1137,6 +1164,16 @@ export function MedicationRequestQuestion({
   const showPrescriptionNote =
     isMobile || (prescriptionNoteOpen ?? hasPrescriptionNote);
 
+  // Opened from the button, the note comes into view: the editor takes the
+  // cursor without scrolling (Lexical focuses with preventScroll), so it
+  // would open below the screen or under the add bar.
+  useEffect(() => {
+    if (!focusPrescriptionNote || !showPrescriptionNote) return;
+    document
+      .getElementById(prescriptionNoteId)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [focusPrescriptionNote, showPrescriptionNote, prescriptionNoteId]);
+
   const prescriptionNoteField = prescriptionId ? (
     <div className="w-full space-y-2">
       <Label>{t("note")}</Label>
@@ -1154,7 +1191,8 @@ export function MedicationRequestQuestion({
       </div>
     </div>
   ) : medications.length > 0 && showPrescriptionNote ? (
-    <div id={prescriptionNoteId} className="w-full space-y-2">
+    // The bottom margin keeps it clear of the sticky add bar when scrolled to.
+    <div id={prescriptionNoteId} className="w-full scroll-mb-24 space-y-2">
       <Label>{isMobile ? t("note") : t("prescription_note")}</Label>
       <RichTextEditor
         label={isMobile ? t("note") : t("prescription_note")}

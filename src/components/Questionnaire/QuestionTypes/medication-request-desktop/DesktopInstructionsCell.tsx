@@ -72,10 +72,12 @@ export function DesktopInstructionsCell({
   const { t } = useTranslation();
   const { facilityId } = useCurrentFacilitySilently();
   const [open, setOpen] = useState(false);
+  // Open, or still animating closed: the list keeps what it shows till gone.
+  const [shown, setShown] = useState(false);
   const [search, setSearch] = useState("");
   const [announcement, setAnnouncement] = useState("");
-  // The value set is only asked for while the list is open.
-  const system = open ? SYSTEM : "";
+  // The value set is only asked for while the list is on screen.
+  const system = open || shown ? SYSTEM : "";
   const trimmed = search.trim();
   const lower = trimmed.toLowerCase();
 
@@ -205,7 +207,14 @@ export function DesktopInstructionsCell({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setSearch("");
+        if (next) setShown(true);
+      }}
+      // Clearing the search or the results while the list animates closed
+      // would flash "No instructions found": wait until it is gone.
+      onOpenChangeComplete={(next) => {
+        if (next) return;
+        setShown(false);
+        setSearch("");
       }}
       disabled={disabled}
     >

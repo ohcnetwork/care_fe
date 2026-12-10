@@ -47,7 +47,6 @@ import {
   RANGE_UNITS,
   rangeDraftError,
   type RangeUnit,
-  rangeUnitTitle,
   TimingBounds,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -181,16 +180,17 @@ export function DurationInput({
 
   // Preload the editor matching the current bound when the dropdown opens.
   const preloadView = () => {
-    if (typing) return;
+    if (typing) return setView("list");
     const next = initialDurationView(value, previous);
     if (next === "range") seedRange();
     setView(next);
   };
 
+  // The view stays as it is: the dropdown is still animating out, and going
+  // back to the list now would flash it. Opening picks the view again.
   const reset = () => {
     setTyping(false);
     setSearch("");
-    setView("list");
   };
 
   const handleValueChange = (next: string) => {
@@ -252,7 +252,9 @@ export function DurationInput({
       title={t("duration")}
       onFocus={() => inputRef.current?.select()}
       contentClassName={cn(
-        "max-w-[calc(100vw-2rem)]",
+        // The popover transitions every property: a view of another width
+        // would grow into place, its first frames squeezed into the old one.
+        "max-w-[calc(100vw-2rem)] transition-none",
         view === "period"
           ? "w-80 max-h-(--available-height) overflow-y-auto"
           : "w-72",
@@ -356,6 +358,9 @@ export function DurationInput({
             className="flex flex-col gap-3 p-3"
             onSubmit={(event) => {
               event.preventDefault();
+              // Submit bubbles through the popover's portal in React: keep it
+              // from reaching a form the field sits in.
+              event.stopPropagation();
               commitRange();
             }}
           >
@@ -363,7 +368,7 @@ export function DurationInput({
               <Field className="gap-1.5">
                 <FieldLabel htmlFor={`${id}-from`}>
                   {t("range_from", {
-                    unit: rangeUnitTitle(rUnit).toLowerCase(),
+                    unit: t(`range_unit_${rUnit}`),
                   })}
                 </FieldLabel>
                 <Input
@@ -384,7 +389,7 @@ export function DurationInput({
               </Field>
               <Field className="gap-1.5">
                 <FieldLabel htmlFor={`${id}-to`}>
-                  {t("range_to", { unit: rangeUnitTitle(rUnit).toLowerCase() })}
+                  {t("range_to", { unit: t(`range_unit_${rUnit}`) })}
                 </FieldLabel>
                 <Input
                   id={`${id}-to`}

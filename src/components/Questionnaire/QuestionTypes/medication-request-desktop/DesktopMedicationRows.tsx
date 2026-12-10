@@ -476,8 +476,11 @@ export function DesktopMedicationRows({
               }
               return (
                 <Field key={step}>
-                  <FieldLabel>{label}</FieldLabel>
+                  <FieldLabel id={`${idPrefix}-${step}-reason-label`}>
+                    {label}
+                  </FieldLabel>
                   <ValueSetSelect
+                    aria-labelledby={`${idPrefix}-${step}-reason-label`}
                     system="system-as-needed-reason"
                     value={instruction.as_needed_for || null}
                     placeholder={t("select_prn_reason")}

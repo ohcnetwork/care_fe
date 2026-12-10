@@ -17,6 +17,19 @@ import { decimal, isPositive } from "@/Utils/decimal";
 
 /** Shared by the desktop grid and the mobile flow of the medication request form. */
 
+/**
+ * A new row key for a medicine. `crypto.randomUUID` exists only in a secure
+ * context (HTTPS or localhost): a phone on the dev server's network address
+ * has none, and adding a medicine would throw there. `getRandomValues` works
+ * in any context.
+ */
+export function newRowKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 /** A dose range whose minimum is larger than its maximum (in one unit). */
 export function isDoseRangeReversed(range?: {
   low?: Partial<DosageQuantity>;

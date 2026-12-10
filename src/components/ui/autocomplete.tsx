@@ -66,6 +66,12 @@ interface AutocompleteProps {
   selectedLabel?: (option: AutoCompleteOption) => string;
   /** While searching, highlight the first match, so Enter picks it. */
   autoHighlight?: boolean;
+  /**
+   * Call `onSearch("")` when the list closes, so a reopened list isn't still
+   * filtered by the last search. Off for a caller whose `onSearch` edits the
+   * value (typed text kept as it is): closing must not clear it.
+   */
+  resetSearchOnClose?: boolean;
 }
 
 export default function Autocomplete({
@@ -90,6 +96,7 @@ export default function Autocomplete({
   shortcutId,
   selectedLabel,
   autoHighlight = false,
+  resetSearchOnClose = true,
   ...props
 }: AutocompleteProps) {
   const { t } = useTranslation();
@@ -111,7 +118,7 @@ export default function Autocomplete({
       // The search box empties on close, so the list it filtered must too:
       // else, reopened, it still shows only what matched the last search.
       setQuery("");
-      onSearch?.("");
+      if (resetSearchOnClose) onSearch?.("");
     }
     onOpenChange?.(nextOpen);
   };

@@ -357,6 +357,9 @@ export function MedicationRequestMobile({
     if (!medication || index === null) return;
     if (medication.dosage_instruction.length <= 1) return;
     const at = index;
+    // The row key tells this row from another of the same medicine; a row
+    // without one yet goes by what it is.
+    const rowKey = medication.row_key;
     const key = medicationKey(medication);
     const removed = medication.dosage_instruction[step];
     const wasUnconfirmed =
@@ -378,8 +381,8 @@ export function MedicationRequestMobile({
         label: t("undo"),
         onClick: () => {
           // Only into the same medicine, wherever the list has got to.
-          const now = latest.current.findIndex(
-            (entry) => medicationKey(entry) === key,
+          const now = latest.current.findIndex((entry) =>
+            rowKey ? entry.row_key === rowKey : medicationKey(entry) === key,
           );
           const current = latest.current[now];
           if (!current || current.id) return;

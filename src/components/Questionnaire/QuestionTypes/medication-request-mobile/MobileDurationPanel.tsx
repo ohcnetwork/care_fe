@@ -32,7 +32,6 @@ import {
   RANGE_UNITS,
   rangeDraftError,
   type RangeUnit,
-  rangeUnitTitle,
   TimingBounds,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -132,7 +131,7 @@ export function MobileDurationPanel({
           <div className="grid grid-cols-2 gap-3">
             <Field>
               <FieldLabel htmlFor={`${id}-low`}>
-                {t("range_from", { unit: rangeUnitTitle(unit).toLowerCase() })}
+                {t("range_from", { unit: t(`range_unit_${unit}`) })}
               </FieldLabel>
               <Input
                 id={`${id}-low`}
@@ -154,7 +153,7 @@ export function MobileDurationPanel({
             </Field>
             <Field>
               <FieldLabel htmlFor={`${id}-high`}>
-                {t("range_to", { unit: rangeUnitTitle(unit).toLowerCase() })}
+                {t("range_to", { unit: t(`range_unit_${unit}`) })}
               </FieldLabel>
               <Input
                 id={`${id}-high`}

@@ -130,11 +130,20 @@ function rowIndexOf(target: EventTarget | null) {
   return key === undefined ? undefined : Number(key);
 }
 
-/** Tells medicines apart when the list shifts under the same index. */
+/** What the medicine is: shared by two rows of the same medicine. */
+const contentKey = (medication: MedicationRequestCreate) =>
+  `${medication.id ?? ""}|${medication.requested_product ?? ""}|${medication.medication?.code ?? ""}`;
+
+/**
+ * Tells rows apart when the list shifts under the same index: by row key, so
+ * a medicine added twice keeps two. A row without one yet goes by its content.
+ */
 const medicationKey = (medication?: MedicationRequestCreate) =>
-  medication
-    ? `${medication.id ?? ""}|${medication.requested_product ?? ""}|${medication.medication?.code ?? ""}`
-    : "";
+  medication ? (medication.row_key ?? contentKey(medication)) : "";
+
+/** Whether `medication` is the row `key` was taken from. */
+const matchesKey = (medication: MedicationRequestCreate, key: string) =>
+  medication.row_key === key || contentKey(medication) === key;
 
 const isInactive = (medication: MedicationRequestCreate) =>
   INACTIVE_MEDICATION_STATUSES.includes(
@@ -190,8 +199,8 @@ export function MedicationRequestDesktop({
     step: number;
   } | null>(null);
   const optionsIndex = optionsSelection
-    ? medications.findIndex(
-        (medication) => medicationKey(medication) === optionsSelection.key,
+    ? medications.findIndex((medication) =>
+        matchesKey(medication, optionsSelection.key),
       )
     : -1;
   // Closed once its medicine is gone from the list.
@@ -455,7 +464,9 @@ export function MedicationRequestDesktop({
                 index={index}
                 idPrefix={idPrefix(index)}
                 active={activeIndex === index}
-                duplicate={duplicateKey === medicationKey(medication)}
+                duplicate={
+                  duplicateKey !== null && matchesKey(medication, duplicateKey)
+                }
                 disabled={disabled}
                 inactive={isInactive(medication)}
                 errorFor={errorFor(index)}

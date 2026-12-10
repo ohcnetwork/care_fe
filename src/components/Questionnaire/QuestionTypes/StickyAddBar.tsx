@@ -1,4 +1,11 @@
-import { ReactNode, RefObject, useLayoutEffect, useRef } from "react";
+import {
+  ReactNode,
+  RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -8,6 +15,46 @@ function scrollContainerOf(element: HTMLElement) {
     if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
   }
   return null;
+}
+
+/** Text entry: where a phone's keyboard opens. */
+function isTextField(element: EventTarget | null) {
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (element instanceof HTMLInputElement) {
+    return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(
+      element.type,
+    );
+  }
+  return element instanceof HTMLElement && element.isContentEditable;
+}
+
+/**
+ * Whether the user is typing in a field of the page, outside `bar`, on a
+ * touch screen: the on-screen keyboard is up, and a bar stuck above it would
+ * cover the field being typed in (a note at the end of the list). A field in
+ * a drawer or dialog is above the page, which stays as it is.
+ */
+function useTypingElsewhere(bar: RefObject<HTMLDivElement | null>) {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const touch = window.matchMedia("(pointer: coarse)");
+    const update = () => {
+      const field = document.activeElement;
+      setTyping(
+        touch.matches &&
+          isTextField(field) &&
+          !bar.current?.contains(field as Node) &&
+          !(field as Element).closest("[role=dialog]"),
+      );
+    };
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    return () => {
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", update);
+    };
+  }, [bar]);
+  return typing;
 }
 
 interface StickyAddBarProps {
@@ -25,6 +72,9 @@ interface StickyAddBarProps {
 export function StickyAddBar({ sticky, barRef, children }: StickyAddBarProps) {
   const ownRef = useRef<HTMLDivElement>(null);
   const ref = barRef ?? ownRef;
+  // Back in its place at the end of the list while the keyboard is up for
+  // another field, so the field stays in view above the keyboard.
+  const typingElsewhere = useTypingElsewhere(ref);
 
   // A sticky box stops at its scroll container's padding, which would let
   // the list show through below the bar: reach past the padding.
@@ -51,7 +101,9 @@ export function StickyAddBar({ sticky, barRef, children }: StickyAddBarProps) {
       ref={ref}
       className={cn(
         sticky &&
-          "sticky bottom-0 z-20 -mx-2 border-t border-border bg-soft-background/95 px-2 py-3 backdrop-blur md:-mx-3 md:px-3",
+          "-mx-2 border-t border-border bg-soft-background/95 px-2 py-3 backdrop-blur md:-mx-3 md:px-3",
+        // Only the position changes: the same box, so nothing moves.
+        sticky && !typingElsewhere && "sticky bottom-0 z-20",
       )}
     >
       {children}

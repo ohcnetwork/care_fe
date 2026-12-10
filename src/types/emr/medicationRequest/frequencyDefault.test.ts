@@ -22,4 +22,9 @@ test("the frequency field shows the short form of a label", () => {
   assert.equal(shortFrequencyLabel("Q6H (Every 6 hours)"), "Q6H");
   assert.equal(shortFrequencyLabel("SOS (As needed)"), "SOS");
   assert.equal(shortFrequencyLabel("1/2-0-1"), "1/2-0-1");
+  assert.equal(
+    shortFrequencyLabel("Before meals (30 min)"),
+    "Before meals (30 min)",
+  );
+  assert.equal(shortFrequencyLabel("constructor (x)"), "constructor (x)");
 });

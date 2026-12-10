@@ -7,7 +7,7 @@ import { InventoryRead } from "@/types/inventory/product/inventory";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
 import { UserReadMinimal } from "@/types/user/user";
 import { add, divide, isZero, multiply } from "@/Utils/decimal";
-import { format, isSameDay, isSameMonth } from "date-fns";
+import { addDays, format, isSameDay, isSameMonth } from "date-fns";
 import Decimal from "decimal.js";
 
 export const MEDICATION_REQUEST_STATUS_COLORS = {
@@ -281,15 +281,19 @@ export function getDosageInstructionWindows(
     authoredStart.getDate(),
   );
   const instructions = request.dosage_instruction ?? [];
-  // Hour 1 is the hour the order was written; day, week and month 1 start
-  // with its day.
-  const rangeAnchor = (range: TimingRange) =>
-    range.high.unit === "h" ? authoredStart : orderDay;
-
   const addDuration = (from: Date, d: BoundsDuration) =>
     new Date(
       from.getTime() + convertToHours(d.value, d.unit).toNumber() * 3_600_000,
     );
+
+  // `d` after the start of a range's first unit. Hour 1 is the hour the order
+  // was written: hours are elapsed time. Day, week and month 1 start with its
+  // day, and count in calendar days, so each starts at local midnight even
+  // across a DST change (a day of 23 or 25 hours).
+  const rangeDate = (range: TimingRange, d: BoundsDuration) =>
+    range.high.unit === "h"
+      ? addDuration(authoredStart, d)
+      : addDays(orderDay, convertToHours(d.value, d.unit).toNumber() / 24);
 
   // Steps grouped by sequence, in order; without one, each its own step.
   const order = instructions
@@ -314,7 +318,7 @@ export function getDosageInstructionWindows(
         bounds?.type === "period" && bounds.value.start
           ? periodBoundToLocalDate(bounds.value.start)
           : bounds?.type === "range"
-            ? addDuration(rangeAnchor(bounds.value), {
+            ? rangeDate(bounds.value, {
                 ...bounds.value.low,
                 value: String(Number(bounds.value.low.value) - 1),
               })
@@ -331,7 +335,7 @@ export function getDosageInstructionWindows(
           end = addDuration(start, bounds.value);
           break;
         case "range":
-          end = addDuration(rangeAnchor(bounds.value), bounds.value.high);
+          end = rangeDate(bounds.value, bounds.value.high);
           break;
       }
       windows[index] = { start, end };
@@ -626,6 +630,11 @@ export interface MedicationRequestCreate extends MedicationRequest {
    * saving.
    */
   unconfirmed_period_indexes?: number[];
+  /**
+   * Client-only. Tells this row apart from any other, even one for the same
+   * medicine (a template can add it twice), across edits and removals.
+   */
+  row_key?: string;
 }
 
 export interface MedicationRequestRequest extends Omit<

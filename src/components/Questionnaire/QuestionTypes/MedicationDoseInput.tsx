@@ -113,21 +113,29 @@ export function MedicationDoseInput({
   const [ownUnit, setOwnUnit] = useState<Code | undefined>(
     range?.low?.unit ?? quantity?.unit,
   );
-  const unit = (hasRange ? range?.low?.unit : quantity?.unit) ?? ownUnit;
+  // The unit of the dose the field holds now: after a step above is removed,
+  // that can be another dose than the one ownUnit was kept for.
+  const heldUnit = hasRange ? range?.low?.unit : quantity?.unit;
+  const unit = heldUnit ?? ownUnit;
+  // The range editor's unit: the held dose's when it opens, then the one
+  // picked in it, kept while an end is still empty.
+  const [draftUnit, setDraftUnit] = useState<Code | undefined>();
   const units = doseUnitOptions(unit);
   // A range ("1–2") isn't an amount: only typing over it is.
   const parsed = parseDoseText(text);
   const amount = parsed?.value ?? "";
   const inRange = mode === "range";
+  const selectedUnit = inRange ? (draftUnit ?? unit) : unit;
   // The field's unit first: the list highlights its first row, so Enter
   // after an amount keeps the unit rather than switching to tablets.
   const listed = [
     ...unitsMatching(inRange ? "" : (parsed?.unitText ?? ""), units),
   ].sort(
     (left, right) =>
-      Number(right.code === unit?.code) - Number(left.code === unit?.code),
+      Number(right.code === selectedUnit?.code) -
+      Number(left.code === selectedUnit?.code),
   );
-  const reversed = inRange && isDoseRangeReversed(asRange(draft, unit));
+  const reversed = inRange && isDoseRangeReversed(asRange(draft, selectedUnit));
 
   const emit = (value: string, next: Code | undefined) => {
     const chosen = next ?? DOSAGE_UNITS_CODES[0];
@@ -138,8 +146,8 @@ export function MedicationDoseInput({
   /** The range typed so far; with both ends, it is the dose. */
   const emitRange = (next: { low: string; high: string }, nextUnit?: Code) => {
     // A unit picked while one end was still empty stays for the range.
-    const chosen = nextUnit ?? ownUnit ?? unit ?? DOSAGE_UNITS_CODES[0];
-    setOwnUnit(chosen);
+    const chosen = nextUnit ?? draftUnit ?? unit ?? DOSAGE_UNITS_CODES[0];
+    setDraftUnit(chosen);
     if (next.low && next.high) {
       onRangeChange?.(asRange(next, chosen) as DoseRange);
     }
@@ -149,6 +157,7 @@ export function MedicationDoseInput({
   const openPopup = () => {
     if (open) return;
     setMode(hasRange ? "range" : "single");
+    setDraftUnit(heldUnit);
     setDraft({
       low: (hasRange ? range?.low?.value : quantity?.value) ?? "",
       high: hasRange ? (range?.high?.value ?? "") : "",
@@ -171,6 +180,8 @@ export function MedicationDoseInput({
     if (next === "range") {
       const low = amount || draft.low;
       setDraft({ low, high: "" });
+      // A unit typed or picked as one amount is the held dose's by now.
+      setDraftUnit(heldUnit ?? draftUnit);
       // One number to go: the maximum, once there is a minimum.
       focusById(low ? maxId : minId);
       return;
@@ -182,7 +193,7 @@ export function MedicationDoseInput({
       setTyped(range.low.value);
     } else if (draft.low) {
       // The minimum is now the dose, kept once the field loses focus.
-      emit(draft.low, ownUnit ?? unit);
+      emit(draft.low, draftUnit ?? unit);
       setTyped(draft.low);
     }
     focusById(id, selectAmount);
@@ -205,7 +216,9 @@ export function MedicationDoseInput({
       setDraft(ends);
       setTyped(null);
       setOpen(true);
-      emitRange(ends);
+      // Typed straight into the field, the range takes the held dose's unit;
+      // in a range already open, the one picked there.
+      emitRange(ends, inRange ? undefined : unit);
       focusById(maxId);
       return;
     }
@@ -308,7 +321,7 @@ export function MedicationDoseInput({
     <div ref={fieldRef} className={cn("w-full min-w-0", className)}>
       <Combobox<string>
         items={listed.map((entry) => entry.code)}
-        value={unit?.code ?? null}
+        value={selectedUnit?.code ?? null}
         inputValue={text}
         open={open}
         onOpenChange={(next, details) => {

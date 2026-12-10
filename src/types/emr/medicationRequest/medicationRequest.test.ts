@@ -57,6 +57,18 @@ describe("a range is days of the order", () => {
     assert.equal(day(second.end!), "Tue Dec 15 2026"); // end of 14 Dec
   });
 
+  test("day ranges start at local midnight across a DST change", () => {
+    // In zones with DST, a day here is 23 or 25 hours long.
+    const [first, second] = getDosageInstructionWindows({
+      authored_on: new Date(2026, 2, 7, 15).toISOString(),
+      dosage_instruction: [dose(orderRange(1, 3)), dose(orderRange(4, 6))],
+    });
+    for (const date of [first.start, first.end!, second.start, second.end!]) {
+      assert.equal(date.getHours(), 0);
+    }
+    assert.equal(day(second.start), "Tue Mar 10 2026");
+  });
+
   test("a gap between ranges stays a gap", () => {
     const [, second] = getDosageInstructionWindows({
       authored_on,
