@@ -50,7 +50,7 @@ test.beforeEach(async ({ page }) => {
 const dose = (page: Page, n: number) =>
   page.getByRole("region", { name: `Dose ${n}` });
 const field = (page: Page, n: number) =>
-  dose(page, n).getByRole("textbox", { name: "Duration" });
+  dose(page, n).getByRole("combobox", { name: "Duration" });
 const popover = (page: Page) => page.locator('[data-slot="popover-content"]');
 const fromDay = (page: Page) =>
   popover(page).getByRole("textbox", { name: "From day" });
@@ -102,7 +102,7 @@ test("the first dose opens on the list; its range starts empty", async ({
 }) => {
   await open(page, "duration", 1);
   await popover(page)
-    .getByRole("button", { name: "Set a range of days" })
+    .getByRole("option", { name: "Set a range of days" })
     .click();
   await expect(fromDay(page)).toHaveValue("");
   await expect(fromDay(page)).toBeFocused();
@@ -121,7 +121,7 @@ test("after fixed dates, dates open from the next day", async ({ page }) => {
 test("after a plain duration, the list opens", async ({ page }) => {
   await open(page, "duration");
   await expect(
-    popover(page).getByRole("button", { name: "Set a range of days" }),
+    popover(page).getByRole("option", { name: "Set a range of days" }),
   ).toBeVisible();
   await expect(fromDay(page)).toHaveCount(0);
 });
@@ -129,7 +129,7 @@ test("after a plain duration, the list opens", async ({ page }) => {
 test("typing a number offers hours", async ({ page }) => {
   await open(page, "duration");
   await field(page, 2).fill("12");
-  await popover(page).getByRole("button", { name: "12 hours" }).click();
+  await popover(page).getByRole("option", { name: "12 hours" }).click();
   await expect(field(page, 2)).toHaveValue("12 hours");
 });
 
@@ -138,7 +138,7 @@ test("a range can be in weeks, and the next dose continues in weeks", async ({
 }) => {
   await open(page, "duration", 1);
   await popover(page)
-    .getByRole("button", { name: "Set a range of days" })
+    .getByRole("option", { name: "Set a range of days" })
     .click();
   await popover(page).getByRole("combobox", { name: "Unit" }).click();
   await page.getByRole("option", { name: "weeks" }).click();
@@ -146,6 +146,8 @@ test("a range can be in weeks, and the next dose continues in weeks", async ({
   await popover(page).getByRole("textbox", { name: "To week" }).fill("2");
   await popover(page).getByRole("button", { name: "Set Week 1–2" }).click();
   await expect(field(page, 1)).toHaveValue("Week 1–2");
+  // Closed, so only the next dose's popover is on the page.
+  await expect(popover(page)).toBeHidden();
 
   await field(page, 2).click();
   await expect(
@@ -159,7 +161,7 @@ test("a range can be in weeks, and the next dose continues in weeks", async ({
 test("hours are a range unit", async ({ page }) => {
   await open(page, "duration", 1);
   await popover(page)
-    .getByRole("button", { name: "Set a range of days" })
+    .getByRole("option", { name: "Set a range of days" })
     .click();
   await popover(page).getByRole("combobox", { name: "Unit" }).click();
   await expect(page.getByRole("option", { name: "hours" })).toBeVisible();
@@ -185,7 +187,7 @@ test("the list shows every suggestion without scrolling", async ({ page }) => {
   const fits = await list.evaluate((el) => el.scrollHeight <= el.clientHeight);
   expect(fits).toBe(true);
   await expect(
-    popover(page).getByRole("button", { name: "1 month" }),
+    popover(page).getByRole("option", { name: "1 month" }),
   ).toBeInViewport({ ratio: 1 });
 });
 
@@ -223,6 +225,23 @@ test("typing a frequency and pressing Enter picks the first match", async ({
   await trigger.click();
   await expect(search).toBeFocused();
   await page.keyboard.type("1-0-1");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveText(/^1-0-1/);
+});
+
+test("typing fast on the closed frequency field keeps every key", async ({
+  page,
+}) => {
+  await page.goto("/__duration-test/index.html");
+  const trigger = page
+    .getByRole("region", { name: "Frequency" })
+    .getByRole("combobox");
+  const search = page.getByPlaceholder("Type eg. 1-0-1, SOS, Q6H");
+  await trigger.focus();
+  // No delay: the keys after the first arrive while the list opens.
+  await page.keyboard.type("1-0-1");
+  await expect(search).toHaveValue("1-0-1");
+  await expect(search).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(trigger).toHaveText(/^1-0-1/);
 });
