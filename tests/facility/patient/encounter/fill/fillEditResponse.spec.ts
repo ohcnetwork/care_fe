@@ -4,6 +4,11 @@ import {
   apiBaseUrl,
   questionBlock,
 } from "tests/helper/questionnaireV2";
+import {
+  mockRegisteredGroupPlugin,
+  slotChartQuestion,
+  slotChartSlot,
+} from "tests/helper/testPlugin";
 import { expectToast } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -23,6 +28,7 @@ interface StoredResult {
   values?: { value?: string }[];
   note?: string;
   taken_at?: string;
+  sub_results?: StoredResult[][];
 }
 
 const TAKEN_AT = "2026-11-30T08:15:00Z";
@@ -43,7 +49,14 @@ async function api<T>(path: string, method = "GET", body?: unknown) {
   return (await res.json()) as T;
 }
 
-async function createForm({ withNote = true } = {}) {
+async function createForm({
+  withNote = true,
+  chart,
+}: {
+  withNote?: boolean;
+  /** A plugin group to add, with its answer. */
+  chart?: ReturnType<typeof slotChartQuestion>;
+} = {}) {
   const ids = { complaint: crypto.randomUUID(), pain: crypto.randomUUID() };
   const title = `Amend test ${crypto.randomUUID().slice(0, 8)}`;
   const { id } = await api<{ id: string }>("/api/v1/questionnaire/", "POST", {
@@ -62,6 +75,7 @@ async function createForm({ withNote = true } = {}) {
         type: "string",
       },
       { id: ids.pain, link_id: "pain", text: "Pain score", type: "integer" },
+      ...(chart ? [chart.question] : []),
     ],
   });
   await api(`/api/v1/questionnaire/${id}/submit/`, "POST", {
@@ -76,6 +90,7 @@ async function createForm({ withNote = true } = {}) {
         taken_at: TAKEN_AT,
       },
       { question_id: ids.pain, values: [{ value: "6" }], taken_at: TAKEN_AT },
+      ...(chart ? [chart.answer] : []),
     ],
   });
   const [original] = (await responses(id)).results;
@@ -156,6 +171,52 @@ test.describe("Amend a submitted questionnaire response", () => {
         new Date(TAKEN_AT).toISOString(),
       );
     }
+  });
+
+  test("opens with a plugin group's rows, and saving keeps them", async ({
+    page,
+  }) => {
+    await mockRegisteredGroupPlugin(page);
+    const chart = slotChartQuestion();
+    const form = await createForm({ chart });
+    await page.goto(editUrl(form.id, form.original.id));
+
+    await expect(complaintInput(page)).toHaveValue("Headache");
+    await expect(slotChartSlot(page, "S1")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(slotChartSlot(page, "S2")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await slotChartSlot(page, "S3").click();
+    await expect(slotChartSlot(page, "S3")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await saveButton(page).click();
+
+    await expectToast(page, "Response amended");
+    await expect.poll(async () => (await responses(form.id)).count).toBe(2);
+    const [corrected] = (await responses(form.id)).results;
+    const answer = (id: string) =>
+      corrected.responses.find((r) => r.question_id === id);
+    expect(answer(form.ids.complaint)?.values).toEqual([{ value: "Headache" }]);
+    expect(answer(form.ids.pain)?.values).toEqual([{ value: "6" }]);
+    expect(
+      answer(chart.ids.group)?.sub_results?.map((row) =>
+        Object.fromEntries(row.map((r) => [r.question_id, r.values])),
+      ),
+    ).toEqual([
+      {
+        [chart.ids.slot]: [{ value: "S1" }],
+        [chart.ids.finding]: [{ value: "flag" }],
+      },
+      { [chart.ids.slot]: [{ value: "S2" }] },
+      { [chart.ids.slot]: [{ value: "S3" }] },
+    ]);
   });
 
   test("does not save an amendment without changes", async ({ page }) => {
