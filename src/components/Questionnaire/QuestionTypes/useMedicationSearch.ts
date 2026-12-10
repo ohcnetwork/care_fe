@@ -389,7 +389,7 @@ export function useMedicationSearch({
   const productsFetching = productQueries.some((entry) => entry.isFetching);
   const codesOn = !!codeSystem && !!trimmed;
   const codes = codesOn ? (searchQuery.data?.results ?? []) : [];
-  const fromCatalog = t("from_catalog_not_in_inventory");
+  const fromCatalog = t("from_catalog");
 
   // Products: a search that found none falls back to the catalog.
   const catalogFallback =

@@ -345,7 +345,7 @@ export function DesktopMedicationPicker({
             // The categories above already say no product matched.
             heading:
               productsNotFound && categoryMatches.length
-                ? t("from_catalog_not_in_inventory")
+                ? t("from_catalog")
                 : group.heading,
           })),
         ...(canSearchCatalog

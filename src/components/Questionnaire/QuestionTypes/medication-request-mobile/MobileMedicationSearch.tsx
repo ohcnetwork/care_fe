@@ -554,7 +554,7 @@ export function MobileMedicationSearch({
             resultGroup(
               // The categories above already say no product matched.
               productsNotFound && categoryMatches.length
-                ? { ...group, heading: t("from_catalog_not_in_inventory") }
+                ? { ...group, heading: t("from_catalog") }
                 : group,
               pinned.length + listed.length + categoryMatches.length > 0,
             ),
