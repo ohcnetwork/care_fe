@@ -2,7 +2,6 @@ import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -101,7 +100,7 @@ export function ActionConditionRow({
         </div>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <Field className="sm:col-span-2">
+          <div className="space-y-1 sm:col-span-2">
             <p className="text-xs text-gray-500">{t("action_field")}</p>
             <Select value={rule.ref} onValueChange={onSelectField}>
               <SelectTrigger
@@ -156,9 +155,9 @@ export function ActionConditionRow({
                 )}
               </SelectContent>
             </Select>
-          </Field>
+          </div>
 
-          <Field>
+          <div className="space-y-1">
             <p className="text-xs text-gray-500">{t("operator")}</p>
             <Select
               value={rule.operator}
@@ -181,9 +180,9 @@ export function ActionConditionRow({
                 ))}
               </SelectContent>
             </Select>
-          </Field>
+          </div>
 
-          <Field>
+          <div className="space-y-1">
             <p className="text-xs text-gray-500">{t("action_value")}</p>
             <ActionRuleValueInput
               value={rule.value}
@@ -193,7 +192,7 @@ export function ActionConditionRow({
               onChange={(value) => onChange({ ...rule, value })}
               aria-label={`${rowLabel} ${t("action_value")}`}
             />
-          </Field>
+          </div>
         </div>
       </div>
     </div>

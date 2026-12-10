@@ -16,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -170,7 +169,7 @@ function ApplyPolicyForm({
       }}
     >
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <Field className="gap-1.5">
+        <div className="space-y-1.5">
           <Label htmlFor={`${id}-policy`}>
             {t("immunization_policy_column")}
           </Label>
@@ -215,7 +214,7 @@ function ApplyPolicyForm({
               {t("immunization_policy_empty")}
             </p>
           )}
-        </Field>
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-start`}>
             {t("immunization_schedule_start")}

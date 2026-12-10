@@ -27,7 +27,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -263,7 +262,7 @@ function DiagnosisDetailsForm({
           disabled={disabled}
         />
       </div>
-      <Field className="gap-2">
+      <div className="space-y-2">
         <Label className="text-sm">{t("status")}</Label>
         <ClinicalStatusSelect
           status={diagnosis.clinical_status || "active"}
@@ -274,8 +273,8 @@ function DiagnosisDetailsForm({
           }
           disabled={disabled}
         />
-      </Field>
-      <Field className="gap-2">
+      </div>
+      <div className="space-y-2">
         <Label className="text-sm">{t("verification")}</Label>
         <VerificationStatusSelect
           status={diagnosis.verification_status || ""}
@@ -288,15 +287,15 @@ function DiagnosisDetailsForm({
           isExistingRecord={!!diagnosis.id}
           disabled={disabled}
         />
-      </Field>
-      <Field className="gap-2">
+      </div>
+      <div className="space-y-2">
         <Label className="text-sm">{t("severity")}</Label>
         <DiagnosisSeveritySelect
           severity={diagnosis.severity ?? null}
           onValueChange={(value) => onUpdate({ severity: value })}
           disabled={disabled}
         />
-      </Field>
+      </div>
       <div className="space-y-2">
         <Label className="text-sm">{t("notes")}</Label>
         <DiagnosisNotesInput

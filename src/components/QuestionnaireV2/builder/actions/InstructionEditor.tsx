@@ -318,7 +318,7 @@ export function InstructionEditor({
         const label = resolved.title ?? humanize(name);
         const value = instruction.params[name];
         return (
-          <div key={name} className="flex flex-col gap-1.5">
+          <div key={name} className="space-y-1.5">
             <Label htmlFor={id} className="text-xs font-medium text-gray-600">
               {label}
               {required.has(name) ? (

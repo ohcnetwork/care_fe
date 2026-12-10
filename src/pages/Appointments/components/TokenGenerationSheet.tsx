@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -142,7 +141,7 @@ export function TokenGenerationSheet({
             </div>
           ) : (
             <div className="space-y-6">
-              <Field className="gap-2">
+              <div className="space-y-2">
                 <Label htmlFor="category" className="text-sm font-medium">
                   {t("token_category")} *
                 </Label>
@@ -164,7 +163,7 @@ export function TokenGenerationSheet({
                     )}
                   </SelectContent>
                 </Select>
-              </Field>
+              </div>
 
               <div className="space-y-2">
                 <Label htmlFor="note" className="text-sm font-medium">

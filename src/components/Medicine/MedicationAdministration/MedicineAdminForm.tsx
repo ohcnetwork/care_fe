@@ -9,7 +9,6 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -488,7 +487,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         {showAdvanced && (
           <div className="space-y-4 pt-2 border-t border-gray-200">
             {/* Status Select */}
-            <Field className="gap-2">
+            <div className="space-y-2">
               <Label className="text-sm">{t("status")}</Label>
               <Select
                 value={administrationRequest.status}
@@ -522,7 +521,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
             {/* Time Selection */}
             <div className="grid grid-cols-2 gap-3">
@@ -752,7 +751,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         </div>
       )}
 
-      <Field className="gap-2">
+      <div className="space-y-2">
         <Label>{t("status")}</Label>
         <Select
           value={administrationRequest.status}
@@ -783,7 +782,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             ))}
           </SelectContent>
         </Select>
-      </Field>
+      </div>
 
       {displayedDose && (
         <div className="space-y-2">

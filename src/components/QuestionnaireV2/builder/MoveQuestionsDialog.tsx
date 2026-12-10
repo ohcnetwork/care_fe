@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -129,7 +128,7 @@ export function MoveQuestionsDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <Field>
+          <div className="space-y-1">
             <Label htmlFor={`${id}-group`} className="text-xs text-gray-500">
               {t("group")}
             </Label>
@@ -145,7 +144,7 @@ export function MoveQuestionsDialog({
                 ))}
               </SelectContent>
             </Select>
-          </Field>
+          </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-position`} className="text-xs text-gray-500">
               {t("position")}

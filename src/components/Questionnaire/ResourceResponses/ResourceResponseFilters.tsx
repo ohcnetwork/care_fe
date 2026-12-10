@@ -14,7 +14,6 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -99,7 +98,7 @@ export default function ResourceResponseFilters({
       data-cy={`${subjectType}-response-filters`}
       className="grid grid-cols-2 items-end gap-3 bg-neutral-50 p-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.85fr)_auto]"
     >
-      <Field className="col-span-2 min-w-0 gap-1.5 sm:col-span-1">
+      <div className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
         <Label
           htmlFor={`${id}-questionnaire`}
           className="text-sm font-medium text-neutral-700"
@@ -239,9 +238,9 @@ export default function ResourceResponseFilters({
             </Command>
           </PopoverContent>
         </Popover>
-      </Field>
+      </div>
 
-      <Field className="min-w-0 gap-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label
           htmlFor={`${id}-submitted-by`}
           className="text-sm font-medium text-neutral-700"
@@ -279,9 +278,9 @@ export default function ResourceResponseFilters({
             </Button>
           }
         />
-      </Field>
+      </div>
 
-      <Field className="min-w-0 gap-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label
           htmlFor={`${id}-status`}
           className="text-sm font-medium text-neutral-700"
@@ -319,7 +318,7 @@ export default function ResourceResponseFilters({
             </SelectItem>
           </SelectContent>
         </Select>
-      </Field>
+      </div>
 
       <Button
         variant="ghost"

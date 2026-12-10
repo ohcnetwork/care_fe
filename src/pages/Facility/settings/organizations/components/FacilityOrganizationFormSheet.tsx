@@ -191,7 +191,7 @@ export default function FacilityOrganizationFormSheet({
                   control={form.control}
                   name="name"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="space-y-2">
                       <FormLabel aria-required>{t("name")}</FormLabel>
                       <FormControl>
                         <Input
@@ -208,7 +208,7 @@ export default function FacilityOrganizationFormSheet({
                   control={form.control}
                   name="org_type"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="space-y-2">
                       <FormLabel>{t(`type`)}</FormLabel>
                       <Select
                         value={field.value}
@@ -244,7 +244,7 @@ export default function FacilityOrganizationFormSheet({
                   control={form.control}
                   name="description"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="space-y-2">
                       <FormLabel>{t("description")}</FormLabel>
                       <FormControl>
                         <Textarea

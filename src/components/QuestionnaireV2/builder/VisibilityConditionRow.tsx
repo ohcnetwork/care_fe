@@ -2,7 +2,6 @@ import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -147,7 +146,7 @@ export function VisibilityConditionRow({
         <div className="grid gap-2 sm:grid-cols-2">
           {/* Give the question the full first row; operator and answer
               share the second row. */}
-          <Field className="sm:col-span-2">
+          <div className="space-y-1 sm:col-span-2">
             <p className="text-xs text-gray-500">{t("question")}</p>
             <Select
               value={condition.question || undefined}
@@ -184,9 +183,9 @@ export function VisibilityConditionRow({
                 {t("condition_target_not_answerable")}
               </p>
             )}
-          </Field>
+          </div>
 
-          <Field>
+          <div className="space-y-1">
             <p className="text-xs text-gray-500">{t("operator")}</p>
             <Select
               value={condition.operator}
@@ -208,9 +207,9 @@ export function VisibilityConditionRow({
                 ))}
               </SelectContent>
             </Select>
-          </Field>
+          </div>
 
-          <Field>
+          <div className="space-y-1">
             <p className="text-xs text-gray-500">{t("answer")}</p>
             <VisibilityConditionAnswerInput
               condition={condition}
@@ -226,7 +225,7 @@ export function VisibilityConditionRow({
                 )
               }
             />
-          </Field>
+          </div>
         </div>
       </div>
     </div>
