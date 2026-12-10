@@ -443,6 +443,76 @@ test.describe("App store", () => {
     ]);
   });
 
+  test("updates every app in the Updates view at once", async ({ page }) => {
+    const store = await mockAppStore(page, {
+      apps: [SCRIBE, WHITEBOARD],
+      configs: [
+        {
+          slug: "care_test_scribe",
+          meta: {
+            url: "http://localhost:4000/old-scribe/remoteEntry.js",
+            name: "care_test_scribe",
+            config: {
+              SCRIBE_API_URL: "https://scribe.example",
+              ENABLE_MASCOT: "false",
+            },
+          },
+        },
+        {
+          slug: "care_test_whiteboard",
+          meta: {
+            url: "http://localhost:4000/old-whiteboard/remoteEntry.js",
+            name: "care_test_whiteboard",
+            config: { THEME: "dark" },
+          },
+        },
+      ],
+    });
+    await page.goto(withSearch("/admin/apps", { show: "updates" }));
+    await expect(page.getByRole("heading", { name: "2 apps" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Update all", exact: true }).click();
+
+    await expect(page.getByText("2 apps updated")).toBeVisible();
+    await expect(page.getByText("All apps are up to date")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Update all", exact: true }),
+    ).toHaveCount(0);
+    // The saves run together, so their order varies.
+    const saves = [...store.requests].sort((a, b) =>
+      (a.slug ?? "").localeCompare(b.slug ?? ""),
+    );
+    expect(saves).toEqual([
+      {
+        method: "PATCH",
+        slug: "care_test_scribe",
+        body: {
+          slug: "care_test_scribe",
+          meta: {
+            url: "http://localhost:4000/test-scribe/remoteEntry.js",
+            name: "care_test_scribe",
+            config: {
+              SCRIBE_API_URL: "https://scribe.example",
+              ENABLE_MASCOT: "false",
+            },
+          },
+        },
+      },
+      {
+        method: "PATCH",
+        slug: "care_test_whiteboard",
+        body: {
+          slug: "care_test_whiteboard",
+          meta: {
+            url: "http://localhost:4000/test-whiteboard/remoteEntry.js",
+            name: "care_test_whiteboard",
+            config: { THEME: "dark", GRID: "true" },
+          },
+        },
+      },
+    ]);
+  });
+
   test("adds a custom app that isn't in the store", async ({ page }) => {
     const store = await mockAppStore(page, { apps: [] });
     await page.goto("/admin/apps");

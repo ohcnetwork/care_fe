@@ -1,5 +1,8 @@
 import {
+  ArrowUpCircle,
   BadgeCheck,
+  CircleCheck,
+  Loader2,
   PackageOpen,
   Plus,
   Search,
@@ -10,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +49,7 @@ import {
   isAppStoreEnabled,
   useInstalledApps,
   useStoreApps,
+  useUpdateApps,
 } from "@/pages/Apps/useAppStore";
 import {
   AppStoreOrganisation,
@@ -226,6 +231,23 @@ export function AppStoreHome() {
       .sort(sort === "updated" ? byRecentlyUpdated : byName);
   }, [entries, allTags, show, category, publisher, normalizedSearch, sort]);
 
+  // The apps the Updates view lists, for Update all.
+  const listedUpdates = results.flatMap(({ installedApp }) =>
+    installedApp?.hasUpdate ? [installedApp] : [],
+  );
+  const { mutate: updateApps, isPending: isUpdatingAll } = useUpdateApps();
+  const updateAll = () =>
+    updateApps(listedUpdates, {
+      onSuccess: ({ updated, failed }) => {
+        if (updated) {
+          toast.success(t("app_store_updated_all_toast", { count: updated }));
+        }
+        if (failed) {
+          toast.error(t("app_store_update_all_failed", { count: failed }));
+        }
+      },
+    });
+
   const setFilter = (filter: {
     show?: "installed" | "updates";
     category?: string;
@@ -356,6 +378,20 @@ export function AppStoreHome() {
                   : t("app_store_all_apps")}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
+                {show === "updates" && listedUpdates.length > 0 && (
+                  <Button
+                    size="sm"
+                    disabled={isUpdatingAll}
+                    onClick={updateAll}
+                  >
+                    {isUpdatingAll ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <ArrowUpCircle />
+                    )}
+                    {t("app_store_update_all")}
+                  </Button>
+                )}
                 <div
                   role="group"
                   aria-label={t("show")}
@@ -485,6 +521,29 @@ export function AppStoreHome() {
                   />
                 ))}
               </div>
+            ) : show === "updates" &&
+              !normalizedSearch &&
+              !category &&
+              !publisher ? (
+              <Empty className="py-16">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <CircleCheck />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("app_store_up_to_date")}</EmptyTitle>
+                  <EmptyDescription>
+                    {t("app_store_up_to_date_description")}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    variant="outline"
+                    onClick={() => setFilter({ show: undefined })}
+                  >
+                    {t("app_store_browse")}
+                  </Button>
+                </EmptyContent>
+              </Empty>
             ) : installed.length === 0 &&
               (show === "installed" || !isFiltering) ? (
               <Empty className="py-16">

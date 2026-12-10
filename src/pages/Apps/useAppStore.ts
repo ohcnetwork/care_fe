@@ -8,6 +8,7 @@ import { PlugConfig } from "@/types/plugConfig";
 import plugConfigApi from "@/types/plugConfig/plugConfigApi";
 import {
   AppStoreError,
+  buildUpdatedPlugConfig,
   fetchAllAppStorePlugins,
   fetchAppStorePlugin,
   hasAppUpdate,
@@ -136,6 +137,33 @@ export function useSaveApp() {
         config,
       ),
     onSuccess: refresh,
+  });
+}
+
+/**
+ * Re-points each app at its store's current bundle, keeping its settings, and
+ * refreshes the installed apps once. Resolves with how many saves failed.
+ */
+export function useUpdateApps() {
+  const refresh = useRefreshInstalledApps();
+  return useMutation({
+    mutationFn: async (apps: InstalledApp[]) => {
+      const results = await Promise.allSettled(
+        apps.flatMap(({ config, storeApp }) =>
+          storeApp
+            ? mutate(plugConfigApi.update, {
+                pathParams: { slug: config.slug },
+                silent: true,
+              })(buildUpdatedPlugConfig(config, storeApp))
+            : [],
+        ),
+      );
+      return {
+        updated: results.filter(({ status }) => status === "fulfilled").length,
+        failed: results.filter(({ status }) => status === "rejected").length,
+      };
+    },
+    onSettled: refresh,
   });
 }
 
