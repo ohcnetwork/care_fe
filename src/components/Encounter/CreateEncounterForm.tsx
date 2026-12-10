@@ -1,6 +1,7 @@
 import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isBefore, startOfToday } from "date-fns";
 import { Stethoscope } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -68,7 +69,6 @@ import {
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import { ScheduleEncounterDefaults } from "@/types/scheduling/schedule";
-import dayjs from "@/Utils/dayjs";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { formatName } from "@/Utils/utils";
 
@@ -312,7 +312,7 @@ export default function CreateEncounterForm({
                     const date = field.value
                       ? new Date(field.value)
                       : new Date();
-                    const isPast = dayjs(date).isBefore(dayjs(), "day");
+                    const isPast = isBefore(date, startOfToday());
                     return (
                       <FormItem>
                         <FormLabel>{t("date_and_time")}</FormLabel>
