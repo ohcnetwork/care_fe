@@ -33,6 +33,7 @@ import { LotSelection } from "@/pages/Facility/services/pharmacy/billMedications
 import { Code } from "@/types/base/code/code";
 import {
   buildTimingForTextDosage,
+  getPastPeriodWarning,
   getTimingBounds,
   MedicationRequestDosageInstruction,
   sumManSlots,
@@ -102,6 +103,8 @@ export function AddMedicationSheet({
   const updateInstruction = (
     updates: Partial<MedicationRequestDosageInstruction>,
   ) => setInstruction((prev) => ({ ...prev, ...updates }));
+
+  const pastPeriodWarning = getPastPeriodWarning(instruction.timing?.repeat);
 
   const {
     autoSelectInventoryItems,
@@ -328,7 +331,13 @@ export function AddMedicationSheet({
                           }
                         }}
                         disabled={isSaving || instruction.as_needed_boolean}
+                        className={cn(pastPeriodWarning && "border-amber-500")}
                       />
+                      {pastPeriodWarning && (
+                        <div className="text-sm text-amber-700">
+                          {t(pastPeriodWarning)}
+                        </div>
+                      )}
                     </div>
                     {instruction.as_needed_boolean && (
                       <div className="flex flex-col gap-2">

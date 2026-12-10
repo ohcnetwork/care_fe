@@ -571,6 +571,37 @@ test.describe("Patient admission", () => {
     await expect(encounterAccountPanel(page)).toContainText("No account found");
   });
 
+  test("an admission time on an earlier day shows a warning but still admits", async ({
+    page,
+  }) => {
+    await openPatientHome(page, facilityId, patientId);
+    await openAdmission(page);
+
+    const admissionTime = panel(page, "Admission Time").getByLabel(
+      "Admission Time",
+    );
+    const pastDate = panel(page, "Admission Time").getByText(
+      "This date is in the past",
+    );
+    await expect(pastDate).toHaveCount(0);
+
+    // The previous calendar day, at this time of day.
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    await admissionTime.fill(
+      `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}T${pad(yesterday.getHours())}:${pad(yesterday.getMinutes())}`,
+    );
+    await expect(pastDate).toBeVisible();
+    await expect(admissionTime).toHaveAccessibleDescription(
+      "This date is in the past",
+    );
+
+    await accountChoice(page, "System Default").check();
+    await admit(page);
+    await expectToast(page, "Patient admitted");
+  });
+
   test("warns before admitting a patient who is already admitted", async ({
     page,
   }) => {

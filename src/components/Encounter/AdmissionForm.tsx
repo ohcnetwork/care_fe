@@ -23,6 +23,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormMessage,
@@ -499,6 +500,11 @@ export function AdmissionForm({
                       />
                     </FormControl>
                     <FormMessage />
+                    {dayjs(field.value).isBefore(dayjs(), "day") && (
+                      <FormDescription className="text-amber-700">
+                        {t("date_in_past")}
+                      </FormDescription>
+                    )}
                   </FormItem>
                 )}
               />
