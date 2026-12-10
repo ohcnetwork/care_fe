@@ -18,6 +18,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@/components/ui/combobox";
+import { FilterChoiceMark } from "@/components/ui/multi-filter/filterChoiceMark";
 import FilterFooter from "@/components/ui/multi-filter/filterFooter";
 
 import { useValueSetPreferences } from "@/components/Questionnaire/useValueSetPreferences";
@@ -75,6 +76,9 @@ export function DesktopInstructionsCell({
   // Open, or still animating closed: the list keeps what it shows till gone.
   const [shown, setShown] = useState(false);
   const [search, setSearch] = useState("");
+  // What was picked when the list opened: it heads the list, under Selected.
+  // Taken then, not live, so a row ticked or unticked stays under the pointer.
+  const [pinned, setPinned] = useState<Code[]>([]);
   const [announcement, setAnnouncement] = useState("");
   // The value set is only asked for while the list is on screen.
   const system = open || shown ? SYSTEM : "";
@@ -105,7 +109,9 @@ export function DesktopInstructionsCell({
 
   // Every code the list can show, picked ones first.
   const codes = new Map<string, Code>();
-  value.forEach((code) => codes.set(code.code, code));
+  [...value, ...pinned].forEach(
+    (code) => codes.has(code.code) || codes.set(code.code, code),
+  );
   known.forEach(
     (option) =>
       codes.has(option.code) || codes.set(option.code, toCode(option)),
@@ -115,19 +121,31 @@ export function DesktopInstructionsCell({
     !lower ||
     !!code.display?.toLowerCase().includes(lower) ||
     code.code.toLowerCase().includes(lower);
-  const starredItems = favourites.filter(matches).map((option) => option.code);
-  const recentItems = recents
-    .filter((option) => !starredCodes.has(option.code) && matches(option))
+  const selectedItems = pinned.filter(matches).map((code) => code.code);
+  const pinnedCodes = new Set(pinned.map((code) => code.code));
+  const starredItems = favourites
+    .filter((option) => !pinnedCodes.has(option.code) && matches(option))
     .map((option) => option.code);
-  const listed = new Set([...starredItems, ...recentItems]);
+  const recentItems = recents
+    .filter(
+      (option) =>
+        !pinnedCodes.has(option.code) &&
+        !starredCodes.has(option.code) &&
+        matches(option),
+    )
+    .map((option) => option.code);
+  const listed = new Set([...pinnedCodes, ...starredItems, ...recentItems]);
+  // In the results' order, so a row ticked here stays where it is; a pick no
+  // longer in the results (the search changed) follows them.
   const restItems = [
     ...new Set([
-      ...value.filter(matches).map((code) => code.code),
       ...results.map((option) => option.code),
+      ...value.filter(matches).map((code) => code.code),
     ]),
   ].filter((code) => !listed.has(code));
 
   const groups: InstructionGroup[] = [
+    { value: "selected", heading: t("selected"), items: selectedItems },
     { value: "starred", heading: t("starred"), items: starredItems },
     {
       value: "recent",
@@ -207,7 +225,10 @@ export function DesktopInstructionsCell({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setShown(true);
+        if (next) {
+          setShown(true);
+          setPinned(value);
+        }
       }}
       // Clearing the search or the results while the list animates closed
       // would flash "No instructions found": wait until it is gone.
@@ -256,32 +277,35 @@ export function DesktopInstructionsCell({
         </span>
       </ComboboxTrigger>
       <ComboboxContent className="flex min-w-80 flex-col">
-        <ComboboxInput
-          showTrigger={false}
-          aria-label={t("search_instructions")}
-          aria-keyshortcuts="Alt+F"
-          placeholder={t("select_additional_instructions")}
-          onKeyDown={(event) => {
-            // ⌥F / Alt+F stars the highlighted instruction.
-            if (
-              !event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.code !== "KeyF"
-            ) {
-              return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            const optionId = event.currentTarget.getAttribute(
-              "aria-activedescendant",
-            );
-            const code = optionId
-              ? document.getElementById(optionId)?.dataset.instructionCode
-              : undefined;
-            if (code) toggleStar(code);
-          }}
-        />
+        {/* As the frequency list: a full-size search box, inset. */}
+        <div className="border-b border-gray-100 p-2 shadow-xs">
+          <ComboboxInput
+            showTrigger={false}
+            aria-label={t("search_instructions")}
+            aria-keyshortcuts="Alt+F"
+            placeholder={t("select_additional_instructions")}
+            onKeyDown={(event) => {
+              // ⌥F / Alt+F stars the highlighted instruction.
+              if (
+                !event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.code !== "KeyF"
+              ) {
+                return;
+              }
+              event.preventDefault();
+              event.stopPropagation();
+              const optionId = event.currentTarget.getAttribute(
+                "aria-activedescendant",
+              );
+              const code = optionId
+                ? document.getElementById(optionId)?.dataset.instructionCode
+                : undefined;
+              if (code) toggleStar(code);
+            }}
+          />
+        </div>
         <ComboboxEmpty>
           {searchQuery.isFetching
             ? t("searching")
@@ -292,7 +316,8 @@ export function DesktopInstructionsCell({
         <ComboboxList showScrollbar className="min-h-0 flex-1">
           {(group: InstructionGroup) => (
             <ComboboxGroup key={group.value} items={group.items}>
-              <ComboboxLabel className="px-2 py-2 text-xs font-medium">
+              {/* Flush left with the rows' checkboxes. */}
+              <ComboboxLabel className="py-2 pr-2 pl-2.5 text-xs font-medium md:pl-2">
                 {group.heading}
               </ComboboxLabel>
               <ComboboxCollection>
@@ -302,12 +327,20 @@ export function DesktopInstructionsCell({
                   const starred = starredCodes.has(code);
                   return (
                     <div key={code} className="relative flex items-center">
-                      {/* The check moves to the start; the star owns the end. */}
+                      {/* The default CareUI checkbox (20px), as the Tags and
+                          Encounter Status lists, whose rows these match: more
+                          than one can be picked. It stands for the tick, which hides; the star
+                          owns the end. The row's highlight recolours what is
+                          in it: the box's tick stays white. */}
                       <ComboboxItem
                         value={code}
                         data-instruction-code={code}
-                        className="min-h-10 flex-1 pr-12 pl-8 [&>span:last-child]:right-auto [&>span:last-child]:left-2"
+                        className="min-h-11 flex-1 pr-12 pl-2.5 md:min-h-10 md:pl-2 [&_[data-slot=checkbox]_*]:text-primary-foreground! [&>span:last-child:not(:first-child)]:hidden"
                       >
+                        <FilterChoiceMark
+                          multiple
+                          checked={value.some((picked) => picked.code === code)}
+                        />
                         {titleOf(entry)}
                       </ComboboxItem>
                       {canMutatePreferences && (
