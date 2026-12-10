@@ -127,7 +127,10 @@ export function useCalendarNavigation({
     if (lastMonth && month > lastMonth) return lastMonth;
     return month;
   };
-  const [month, setMonth] = useState(() => clampMonth(initial));
+  const [shownMonth, setMonth] = useState(() => clampMonth(initial));
+  // Kept within the bounds as they are now, should they move (past
+  // midnight, new props) while the calendar is open.
+  const month = clampMonth(shownMonth);
   const [view, setView] = useState<CalendarView>("days");
   const [year, setYear] = useState(month.getFullYear());
   return {
