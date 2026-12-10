@@ -455,7 +455,18 @@ export default function ValueSetSearchContent({
     hold();
     const observer = new ResizeObserver(hold);
     observer.observe(list);
-    return () => observer.disconnect();
+    // Less room (a smaller window) starts the hold again from what fits, so
+    // every option can still scroll into view.
+    const release = () => {
+      tallest = 0;
+      list.style.minHeight = "";
+      hold();
+    };
+    window.addEventListener("resize", release);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", release);
+    };
   }, [isMobile, active]);
 
   const body = (
