@@ -79,42 +79,6 @@ export default function RichTextEditorContent({
   const [initialValue] = useState(value);
   const lastValue = useRef(value);
   const [hasParseError, setHasParseError] = useState(false);
-  const wrapper = useRef<HTMLDivElement>(null);
-
-  // When a phone's keyboard opens it resizes the page, and the line being
-  // typed can end up under it. (Lexical keeps the caret in view as the text
-  // changes, not as the page resizes.) The browser often scrolls it into view
-  // itself: step in only once the keyboard has settled, and only if the line
-  // is still hidden, so the page moves at most once.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const target = viewport ?? window;
-    let timer = 0;
-    const reveal = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const root = wrapper.current;
-        const selection = document.getSelection();
-        if (!root || !selection?.anchorNode) return;
-        if (!root.contains(document.activeElement)) return;
-        const anchor = selection.anchorNode;
-        const line = anchor instanceof Element ? anchor : anchor.parentElement;
-        if (!line || !root.contains(line)) return;
-        const top = viewport?.offsetTop ?? 0;
-        const bottom = top + (viewport?.height ?? window.innerHeight);
-        const box = line.getBoundingClientRect();
-        if (box.top >= top && box.bottom <= bottom) return;
-        // The whole editor when it fits above the keyboard, else the line.
-        const fits = root.getBoundingClientRect().height <= bottom - top;
-        (fits ? root : line).scrollIntoView({ block: "nearest" });
-      }, 150);
-    };
-    target.addEventListener("resize", reveal);
-    return () => {
-      window.clearTimeout(timer);
-      target.removeEventListener("resize", reveal);
-    };
-  }, []);
 
   useEffect(() => {
     if (lastValue.current !== value) {
@@ -150,7 +114,7 @@ export default function RichTextEditorContent({
   }
 
   return (
-    <div ref={wrapper} className="rounded-lg border border-input bg-background">
+    <div className="rounded-lg border border-input bg-background">
       <MDXEditor
         ref={editor}
         markdown={initialValue}
