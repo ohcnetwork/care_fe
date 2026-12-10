@@ -195,6 +195,8 @@ export default function ValueSetSearchContent({
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(0);
   const isMobile = useBreakpoints({ default: true, sm: false });
+  // Below md the Search and Starred columns are tabs (see the md: classes below).
+  const hasColumnTabs = useBreakpoints({ default: true, md: false });
 
   // Outside a facility route this is undefined, and the backend falls back to
   // instance-level valuesets.
@@ -415,14 +417,10 @@ export default function ValueSetSearchContent({
             </CommandGroup>
           </div>
         </div>
-        {showOtherOption && (
-          <CommandGroup
-            className={cn(
-              "sticky bottom-0 z-10 border-t border-gray-200 bg-white",
-              activeTab === 0 ? "block" : "hidden",
-              "md:block",
-            )}
-          >
+        {/* Left out, not hidden, on the Starred tab: cmdk would still let Enter
+            pick it there. */}
+        {showOtherOption && (activeTab === 0 || !hasColumnTabs) && (
+          <CommandGroup className="sticky bottom-0 z-10 border-t border-gray-200 bg-white">
             <CommandItem
               value={`other-code:${otherText}`}
               onSelect={handleSelectOther}

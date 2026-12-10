@@ -217,9 +217,10 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
     onset: symptom.onset
       ? {
           ...symptom.onset,
+          // Left out when there is no date: the backend rejects "".
           onset_datetime: symptom.onset.onset_datetime
             ? format(new Date(symptom.onset.onset_datetime), "yyyy-MM-dd")
-            : "",
+            : undefined,
         }
       : undefined,
     recorded_date: symptom.recorded_date,

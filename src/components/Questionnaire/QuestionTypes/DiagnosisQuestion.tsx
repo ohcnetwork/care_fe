@@ -322,9 +322,10 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
     onset: diagnosis.onset
       ? {
           ...diagnosis.onset,
+          // Left out when there is no date: the backend rejects "".
           onset_datetime: diagnosis.onset.onset_datetime
             ? format(new Date(diagnosis.onset.onset_datetime), "yyyy-MM-dd")
-            : "",
+            : undefined,
         }
       : undefined,
     recorded_date: diagnosis.recorded_date,
