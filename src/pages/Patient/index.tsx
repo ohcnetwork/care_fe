@@ -95,15 +95,15 @@ function HomeSkeleton() {
     <div aria-busy="true" className="space-y-6">
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-6">
         <div className="flex items-center gap-4 sm:contents">
-          <Skeleton className="h-28 w-24 shrink-0 rounded-xl" />
+          <Skeleton className="bg-gray-200 h-28 w-24 shrink-0 rounded-xl" />
           <div className="flex-1 space-y-3">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-7 w-3/4 max-w-72" />
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-1/2 max-w-56" />
+            <Skeleton className="bg-gray-200 h-4 w-32" />
+            <Skeleton className="bg-gray-200 h-7 w-3/4 max-w-72" />
+            <Skeleton className="bg-gray-200 h-4 w-24" />
+            <Skeleton className="bg-gray-200 h-4 w-1/2 max-w-56" />
           </div>
         </div>
-        <Skeleton className="h-10 w-full rounded-lg sm:w-36" />
+        <Skeleton className="bg-gray-200 h-10 w-full rounded-lg sm:w-36" />
       </div>
       <div className="grid grid-cols-2 gap-3">
         {[0, 1].map((tile) => (
@@ -111,10 +111,10 @@ function HomeSkeleton() {
             key={tile}
             className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs sm:p-4"
           >
-            <Skeleton className="size-10 shrink-0 rounded-lg" />
+            <Skeleton className="bg-gray-200 size-10 shrink-0 rounded-lg" />
             <div className="flex-1 space-y-2">
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="hidden h-3 w-full sm:block" />
+              <Skeleton className="bg-gray-200 h-4 w-3/4" />
+              <Skeleton className="bg-gray-200 hidden h-3 w-full sm:block" />
             </div>
           </div>
         ))}

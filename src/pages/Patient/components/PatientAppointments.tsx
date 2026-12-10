@@ -130,53 +130,55 @@ export function NextAppointmentCard({
   return (
     <section
       aria-labelledby="next-appointment"
-      className="relative flex flex-col gap-5 overflow-hidden rounded-2xl border bg-linear-to-br from-primary-50/80 via-card to-card p-5 shadow-sm sm:flex-row sm:items-stretch md:p-6"
+      className="@container relative overflow-hidden rounded-2xl border bg-linear-to-br from-primary-50/80 via-card to-card p-5 shadow-sm md:p-6"
     >
       {dialog}
-      <div className="flex items-center gap-4 sm:contents">
-        <DateBlock appointment={appointment} size="lg" />
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id="next-appointment"
-              className="text-xs font-semibold uppercase tracking-wide text-primary-700"
-            >
-              {t("next_appointment")}
-            </h2>
-            <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-800">
-              {start.fromNow()}
-            </span>
-          </div>
-          <div>
-            <p className="wrap-break-word text-xl font-bold md:text-2xl">
-              {formatScheduleResourceName(appointment)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t(appointment.resource_type, { count: 1 })}
-            </p>
-          </div>
-          <div className="flex flex-col gap-x-5 gap-y-1 text-sm text-muted-foreground sm:flex-row sm:flex-wrap">
-            <MetaItem icon={<Clock />}>{timeRange(appointment)}</MetaItem>
-            <MetaItem icon={<Building2 />}>
-              {appointment.facility?.name}
-            </MetaItem>
+      <div className="flex flex-col gap-5 @2xl:flex-row @2xl:items-stretch">
+        <div className="flex items-center gap-4 @2xl:contents">
+          <DateBlock appointment={appointment} size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="next-appointment"
+                className="text-xs font-semibold uppercase tracking-wide text-primary-700"
+              >
+                {t("next_appointment")}
+              </h2>
+              <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-800">
+                {start.fromNow()}
+              </span>
+            </div>
+            <div>
+              <p className="wrap-break-word text-xl font-bold md:text-2xl">
+                {formatScheduleResourceName(appointment)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t(appointment.resource_type, { count: 1 })}
+              </p>
+            </div>
+            <div className="flex flex-col gap-x-5 gap-y-1 text-sm text-muted-foreground @lg:flex-row @lg:flex-wrap">
+              <MetaItem icon={<Clock />}>{timeRange(appointment)}</MetaItem>
+              <MetaItem icon={<Building2 />}>
+                {appointment.facility?.name}
+              </MetaItem>
+            </div>
           </div>
         </div>
-      </div>
-      <div className="flex flex-col justify-center gap-2 sm:w-48">
-        {appointment.token && (
-          <div className="flex items-center justify-between rounded-lg border bg-white/80 px-3 py-2">
-            <span className="text-sm text-muted-foreground">
-              {t("token_no")}
-            </span>
-            <span className="text-xl font-bold tracking-wide">
-              {renderTokenNumber(appointment.token)}
-            </span>
-          </div>
-        )}
-        <Button variant="outline" size="lg" onClick={openDialog}>
-          {t("view_details")}
-        </Button>
+        <div className="flex flex-col justify-center gap-2 @2xl:w-48">
+          {appointment.token && (
+            <div className="flex items-center justify-between rounded-lg border bg-white/80 px-3 py-2">
+              <span className="text-sm text-muted-foreground">
+                {t("token_no")}
+              </span>
+              <span className="text-xl font-bold tracking-wide">
+                {renderTokenNumber(appointment.token)}
+              </span>
+            </div>
+          )}
+          <Button variant="outline" size="lg" onClick={openDialog}>
+            {t("view_details")}
+          </Button>
+        </div>
       </div>
     </section>
   );

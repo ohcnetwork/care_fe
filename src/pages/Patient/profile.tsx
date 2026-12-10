@@ -1,5 +1,5 @@
 import {
-  Check,
+  ChevronDown,
   Droplet,
   Hash,
   Home,
@@ -8,41 +8,33 @@ import {
   Phone,
   UserPlus,
 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
+
+import { Avatar } from "@/components/Common/Avatar";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { PatientAge } from "@/components/Patient/PatientAge";
 
+import useBreakpoints from "@/hooks/useBreakpoints";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { PublicPatientRead } from "@/types/emr/patient/patient";
 
-function initials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
-function Avatar({ name, large }: { name: string; large?: boolean }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-lg border border-primary-200 bg-primary-50 font-semibold text-primary-700",
-        large ? "size-14 text-lg" : "size-9 text-sm",
-      )}
-    >
-      {initials(name)}
-    </div>
-  );
-}
+import { PeopleList } from "./components/PeopleList";
 
 function Detail({
   icon,
@@ -74,47 +66,14 @@ function Detail({
   );
 }
 
-function PersonOption({
-  patient,
-  selected,
-  onSelect,
-}: {
-  patient: PublicPatientRead;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      className={cn(
-        "flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors",
-        selected
-          ? "border-primary-300 bg-primary-50/60"
-          : "border-transparent hover:bg-muted",
-      )}
-    >
-      <Avatar name={patient.name} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{patient.name}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          <PatientAge patient={patient} /> · {t(`GENDER__${patient.gender}`)}
-        </p>
-      </div>
-      {selected && <Check className="size-4 shrink-0 text-primary-700" />}
-    </button>
-  );
-}
-
 function PersonDetails({ patient }: { patient: PublicPatientRead }) {
   const { t } = useTranslation();
   return (
     <section className="rounded-xl border bg-card shadow-sm">
       <div className="flex items-center gap-4 border-b p-5">
-        <Avatar name={patient.name} large />
+        <div className="size-14 shrink-0">
+          <Avatar name={patient.name} className="rounded-lg" />
+        </div>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold">{patient.name}</h2>
           <p className="text-sm text-muted-foreground">
@@ -165,11 +124,76 @@ function PersonDetails({ patient }: { patient: PublicPatientRead }) {
 }
 
 // The OTP API has no update, so changes go through a facility.
+
+function PeopleDrawer({
+  patients,
+  selected,
+  onSelect,
+}: {
+  patients: PublicPatientRead[];
+  selected?: PublicPatientRead | null;
+  onSelect: (patient: PublicPatientRead) => void;
+}) {
+  const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <Drawer open={isOpen} onOpenChange={setIsOpen}>
+      <DrawerTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto w-full justify-between gap-3 rounded-xl bg-card p-3 text-left shadow-sm"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            {selected && <SidebarUserAvatar name={selected.name} />}
+            <span className="min-w-0">
+              <span className="block wrap-break-word font-semibold">
+                {selected?.name}
+              </span>
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t("people_count", { count: patients.length })}
+              </span>
+            </span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isOpen && "rotate-180",
+            )}
+          />
+        </Button>
+      </DrawerTrigger>
+      <DrawerContent aria-describedby={undefined}>
+        <DrawerHeader showCloseButton className="border-b py-2 shadow-2xs">
+          <DrawerTitle className="pl-2 text-lg font-semibold">
+            {t("switch_patient")}
+          </DrawerTitle>
+        </DrawerHeader>
+        <div className="min-h-0 space-y-2 overflow-y-auto px-2 pt-2 pb-4">
+          <PeopleList
+            patients={patients}
+            selectedId={selected?.id}
+            onSelect={(patient) => {
+              onSelect(patient);
+              setIsOpen(false);
+            }}
+          />
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
 export default function PatientPortalProfile() {
   const { t } = useTranslation();
   const context = usePatientContext();
   const patients = context?.patients;
   const selected = context?.selectedPatient;
+  const isDesktop = useBreakpoints({ default: false, md: true });
+  const selectPatient = (patient: PublicPatientRead) =>
+    context?.setSelectedPatient(patient);
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 py-6 md:py-8">
@@ -208,29 +232,24 @@ export default function PatientPortalProfile() {
         </div>
       ) : (
         <div className="grid items-start gap-6 md:grid-cols-[280px_1fr]">
-          <aside className="space-y-2 rounded-xl border bg-card p-2 shadow-sm">
-            <p className="px-2 pt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {t("people_count", { count: patients.length })}
-            </p>
-            <div role="radiogroup" aria-label={t("switch_patient")}>
-              {patients.map((patient) => (
-                <PersonOption
-                  key={patient.id}
-                  patient={patient}
-                  selected={patient.id === selected?.id}
-                  onSelect={() => context?.setSelectedPatient(patient)}
-                />
-              ))}
-            </div>
-            <ButtonLink
-              variant="ghost"
-              className="w-full justify-start text-primary-700"
-              to="/patient/profile/add"
-            >
-              <UserPlus />
-              <span>{t("add_a_person")}</span>
-            </ButtonLink>
-          </aside>
+          {isDesktop ? (
+            <aside className="space-y-2 rounded-xl border bg-card p-2 shadow-sm">
+              <p className="px-2 pt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {t("people_count", { count: patients.length })}
+              </p>
+              <PeopleList
+                patients={patients}
+                selectedId={selected?.id}
+                onSelect={selectPatient}
+              />
+            </aside>
+          ) : (
+            <PeopleDrawer
+              patients={patients}
+              selected={selected}
+              onSelect={selectPatient}
+            />
+          )}
           {selected && <PersonDetails patient={selected} />}
         </div>
       )}

@@ -5,6 +5,8 @@ import { Hospital, ListFilter, MapPin } from "lucide-react";
 import { useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
 import Autocomplete from "@/components/ui/autocomplete";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TooltipComponent } from "@/components/ui/tooltip";
@@ -75,9 +77,14 @@ export function FacilitiesPage() {
   });
 
   return (
-    <div className="container mx-auto py-6 md:py-8">
+    <div
+      className={cn(
+        "container mx-auto py-6 md:py-8",
+        !inPatientPortal && "px-4",
+      )}
+    >
       {!inPatientPortal && (
-        <div className="mb-6 flex w-full items-start justify-between">
+        <div className="mx-auto mb-6 flex w-full max-w-6xl items-start justify-between">
           <Link to="/" className="">
             <img src={mainLogo?.dark} alt="Care Logo" className="w-auto h-12" />
           </Link>

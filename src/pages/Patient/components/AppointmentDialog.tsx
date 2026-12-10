@@ -105,7 +105,7 @@ function AppointmentDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogContent className="grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-lg">
           <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 border-b px-5 py-4 pr-12 text-left">
             <DialogTitle className="text-base">
               {t("appointment_details")}
@@ -123,7 +123,7 @@ function AppointmentDialog({
             <AppointmentTicket appointment={appointment} inDialog />
           </div>
 
-          <DialogFooter className="m-0 flex-row items-center justify-between gap-2 border-t bg-muted/40 px-5 py-3 sm:justify-between">
+          <DialogFooter className="m-0 flex-row flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-5 py-3 sm:justify-between">
             {canCancel && (
               <Button
                 variant="ghost"
