@@ -2114,13 +2114,15 @@ export function convertToHours(value: string, unit: string): Decimal {
 }
 
 /**
- * The course length in days from whichever scheduling bound is set: a duration
- * directly, a range by its inclusive span (`high - low + 1` of its unit, so
- * day 4 → day 7 is 4 days), or a period by `end - start`. Null when no usable bound is set.
+ * The course length in hours from whichever scheduling bound is set: a
+ * duration directly, a range by its inclusive span (day 4 → day 7 is 4 days),
+ * or a period by `end - start`. In hours, so an hour range stays exact ("Hour
+ * 1–4" is 4 hours, not 4/24 of a day rounded). Null when no usable bound is
+ * set.
  */
-function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
+function effectiveDurationHours(repeat: Timing["repeat"]): Decimal | null {
   if (repeat.bounds_duration && repeat.bounds_duration.value !== "0") {
-    return convertToDays(
+    return convertToHours(
       repeat.bounds_duration.value,
       repeat.bounds_duration.unit,
     );
@@ -2128,9 +2130,10 @@ function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
   if (repeat.bounds_range) {
     const { low, high } = repeat.bounds_range;
     // Inclusive of both ends: day 4 → day 7 is 4 days, week 1 → 2 is 14.
-    return convertToDays(
-      String(Number(high.value) - Number(low.value) + 1),
-      high.unit,
+    // Each end in its own unit: from the end of unit `low - 1` to the end
+    // of `high` (week 2 → day 15 is 8 days).
+    return convertToHours(high.value, high.unit).minus(
+      convertToHours(String(Number(low.value) - 1), low.unit),
     );
   }
   if (repeat.bounds_period?.start && repeat.bounds_period.end) {
@@ -2138,7 +2141,7 @@ function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
       new Date(repeat.bounds_period.end).getTime() -
       new Date(repeat.bounds_period.start).getTime();
     if (ms <= 0) return null;
-    return divide(ms, 86_400_000) as Decimal;
+    return divide(ms, 3_600_000) as Decimal;
   }
   return null;
 }
@@ -2153,8 +2156,10 @@ export function computeTotalDoseQuantity(
   if (!repeat?.period_unit) return null;
 
   // Course length from duration / range / period (not just bounds_duration).
-  const durationDays = effectiveDurationDays(repeat);
-  if (durationDays === null || !durationDays.greaterThan(0)) return null;
+  const totalDurationInHours = effectiveDurationHours(repeat);
+  if (totalDurationInHours === null || !totalDurationInHours.greaterThan(0)) {
+    return null;
+  }
 
   const { frequency = 1, period = "1", period_unit } = repeat;
 
@@ -2162,13 +2167,14 @@ export function computeTotalDoseQuantity(
   if (instruction.text) {
     const slotSum = sumManSlots(instruction.text);
     if (slotSum !== null) {
+      // Slots are per day.
+      const durationDays = divide(totalDurationInHours, 24);
       return multiply(multiply(doseValue, slotSum), durationDays) as Decimal;
     }
     // Not a valid M-A-N pattern -- fall through to standard FHIR computation
   }
 
   // Standard FHIR: dose × numberOfDoses
-  const totalDurationInHours = multiply(durationDays, 24) as Decimal;
   const periodInHours = convertToHours(period, period_unit);
 
   if (isZero(periodInHours)) return null;
