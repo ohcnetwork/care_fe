@@ -83,23 +83,28 @@ export function FacilitiesPage() {
         !inPatientPortal && "px-4",
       )}
     >
-      {!inPatientPortal && (
-        <div className="mx-auto mb-6 flex w-full max-w-6xl items-start justify-between">
-          <Link to="/" className="">
-            <img src={mainLogo?.dark} alt="Care Logo" className="w-auto h-12" />
-          </Link>
-          <LoginHeader />
-        </div>
-      )}
       <div className="mx-auto max-w-5xl space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-            {t("find_a_facility")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("find_a_facility_description")}
-          </p>
-        </div>
+        {inPatientPortal ? (
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+              {t("find_a_facility")}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {t("find_a_facility_description")}
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-start justify-between">
+            <Link to="/">
+              <img
+                src={mainLogo?.dark}
+                alt="Care Logo"
+                className="w-auto h-12"
+              />
+            </Link>
+            <LoginHeader />
+          </div>
+        )}
 
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs">
           <SearchInput
