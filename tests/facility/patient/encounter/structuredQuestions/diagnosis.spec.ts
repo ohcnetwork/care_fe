@@ -231,6 +231,57 @@ test.describe("Diagnosis", () => {
     });
   });
 
+  test("swaps a typed diagnosis for a coded one", async ({ page }) => {
+    const typed = uncodedTerm();
+
+    await test.step("Save a typed term", async () => {
+      await addTypedCondition(page, "Diagnosis", typed);
+      await submitAndExpectSuccess(page);
+    });
+
+    await test.step("Find a code for it and save", async () => {
+      await openForm(page);
+      await page
+        .getByRole("row", { name: typed })
+        .getByRole("button", { name: "Find code" })
+        .click();
+      const search = page.getByPlaceholder("Search", { exact: true });
+      await expect(search).toHaveValue(typed);
+      await search.fill(diagnosisName);
+      await valueSetColumn(page.locator("body"), "search")
+        .getByRole("option", { name: diagnosisName, exact: true })
+        .click();
+      const codedRow = page.getByRole("row", { name: diagnosisName });
+      await expect(codedRow).toBeVisible();
+      await expect(codedRow).not.toContainText("Not coded");
+      await submitAndExpectSuccess(page);
+
+      await expect
+        .poll(() =>
+          savedConditionCode(
+            "diagnosis",
+            patientId,
+            encounterId,
+            diagnosisName,
+          ),
+        )
+        .toMatchObject({ display: diagnosisName });
+      expect(
+        (
+          await savedConditionCode(
+            "diagnosis",
+            patientId,
+            encounterId,
+            diagnosisName,
+          )
+        )?.code,
+      ).not.toBe(OTHER_CODE.code);
+      expect(
+        await savedConditionCode("diagnosis", patientId, encounterId, typed),
+      ).toBeNull();
+    });
+  });
+
   test("records and changes a body site", async ({ page }) => {
     const [firstSite, secondSite] = BODY_SITES;
     const bodySite = () =>

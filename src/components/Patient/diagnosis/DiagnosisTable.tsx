@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { Avatar } from "@/components/Common/Avatar";
+import { NotCodedBadge } from "@/components/Common/NotCodedBadge";
 import RelativeDateTooltip from "@/components/Common/RelativeDateTooltip";
 import ClinicalInformationRow, {
   BadgeButtonDropdownTrigger,
@@ -27,7 +28,7 @@ import {
 
 import { formatDateTime, formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { isCodePresent } from "@/types/base/code/code";
+import { isCodePresent, isOtherCode } from "@/types/base/code/code";
 import {
   ACTIVE_DIAGNOSIS_CLINICAL_STATUS,
   DIAGNOSIS_CLINICAL_STATUS_COLORS,
@@ -57,6 +58,7 @@ export const DiagnosisCard = ({
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="min-w-0 flex-1 font-semibold text-gray-900 break-words">
           {diagnosis.code.display || diagnosis.code.code}
+          <NotCodedBadge code={diagnosis.code} className="ml-2" />
         </div>
 
         <div className="flex items-center gap-2">
@@ -272,6 +274,11 @@ export const DiagnosisTable = ({
           diagnosis.clinical_status !== "active" && (
             <span key="status">{t(diagnosis.clinical_status)}</span>
           ),
+          isOtherCode(diagnosis.code) && (
+            <span key="not_coded" title={t("not_coded_description")}>
+              {t("not_coded")}
+            </span>
+          ),
         ],
       }))}
     />
@@ -365,6 +372,7 @@ export const DiagnosisTable = ({
                     render: () => (
                       <div>
                         {diagnosis.code.display}
+                        <NotCodedBadge code={diagnosis.code} className="ml-2" />
                         {isCodePresent(diagnosis.body_site) && (
                           <div className="text-sm font-normal text-gray-600">
                             {diagnosis.body_site.display}

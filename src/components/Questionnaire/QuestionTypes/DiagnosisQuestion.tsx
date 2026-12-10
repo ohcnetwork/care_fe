@@ -45,11 +45,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { NotCodedBadge } from "@/components/Common/NotCodedBadge";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
-import { NotCodedBadge } from "@/components/Questionnaire/QuestionTypes/NotCodedBadge";
+import { FindCodeButton } from "@/components/Questionnaire/QuestionTypes/FindCodeButton";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -530,6 +531,12 @@ export function DiagnosisQuestion({
     );
   };
 
+  const handleReplaceDiagnosisCode = (index: number, code: Code) => {
+    const otherDiagnoses = sortedDiagnoses.filter((_, i) => i !== index);
+    if (checkForDuplicateDiagnosis(otherDiagnoses, code, t)) return;
+    handleUpdateDiagnosis(index, { code });
+  };
+
   const addDiagnosisPlaceholder = t("add_diagnosis", {
     count: sortedDiagnoses.length + 1,
   });
@@ -727,6 +734,9 @@ export function DiagnosisQuestion({
                       handleUpdateDiagnosis(index, updates)
                     }
                     onRemove={() => handleRemoveDiagnosis(index)}
+                    onReplaceCode={(code) =>
+                      handleReplaceDiagnosisCode(index, code)
+                    }
                   />
                 ))}
               </TableBody>
@@ -748,6 +758,9 @@ export function DiagnosisQuestion({
                 }
                 onUpdate={(updates) => handleUpdateDiagnosis(index, updates)}
                 onRemove={() => handleRemoveDiagnosis(index)}
+                onReplaceCode={(code) =>
+                  handleReplaceDiagnosisCode(index, code)
+                }
               />
             ))}
           </div>
@@ -792,6 +805,8 @@ interface DiagnosisItemProps {
   disabled?: boolean;
   onUpdate?: (diagnosis: Partial<DiagnosisRequest>) => void;
   onRemove?: () => void;
+  /** Swaps a typed-in term for the code the clinician picks. */
+  onReplaceCode?: (code: Code) => void;
 }
 
 const DiagnosisTableRow = ({
@@ -799,6 +814,7 @@ const DiagnosisTableRow = ({
   disabled,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }: DiagnosisItemProps) => {
   const [showNotes, setShowNotes] = useState(Boolean(diagnosis.note));
   const { t } = useTranslation();
@@ -814,6 +830,14 @@ const DiagnosisTableRow = ({
               {diagnosis.code.display}
             </div>
             <NotCodedBadge code={diagnosis.code} />
+            {onReplaceCode && (
+              <FindCodeButton
+                system="system-condition-code"
+                code={diagnosis.code}
+                onSelect={onReplaceCode}
+                disabled={disabled}
+              />
+            )}
             <div className="text-xs px-2 py-0.5 rounded-full shrink-0 bg-gray-100 text-gray-700">
               {t(`Diagnosis_${diagnosis.category}__title`)}
             </div>
@@ -930,6 +954,7 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
   disabled,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }) => {
   const [isOpen, setIsOpen] = useState(
     Boolean(diagnosis.dirty) || !diagnosis.id,
@@ -1045,6 +1070,15 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
+              {onReplaceCode && (
+                <FindCodeButton
+                  system="system-condition-code"
+                  code={diagnosis.code}
+                  onSelect={onReplaceCode}
+                  disabled={disabled}
+                  className="text-sm"
+                />
+              )}
               <DiagnosisDetailsForm
                 diagnosis={diagnosis}
                 onUpdate={onUpdate || (() => {})}

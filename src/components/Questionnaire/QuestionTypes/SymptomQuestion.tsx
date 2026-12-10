@@ -46,11 +46,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { NotCodedBadge } from "@/components/Common/NotCodedBadge";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
-import { NotCodedBadge } from "@/components/Questionnaire/QuestionTypes/NotCodedBadge";
+import { FindCodeButton } from "@/components/Questionnaire/QuestionTypes/FindCodeButton";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -237,6 +238,8 @@ interface SymptomRowProps {
   disabled?: boolean;
   onUpdate: (index: number, updates: Partial<SymptomRequest>) => void;
   onRemove: (index: number) => void;
+  /** Swaps a typed-in term for the code the clinician picks. */
+  onReplaceCode?: (index: number, code: Code) => void;
 }
 
 function SymptomActionsMenu({
@@ -299,6 +302,7 @@ const SymptomRow = React.memo(function SymptomRow({
   disabled,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }: SymptomRowProps) {
   const { t } = useTranslation();
 
@@ -520,6 +524,15 @@ const SymptomRow = React.memo(function SymptomRow({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
+                {onReplaceCode && !isSymptomInSheet && (
+                  <FindCodeButton
+                    system="system-symptom-code"
+                    code={symptom.code}
+                    onSelect={(code) => onReplaceCode(index, code)}
+                    disabled={disabled}
+                    className="text-sm"
+                  />
+                )}
                 <div>
                   <div className="block text-sm font-medium  mb-1">
                     {t("onset_date")}
@@ -604,6 +617,14 @@ const SymptomRow = React.memo(function SymptomRow({
               {symptom.code.display}
             </div>
             <NotCodedBadge code={symptom.code} />
+            {onReplaceCode && (
+              <FindCodeButton
+                system="system-symptom-code"
+                code={symptom.code}
+                onSelect={(code) => onReplaceCode(index, code)}
+                disabled={disabled}
+              />
+            )}
           </div>
           <div className="mt-1">
             <BodySiteSelect
@@ -823,6 +844,12 @@ export function SymptomQuestion({
     );
   };
 
+  const handleReplaceSymptomCode = (index: number, code: Code) => {
+    const otherSymptoms = symptoms.filter((_, i) => i !== index);
+    if (checkForDuplicateSymptom(otherSymptoms, code, t)) return;
+    handleUpdateSymptom(index, { code });
+  };
+
   const handleAddHistoricalSymptoms = async (
     selectedSymptoms: SymptomRequest[],
   ) => {
@@ -1005,6 +1032,7 @@ export function SymptomQuestion({
                       }
                       onUpdate={handleUpdateSymptom}
                       onRemove={handleRemoveSymptom}
+                      onReplaceCode={handleReplaceSymptomCode}
                       key={
                         symptom.id || `symptom-${symptom.code.code}-${index}`
                       }
@@ -1029,6 +1057,7 @@ export function SymptomQuestion({
                   }
                   onUpdate={handleUpdateSymptom}
                   onRemove={handleRemoveSymptom}
+                  onReplaceCode={handleReplaceSymptomCode}
                   key={symptom.id || `symptom-${symptom.code.code}-${index}`}
                 />
               ))}
