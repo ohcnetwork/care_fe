@@ -183,7 +183,7 @@
     "@esbuild/linux-arm64": "latest",
     "@esbuild/linux-x64": "latest",
     "@rollup/rollup-linux-arm64-gnu": "4.69",
-    "@rollup/rollup-linux-x64-gnu": "4.68"
+    "@rollup/rollup-linux-x64-gnu": "4.70"
   },
   "browserslist": {
     "production": [
