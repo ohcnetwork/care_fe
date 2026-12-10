@@ -57,6 +57,10 @@ import {
   useMedicationSearch,
   useWhenVisible,
 } from "@/components/Questionnaire/QuestionTypes/useMedicationSearch";
+import {
+  isStarShortcut,
+  STAR_SHORTCUT_ARIA,
+} from "@/components/Questionnaire/starShortcut";
 
 import { Code } from "@/types/base/code/code";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
@@ -131,7 +135,7 @@ interface DesktopMedicationPickerProps {
  * the field reaches them. "/" (or the filter button) browses the product
  * categories; each picked
  * category is a chip that narrows the list, Backspace takes the last one
- * off. ⌥/Alt+F stars the highlighted medicine.
+ * off. Ctrl+D (⌘D) stars the highlighted medicine.
  */
 export function DesktopMedicationPicker({
   id,
@@ -490,13 +494,8 @@ export function DesktopMedicationPicker({
       focusPills();
       return;
     }
-    // ⌥F / Alt+F stars the highlighted medicine.
-    if (
-      event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      event.code === "KeyF"
-    ) {
+    // Ctrl+D (⌘D) stars the highlighted medicine.
+    if (isStarShortcut(event)) {
       const row = activeRow(event.currentTarget);
       if (row?.onToggleStar) {
         event.preventDefault();
@@ -761,7 +760,7 @@ export function DesktopMedicationPicker({
         <ComboboxInput
           id={id}
           aria-label={t("search_medication")}
-          aria-keyshortcuts="Alt+F"
+          aria-keyshortcuts={STAR_SHORTCUT_ARIA}
           placeholder={
             !open
               ? placeholder

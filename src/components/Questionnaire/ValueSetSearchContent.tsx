@@ -33,8 +33,12 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
-import { isAppleDevice } from "@/Utils/utils";
 
+import {
+  isStarShortcut,
+  STAR_SHORTCUT_ARIA,
+  STAR_SHORTCUT_KEYS,
+} from "./starShortcut";
 import { useValueSetPreferences } from "./useValueSetPreferences";
 import { useValueSetSearchResults } from "./useValueSetSearchResults";
 
@@ -109,8 +113,9 @@ interface Props {
   title?: string;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
-  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. On by
-   *  default; pass false where Alt+F means something else. */
+  /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
+   *  user can star. On by default; pass false where the key means something
+   *  else. */
   starShortcut?: boolean;
   /** Codes already chosen, marked "Already added". Picking one still calls
    *  `onSelect`, so the caller decides what a repeat pick does. */
@@ -314,18 +319,12 @@ export default function ValueSetSearchContent({
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
   };
-  // Alt+F (⌥F) stars the highlighted option, never Shift+Enter: Enter picks.
+  // Ctrl+D (⌘D) stars the highlighted option, never Shift+Enter: Enter
+  // picks. Only where the user can star: the hint says so too.
+  const canStar = starShortcut && canMutatePreferences;
   const handleStarShortcut = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      !starShortcut ||
-      !event.altKey ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.code !== "KeyF"
-    ) {
-      return;
-    }
-    // On macOS ⌥F types "ƒ"; keep it out of the search.
+    if (!canStar || !isStarShortcut(event)) return;
+    // Not the browser's bookmark.
     event.preventDefault();
     const code = event.currentTarget.querySelector<HTMLElement>(
       '[data-slot="command-item"][data-selected="true"]',
@@ -406,7 +405,7 @@ export default function ValueSetSearchContent({
       )
     ),
   ].filter(Boolean);
-  const showFooter = !isMobile && (starShortcut || !!enterHintKey);
+  const showFooter = !isMobile && (canStar || !!enterHintKey);
 
   // While the picker is open the desktop list keeps its tallest height:
   // shrinking with fewer results would let the popover flip above, below or
@@ -447,7 +446,7 @@ export default function ValueSetSearchContent({
           onValueChange={onSearchChange}
           value={search}
           autoFocus={!isMobile}
-          aria-keyshortcuts={starShortcut ? "Alt+F" : undefined}
+          aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
         />
       </div>
       <CommandList
@@ -483,7 +482,7 @@ export default function ValueSetSearchContent({
                 i18nKey={enterHintKey ?? "valueset_enter_hint"}
                 components={{ keys: <Kbd>Enter</Kbd> }}
               />
-              {starShortcut && (
+              {canStar && (
                 <>
                   <span aria-hidden="true">·</span>
                   <Trans
@@ -491,8 +490,9 @@ export default function ValueSetSearchContent({
                     components={{
                       keys: (
                         <KbdGroup>
-                          <Kbd>{isAppleDevice ? "⌥" : "Alt"}</Kbd>
-                          <Kbd>F</Kbd>
+                          {STAR_SHORTCUT_KEYS.map((key) => (
+                            <Kbd key={key}>{key}</Kbd>
+                          ))}
                         </KbdGroup>
                       ),
                     }}

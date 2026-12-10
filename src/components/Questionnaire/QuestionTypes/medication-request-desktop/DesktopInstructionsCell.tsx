@@ -21,6 +21,10 @@ import {
 import { FilterChoiceMark } from "@/components/ui/multi-filter/filterChoiceMark";
 import FilterFooter from "@/components/ui/multi-filter/filterFooter";
 
+import {
+  isStarShortcut,
+  STAR_SHORTCUT_ARIA,
+} from "@/components/Questionnaire/starShortcut";
 import { useValueSetPreferences } from "@/components/Questionnaire/useValueSetPreferences";
 import { useValueSetSearchResults } from "@/components/Questionnaire/useValueSetSearchResults";
 
@@ -60,7 +64,7 @@ interface DesktopInstructionsCellProps {
 /**
  * The additional instructions of a dose, as the CareUI template picks them: a
  * field of badges that opens a search over the starred, the recently used and
- * all instructions. ⌥/Alt+F stars the highlighted one.
+ * all instructions. Ctrl+D (⌘D) stars the highlighted one.
  */
 export function DesktopInstructionsCell({
   value,
@@ -282,18 +286,13 @@ export function DesktopInstructionsCell({
           <ComboboxInput
             showTrigger={false}
             aria-label={t("search_instructions")}
-            aria-keyshortcuts="Alt+F"
+            aria-keyshortcuts={
+              canMutatePreferences ? STAR_SHORTCUT_ARIA : undefined
+            }
             placeholder={t("select_additional_instructions")}
             onKeyDown={(event) => {
-              // ⌥F / Alt+F stars the highlighted instruction.
-              if (
-                !event.altKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.code !== "KeyF"
-              ) {
-                return;
-              }
+              // Ctrl+D (⌘D) stars the highlighted instruction.
+              if (!canMutatePreferences || !isStarShortcut(event)) return;
               event.preventDefault();
               event.stopPropagation();
               const optionId = event.currentTarget.getAttribute(

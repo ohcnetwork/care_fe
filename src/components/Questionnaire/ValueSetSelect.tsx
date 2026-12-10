@@ -51,8 +51,9 @@ interface Props {
   /** Desktop popover only. Pass false so a click outside closes it and still
    *  reaches its target, e.g. the next field in a table row. */
   modal?: boolean;
-  /** Alt+F (⌥F) stars the highlighted option, with a footer hint. On by
-   *  default; pass false where Alt+F means something else. */
+  /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
+   *  user can star. On by default; pass false where the key means something
+   *  else. */
   starShortcut?: boolean;
   /** Rendered below the search in the popover and the drawer alike. */
   footer?: React.ReactNode;
