@@ -173,6 +173,10 @@ export default function RichTextEditorContent({
         const root = wrapper.current;
         const selection = document.getSelection();
         if (!root || !selection?.anchorNode) return;
+        // In a drawer, the drawer keeps the caret's line in view, scrolling
+        // only its own content: both at once would fight, and this one can
+        // scroll the locked page behind it.
+        if (root.closest('[data-slot="drawer-popup"]')) return;
         if (!root.contains(document.activeElement)) return;
         const anchor = selection.anchorNode;
         const line = anchor instanceof Element ? anchor : anchor.parentElement;
