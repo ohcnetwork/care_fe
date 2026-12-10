@@ -48,18 +48,11 @@ function periodDate(daysBack: number, endOfDay = false): string {
   return `${date}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`;
 }
 
-/** The local calendar date `days` from today, as "YYYY-MM-DD". */
-function localDate(days = 0): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, "0"))
-    .join("-");
-}
+const PAST_DATES = "These dates are in the past";
+const PAST_START = "The start date is in the past";
 
-/** The first and last day of an order's fixed dates, as "YYYY-MM-DD". */
-function datesOf(order: StoredOrder, step = 0) {
-  const period = order.dosage_instruction[step].timing.repeat.bounds_period;
+/** A fixed-dates bound as its first and last day, "YYYY-MM-DD". */
+function periodDays(period?: { start: string; end: string }) {
   return [period?.start.slice(0, 10), period?.end.slice(0, 10)];
 }
 
@@ -281,120 +274,91 @@ test.describe("Re-prescribing from medication history", () => {
     expect(durationOf(DOXEPIN)).toEqual({ value: "5", unit: "d" });
   });
 
-  test("copied dates that started before today move to start today", async ({
+  test("copied dates are kept, with a warning when they are in the past", async ({
     page,
   }) => {
+    const ended = { start: periodDate(30), end: periodDate(23, true) };
+    const upcoming = { start: periodDate(-3), end: periodDate(-9, true) };
     const seeded = await seedOrders(patientId, encounterId, [
-      // An 8-day course that is over.
       order(IBUPROFEN, {
         status: "ended",
         authoredOn: daysAgo(30),
-        bounds: {
-          bounds_period: { start: periodDate(30), end: periodDate(23, true) },
-        },
+        bounds: { bounds_period: ended },
       }),
-      // A course that has not started yet.
       order(ASPIRIN, {
         status: "active",
         authoredOn: daysAgo(1),
-        bounds: {
-          bounds_period: { start: periodDate(-3), end: periodDate(-9, true) },
-        },
+        bounds: { bounds_period: upcoming },
       }),
     ]);
 
     await addFromHistory(page, [IBUPROFEN, ASPIRIN]);
+    // Only the dates that are over get a warning, and it doesn't block saving.
+    await expect(page.getByText(PAST_DATES)).toHaveCount(1);
+    await expect(page.getByText(PAST_START)).toHaveCount(0);
     await save(page);
 
     const copies = (await listOrders(patientId, encounterId)).filter(
       (o) => !seeded.includes(o.id),
     );
-    const copyOf = (medicine: Medicine) =>
-      copies.find((c) => c.medication.code === medicine.code)!;
-    expect(datesOf(copyOf(IBUPROFEN))).toEqual([localDate(0), localDate(7)]);
-    expect(datesOf(copyOf(ASPIRIN))).toEqual([
-      periodDate(-3).slice(0, 10),
-      periodDate(-9).slice(0, 10),
-    ]);
+    const copyDays = (medicine: Medicine) =>
+      periodDays(
+        copies.find((c) => c.medication.code === medicine.code)
+          ?.dosage_instruction[0].timing.repeat.bounds_period,
+      );
+    expect(copyDays(IBUPROFEN)).toEqual(periodDays(ended));
+    expect(copyDays(ASPIRIN)).toEqual(periodDays(upcoming));
   });
 
-  test("past dates applied from a template move to start today", async ({
+  test("past dates applied from a template are kept, with a warning", async ({
     page,
   }) => {
+    const period = { start: periodDate(30), end: periodDate(23, true) };
     const templateName = `E2E Fixed dates ${faker.string.alphanumeric(8)}`;
     await seedTemplate(
       templateName,
       order(IBUPROFEN, {
         status: "active",
         authoredOn: daysAgo(30),
-        bounds: {
-          bounds_period: { start: periodDate(30), end: periodDate(23, true) },
-        },
+        bounds: { bounds_period: period },
       }),
     );
 
     await applyTemplate(page, templateName);
+    await expect(page.getByText(PAST_DATES)).toBeVisible();
     await save(page);
 
     const [copy] = await listOrders(patientId, encounterId);
-    expect(datesOf(copy)).toEqual([localDate(0), localDate(7)]);
+    expect(
+      periodDays(copy.dosage_instruction[0].timing.repeat.bounds_period),
+    ).toEqual(periodDays(period));
   });
 
-  test("every step of a tapered course moves by the same number of days", async ({
+  test("an as-needed copy keeps its dates, and they stay editable", async ({
     page,
   }) => {
-    const taper = order(IBUPROFEN, {
-      status: "ended",
-      authoredOn: daysAgo(30),
-      bounds: {
-        bounds_period: { start: periodDate(30), end: periodDate(26, true) },
-      },
-    });
-    const [firstStep] = taper.dosage_instruction;
-    taper.dosage_instruction.push({
-      ...firstStep,
-      timing: {
-        ...firstStep.timing,
-        repeat: {
-          ...firstStep.timing.repeat,
-          bounds_period: { start: periodDate(25), end: periodDate(21, true) },
-        },
-      },
-    });
-    const seeded = await seedOrders(patientId, encounterId, [taper]);
-
-    await addFromHistory(page, [IBUPROFEN]);
-    await save(page);
-
-    const [copy] = (await listOrders(patientId, encounterId)).filter(
-      (o) => !seeded.includes(o.id),
-    );
-    expect(datesOf(copy, 0)).toEqual([localDate(0), localDate(4)]);
-    expect(datesOf(copy, 1)).toEqual([localDate(5), localDate(9)]);
-  });
-
-  test("an as-needed copy's dates move too, and stay editable", async ({
-    page,
-  }) => {
+    const period = { start: periodDate(2), end: periodDate(-5, true) };
     const seeded = await seedOrders(patientId, encounterId, [
       order(IBUPROFEN, {
         status: "active",
         authoredOn: daysAgo(30),
-        bounds: {
-          bounds_period: { start: periodDate(2), end: periodDate(-5, true) },
-        },
+        bounds: { bounds_period: period },
         asNeeded: true,
       }),
     ]);
 
     await addFromHistory(page, [IBUPROFEN]);
     await expect(page.getByRole("textbox", { name: "Duration" })).toBeEnabled();
+    await expect(page.getByText(PAST_START)).toBeVisible();
     await save(page);
 
     const [copy] = (await listOrders(patientId, encounterId)).filter(
       (o) => !seeded.includes(o.id),
     );
-    expect(copy.dosage_instruction[0].as_needed_boolean).toBe(true);
-    expect(datesOf(copy)).toEqual([localDate(0), localDate(7)]);
+    const [instruction] = copy.dosage_instruction;
+    expect(instruction.as_needed_boolean).toBe(true);
+    expect(periodDays(instruction.timing.repeat.bounds_period)).toEqual(
+      periodDays(period),
+    );
   });
 });

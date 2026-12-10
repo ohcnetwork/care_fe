@@ -79,6 +79,7 @@ import {
   buildTimingForTextDosage,
   displayMedicationName,
   DoseRange,
+  getPastPeriodWarning,
   getTimingBounds,
   INACTIVE_MEDICATION_STATUSES,
   MEDICATION_REQUEST_INTENT,
@@ -88,7 +89,6 @@ import {
   MedicationRequestRead,
   MedicationRequestTemplateSpec,
   parseMedicationStringToRequest,
-  shiftPastPeriodsToToday,
   sumManSlots,
   timingBoundsToRepeat,
   validateTimingBounds,
@@ -199,7 +199,7 @@ async function fetchProductAndBuildMedication(
     id: undefined,
     dispense_status: undefined,
     do_not_perform: med.do_not_perform ?? false,
-    dosage_instruction: shiftPastPeriodsToToday(dosageInstruction),
+    dosage_instruction: dosageInstruction,
     authored_on: new Date().toISOString(),
     requester: currentUser,
     requested_product: productId,
@@ -693,7 +693,7 @@ export function MedicationRequestQuestion({
       if ("dosage_instruction" in record) {
         // Re-prescribing places a new order now. Drop the old order's
         // lifecycle (status, its reason, the date it was placed) so the copy
-        // starts active and its course runs from today.
+        // starts active and relative durations run from today.
         const {
           id: _id,
           requested_product,
@@ -708,9 +708,6 @@ export function MedicationRequestQuestion({
           ...request,
           status: "active",
           authored_on: new Date().toISOString(),
-          dosage_instruction: shiftPastPeriodsToToday(
-            request.dosage_instruction,
-          ),
           dispense_status: undefined,
           requested_product: requested_product?.id,
           requested_product_internal: requested_product,
@@ -1371,6 +1368,11 @@ export function MedicationRequestQuestion({
                                       {medication.dosage_instruction.map(
                                         (di, dIdx) => {
                                           const freq = formatFrequency(di);
+                                          const periodIssue = medication.id
+                                            ? null
+                                            : getPastPeriodWarning(
+                                                di?.timing?.repeat,
+                                              );
                                           return (
                                             <div key={dIdx}>
                                               {di?.dose_and_rate
@@ -1386,6 +1388,11 @@ export function MedicationRequestQuestion({
 
                                               {formatDuration(di) &&
                                                 ` · ${formatDuration(di)}`}
+                                              {periodIssue && (
+                                                <div className="text-amber-700">
+                                                  {t(periodIssue)}
+                                                </div>
+                                              )}
                                             </div>
                                           );
                                         },
@@ -1934,6 +1941,9 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
           const bounds = getTimingBounds(di?.timing?.repeat);
+          const periodIssue = isReadOnly
+            ? null
+            : getPastPeriodWarning(di?.timing?.repeat);
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -1992,6 +2002,9 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                   disabled || isReadOnly || (di?.as_needed_boolean && !bounds)
                 }
                 hasError={hasError(fieldKey)}
+                className={cn(
+                  periodIssue && !hasError(fieldKey) && "border-amber-500",
+                )}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -1999,6 +2012,11 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 errors={errors}
                 index={index}
               />
+              {periodIssue && !hasError(fieldKey) && (
+                <div className="text-sm text-amber-700 mt-1">
+                  {t(periodIssue)}
+                </div>
+              )}
             </div>
           );
         })}

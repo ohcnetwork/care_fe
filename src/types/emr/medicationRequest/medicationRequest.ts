@@ -1,10 +1,4 @@
-import {
-  addDays,
-  differenceInCalendarDays,
-  format,
-  min,
-  startOfToday,
-} from "date-fns";
+import { startOfToday } from "date-fns";
 
 import { Code } from "@/types/base/code/code";
 import {
@@ -218,45 +212,18 @@ function periodBoundToLocalDate(iso: string, endOfDay = false): Date {
 }
 
 /**
- * A copy of an order (from history or a template) is placed today. If its
- * fixed dates start before today, move them all by the same number of days so
- * the earliest starts today: each course keeps its length, and the steps of a
- * taper stay in order.
+ * The i18n key of a warning for fixed dates before today (local calendar), or
+ * null. Such dates are allowed: the warning only points them out.
  */
-export function shiftPastPeriodsToToday(
-  instructions: MedicationRequestDosageInstruction[],
-): MedicationRequestDosageInstruction[] {
-  const starts = instructions.flatMap((di) => {
-    const start = di.timing?.repeat?.bounds_period?.start;
-    return start ? [periodBoundToLocalDate(start)] : [];
-  });
-  if (!starts.length) return instructions;
-  const days = differenceInCalendarDays(startOfToday(), min(starts));
-  if (days <= 0) return instructions;
-
-  const shift = (iso?: string, endOfDay = false) =>
-    iso &&
-    dateOnlyToIso(
-      format(addDays(periodBoundToLocalDate(iso), days), "yyyy-MM-dd"),
-      endOfDay,
-    );
-  return instructions.map((di) => {
-    const period = di.timing?.repeat?.bounds_period;
-    if (!di.timing || !period) return di;
-    return {
-      ...di,
-      timing: {
-        ...di.timing,
-        repeat: {
-          ...di.timing.repeat,
-          bounds_period: {
-            start: shift(period.start),
-            end: shift(period.end, true),
-          },
-        },
-      },
-    };
-  });
+export function getPastPeriodWarning(
+  repeat?: RepeatBoundFields,
+): "dates_in_past" | "past_start_date" | null {
+  const bounds = getTimingBounds(repeat);
+  if (bounds?.type !== "period" || !bounds.value.start) return null;
+  const today = startOfToday();
+  const { start, end } = bounds.value;
+  if (end && periodBoundToLocalDate(end) < today) return "dates_in_past";
+  return periodBoundToLocalDate(start) < today ? "past_start_date" : null;
 }
 
 function formatBoundDate(iso?: string): string {
