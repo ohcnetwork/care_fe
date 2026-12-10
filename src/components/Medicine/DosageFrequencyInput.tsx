@@ -162,6 +162,10 @@ export function DosageFrequencyInput({
       showClearButton={false}
       selectedLabel={(option) => shortFrequencyLabel(option.label)}
       autoHighlight
+      // "1" or "s" on the closed field starts a search, never a silent pick.
+      typeToSearch
+      // CareUI's menu rows, as the duration list beside it.
+      itemClassName="min-h-11 md:min-h-10"
     />
   );
 }

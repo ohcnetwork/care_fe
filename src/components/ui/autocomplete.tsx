@@ -67,11 +67,13 @@ interface AutocompleteProps {
   /** While searching, highlight the first match, so Enter picks it. */
   autoHighlight?: boolean;
   /**
-   * Call `onSearch("")` when the list closes, so a reopened list isn't still
-   * filtered by the last search. Off for a caller whose `onSearch` edits the
-   * value (typed text kept as it is): closing must not clear it.
+   * A character typed on the closed field opens the list and starts its
+   * search with it. Without it, the list's own type-ahead picks the first
+   * option that starts with the letter, unseen, while the list stays shut.
    */
-  resetSearchOnClose?: boolean;
+  typeToSearch?: boolean;
+  /** For the list's rows, as their size. */
+  itemClassName?: string;
 }
 
 export default function Autocomplete({
@@ -96,13 +98,15 @@ export default function Autocomplete({
   shortcutId,
   selectedLabel,
   autoHighlight = false,
-  resetSearchOnClose = true,
+  typeToSearch = false,
+  itemClassName,
   ...props
 }: AutocompleteProps) {
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const controlRef = React.useRef<HTMLDivElement>(null);
+  const searchRef = React.useRef<HTMLInputElement>(null);
   const isMobile = useBreakpoints({ default: true, sm: false });
   const selectedOption = options.find((option) => option.value === value);
   const displayText = selectedOption?.label || (freeInput ? value : "");
@@ -114,14 +118,48 @@ export default function Autocomplete({
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (!nextOpen) {
-      // The search box empties on close, so the list it filtered must too:
-      // else, reopened, it still shows only what matched the last search.
-      setQuery("");
-      if (resetSearchOnClose) onSearch?.("");
-    }
+    if (!nextOpen) setQuery("");
     onOpenChange?.(nextOpen);
   };
+
+  /** Search for what was typed, as typing in the open list's field does. */
+  const search = (text: string) => {
+    setQuery(text);
+    if (freeInput) {
+      const match = options.find(
+        (option) => option.label.toLowerCase() === text.toLowerCase(),
+      );
+      onChange(match?.value ?? text);
+    } else {
+      onSearch?.(text);
+    }
+  };
+
+  /**
+   * Types into the list's search box once it has opened, as a keystroke
+   * there would: the list then searches, and highlights the first match.
+   */
+  const typeIntoSearch = (text: string, tries = 10) =>
+    requestAnimationFrame(() => {
+      const input = searchRef.current;
+      if (!input) {
+        if (tries > 0) typeIntoSearch(text, tries - 1);
+        return;
+      }
+      input.focus();
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, text);
+      // Typed input (an inputType) so the list highlights its first match.
+      input.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertText",
+          data: text,
+        }),
+      );
+    });
 
   const triggerButton = (
     <button
@@ -186,6 +224,7 @@ export default function Autocomplete({
     <>
       <div className="p-2 border-b border-gray-100 shadow-xs">
         <ComboboxInput
+          ref={searchRef}
           placeholder={inputPlaceholder || t("autocomplete_search_placeholder")}
           aria-label={inputPlaceholder || t("autocomplete_search_placeholder")}
           disabled={disabled}
@@ -204,7 +243,7 @@ export default function Autocomplete({
           <ComboboxItem
             key={option.value}
             value={option}
-            className={cn(isMobile && "min-h-11 py-2.5")}
+            className={cn(isMobile && "min-h-11 py-2.5", itemClassName)}
           >
             {option.label}
           </ComboboxItem>
@@ -231,14 +270,7 @@ export default function Autocomplete({
           details.reason !== "input-clear"
         )
           return;
-        if (freeInput) {
-          const match = options.find(
-            (option) => option.label.toLowerCase() === nextQuery.toLowerCase(),
-          );
-          onChange(match?.value ?? nextQuery);
-        } else {
-          onSearch?.(nextQuery);
-        }
+        search(nextQuery);
       }}
       onValueChange={(option) => {
         if (option) onChange(option.value);
@@ -273,7 +305,27 @@ export default function Autocomplete({
       ) : (
         <>
           <ButtonGroup ref={controlRef} className="w-full min-w-0">
-            <ComboboxTrigger render={triggerButton} showChevron={false} />
+            <ComboboxTrigger
+              render={triggerButton}
+              showChevron={false}
+              onKeyDown={(event) => {
+                if (
+                  !typeToSearch ||
+                  open ||
+                  event.key.length !== 1 ||
+                  event.key === " " ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                event.preventBaseUIHandler();
+                handleOpenChange(true);
+                typeIntoSearch(event.key);
+              }}
+            />
             {clearButton}
           </ButtonGroup>
           {/* Anchored to the whole control (trigger + clear) and start-aligned; narrow

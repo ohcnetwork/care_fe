@@ -51,12 +51,10 @@ export function DosageTextInput({
       onSearch={(text) => {
         setSearchQuery(text);
         // Typed text is kept as it is typed: it does not need to be picked
-        // from the list. Deleting all of it clears the value. With
-        // resetSearchOnClose off, the list calls this only for what the
-        // user types, so closing it keeps the value.
+        // from the list. Deleting all of it clears the value. The list calls
+        // this only for what the user types.
         onChange(text.trim());
       }}
-      resetSearchOnClose={false}
       // The suggestions start over at the next opening.
       onOpenChange={(open) => !open && setSearchQuery("")}
       placeholder={t("frequency_placeholder")}

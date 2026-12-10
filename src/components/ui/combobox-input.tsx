@@ -154,7 +154,11 @@ export function ComboboxInput({
 
   return (
     <Popover open={open && !disabled} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{field}</PopoverTrigger>
+      {/* The wrapper anchors and toggles the dropdown; the input inside is
+          the one stop for Tab (the trigger would add the wrapper as another). */}
+      <PopoverTrigger asChild tabIndex={-1}>
+        {field}
+      </PopoverTrigger>
       <PopoverContent
         ref={contentRef}
         align={align}

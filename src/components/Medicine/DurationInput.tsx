@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import {
   ArrowLeftRight,
   Calendar as CalendarIcon,
@@ -7,7 +6,15 @@ import {
   ChevronRight,
   Clock,
 } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -31,7 +38,6 @@ import {
 import {
   BoundsDuration,
   dateOnly,
-  dateOnlyToIso,
   decodeDurationValue,
   DURATION_UNIT_LABELS,
   type DurationView,
@@ -44,6 +50,8 @@ import {
   nextRangeUnit,
   orderRange,
   parseDurationString,
+  parseTypedBounds,
+  periodBounds,
   RANGE_UNITS,
   rangeDraftError,
   type RangeUnit,
@@ -79,6 +87,19 @@ export function stepRangeValue(
   const step = event.key === "ArrowUp" ? 1 : -1;
   set(String(Math.max(1, Number(value) + step)));
 }
+
+/** A row of the list, sized and styled as CareUI's menu rows (and the
+ *  frequency list): 44px to tap on a phone, 40px from md. */
+const LIST_ROW =
+  "relative flex min-h-11 w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground md:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+/** A row of the list: a duration, a range or dates typed, or the way to the
+ *  range or dates editor. */
+type ListEntry =
+  | { kind: "duration"; duration: BoundsDuration; label: string }
+  | { kind: "bound"; bound: TimingBounds; label: string }
+  | { kind: "range" }
+  | { kind: "period" };
 
 const BOUND_ICONS = {
   duration: Clock,
@@ -122,6 +143,11 @@ export function DurationInput({
   const [rHigh, setRHigh] = useState("");
   const [rUnit, setRUnit] = useState<RangeUnit>("d");
 
+  // The row the keyboard is on; null follows the list: the first duration
+  // while typing (Enter takes it), else none.
+  const [highlight, setHighlight] = useState<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
   const inputValue = typing ? search : value ? formatTimingBounds(value) : "";
 
   const suggestions = useMemo(() => {
@@ -132,7 +158,12 @@ export function DurationInput({
       );
   }, [search]);
 
+  // "1-3", "12/12 - 20/12": a range or dates typed.
+  const typedBounds = useMemo(() => parseTypedBounds(search), [search]);
+
   const customDuration = useMemo(() => {
+    // A number and a unit only: "12/12" is not 12 days.
+    if (!/^\d+ ?[a-z]*$/i.test(search.trim())) return null;
     const parsed = parseDurationString(search);
     if (!parsed) return null;
     const n = Number(parsed.value);
@@ -142,11 +173,53 @@ export function DurationInput({
     return parsed;
   }, [search, suggestions]);
 
+  const entries: ListEntry[] = [
+    ...typedBounds.map((bound) => ({
+      kind: "bound" as const,
+      bound,
+      label: formatTimingBounds(bound),
+    })),
+    ...(customDuration
+      ? [
+          {
+            kind: "duration" as const,
+            duration: customDuration,
+            label: t("use_duration", {
+              duration: formatDurationLabel(customDuration),
+            }),
+          },
+        ]
+      : []),
+    ...suggestions.map((s) => ({
+      kind: "duration" as const,
+      duration: s.decoded,
+      label: s.label,
+    })),
+    { kind: "range" },
+    { kind: "period" },
+  ];
+  // Rows before the range and dates rows.
+  const suggestionCount = entries.length - 2;
+  const active = highlight ?? (typing && suggestionCount > 0 ? 0 : -1);
+  const optionId = (index: number) => `${id}-option-${index}`;
+  const listId = `${id}-list`;
+
+  // Keep the row the keyboard is on in view.
+  useEffect(() => {
+    if (active < 0) return;
+    listRef.current
+      ?.querySelector(`[data-index="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
   const currentDuration = value?.type === "duration" ? value.value : undefined;
   const isSelected = (d: BoundsDuration) =>
     !!currentDuration &&
     currentDuration.value === d.value &&
     currentDuration.unit === d.unit;
+  const isBoundSelected = (bound: TimingBounds) =>
+    value?.type === bound.type &&
+    formatTimingBounds(value) === formatTimingBounds(bound);
 
   // Same rule the submit gate enforces, so the editor and validation agree.
   const rangeValid =
@@ -196,6 +269,7 @@ export function DurationInput({
   const handleValueChange = (next: string) => {
     // Hard-block decimal points (and therefore "0.") in the duration field.
     if (next.includes(".")) return;
+    setHighlight(null);
     setTyping(true);
     setSearch(next);
     setView("list");
@@ -203,11 +277,14 @@ export function DurationInput({
     if (next.trim() === "") onChange(undefined);
   };
 
-  const commitDuration = (d: BoundsDuration) => {
-    onChange({ type: "duration", value: d });
+  const commitBound = (bound: TimingBounds) => {
+    onChange(bound);
     setOpen(false);
     reset();
   };
+
+  const commitDuration = (d: BoundsDuration) =>
+    commitBound({ type: "duration", value: d });
 
   const commitRange = () => {
     if (!rangeValid) return;
@@ -218,16 +295,72 @@ export function DurationInput({
 
   const commitPeriod = (range: DateRangeValue) => {
     if (!range.from || !range.to) return;
-    onChange({
-      type: "period",
-      value: {
-        start: dateOnlyToIso(format(range.from, "yyyy-MM-dd")),
-        end: dateOnlyToIso(format(range.to, "yyyy-MM-dd"), true),
-      },
-    });
-    setOpen(false);
-    reset();
+    commitBound(periodBounds(range.from, range.to));
   };
+
+  const openRange = () => {
+    seedRange();
+    setView("range");
+  };
+
+  /** From an editor back to the list, and to the field, where its keys work. */
+  const backToList = () => {
+    setView("list");
+    setHighlight(null);
+    inputRef.current?.focus();
+  };
+
+  const pick = (entry: ListEntry) => {
+    if (entry.kind === "duration") commitDuration(entry.duration);
+    else if (entry.kind === "bound") commitBound(entry.bound);
+    else if (entry.kind === "range") openRange();
+    else setView("period");
+  };
+
+  const openList = () => {
+    setOpen(true);
+    preloadView();
+    // On the chosen duration, if one is listed; else the first row.
+    const chosen = entries.findIndex(
+      (entry) => entry.kind === "duration" && isSelected(entry.duration),
+    );
+    setHighlight(Math.max(chosen, 0));
+  };
+
+  /** ↑ ↓ move through the list (↓ opens it), Enter takes the row. */
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) return openList();
+      if (view !== "list") return;
+      const down = event.key === "ArrowDown";
+      setHighlight(
+        active < 0
+          ? down
+            ? 0
+            : entries.length - 1
+          : (active + (down ? 1 : -1) + entries.length) % entries.length,
+      );
+    } else if (event.key === "Enter" && open && view === "list") {
+      // Not the form the field sits in.
+      event.preventDefault();
+      if (active >= 0) pick(entries[active]);
+    }
+  };
+
+  /** A row of the list, as an option of the field's listbox. */
+  const optionProps = (index: number) => ({
+    id: optionId(index),
+    role: "option",
+    "aria-selected": index === active,
+    "data-index": index,
+    "data-highlighted": index === active ? "" : undefined,
+    onPointerMove: () => {
+      if (index !== active) setHighlight(index);
+    },
+    // Focus stays in the field, where the list's keys work.
+    onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  });
 
   const BoundIcon = value && !typing ? BOUND_ICONS[value.type] : null;
 
@@ -238,6 +371,7 @@ export function DurationInput({
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
+        setHighlight(null);
         if (o) preloadView();
         else reset();
       }}
@@ -248,6 +382,14 @@ export function DurationInput({
       disabled={disabled}
       aria-invalid={hasError}
       aria-label={t("duration")}
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={open && view === "list"}
+      aria-controls={open && view === "list" ? listId : undefined}
+      aria-activedescendant={
+        open && view === "list" && active >= 0 ? optionId(active) : undefined
+      }
+      onKeyDown={handleKeyDown}
       drawerOnMobile
       title={t("duration")}
       onFocus={() => inputRef.current?.select()}
@@ -272,74 +414,94 @@ export function DurationInput({
       }
     >
       {view === "list" && (
-        <>
+        <div
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label={t("duration")}
+          // As CareUI's menus and the frequency list: inset rows.
+          className="p-1"
+        >
           {/* Room for every suggestion (at most seven), so none is cut off. */}
-          <div className="sm:max-h-72 overflow-y-auto py-1">
-            {customDuration && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => commitDuration(customDuration)}
-                className="justify-start whitespace-normal flex w-full items-center gap-2 px-3.5 py-2 text-left text-sm hover:bg-accent"
-              >
-                {t("use_duration", {
-                  duration: formatDurationLabel(customDuration),
-                })}
-              </Button>
+          <div className="overflow-y-auto sm:max-h-72">
+            {entries.slice(0, suggestionCount).map((entry, index) =>
+              entry.kind === "duration" ? (
+                <div
+                  {...optionProps(index)}
+                  key={`${index}-${entry.duration.value}-${entry.duration.unit}`}
+                  onClick={() => commitDuration(entry.duration)}
+                  className={cn(LIST_ROW, "pr-8")}
+                >
+                  {entry.label}
+                  {isSelected(entry.duration) && (
+                    <Check aria-hidden="true" className="absolute right-2" />
+                  )}
+                </div>
+              ) : entry.kind === "bound" ? (
+                <div
+                  {...optionProps(index)}
+                  key={`${index}-${entry.label}`}
+                  onClick={() => commitBound(entry.bound)}
+                  className={cn(LIST_ROW, "pr-8")}
+                >
+                  {/* Range or dates, as the editors' rows below say. */}
+                  {entry.bound.type === "period" ? (
+                    <CalendarIcon
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  ) : (
+                    <ArrowLeftRight
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  )}
+                  {entry.label}
+                  {isBoundSelected(entry.bound) && (
+                    <Check aria-hidden="true" className="absolute right-2" />
+                  )}
+                </div>
+              ) : null,
             )}
-            {suggestions.map((s) => (
-              <Button
-                variant="ghost"
-                type="button"
-                key={`${s.decoded.value}-${s.decoded.unit}`}
-                onClick={() => commitDuration(s.decoded)}
-                className={cn(
-                  "justify-start whitespace-normal",
-                  cn(
-                    "flex w-full items-center justify-between px-3.5 py-2 text-left text-sm hover:bg-accent",
-                    isSelected(s.decoded) && "bg-accent",
-                  ),
-                )}
-              >
-                {s.label}
-                {isSelected(s.decoded) && (
-                  <Check className="size-3.5 shrink-0 text-primary" />
-                )}
-              </Button>
-            ))}
-            {!customDuration && suggestions.length === 0 && (
-              <div className="px-3.5 py-2 text-sm text-muted-foreground">
+            {suggestionCount === 0 && (
+              <p className="px-2 py-2 text-sm text-muted-foreground">
                 {t("no_duration_found")}
-              </div>
+              </p>
             )}
           </div>
           {/* Dedicated, visually distinct range & period actions. */}
-          <div className="border-t py-1">
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={() => {
-                seedRange();
-                setView("range");
-              }}
-              className="justify-start whitespace-normal flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
-            >
-              <ArrowLeftRight className="size-4 shrink-0" />
-              <span className="flex-1">{t("duration_set_range")}</span>
-              <ChevronRight className="size-3.5 shrink-0" />
-            </Button>
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={() => setView("period")}
-              className="justify-start whitespace-normal flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
-            >
-              <CalendarIcon className="size-4 shrink-0" />
-              <span className="flex-1">{t("duration_set_period")}</span>
-              <ChevronRight className="size-3.5 shrink-0" />
-            </Button>
+          <div aria-hidden="true" className="-mx-1 my-1 h-px bg-border" />
+          <div
+            {...optionProps(suggestionCount)}
+            onClick={openRange}
+            className={LIST_ROW}
+          >
+            <ArrowLeftRight
+              aria-hidden="true"
+              className="text-muted-foreground"
+            />
+            <span className="flex-1">{t("duration_set_range")}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="text-muted-foreground"
+            />
           </div>
-        </>
+          <div
+            {...optionProps(suggestionCount + 1)}
+            onClick={() => setView("period")}
+            className={LIST_ROW}
+          >
+            <CalendarIcon
+              aria-hidden="true"
+              className="text-muted-foreground"
+            />
+            <span className="flex-1">{t("duration_set_period")}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="text-muted-foreground"
+            />
+          </div>
+        </div>
       )}
 
       {view === "range" && (
@@ -348,7 +510,7 @@ export function DurationInput({
           <Button
             variant="ghost"
             type="button"
-            onClick={() => setView("list")}
+            onClick={backToList}
             className="justify-start whitespace-normal flex w-full items-center gap-2 border-b px-3 py-2.5 text-left text-sm font-medium"
           >
             <ChevronLeft className="size-4 text-muted-foreground" />
@@ -459,7 +621,7 @@ export function DurationInput({
         <DateRangePicker
           variant="panel"
           title={t("custom_date_range")}
-          onBack={() => setView("list")}
+          onBack={backToList}
           autoFocus
           allowOpenEnded={false}
           value={periodValue}

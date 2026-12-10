@@ -533,6 +533,184 @@ export function formatTimingBounds(bounds: TimingBounds): string {
   }
 }
 
+/** Fixed dates from the first day to the last, whole days, as stored. */
+export function periodBounds(from: Date, to: Date): TimingBounds {
+  return {
+    type: "period",
+    value: {
+      start: dateOnlyToIso(format(from, "yyyy-MM-dd")),
+      end: dateOnlyToIso(format(to, "yyyy-MM-dd"), true),
+    },
+  };
+}
+
+const RANGE_UNIT_WORDS: Record<string, RangeUnit> = {
+  h: "h",
+  hr: "h",
+  hrs: "h",
+  hour: "h",
+  hours: "h",
+  d: "d",
+  day: "d",
+  days: "d",
+  w: "wk",
+  wk: "wk",
+  wks: "wk",
+  week: "wk",
+  weeks: "wk",
+  m: "mo",
+  mo: "mo",
+  mos: "mo",
+  month: "mo",
+  months: "mo",
+};
+
+const MONTH_NAMES = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+/** "1-3", "day 4–6", "1 to 3 weeks": a range of the order, days first. */
+function parseTypedRange(text: string): TimingBounds[] {
+  const match = text.match(
+    /^(?:([a-z]+) ?)?(\d+) ?(?:-|–|—|to) ?(\d+) ?([a-z]+)?$/,
+  );
+  if (!match) return [];
+  const [, before, lowText, highText, after] = match;
+  if (before && after) return [];
+  const word = before ?? after;
+  const unit = word ? RANGE_UNIT_WORDS[word] : undefined;
+  if (word && !unit) return [];
+  const low = Number(lowText);
+  const high = Number(highText);
+  if (low < 1 || high < low) return [];
+  const units: RangeUnit[] = unit ? [unit] : ["d", "h", "wk", "mo"];
+  return units.map((u) => orderRange(low, high, u));
+}
+
+interface TypedDate {
+  day: number;
+  /** 0 for January; none for a bare day ("9" in "9–11 Dec"). */
+  month?: number;
+  year?: number;
+}
+
+/** "12/12", "12-12-2026", "12 dec", "dec 12, 2026": a day of a date, in the
+ *  app's day-first order. */
+function parseTypedDate(text: string): TypedDate | undefined {
+  const year = (y?: string) =>
+    y ? (y.length === 2 ? 2000 + Number(y) : Number(y)) : undefined;
+  const month = (word: string) => {
+    if (word.length < 3) return undefined;
+    const index = MONTH_NAMES.findIndex((name) => name.startsWith(word));
+    return index < 0 ? undefined : index;
+  };
+  let match = text.match(/^(\d{1,2})(?:[/-](\d{1,2})(?:[/-](\d{4}|\d{2}))?)?$/);
+  if (match) {
+    return {
+      day: Number(match[1]),
+      month: match[2] ? Number(match[2]) - 1 : undefined,
+      year: year(match[3]),
+    };
+  }
+  match = text.match(/^(\d{1,2}) ?([a-z]+),? ?(\d{4}|\d{2})?$/);
+  if (match) {
+    const m = month(match[2]);
+    if (m === undefined) return undefined;
+    return { day: Number(match[1]), month: m, year: year(match[3]) };
+  }
+  match = text.match(/^([a-z]+) ?(\d{1,2}),? ?(\d{4})?$/);
+  if (match) {
+    const m = month(match[1]);
+    if (m === undefined) return undefined;
+    return { day: Number(match[2]), month: m, year: year(match[3]) };
+  }
+  return undefined;
+}
+
+/** The date, if the day exists in its month. */
+function realDate(year: number, month: number, day: number) {
+  const date = new Date(year, month, day);
+  return date.getMonth() === month && date.getDate() === day ? date : undefined;
+}
+
+/**
+ * "12/12 - 20/12", "12 dec to 20 dec", "9–11 Dec": fixed dates. Without a
+ * year, dates fall in the year that puts the start nearest today, so in
+ * December "5/1 - 10/1" is next January; an end before its start runs into
+ * the next year.
+ */
+function parseTypedPeriod(text: string, today: Date): TimingBounds | undefined {
+  // "to", a dash, or a hyphen with spaces; a bare hyphen only between dates
+  // that say their month ("12/12-20/12"), as "1-3" is a range.
+  let parts = text.split(/ ?(?:–|—|\bto\b) ?| - /);
+  if (parts.length === 1) parts = text.split("-");
+  if (parts.length !== 2) return undefined;
+  const from = parseTypedDate(parts[0].trim());
+  const to = parseTypedDate(parts[1].trim());
+  if (!from || !to || to.month === undefined) return undefined;
+  const fromMonth = from.month ?? to.month;
+
+  const startIn = (y: number) => realDate(y, fromMonth, from.day);
+  let start: Date | undefined;
+  if (from.year !== undefined) {
+    start = startIn(from.year);
+  } else if (to.year !== undefined) {
+    // In the end's year, or the year before when it would come after the end.
+    start = startIn(to.year);
+    const end = realDate(to.year, to.month, to.day);
+    if (start && end && start > end) start = startIn(to.year - 1);
+  } else {
+    const y = today.getFullYear();
+    start = [y - 1, y, y + 1]
+      .map(startIn)
+      .filter((d): d is Date => !!d)
+      .sort(
+        (a, b) =>
+          Math.abs(a.getTime() - today.getTime()) -
+          Math.abs(b.getTime() - today.getTime()),
+      )[0];
+  }
+  if (!start) return undefined;
+
+  let end: Date | undefined;
+  if (to.year !== undefined) {
+    end = realDate(to.year, to.month, to.day);
+  } else {
+    end = realDate(start.getFullYear(), to.month, to.day);
+    if (end && end < start) {
+      end = realDate(start.getFullYear() + 1, to.month, to.day);
+    }
+  }
+  if (!end || end < start) return undefined;
+  return periodBounds(start, end);
+}
+
+/**
+ * The ranges or fixed dates a duration field's text names: "1-3" is days
+ * (or hours, weeks, months) 1 to 3 of the order, "12/12 - 20/12" those dates.
+ * Reads what {@link formatTimingBounds} writes, too. Empty for anything else.
+ */
+export function parseTypedBounds(
+  input: string,
+  today = new Date(),
+): TimingBounds[] {
+  const text = input.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!text) return [];
+  const period = parseTypedPeriod(text, today);
+  return period ? [period] : parseTypedRange(text);
+}
+
 export interface Timing {
   repeat: {
     frequency: number;
@@ -1335,8 +1513,14 @@ export function generateManSuggestions(
       slotValues.push(slot);
     }
   }
-  // Deduplicate
-  const uniqueSlotValues = [...new Set(slotValues)];
+  // Deduplicate, and order by likelihood: what was typed in full first
+  // ("1" before "1/4" for "1-1"), then whole amounts, then fractions, so
+  // Enter (which takes the first) gives the common dose.
+  const slotRank = (slot: string) =>
+    slot === partialLast ? 0 : slot.includes("/") ? 2 : 1;
+  const uniqueSlotValues = [...new Set(slotValues)].sort(
+    (a, b) => slotRank(a) - slotRank(b),
+  );
 
   const suggestions: { value: string; label: string }[] = [];
   const seen = new Set<string>();
@@ -1716,9 +1900,10 @@ export function generateDurationSuggestions(
 
   const suggestions: { value: string; label: string }[] = [];
 
-  // Units to suggest, ordered by likelihood
+  // Units to suggest, ordered by likelihood: days first (Enter takes the
+  // first), then hours, for small numbers only.
   const units: (typeof UCUM_TIME_UNITS)[number][] = ["d", "wk", "mo", "a"];
-  if (numVal <= 72) units.unshift("h"); // Only show hours for small numbers
+  if (numVal <= 72) units.splice(1, 0, "h");
 
   for (const unit of units) {
     const info = DURATION_UNIT_LABELS[unit];
