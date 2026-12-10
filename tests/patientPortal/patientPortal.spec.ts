@@ -184,9 +184,8 @@ test.describe("Facilities for a signed-in patient", () => {
 
     await page.goto("/facilities");
 
-    expect(area.start).toBeDefined();
     await expect(page).toHaveURL(
-      new RegExp(`[?&]organization=${area.start!.id}(&|$)`),
+      new RegExp(`[?&]organization=${area.start.id}(&|$)`),
     );
     await expect(sidebar(page)).toBeVisible();
     await expect(page.getByRole("img", { name: "Care Logo" })).toHaveCount(0);

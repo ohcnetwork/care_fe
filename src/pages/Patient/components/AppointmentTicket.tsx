@@ -17,7 +17,7 @@ import {
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 
-export const bookingReference = (appointment: PublicAppointment) =>
+const bookingReference = (appointment: PublicAppointment) =>
   appointment.id.replace(/-/g, "").slice(0, 8).toUpperCase();
 
 function downloadCalendarFile(appointment: PublicAppointment, title: string) {

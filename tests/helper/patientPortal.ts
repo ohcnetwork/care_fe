@@ -102,41 +102,26 @@ export async function getGovtOrganization(
   return results[0];
 }
 
-interface GovtOrganization {
-  id: string;
-  name: string;
-  level_cache: number;
-  has_children: boolean;
-}
-
 /**
- * A government organization with no children, as the registration form
- * requires, and the area the facility list starts a patient there at. The
- * patient API returns the parents of the patient's area, so that is the
- * local body (level 2) or the district (level 1) above it.
+ * A new local body (with no children, as the registration form requires)
+ * under the first district, and the area the facility list starts a patient
+ * there at. The patient API returns the parents of the patient's area, so
+ * that is the district.
  */
 export async function getPatientArea(request: APIRequestContext) {
-  const api = getApiUrl();
   const district = await getGovtOrganization(request, 1);
-  const path: GovtOrganization[] = [
-    { ...district, level_cache: 1, has_children: true },
-  ];
-  while (path.at(-1)!.has_children) {
-    const response = await request.get(
-      `${api}/api/v1/govt/organization/?parent=${path.at(-1)!.id}&limit=1`,
-    );
-    expect(response.ok(), await response.text()).toBe(true);
-    const [child] = ((await response.json()) as { results: GovtOrganization[] })
-      .results;
-    if (!child) break;
-    path.push(child);
-  }
-  const leaf = path.at(-1)!;
-  const above = path.slice(0, -1);
-  const start =
-    above.find((org) => org.level_cache === 2) ??
-    above.find((org) => org.level_cache === 1);
-  return { leaf, start };
+  const response = await request.post(`${getApiUrl()}/api/v1/organization/`, {
+    headers: getApiHeaders(),
+    data: {
+      name: `E2E Local Body ${faker.string.alphanumeric(8)}`,
+      org_type: "govt",
+      parent: district.id,
+      description: "",
+    },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  const leaf = (await response.json()) as { id: string; name: string };
+  return { leaf, start: district };
 }
 
 export interface PublicPatient {

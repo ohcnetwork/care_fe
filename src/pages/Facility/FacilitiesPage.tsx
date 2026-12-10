@@ -75,7 +75,7 @@ export function FacilitiesPage() {
   });
 
   return (
-    <div className="container mx-auto px-4 py-6 md:py-8">
+    <div className="container mx-auto py-6 md:py-8">
       {!inPatientPortal && (
         <div className="mb-6 flex w-full items-start justify-between">
           <Link to="/" className="">

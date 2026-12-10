@@ -10,11 +10,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 import { PublicAppointment } from "@/types/scheduling/schedule";
 
+import { PatientAppointmentCard } from "./components/PatientAppointments";
 import {
-  PatientAppointmentCard,
   groupAppointmentsByMonth,
   usePatientAppointments,
-} from "./components/PatientAppointments";
+} from "./usePatientAppointments";
 
 function AppointmentList({
   appointments,
@@ -34,7 +34,7 @@ function AppointmentList({
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {group.label}
           </h2>
-          <div className="grid gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5">
             {group.items.map((appointment) => (
               <PatientAppointmentCard
                 key={appointment.id}

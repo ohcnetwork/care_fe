@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { Building2, ChevronRight, Clock } from "lucide-react";
 import { ReactNode, useState } from "react";
@@ -9,78 +8,14 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { usePatientContext } from "@/hooks/usePatientUser";
-
-import query from "@/Utils/request/query";
-import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import {
   APPOINTMENT_STATUS_COLORS,
-  AppointmentFinalStatuses,
   PublicAppointment,
   formatScheduleResourceName,
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 
 import AppointmentDialog from "./AppointmentDialog";
-
-function isScheduled(appointment: PublicAppointment) {
-  const start = dayjs(appointment.token_slot.start_datetime);
-  if (dayjs().isBefore(start)) return true;
-  return (
-    !AppointmentFinalStatuses.includes(appointment.status) &&
-    dayjs().isBefore(start.endOf("day"))
-  );
-}
-
-export function usePatientAppointments() {
-  const patient = usePatientContext();
-  const selectedPatient = patient?.selectedPatient;
-  const tokenData = patient?.tokenData;
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["appointment", tokenData?.phoneNumber],
-    queryFn: query(PublicAppointmentApi.getAppointments, {
-      headers: {
-        Authorization: `Bearer ${tokenData?.token}`,
-      },
-    }),
-    enabled: !!tokenData?.token,
-  });
-
-  const appointments = data?.results
-    .filter((appointment) => appointment?.patient.id == selectedPatient?.id)
-    .sort(
-      (a, b) =>
-        new Date(a.token_slot.start_datetime).getTime() -
-        new Date(b.token_slot.start_datetime).getTime(),
-    );
-
-  return {
-    isLoading,
-    selectedPatient,
-    tokenData,
-    // Most recent first.
-    past: appointments?.filter((item) => !isScheduled(item)).reverse(),
-    // Soonest first.
-    scheduled: appointments?.filter(isScheduled),
-  };
-}
-
-export function groupAppointmentsByMonth(appointments: PublicAppointment[]) {
-  const groups: { label: string; items: PublicAppointment[] }[] = [];
-  for (const appointment of appointments) {
-    const label = dayjs(appointment.token_slot.start_datetime).format(
-      "MMMM YYYY",
-    );
-    const group = groups.at(-1);
-    if (group?.label === label) {
-      group.items.push(appointment);
-    } else {
-      groups.push({ label, items: [appointment] });
-    }
-  }
-  return groups;
-}
 
 function useAppointmentDialog(appointment: PublicAppointment) {
   const [open, setOpen] = useState(false);
@@ -153,7 +88,10 @@ function DateBlock({
 function StatusBadge({ appointment }: { appointment: PublicAppointment }) {
   const { t } = useTranslation();
   return (
-    <Badge variant={APPOINTMENT_STATUS_COLORS[appointment.status]}>
+    <Badge
+      variant={APPOINTMENT_STATUS_COLORS[appointment.status]}
+      className="shrink-0"
+    >
       {t(appointment.status)}
     </Badge>
   );
@@ -167,9 +105,9 @@ function MetaItem({
   children: ReactNode;
 }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0">
+    <span className="inline-flex min-w-0 items-start gap-1.5 [&_svg]:mt-[3px] [&_svg]:size-3.5 [&_svg]:shrink-0">
       {icon}
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 wrap-break-word">{children}</span>
     </span>
   );
 }
@@ -210,7 +148,7 @@ export function NextAppointmentCard({
             </span>
           </div>
           <div>
-            <p className="truncate text-xl font-bold md:text-2xl">
+            <p className="wrap-break-word text-xl font-bold md:text-2xl">
               {formatScheduleResourceName(appointment)}
             </p>
             <p className="text-sm text-muted-foreground">
@@ -265,10 +203,10 @@ export function PatientAppointmentRow({
       >
         <DateBlock appointment={appointment} size="sm" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold">
+          <span className="wrap-break-word text-sm font-semibold">
             {formatScheduleResourceName(appointment)}
           </span>
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="wrap-break-word text-xs text-muted-foreground">
             {isPast
               ? appointment.facility?.name
               : `${start.format("hh:mm a")} · ${appointment.facility?.name}`}
@@ -296,12 +234,12 @@ export function PatientAppointmentCard({
         type="button"
         onClick={openDialog}
         aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY, hh:mm a")}`}
-        className="group flex w-full items-center gap-4 rounded-xl border bg-card p-3 text-left shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+        className="group flex w-full min-w-0 items-center gap-4 rounded-xl border bg-card p-3 text-left shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
       >
         <DateBlock appointment={appointment} showWeekday />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate font-semibold">
+          <div className="flex min-w-0 items-start gap-2">
+            <p className="min-w-0 wrap-break-word font-semibold">
               {formatScheduleResourceName(appointment)}
             </p>
             <StatusBadge appointment={appointment} />

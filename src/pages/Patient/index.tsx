@@ -18,8 +18,8 @@ import { AppointmentFinalStatuses } from "@/types/scheduling/schedule";
 import {
   NextAppointmentCard,
   PatientAppointmentRow,
-  usePatientAppointments,
 } from "./components/PatientAppointments";
+import { usePatientAppointments } from "./usePatientAppointments";
 
 const UPCOMING_LIMIT = 3;
 const RECENT_LIMIT = 3;
@@ -90,11 +90,45 @@ function ListPanel({
   );
 }
 
+function HomeSkeleton() {
+  return (
+    <div aria-busy="true" className="space-y-6">
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-6">
+        <div className="flex items-center gap-4 sm:contents">
+          <Skeleton className="h-28 w-24 shrink-0 rounded-xl" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-7 w-3/4 max-w-72" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-1/2 max-w-56" />
+          </div>
+        </div>
+        <Skeleton className="h-10 w-full rounded-lg sm:w-36" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {[0, 1].map((tile) => (
+          <div
+            key={tile}
+            className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs sm:p-4"
+          >
+            <Skeleton className="size-10 shrink-0 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="hidden h-3 w-full sm:block" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function PatientPortalHome() {
   const { t } = useTranslation();
   const { selectedPatient, scheduled, past, isLoading } =
     usePatientAppointments();
   const isLoadingPatients = !usePatientContext()?.patients;
+  const isLoadingPage = isLoadingPatients || isLoading;
 
   const next = scheduled?.find(
     (appointment) => !AppointmentFinalStatuses.includes(appointment.status),
@@ -113,7 +147,7 @@ export default function PatientPortalHome() {
             {dayjs().format("dddd, D MMMM")}
           </p>
           {isLoadingPatients ? (
-            <Skeleton className="h-9 w-64" />
+            <Skeleton className="h-9 w-64 bg-gray-200" />
           ) : (
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
               {selectedPatient
@@ -128,75 +162,85 @@ export default function PatientPortalHome() {
         </ButtonLink>
       </header>
 
-      {isLoading ? (
-        <Skeleton className="h-40 w-full rounded-2xl" />
-      ) : next ? (
-        <NextAppointmentCard appointment={next} />
+      {isLoadingPage ? (
+        <HomeSkeleton />
       ) : (
-        <EmptyState
-          className="rounded-2xl border bg-linear-to-br from-primary-50/80 via-card to-card shadow-sm"
-          icon={<CalendarCheck className="size-6 text-primary-700" />}
-          title={t("patient_home_no_upcoming_title")}
-          description={t("patient_home_no_upcoming_description")}
-        />
-      )}
+        <>
+          {next ? (
+            <NextAppointmentCard appointment={next} />
+          ) : (
+            <EmptyState
+              className="rounded-2xl border bg-linear-to-br from-primary-50/80 via-card to-card shadow-sm"
+              icon={<CalendarCheck className="size-6 text-primary-700" />}
+              title={t("patient_home_no_upcoming_title")}
+              description={t("patient_home_no_upcoming_description")}
+            />
+          )}
 
-      <section
-        aria-label={t("quick_actions")}
-        className="grid grid-cols-2 gap-3"
-      >
-        <Link
-          to="/facilities"
-          className={cn(actionTileClass, "hover:border-sky-200")}
-        >
-          <ActionTileContent
-            icon={<Hospital />}
-            title={t("nearby_facilities")}
-            iconClassName="bg-sky-100 text-sky-700"
-            description={t("patient_home_nearby_description")}
-          />
-        </Link>
-        <Link
-          to="/patient/visits"
-          className={cn(actionTileClass, "hover:border-amber-200")}
-        >
-          <ActionTileContent
-            icon={<History />}
-            title={t("visit_history")}
-            iconClassName="bg-amber-100 text-amber-700"
-            description={t("patient_home_visits_description")}
-          />
-        </Link>
-      </section>
+          <section
+            aria-label={t("quick_actions")}
+            className="grid grid-cols-2 gap-3"
+          >
+            <Link
+              to="/facilities"
+              className={cn(actionTileClass, "hover:border-sky-200")}
+            >
+              <ActionTileContent
+                icon={<Hospital />}
+                title={t("nearby_facilities")}
+                iconClassName="bg-sky-100 text-sky-700"
+                description={t("patient_home_nearby_description")}
+              />
+            </Link>
+            <Link
+              to="/patient/visits"
+              className={cn(actionTileClass, "hover:border-amber-200")}
+            >
+              <ActionTileContent
+                icon={<History />}
+                title={t("visit_history")}
+                iconClassName="bg-amber-100 text-amber-700"
+                description={t("patient_home_visits_description")}
+              />
+            </Link>
+          </section>
 
-      {!isLoading && (upcoming.length > 0 || recent.length > 0) && (
-        <div
-          className={cn(
-            "grid gap-4",
-            upcoming.length > 0 && recent.length > 0 && "md:grid-cols-2",
+          {(upcoming.length > 0 || recent.length > 0) && (
+            <div
+              className={cn(
+                "grid gap-4",
+                upcoming.length > 0 && recent.length > 0 && "md:grid-cols-2",
+              )}
+            >
+              {upcoming.length > 0 && (
+                <ListPanel
+                  title={t("also_coming_up")}
+                  linkLabel={t("view_all")}
+                >
+                  {upcoming.map((appointment) => (
+                    <PatientAppointmentRow
+                      key={appointment.id}
+                      appointment={appointment}
+                    />
+                  ))}
+                </ListPanel>
+              )}
+              {recent.length > 0 && (
+                <ListPanel
+                  title={t("recent_visits")}
+                  linkLabel={t("view_history")}
+                >
+                  {recent.map((appointment) => (
+                    <PatientAppointmentRow
+                      key={appointment.id}
+                      appointment={appointment}
+                    />
+                  ))}
+                </ListPanel>
+              )}
+            </div>
           )}
-        >
-          {upcoming.length > 0 && (
-            <ListPanel title={t("also_coming_up")} linkLabel={t("view_all")}>
-              {upcoming.map((appointment) => (
-                <PatientAppointmentRow
-                  key={appointment.id}
-                  appointment={appointment}
-                />
-              ))}
-            </ListPanel>
-          )}
-          {recent.length > 0 && (
-            <ListPanel title={t("recent_visits")} linkLabel={t("view_history")}>
-              {recent.map((appointment) => (
-                <PatientAppointmentRow
-                  key={appointment.id}
-                  appointment={appointment}
-                />
-              ))}
-            </ListPanel>
-          )}
-        </div>
+        </>
       )}
     </div>
   );

@@ -163,10 +163,16 @@ export function PublicBookingFlow({
       return;
     }
     // Replace the flow's first entry, so Back cannot reopen a finished booking.
-    const unsubscribe = history.subscribe(() => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
       unsubscribe();
+      window.clearTimeout(fallback);
       showSuccess();
-    });
+    };
+    const unsubscribe = history.subscribe(finish);
+    const fallback = window.setTimeout(finish, 1000);
     history.go(-stepEntries);
   };
 
