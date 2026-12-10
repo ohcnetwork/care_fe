@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isBefore, startOfToday } from "date-fns";
 import { Stethoscope } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -116,7 +117,6 @@ export default function CreateEncounterForm({
   const creatingFromScheduleRef = useRef(false);
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const pastDateId = useId();
   useShortcutSubContext();
   const defaultOrganizations = scheduleDefaults?.organizations ?? [];
   const defaultCareTeam = scheduleDefaults?.care_team ?? [];
@@ -316,12 +316,7 @@ export default function CreateEncounterForm({
                     return (
                       <FormItem>
                         <FormLabel>{t("date_and_time")}</FormLabel>
-                        <div
-                          role="group"
-                          aria-label={t("date_and_time")}
-                          aria-describedby={isPast ? pastDateId : undefined}
-                          className="flex flex-col gap-2 md:flex-row "
-                        >
+                        <div className="flex flex-col gap-2 md:flex-row ">
                           <DatePicker
                             date={date}
                             disabled={(date) =>
@@ -339,7 +334,6 @@ export default function CreateEncounterForm({
                           />
                           <Input
                             type="time"
-                            aria-describedby={isPast ? pastDateId : undefined}
                             className="text-sm border-gray-400 shadow-sm sm:py-px"
                             value={date.toLocaleTimeString([], {
                               hour: "2-digit",
@@ -360,9 +354,9 @@ export default function CreateEncounterForm({
                         </div>
                         <FormMessage />
                         {isPast && (
-                          <p id={pastDateId} className="text-sm text-amber-700">
+                          <FormDescription className="text-amber-700">
                             {t("date_in_past")}
-                          </p>
+                          </FormDescription>
                         )}
                       </FormItem>
                     );

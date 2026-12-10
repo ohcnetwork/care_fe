@@ -34,12 +34,6 @@ test.describe("Encounter past date warning", () => {
 
     await expect(pastDate).toBeVisible();
     const dialog = getEncounterCreateDialog(page);
-    await expect(
-      dialog.getByRole("group", { name: "Date and Time" }),
-    ).toHaveAccessibleDescription("This date is in the past");
-    await expect(
-      dialog.locator('input[type="time"]'),
-    ).toHaveAccessibleDescription("This date is in the past");
 
     await dialog.getByRole("button", { name: /^Create Encounter/ }).click();
     await expect(dialog).toBeHidden();
