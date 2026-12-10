@@ -70,13 +70,14 @@ export function isOtherCode(
   return code?.system === OTHER_CODE_SYSTEM && code?.code === OTHER_CODE;
 }
 
+/** The parts of a code that identify a symptom or diagnosis. */
+export type ClinicalCode = Pick<Code, "system" | "code" | "display">;
+
 /**
  * What tells one clinical entry from another. Entries typed in by the
  * clinician all share the "other" code, so they are told apart by their text.
  */
-export function clinicalCodeKey(
-  code: Pick<Code, "system" | "code" | "display">,
-): string {
+export function clinicalCodeKey(code: ClinicalCode): string {
   if (!isOtherCode(code)) return code.code;
   const text = normalizeOtherCodeDisplay(code.display ?? "").toLowerCase();
   return `${OTHER_CODE_SYSTEM}|${text}`;

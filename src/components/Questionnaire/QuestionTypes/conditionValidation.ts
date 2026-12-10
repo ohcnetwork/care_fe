@@ -1,6 +1,4 @@
-import { Code, clinicalCodeKey } from "@/types/base/code/code";
-
-type ClinicalCode = Pick<Code, "system" | "code" | "display">;
+import { ClinicalCode, clinicalCodeKey } from "@/types/base/code/code";
 
 interface ClinicalCodeRecord {
   code: ClinicalCode;

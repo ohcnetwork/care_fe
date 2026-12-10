@@ -275,9 +275,11 @@ export const DiagnosisTable = ({
             <span key="status">{t(diagnosis.clinical_status)}</span>
           ),
           isOtherCode(diagnosis.code) && (
-            <span key="not_coded" title={t("not_coded_description")}>
-              {t("not_coded")}
-            </span>
+            <NotCodedBadge
+              key="not_coded"
+              code={diagnosis.code}
+              variant="text"
+            />
           ),
         ],
       }))}

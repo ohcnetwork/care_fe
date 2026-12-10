@@ -118,9 +118,7 @@ export default function ValueSetSelect({
     return (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>
-          {(mobileTrigger ?? trigger) ? (
-            (mobileTrigger ?? trigger)
-          ) : (
+          {mobileTrigger ?? trigger ?? (
             <Button
               variant="white"
               role="combobox"
