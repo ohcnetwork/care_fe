@@ -165,14 +165,17 @@ export default function AuthUserProvider({ children }: Props) {
   useQuery({
     queryKey: ["user-refresh-token"],
     queryFn: async ({ signal }) => {
+      // Read when the request starts, not at render: another tab may have
+      // rotated the tokens since this tab last rendered.
+      const sentToken = localStorage.getItem(LocalStorageKeys.refreshToken);
       const isSameSession = () =>
-        !!refreshToken &&
-        localStorage.getItem(LocalStorageKeys.refreshToken) === refreshToken;
+        !!sentToken &&
+        localStorage.getItem(LocalStorageKeys.refreshToken) === sentToken;
 
       let data: JwtTokenObtainPair;
       try {
         data = await callApi(authApi.tokenRefresh, {
-          body: { refresh: refreshToken || "" },
+          body: { refresh: sentToken || "" },
           signal,
         });
       } catch (error) {
@@ -301,14 +304,6 @@ export default function AuthUserProvider({ children }: Props) {
    */
   const endSession = useCallback(
     async (clearDrafts: boolean) => {
-      // Read before any await: a request that fails with the invalidated
-      // tokens sends the app to /session-expired?redirect=<this page>, and
-      // that page must not become the next user's redirect.
-      const redirectURL = getRedirectURL();
-      // If the backend already accepted the refresh this cancels, the
-      // refresh token it rotated to stays valid until it expires. No client
-      // holds it, since the response is never saved.
-      await queryClient.cancelQueries({ queryKey: ["user-refresh-token"] });
       const accessToken = localStorage.getItem(LocalStorageKeys.accessToken);
       const refreshToken = localStorage.getItem(LocalStorageKeys.refreshToken);
 
@@ -323,6 +318,10 @@ export default function AuthUserProvider({ children }: Props) {
         }
       }
 
+      // If the backend already accepted the refresh this cancels, the
+      // refresh token it rotated to stays valid until it expires. No client
+      // holds it, since the response is never saved.
+      await queryClient.cancelQueries({ queryKey: ["user-refresh-token"] });
       localStorage.removeItem(LocalStorageKeys.accessToken);
       localStorage.removeItem(LocalStorageKeys.refreshToken);
       localStorage.removeItem(LocalStorageKeys.patientTokenKey);
@@ -330,9 +329,9 @@ export default function AuthUserProvider({ children }: Props) {
       setAccessToken(null);
       setPatientToken(null);
 
-      queryClient.removeQueries({ queryKey: ["user-refresh-token"] });
       await queryClient.resetQueries({ queryKey: ["currentUser"] });
 
+      const redirectURL = getRedirectURL();
       navigate({
         href: redirectURL ? `/login?redirect=${redirectURL}` : "/login",
       });
