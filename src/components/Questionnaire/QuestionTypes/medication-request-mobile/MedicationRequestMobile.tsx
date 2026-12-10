@@ -356,7 +356,6 @@ export function MedicationRequestMobile({
   const removeStep = (step: number) => {
     if (!medication || index === null) return;
     if (medication.dosage_instruction.length <= 1) return;
-    const at = index;
     // The row key tells this row from another of the same medicine; a row
     // without one yet goes by what it is.
     const rowKey = medication.row_key;
@@ -376,7 +375,9 @@ export function MedicationRequestMobile({
     });
     setOpenStep(Math.max(0, step - 1));
     toast(t("dosage_step_removed", { number: step + 1, name }), {
-      id: `medication-step-removed-${at}-${step}`,
+      // One toast a medicine: a later removal replaces it, so Undo always
+      // puts back the last step removed, where it was.
+      id: `medication-step-removed-${rowKey ?? key}`,
       action: {
         label: t("undo"),
         onClick: () => {

@@ -85,12 +85,16 @@ export function MobileDateRangePanel({
     }
   };
 
-  const complete = range.from && range.to ? range : undefined;
-  const summary = complete
-    ? `${dateLabel(complete.from!, false)} – ${dateLabel(complete.to!, false)} · ${t("count_days", { count: differenceInCalendarDays(complete.to!, complete.from!) + 1 })}`
-    : range.from
-      ? t("pick_end_date")
-      : t("pick_start_date");
+  // Dates copied in can be the wrong way round: not applied as they are.
+  const reversed = !!(range.from && range.to && range.to < range.from);
+  const complete = range.from && range.to && !reversed ? range : undefined;
+  const summary = reversed
+    ? t("invalid_period_dates")
+    : complete
+      ? `${dateLabel(complete.from!, false)} – ${dateLabel(complete.to!, false)} · ${t("count_days", { count: differenceInCalendarDays(complete.to!, complete.from!) + 1 })}`
+      : range.from
+        ? t("pick_end_date")
+        : t("pick_start_date");
 
   return (
     <>

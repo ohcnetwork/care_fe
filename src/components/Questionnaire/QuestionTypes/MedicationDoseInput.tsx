@@ -204,14 +204,16 @@ export function MedicationDoseInput({
     // follows the dash goes on in the maximum.
     const typedRange =
       onRangeChange || onRangeTyped ? next.trim().match(TYPED_RANGE) : null;
+    // A lone "." after the dash isn't a number yet: "0.", as changeEnd has it.
+    const typedHigh = typedRange?.[2] === "." ? "0." : typedRange?.[2];
     if (typedRange && !disabled && onRangeTyped) {
       setTyped(null);
       setOpen(false);
-      onRangeTyped(typedRange[1], typedRange[2]);
+      onRangeTyped(typedRange[1], typedHigh ?? "");
       return;
     }
     if (typedRange && !disabled) {
-      const ends = { low: typedRange[1], high: typedRange[2] };
+      const ends = { low: typedRange[1], high: typedHigh ?? "" };
       setMode("range");
       setDraft(ends);
       setTyped(null);

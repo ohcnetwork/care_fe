@@ -21,6 +21,8 @@ export interface MobileOption {
   nested?: ReactNode;
   /** Draw the row as open (its nested options show) without marking it picked. */
   expanded?: boolean;
+  /** A button beside the row, at its end (a star): outside the radio. */
+  action?: ReactNode;
 }
 
 /** The checked colours of the radio Choice Card (FieldLabel with a checked control). */
@@ -93,42 +95,50 @@ export function MobileOptionList({
         const checked = option.value === value;
         return (
           <Fragment key={option.value}>
-            <Item
-              asChild
-              size="sm"
-              className={cn(
-                "min-h-12 flex-nowrap text-left",
-                checked && CHECKED_ROW_CLASS,
-                !option.disabled && "active:bg-muted",
-                option.disabled && "opacity-50",
-              )}
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={checked}
-                aria-expanded={option.nested ? !!option.expanded : undefined}
-                disabled={option.disabled}
-                tabIndex={option.value === tabStop ? 0 : -1}
-                onClick={() => onSelect(option.value)}
+            <div className="relative">
+              <Item
+                asChild
+                size="sm"
+                className={cn(
+                  "min-h-12 flex-nowrap text-left",
+                  option.action && "pe-14",
+                  checked && CHECKED_ROW_CLASS,
+                  !option.disabled && "active:bg-muted",
+                  option.disabled && "opacity-50",
+                )}
               >
-                <ItemContent className="min-w-0 flex-row flex-wrap items-baseline gap-x-2 gap-y-0">
-                  <ItemTitle className="line-clamp-none">
-                    {option.label}
-                  </ItemTitle>
-                  {option.meaning && (
-                    <ItemDescription>{option.meaning}</ItemDescription>
-                  )}
-                </ItemContent>
-                <Check
-                  aria-hidden="true"
-                  className={cn(
-                    "text-primary size-5 shrink-0",
-                    !checked && "invisible",
-                  )}
-                />
-              </button>
-            </Item>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  aria-expanded={option.nested ? !!option.expanded : undefined}
+                  disabled={option.disabled}
+                  tabIndex={option.value === tabStop ? 0 : -1}
+                  onClick={() => onSelect(option.value)}
+                >
+                  <ItemContent className="min-w-0 flex-row flex-wrap items-baseline gap-x-2 gap-y-0">
+                    <ItemTitle className="line-clamp-none">
+                      {option.label}
+                    </ItemTitle>
+                    {option.meaning && (
+                      <ItemDescription>{option.meaning}</ItemDescription>
+                    )}
+                  </ItemContent>
+                  <Check
+                    aria-hidden="true"
+                    className={cn(
+                      "text-primary size-5 shrink-0",
+                      !checked && "invisible",
+                    )}
+                  />
+                </button>
+              </Item>
+              {option.action && (
+                <div className="absolute end-1 top-1/2 -translate-y-1/2">
+                  {option.action}
+                </div>
+              )}
+            </div>
             {option.nested}
           </Fragment>
         );

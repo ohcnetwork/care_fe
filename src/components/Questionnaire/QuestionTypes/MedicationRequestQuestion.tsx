@@ -431,6 +431,10 @@ export function MedicationRequestQuestion({
               requested_product: medication.requested_product?.id,
               requester: medication.requester || currentUser,
               dirty: false, // Existing medications are not dirty
+              // A saved row keeps its key across refetches, so what points
+              // at it (an open options sheet, a step's Undo) still finds it.
+              row_key: medications.find((entry) => entry.id === medication.id)
+                ?.row_key,
             })),
           },
         ],

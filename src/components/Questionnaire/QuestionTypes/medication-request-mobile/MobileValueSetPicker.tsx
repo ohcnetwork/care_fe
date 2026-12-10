@@ -1,7 +1,10 @@
-import { Search } from "lucide-react";
+import { Search, Star } from "lucide-react";
 import { ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DrawerBody } from "@/components/ui/drawer";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
@@ -13,8 +16,11 @@ import {
 import { Item, ItemContent, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 
+import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+
 import { useValueSetPreferences } from "@/components/Questionnaire/useValueSetPreferences";
 import { useValueSetSearchResults } from "@/components/Questionnaire/useValueSetSearchResults";
+import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVariantChooser";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import { Code, CodeConceptMinimal } from "@/types/base/code/code";
@@ -65,7 +71,7 @@ export function MobileValueSetPicker({
   const searchId = useId();
   const [search, setSearch] = useState("");
   const { facilityId } = useCurrentFacilitySilently();
-  const { searchQuery, valuesetId } = useValueSetSearchResults({
+  const { searchQuery, resolveQuery, valuesetId } = useValueSetSearchResults({
     system,
     facilityId,
     count,
@@ -76,8 +82,13 @@ export function MobileValueSetPicker({
     favouritesQuery,
     recentsQuery,
     addRecentMutation,
+    addFavouriteMutation,
+    removeFavouriteMutation,
+    itemToRemove,
+    setItemToRemove,
     canMutatePreferences,
   } = useValueSetPreferences({ system, facilityId, valuesetId });
+  const starredCodes = new Set(favouritesQuery.data?.map(({ code }) => code));
 
   const searchLower = search.trim().toLowerCase();
   const matches = (option: CodeConceptMinimal) =>
@@ -102,14 +113,45 @@ export function MobileValueSetPicker({
     },
   ].filter((group) => group.codes.length > 0);
 
-  const pick = (code: Code) => {
-    onPick(code);
-    const option = [
+  /** The value set's own entry for a code, as the preferences keep it. */
+  const optionOf = (code: Code) =>
+    [
       ...(searchQuery.data?.results ?? []),
       ...(recentsQuery.data ?? []),
       ...(favouritesQuery.data ?? []),
     ].find((entry) => entry.code === code.code);
+
+  const pick = (code: Code) => {
+    onPick(code);
+    const option = optionOf(code);
     if (option && canMutatePreferences) addRecentMutation.mutate(option);
+  };
+
+  /** Stars or unstars a code, apart from picking it; unstarring asks first,
+   *  as on desktop. */
+  const starButton = (code: Code) => {
+    if (!canMutatePreferences) return undefined;
+    const starred = starredCodes.has(code.code);
+    const option = optionOf(code) ?? { ...code, designation: [] };
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-lg"
+        aria-label={`${starred ? t("unstar") : t("star")}: ${code.display}`}
+        aria-pressed={starred}
+        onClick={() =>
+          starred
+            ? setItemToRemove(option)
+            : addFavouriteMutation.mutate(option)
+        }
+      >
+        <Star
+          aria-hidden="true"
+          className={cn("size-5", starred && "fill-current text-warning-500")}
+        />
+      </Button>
+    );
   };
 
   const listed = groups.some((group) => group.heading !== t("selected"));
@@ -144,6 +186,7 @@ export function MobileValueSetPicker({
               options={group.codes.map((code) => ({
                 value: code.code,
                 label: code.display,
+                action: starButton(code),
               }))}
               onSelect={(value) => {
                 const code = group.codes.find((entry) => entry.code === value);
@@ -158,27 +201,37 @@ export function MobileValueSetPicker({
                   const checked = selected.some(
                     (entry) => entry.code === code.code,
                   );
+                  const star = starButton(code);
                   return (
-                    <Item
-                      key={code.code}
-                      asChild
-                      size="sm"
-                      className="min-h-12 flex-nowrap active:bg-muted"
-                    >
-                      <label>
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={(next) =>
-                            next ? pick(code) : onUnpick?.(code)
-                          }
-                        />
-                        <ItemContent className="min-w-0">
-                          <ItemTitle className="line-clamp-none">
-                            {code.display}
-                          </ItemTitle>
-                        </ItemContent>
-                      </label>
-                    </Item>
+                    <div key={code.code} className="relative">
+                      <Item
+                        asChild
+                        size="sm"
+                        className={cn(
+                          "min-h-12 flex-nowrap active:bg-muted",
+                          star && "pe-14",
+                        )}
+                      >
+                        <label>
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(next) =>
+                              next ? pick(code) : onUnpick?.(code)
+                            }
+                          />
+                          <ItemContent className="min-w-0">
+                            <ItemTitle className="line-clamp-none">
+                              {code.display}
+                            </ItemTitle>
+                          </ItemContent>
+                        </label>
+                      </Item>
+                      {star && (
+                        <div className="absolute end-1 top-1/2 -translate-y-1/2">
+                          {star}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -207,7 +260,31 @@ export function MobileValueSetPicker({
             {t("no_results_found")}
           </p>
         )}
+        {/* A facility can override the value set; the pick is saved
+            server-side, as on desktop. */}
+        {facilityId && system && (
+          <ValueSetVariantChooser
+            slug={system}
+            facilityId={facilityId}
+            current={resolveQuery.data?.valueset}
+          />
+        )}
       </DrawerBody>
+      <ConfirmActionDialog
+        open={!!itemToRemove}
+        onOpenChange={(open) => !open && setItemToRemove(null)}
+        title={t("are_you_sure")}
+        description={t("are_you_sure_want_to_clear_favourite", {
+          name: itemToRemove?.display,
+        })}
+        confirmText={t("confirm")}
+        cancelText={t("cancel")}
+        variant="destructive"
+        disabled={removeFavouriteMutation.isPending}
+        onConfirm={() => {
+          if (itemToRemove) removeFavouriteMutation.mutate(itemToRemove);
+        }}
+      />
     </>
   );
 }
