@@ -585,7 +585,6 @@
   "app_store_custom_slug_required": "Enter an app ID.",
   "app_store_custom_slug_taken": "An installed app already uses this ID.",
   "app_store_custom_url_required": "Add the \"url\" of the app's remote entry.",
-  "app_store_featured": "Featured",
   "app_store_hides_sidebar_links": "Hidden sidebar links",
   "app_store_information": "Information",
   "app_store_install_scope": "Once installed, the app is available to everyone who uses this CARE.",

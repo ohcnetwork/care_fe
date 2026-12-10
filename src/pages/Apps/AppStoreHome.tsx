@@ -37,7 +37,6 @@ import { appStoreSearch } from "@/lib/router/search/admin";
 import { cn } from "@/lib/utils";
 import { AddCustomAppDialog } from "@/pages/Apps/components/AddCustomAppDialog";
 import { AppCard } from "@/pages/Apps/components/AppCard";
-import { FeaturedAppCard } from "@/pages/Apps/components/FeaturedAppCard";
 import { ManageAppSheet } from "@/pages/Apps/components/ManageAppSheet";
 import { UninstallAppDialog } from "@/pages/Apps/components/UninstallAppDialog";
 import {
@@ -51,13 +50,7 @@ import {
   AppStoreOrganisation,
   AppStorePlugin,
 } from "@/types/appStore/appStore";
-import {
-  getAppCategories,
-  getCategoryLabel,
-  isFeaturedByStore,
-} from "@/Utils/appStore";
-
-const FEATURED_COUNT = 3;
+import { getAppCategories, getCategoryLabel } from "@/Utils/appStore";
 
 /** An app on the page: a store listing, an install, or both. */
 interface CatalogueEntry {
@@ -81,8 +74,8 @@ const byRecentlyUpdated = (a: CatalogueEntry, b: CatalogueEntry) =>
   byName(a, b);
 
 /**
- * The apps page: featured apps, then every app of the store and every app
- * installed on this CARE, to search and filter in one grid.
+ * The apps page: every app of the store and every app installed on this CARE,
+ * to search and filter in one grid.
  */
 export function AppStoreHome() {
   const { t } = useTranslation();
@@ -233,23 +226,6 @@ export function AppStoreHome() {
       .sort(sort === "updated" ? byRecentlyUpdated : byName);
   }, [entries, allTags, show, category, publisher, normalizedSearch, sort]);
 
-  // The store can feature apps with a tag. Otherwise feature what's worth
-  // discovering: apps of verified publishers, not installed yet, newest first.
-  const featured = useMemo(
-    () =>
-      [...apps]
-        .sort(
-          (a, b) =>
-            Number(isFeaturedByStore(b)) - Number(isFeaturedByStore(a)) ||
-            Number(b.organisation.verified) - Number(a.organisation.verified) ||
-            Number(installedSlugs.has(a.id)) -
-              Number(installedSlugs.has(b.id)) ||
-            (b.updated_at ?? "").localeCompare(a.updated_at ?? ""),
-        )
-        .slice(0, FEATURED_COUNT),
-    [apps, installedSlugs],
-  );
-
   const setFilter = (filter: {
     show?: "installed" | "updates";
     category?: string;
@@ -357,33 +333,6 @@ export function AppStoreHome() {
         </Empty>
       ) : (
         <>
-          {showStore && !isFiltering && featured.length > 0 && (
-            <section aria-labelledby="app-store-featured" className="space-y-4">
-              <h2
-                id="app-store-featured"
-                className="text-xl font-semibold tracking-tight"
-              >
-                {t("app_store_featured")}
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {featured.map((app, index) => (
-                  <div
-                    key={app.id}
-                    // Two columns leave the third card alone in a row.
-                    className={cn("min-w-0", index === 2 && "sm:max-lg:hidden")}
-                  >
-                    <FeaturedAppCard
-                      app={app}
-                      installedApp={installed.find(
-                        (entry) => entry.slug === app.id,
-                      )}
-                    />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
           {selectedPublisher && (
             <PublisherBanner
               publisher={selectedPublisher}
@@ -765,18 +714,7 @@ function StoreNotice({
 
 function AppsSkeleton() {
   return (
-    <div className="space-y-8" aria-hidden>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((index) => (
-          <Skeleton
-            key={index}
-            className={cn(
-              "h-80 rounded-2xl",
-              index === 2 && "sm:max-lg:hidden",
-            )}
-          />
-        ))}
-      </div>
+    <div className="space-y-6" aria-hidden>
       <div className="flex flex-wrap gap-2">
         {[64, 88, 72, 96, 80].map((width) => (
           <Skeleton
@@ -788,7 +726,7 @@ function AppsSkeleton() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((index) => (
-          <Skeleton key={index} className="h-40 rounded-xl" />
+          <Skeleton key={index} className="h-80 rounded-2xl" />
         ))}
       </div>
     </div>

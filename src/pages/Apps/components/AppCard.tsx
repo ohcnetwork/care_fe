@@ -7,6 +7,7 @@ import {
   Settings2,
   Trash2,
 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -19,6 +20,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import { cn } from "@/lib/utils";
+import { AppBackdrop } from "@/pages/Apps/components/AppBackdrop";
 import { AppIcon } from "@/pages/Apps/components/AppIcon";
 import {
   AppInstalledBadge,
@@ -29,10 +32,12 @@ import {
   getInstalledAppName,
   InstalledApp,
   useSaveApp,
+  useStoreApp,
 } from "@/pages/Apps/useAppStore";
 import { AppStorePlugin } from "@/types/appStore/appStore";
 import {
   buildUpdatedPlugConfig,
+  extractReadmeImages,
   getAppCategories,
   getCategoryLabel,
   resolveAppIconUrl,
@@ -47,8 +52,9 @@ interface AppCardProps {
 }
 
 /**
- * An app in the grid. The card opens the app page, where apps are installed;
- * its menu has the quick actions.
+ * An app in the grid, washed in the colours of its icon, with the first
+ * screenshot of its README (or its icon) as artwork. The card opens the app
+ * page, where apps are installed; its menu has the quick actions.
  */
 export function AppCard({
   app,
@@ -65,26 +71,22 @@ export function AppCard({
     (installedApp?.config.source === "build"
       ? t("app_store_built_in_description")
       : t("app_store_custom_description"));
-  const categories = app ? getAppCategories(app).slice(0, 3) : [];
+  const iconUrl = app && resolveAppIconUrl(app);
+  const [category] = app ? getAppCategories(app) : [];
 
   return (
-    <article className="group relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-stronger-border/60 hover:shadow-md has-[a[data-card-link]:focus-visible]:ring-2 has-[a[data-card-link]:focus-visible]:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      <div className="flex items-start gap-3">
-        <AppIcon src={app && resolveAppIconUrl(app)} />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <h3 className="line-clamp-2 text-base leading-snug font-semibold">
-            <Link
-              data-card-link
-              to="/admin/apps/$appId"
-              params={{ appId }}
-              className="outline-none after:absolute after:inset-0 after:rounded-xl"
-            >
-              {name}
-            </Link>
-          </h3>
-          {app && <PublisherName organisation={app.organisation} />}
-        </div>
-        <div className="relative z-10 -mt-1 -mr-1 shrink-0">
+    <article className="group relative isolate flex h-full min-h-80 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg has-[a[data-card-link]:focus-visible]:ring-2 has-[a[data-card-link]:focus-visible]:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      <AppBackdrop src={iconUrl} />
+      {app ? <StoreAppArtwork app={app} iconUrl={iconUrl} /> : <IconArtwork />}
+      <div className="flex items-start justify-between gap-3">
+        {category ? (
+          <p className="w-fit rounded-full bg-card/80 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-primary-700 uppercase shadow-xs backdrop-blur-sm dark:text-primary-300">
+            {getCategoryLabel(category, app?.tags)}
+          </p>
+        ) : (
+          !app && installedApp && <AppSourceBadge app={installedApp} />
+        )}
+        <div className="relative z-10 -mt-1 -mr-1 ml-auto shrink-0">
           <AppCardMenu
             app={app}
             installedApp={installedApp}
@@ -94,28 +96,110 @@ export function AppCard({
           />
         </div>
       </div>
-      <p className="line-clamp-2 text-sm text-muted-foreground">
-        {description}
-      </p>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-        <ul className="flex flex-wrap gap-1.5">
-          {categories.map((category) => (
-            <li
-              key={category}
-              className="rounded-md bg-muted-background px-2 py-0.5 text-xs font-medium text-accent-foreground"
+      <div className="mt-auto space-y-3 pt-6">
+        <AppIcon
+          src={iconUrl}
+          size="lg"
+          className="transition-transform group-hover:scale-105 motion-reduce:transition-none"
+        />
+        <div className="space-y-1">
+          <h3 className="line-clamp-2 text-xl font-semibold tracking-tight">
+            <Link
+              data-card-link
+              to="/admin/apps/$appId"
+              params={{ appId }}
+              className="outline-none after:absolute after:inset-0 after:rounded-2xl"
             >
-              {getCategoryLabel(category, app?.tags)}
-            </li>
-          ))}
-          {!app && installedApp && (
-            <li>
-              <AppSourceBadge app={installedApp} />
-            </li>
+              {name}
+            </Link>
+          </h3>
+          <p className="line-clamp-2 text-sm text-muted-foreground">
+            {description}
+          </p>
+        </div>
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          {app && <PublisherName organisation={app.organisation} />}
+          {installedApp && (
+            <div className="ml-auto shrink-0">
+              <AppInstalledBadge app={installedApp} />
+            </div>
           )}
-        </ul>
-        {installedApp && <AppInstalledBadge app={installedApp} />}
+        </div>
       </div>
     </article>
+  );
+}
+
+// Fades out towards the card's text, so the text stays readable over it.
+const FADE =
+  "[mask-image:linear-gradient(to_bottom,black_30%,transparent_88%)]";
+
+/** The first README screenshot of a store app, or else its icon. */
+function StoreAppArtwork({
+  app,
+  iconUrl,
+}: {
+  app: AppStorePlugin;
+  iconUrl?: string;
+}) {
+  // The README comes with the app's own listing, not the catalogue.
+  const { data } = useStoreApp(app.id);
+  const [screenshot] = extractReadmeImages(data?.readme);
+
+  return screenshot ? (
+    <ScreenshotArtwork key={screenshot.src} src={screenshot.src} />
+  ) : (
+    <IconArtwork src={iconUrl} />
+  );
+}
+
+/** A screenshot in a tilted window that fades into the card. */
+function ScreenshotArtwork({ src }: { src: string }) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  if (hasFailed) {
+    return null;
+  }
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-x-0 top-0 -z-5 h-3/4 overflow-hidden dark:opacity-60",
+        FADE,
+      )}
+    >
+      <div
+        className={cn(
+          "absolute top-10 -right-6 w-[82%] origin-top-left -rotate-3 overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-black/10 transition duration-500 group-hover:-translate-y-1 group-hover:-rotate-2 motion-reduce:transition-none dark:ring-white/10",
+          isLoaded ? "opacity-100" : "opacity-0",
+        )}
+      >
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="block w-full"
+          onLoad={() => setIsLoaded(true)}
+          onError={() => setHasFailed(true)}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** For an app without screenshots: its icon, large and tilted. */
+function IconArtwork({ src }: { src?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute -top-8 -right-8 -z-5 rotate-12 transition-transform duration-500 group-hover:rotate-6 motion-reduce:transition-none dark:opacity-50",
+        FADE,
+      )}
+    >
+      <AppIcon src={src} className="size-48 shadow-2xl" />
+    </div>
   );
 }
 
@@ -135,7 +219,7 @@ function AppCardMenu({
         <Button
           variant="ghost"
           size="icon"
-          className="size-8 text-muted-foreground"
+          className="size-8 rounded-full bg-card/80 text-muted-foreground shadow-xs backdrop-blur-sm hover:bg-card"
           aria-label={t("app_store_more_actions", { name })}
         >
           <MoreHorizontal />

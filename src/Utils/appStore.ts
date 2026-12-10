@@ -167,25 +167,14 @@ export function getHostname(url?: string) {
   }
 }
 
-// A tag or category the store can give an app to feature it.
-const FEATURED = "featured";
-
-const getCategoriesAndTags = (plugin: AppStorePlugin) =>
-  Array.from(
+/** The publisher's categories and the store's tags, as one lowercase list. */
+export function getAppCategories(plugin: AppStorePlugin) {
+  return Array.from(
     new Set([
       ...(plugin.categories ?? []).map((category) => category.toLowerCase()),
       ...plugin.tags.map((tag) => tag.slug.toLowerCase()),
     ]),
   );
-
-/** The publisher's categories and the store's tags, as one lowercase list. */
-export function getAppCategories(plugin: AppStorePlugin) {
-  return getCategoriesAndTags(plugin).filter((slug) => slug !== FEATURED);
-}
-
-/** Whether the store featured the app, with a `featured` tag or category. */
-export function isFeaturedByStore(plugin: AppStorePlugin) {
-  return getCategoriesAndTags(plugin).includes(FEATURED);
 }
 
 /** A category's label: the store's tag name if it has one, else humanized. */

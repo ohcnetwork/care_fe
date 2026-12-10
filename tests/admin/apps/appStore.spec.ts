@@ -204,10 +204,7 @@ test.describe("App store", () => {
     await mockAppStore(page, { apps: [SLOT_CHART, SCRIBE, WHITEBOARD] });
     await page.goto("/admin/apps");
 
-    await test.step("Shows featured apps and the whole catalogue", async () => {
-      await expect(
-        page.getByRole("heading", { name: "Featured" }),
-      ).toBeVisible();
+    await test.step("Shows the whole catalogue", async () => {
       const catalogue = page.getByRole("region", { name: "All apps" });
       await expect(catalogue.getByRole("article")).toHaveCount(3);
     });
@@ -223,16 +220,13 @@ test.describe("App store", () => {
       await expect(
         page.getByRole("link", { name: "Test Scribe" }),
       ).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Featured" })).toHaveCount(
-        0,
-      );
     });
 
     await test.step("Clears the search", async () => {
       await page.getByRole("button", { name: "Clear search" }).click();
       await expect(page).not.toHaveURL(/[?&]q=/);
       await expect(
-        page.getByRole("heading", { name: "Featured" }),
+        page.getByRole("heading", { name: "All apps" }),
       ).toBeVisible();
     });
 
@@ -251,9 +245,6 @@ test.describe("App store", () => {
         name: "Test Health Foundation",
       });
       await expect(banner.getByText("Publisher · 3 apps")).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Featured" })).toHaveCount(
-        0,
-      );
       await banner
         .getByRole("button", { name: "Show apps from all publishers" })
         .click();
