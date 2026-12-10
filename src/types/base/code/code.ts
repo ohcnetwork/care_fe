@@ -71,6 +71,18 @@ export function isOtherCode(
 }
 
 /**
+ * What tells one clinical entry from another. Entries typed in by the
+ * clinician all share the "other" code, so they are told apart by their text.
+ */
+export function clinicalCodeKey(
+  code: Pick<Code, "system" | "code" | "display">,
+): string {
+  if (!isOtherCode(code)) return code.code;
+  const text = normalizeOtherCodeDisplay(code.display ?? "").toLowerCase();
+  return `${OTHER_CODE_SYSTEM}|${text}`;
+}
+
+/**
  * Helper function to check if a Code object is valid and has all required properties
  * @param code - The Code object to validate (can be null or undefined)
  * @returns true if code exists and has both system and code properties, false otherwise
