@@ -367,6 +367,11 @@ const SymptomRow = React.memo(function SymptomRow({
 
   const handleRemove = useCallback(() => onRemove(index), [index, onRemove]);
 
+  const handleReplaceCode = useCallback(
+    (code: Code) => onReplaceCode?.(index, code),
+    [index, onReplaceCode],
+  );
+
   if (isSymptomInSheet) {
     return (
       <div className="space-y-3">
@@ -525,11 +530,11 @@ const SymptomRow = React.memo(function SymptomRow({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
-                {onReplaceCode && !isSymptomInSheet && (
+                {onReplaceCode && (
                   <FindCodeButton
                     system="system-symptom-code"
                     code={symptom.code}
-                    onSelect={(code) => onReplaceCode(index, code)}
+                    onSelect={handleReplaceCode}
                     disabled={disabled}
                     className="text-sm"
                   />
@@ -622,7 +627,7 @@ const SymptomRow = React.memo(function SymptomRow({
               <FindCodeButton
                 system="system-symptom-code"
                 code={symptom.code}
-                onSelect={(code) => onReplaceCode(index, code)}
+                onSelect={handleReplaceCode}
                 disabled={disabled}
               />
             )}
