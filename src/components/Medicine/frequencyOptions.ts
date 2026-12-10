@@ -89,20 +89,21 @@ export function getFrequencyOptions(
     }
   }
 
-  // 5. Always include the currently selected value so the button displays correctly
+  // 5. If query looks like a valid M-A-N but isn't in our generated list,
+  //    add it as a "custom" entry so freeform is always allowed.
+  const manFullRe = /^[\d]+(?:\/[\d]+)?(-[\d]+(?:\/[\d]+)?){1,3}$/;
+  if (query && manFullRe.test(query) && !seen.has(query)) {
+    add(query, query);
+  }
+
+  // 6. Always include the currently selected value so the button displays
+  //    correctly: last, so what was typed ranks first (Enter takes it).
   if (currentValue && !seen.has(currentValue)) {
     const preset = MAN_FREQUENCY_PRESETS.find((p) => p.man === currentValue);
     add(
       currentValue,
       preset ? `${currentValue} (${preset.label})` : currentValue,
     );
-  }
-
-  // 6. If query looks like a valid M-A-N but isn't in our generated list,
-  //    add it as a "custom" entry so freeform is always allowed.
-  const manFullRe = /^[\d]+(?:\/[\d]+)?(-[\d]+(?:\/[\d]+)?){1,3}$/;
-  if (query && manFullRe.test(query) && !seen.has(query)) {
-    add(query, query);
   }
 
   return results;

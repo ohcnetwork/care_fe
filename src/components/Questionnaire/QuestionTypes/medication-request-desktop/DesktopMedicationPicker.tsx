@@ -6,6 +6,7 @@ import {
   List,
   ListFilter,
   Plus,
+  RotateCcw,
   Search,
   Star,
   X,
@@ -260,7 +261,7 @@ export function DesktopMedicationPicker({
 
   const loadPageRef = useWhenVisible(
     morePages.loadMore,
-    morePages.hasMore && !morePages.loadingMore,
+    morePages.hasMore && !morePages.loadingMore && !morePages.failed,
   );
 
   const rowsByKey = useMemo(() => {
@@ -333,6 +334,11 @@ export function DesktopMedicationPicker({
         ...groups
           .filter((group) => !isPinned(group) && group.key !== "catalog")
           .map(medicineGroup),
+        // A page whose medicines all show above, as starred or recent, leaves
+        // no list to end with the next page: it still loads.
+        ...(morePages.hasMore && !groups.some((group) => group.key === "all")
+          ? [{ value: "all", items: [LOAD_PAGE] }]
+          : []),
         // Then the categories, and the catalog's matches.
         ...categoryGroup(
           "found-categories",
@@ -417,6 +423,11 @@ export function DesktopMedicationPicker({
       changeSource("catalog");
       return;
     }
+    if (value === LOAD_PAGE) {
+      stayOpen();
+      morePages.loadMore();
+      return;
+    }
     if (value.startsWith(CATEGORY)) {
       const slug = value.slice(CATEGORY.length);
       const category =
@@ -473,6 +484,14 @@ export function DesktopMedicationPicker({
 
   /** From the pills back to the field, where the list's keys work. */
   const onPillsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Tab leaves the picker, as a Tab from the field would: focus goes back
+    // to the field first, and the browser's Tab moves on from there.
+    if (event.key === "Tab" && !event.shiftKey) {
+      event.stopPropagation();
+      fieldRef.current?.querySelector<HTMLInputElement>("input")?.focus();
+      setOpen(false);
+      return;
+    }
     if (["ArrowDown", "Tab", "Escape"].includes(event.key)) {
       event.preventDefault();
       event.stopPropagation();
@@ -621,19 +640,30 @@ export function DesktopMedicationPicker({
     </ComboboxItem>
   );
 
-  const renderLoadPage = (value: string) => (
-    <ComboboxItem
-      key={value}
-      value={value}
-      disabled
-      className="text-muted-foreground min-h-10 gap-2 ps-3"
-    >
-      <span ref={loadPageRef} className="flex items-center gap-2">
-        <Spinner aria-hidden="true" />
-        {t("loading_more")}
-      </span>
-    </ComboboxItem>
-  );
+  const renderLoadPage = (value: string) =>
+    morePages.failed && !morePages.loadingMore ? (
+      // Retried when picked, as a row: Enter or a click.
+      <ComboboxItem
+        key={value}
+        value={value}
+        className="text-destructive min-h-10 gap-2 ps-3"
+      >
+        <RotateCcw aria-hidden="true" />
+        {t("load_more_failed")}
+      </ComboboxItem>
+    ) : (
+      <ComboboxItem
+        key={value}
+        value={value}
+        disabled
+        className="text-muted-foreground min-h-10 gap-2 ps-3"
+      >
+        <span ref={loadPageRef} className="flex items-center gap-2">
+          <Spinner aria-hidden="true" />
+          {t("loading_more")}
+        </span>
+      </ComboboxItem>
+    );
 
   const renderCategory = (value: string) => {
     if (value === SEARCH_CATALOG) {

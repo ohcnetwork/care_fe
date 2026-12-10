@@ -135,17 +135,23 @@ export default function Autocomplete({
     }
   };
 
+  // Keys typed on the trigger before the search box has focus, in order.
+  const pendingRef = React.useRef<string | null>(null);
   /**
    * Types into the list's search box once it has opened, as a keystroke
    * there would: the list then searches, and highlights the first match.
+   * Types the keys pressed meanwhile too.
    */
-  const typeIntoSearch = (text: string, tries = 10) =>
+  const typeIntoSearch = (tries = 10) =>
     requestAnimationFrame(() => {
       const input = searchRef.current;
       if (!input) {
-        if (tries > 0) typeIntoSearch(text, tries - 1);
+        if (tries > 0) typeIntoSearch(tries - 1);
+        else pendingRef.current = null;
         return;
       }
+      const text = pendingRef.current ?? "";
+      pendingRef.current = null;
       input.focus();
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -309,9 +315,10 @@ export default function Autocomplete({
               render={triggerButton}
               showChevron={false}
               onKeyDown={(event) => {
+                const pending = pendingRef.current !== null;
                 if (
                   !typeToSearch ||
-                  open ||
+                  (open && !pending) ||
                   event.key.length !== 1 ||
                   event.key === " " ||
                   event.ctrlKey ||
@@ -322,8 +329,11 @@ export default function Autocomplete({
                 }
                 event.preventDefault();
                 event.preventBaseUIHandler();
+                // A key typed while the list opens joins the first ones.
+                pendingRef.current = (pendingRef.current ?? "") + event.key;
+                if (pending) return;
                 handleOpenChange(true);
-                typeIntoSearch(event.key);
+                typeIntoSearch();
               }}
             />
             {clearButton}

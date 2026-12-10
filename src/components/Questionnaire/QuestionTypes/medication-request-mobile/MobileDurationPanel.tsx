@@ -316,7 +316,8 @@ export function MobileDurationPanel({
             role="status"
             className="text-muted-foreground py-4 text-center text-sm"
           >
-            {t("no_duration_found")}
+            {/* No typed ranges or dates here: the rows below set them. */}
+            {t("no_duration_found_mobile")}
           </p>
         )}
         <Separator />

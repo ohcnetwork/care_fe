@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Folder, ListFilter, Search, Star } from "lucide-react";
+import {
+  ChevronRight,
+  Folder,
+  ListFilter,
+  RotateCcw,
+  Search,
+  Star,
+} from "lucide-react";
 import { ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -327,7 +334,7 @@ export function MobileMedicationSearch({
 
   const loadPageRef = useWhenVisible(
     morePages.loadMore,
-    morePages.hasMore && !morePages.loadingMore,
+    morePages.hasMore && !morePages.loadingMore && !morePages.failed,
   );
 
   /** A source other than the products drops the category filter. */
@@ -560,15 +567,28 @@ export function MobileMedicationSearch({
             ),
           )}
           {/* The list's next page loads once its end shows. */}
-          {morePages.hasMore && (
-            <p
-              ref={loadPageRef}
-              className="text-muted-foreground flex items-center justify-center gap-2 px-3 py-4 text-sm"
+          {morePages.hasMore && morePages.failed && !morePages.loadingMore && (
+            // Loaded again only when asked.
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive mx-auto my-2 flex min-h-11"
+              onClick={morePages.loadMore}
             >
-              <Spinner aria-hidden="true" />
-              {t("loading_more")}
-            </p>
+              <RotateCcw aria-hidden="true" />
+              {t("load_more_failed")}
+            </Button>
           )}
+          {morePages.hasMore &&
+            (!morePages.failed || morePages.loadingMore) && (
+              <p
+                ref={loadPageRef}
+                className="text-muted-foreground flex items-center justify-center gap-2 px-3 py-4 text-sm"
+              >
+                <Spinner aria-hidden="true" />
+                {t("loading_more")}
+              </p>
+            )}
           {canSearchCatalog && (
             <>
               <Separator className="mx-2 my-1 data-horizontal:w-auto" />

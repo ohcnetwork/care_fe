@@ -534,6 +534,9 @@ export function useMedicationSearch({
         (!!category || listAll) &&
         listQuery.hasNextPage,
       loadingMore: listQuery.isFetchingNextPage,
+      /** The next page failed: it loads again only when asked, so a failing
+       *  server isn't asked again and again while the list's end shows. */
+      failed: listQuery.isFetchNextPageError,
       loadMore: () => {
         if (!listQuery.isFetchingNextPage) listQuery.fetchNextPage();
       },

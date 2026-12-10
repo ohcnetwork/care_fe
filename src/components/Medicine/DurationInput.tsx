@@ -41,6 +41,7 @@ import {
   decodeDurationValue,
   DURATION_UNIT_LABELS,
   type DurationView,
+  editableTimingBoundsLabel,
   formatDurationLabel,
   formatTimingBounds,
   generateDurationSuggestions,
@@ -148,7 +149,12 @@ export function DurationInput({
   const [highlight, setHighlight] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const inputValue = typing ? search : value ? formatTimingBounds(value) : "";
+  // Dates show their years where the short label would read back as others.
+  const inputValue = typing
+    ? search
+    : value
+      ? editableTimingBoundsLabel(value)
+      : "";
 
   const suggestions = useMemo(() => {
     return generateDurationSuggestions(search)

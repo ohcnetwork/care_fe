@@ -589,11 +589,15 @@ function parseTypedRange(text: string): TimingBounds[] {
   const [, before, lowText, highText, after] = match;
   if (before && after) return [];
   const word = before ?? after;
-  const unit = word ? RANGE_UNIT_WORDS[word] : undefined;
+  // Its own words only: not "constructor" and the like.
+  const unit =
+    word && Object.hasOwn(RANGE_UNIT_WORDS, word)
+      ? RANGE_UNIT_WORDS[word]
+      : undefined;
   if (word && !unit) return [];
   const low = Number(lowText);
   const high = Number(highText);
-  if (low < 1 || high < low) return [];
+  if (!Number.isSafeInteger(high) || low < 1 || high < low) return [];
   const units: RangeUnit[] = unit ? [unit] : ["d", "h", "wk", "mo"];
   return units.map((u) => orderRange(low, high, u));
 }
@@ -655,6 +659,9 @@ function parseTypedPeriod(text: string, today: Date): TimingBounds | undefined {
   // that say their month ("12/12-20/12"), as "1-3" is a range.
   let parts = text.split(/ ?(?:–|—|\bto\b) ?| - /);
   if (parts.length === 1) parts = text.split("-");
+  // One date that says its month ("12 dec", "12/12") is that day alone, as
+  // formatTimingBounds writes it; a bare "12" stays a duration.
+  if (parts.length === 1) parts = [text, text];
   if (parts.length !== 2) return undefined;
   const from = parseTypedDate(parts[0].trim());
   const to = parseTypedDate(parts[1].trim());
@@ -709,6 +716,35 @@ export function parseTypedBounds(
   if (!text) return [];
   const period = parseTypedPeriod(text, today);
   return period ? [period] : parseTypedRange(text);
+}
+
+/**
+ * {@link formatTimingBounds}, as a duration field shows it to edit: with the
+ * years when the short label would read back as other dates ("5 Jan – 10
+ * Jan" of this year, read in December, is next January's).
+ */
+export function editableTimingBoundsLabel(
+  bounds: TimingBounds,
+  today = new Date(),
+): string {
+  const label = formatTimingBounds(bounds);
+  if (bounds.type !== "period") return label;
+  const { start, end } = bounds.value;
+  if (!start || !end) return label;
+  const from = periodBoundToLocalDate(start);
+  const to = periodBoundToLocalDate(end);
+  const [read] = parseTypedBounds(label, today);
+  if (
+    read?.type === "period" &&
+    read.value.start &&
+    read.value.end &&
+    isSameDay(periodBoundToLocalDate(read.value.start), from) &&
+    isSameDay(periodBoundToLocalDate(read.value.end), to)
+  ) {
+    return label;
+  }
+  const day = (date: Date) => format(date, "d MMM yyyy");
+  return isSameDay(from, to) ? day(from) : `${day(from)} – ${day(to)}`;
 }
 
 export interface Timing {
