@@ -573,3 +573,39 @@ test("the note starts small, grows with the text, then scrolls", async ({
     ),
   ).toBe(true);
 });
+
+test("when the keyboard opens, the caret stays in view in a long paragraph", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // One paragraph taller than the space left above the keyboard.
+  const paragraph = "Take one capsule after food. ".repeat(60).trim();
+  await open(page, `md=${encodeURIComponent(paragraph)}`);
+  await content(page).click();
+  // The caret at the end of the paragraph's text, and a letter typed there,
+  // so the editor has scrolled to it.
+  await content(page).evaluate((editor) => {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let last: Node | null = null;
+    while (walker.nextNode()) last = walker.currentNode;
+    const range = document.createRange();
+    range.setStart(last!, last!.textContent!.length);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await page.keyboard.type(".");
+  // The keyboard takes most of the screen: the page resizes.
+  await page.setViewportSize({ width: 390, height: 300 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const box = document
+          .getSelection()!
+          .getRangeAt(0)
+          .getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      }),
+    )
+    .toBe(true);
+});

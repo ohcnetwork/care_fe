@@ -144,6 +144,54 @@ const placeholderClassName = cn(
   "[&_[data-placeholder][role=checkbox]]:after:pointer-events-none [&_[data-placeholder][role=checkbox]]:after:absolute [&_[data-placeholder][role=checkbox]]:after:start-6 [&_[data-placeholder][role=checkbox]]:after:top-0 [&_[data-placeholder][role=checkbox]]:after:whitespace-nowrap [&_[data-placeholder][role=checkbox]]:after:text-placeholder-foreground [&_[data-placeholder][role=checkbox]]:after:content-[attr(data-placeholder)]",
 );
 
+/** The caret's box: on an empty line it has none, so its line's. */
+function caretBox(selection: Selection) {
+  if (!selection.rangeCount) return undefined;
+  const box = selection.getRangeAt(0).getBoundingClientRect();
+  if (box.height > 0) return box;
+  const anchor = selection.anchorNode;
+  const line = anchor instanceof Element ? anchor : anchor?.parentElement;
+  return line?.getBoundingClientRect();
+}
+
+const CARET_MARGIN = 16;
+
+/** Scrolls what holds the caret, inside out (the editor's own content, the
+ *  areas around it, then the page), each just enough to show it between
+ *  `top` and `bottom`. */
+function revealCaret(selection: Selection, top: number, bottom: number) {
+  const scrollers: Element[] = [];
+  for (
+    let node = selection.anchorNode?.parentElement ?? null;
+    node && node !== document.documentElement;
+    node = node.parentElement
+  ) {
+    const { overflowY } = getComputedStyle(node);
+    if (
+      /auto|scroll/.test(overflowY) &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      scrollers.push(node);
+    }
+  }
+  if (document.scrollingElement) scrollers.push(document.scrollingElement);
+  for (const scroller of scrollers) {
+    const caret = caretBox(selection);
+    if (!caret) return;
+    const isPage = scroller === document.scrollingElement;
+    const area = isPage ? undefined : scroller.getBoundingClientRect();
+    const from = Math.max(top, area?.top ?? top);
+    const to = Math.min(bottom, area?.bottom ?? bottom);
+    const by =
+      caret.bottom > to
+        ? caret.bottom - to + CARET_MARGIN
+        : caret.top < from
+          ? caret.top - from - CARET_MARGIN
+          : 0;
+    if (by) scroller.scrollTop += by;
+  }
+}
+
 export default function RichTextEditorContent({
   value,
   onChange,
@@ -178,16 +226,17 @@ export default function RichTextEditorContent({
         // scroll the locked page behind it.
         if (root.closest('[data-slot="drawer-popup"]')) return;
         if (!root.contains(document.activeElement)) return;
-        const anchor = selection.anchorNode;
-        const line = anchor instanceof Element ? anchor : anchor.parentElement;
-        if (!line || !root.contains(line)) return;
+        if (!root.contains(selection.anchorNode)) return;
         const top = viewport?.offsetTop ?? 0;
         const bottom = top + (viewport?.height ?? window.innerHeight);
-        const box = line.getBoundingClientRect();
-        if (box.top >= top && box.bottom <= bottom) return;
-        // The whole editor when it fits above the keyboard, else the line.
-        const fits = root.getBoundingClientRect().height <= bottom - top;
-        (fits ? root : line).scrollIntoView({ block: "nearest" });
+        const caret = caretBox(selection);
+        if (!caret || (caret.top >= top && caret.bottom <= bottom)) return;
+        // The whole editor when it fits above the keyboard; then the caret
+        // itself, which in a long paragraph can be far from its line's edges.
+        if (root.getBoundingClientRect().height <= bottom - top) {
+          root.scrollIntoView({ block: "nearest" });
+        }
+        revealCaret(selection, top, bottom);
       }, 150);
     };
     target.addEventListener("resize", reveal);
