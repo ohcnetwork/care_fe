@@ -153,7 +153,9 @@ export const DispenseLotSelector = ({
         >
           <div className="flex flex-col min-w-0 items-start gap-1 w-full">
             {!value ? (
-              <span className="text-gray-500">{t("select_stock")}</span>
+              <span className="text-placeholder-foreground">
+                {t("select_stock")}
+              </span>
             ) : (
               <div className="flex justify-between gap-2 w-full">
                 {/* `*:truncate` overrides the `whitespace-pre-wrap` of FadeInText's paragraph */}
