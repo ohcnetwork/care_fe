@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   paginationSearch,
+  searchBoolean,
   searchEnum,
   searchString,
 } from "@/lib/router/search/fields";
@@ -99,15 +100,24 @@ export const adminOrganizationListSearch = z.object({
   search: searchString(),
 });
 
-/** The apps page. */
-export const plugConfigListSearch = z.object({
-  tab: searchEnum(["installed", "available"]),
+/** The apps page: the App Store catalogue and the installed apps. */
+export const appStoreSearch = z.object({
+  /** The search text. */
+  q: searchString(),
+  /** A category or tag slug of the App Store. */
+  category: searchString(),
+  /** Only the installed apps, or only those with an update. */
+  show: searchEnum(["installed", "updates"]),
+  /** The `publisher` id of App Store listings. */
+  publisher: searchString(),
+  /** The order of the catalogue; by name when unset. */
+  sort: searchEnum(["name", "updated"]),
 });
 
-/** The app config page. */
-export const plugConfigEditSearch = z.object({
-  /** The app store id of the app. Set by the links of the apps page. */
-  appId: searchString(),
+/** An app's page. */
+export const appDetailSearch = z.object({
+  /** Open the install dialog, for the Install item of an app's menu. */
+  install: searchBoolean(),
 });
 
 /** The immunization policy list. */
