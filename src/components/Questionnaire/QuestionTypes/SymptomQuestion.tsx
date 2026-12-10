@@ -670,14 +670,10 @@ const SymptomRow = React.memo(function SymptomRow({
 
 function checkForDuplicateSymptom(
   existingSymptoms: SymptomRequest[],
-  newSymptom: Pick<SymptomRequest, "code"> | Code,
+  code: Code,
   t: (key: string) => string,
 ) {
-  const codeToCheck = "code" in newSymptom ? newSymptom.code : newSymptom;
-  const codeValue =
-    typeof codeToCheck === "string" ? codeToCheck : codeToCheck.code;
-
-  if (hasDuplicateClinicalCode(existingSymptoms, codeValue)) {
+  if (hasDuplicateClinicalCode(existingSymptoms, code)) {
     toast.warning(t("symptom_already_exist_warning"));
     return true;
   }
@@ -824,7 +820,7 @@ export function SymptomQuestion({
   ) => {
     // Filter out duplicates before adding
     const nonDuplicateSymptoms = selectedSymptoms.filter(
-      (symptom) => !checkForDuplicateSymptom(symptoms, symptom, t),
+      (symptom) => !checkForDuplicateSymptom(symptoms, symptom.code, t),
     );
 
     if (nonDuplicateSymptoms.length === 0) {
@@ -1038,6 +1034,7 @@ export function SymptomQuestion({
           open={showSymptomSelection}
           onOpenChange={setShowSymptomSelection}
           system="system-symptom-code"
+          allowOther
           entityType="symptom"
           disabled={disabled}
           onEntitySelected={handleCodeSelect}
@@ -1057,6 +1054,7 @@ export function SymptomQuestion({
       ) : (
         <ValueSetSelect
           system="system-symptom-code"
+          allowOther
           placeholder={addSymptomPlaceholder}
           onSelect={handleCodeSelect}
           disabled={disabled}

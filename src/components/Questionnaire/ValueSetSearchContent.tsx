@@ -1,5 +1,9 @@
 import { Spinner } from "@/components/ui/spinner";
-import { Star as StarFilledIcon, Star as StarIcon } from "lucide-react";
+import {
+  Plus as PlusIcon,
+  Star as StarFilledIcon,
+  Star as StarIcon,
+} from "lucide-react";
 import { useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -22,7 +26,13 @@ import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVaria
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
+import {
+  buildOtherCode,
+  Code,
+  CodeConceptMinimal,
+  Designation,
+  normalizeOtherCodeDisplay,
+} from "@/types/base/code/code";
 
 import { useValueSetPreferences } from "./useValueSetPreferences";
 import { useValueSetSearchResults } from "./useValueSetSearchResults";
@@ -98,6 +108,11 @@ interface Props {
   title?: string;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /**
+   * Offer what the user typed as an option, saved under the "other" code with
+   * the typed text as its display, for terms the valueset does not have.
+   */
+  allowOther?: boolean;
 }
 
 interface ItemProps {
@@ -175,6 +190,7 @@ export default function ValueSetSearchContent({
   placeholder,
   title,
   inputRef,
+  allowOther = false,
 }: Props) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(0);
@@ -239,6 +255,22 @@ export default function ValueSetSearchContent({
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
   };
+
+  // The typed text is not offered while it names a listed concept, so a
+  // clinician who types a term in full still picks the coded one.
+  const otherText = allowOther ? normalizeOtherCodeDisplay(search) : "";
+  const otherTextLower = otherText.toLowerCase();
+  const otherTextIsListed = [...resultsWithRecents, ...(favourites ?? [])].some(
+    (option) =>
+      option.display?.toLowerCase() === otherTextLower ||
+      getSynonyms(option).some((s) => s.toLowerCase() === otherTextLower),
+  );
+  const showOtherOption =
+    !!otherText && !searchQuery.isFetching && !otherTextIsListed;
+
+  // Not added to recents: every typed term shares the same code.
+  const handleSelectOther = () => onSelect(buildOtherCode(otherText));
+
   const handleSelect = (option: CodeConceptMinimal, matchSearch: boolean) => {
     const display = matchSearch
       ? getBestMatchDisplay(option, search).primary
@@ -306,20 +338,46 @@ export default function ValueSetSearchContent({
                 {t("searching")}
               </div>
             ) : (
-              <CommandGroup>
-                {resultsWithRecents.map((option) => (
-                  <Item
-                    key={option.code}
-                    option={option}
-                    showCode={showCode}
-                    search={search}
-                    onSelect={() => handleSelect(option, true)}
-                    disableFavourite={!canMutatePreferences}
-                    onFavourite={() => handleFavourite(option)}
-                    isFavourite={favouriteCodes.has(option.code)}
-                  />
-                ))}
-              </CommandGroup>
+              <>
+                <CommandGroup>
+                  {resultsWithRecents.map((option) => (
+                    <Item
+                      key={option.code}
+                      option={option}
+                      showCode={showCode}
+                      search={search}
+                      onSelect={() => handleSelect(option, true)}
+                      disableFavourite={!canMutatePreferences}
+                      onFavourite={() => handleFavourite(option)}
+                      isFavourite={favouriteCodes.has(option.code)}
+                    />
+                  ))}
+                </CommandGroup>
+                {showOtherOption && (
+                  <CommandGroup
+                    className={cn(
+                      resultsWithRecents.length > 0 &&
+                        "border-t border-gray-200",
+                    )}
+                  >
+                    <CommandItem
+                      value={`other-code:${otherText}`}
+                      onSelect={handleSelectOther}
+                      className="cursor-pointer items-start"
+                    >
+                      <PlusIcon className="mt-0.5 size-4 shrink-0" />
+                      <div className="flex min-w-0 flex-col">
+                        <span className="break-words">
+                          {t("use_entered_value", { value: otherText })}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {t("use_entered_value_description")}
+                        </span>
+                      </div>
+                    </CommandItem>
+                  </CommandGroup>
+                )}
+              </>
             )}
           </div>
 

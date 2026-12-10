@@ -45,6 +45,8 @@ interface Props {
   drawerChildren?: React.ReactNode;
   /** Always render the drawer, even at widths where this would be a popover. */
   drawerOnly?: boolean;
+  /** Offer what the user typed as an option, for terms not in the valueset. */
+  allowOther?: boolean;
 }
 
 export default function ValueSetSelect({
@@ -64,6 +66,7 @@ export default function ValueSetSelect({
   mobileTrigger,
   drawerChildren,
   drawerOnly = false,
+  allowOther = false,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -99,6 +102,7 @@ export default function ValueSetSelect({
       count={count}
       searchPostFix={searchPostFix}
       showCode={showCode}
+      allowOther={allowOther}
       title={title}
     />
   );

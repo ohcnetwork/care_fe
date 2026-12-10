@@ -337,14 +337,10 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
 
 function checkForDuplicateDiagnosis(
   existingDiagnoses: DiagnosisRequest[],
-  newDiagnosis: Pick<DiagnosisRequest, "code"> | Code,
+  code: Code,
   t: (key: string) => string,
 ) {
-  const codeToCheck = "code" in newDiagnosis ? newDiagnosis.code : newDiagnosis;
-  const codeValue =
-    typeof codeToCheck === "string" ? codeToCheck : codeToCheck.code;
-
-  if (hasDuplicateClinicalCode(existingDiagnoses, codeValue)) {
+  if (hasDuplicateClinicalCode(existingDiagnoses, code)) {
     toast.warning(t("diagnosis_already_exist_warning"));
     return true;
   }
@@ -542,7 +538,8 @@ export function DiagnosisQuestion({
   ) => {
     // Filter out duplicates before adding
     const nonDuplicateDiagnoses = selectedDiagnoses.filter(
-      (diagnosis) => !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis, t),
+      (diagnosis) =>
+        !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis.code, t),
     );
 
     if (nonDuplicateDiagnoses.length === 0) {
@@ -761,6 +758,7 @@ export function DiagnosisQuestion({
           open={showDiagnosisSelection}
           onOpenChange={setShowDiagnosisSelection}
           system="system-condition-code"
+          allowOther
           entityType="diagnosis"
           disabled={disabled}
           onEntitySelected={handleCodeSelect}
@@ -778,6 +776,7 @@ export function DiagnosisQuestion({
       ) : (
         <ValueSetSelect
           system="system-condition-code"
+          allowOther
           placeholder={addDiagnosisPlaceholder}
           onSelect={handleCodeSelect}
           disabled={disabled}
