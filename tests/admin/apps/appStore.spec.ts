@@ -84,6 +84,8 @@ const SCRIBE = storeApp({
     { slug: "ai", name: "AI" },
     { slug: "productivity", name: "Productivity" },
   ],
+  // Approved two days ago, so the store shows it as new.
+  approved_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
   organisation: { ...organisation, verified: false },
   frontend: {
     url: "http://localhost:4000/test-scribe/remoteEntry.js",
@@ -229,12 +231,20 @@ test.describe("App store", () => {
       const catalogue = page.getByRole("region", { name: "All apps" });
       await expect(catalogue.getByRole("article")).toHaveCount(3);
       // A card shows the store's tags, not the publisher's categories.
+      const slotChart = catalogue
+        .getByRole("article")
+        .filter({ hasText: "Slot Chart" });
+      await expect(
+        slotChart.getByText("Clinical", { exact: true }),
+      ).toBeVisible();
+      // Apps the store approved in the last 30 days are marked new.
       await expect(
         catalogue
           .getByRole("article")
-          .filter({ hasText: "Slot Chart" })
-          .getByText("Clinical", { exact: true }),
+          .filter({ hasText: "Test Scribe" })
+          .getByText("New", { exact: true }),
       ).toBeVisible();
+      await expect(slotChart.getByText("New", { exact: true })).toHaveCount(0);
     });
 
     await test.step("Searches by description", async () => {

@@ -174,6 +174,15 @@ export function isFeaturedApp(plugin: AppStorePlugin) {
   return plugin.tags.some((tag) => tag.slug === FEATURED_TAG);
 }
 
+// For how long after the store approves an app it shows as new.
+const NEW_APP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Whether the store approved the app in the last 30 days. */
+export function isNewApp(plugin: AppStorePlugin) {
+  const approvedAt = plugin.approved_at ? Date.parse(plugin.approved_at) : NaN;
+  return Date.now() - approvedAt < NEW_APP_MS;
+}
+
 /**
  * The tags the store gives an app, to filter and label it by. Featured is a
  * section of the store, not a tag to show.

@@ -40,6 +40,7 @@ import {
   buildUpdatedPlugConfig,
   extractReadmeImages,
   getAppTags,
+  isNewApp,
   resolveAppIconUrl,
 } from "@/Utils/appStore";
 
@@ -89,13 +90,20 @@ export function AppCard({
         <IconArtwork />
       )}
       <div className="flex items-start justify-between gap-3">
-        {tag ? (
-          <p className="w-fit rounded-full bg-card/80 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-primary-700 uppercase shadow-xs backdrop-blur-sm dark:text-primary-300">
-            {tag.name}
-          </p>
-        ) : (
-          !app && installedApp && <AppSourceBadge app={installedApp} />
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tag ? (
+            <p className="w-fit rounded-full bg-card/80 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-primary-700 uppercase shadow-xs backdrop-blur-sm dark:text-primary-300">
+              {tag.name}
+            </p>
+          ) : (
+            !app && installedApp && <AppSourceBadge app={installedApp} />
+          )}
+          {app && isNewApp(app) && (
+            <p className="w-fit rounded-full bg-primary-700 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-white uppercase shadow-xs dark:bg-primary-500 dark:text-primary-950">
+              {t("new")}
+            </p>
+          )}
+        </div>
         <div className="relative z-10 -mt-1 -mr-1 ml-auto shrink-0">
           <AppCardMenu
             app={app}

@@ -13,6 +13,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -61,6 +62,7 @@ import {
   getAppTags,
   getHostname,
   humanize,
+  isNewApp,
   resolveAppIconUrl,
 } from "@/Utils/appStore";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
@@ -164,6 +166,7 @@ export function AppDetail({ appId }: { appId: string }) {
               <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">
                 {name}
               </h1>
+              {app && isNewApp(app) && <Badge>{t("new")}</Badge>}
               {installedApp && <AppSourceBadge app={installedApp} />}
             </div>
             {app && (
