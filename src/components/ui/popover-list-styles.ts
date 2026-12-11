@@ -17,8 +17,10 @@
  *   full-width border. Do not add a separator between groups as well.
  * - Group label (`popoverListLabel`): 32px tall, its text in line with the
  *   rows' text.
- * - Row (`popoverListItem`): 44px tall on touch screens, 40px from `md`.
- *   Give no other horizontal padding or margin to rows or their wrappers.
+ * - Row (`popoverListItem`): at least as tall as a default Button, 48px on
+ *   touch screens and 40px from `md` (`popoverListRowHeight`; a Select's
+ *   rows take it too). Give rows and their wrappers no other horizontal
+ *   padding or margin.
  * - A button at the end of a row, such as a star
  *   (`popoverListItemWithAction` on the row, `popoverListAction` on a
  *   `size="icon-sm"` button, both in a `relative flex items-center`
@@ -46,9 +48,11 @@ export const popoverListGroup =
 export const popoverListLabel =
   "flex min-h-8 items-center py-1.5 ps-2.5 pe-2 text-xs font-medium text-soft-foreground md:ps-2";
 
+/** A row's least height: a default Button's (48px, 40px from `md`). */
+export const popoverListRowHeight = "min-h-12 md:min-h-10";
+
 /** A row. */
-export const popoverListItem =
-  "min-h-11 gap-2 rounded-sm py-1.5 ps-2.5 md:min-h-10 md:ps-2";
+export const popoverListItem = `${popoverListRowHeight} gap-2 rounded-sm py-1.5 ps-2.5 md:ps-2`;
 
 /** A row with a button at its end: room for the button. */
 export const popoverListItemWithAction = "pe-12";

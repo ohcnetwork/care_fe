@@ -3,13 +3,13 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Indicator } from "@/components/ui/indicator";
+import { popoverListRowHeight } from "@/components/ui/popover-list-styles";
 import {
   Select,
   SelectContent,
   SelectGroup,
   SelectItem,
   SelectLabel,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -530,6 +530,7 @@ function ConditionTableRow({
                       value={status}
                       textValue={t(status)}
                       description={t(`condition_status_${status}_description`)}
+                      className={popoverListRowHeight}
                     >
                       <Indicator
                         variant="outlined"
@@ -588,11 +589,18 @@ function ConditionTableRow({
               />
             </SelectTrigger>
             <SelectContent>
-              {CONDITION_SEVERITY_ORDER.map((severity) => (
-                <SelectItem key={severity} value={severity}>
-                  {t(severity)}
-                </SelectItem>
-              ))}
+              {/* The group insets the rows from the popup's edges. */}
+              <SelectGroup>
+                {CONDITION_SEVERITY_ORDER.map((severity) => (
+                  <SelectItem
+                    key={severity}
+                    value={severity}
+                    className={popoverListRowHeight}
+                  >
+                    {t(severity)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </TableCell>
@@ -616,33 +624,39 @@ function ConditionTableRow({
               <SelectValue id={`${id}-verification-value`} />
             </SelectTrigger>
             <SelectContent>
-              {CONDITION_VERIFICATION_ORDER.map((status) => (
-                <SelectItem
-                  key={status}
-                  value={status}
-                  textValue={t(status)}
-                  description={t(
-                    `condition_verification_${status}_description`,
-                  )}
-                >
-                  {t(status)}
-                </SelectItem>
-              ))}
-              {/* Only a saved record can be marked entered in error. */}
+              <SelectGroup>
+                {CONDITION_VERIFICATION_ORDER.map((status) => (
+                  <SelectItem
+                    key={status}
+                    value={status}
+                    textValue={t(status)}
+                    description={t(
+                      `condition_verification_${status}_description`,
+                    )}
+                    className={popoverListRowHeight}
+                  >
+                    {t(status)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+              {/* Only a saved record can be marked entered in error: a group
+                  of its own, set apart by the group's border. */}
               {saved && (
-                <>
-                  <SelectSeparator />
+                <SelectGroup>
                   <SelectItem
                     value="entered_in_error"
                     textValue={t("entered_in_error")}
                     description={t(
                       "condition_verification_entered_in_error_description",
                     )}
-                    className="text-destructive focus:text-destructive **:data-[slot=select-item-description]:text-destructive"
+                    className={cn(
+                      popoverListRowHeight,
+                      "text-destructive focus:text-destructive **:data-[slot=select-item-description]:text-destructive",
+                    )}
                   >
                     {t("entered_in_error")}
                   </SelectItem>
-                </>
+                </SelectGroup>
               )}
             </SelectContent>
           </Select>
