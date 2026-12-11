@@ -61,13 +61,13 @@ async function fillStep(
     .click();
 }
 
-/** The editor's step, opened: a later step is a group named "Then step N". */
+/** The editor's step, opened: a later step is a group named "Then dose N". */
 async function openStep(editor: Locator, number: number) {
-  const toggle = editor.getByRole("button", { name: `Then step ${number}` });
+  const toggle = editor.getByRole("button", { name: `Then dose ${number}` });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") {
     await toggle.click();
   }
-  const group = editor.getByRole("group", { name: `Then step ${number}` });
+  const group = editor.getByRole("group", { name: `Then dose ${number}` });
   await expect(group).toBeVisible();
   return group;
 }
@@ -86,7 +86,7 @@ test("a taper's steps are added, removed and restored with Undo in order", async
   const removedToast = page
     .getByRole("region", { name: /^Notifications/ })
     .getByRole("listitem")
-    .filter({ hasText: `Removed step 2 of ${MEDICINE}` });
+    .filter({ hasText: `Removed dose 2 of ${MEDICINE}` });
   const steps = editor
     .getByRole("list", { name: "Dosage" })
     .getByRole("listitem");
@@ -108,17 +108,17 @@ test("a taper's steps are added, removed and restored with Undo in order", async
 
   await test.step("Taper down in two more steps", async () => {
     await editor
-      .getByRole("button", { name: "Add step (taper or titrate)" })
+      .getByRole("button", { name: "Add dose (taper or titrate)" })
       .click();
     await fillStep(page, "1", "QD Once a day", "3 days");
-    await editor.getByRole("button", { name: "Add step 3" }).click();
+    await editor.getByRole("button", { name: "Add dose 3" }).click();
     await fillStep(page, "1", "QOD Alternate days", "7 days");
     await expect(steps).toHaveCount(3);
   });
 
   await test.step("Remove the second step", async () => {
     const second = await openStep(editor, 2);
-    await second.getByRole("button", { name: "Remove step 2" }).click();
+    await second.getByRole("button", { name: "Remove dose 2" }).click();
     await expect(steps).toHaveCount(2);
     await expect(removedToast).toBeVisible();
   });
