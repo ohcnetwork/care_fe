@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Helpers for the medication request question's desktop table. The add field
@@ -28,26 +28,51 @@ export async function closeMedicationSearch(page: Page) {
  * name starts with `name`. Returns the medicine's full name, which names
  * the fields of its row ("Dose, <name>").
  */
-export async function addMedicationFromCatalog(
+export function addMedicationFromCatalog(page: Page, name: string) {
+  return addMedication(page, "Catalog", name, (options) =>
+    // An option reads "<name> Catalog": its source follows the name.
+    options.and(
+      page.getByRole("option", {
+        name: new RegExp(`^${escapeRegExp(name)}\\b`),
+      }),
+    ),
+  );
+}
+
+/**
+ * Adds a pharmacy product of the facility: searched by `search`, picked by
+ * its name (as SEEDED_MEDICINES gives both). Returns its row's name.
+ */
+export function addMedicationFromProducts(
   page: Page,
-  name: string,
+  product: { search: string; name: string | RegExp },
+) {
+  return addMedication(page, "Products", product.search, (options) =>
+    // An option reads the product's name, then its category.
+    options.filter({
+      has: page.getByText(product.name, { exact: true }),
+    }),
+  );
+}
+
+async function addMedication(
+  page: Page,
+  source: "Catalog" | "Products",
+  text: string,
+  pick: (options: Locator) => Locator,
 ): Promise<string> {
   const search = medicationSearch(page);
   await search.click();
   await expect(search).toHaveAttribute("aria-expanded", "true");
-  const catalog = page
+  const sourcePill = page
     .getByRole("group", { name: "Medicine source" })
-    .getByRole("button", { name: "Catalog" });
-  await catalog.click();
-  await expect(catalog).toHaveAttribute("aria-pressed", "true");
+    .getByRole("button", { name: source });
+  await sourcePill.click();
+  await expect(sourcePill).toHaveAttribute("aria-pressed", "true");
   const doseFields = page.getByRole("combobox", { name: /^Dose, / });
   const before = await doseFields.count();
-  await search.fill(name);
-  // An option reads "<name> Catalog": its source follows the name.
-  await page
-    .getByRole("option", { name: new RegExp(`^${escapeRegExp(name)}\\b`) })
-    .first()
-    .click();
+  await search.fill(text);
+  await pick(page.getByRole("option")).first().click();
   // The new medicine's row comes last.
   await expect(doseFields).toHaveCount(before + 1);
   const label = await doseFields.last().getAttribute("aria-label");
