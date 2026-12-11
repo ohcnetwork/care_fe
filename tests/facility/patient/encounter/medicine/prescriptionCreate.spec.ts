@@ -1,13 +1,15 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { format, subDays } from "date-fns";
 import {
   addMedicationFromCatalog,
   setDose,
   setFrequency,
   setInstruction,
 } from "tests/helper/medicationRequest";
-import { submitAndExpectSuccess } from "tests/helper/questionnaire";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
 import {
   frequencies,
@@ -23,12 +25,13 @@ test.describe("Create Patient Prescription", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
+    // An encounter of its own: the newest one of the facility may be another
+    // spec's, which counts the orders on it.
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId);
     await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
     );
-    await page.getByText("View Encounter").first().click();
     await page.getByRole("tab", { name: "Medications" }).click();
   });
 
