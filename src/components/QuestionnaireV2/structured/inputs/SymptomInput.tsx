@@ -3,8 +3,11 @@ import { SymptomQuestion } from "@/components/Questionnaire/QuestionTypes/Sympto
 import { useLegacyResponseCallback } from "@/components/QuestionnaireV2/structured/definitions/adapt";
 import type { StructuredInputProps } from "@/components/QuestionnaireV2/structured/types";
 
+import { useAutoOpenAdd } from "./useAutoOpenAdd";
+
 export function SymptomInput(props: StructuredInputProps) {
   const updateResponse = useLegacyResponseCallback(props.onChange);
+  const autoOpenAdd = useAutoOpenAdd(props.question.id);
   if (!props.patientId || !props.encounterId) return null;
   return (
     <SymptomQuestion
@@ -15,6 +18,7 @@ export function SymptomInput(props: StructuredInputProps) {
       updateQuestionnaireResponseCB={updateResponse}
       initializeQuestionnaireResponseCB={props.onInitializeResponse}
       disabled={props.disabled}
+      autoOpenAdd={autoOpenAdd}
     />
   );
 }

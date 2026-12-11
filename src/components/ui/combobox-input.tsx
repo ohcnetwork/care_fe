@@ -129,7 +129,7 @@ export function ComboboxInput({
               aria-invalid={inputProps["aria-invalid"]}
               className={cn(
                 "w-full min-w-0 justify-between font-normal",
-                !value && "text-muted-foreground",
+                !value && "text-placeholder-foreground",
                 className,
               )}
             >

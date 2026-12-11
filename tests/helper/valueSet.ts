@@ -173,11 +173,28 @@ export async function firstValueSetDisplay(slug: string, facilityId: string) {
   return results[0].display;
 }
 
-async function expandFirstCode(slug: string, facilityId: string) {
+/** The first `count` distinct displays `slug` expands to, for specs that
+ *  need more than one code. */
+export async function valueSetDisplays(
+  slug: string,
+  facilityId: string,
+  count: number,
+) {
+  const { results } = await expandFirstCode(slug, facilityId, count * 3);
+  const displays = [
+    ...new Set(results.map((result) => result.display).filter(Boolean)),
+  ].slice(0, count);
+  if (displays.length < count) {
+    throw new Error(`Fewer than ${count} codes available in ${slug}`);
+  }
+  return displays;
+}
+
+async function expandFirstCode(slug: string, facilityId: string, count = 1) {
   const res = await fetch(`${apiBaseUrl()}/api/v1/valueset/expand_slug/`, {
     method: "POST",
     headers: adminApiHeaders(),
-    body: JSON.stringify({ slug, facility: facilityId, search: "", count: 1 }),
+    body: JSON.stringify({ slug, facility: facilityId, search: "", count }),
   });
   if (!res.ok) {
     throw new Error(`expand_slug failed: ${res.status}`);

@@ -24,6 +24,7 @@
     "tests/fixtures/plugin/remoteEntry.js",
     "tests/fixtures/plugin/registeredGroupRemoteEntry.js",
     "tests/fixtures/date-range-picker/main.tsx",
+    "tests/fixtures/date-picker-single/main.tsx",
     "tests/fixtures/rich-text-editor/main.tsx"
   ],
   "ignoreUnresolved": ["__federation__"],
