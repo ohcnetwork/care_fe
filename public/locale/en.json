@@ -4469,6 +4469,7 @@
   "recordings_count_one": "{{count}} recording",
   "recordings_count_other": "{{count}} recordings",
   "recurrence": "Recurrence",
+  "redo": "Redo",
   "reference": "Reference",
   "reference_no": "Reference No",
   "reference_number": "Reference Number",
@@ -4992,6 +4993,7 @@
   "revoke_token_warning": "This action cannot be undone. Any applications using this token will lose access immediately.",
   "revoked": "Revoked",
   "revoking": "Revoking...",
+  "rich_text_clear_formatting": "Clear formatting",
   "rich_text_editor": {
     "toolbar": {
       "bold": "Bold",
@@ -4999,28 +5001,19 @@
       "checkList": "Check list",
       "italic": "Italic",
       "numberedList": "Numbered list",
-      "redo": "Redo {{shortcut}}",
-      "removeBold": "Remove bold",
-      "removeItalic": "Remove italic",
       "toggleGroup": "Formatting options",
-      "undo": "Undo {{shortcut}}",
       "underline": "Underline",
-      "removeUnderline": "Remove underline",
       "highlight": "Highlight",
-      "removeHighlight": "Remove highlight",
       "blockTypes": {
         "paragraph": "Paragraph",
         "quote": "Quote",
         "heading": "Heading {{level}}"
-      },
-      "blockTypeSelect": {
-        "selectBlockTypeTooltip": "Select block type",
-        "placeholder": "Block type"
-      },
-      "moreFormatting": "More formatting options"
+      }
     }
   },
+  "rich_text_formatting": "Formatting",
   "rich_text_plain_text_fallback": "Formatting could not be loaded. You can still edit the text below.",
+  "rich_text_text_style": "Text style",
   "right": "Right",
   "role": "Role",
   "role_context__facility": "Facility",
