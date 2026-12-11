@@ -63,6 +63,10 @@ const SLOT_CHART = storeApp({
   name: "Slot Chart",
   description: "Chart findings by slot in a questionnaire.",
   categories: ["clinical", "questionnaire"],
+  tags: [
+    { slug: "clinical", name: "Clinical" },
+    { slug: "featured", name: "Featured" },
+  ],
   updated_at: "2026-12-01T00:00:00Z",
   frontend: {
     url: testPluginRemoteEntryUrl,
@@ -76,7 +80,10 @@ const SCRIBE = storeApp({
   name: "Test Scribe",
   description: "Dictate notes straight into forms.",
   categories: ["ai", "productivity"],
-  tags: [{ slug: "ai", name: "AI" }],
+  tags: [
+    { slug: "ai", name: "AI" },
+    { slug: "productivity", name: "Productivity" },
+  ],
   organisation: { ...organisation, verified: false },
   frontend: {
     url: "http://localhost:4000/test-scribe/remoteEntry.js",
@@ -91,6 +98,7 @@ const WHITEBOARD = storeApp({
   name: "Test Whiteboard",
   description: "Sketch diagrams with the care team.",
   categories: ["productivity"],
+  tags: [{ slug: "productivity", name: "Productivity" }],
   frontend: {
     url: "http://localhost:4000/test-whiteboard/remoteEntry.js",
     name: "care_test_whiteboard",
@@ -108,6 +116,8 @@ async function mockAppStore(
   const state = {
     configs: [...configs],
     requests: [] as MockRequest[],
+    /** The apps whose listing, with its README, was fetched. */
+    readmeRequests: [] as string[],
     isServerHealthy: false,
   };
 
@@ -123,6 +133,7 @@ async function mockAppStore(
           headers: CORS,
         });
       }
+      state.readmeRequests.push(id);
       const app = apps.find((entry) => entry.id === id);
       return app
         ? route.fulfill({
@@ -198,21 +209,38 @@ async function mockAppStore(
 }
 
 test.describe("App store", () => {
-  test("searches and filters the catalogue, and keeps both in the URL", async ({
+  test("searches and filters the store, and keeps both in the URL", async ({
     page,
   }) => {
     await mockAppStore(page, { apps: [SLOT_CHART, SCRIBE, WHITEBOARD] });
     await page.goto("/admin/apps");
 
-    await test.step("Shows the whole catalogue", async () => {
+    await test.step("Opens on the store, featured apps first, when nothing is installed", async () => {
+      await expect(
+        page.getByRole("group", { name: "Show" }).getByRole("button", {
+          name: "Store",
+        }),
+      ).toHaveAttribute("aria-pressed", "true");
+      const featured = page.getByRole("region", { name: "Featured" });
+      await expect(featured.getByRole("article")).toHaveCount(1);
+      await expect(
+        featured.getByRole("link", { name: "Slot Chart" }),
+      ).toBeVisible();
       const catalogue = page.getByRole("region", { name: "All apps" });
       await expect(catalogue.getByRole("article")).toHaveCount(3);
+      // A card shows the store's tags, not the publisher's categories.
+      await expect(
+        catalogue
+          .getByRole("article")
+          .filter({ hasText: "Slot Chart" })
+          .getByText("Clinical", { exact: true }),
+      ).toBeVisible();
     });
 
     await test.step("Searches by description", async () => {
       await page
         .getByRole("textbox", {
-          name: "Search apps, publishers and categories",
+          name: "Search apps, publishers and tags",
         })
         .fill("dictate");
       await expect(page).toHaveURL(queryParam("q", "dictate"));
@@ -230,13 +258,18 @@ test.describe("App store", () => {
       ).toBeVisible();
     });
 
-    await test.step("Filters by category", async () => {
-      await page
-        .getByRole("group", { name: "Categories" })
-        .getByRole("button", { name: /^Productivity/ })
-        .click();
-      await expect(page).toHaveURL(queryParam("category", "productivity"));
+    await test.step("Filters by tag", async () => {
+      const tags = page.getByRole("group", { name: "Tags" });
+      // Featured is a section of the store, not a tag to filter by.
+      await expect(tags.getByRole("button", { name: /^Featured/ })).toHaveCount(
+        0,
+      );
+      await tags.getByRole("button", { name: /^Productivity/ }).click();
+      await expect(page).toHaveURL(queryParam("tag", "productivity"));
       await expect(page.getByRole("heading", { name: "2 apps" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Featured" })).toHaveCount(
+        0,
+      );
     });
 
     await test.step("Shows one publisher's apps", async () => {
@@ -354,22 +387,47 @@ test.describe("App store", () => {
             config: {},
           },
         },
+        {
+          slug: "care_test_custom",
+          meta: {
+            url: "http://localhost:4000/test-custom/remoteEntry.js",
+            name: "care_test_custom",
+          },
+        },
       ],
     });
     await page.goto("/admin/apps");
-    await page
-      .getByRole("group", { name: "Show" })
-      .getByRole("button", { name: /^Installed/ })
-      .click();
-    await expect(page).toHaveURL(queryParam("show", "installed"));
+    const show = page.getByRole("group", { name: "Show" });
 
-    const card = page.getByRole("article").filter({ hasText: "Slot Chart" });
+    await test.step("Opens on the installed apps, custom ones included", async () => {
+      await expect(
+        show.getByRole("button", { name: /^Installed/ }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page.getByRole("region", { name: "2 apps" }).getByRole("article"),
+      ).toHaveCount(2);
+    });
+
+    const catalogue = page.getByRole("region", { name: "All apps" });
+
+    await test.step("Lists only the store's apps under Store", async () => {
+      await show.getByRole("button", { name: "Store" }).click();
+      await expect(page).toHaveURL(queryParam("show", "store"));
+      await expect(catalogue.getByRole("article")).toHaveCount(1);
+    });
+
+    const card = catalogue
+      .getByRole("article")
+      .filter({ hasText: "Slot Chart" });
     await expect(card.getByText("Installed", { exact: true })).toBeVisible();
     await card.getByRole("link", { name: "Slot Chart" }).click();
 
     await expect(
       page.getByRole("heading", { level: 1, name: "Slot Chart" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Tags" }).getByRole("link"),
+    ).toHaveText(["Clinical"]);
     const adds = page.getByRole("region", { name: "What it adds" });
     await expect(adds.getByText("Questionnaire groups")).toBeVisible();
     await expect(adds.getByText("Slot chart", { exact: true })).toBeVisible();
@@ -415,7 +473,7 @@ test.describe("App store", () => {
       .getByRole("button", { name: /^Updates/ });
     await expect(updates).toHaveText("Updates1");
     const card = page
-      .getByRole("region", { name: "All apps" })
+      .getByRole("region", { name: "1 app" })
       .getByRole("article")
       .filter({ hasText: "Test Whiteboard" });
     await expect(card.getByText("Update available")).toBeVisible();
@@ -555,6 +613,35 @@ test.describe("App store", () => {
     await page.goto("/admin/apps/care_missing_app");
     await expect(page.getByText("App not found")).toBeVisible();
     await page.getByRole("link", { name: "Browse apps" }).click();
-    await expect(page).toHaveURL(/\/admin\/apps$/);
+    await expect(page).toHaveURL(queryParam("show", "store"));
+  });
+
+  test("fetches an app's README only once its card scrolls into view", async ({
+    page,
+  }) => {
+    const apps = Array.from({ length: 12 }, (_, index) =>
+      storeApp({
+        id: `care_test_app_${index}`,
+        name: `Test App ${String(index).padStart(2, "0")}`,
+        description: "An app that fills the store.",
+        categories: [],
+        frontend: {
+          url: `http://localhost:4000/test-app-${index}/remoteEntry.js`,
+          name: `care_test_app_${index}`,
+        },
+      }),
+    );
+    const store = await mockAppStore(page, { apps });
+    await page.goto("/admin/apps");
+    const cards = page
+      .getByRole("region", { name: "All apps" })
+      .getByRole("article");
+    await expect(cards).toHaveCount(12);
+
+    await expect.poll(() => store.readmeRequests.length).toBeGreaterThan(0);
+    expect(store.readmeRequests).not.toContain("care_test_app_11");
+
+    await cards.last().scrollIntoViewIfNeeded();
+    await expect.poll(() => store.readmeRequests).toContain("care_test_app_11");
   });
 });

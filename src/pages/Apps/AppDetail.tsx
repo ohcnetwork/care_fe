@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowUpCircle,
@@ -57,9 +58,9 @@ import {
   AppStoreError,
   buildUpdatedPlugConfig,
   extractReadmeImages,
-  getAppCategories,
-  getCategoryLabel,
+  getAppTags,
   getHostname,
+  humanize,
   resolveAppIconUrl,
 } from "@/Utils/appStore";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
@@ -118,7 +119,11 @@ export function AppDetail({ appId }: { appId: string }) {
           </EmptyHeader>
           <EmptyContent>
             {isMissing ? (
-              <ButtonLink variant="outline" to="/admin/apps">
+              <ButtonLink
+                variant="outline"
+                to="/admin/apps"
+                search={{ show: "store" }}
+              >
                 {t("app_store_browse")}
               </ButtonLink>
             ) : (
@@ -170,6 +175,21 @@ export function AppDetail({ appId }: { appId: string }) {
             <p className="max-w-2xl text-pretty text-muted-foreground">
               {description}
             </p>
+            {app && getAppTags(app).length > 0 && (
+              <ul aria-label={t("tags")} className="flex flex-wrap gap-1.5">
+                {getAppTags(app).map((tag) => (
+                  <li key={tag.slug}>
+                    <Link
+                      to="/admin/apps"
+                      search={{ show: "store", tag: tag.slug }}
+                      className="inline-flex h-6 items-center rounded-full border border-border bg-card/80 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {tag.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-col md:items-end">
             {installedApp ? (
@@ -311,18 +331,15 @@ function AppDetailSkeleton() {
 /** The listing's key facts in a row, as app stores show them. */
 function InfoStrip({ app }: { app: AppStorePlugin }) {
   const { t } = useTranslation();
-  const [category, ...moreCategories] = getAppCategories(app);
+  // The publisher's categories show only here; the store filters by tags.
+  const [category, ...moreCategories] = (app.categories ?? []).map(humanize);
 
   const items: { label: string; value: ReactNode; detail?: string }[] = [];
   if (category) {
     items.push({
       label: t("category"),
-      value: getCategoryLabel(category, app.tags),
-      detail: moreCategories.length
-        ? moreCategories
-            .map((slug) => getCategoryLabel(slug, app.tags))
-            .join(", ")
-        : undefined,
+      value: category,
+      detail: moreCategories.join(", ") || undefined,
     });
   }
   if (app.care_version) {

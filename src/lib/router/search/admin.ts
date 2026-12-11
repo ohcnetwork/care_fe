@@ -104,14 +104,15 @@ export const adminOrganizationListSearch = z.object({
 export const appStoreSearch = z.object({
   /** The search text. */
   q: searchString(),
-  /** A category or tag slug of the App Store. */
-  category: searchString(),
-  /** Only the installed apps, or only those with an update. */
-  show: searchEnum(["installed", "updates"]),
+  /** A tag slug of the App Store. */
+  tag: searchString(),
+  /**
+   * The store's apps, the installed apps, or those with an update. Unset, the
+   * installed apps, or the store's if none is installed.
+   */
+  show: searchEnum(["store", "installed", "updates"]),
   /** The `publisher` id of App Store listings. */
   publisher: searchString(),
-  /** The order of the catalogue; by name when unset. */
-  sort: searchEnum(["name", "updated"]),
 });
 
 /** An app's page. */

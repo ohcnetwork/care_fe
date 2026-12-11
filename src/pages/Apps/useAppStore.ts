@@ -39,8 +39,9 @@ export function useStoreApps() {
 /**
  * One App Store listing with its README. Until the README arrives, the
  * listing from the catalogue stands in, so the page header renders at once.
+ * With `enabled` false, only that listing is returned, and nothing is fetched.
  */
-export function useStoreApp(appId: string) {
+export function useStoreApp(appId: string, { enabled = true } = {}) {
   const queryClient = useQueryClient();
   const listing = queryClient
     .getQueryData<AppStorePlugin[]>(storeAppsQueryKey)
@@ -48,7 +49,7 @@ export function useStoreApp(appId: string) {
   return useQuery({
     queryKey: ["app-store", "app", careConfig.appStore.apiUrl, appId],
     queryFn: ({ signal }) => fetchAppStorePlugin(appId, signal),
-    enabled: isAppStoreEnabled,
+    enabled: isAppStoreEnabled && enabled,
     staleTime: STORE_STALE_TIME,
     placeholderData: listing,
     retry: (failureCount, error) =>

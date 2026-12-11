@@ -167,22 +167,19 @@ export function getHostname(url?: string) {
   }
 }
 
-/** The publisher's categories and the store's tags, as one lowercase list. */
-export function getAppCategories(plugin: AppStorePlugin) {
-  return Array.from(
-    new Set([
-      ...(plugin.categories ?? []).map((category) => category.toLowerCase()),
-      ...plugin.tags.map((tag) => tag.slug.toLowerCase()),
-    ]),
-  );
+// The store tag that puts an app in the Featured section.
+const FEATURED_TAG = "featured";
+
+export function isFeaturedApp(plugin: AppStorePlugin) {
+  return plugin.tags.some((tag) => tag.slug === FEATURED_TAG);
 }
 
-/** A category's label: the store's tag name if it has one, else humanized. */
-export function getCategoryLabel(category: string, tags: AppStoreTag[] = []) {
-  return (
-    tags.find((tag) => tag.slug.toLowerCase() === category)?.name ??
-    humanize(category)
-  );
+/**
+ * The tags the store gives an app, to filter and label it by. Featured is a
+ * section of the store, not a tag to show.
+ */
+export function getAppTags(plugin: AppStorePlugin): AppStoreTag[] {
+  return plugin.tags.filter((tag) => tag.slug !== FEATURED_TAG);
 }
 
 const ACRONYMS = new Set([

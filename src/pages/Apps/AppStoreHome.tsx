@@ -54,8 +54,9 @@ import {
 import {
   AppStoreOrganisation,
   AppStorePlugin,
+  AppStoreTag,
 } from "@/types/appStore/appStore";
-import { getAppCategories, getCategoryLabel } from "@/Utils/appStore";
+import { getAppTags, isFeaturedApp } from "@/Utils/appStore";
 
 /** An app on the page: a store listing, an install, or both. */
 interface CatalogueEntry {
@@ -74,17 +75,13 @@ interface Publisher {
 const byName = (a: CatalogueEntry, b: CatalogueEntry) =>
   a.name.localeCompare(b.name);
 
-const byRecentlyUpdated = (a: CatalogueEntry, b: CatalogueEntry) =>
-  (b.app?.updated_at ?? "").localeCompare(a.app?.updated_at ?? "") ||
-  byName(a, b);
-
 /**
- * The apps page: every app of the store and every app installed on this CARE,
- * to search and filter in one grid.
+ * The apps page: the apps installed on this CARE, and the store's apps with
+ * the featured ones first, to search and filter by tag and publisher.
  */
 export function AppStoreHome() {
   const { t } = useTranslation();
-  const [{ q, category, show, publisher, sort }, setQueryParams] =
+  const [{ q, tag, show, publisher }, setQueryParams] =
     useQueryParams(appStoreSearch);
   const [search, setSearch] = useState(q ?? "");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -166,21 +163,30 @@ export function AppStoreHome() {
   );
   const updateCount = installed.filter((app) => app.hasUpdate).length;
 
-  const allTags = useMemo(() => apps.flatMap((app) => app.tags), [apps]);
+  // Open on the installed apps, or on the store when nothing is installed.
+  const view = show ?? (installed.length > 0 ? "installed" : "store");
 
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>();
+  const tags = useMemo(() => {
+    const bySlug = new Map<string, { tag: AppStoreTag; count: number }>();
     for (const app of apps) {
-      for (const slug of getAppCategories(app)) {
-        counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      for (const appTag of getAppTags(app)) {
+        const entry = bySlug.get(appTag.slug);
+        if (entry) {
+          entry.count += 1;
+        } else {
+          bySlug.set(appTag.slug, { tag: appTag, count: 1 });
+        }
       }
     }
-    return Array.from(counts, ([slug, count]) => ({
-      slug,
-      count,
-      label: getCategoryLabel(slug, allTags),
-    })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-  }, [apps, allTags]);
+    return Array.from(bySlug.values()).sort(
+      (a, b) => b.count - a.count || a.tag.name.localeCompare(b.tag.name),
+    );
+  }, [apps]);
+
+  const featured = useMemo(
+    () => entries.filter(({ app }) => app && isFeaturedApp(app)).sort(byName),
+    [entries],
+  );
 
   const publishers = useMemo(() => {
     const byId = new Map<string, Publisher>();
@@ -203,7 +209,7 @@ export function AppStoreHome() {
   const selectedPublisher = publishers.find((entry) => entry.id === publisher);
 
   const normalizedSearch = search.trim().toLowerCase();
-  const isFiltering = !!normalizedSearch || !!category || !!show || !!publisher;
+  const isFiltering = !!normalizedSearch || !!tag || !!publisher;
 
   const results = useMemo(() => {
     const matchesSearch = ({ name, app, installedApp }: CatalogueEntry) =>
@@ -213,23 +219,23 @@ export function AppStoreHome() {
         app?.description,
         app?.publisher,
         app?.organisation.name,
-        ...(app ? getAppCategories(app) : []).map((slug) =>
-          getCategoryLabel(slug, allTags),
-        ),
+        ...(app ? getAppTags(app) : []).map((appTag) => appTag.name),
       ].some((value) => value?.toLowerCase().includes(normalizedSearch));
 
     return entries
       .filter(
         (entry) =>
-          (show !== "installed" || entry.installedApp) &&
-          (show !== "updates" || entry.installedApp?.hasUpdate) &&
-          (!category ||
-            (entry.app && getAppCategories(entry.app).includes(category))) &&
+          (view === "store"
+            ? entry.app
+            : view === "installed"
+              ? entry.installedApp
+              : entry.installedApp?.hasUpdate) &&
+          (!tag || entry.app?.tags.some((appTag) => appTag.slug === tag)) &&
           (!publisher || entry.app?.publisher === publisher) &&
           (!normalizedSearch || matchesSearch(entry)),
       )
-      .sort(sort === "updated" ? byRecentlyUpdated : byName);
-  }, [entries, allTags, show, category, publisher, normalizedSearch, sort]);
+      .sort(byName);
+  }, [entries, view, tag, publisher, normalizedSearch]);
 
   // The apps the Updates view lists, for Update all.
   const listedUpdates = results.flatMap(({ installedApp }) =>
@@ -249,24 +255,39 @@ export function AppStoreHome() {
     });
 
   const setFilter = (filter: {
-    show?: "installed" | "updates";
-    category?: string;
+    show?: "store" | "installed" | "updates";
+    tag?: string;
   }) => setQueryParams(filter, { overwrite: false, replace: true });
 
-  const clearFilters = () => {
+  const clearFilters = (filter: { show?: "store" } = {}) => {
     setSearch("");
     setQueryParams(
-      {
-        q: undefined,
-        category: undefined,
-        show: undefined,
-        publisher: undefined,
-      },
+      { q: undefined, tag: undefined, publisher: undefined, ...filter },
       { overwrite: false, replace: true },
     );
   };
 
   const showStore = isAppStoreEnabled && !isError;
+
+  const renderCards = (cards: CatalogueEntry[]) => (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {cards.map((entry) => (
+        <AppCard
+          key={entry.id}
+          app={entry.app}
+          installedApp={entry.installedApp}
+          onManage={(app) => {
+            setManagedSlug(app.slug);
+            setIsManageOpen(true);
+          }}
+          onUninstall={(app) => {
+            setUninstalling(app);
+            setIsUninstallOpen(true);
+          }}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8 pt-2 pb-16">
@@ -367,164 +388,128 @@ export function AppStoreHome() {
             />
           )}
 
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="group"
+              aria-label={t("show")}
+              className="inline-flex gap-0.5 rounded-lg bg-muted-background p-0.5"
+            >
+              <SegmentButton
+                label={t("store")}
+                active={view === "store"}
+                onClick={() => setFilter({ show: "store" })}
+              />
+              <SegmentButton
+                label={t("app_store_installed")}
+                count={installed.length}
+                active={view === "installed"}
+                onClick={() => setFilter({ show: "installed" })}
+              />
+              {(updateCount > 0 || view === "updates") && (
+                <SegmentButton
+                  label={t("app_store_updates")}
+                  count={updateCount}
+                  highlight
+                  active={view === "updates"}
+                  onClick={() => setFilter({ show: "updates" })}
+                />
+              )}
+            </div>
+            {publishers.length > 1 && (
+              <Select
+                value={publisher ?? "all"}
+                onValueChange={(value) =>
+                  setQueryParams(
+                    { publisher: value === "all" ? undefined : value },
+                    { overwrite: false, replace: true },
+                  )
+                }
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-56!"
+                  aria-label={t("publisher")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">
+                    {t("app_store_all_publishers")}
+                  </SelectItem>
+                  {publishers.map((entry) => (
+                    <SelectItem key={entry.id} value={entry.id}>
+                      {entry.organisation.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {showStore && tags.length > 0 && (
+            <div
+              role="group"
+              aria-label={t("tags")}
+              className="-mt-4 flex flex-wrap gap-2"
+            >
+              <FilterChip
+                label={t("all")}
+                active={!tag}
+                onClick={() => setFilter({ tag: undefined })}
+              />
+              {tags.map((entry) => (
+                <FilterChip
+                  key={entry.tag.slug}
+                  label={entry.tag.name}
+                  count={entry.count}
+                  active={tag === entry.tag.slug}
+                  onClick={() =>
+                    setFilter({
+                      tag: tag === entry.tag.slug ? undefined : entry.tag.slug,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          )}
+
+          {view === "store" && !isFiltering && featured.length > 0 && (
+            <section aria-labelledby="app-store-featured" className="space-y-4">
+              <h2
+                id="app-store-featured"
+                className="text-xl font-semibold tracking-tight"
+              >
+                {t("app_store_featured")}
+              </h2>
+              {renderCards(featured)}
+            </section>
+          )}
+
           <section aria-labelledby="app-store-catalogue" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2
                 id="app-store-catalogue"
                 className="text-xl font-semibold tracking-tight"
               >
-                {isFiltering
-                  ? t("app_store_results", { count: results.length })
-                  : t("app_store_all_apps")}
+                {view === "store" && !isFiltering
+                  ? t("app_store_all_apps")
+                  : t("app_store_results", { count: results.length })}
               </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                {show === "updates" && listedUpdates.length > 0 && (
-                  <Button
-                    size="sm"
-                    disabled={isUpdatingAll}
-                    onClick={updateAll}
-                  >
-                    {isUpdatingAll ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <ArrowUpCircle />
-                    )}
-                    {t("app_store_update_all")}
-                  </Button>
-                )}
-                <div
-                  role="group"
-                  aria-label={t("show")}
-                  className="inline-flex gap-0.5 rounded-lg bg-muted-background p-0.5"
-                >
-                  <SegmentButton
-                    label={t("all")}
-                    active={!show}
-                    onClick={() => setFilter({ show: undefined })}
-                  />
-                  <SegmentButton
-                    label={t("app_store_installed")}
-                    count={installed.length}
-                    active={show === "installed"}
-                    onClick={() => setFilter({ show: "installed" })}
-                  />
-                  {(updateCount > 0 || show === "updates") && (
-                    <SegmentButton
-                      label={t("app_store_updates")}
-                      count={updateCount}
-                      highlight
-                      active={show === "updates"}
-                      onClick={() => setFilter({ show: "updates" })}
-                    />
+              {view === "updates" && listedUpdates.length > 0 && (
+                <Button size="sm" disabled={isUpdatingAll} onClick={updateAll}>
+                  {isUpdatingAll ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <ArrowUpCircle />
                   )}
-                </div>
-                {publishers.length > 1 && (
-                  <Select
-                    value={publisher ?? "all"}
-                    onValueChange={(value) =>
-                      setQueryParams(
-                        { publisher: value === "all" ? undefined : value },
-                        { overwrite: false, replace: true },
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-56!"
-                      aria-label={t("publisher")}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent align="end">
-                      <SelectItem value="all">
-                        {t("app_store_all_publishers")}
-                      </SelectItem>
-                      {publishers.map((entry) => (
-                        <SelectItem key={entry.id} value={entry.id}>
-                          {entry.organisation.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                <Select
-                  value={sort ?? "name"}
-                  onValueChange={(value) =>
-                    setQueryParams(
-                      { sort: value === "name" ? undefined : value },
-                      { overwrite: false, replace: true },
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-48!"
-                    aria-label={t("sort_by")}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    <SelectItem value="name">
-                      {t("app_store_sort_name")}
-                    </SelectItem>
-                    <SelectItem value="updated">
-                      {t("app_store_sort_updated")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                  {t("app_store_update_all")}
+                </Button>
+              )}
             </div>
 
-            {showStore && categories.length > 0 && (
-              <div
-                role="group"
-                aria-label={t("categories")}
-                className="flex flex-wrap gap-2"
-              >
-                <FilterChip
-                  label={t("all")}
-                  active={!category}
-                  onClick={() => setFilter({ category: undefined })}
-                />
-                {categories.map((entry) => (
-                  <FilterChip
-                    key={entry.slug}
-                    label={entry.label}
-                    count={entry.count}
-                    active={category === entry.slug}
-                    onClick={() =>
-                      setFilter({
-                        category:
-                          category === entry.slug ? undefined : entry.slug,
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            )}
-
             {results.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {results.map((entry) => (
-                  <AppCard
-                    key={entry.id}
-                    app={entry.app}
-                    installedApp={entry.installedApp}
-                    onManage={(app) => {
-                      setManagedSlug(app.slug);
-                      setIsManageOpen(true);
-                    }}
-                    onUninstall={(app) => {
-                      setUninstalling(app);
-                      setIsUninstallOpen(true);
-                    }}
-                  />
-                ))}
-              </div>
-            ) : show === "updates" &&
-              !normalizedSearch &&
-              !category &&
-              !publisher ? (
+              renderCards(results)
+            ) : view === "updates" && !isFiltering ? (
               <Empty className="py-16">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -538,14 +523,14 @@ export function AppStoreHome() {
                 <EmptyContent>
                   <Button
                     variant="outline"
-                    onClick={() => setFilter({ show: undefined })}
+                    onClick={() => setFilter({ show: "store" })}
                   >
                     {t("app_store_browse")}
                   </Button>
                 </EmptyContent>
               </Empty>
             ) : installed.length === 0 &&
-              (show === "installed" || !isFiltering) ? (
+              (view === "installed" || !isFiltering) ? (
               <Empty className="py-16">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -556,9 +541,12 @@ export function AppStoreHome() {
                     {t("no_installed_apps_description")}
                   </EmptyDescription>
                 </EmptyHeader>
-                {isFiltering && (
+                {view === "installed" && (
                   <EmptyContent>
-                    <Button variant="outline" onClick={clearFilters}>
+                    <Button
+                      variant="outline"
+                      onClick={() => clearFilters({ show: "store" })}
+                    >
                       {t("app_store_browse")}
                     </Button>
                   </EmptyContent>
@@ -582,7 +570,7 @@ export function AppStoreHome() {
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
-                  <Button variant="outline" onClick={clearFilters}>
+                  <Button variant="outline" onClick={() => clearFilters()}>
                     {t("clear_filters")}
                   </Button>
                 </EmptyContent>

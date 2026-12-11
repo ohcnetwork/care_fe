@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -38,8 +39,7 @@ import { AppStorePlugin } from "@/types/appStore/appStore";
 import {
   buildUpdatedPlugConfig,
   extractReadmeImages,
-  getAppCategories,
-  getCategoryLabel,
+  getAppTags,
   resolveAppIconUrl,
 } from "@/Utils/appStore";
 
@@ -72,16 +72,26 @@ export function AppCard({
       ? t("app_store_built_in_description")
       : t("app_store_custom_description"));
   const iconUrl = app && resolveAppIconUrl(app);
-  const [category] = app ? getAppCategories(app) : [];
+  const [tag] = app ? getAppTags(app) : [];
+  // Fetch the README for the artwork only once the card scrolls into view,
+  // not for the whole catalogue at once.
+  const { ref, inView } = useInView({ triggerOnce: true });
 
   return (
-    <article className="group relative isolate flex h-full min-h-80 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg has-[a[data-card-link]:focus-visible]:ring-2 has-[a[data-card-link]:focus-visible]:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <article
+      ref={ref}
+      className="group relative isolate flex h-full min-h-80 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg has-[a[data-card-link]:focus-visible]:ring-2 has-[a[data-card-link]:focus-visible]:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+    >
       <AppBackdrop src={iconUrl} />
-      {app ? <StoreAppArtwork app={app} iconUrl={iconUrl} /> : <IconArtwork />}
+      {app ? (
+        <StoreAppArtwork app={app} iconUrl={iconUrl} isVisible={inView} />
+      ) : (
+        <IconArtwork />
+      )}
       <div className="flex items-start justify-between gap-3">
-        {category ? (
+        {tag ? (
           <p className="w-fit rounded-full bg-card/80 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-primary-700 uppercase shadow-xs backdrop-blur-sm dark:text-primary-300">
-            {getCategoryLabel(category, app?.tags)}
+            {tag.name}
           </p>
         ) : (
           !app && installedApp && <AppSourceBadge app={installedApp} />
@@ -138,12 +148,15 @@ const FADE =
 function StoreAppArtwork({
   app,
   iconUrl,
+  isVisible,
 }: {
   app: AppStorePlugin;
   iconUrl?: string;
+  /** Whether the card has been in view, so its README is worth fetching. */
+  isVisible: boolean;
 }) {
   // The README comes with the app's own listing, not the catalogue.
-  const { data } = useStoreApp(app.id);
+  const { data } = useStoreApp(app.id, { enabled: isVisible });
   const [screenshot] = extractReadmeImages(data?.readme);
 
   return screenshot ? (
