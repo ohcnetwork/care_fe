@@ -1,8 +1,10 @@
+import { cn } from "@/lib/utils";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DrawerBody } from "@/components/ui/drawer";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { drawerList } from "@/components/ui/popover-list-styles";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { MedicationDoseInput } from "@/components/Questionnaire/QuestionTypes/MedicationDoseInput";
@@ -157,7 +159,9 @@ export function MobileDosePanel({
         onBack={onBack}
         backLabel={t("back")}
       />
-      <DrawerBody className="flex flex-col gap-4 pt-0">
+      {/* As the list drawers: fields 8px from the drawer's edges, their
+          labels 16px in, in line with the title. */}
+      <DrawerBody className={cn(drawerList, "flex flex-col gap-4 pt-0")}>
         <Tabs value={mode} onValueChange={(next) => switchMode(next as Mode)}>
           <TabsList className="w-full">
             <TabsTrigger value="single">{t("single_dose")}</TabsTrigger>
@@ -165,7 +169,9 @@ export function MobileDosePanel({
           </TabsList>
           <TabsContent value="single" className="pt-2">
             <Field>
-              <FieldLabel htmlFor={`${id}-dose`}>{t("dose")}</FieldLabel>
+              <FieldLabel htmlFor={`${id}-dose`} className="px-2">
+                {t("dose")}
+              </FieldLabel>
               <MedicationDoseInput
                 id={`${id}-dose`}
                 aria-invalid={error ? true : undefined}
@@ -176,11 +182,11 @@ export function MobileDosePanel({
             </Field>
           </TabsContent>
           <TabsContent value="range" className="flex flex-col gap-4 pt-2">
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground px-2 text-sm">
               {t("dose_range_help")}
             </p>
             <Field>
-              <FieldLabel htmlFor={`${id}-start`}>
+              <FieldLabel htmlFor={`${id}-start`} className="px-2">
                 {t("minimum_dose")}
               </FieldLabel>
               <MedicationDoseInput
@@ -197,7 +203,9 @@ export function MobileDosePanel({
               />
             </Field>
             <Field data-invalid={reversed || undefined}>
-              <FieldLabel htmlFor={`${id}-end`}>{t("maximum_dose")}</FieldLabel>
+              <FieldLabel htmlFor={`${id}-end`} className="px-2">
+                {t("maximum_dose")}
+              </FieldLabel>
               <MedicationDoseInput
                 id={`${id}-end`}
                 aria-invalid={reversed || undefined}
@@ -215,14 +223,14 @@ export function MobileDosePanel({
                 }
               />
               {reversed && (
-                <FieldError id={`${id}-reversed`}>
+                <FieldError id={`${id}-reversed`} className="px-2">
                   {t("dose_range_reversed")}
                 </FieldError>
               )}
             </Field>
           </TabsContent>
         </Tabs>
-        {error}
+        {error && <div className="px-2">{error}</div>}
       </DrawerBody>
       <MobilePickFooter
         status={summary}

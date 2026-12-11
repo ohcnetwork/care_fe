@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { Plus } from "lucide-react";
 import { ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { drawerList } from "@/components/ui/popover-list-styles";
 import { Separator } from "@/components/ui/separator";
 
 import UserSelector from "@/components/Common/UserSelector";
@@ -475,7 +477,12 @@ export function MedicationRequestMobile({
       return (
         <>
           <MobileDrawerHeader title={t("intent")} description={name} />
-          <div className="mx-auto w-full max-w-lg overflow-y-auto px-4 pb-4">
+          <div
+            className={cn(
+              drawerList,
+              "mx-auto w-full max-w-lg overflow-y-auto pb-4",
+            )}
+          >
             <MobileOptionList
               label={t("intent")}
               value={medication.intent}

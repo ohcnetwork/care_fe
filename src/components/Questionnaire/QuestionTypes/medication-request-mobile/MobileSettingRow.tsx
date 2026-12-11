@@ -111,7 +111,8 @@ export function MobileSettingRow({
         <Item
           asChild
           size="sm"
-          className="min-h-12 flex-nowrap px-1 text-start active:bg-muted"
+          // Its text starts where the card's title and dose steps do.
+          className="min-h-12 flex-nowrap px-0 text-start active:bg-muted"
         >
           <button
             type="button"
@@ -125,20 +126,18 @@ export function MobileSettingRow({
           </button>
         </Item>
       ) : (
-        <Item size="sm" id={id} className="min-h-12 flex-nowrap px-1">
+        <Item size="sm" id={id} className="min-h-12 flex-nowrap px-0">
           {content}
         </Item>
       )}
       {error && (
-        <FieldError id={errorId} className="mx-1 mb-2">
+        <FieldError id={errorId} className="mb-2">
           {error}
         </FieldError>
       )}
       {warning && !error && (
         <p
-          className={cn(
-            "mx-1 mb-2 text-sm text-warning-700 dark:text-warning-400",
-          )}
+          className={cn("mb-2 text-sm text-warning-700 dark:text-warning-400")}
         >
           {warning}
         </p>

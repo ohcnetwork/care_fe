@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import { ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +9,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { drawerList } from "@/components/ui/popover-list-styles";
 
 import { frequencyValueToUpdates } from "@/components/Medicine/DosageFrequencyInput";
 import { getFrequencyOptions } from "@/components/Medicine/frequencyOptions";
@@ -80,7 +82,7 @@ export function MobileFrequencyPanel({
         onBack={onBack}
         backLabel={t("back")}
       />
-      <div className="mx-auto w-full max-w-lg px-4 pb-2">
+      <div className="mx-auto w-full max-w-lg px-2 pb-2">
         <InputGroup>
           <InputGroupAddon>
             <Search aria-hidden="true" />
@@ -95,8 +97,8 @@ export function MobileFrequencyPanel({
           />
         </InputGroup>
       </div>
-      <DrawerBody className="flex flex-col gap-2 pt-0">
-        {error}
+      <DrawerBody className={cn(drawerList, "flex flex-col gap-2 pt-0")}>
+        {error && <div className="px-2">{error}</div>}
         {options.length > 0 ? (
           <MobileOptionList
             label={t("frequency")}

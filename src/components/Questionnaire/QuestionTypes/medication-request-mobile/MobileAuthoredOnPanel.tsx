@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { isSameDay, isSameYear, startOfDay } from "date-fns";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { useState } from "react";
@@ -5,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { DrawerTitle } from "@/components/ui/drawer";
+import { drawerList } from "@/components/ui/popover-list-styles";
 import { Separator } from "@/components/ui/separator";
 
 import {
@@ -94,7 +96,12 @@ export function MobileAuthoredOnPanel({
   return (
     <>
       <MobileDrawerHeader title={t("authored_on")} description={description} />
-      <div className="mx-auto w-full max-w-lg overflow-y-auto px-4 pb-4">
+      <div
+        className={cn(
+          drawerList,
+          "mx-auto w-full max-w-lg overflow-y-auto pb-4",
+        )}
+      >
         <MobileOptionList
           label={t("authored_on")}
           value={picked?.value ?? (current ? CURRENT : undefined)}
@@ -108,11 +115,11 @@ export function MobileAuthoredOnPanel({
             if (preset) pick(preset.date);
           }}
         />
-        <Separator className="my-1.5" />
+        <Separator className="-mx-2 my-1.5 w-auto" />
         <Button
           type="button"
           variant="ghost"
-          className="h-12 w-full justify-start gap-3 px-3 text-base font-semibold"
+          className="h-12 w-full justify-start gap-3 px-2 text-base font-semibold"
           onClick={() => setView("calendar")}
         >
           <CalendarDays aria-hidden="true" className="size-5" />

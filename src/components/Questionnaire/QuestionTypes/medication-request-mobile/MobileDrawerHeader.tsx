@@ -7,6 +7,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { drawerListHeader } from "@/components/ui/popover-list-styles";
 
 interface MobileDrawerHeaderProps {
   title: ReactNode;
@@ -31,7 +32,7 @@ export function MobileDrawerHeader({
   return (
     <DrawerHeader
       showCloseButton={showCloseButton}
-      className="items-start px-4 pt-2 pb-2"
+      className={drawerListHeader}
     >
       <div className="flex items-center gap-1">
         {onBack && (
@@ -39,7 +40,8 @@ export function MobileDrawerHeader({
             type="button"
             variant="ghost"
             size="icon"
-            className="-ms-3 shrink-0"
+            // 8px from the drawer's edge, as the close button at the end.
+            className="-ms-2 shrink-0"
             aria-label={backLabel}
             onClick={onBack}
           >

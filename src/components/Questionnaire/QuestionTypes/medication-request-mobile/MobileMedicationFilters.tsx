@@ -1,7 +1,9 @@
+import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { DrawerBody } from "@/components/ui/drawer";
+import { drawerList } from "@/components/ui/popover-list-styles";
 import { Spinner } from "@/components/ui/spinner";
 
 import {
@@ -154,7 +156,7 @@ export function MobileMedicationFilters({
         description={t("filter_by_category_description")}
         showCloseButton
       />
-      <DrawerBody className="pt-0">
+      <DrawerBody className={cn(drawerList, "pt-0")}>
         {facilityId && (
           <CategoryLevel
             facilityId={facilityId}

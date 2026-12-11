@@ -28,7 +28,8 @@ export function MobilePickFooter({
     <DrawerFooter className="flex-row items-center gap-2">
       <div
         role="status"
-        className="text-muted-foreground min-w-0 flex-1 truncate px-1 text-sm"
+        // In line with the drawer's title and rows, 16px in.
+        className="text-muted-foreground min-w-0 flex-1 truncate text-sm"
       >
         {status}
       </div>

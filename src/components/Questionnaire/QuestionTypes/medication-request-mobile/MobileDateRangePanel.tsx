@@ -20,6 +20,7 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item";
+import { drawerList } from "@/components/ui/popover-list-styles";
 
 import { CHECKED_ROW_CLASS } from "./MobileOptionList";
 import { MobilePickFooter } from "./MobilePickFooter";
@@ -98,7 +99,9 @@ export function MobileDateRangePanel({
 
   return (
     <>
-      <DrawerBody className="flex flex-col gap-2 pt-0">
+      {/* As the list drawers: the date boxes 8px from the drawer's edges,
+          the month 16px in, in line with the title. */}
+      <DrawerBody className={cn(drawerList, "flex flex-col gap-2 pt-0")}>
         {/* Toggle buttons, each its own tab stop: Start or End is pressed. */}
         <div
           role="group"
@@ -142,7 +145,7 @@ export function MobileDateRangePanel({
         </div>
 
         <div className="flex items-center gap-1">
-          <p className="min-w-0 flex-1 truncate px-1 text-sm font-medium">
+          <p className="min-w-0 flex-1 truncate px-2 text-sm font-medium">
             {new Intl.DateTimeFormat(i18n.language, {
               month: "long",
               year: "numeric",

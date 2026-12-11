@@ -323,7 +323,9 @@ export function MobileMedicationCard({
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Too narrow for "2 of 5" as well (a small phone, large text): the
           arrows stay and the back label keeps its words. */}
-      <div className="@container mx-auto flex w-full max-w-lg items-center gap-0.5 px-1.5 pb-1">
+      {/* The back and actions buttons 8px from the drawer's edges, as
+          every drawer's close button. */}
+      <div className="@container mx-auto flex w-full max-w-lg items-center gap-0.5 px-2 pb-1">
         <Button
           type="button"
           variant="ghost"
@@ -394,7 +396,7 @@ export function MobileMedicationCard({
         key={swapKey}
         className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 flex flex-col gap-6 pt-4 pb-8 motion-safe:duration-300"
       >
-        <div className="flex flex-col gap-1 px-1">
+        <div className="flex flex-col gap-1">
           <DrawerTitle
             ref={titleRef}
             id={titleId}

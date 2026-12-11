@@ -10,6 +10,10 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item";
+import {
+  drawerListRow,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 
 export interface MobileOption {
   value: string;
@@ -100,7 +104,8 @@ export function MobileOptionList({
                 asChild
                 size="sm"
                 className={cn(
-                  "min-h-12 flex-nowrap text-left",
+                  drawerListRow,
+                  "flex-nowrap text-left",
                   option.action && "pe-14",
                   checked && CHECKED_ROW_CLASS,
                   !option.disabled && "active:bg-muted",
@@ -149,7 +154,11 @@ export function MobileOptionList({
   if (!showLabel) return list;
   return (
     <FieldSet className="gap-0">
-      <FieldLegend id={legendId} variant="label">
+      <FieldLegend
+        id={legendId}
+        variant="label"
+        className={cn(popoverListLabel, "mb-0 data-[variant=label]:text-xs")}
+      >
         {label}
       </FieldLegend>
       {list}

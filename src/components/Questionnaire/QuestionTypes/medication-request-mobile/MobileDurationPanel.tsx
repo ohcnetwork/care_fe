@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {
   ArrowLeftRight,
@@ -12,6 +13,7 @@ import { DrawerBody } from "@/components/ui/drawer";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Item, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { drawerList, drawerListRow } from "@/components/ui/popover-list-styles";
 import { Separator } from "@/components/ui/separator";
 
 import {
@@ -127,10 +129,12 @@ export function MobileDurationPanel({
           onBack={() => onViewChange("list")}
           backLabel={t("back")}
         />
-        <DrawerBody className="flex flex-col gap-4 pt-0">
+        {/* As the list drawers: fields 8px from the drawer's edges, their
+            labels 16px in, in line with the title. */}
+        <DrawerBody className={cn(drawerList, "flex flex-col gap-4 pt-0")}>
           <div className="grid grid-cols-2 gap-3">
             <Field>
-              <FieldLabel htmlFor={`${id}-low`}>
+              <FieldLabel htmlFor={`${id}-low`} className="px-2">
                 {t("range_from", { unit: t(`range_unit_${unit}`) })}
               </FieldLabel>
               <Input
@@ -152,7 +156,7 @@ export function MobileDurationPanel({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${id}-high`}>
+              <FieldLabel htmlFor={`${id}-high`} className="px-2">
                 {t("range_to", { unit: t(`range_unit_${unit}`) })}
               </FieldLabel>
               <Input
@@ -181,7 +185,7 @@ export function MobileDurationPanel({
             <p
               id={rangeErrorId}
               role="alert"
-              className="text-destructive -mt-2 text-sm"
+              className="text-destructive -mt-2 px-2 text-sm"
             >
               {t(rangeError.key, rangeError.values)}
             </p>
@@ -196,7 +200,7 @@ export function MobileDurationPanel({
             }))}
           />
           {previous?.type === "range" && (
-            <FieldDescription>
+            <FieldDescription className="px-2">
               {t("dose_before_runs", {
                 duration: formatTimingBounds(previous),
               })}
@@ -282,7 +286,7 @@ export function MobileDurationPanel({
         onBack={onBack}
         backLabel={t("back")}
       />
-      <div className="mx-auto w-full max-w-lg px-4 pb-2">
+      <div className="mx-auto w-full max-w-lg px-2 pb-2">
         <Input
           type="text"
           inputMode="numeric"
@@ -298,9 +302,13 @@ export function MobileDurationPanel({
           }}
         />
       </div>
-      <DrawerBody className="flex flex-col gap-2 pt-0">
-        {error}
-        {warning}
+      <DrawerBody className={cn(drawerList, "flex flex-col gap-2 pt-0")}>
+        {(error || warning) && (
+          <div className="flex flex-col gap-2 px-2">
+            {error}
+            {warning}
+          </div>
+        )}
         {options.length > 0 ? (
           <MobileOptionList
             label={t("duration")}
@@ -320,7 +328,7 @@ export function MobileDurationPanel({
             {t("no_duration_found_mobile")}
           </p>
         )}
-        <Separator />
+        <Separator className="-mx-2 w-auto" />
         {navRows.map((row) => {
           const Icon = row.icon;
           const active = value?.type === row.view;
@@ -329,7 +337,10 @@ export function MobileDurationPanel({
               key={row.view}
               asChild
               size="sm"
-              className="min-h-12 flex-nowrap text-left active:bg-muted"
+              className={cn(
+                drawerListRow,
+                "flex-nowrap text-left active:bg-muted",
+              )}
             >
               <button type="button" onClick={() => onViewChange(row.view)}>
                 <ItemMedia variant="icon">

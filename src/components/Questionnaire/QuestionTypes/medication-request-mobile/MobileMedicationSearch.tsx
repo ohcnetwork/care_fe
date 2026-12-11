@@ -27,6 +27,11 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item";
+import {
+  drawerList,
+  drawerListHeader,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -68,12 +73,9 @@ function ResultGroup({
       aria-labelledby={heading ? headingId : undefined}
       className="flex flex-col"
     >
-      {separated && <Separator className="mx-2 my-1 data-horizontal:w-auto" />}
+      {separated && <Separator className="-mx-2 my-1 data-horizontal:w-auto" />}
       {heading && (
-        <FieldTitle
-          id={headingId}
-          className="px-3 pt-2 pb-1 text-muted-foreground"
-        >
+        <FieldTitle id={headingId} className={popoverListLabel}>
           {heading}
         </FieldTitle>
       )}
@@ -83,7 +85,7 @@ function ResultGroup({
             asChild
             size="sm"
             className={cn(
-              "min-h-14 flex-nowrap text-left active:bg-muted",
+              "min-h-14 flex-nowrap px-2 text-left active:bg-muted",
               row.onToggleStar && "pe-14",
             )}
           >
@@ -303,10 +305,10 @@ export function MobileMedicationSearch({
       onOpenChangeComplete={(next) => !next && reset()}
     >
       <DrawerContent height="fixed">
-        <DrawerHeader showCloseButton className="px-4 pt-2 pb-2">
-          <DrawerTitle className="text-lg">{t("add_medication")}</DrawerTitle>
+        <DrawerHeader showCloseButton className={drawerListHeader}>
+          <DrawerTitle>{t("add_medication")}</DrawerTitle>
         </DrawerHeader>
-        <div className="mx-auto w-full px-4 pb-2">
+        <div className="mx-auto w-full px-2 pb-2">
           <InputGroup>
             <InputGroupAddon>
               <Search aria-hidden="true" />
@@ -395,7 +397,7 @@ export function MobileMedicationSearch({
             </Button>
           </div>
         )}
-        <DrawerBody ref={bodyRef} className="px-1 pt-0">
+        <DrawerBody ref={bodyRef} className={cn(drawerList, "pt-0")}>
           {/* Starred and recent, then the products. */}
           {pinned.map((group, index) => resultGroup(group, index > 0))}
           {/* What starred and recent matched shows at once; the products
@@ -438,11 +440,11 @@ export function MobileMedicationSearch({
             )}
           {canSearchCatalog && (
             <>
-              <Separator className="mx-2 my-1 data-horizontal:w-auto" />
+              <Separator className="-mx-2 my-1 data-horizontal:w-auto" />
               <Item
                 asChild
                 size="sm"
-                className="text-primary min-h-14 flex-nowrap text-left active:bg-muted"
+                className="text-primary min-h-14 flex-nowrap px-2 text-left active:bg-muted"
               >
                 <button
                   type="button"

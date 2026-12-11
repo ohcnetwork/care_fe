@@ -14,6 +14,12 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Item, ItemContent, ItemTitle } from "@/components/ui/item";
+import {
+  drawerList,
+  drawerListGroup,
+  drawerListRow,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 import { Spinner } from "@/components/ui/spinner";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
@@ -158,7 +164,7 @@ export function MobileValueSetPicker({
 
   return (
     <>
-      <div className="mx-auto w-full max-w-lg px-4 pb-2">
+      <div className="mx-auto w-full max-w-lg px-2 pb-2">
         <InputGroup>
           <InputGroupAddon>
             <Search aria-hidden="true" />
@@ -174,70 +180,84 @@ export function MobileValueSetPicker({
           />
         </InputGroup>
       </div>
-      <DrawerBody className="flex flex-col gap-4 pt-0">
+      <DrawerBody className={cn(drawerList, "flex flex-col pt-0")}>
         {children}
-        {groups.map((group) =>
-          mode === "single" ? (
-            <MobileOptionList
-              key={group.heading}
-              label={group.heading}
-              showLabel
-              value={selected[0]?.code}
-              options={group.codes.map((code) => ({
-                value: code.code,
-                label: code.display,
-                action: starButton(code),
-              }))}
-              onSelect={(value) => {
-                const code = group.codes.find((entry) => entry.code === value);
-                if (code) pick(code);
-              }}
-            />
-          ) : (
-            <FieldSet key={group.heading} className="gap-0">
-              <FieldLegend variant="label">{group.heading}</FieldLegend>
-              <div className="flex flex-col gap-0.5">
-                {group.codes.map((code) => {
-                  const checked = selected.some(
-                    (entry) => entry.code === code.code,
+        {groups.map((group) => (
+          // Each group after the first starts with a border across the
+          // drawer.
+          <div key={group.heading} className={drawerListGroup}>
+            {mode === "single" ? (
+              <MobileOptionList
+                label={group.heading}
+                showLabel
+                value={selected[0]?.code}
+                options={group.codes.map((code) => ({
+                  value: code.code,
+                  label: code.display,
+                  action: starButton(code),
+                }))}
+                onSelect={(value) => {
+                  const code = group.codes.find(
+                    (entry) => entry.code === value,
                   );
-                  const star = starButton(code);
-                  return (
-                    <div key={code.code} className="relative">
-                      <Item
-                        asChild
-                        size="sm"
-                        className={cn(
-                          "min-h-12 flex-nowrap active:bg-muted",
-                          star && "pe-14",
+                  if (code) pick(code);
+                }}
+              />
+            ) : (
+              <FieldSet className="gap-0">
+                <FieldLegend
+                  variant="label"
+                  className={cn(
+                    popoverListLabel,
+                    "mb-0 data-[variant=label]:text-xs",
+                  )}
+                >
+                  {group.heading}
+                </FieldLegend>
+                <div className="flex flex-col gap-0.5">
+                  {group.codes.map((code) => {
+                    const checked = selected.some(
+                      (entry) => entry.code === code.code,
+                    );
+                    const star = starButton(code);
+                    return (
+                      <div key={code.code} className="relative">
+                        <Item
+                          asChild
+                          size="sm"
+                          className={cn(
+                            drawerListRow,
+                            "flex-nowrap active:bg-muted",
+                            star && "pe-14",
+                          )}
+                        >
+                          <label>
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={(next) =>
+                                next ? pick(code) : onUnpick?.(code)
+                              }
+                            />
+                            <ItemContent className="min-w-0">
+                              <ItemTitle className="line-clamp-none">
+                                {code.display}
+                              </ItemTitle>
+                            </ItemContent>
+                          </label>
+                        </Item>
+                        {star && (
+                          <div className="absolute end-1 top-1/2 -translate-y-1/2">
+                            {star}
+                          </div>
                         )}
-                      >
-                        <label>
-                          <Checkbox
-                            checked={checked}
-                            onCheckedChange={(next) =>
-                              next ? pick(code) : onUnpick?.(code)
-                            }
-                          />
-                          <ItemContent className="min-w-0">
-                            <ItemTitle className="line-clamp-none">
-                              {code.display}
-                            </ItemTitle>
-                          </ItemContent>
-                        </label>
-                      </Item>
-                      {star && (
-                        <div className="absolute end-1 top-1/2 -translate-y-1/2">
-                          {star}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </FieldSet>
-          ),
-        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </FieldSet>
+            )}
+          </div>
+        ))}
         {searchQuery.isFetching && !listed && (
           <p
             role="status"
