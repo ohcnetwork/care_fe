@@ -561,7 +561,7 @@ export function MedicationRequestMobile({
         return (
           <>
             <MobileDrawerHeader
-              title={t("sos_for")}
+              title={t("reason_for_sos")}
               description={description}
               onBack={
                 guided ? () => back("reason", step, instruction) : undefined

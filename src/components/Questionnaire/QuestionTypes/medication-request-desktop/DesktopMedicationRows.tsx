@@ -469,13 +469,16 @@ export function DesktopMedicationRows({
           <TableCell
             data-col="note"
             colSpan={DOSE_COLUMNS}
-            className="border-t align-top whitespace-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:p-0"
+            // The active row's ring is drawn inside its edge, on this cell's
+            // end and bottom: a little more room there keeps the fields as
+            // far from it as from the column line at the start.
+            className="border-t align-top whitespace-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:p-0 @4xl:in-data-active:pe-3 @4xl:in-data-active:pb-3"
           >
             <div className="flex flex-col gap-2">
               {asNeededSteps.map(({ instruction, step }) => {
                 const label = multiple
-                  ? `${t("sos_for")} · ${t("dosage_step_number", { number: step + 1 })}`
-                  : t("sos_for");
+                  ? `${t("reason_for_sos")} · ${t("dosage_step_number", { number: step + 1 })}`
+                  : t("reason_for_sos");
                 const reason = instruction.as_needed_for?.display;
                 // Out of focus, a chosen reason is a line of text, as the note.
                 if (reason && !active && reasonOpen !== step) {
