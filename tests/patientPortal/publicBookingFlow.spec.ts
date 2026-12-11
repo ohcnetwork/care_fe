@@ -227,7 +227,7 @@ test.describe("Patient booking flow", () => {
     ).toBeVisible();
   });
 
-  test("starts with the patient chosen in the account menu", async ({
+  test("starts with the patient chosen on the profile page", async ({
     page,
     request,
   }) => {
@@ -236,15 +236,14 @@ test.describe("Patient booking flow", () => {
       request,
       2,
     );
-    const [first, second] = patients;
+    const [, second] = patients;
 
+    await page.goto("/patient/profile");
+    await page.getByRole("radio", { name: new RegExp(second.name) }).click();
+    await expect(
+      page.getByRole("radio", { name: new RegExp(second.name) }),
+    ).toHaveAttribute("aria-checked", "true");
     await page.goto(`${booking}/book-appointment?date=${day}`);
-    await page
-      .getByRole("button", { name: first.name.split(" ")[0] })
-      .first()
-      .click();
-    await page.getByRole("menuitemradio", { name: second.name }).click();
-    await page.keyboard.press("Escape");
     await chooseSchedule(page, scheduleName);
     await slotButton(page, slots[0]).click();
     await primary(page, "Continue").click();
