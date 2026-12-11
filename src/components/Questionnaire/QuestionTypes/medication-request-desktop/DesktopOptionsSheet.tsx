@@ -3,7 +3,7 @@ import { RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
+import { DatePickerSingle } from "@/components/ui/date-picker-single";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   Select,
@@ -44,6 +44,23 @@ import {
 export interface OptionsTarget {
   index: number;
   step: number;
+}
+
+/**
+ * The picked day at the time of day the order had, so changing the date
+ * keeps it; never later than now, as an order can't be authored ahead.
+ */
+function onDay(day: Date, previous?: string): Date {
+  const time = previous ? new Date(previous) : new Date();
+  const next = new Date(day);
+  next.setHours(
+    time.getHours(),
+    time.getMinutes(),
+    time.getSeconds(),
+    time.getMilliseconds(),
+  );
+  const now = new Date();
+  return next > now ? now : next;
 }
 
 const ADMINISTRATION = [
@@ -91,13 +108,9 @@ export function DesktopOptionsSheet({
   const locked =
     !medication || !!medication.id || !!disabled || isInactive(medication);
 
-  const stepLabel = (entry: MedicationRequestDosageInstruction, at: number) =>
-    [
-      t("dosage_step_number", { number: at + 1 }),
-      summarizeDose(entry),
-      formatFrequency(entry),
-      formatDuration(entry),
-    ]
+  /** A dose line's dose, frequency and duration: "1 tablet · 1-0-1 · 5 days". */
+  const stepSummary = (entry: MedicationRequestDosageInstruction) =>
+    [summarizeDose(entry), formatFrequency(entry), formatDuration(entry)]
       .filter(Boolean)
       .join(" · ");
 
@@ -187,10 +200,9 @@ export function DesktopOptionsSheet({
               </div>
               <FieldGroup>
                 {medication.dosage_instruction.length > 1 && (
+                  // Which dose line the fields below are for.
                   <Field>
-                    <FieldLabel htmlFor={`${id}-step`}>
-                      {t("dosage")}
-                    </FieldLabel>
+                    <FieldLabel htmlFor={`${id}-step`}>{t("dose")}</FieldLabel>
                     <Select
                       value={String(step)}
                       onValueChange={(value: string) =>
@@ -200,13 +212,39 @@ export function DesktopOptionsSheet({
                         })
                       }
                     >
-                      <SelectTrigger id={`${id}-step`} className="w-full">
-                        <SelectValue />
+                      <SelectTrigger
+                        id={`${id}-step`}
+                        className="w-full overflow-hidden py-0 pl-0"
+                      >
+                        <SelectValue className="self-stretch">
+                          {(value: string) => (
+                            <>
+                              <span className="bg-soft-background flex shrink-0 items-center self-stretch border-e px-3 font-medium">
+                                {t("dosage_step_number", {
+                                  number: Number(value) + 1,
+                                })}
+                              </span>
+                              <span className="truncate ps-1.5">
+                                {stepSummary(
+                                  medication.dosage_instruction[Number(value)],
+                                ) || (
+                                  <span className="text-muted-foreground">
+                                    {t("no_dose")}
+                                  </span>
+                                )}
+                              </span>
+                            </>
+                          )}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {medication.dosage_instruction.map((entry, at) => (
-                          <SelectItem key={at} value={String(at)}>
-                            {stepLabel(entry, at)}
+                          <SelectItem
+                            key={at}
+                            value={String(at)}
+                            description={stepSummary(entry) || t("no_dose")}
+                          >
+                            {t("dosage_step_number", { number: at + 1 })}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -255,20 +293,29 @@ export function DesktopOptionsSheet({
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel>{t("authored_on")}</FieldLabel>
-                  <CombinedDatePicker
+                  <FieldLabel id={`${id}-authored-on-label`}>
+                    {t("authored_on")}
+                  </FieldLabel>
+                  <DatePickerSingle
                     value={
                       medication.authored_on
                         ? new Date(medication.authored_on)
                         : undefined
                     }
                     onChange={(date) =>
+                      date &&
                       onUpdate(target.index, {
-                        authored_on: date?.toISOString(),
+                        authored_on: onDay(
+                          date,
+                          medication.authored_on,
+                        ).toISOString(),
                       })
                     }
                     disabled={locked}
-                    blockDate={(date) => date > new Date()}
+                    disableFuture
+                    clearable={false}
+                    aria-labelledby={`${id}-authored-on-label`}
+                    className="w-full min-w-0"
                   />
                 </Field>
                 <Field>

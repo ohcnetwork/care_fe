@@ -78,6 +78,8 @@ interface DesktopMedicationRowsProps {
   active: boolean;
   /** Left by a click still in progress: an empty note stays until it ends. */
   noteHeld: boolean;
+  /** The dose line the More options sheet shows, if it shows this medicine. */
+  optionsStep: number | null;
   /** Shows "Already in the list" on the medicine for a moment. */
   duplicate: boolean;
   disabled?: boolean;
@@ -103,6 +105,7 @@ export function DesktopMedicationRows({
   idPrefix,
   active,
   noteHeld,
+  optionsStep,
   duplicate,
   disabled,
   inactive,
@@ -205,12 +208,21 @@ export function DesktopMedicationRows({
         const prefix = `dosage_instruction[${step}]`;
         const periodIssue = getCopiedPeriodIssue(medication, step);
         const durationError = errorFor(`${prefix}.duration`);
+        // Of several dose lines, the one the options sheet shows is marked:
+        // its own cells, as the name beside it spans the other lines too.
+        const shown = multiple && optionsStep === step;
+        const shownCell =
+          shown &&
+          "bg-primary-100 @max-4xl:bg-transparent dark:bg-primary-900 dark:@max-4xl:bg-transparent";
+        const lineCell = cn(cellClassName, shownCell);
         return (
           <TableRow
             key={step}
             className={cn(
               "border-b-0 hover:bg-transparent @max-4xl:relative @max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:p-3",
               step > 0 && "border-t border-dashed",
+              // Stacked, the line is a box of its own.
+              shown && "@max-4xl:bg-primary-100 dark:@max-4xl:bg-primary-900",
             )}
           >
             {step === 0 && (
@@ -266,7 +278,7 @@ export function DesktopMedicationRows({
               // room for the line's buttons in the corner.
               <TableCell
                 className={cn(
-                  cellClassName,
+                  lineCell,
                   "text-muted-foreground hidden text-sm font-medium @max-4xl:col-span-full @max-4xl:block @max-4xl:pe-26",
                   step === 0 && "@max-4xl:-mb-2",
                 )}
@@ -274,10 +286,7 @@ export function DesktopMedicationRows({
                 {t("dosage_step_number", { number: step + 1 })}
               </TableCell>
             )}
-            <TableCell
-              data-col="dose"
-              className={cn(cellClassName, columnBorder)}
-            >
+            <TableCell data-col="dose" className={cn(lineCell, columnBorder)}>
               <StackedLabel>{t("dose")}</StackedLabel>
               <div className="flex items-start gap-1">
                 <div className="min-w-0 flex-1">
@@ -311,7 +320,7 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="frequency"
-              className={cn(cellClassName, columnBorder)}
+              className={cn(lineCell, columnBorder)}
             >
               <StackedLabel>{t("frequency")}</StackedLabel>
               <DosageFrequencyInput
@@ -328,7 +337,7 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="duration"
-              className={cn(cellClassName, columnBorder)}
+              className={cn(lineCell, columnBorder)}
             >
               <StackedLabel>{t("duration")}</StackedLabel>
               <DurationInput
@@ -360,7 +369,7 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="instructions"
-              className={cn(cellClassName, columnBorder)}
+              className={cn(lineCell, columnBorder)}
             >
               <StackedLabel>{t("instructions")}</StackedLabel>
               <DesktopInstructionsCell
@@ -376,7 +385,10 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="actions"
-              className="text-end align-top @max-4xl:absolute @max-4xl:end-2 @max-4xl:top-2 @max-4xl:p-0"
+              className={cn(
+                "text-end align-top @max-4xl:absolute @max-4xl:end-2 @max-4xl:top-2 @max-4xl:p-0",
+                shownCell,
+              )}
             >
               <div className="flex justify-end gap-1">
                 <Tooltip>
@@ -388,6 +400,9 @@ export function DesktopMedicationRows({
                       data-options-step={`${idPrefix}-${step}`}
                       aria-label={`${t("more_options")}, ${lineLabel(step)}`}
                       aria-haspopup="dialog"
+                      aria-expanded={optionsStep === step}
+                      // The line whose options the sheet shows.
+                      className="aria-expanded:ring-primary aria-expanded:ring-2"
                       onClick={(event) =>
                         onOpenOptions(step, event.currentTarget)
                       }

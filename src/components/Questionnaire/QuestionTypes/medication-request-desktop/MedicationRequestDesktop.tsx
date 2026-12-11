@@ -509,6 +509,9 @@ export function MedicationRequestDesktop({
                 inactive={isInactive(medication)}
                 errorFor={errorFor(index)}
                 noteHeld={heldIndex === index}
+                optionsStep={
+                  optionsTarget?.index === index ? optionsTarget.step : null
+                }
                 onActivate={() => activate(index)}
                 onUpdate={(updates) => onUpdate(index, updates)}
                 onAddStep={() => addStep(index)}
