@@ -78,6 +78,8 @@ const LOAD_PAGE = "load-page";
 /** A tier of a search still on its way: its row says so, in its place. */
 const SEARCHING_PRODUCTS = "searching:products";
 const SEARCHING_CATALOG = "searching:catalog";
+/** The categories failed to load: a row that tries again. */
+const RETRY_CATEGORIES = "retry-categories";
 
 interface PickerGroup {
   value: string;
@@ -96,11 +98,11 @@ function BackHeader({
   onBack: () => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5 border-b p-2 text-sm font-medium">
+    <div className="flex items-center gap-1.5 border-b p-1 text-sm font-medium">
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon"
         aria-label={label}
         onPointerDown={(event) => event.preventDefault()}
         onClick={(event) => {
@@ -220,6 +222,12 @@ export function DesktopMedicationPicker({
       )
     : levelCategories;
   const folders = foldersOn && !search.trim() ? levelCategories : [];
+  // Where the categories would be, a failed request leaves a row to retry:
+  // without them, the products are not listed either.
+  const retryCategories =
+    categoriesQuery.isError &&
+    !categoriesQuery.isFetching &&
+    (browsing || (foldersOn && !search.trim()));
   // Without categories (or a facility to have them), every product is listed.
   const listAll =
     !facilityId ||
@@ -320,10 +328,12 @@ export function DesktopMedicationPicker({
     ? [
         {
           value: "categories",
-          items: [
-            ...(parent && !filterSearch ? [SHOW_ALL] : []),
-            ...categories.map((category) => `${CATEGORY}${category.slug}`),
-          ],
+          items: retryCategories
+            ? [RETRY_CATEGORIES]
+            : [
+                ...(parent && !filterSearch ? [SHOW_ALL] : []),
+                ...categories.map((category) => `${CATEGORY}${category.slug}`),
+              ],
         },
       ]
     : [
@@ -335,7 +345,9 @@ export function DesktopMedicationPicker({
         ...(productsSearching
           ? [{ value: "products-searching", items: [SEARCHING_PRODUCTS] }]
           : []),
-        ...categoryGroup("folders", folders),
+        ...(retryCategories
+          ? [{ value: "folders", items: [RETRY_CATEGORIES] }]
+          : categoryGroup("folders", folders)),
         ...groups
           .filter((group) => !isPinned(group) && group.key !== "catalog")
           .map(medicineGroup),
@@ -433,6 +445,11 @@ export function DesktopMedicationPicker({
       morePages.loadMore();
       return;
     }
+    if (value === RETRY_CATEGORIES) {
+      stayOpen();
+      categoriesQuery.refetch();
+      return;
+    }
     if (value.startsWith(CATEGORY)) {
       const slug = value.slice(CATEGORY.length);
       const category =
@@ -464,12 +481,13 @@ export function DesktopMedicationPicker({
   };
 
   const toggleStar = (row: MedicationResultRow) => {
-    if (!row.onToggleStar) return;
-    row.onToggleStar();
-    setAnnouncement(
-      t(row.starred ? "medication_unstarred" : "medication_starred", {
-        name: row.title,
-      }),
+    // Said once the server has it: a failed request changes nothing.
+    row.onToggleStar?.(() =>
+      setAnnouncement(
+        t(row.starred ? "medication_unstarred" : "medication_starred", {
+          name: row.title,
+        }),
+      ),
     );
   };
 
@@ -685,6 +703,19 @@ export function DesktopMedicationPicker({
         </ComboboxItem>
       );
     }
+    if (value === RETRY_CATEGORIES) {
+      // Retried when picked, as a row: Enter or a click.
+      return (
+        <ComboboxItem
+          key={value}
+          value={value}
+          className="text-destructive min-h-12 gap-3 md:min-h-10"
+        >
+          <RotateCcw aria-hidden="true" />
+          {t("load_categories_failed")}
+        </ComboboxItem>
+      );
+    }
     if (value === SHOW_ALL) {
       return (
         <ComboboxItem
@@ -730,10 +761,11 @@ export function DesktopMedicationPicker({
   };
 
   const status = browsing
-    ? categoriesQuery.isLoading
+    ? categoriesQuery.isLoading ||
+      (categoriesQuery.isError && categoriesQuery.isFetching)
       ? "loading"
-      : categoriesQuery.isError
-        ? "error"
+      : retryCategories
+        ? null
         : !categories.length
           ? "no_categories"
           : null
@@ -978,7 +1010,7 @@ export function DesktopMedicationPicker({
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
             <Trans
               i18nKey="valueset_enter_hint"
-              components={{ keys: <Kbd>Enter</Kbd> }}
+              components={{ keys: <Kbd>{t("key_enter")}</Kbd> }}
             />
             <span aria-hidden="true">·</span>
             <Trans

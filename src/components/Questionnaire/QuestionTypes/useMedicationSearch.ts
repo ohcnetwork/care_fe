@@ -58,7 +58,8 @@ export interface MedicationResultRow {
   /** Already in the request. */
   listed: boolean;
   starred: boolean;
-  onToggleStar?: () => void;
+  /** Stars or unstars it; `onSuccess` once the server has the change. */
+  onToggleStar?: (onSuccess: () => void) => void;
   onPick: () => void;
 }
 
@@ -325,12 +326,11 @@ export function useMedicationSearch({
       source: "product",
       listed: isProductListed(product),
       starred,
-      onToggleStar: () =>
-        productListMutation.mutate({
-          product,
-          list: "favorites",
-          remove: starred,
-        }),
+      onToggleStar: (onSuccess) =>
+        productListMutation.mutate(
+          { product, list: "favorites", remove: starred },
+          { onSuccess },
+        ),
       onPick: () => {
         productListMutation.mutate({ product, list: "recent" });
         onPickProduct(product);
@@ -352,9 +352,10 @@ export function useMedicationSearch({
       listed: isCodeListed(code),
       starred,
       onToggleStar: canMutatePreferences
-        ? () =>
+        ? (onSuccess) =>
             (starred ? removeFavouriteMutation : addFavouriteMutation).mutate(
               option,
+              { onSuccess },
             )
         : undefined,
       onPick: () => {

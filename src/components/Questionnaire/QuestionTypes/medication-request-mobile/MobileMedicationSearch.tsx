@@ -402,11 +402,13 @@ export function MobileMedicationSearch({
   };
 
   const toggleStar = (row: ResultRow) => {
-    row.onToggleStar?.();
-    setAnnouncement(
-      t(row.starred ? "medication_unstarred" : "medication_starred", {
-        name: row.title,
-      }),
+    // Said once the server has it: a failed request changes nothing.
+    row.onToggleStar?.(() =>
+      setAnnouncement(
+        t(row.starred ? "medication_unstarred" : "medication_starred", {
+          name: row.title,
+        }),
+      ),
     );
   };
 

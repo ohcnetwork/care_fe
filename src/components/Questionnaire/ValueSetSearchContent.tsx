@@ -493,7 +493,7 @@ export default function ValueSetSearchContent({
             <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
               <Trans
                 i18nKey={enterHintKey ?? "valueset_enter_hint"}
-                components={{ keys: <Kbd>Enter</Kbd> }}
+                components={{ keys: <Kbd>{t("key_enter")}</Kbd> }}
               />
               {canStar && (
                 <>

@@ -2960,6 +2960,7 @@
   "linked_patient_details": "Linked Patient Details",
   "list": "List",
   "live": "Live",
+  "load_categories_failed": "Couldn't load the categories. Try again",
   "load_from_order": "Load from order",
   "load_more": "Load More",
   "load_more_failed": "Couldn't load more. Try again",
