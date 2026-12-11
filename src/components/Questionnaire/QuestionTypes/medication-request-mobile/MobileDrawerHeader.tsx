@@ -14,7 +14,10 @@ interface MobileDrawerHeaderProps {
   /** Shown as a back arrow before the title, e.g. to the previous step. */
   onBack?: () => void;
   backLabel?: string;
-  /** A close button at the end, for a sheet with no footer to finish it. */
+  /**
+   * A close button at the end, on by default: every drawer of the form can
+   * be left without picking, not only by swiping it down.
+   */
   showCloseButton?: boolean;
 }
 
@@ -23,7 +26,7 @@ export function MobileDrawerHeader({
   description,
   onBack,
   backLabel,
-  showCloseButton,
+  showCloseButton = true,
 }: MobileDrawerHeaderProps) {
   return (
     <DrawerHeader
