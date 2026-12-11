@@ -1,4 +1,4 @@
-import { CalendarPlus, CalendarX, History } from "lucide-react";
+import { CalendarPlus, CalendarX, History, UserRound } from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
+
+import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { useQueryParams } from "@/lib/router/queryParams";
 import { patientVisitsSearch } from "@/lib/router/search/patient";
@@ -64,6 +66,9 @@ export default function PatientVisits() {
   const { selectedPatient, scheduled, past, isLoading, isError, refetch } =
     usePatientAppointments();
   const [{ tab }] = useQueryParams(patientVisitsSearch);
+  const patientContext = usePatientContext();
+  const isPatientsError = !!patientContext?.isPatientsError;
+  const isLoadingPatients = !patientContext?.patients && !isPatientsError;
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 py-6 md:py-8">
@@ -84,7 +89,21 @@ export default function PatientVisits() {
         </ButtonLink>
       </div>
 
-      {isLoading ? (
+      {isPatientsError ? (
+        <EmptyState
+          className="rounded-xl border border-dashed bg-card"
+          icon={<UserRound className="size-6 text-muted-foreground" />}
+          title={t("could_not_load_patients")}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => patientContext?.refetchPatients()}
+            >
+              {t("retry")}
+            </Button>
+          }
+        />
+      ) : isLoading || isLoadingPatients ? (
         <div className="space-y-3">
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-24 w-full rounded-xl" />

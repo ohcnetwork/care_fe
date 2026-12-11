@@ -171,11 +171,12 @@ test.describe("Signed-in patient", () => {
   test("/login ignores a redirect whose path leaves the site", async ({
     page,
     request,
+    baseURL,
   }) => {
     await signInAsPatient(page, request);
-    const target = new URL("//example.com/x", "http://localhost:4000");
+    const target = `${new URL(baseURL ?? "").origin}//example.com/x`;
 
-    await page.goto(`/login?${new URLSearchParams({ redirect: target.href })}`);
+    await page.goto(`/login?${new URLSearchParams({ redirect: target })}`);
 
     await expect(page).toHaveURL(/\/patient\/home$/);
   });

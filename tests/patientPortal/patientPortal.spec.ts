@@ -138,6 +138,32 @@ test.describe("Patient profile on a phone", () => {
 });
 
 test.describe("Patient home and visits", () => {
+  test("visits says so when the people cannot be loaded", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+    await page.route(/\/api\/v1\/otp\/patient\/(\?.*)?$/, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { detail: "error" } })
+        : route.continue(),
+    );
+
+    await page.goto("/patient/visits");
+
+    await expect(
+      page.getByText("Could not load the people on this number."),
+    ).toBeVisible();
+    await expect(page.getByText("No upcoming appointments")).toHaveCount(0);
+
+    await page.unrouteAll();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByRole("tab", { name: /Upcoming/ })).toBeVisible();
+  });
+
   test("greets the patient and shows the next appointment", async ({
     page,
     request,
