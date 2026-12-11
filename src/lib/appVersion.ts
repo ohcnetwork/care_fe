@@ -3,6 +3,7 @@ import { clearScheduleServiceTypeCache } from "@/atoms/scheduleServiceTypeAtom";
 import { clearQueryPersistenceCache } from "@/Utils/request/queryClient";
 
 import queryClient from "@/Utils/request/queryClient";
+import { setLocalStorageItem } from "@/Utils/storage";
 
 // Constants
 export const APP_VERSION_KEY = "app-version";
@@ -39,18 +40,22 @@ export function getStoredVersionInfo(): AppVersionInfo | null {
 }
 
 /**
- * Set version info in localStorage
+ * Set version info in localStorage. Returns whether both values were saved.
  */
-export function setStoredVersionInfo(info: AppVersionInfo): void {
-  localStorage.setItem(APP_VERSION_KEY, info.version);
-  localStorage.setItem(APP_LAST_UPDATED_KEY, info.lastUpdatedAt);
+export function setStoredVersionInfo(info: AppVersionInfo): boolean {
+  const savedVersion = setLocalStorageItem(APP_VERSION_KEY, info.version);
+  const savedLastUpdated = setLocalStorageItem(
+    APP_LAST_UPDATED_KEY,
+    info.lastUpdatedAt,
+  );
+  return savedVersion && savedLastUpdated;
 }
 
 /**
  * Mark that the app was just updated (for showing success toast after reload)
  */
 export function setAppUpdatedFlag(): void {
-  localStorage.setItem(APP_UPDATED_KEY, "true");
+  setLocalStorageItem(APP_UPDATED_KEY, "true");
 }
 
 /**
@@ -108,14 +113,23 @@ export async function clearAllCaches(): Promise<void> {
 }
 
 /**
- * Perform app update: clear caches, set flag, and reload
+ * Perform app update: clear caches, set flag, and reload.
+ *
+ * An automatic update skips the reload, and returns false, if the new version
+ * could not be saved; otherwise the reloaded page would start the same update
+ * again, forever.
  */
-export async function performAppUpdate(newVersion: string): Promise<void> {
+export async function performAppUpdate(
+  newVersion: string,
+  { automatic = false }: { automatic?: boolean } = {},
+): Promise<boolean> {
   await clearAllCaches();
-  setStoredVersionInfo({
+  const saved = setStoredVersionInfo({
     version: newVersion,
     lastUpdatedAt: new Date().toISOString(),
   });
-  setAppUpdatedFlag();
+  if (!saved && automatic) return false;
+  if (saved) setAppUpdatedFlag();
   window.location.reload();
+  return true;
 }

@@ -13,6 +13,7 @@ import { LocalStorageKeys } from "@/common/constants";
 
 import { useQueryParams } from "@/lib/router/queryParams";
 import { loginPageSearch } from "@/lib/router/search/auth";
+import { setLocalStorageItem } from "@/Utils/storage";
 
 type LoginMode = "staff" | "patient";
 
@@ -32,7 +33,7 @@ const Login = ({ forgot = false }: LoginProps) => {
 
   // Remembered so the landing page's sign-in button reopens the same tab.
   useEffect(() => {
-    localStorage.setItem(LocalStorageKeys.loginPreference, activeMode);
+    setLocalStorageItem(LocalStorageKeys.loginPreference, activeMode);
   }, [activeMode]);
 
   const staffPanel = forgotPassword ? (

@@ -937,6 +937,7 @@
   "branding": "Branding",
   "breadcrumb": "Breadcrumb",
   "breathe": "Breathe",
+  "browser_storage_full": "Your browser's storage for this site is full or unavailable. Clear this site's data in your browser settings, then try again.",
   "built_in": "Built-in",
   "bulk_bed_creation_info": "You are about to create multiple beds. Each bed will have a unique name based on the beds names you provided.",
   "by": "by",

@@ -1,3 +1,5 @@
+import { setLocalStorageItem } from "@/Utils/storage";
+
 type Filters = Record<string, unknown>;
 
 /**
@@ -44,7 +46,7 @@ const set = (filters: Filters, blacklist?: string[], key?: string) => {
   filters = clean(filters, blacklist);
 
   if (Object.keys(filters).length) {
-    localStorage.setItem(key, JSON.stringify(filters));
+    setLocalStorageItem(key, JSON.stringify(filters));
   } else {
     invalidate(key);
   }

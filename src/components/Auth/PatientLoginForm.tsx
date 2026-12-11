@@ -26,6 +26,7 @@ import { otpErrorMessages } from "@/components/Auth/otpErrorMessages";
 import { useAuthContext } from "@/hooks/useAuthUser";
 
 import mutate from "@/Utils/request/mutate";
+import { isStorageWriteError } from "@/Utils/storage";
 import { LoginByOtpResponse, OTP_LENGTH } from "@/types/otp/otp";
 import otpApi from "@/types/otp/otpApi";
 
@@ -68,14 +69,20 @@ export function PatientLoginForm() {
   const { mutate: verifyOtp, isPending: isVerifyingOtp } = useMutation({
     mutationFn: mutate(otpApi.login, { silent: true }),
     onSuccess: (response: LoginByOtpResponse) => {
-      patientLogin(
-        {
-          token: response.access,
-          phoneNumber: phone,
-          createdAt: new Date().toISOString(),
-        },
-        "/patient/home",
-      );
+      try {
+        patientLogin(
+          {
+            token: response.access,
+            phoneNumber: phone,
+            createdAt: new Date().toISOString(),
+          },
+          "/patient/home",
+        );
+      } catch (error) {
+        // The code was right, but the browser refused to save the session.
+        if (!isStorageWriteError(error)) throw error;
+        setOtpError(t("browser_storage_full"));
+      }
     },
     onError: (error) => {
       const messages = otpErrorMessages(error);

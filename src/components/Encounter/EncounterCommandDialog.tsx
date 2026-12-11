@@ -28,10 +28,11 @@ import {
   ShieldAlert,
   Users,
 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
+import { setLocalStorageItem } from "@/Utils/storage";
 import { useCareAppTabs, useCareApps } from "@/hooks/useCareApps";
 import { navigate } from "@/lib/router/navigate";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
@@ -273,19 +274,25 @@ export function EncounterCommandDialog({
     [buildEncounterUrl, actions, encounter, historyTab],
   );
 
+  // Storage holds every tab's picks while saving works; once a save fails it
+  // goes stale, so this tab's own list takes over.
+  const isSavingRecentRef = useRef(true);
   const addRecentAction = useCallback(
     (actionId: string): void => {
-      const currentRecent = getRecentActions();
-      const filteredRecent = currentRecent.filter((id) => id !== actionId);
-      const updatedRecent = [actionId, ...filteredRecent].slice(
-        0,
-        MAX_RECENT_ACTIONS,
+      const base = isSavingRecentRef.current
+        ? getRecentActions()
+        : recentActionsState;
+      const updatedRecent = [
+        actionId,
+        ...base.filter((id) => id !== actionId),
+      ].slice(0, MAX_RECENT_ACTIONS);
+      isSavingRecentRef.current = setLocalStorageItem(
+        STORAGE_KEY,
+        JSON.stringify(updatedRecent),
       );
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecent));
       setRecentActionsState(updatedRecent);
     },
-    [getRecentActions],
+    [getRecentActions, recentActionsState],
   );
 
   const recentActions = recentActionsState;
