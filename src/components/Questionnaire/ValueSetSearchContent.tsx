@@ -2,7 +2,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Command as CommandPrimitive } from "cmdk";
 import { Star, XIcon } from "lucide-react";
 import {
-  Fragment,
   useId,
   useLayoutEffect,
   useRef,
@@ -24,9 +23,17 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  popoverList,
+  popoverListAction,
+  popoverListGroup,
+  popoverListHeader,
+  popoverListItem,
+  popoverListItemWithAction,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVariantChooser";
@@ -208,10 +215,11 @@ const Item = ({
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
         data-checked={checked || undefined}
         // CommandItem ends in a check, shown for the picker's value only;
-        // hidden otherwise, it would leave a gap after the badge. The end
-        // keeps room for the star (pr, to override the item's own padding).
+        // hidden otherwise, it would leave a gap after the badge.
         className={cn(
-          "min-w-0 flex-1 cursor-pointer gap-3 py-1.5 pr-12",
+          popoverListItem,
+          popoverListItemWithAction,
+          "min-w-0 flex-1 cursor-pointer",
           checked
             ? "bg-primary/5 [&>svg:last-child]:size-5 [&>svg:last-child]:text-primary"
             : "[&>svg:last-child]:hidden",
@@ -257,7 +265,7 @@ const Item = ({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         aria-label={t(
           isFavourite ? "remove_from_favorites" : "add_to_favorites",
         )}
@@ -273,7 +281,10 @@ const Item = ({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
-        className="absolute end-1 text-muted-foreground hover:text-foreground"
+        className={cn(
+          popoverListAction,
+          "text-muted-foreground hover:text-foreground",
+        )}
       >
         <Star className={cn(isFavourite && "fill-current text-warning-500")} />
       </Button>
@@ -283,13 +294,7 @@ const Item = ({
 
 /** A group's name. */
 function GroupLabel({ children }: { children: string }) {
-  return (
-    <div className="flex min-h-8 items-center px-2">
-      <span className="text-xs font-medium text-muted-foreground">
-        {children}
-      </span>
-    </div>
-  );
+  return <div className={popoverListLabel}>{children}</div>;
 }
 
 export default function ValueSetSearchContent({
@@ -431,7 +436,11 @@ export default function ValueSetSearchContent({
   });
   const groups = [
     chosen && (
-      <CommandGroup key="selected" data-testid="valueset-selected">
+      <CommandGroup
+        key="selected"
+        className={popoverListGroup}
+        data-testid="valueset-selected"
+      >
         <GroupLabel>{t("selected")}</GroupLabel>
         <Item
           {...itemProps(chosen)}
@@ -441,7 +450,11 @@ export default function ValueSetSearchContent({
       </CommandGroup>
     ),
     favourites.length > 0 && (
-      <CommandGroup key="starred" data-testid="valueset-starred">
+      <CommandGroup
+        key="starred"
+        className={popoverListGroup}
+        data-testid="valueset-starred"
+      >
         <GroupLabel>{t("starred")}</GroupLabel>
         {favourites.map((option) => (
           <Item
@@ -453,7 +466,11 @@ export default function ValueSetSearchContent({
       </CommandGroup>
     ),
     recents.length > 0 && (
-      <CommandGroup key="recent" data-testid="valueset-search-results">
+      <CommandGroup
+        key="recent"
+        className={popoverListGroup}
+        data-testid="valueset-search-results"
+      >
         <GroupLabel>{t("recently_used")}</GroupLabel>
         {recents.map((option) => (
           <Item
@@ -475,7 +492,11 @@ export default function ValueSetSearchContent({
       </div>
     ) : (
       results.length > 0 && (
-        <CommandGroup key="results" data-testid="valueset-search-results">
+        <CommandGroup
+          key="results"
+          className={popoverListGroup}
+          data-testid="valueset-search-results"
+        >
           <GroupLabel>{t("results")}</GroupLabel>
           {results.map((option) => (
             <Item
@@ -527,9 +548,7 @@ export default function ValueSetSearchContent({
       <CommandList
         ref={listRef}
         className={cn(
-          // The scrollbar gutter on both edges keeps the rows centred
-          // whether or not the scrollbar takes up room.
-          "overflow-y-auto px-0 py-1 scrollbar-gutter-both",
+          popoverList,
           // As tall as its options, up to 24rem (16rem compact), and less
           // when the popover has less room (it is capped at the space left
           // on screen).
@@ -543,12 +562,8 @@ export default function ValueSetSearchContent({
             <p className="p-4 text-sm text-gray-500">{t("no_results_found")}</p>
           </CommandEmpty>
         )}
-        {groups.map((group, index) => (
-          <Fragment key={index}>
-            {index > 0 && <CommandSeparator alwaysRender className="my-1" />}
-            {group}
-          </Fragment>
-        ))}
+        {/* Each group after the first starts with a border. */}
+        {groups}
       </CommandList>
 
       {(showFooter || footerAction) && (
@@ -645,8 +660,9 @@ export default function ValueSetSearchContent({
               )}
             </div>
           )}
-          <div className="border-b shadow-2xs">
+          <div className={popoverListHeader}>
             <CommandInput
+              wrapperClassName="p-0 md:p-0"
               ref={inputRef}
               placeholder={placeholder}
               onValueChange={onSearchChange}
