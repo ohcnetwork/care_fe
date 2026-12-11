@@ -527,7 +527,9 @@ export default function ValueSetSearchContent({
       <CommandList
         ref={listRef}
         className={cn(
-          "overflow-y-auto p-1",
+          // The scrollbar gutter on both edges keeps the rows centred
+          // whether or not the scrollbar takes up room.
+          "overflow-y-auto px-0 py-1 scrollbar-gutter-both",
           // As tall as its options, up to 24rem (16rem compact), and less
           // when the popover has less room (it is capped at the space left
           // on screen).
