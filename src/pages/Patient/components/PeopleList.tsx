@@ -65,12 +65,14 @@ export function PeopleList({
   onSelect,
   onPick,
   addAction,
+  onAdd,
 }: {
   patients: PublicPatientRead[];
   selectedId?: string;
   onSelect: (patient: PublicPatientRead) => void;
   onPick?: (patient: PublicPatientRead) => void;
   addAction?: ReactNode;
+  onAdd?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -95,6 +97,7 @@ export function PeopleList({
       </RadioGroup>
       {addAction ?? (
         <ButtonLink
+          onClick={onAdd}
           variant="outline"
           className="h-auto w-full rounded-2xl border-dashed p-3.5 font-semibold text-primary-700 hover:border-primary-700 hover:bg-primary-50"
           to="/patient/profile/add"

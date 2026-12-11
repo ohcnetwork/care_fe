@@ -160,18 +160,39 @@ test.describe("Patient home and visits", () => {
       })
       .click();
 
+    const switcher = page.getByRole("button", {
+      name: `Switch patient: ${second.name}`,
+    });
     await expect(page).toHaveURL(/\/patient\/home$/);
-    await expect(
-      page.getByRole("heading", {
-        name: new RegExp(`, ${second.name.split(" ")[0]}$`),
-      }),
-    ).toBeVisible();
+    await expect(switcher).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/patient\/home$/);
+    await expect(switcher).toBeVisible();
+    expect(
+      await page.evaluate(() => localStorage.getItem("care_selected_patient")),
+    ).toBe(second.id);
+  });
+
+  test("Add a family member from the top bar closes the switcher", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    const first = await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+
+    await page.goto("/patient/visits");
+    await page
+      .getByRole("button", { name: `Switch patient: ${first.name}` })
+      .click();
+    const drawer = page.getByRole("dialog", { name: "Switch patient" });
+    await drawer.getByRole("link", { name: "Add a family member" }).click();
+
+    await expect(page).toHaveURL(/\/patient\/profile\/add$/);
+    await expect(drawer).toBeHidden();
     await expect(
-      page.getByRole("heading", {
-        name: new RegExp(`, ${second.name.split(" ")[0]}$`),
-      }),
+      page.getByRole("heading", { name: "Add a family member" }),
     ).toBeVisible();
   });
 

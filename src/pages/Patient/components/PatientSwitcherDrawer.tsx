@@ -53,6 +53,7 @@ export function PatientSwitcherDrawer({
             onSelect={onSelect}
             onPick={() => onOpenChange(false)}
             addAction={addAction}
+            onAdd={() => onOpenChange(false)}
           />
         </div>
       </DrawerContent>

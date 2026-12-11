@@ -210,8 +210,10 @@ export default function PublicPatientRegistration(
 
   // `isDirty` is true after empty fields report on mount, so count real changes.
   const appliedDefaultGeoOrg = useRef(false);
+  const pickedGeoOrg = useRef(false);
   useEffect(() => {
     if (!defaultGeoOrg || appliedDefaultGeoOrg.current) return;
+    if (pickedGeoOrg.current) return;
     appliedDefaultGeoOrg.current = true;
     if (form.getValues("geo_organization")) return;
     setSelectedGeoOrg(defaultGeoOrg);
@@ -439,6 +441,7 @@ export default function PublicPatientRegistration(
                         authToken={tokenData.token}
                         value={selectedGeoOrg}
                         onChange={(organization) => {
+                          pickedGeoOrg.current = true;
                           setSelectedGeoOrg(organization);
                           field.onChange(
                             organization && isGeoOrgValid(organization)
