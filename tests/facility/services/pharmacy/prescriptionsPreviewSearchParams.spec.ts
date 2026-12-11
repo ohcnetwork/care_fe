@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
 import {
+  addMedicationFromCatalog,
+  setDose,
+  setDuration,
+  setFrequency,
+} from "tests/helper/medicationRequest";
+import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
@@ -26,34 +32,11 @@ test.describe("Prescriptions preview search params", () => {
     await page.goto(
       `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/medication_request`,
     );
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add Medication/i })
-      .click();
-    await page.getByRole("tab", { name: "Medication" }).click();
-    await page
-      .getByPlaceholder(/Search Medications/i)
-      .fill("Senna 15 mg oral tablet");
-    await page
-      .getByRole("option", { name: "Senna 15 mg oral tablet", exact: true })
-      .click();
-    await page
-      .locator('input[placeholder="Enter a number..."]:not([disabled])')
-      // The unit is typed after the amount.
-      .fill("1 tablets");
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "eg. 1-0-1" })
-      .click();
-    await page.getByPlaceholder("Type eg. 1-0-1").fill("1-0-1");
-    await page.getByRole("option", { name: "1-0-1 (Twice a day)" }).click();
-    const duration = page.getByRole("textbox", { name: "Duration" });
-    await duration.click();
-    await duration.fill("2 days");
-    await page
-      .locator('[data-slot="popover-content"]')
-      .getByRole("button", { name: "2 days", exact: true })
-      .click();
+    const medication = "Senna 15 mg oral tablet";
+    await addMedicationFromCatalog(page, medication);
+    await setDose(page, medication, 2, "tablets");
+    await setFrequency(page, medication, "1-0-1", "1-0-1 (Twice a day)");
+    await setDuration(page, medication, "2 days");
     await submitAndExpectSuccess(page);
 
     const pharmacyPath = await openServiceLocation(

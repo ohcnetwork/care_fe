@@ -1,25 +1,18 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
+import {
+  addMedicationFromCatalog,
+  closeMedicationSearch,
+  setDose,
+  setDuration,
+  setFrequency,
+} from "tests/helper/medicationRequest";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-// Duration is a native input with plain <button> suggestions in the popover;
-// exact-match avoids catching the range / period action buttons. The popover
-// trigger wrapping the input is itself a button named by the typed value, so
-// the suggestion is scoped to the popover content.
-async function selectDuration(page: Page, duration: number, unit: string) {
-  const field = page.getByRole("textbox", { name: "Duration" });
-  await field.click();
-  await field.fill(`${duration} ${unit}`);
-  await page
-    .locator('[data-slot="popover-content"]')
-    .getByRole("button", { name: `${duration} ${unit}`, exact: true })
-    .click();
-}
 
 const INT_MAX = 70; // Arbitrary upper limit for integer fields
 const DOSAGE_UNITS = [
@@ -36,13 +29,13 @@ const DOSAGE_UNITS = [
 const DURATION_UNITS = ["days", "hours", "weeks", "months", "years"];
 
 const INTENT_OPTIONS = [
-  "proposal",
-  "plan",
-  "order",
-  "original order",
-  "reflex order",
-  "filler order",
-  "instance order",
+  "Proposal",
+  "Plan",
+  "Order",
+  "Original Order",
+  "Reflex Order",
+  "Filler Order",
+  "Instance Order",
 ];
 
 const medicationOptions = [
@@ -107,6 +100,22 @@ const methodOptions = [
   "Rinse",
 ];
 
+/**
+ * Opens a value set field of the options sheet and types into its search,
+ * once the search has taken focus (a frame after the list opens).
+ */
+async function searchValueSet(sheet: Locator, field: string, text: string) {
+  await sheet
+    .getByRole("combobox", { name: new RegExp(`^${field}`, "i") })
+    .click();
+  // The search is named by the field's placeholder ("Select site").
+  const search = sheet
+    .page()
+    .getByRole("combobox", { name: `Select ${field}`, exact: true });
+  await expect(search).toBeFocused();
+  await search.fill(text);
+}
+
 test.describe("Medication Request Questionnaire", () => {
   let facilityId: string;
   let patientId: string;
@@ -124,7 +133,7 @@ test.describe("Medication Request Questionnaire", () => {
     patientId = getPatientId();
     encounterId = getEncounterId();
     medicationName = faker.helpers.arrayElement(medicationOptions);
-    dosageQuantity = faker.number.int(INT_MAX);
+    dosageQuantity = faker.number.int({ min: 1, max: INT_MAX });
     dosageUnit = faker.helpers.arrayElement(DOSAGE_UNITS);
     frequencyData = faker.helpers.arrayElement(frequencies);
     durationUnit = faker.helpers.arrayElement(DURATION_UNITS);
@@ -137,98 +146,29 @@ test.describe("Medication Request Questionnaire", () => {
     await page.goto(questionnaireUrl);
   });
 
-  test("should add medication filling all fields and verify it appears in medication history", async ({
-    page,
-  }) => {
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add Medication/i })
-      .click();
-    await page.getByRole("tab", { name: "Medication" }).click();
-    await page.getByPlaceholder(/Search Medications/i).fill(medicationName);
-    await page
-      .getByRole("option", { name: medicationName, exact: true })
-      .click();
+  /** Adds the medicine with its dose, frequency and duration. */
+  async function addRequiredFields(page: Page) {
+    await addMedicationFromCatalog(page, medicationName);
+    await setDose(page, medicationName, dosageQuantity, dosageUnit);
+    await setFrequency(
+      page,
+      medicationName,
+      frequencyData.input,
+      frequencyData.display,
+    );
+    await setDuration(page, medicationName, `${duration} ${durationUnit}`);
+  }
 
-    await page
-      .locator('input[placeholder="Enter a number..."]:not([disabled])')
-      // The unit is typed after the amount.
-      .fill(`${dosageQuantity} ${dosageUnit}`);
-
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "eg. 1-0-1" })
-      .click();
-    await page.getByPlaceholder("Type eg. 1-0-1").fill(frequencyData.input);
-    await page.getByRole("option", { name: frequencyData.display }).click();
-
-    await selectDuration(page, duration, durationUnit);
-
-    // Select random additional instruction - target only enabled button
-    const instruction = faker.helpers.arrayElement(instructionOptions);
-
-    await page.getByTitle("Show Advanced Fields").first().click();
-    await page
-      .locator("button:not([disabled])")
-      .filter({ hasText: "No instructions selected" })
-      .click();
-    await page
-      .getByPlaceholder(/Select additional instructions/i)
-      .fill(instruction);
-    await page.getByRole("option", { name: instruction, exact: true }).click();
-
-    const route = faker.helpers.arrayElement(routeOptions);
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "Select Route" })
-      .click();
-    await page.getByPlaceholder(/Select Route/i).fill(route);
-    await page.getByRole("option", { name: route, exact: true }).click();
-
-    const site = faker.helpers.arrayElement(siteOptions);
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "Select site" })
-      .click();
-    await page.getByPlaceholder(/Select site/i).fill(site);
-    await page.getByRole("option", { name: site, exact: true }).click();
-
-    const method = faker.helpers.arrayElement(methodOptions);
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "Select method" })
-      .click();
-    await page.getByRole("option", { name: method, exact: true }).click();
-
-    // Select intent - scroll to the end horizontally and target only enabled combobox
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "order" })
-      .click();
-    const intent = faker.helpers.arrayElement(INTENT_OPTIONS);
-    await page.getByRole("option", { name: intent, exact: true }).click();
-
-    // Add notes - scroll to the end and target the active notes field
-    const notes = faker.lorem.sentence();
-    await page
-      .getByRole("textbox", { name: "Enter additional notes" })
-      .last()
-      .fill(notes);
-
-    await page.getByRole("button", { name: "Save Changes" }).click();
-
-    await expect(
-      page.getByText("Questionnaire submitted successfully"),
-    ).toBeVisible();
-
+  async function expectInMedicationHistory(page: Page) {
     await page.goto(questionnaireUrl);
+    await closeMedicationSearch(page);
     await page.getByRole("button", { name: "Medication History" }).click();
 
     const historyDialog = page.getByRole("dialog", {
       name: "Medication History",
     });
     await historyDialog.waitFor({ state: "visible" });
-    const medicationRow = page
+    const medicationRow = historyDialog
       .locator('[data-slot="table-body"] tr')
       .filter({ hasText: medicationName })
       .filter({ hasText: `${dosageQuantity} ${dosageUnit}` })
@@ -236,34 +176,89 @@ test.describe("Medication Request Questionnaire", () => {
       .filter({ hasText: `${duration} ${durationUnit}` });
 
     await expect(medicationRow).toBeVisible();
+  }
+
+  test("should add medication filling all fields and verify it appears in medication history", async ({
+    page,
+  }) => {
+    await addRequiredFields(page);
+
+    await test.step("Pick an instruction", async () => {
+      const instruction = faker.helpers.arrayElement(instructionOptions);
+      await page
+        .getByRole("combobox", {
+          name: new RegExp(`^Instructions, ${medicationName}:`),
+        })
+        .click();
+      await page
+        .getByRole("combobox", { name: "Search instructions" })
+        .fill(instruction);
+      await page
+        .getByRole("option", { name: instruction, exact: true })
+        .click();
+      await page.getByRole("button", { name: "Done" }).click();
+      await expect(
+        page.getByRole("combobox", {
+          name: `Instructions, ${medicationName}: ${instruction}`,
+        }),
+      ).toBeVisible();
+    });
+
+    await test.step("Set the route, site, method and intent", async () => {
+      await page
+        .getByRole("button", { name: `More options, ${medicationName}` })
+        .click();
+      const sheet = page.getByRole("dialog", { name: medicationName });
+
+      const route = faker.helpers.arrayElement(routeOptions);
+      await searchValueSet(sheet, "Route", route);
+      await page.getByRole("option", { name: route, exact: true }).click();
+      await expect(sheet.getByRole("combobox", { name: /^Route/ })).toHaveText(
+        route,
+      );
+
+      const site = faker.helpers.arrayElement(siteOptions);
+      await searchValueSet(sheet, "site", site);
+      await page.getByRole("option", { name: site, exact: true }).click();
+      await expect(sheet.getByRole("combobox", { name: /^Site/ })).toHaveText(
+        site,
+      );
+
+      const method = faker.helpers.arrayElement(methodOptions);
+      await sheet.getByRole("combobox", { name: /^Method/ }).click();
+      await page.getByRole("option", { name: method, exact: true }).click();
+      await expect(sheet.getByRole("combobox", { name: /^Method/ })).toHaveText(
+        method,
+      );
+
+      const intent = faker.helpers.arrayElement(INTENT_OPTIONS);
+      await sheet.getByRole("combobox", { name: "Intent" }).click();
+      await page.getByRole("option", { name: intent, exact: true }).click();
+      await expect(sheet.getByRole("combobox", { name: "Intent" })).toHaveText(
+        intent,
+      );
+
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await expect(sheet).toBeHidden();
+    });
+
+    await page
+      .getByRole("textbox", { name: `Note, ${medicationName}` })
+      .fill(faker.lorem.sentence());
+
+    await page.getByRole("button", { name: "Save Changes" }).click();
+
+    await expect(
+      page.getByText("Questionnaire submitted successfully"),
+    ).toBeVisible();
+
+    await expectInMedicationHistory(page);
   });
 
   test("add medication with only required fields and verify it appears in medication history", async ({
     page,
   }) => {
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add Medication/i })
-      .click();
-    await page.getByRole("tab", { name: "Medication" }).click();
-    await page.getByPlaceholder(/Search Medications/i).fill(medicationName);
-    await page
-      .getByRole("option", { name: medicationName, exact: true })
-      .click();
-
-    await page
-      .locator('input[placeholder="Enter a number..."]:not([disabled])')
-      // The unit is typed after the amount.
-      .fill(`${dosageQuantity} ${dosageUnit}`);
-
-    await page
-      .locator('button[role="combobox"]:not([disabled])')
-      .filter({ hasText: "eg. 1-0-1" })
-      .click();
-    await page.getByPlaceholder("Type eg. 1-0-1").fill(frequencyData.input);
-    await page.getByRole("option", { name: frequencyData.display }).click();
-
-    await selectDuration(page, duration, durationUnit);
+    await addRequiredFields(page);
 
     await page.getByRole("button", { name: "Save Changes" }).click();
 
@@ -271,41 +266,33 @@ test.describe("Medication Request Questionnaire", () => {
       page.getByText("Questionnaire submitted successfully"),
     ).toBeVisible();
 
-    await page.goto(questionnaireUrl);
-    await page.getByRole("button", { name: "Medication History" }).click();
-
-    const historyDialog = page.getByRole("dialog", {
-      name: "Medication History",
-    });
-    await historyDialog.waitFor({ state: "visible" });
-    const medicationRow = page
-      .locator('[data-slot="table-body"] tr')
-      .filter({ hasText: medicationName })
-      .filter({ hasText: `${dosageQuantity} ${dosageUnit}` })
-      .filter({ hasText: frequencyData.display })
-      .filter({ hasText: `${duration} ${durationUnit}` });
-
-    await expect(medicationRow).toBeVisible();
+    await expectInMedicationHistory(page);
   });
 
   test("should show validation errors when required fields are missing", async ({
     page,
   }) => {
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Add Medication/i })
-      .click();
-    await page.getByRole("tab", { name: "Medication" }).click();
-    await page.getByPlaceholder(/Search Medications/i).fill(medicationName);
-    await page
-      .getByRole("option", { name: medicationName, exact: true })
-      .click();
+    await addMedicationFromCatalog(page, medicationName);
 
     await page.getByRole("button", { name: "Save Changes" }).click();
 
-    await expect(page.getByText("Dosage*This field is required")).toBeVisible();
-
-    await expect(page.getByText("Frequency*eg. 1-0-1This field")).toBeVisible();
+    const row = page.getByRole("row", { name: new RegExp(medicationName) });
+    // The cell of a field, found from the row.
+    const cellOf = (field: Locator) =>
+      row.getByRole("cell").filter({ has: field });
+    const dose = page.getByRole("combobox", {
+      name: `Dose, ${medicationName}`,
+    });
+    await expect(dose).toHaveAttribute("aria-invalid", "true");
+    await expect(cellOf(dose).getByRole("alert")).toHaveText(
+      "This field is required",
+    );
+    const frequency = page.getByRole("combobox", {
+      name: new RegExp(`^Frequency, ${medicationName}:`),
+    });
+    await expect(cellOf(frequency).getByRole("alert")).toHaveText(
+      "This field is required",
+    );
   });
 
   test("should reject whitespace-only input in required text fields", async ({
@@ -313,15 +300,7 @@ test.describe("Medication Request Questionnaire", () => {
   }) => {
     // The response template form opens only when there is a medication to save.
     await test.step("Add a medication", async () => {
-      await page
-        .getByRole("combobox")
-        .filter({ hasText: /Add Medication/i })
-        .click();
-      await page.getByRole("tab", { name: "Medication" }).click();
-      await page.getByPlaceholder(/Search Medications/i).fill(medicationName);
-      await page
-        .getByRole("option", { name: medicationName, exact: true })
-        .click();
+      await addMedicationFromCatalog(page, medicationName);
     });
 
     await test.step("Open the save template form", async () => {
