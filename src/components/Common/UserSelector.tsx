@@ -2,7 +2,6 @@ import { ChevronDown as CaretDownIcon, CheckIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -18,6 +17,11 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
 import {
   Popover,
   PopoverContent,
@@ -215,11 +219,17 @@ export default function UserSelector({
 
   const renderTriggerButton = () =>
     trigger || (
-      <Button
+      // A field like the Selects and inputs beside it.
+      <button
         type="button"
-        variant="outline"
         role="combobox"
-        className="min-w-60 w-full justify-start"
+        className={cn(
+          fieldTriggerLayout,
+          fieldTriggerSurface,
+          triggerFocus,
+          "min-w-60 w-full justify-start",
+          !selected && "text-placeholder-foreground",
+        )}
         disabled={disabled}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -244,8 +254,8 @@ export default function UserSelector({
         ) : (
           <span>{placeholder || t("select_user")}</span>
         )}
-        <CaretDownIcon className="ml-auto" />
-      </Button>
+        <CaretDownIcon className="text-muted-foreground ml-auto size-4 shrink-0" />
+      </button>
     );
 
   if (isMobile) {

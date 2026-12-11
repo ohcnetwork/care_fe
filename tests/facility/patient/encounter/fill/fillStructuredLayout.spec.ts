@@ -193,12 +193,15 @@ for (const width of [1440, 390]) {
         ),
       });
 
+      // A form with a diagnosis or medication request table widens its
+      // column from xl (1280px) to 72rem (FillCanvas), and this one has both.
+      const column = width >= 1280 ? 1152 : 1024;
       for (const type of [...OTHER_STRUCTURED_TYPES, ...MEDICATION_TYPES]) {
         const box = await bounds(block(type));
         expect(
           box.width,
           `${type} exceeds the shared column`,
-        ).toBeLessThanOrEqual(1024);
+        ).toBeLessThanOrEqual(column);
         expect(
           Math.abs(box.center - ordinary.center),
           `${type} is off-center`,
@@ -242,14 +245,38 @@ for (const width of [1440, 390]) {
                   .filter({ visible: true });
           await expect(medicationLabel).toBeVisible();
           if (width < 1024) await medicationLabel.click();
-          const note = block(type).getByPlaceholder("Enter additional notes", {
-            exact: true,
-          });
+          const medication = `Populated ${type} medication`;
+          // A medication request's note is a row of its table, or, on a
+          // phone, a field of the medicine's editor sheet.
+          const note =
+            type !== "medication_request"
+              ? block(type).getByPlaceholder("Enter additional notes", {
+                  exact: true,
+                })
+              : width < 768
+                ? page
+                    .getByRole("dialog", { name: medication })
+                    .getByRole("textbox", { name: "Note" })
+                : block(type).getByRole("textbox", {
+                    name: `Note, ${medication}`,
+                  });
+          if (type === "medication_request" && width >= 768) {
+            // A saved note reads as a line of the table until clicked.
+            const preview = block(type).getByRole("button", {
+              name: `Note: Saved ${type} note Edit note, ${medication}`,
+            });
+            await preview.click();
+          }
           await expect(note).toHaveValue(`Saved ${type} note`);
           await note.fill(`Edited ${type} in the shared column`);
           await note.scrollIntoViewIfNeeded();
           await expect(note).toBeInViewport({ ratio: 0.9 });
           await expect(note).toHaveValue(`Edited ${type} in the shared column`);
+          if (type === "medication_request" && width < 768) {
+            const sheet = page.getByRole("dialog", { name: medication });
+            await sheet.getByRole("button", { name: "Done" }).click();
+            await expect(sheet).toBeHidden();
+          }
           const editedBox = await bounds(block(type));
           expect(editedBox.scrollWidth).toBeLessThanOrEqual(
             editedBox.clientWidth + 2,

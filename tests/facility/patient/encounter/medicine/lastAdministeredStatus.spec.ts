@@ -1,6 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import {
+  addMedicationFromProducts,
+  setFrequency,
+} from "tests/helper/medicationRequest";
+import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
@@ -83,14 +87,8 @@ test("Last administered counts completed and in-progress doses, and the chart sh
 
   await test.step("Admin prescribes a pharmacy product", async () => {
     await page.goto(`${encounterUrl}/questionnaire/medication_request`);
-    await page.getByText("Add Medication").click();
-    await page.getByRole("tab", { name: "Product" }).click();
-    await page.getByPlaceholder("Search products").fill(PRODUCT.search);
-    await page.getByRole("option", { name: PRODUCT.name }).click();
-
-    await page.getByText("eg. 1-0-1").first().click();
-    await page.getByPlaceholder("Type eg. 1-0-1").fill("Q1H");
-    await page.getByRole("option", { name: "Q1H (Every 1 hour)" }).click();
+    const medicine = await addMedicationFromProducts(page, PRODUCT);
+    await setFrequency(page, medicine, "Q1H", "Q1H (Every 1 hour)");
 
     await submitAndExpectSuccess(page);
   });

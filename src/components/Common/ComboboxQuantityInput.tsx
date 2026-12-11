@@ -80,7 +80,13 @@ export function ComboboxQuantityInput({
           )
             handleInputChange(value);
         }}
-        onValueChange={(code) => {
+        onValueChange={(code, details) => {
+          // Escape with the list closed would clear the unit, which this field
+          // ignores: let it reach the drawer or dialog around the field instead.
+          if (details.reason === "escape-key") {
+            details.allowPropagation();
+            return;
+          }
           const unit = units.find((unit) => unit.code === code);
           if (!unit) return;
           setSelectedUnit(unit);

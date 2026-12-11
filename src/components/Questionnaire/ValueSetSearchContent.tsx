@@ -1,10 +1,19 @@
 import { Spinner } from "@/components/ui/spinner";
-import { Star as StarFilledIcon, Star as StarIcon } from "lucide-react";
-import { useState, type Ref } from "react";
-import { useTranslation } from "react-i18next";
+import { Star } from "lucide-react";
+import {
+  Fragment,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -13,8 +22,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from "@/components/ui/command";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVariantChooser";
@@ -24,6 +34,11 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
 
+import {
+  isStarShortcut,
+  STAR_SHORTCUT_ARIA,
+  STAR_SHORTCUT_KEYS,
+} from "./starShortcut";
 import { useValueSetPreferences } from "./useValueSetPreferences";
 import { useValueSetSearchResults } from "./useValueSetSearchResults";
 
@@ -98,6 +113,22 @@ interface Props {
   title?: string;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
+   *  user can star. On by default; pass false where the key means something
+   *  else. */
+  starShortcut?: boolean;
+  /** Codes already chosen, marked "Already added". Picking one still calls
+   *  `onSelect`, so the caller decides what a repeat pick does. */
+  addedCodes?: ReadonlySet<string>;
+  /** The footer's hint for Enter, an i18n key with a `<keys/>` component.
+   *  The footer shows when this or `starShortcut` is set. */
+  enterHintKey?: string;
+  /** Caps the desktop list at 16rem instead of 24rem, for pickers opened
+   *  from a table cell, where a shorter popover fits below its field. */
+  compactList?: boolean;
+  /** An action at the end of the footer, after the keyboard hints (Clear,
+   *  say). On mobile, where there are no hints, it sits alone in the footer. */
+  footerAction?: ReactNode;
 }
 
 interface ItemProps {
@@ -108,6 +139,7 @@ interface ItemProps {
   onSelect: () => void;
   showCode: boolean;
   search: string;
+  added: boolean;
 }
 
 const Item = ({
@@ -118,35 +150,74 @@ const Item = ({
   isFavourite,
   showCode,
   search,
+  added,
 }: ItemProps) => {
   const { t } = useTranslation();
+  const id = useId();
   const { primary, secondary } = getBestMatchDisplay(option, search);
+  // Named by its label alone, so finding an option by name doesn't depend on
+  // whether its code or "Already added" shows; those describe it instead.
+  const labelIds = [`${id}-name`, secondary && `${id}-secondary`];
+  const descriptionIds = [showCode && `${id}-code`, added && `${id}-added`];
 
   return (
-    <div className="hidden items-center gap-2 has-[[data-slot=command-item]]:flex">
+    // As the medicine picker's rows: the star sits at the end of its row,
+    // inside the row's highlight, not beside it.
+    <div className="relative hidden items-center has-[[data-slot=command-item]]:flex">
       <CommandItem
         value={`${option.display} ${option.code}`}
+        data-code={option.code}
         onSelect={onSelect}
-        className="min-w-0 flex-1 cursor-pointer"
+        aria-labelledby={labelIds.filter(Boolean).join(" ")}
+        aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
+        // CommandItem ends in a check for checked items, which this list never
+        // marks; hidden, it would leave a gap after the badge. The end keeps
+        // room for the star (pr, to override the item's own padding).
+        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 pr-12 [&>svg:last-child]:hidden"
       >
-        <div className="flex flex-col">
-          <span>
-            {primary} {showCode && `(${option.code})`}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span id={`${id}-name`} className="font-medium">
+            {primary}
           </span>
           {secondary && (
-            <span className="text-xs text-gray-500">{secondary}</span>
+            <span
+              id={`${id}-secondary`}
+              className="text-xs text-muted-foreground"
+            >
+              {secondary}
+            </span>
           )}
-        </div>
+          {showCode && (
+            <span
+              id={`${id}-code`}
+              className="font-mono text-xs text-muted-foreground"
+            >
+              {option.code}
+            </span>
+          )}
+        </span>
+        {added && (
+          <Badge
+            id={`${id}-added`}
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+          >
+            {t("already_added")}
+          </Badge>
+        )}
       </CommandItem>
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
         aria-label={t(
           isFavourite ? "remove_from_favorites" : "add_to_favorites",
         )}
         aria-pressed={isFavourite}
         disabled={disableFavourite}
+        // A click stars it without taking focus from the search field.
+        onPointerDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -155,13 +226,24 @@ const Item = ({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
-        className="shrink-0 text-secondary-900 hover:text-primary-500"
+        className="absolute end-1 text-muted-foreground hover:text-foreground"
       >
-        {isFavourite ? <StarFilledIcon fill="currentColor" /> : <StarIcon />}
+        <Star className={cn(isFavourite && "fill-current text-warning-500")} />
       </Button>
     </div>
   );
 };
+
+/** A group's name. */
+function GroupLabel({ children }: { children: string }) {
+  return (
+    <div className="flex min-h-8 items-center px-2">
+      <span className="text-xs font-medium text-muted-foreground">
+        {children}
+      </span>
+    </div>
+  );
+}
 
 export default function ValueSetSearchContent({
   system,
@@ -175,9 +257,13 @@ export default function ValueSetSearchContent({
   placeholder,
   title,
   inputRef,
+  starShortcut = true,
+  addedCodes,
+  enterHintKey,
+  compactList = false,
+  footerAction,
 }: Props) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState(0);
   const isMobile = useBreakpoints({ default: true, sm: false });
 
   // Outside a facility route this is undefined, and the backend falls back to
@@ -198,13 +284,10 @@ export default function ValueSetSearchContent({
     recentsQuery,
     addFavouriteMutation,
     removeFavouriteMutation,
-    clearFavouritesMutation,
     addRecentMutation,
     canMutatePreferences,
     itemToRemove,
     setItemToRemove,
-    showBulkClearConfirm,
-    setShowBulkClearConfirm,
   } = useValueSetPreferences({
     system,
     pinnedValuesetId,
@@ -212,32 +295,50 @@ export default function ValueSetSearchContent({
     valuesetId,
   });
 
-  const seenCodes = new Set<string>();
   const searchResults = searchQuery.data?.results || [];
   const searchLower = search.toLowerCase();
-  const recents =
-    search.length >= 3
-      ? (recentsQuery.data || []).filter(
-          (r) =>
-            r.display?.toLowerCase().includes(searchLower) ||
-            r.code?.toLowerCase().includes(searchLower),
-        )
-      : recentsQuery.data || [];
-  const resultsWithRecents = [...recents, ...searchResults].filter((item) => {
-    if (seenCodes.has(item.code)) return false;
-    seenCodes.add(item.code);
-    return true;
-  });
-  // Filter favourites based on search
-  const favourites = favouritesQuery.data?.filter((favourite) =>
-    favourite.display?.toLowerCase().includes(searchLower),
-  );
-
+  const matchesSearch = (option: CodeConceptMinimal) =>
+    option.display?.toLowerCase().includes(searchLower) ||
+    option.code?.toLowerCase().includes(searchLower);
   const favouriteCodes = new Set(favouritesQuery.data?.map(({ code }) => code));
+
+  // One list in three groups: starred, recently used, then the value set's
+  // results. An option shows once, in the first group it belongs to.
+  const favourites = (favouritesQuery.data ?? []).filter(matchesSearch);
+  const seenCodes = new Set(favourites.map(({ code }) => code));
+  const takeUnseen = (options: CodeConceptMinimal[]) =>
+    options.filter((option) => {
+      if (seenCodes.has(option.code)) return false;
+      seenCodes.add(option.code);
+      return true;
+    });
+  const recents = takeUnseen(
+    search.length >= 3
+      ? (recentsQuery.data ?? []).filter(matchesSearch)
+      : (recentsQuery.data ?? []),
+  );
+  const results = searchQuery.isFetching ? [] : takeUnseen(searchResults);
+  const resultsWithRecents = [...recents, ...results];
   const handleFavourite = (option: CodeConceptMinimal) => {
     if (!canMutatePreferences) return;
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
+  };
+  // Ctrl+D (⌘D) stars the highlighted option, never Shift+Enter: Enter
+  // picks. Only where the user can star: the hint says so too.
+  const canStar = starShortcut && canMutatePreferences;
+  const handleStarShortcut = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!canStar || !isStarShortcut(event)) return;
+    // Not the browser's bookmark.
+    event.preventDefault();
+    const code = event.currentTarget.querySelector<HTMLElement>(
+      '[data-slot="command-item"][data-selected="true"]',
+    )?.dataset.code;
+    const option = [
+      ...(favouritesQuery.data ?? []),
+      ...resultsWithRecents,
+    ].find((candidate) => candidate.code === code);
+    if (option) handleFavourite(option);
   };
   const handleSelect = (option: CodeConceptMinimal, matchSearch: boolean) => {
     const display = matchSearch
@@ -251,27 +352,111 @@ export default function ValueSetSearchContent({
     if (canMutatePreferences) addRecentMutation.mutate(option);
   };
 
-  return (
-    <Command filter={() => 1}>
-      <div className="p-2 border-b border-gray-200 flex justify-between items-center md:hidden">
-        {title && <h3 className="text-base font-semibold">{title}</h3>}
-        <Tabs
-          value={activeTab.toString()}
-          onValueChange={(value) => {
-            setActiveTab(Number(value));
-          }}
-          className={cn("md:hidden", !title && "w-full")}
-        >
-          <TabsList className="flex w-full">
-            <TabsTrigger value={"0"} className="flex-1">
-              {t("search")}
-            </TabsTrigger>
-            <TabsTrigger value={"1"} className="flex-1">
-              {t("starred")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+  const itemProps = (option: CodeConceptMinimal) => ({
+    option,
+    showCode,
+    search,
+    added: !!addedCodes?.has(option.code),
+    disableFavourite: !canMutatePreferences,
+    onFavourite: () => handleFavourite(option),
+    isFavourite: favouriteCodes.has(option.code),
+  });
+  const groups = [
+    favourites.length > 0 && (
+      <CommandGroup key="starred" data-testid="valueset-starred">
+        <GroupLabel>{t("starred")}</GroupLabel>
+        {favourites.map((option) => (
+          <Item
+            key={option.code}
+            {...itemProps(option)}
+            onSelect={() => handleSelect(option, false)}
+          />
+        ))}
+      </CommandGroup>
+    ),
+    recents.length > 0 && (
+      <CommandGroup key="recent" data-testid="valueset-search-results">
+        <GroupLabel>{t("recently_used")}</GroupLabel>
+        {recents.map((option) => (
+          <Item
+            key={option.code}
+            {...itemProps(option)}
+            onSelect={() => handleSelect(option, true)}
+          />
+        ))}
+      </CommandGroup>
+    ),
+    searchQuery.isFetching ? (
+      <div
+        key="searching"
+        role="status"
+        className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
+      >
+        <Spinner className="size-4 animate-spin" />
+        {t("searching")}
       </div>
+    ) : (
+      results.length > 0 && (
+        <CommandGroup key="results" data-testid="valueset-search-results">
+          <GroupLabel>{t("results")}</GroupLabel>
+          {results.map((option) => (
+            <Item
+              key={option.code}
+              {...itemProps(option)}
+              onSelect={() => handleSelect(option, true)}
+            />
+          ))}
+        </CommandGroup>
+      )
+    ),
+  ].filter(Boolean);
+  const showFooter = !isMobile && (canStar || !!enterHintKey);
+
+  // While the picker is open the desktop list keeps its tallest height:
+  // shrinking with fewer results would let the popover flip above, below or
+  // beside its field as you type. The list also grows inside cmdk, without
+  // a render here, so it is watched. Each opening mounts this afresh.
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || isMobile) return;
+    let tallest = 0;
+    const hold = () => {
+      const height = list.offsetHeight;
+      if (height <= tallest) return;
+      tallest = height;
+      list.style.minHeight = `${height}px`;
+    };
+    hold();
+    const observer = new ResizeObserver(hold);
+    observer.observe(list);
+    // Less room (a smaller window) starts the hold again from what fits, so
+    // every option can still scroll into view.
+    const release = () => {
+      tallest = 0;
+      list.style.minHeight = "";
+      hold();
+    };
+    window.addEventListener("resize", release);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", release);
+    };
+  }, [isMobile]);
+
+  return (
+    <Command
+      // Names the search field; its placeholder alone would not.
+      label={placeholder}
+      filter={() => 1}
+      onKeyDown={handleStarShortcut}
+      className="min-h-0"
+    >
+      {title && (
+        <div className="border-b border-border p-2 md:hidden">
+          <h3 className="text-base font-semibold">{title}</h3>
+        </div>
+      )}
       <div className="border-b shadow-2xs">
         <CommandInput
           ref={inputRef}
@@ -279,12 +464,19 @@ export default function ValueSetSearchContent({
           onValueChange={onSearchChange}
           value={search}
           autoFocus={!isMobile}
+          aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
         />
       </div>
       <CommandList
+        ref={listRef}
         className={cn(
-          "overflow-y-auto",
-          isMobile ? "min-h-0 flex-1" : "max-h-[35dvh] lg:max-h-[40dvh]",
+          "overflow-y-auto p-1",
+          // As tall as its options, up to 24rem (16rem compact), and less
+          // when the popover has less room (it is capped at the space left
+          // on screen).
+          isMobile
+            ? "min-h-0 flex-1"
+            : cn("min-h-0", compactList ? "max-h-64" : "max-h-96"),
         )}
       >
         {!searchQuery.isFetching && (
@@ -292,90 +484,46 @@ export default function ValueSetSearchContent({
             <p className="p-4 text-sm text-gray-500">{t("no_results_found")}</p>
           </CommandEmpty>
         )}
-        <div className={cn("flex", !isMobile && "min-h-40")}>
-          <div
-            data-testid="valueset-search-results"
-            className={cn(
-              activeTab === 0 ? "block" : "hidden",
-              "md:block flex-1",
-            )}
-          >
-            {searchQuery.isFetching ? (
-              <div className="h-72 flex justify-center items-center py-6 text-gray-500">
-                <Spinner className="h-5 w-5 animate-spin mr-2" />
-                {t("searching")}
-              </div>
-            ) : (
-              <CommandGroup>
-                {resultsWithRecents.map((option) => (
-                  <Item
-                    key={option.code}
-                    option={option}
-                    showCode={showCode}
-                    search={search}
-                    onSelect={() => handleSelect(option, true)}
-                    disableFavourite={!canMutatePreferences}
-                    onFavourite={() => handleFavourite(option)}
-                    isFavourite={favouriteCodes.has(option.code)}
-                  />
-                ))}
-              </CommandGroup>
-            )}
-          </div>
-
-          <div
-            data-testid="valueset-starred"
-            className={cn(
-              activeTab === 1 ? "block" : "hidden",
-              "md:block flex-1",
-              (search.length < 3 && !searchQuery.isFetching) ||
-                (!favourites?.length && !resultsWithRecents.length)
-                ? ""
-                : "md:border-l",
-              "border-gray-200",
-            )}
-          >
-            <CommandGroup>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-normal text-gray-700 p-1">
-                  {t("starred")}
-                </span>
-                {favouritesQuery.data && favouritesQuery.data.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!canMutatePreferences}
-                    onClick={() => setShowBulkClearConfirm(true)}
-                    className="h-6 px-1 text-xs text-gray-500 hover:text-gray-700"
-                  >
-                    {t("clear")}
-                  </Button>
-                )}
-              </div>
-              {favouritesQuery.isFetched &&
-                favouritesQuery.data?.length === 0 && (
-                  <div className="flex items-center flex-col justify-center py-6 text-xs text-gray-500">
-                    {t("no_starred", {
-                      star: "☆",
-                    })}
-                  </div>
-                )}
-              {favourites?.map((option) => (
-                <Item
-                  key={option.code}
-                  option={option}
-                  showCode={showCode}
-                  search={search}
-                  onSelect={() => handleSelect(option, false)}
-                  disableFavourite={!canMutatePreferences}
-                  onFavourite={() => handleFavourite(option)}
-                  isFavourite={favouriteCodes.has(option.code)}
-                />
-              ))}
-            </CommandGroup>
-          </div>
-        </div>
+        {groups.map((group, index) => (
+          <Fragment key={index}>
+            {index > 0 && <CommandSeparator alwaysRender className="my-1" />}
+            {group}
+          </Fragment>
+        ))}
       </CommandList>
+
+      {(showFooter || footerAction) && (
+        <div className="flex items-center gap-2 border-t px-3 py-2">
+          {showFooter && (
+            <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+              <Trans
+                i18nKey={enterHintKey ?? "valueset_enter_hint"}
+                components={{ keys: <Kbd>{t("key_enter")}</Kbd> }}
+              />
+              {canStar && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <Trans
+                    i18nKey="valueset_star_shortcut_hint"
+                    components={{
+                      keys: (
+                        <KbdGroup>
+                          {STAR_SHORTCUT_KEYS.map((key) => (
+                            <Kbd key={key}>{key}</Kbd>
+                          ))}
+                        </KbdGroup>
+                      ),
+                    }}
+                  />
+                </>
+              )}
+            </p>
+          )}
+          {footerAction && (
+            <div className="ms-auto shrink-0">{footerAction}</div>
+          )}
+        </div>
+      )}
 
       {/* Slug-addressed pickers inside a facility may have more than one
           candidate set (the instance one, a facility override); the user's
@@ -390,7 +538,7 @@ export default function ValueSetSearchContent({
 
       {/* Individual Item Removal Confirmation */}
       <ConfirmActionDialog
-        open={!!itemToRemove && !showBulkClearConfirm}
+        open={!!itemToRemove}
         onOpenChange={(open) => {
           if (!open) {
             setItemToRemove(null);
@@ -408,25 +556,6 @@ export default function ValueSetSearchContent({
           if (itemToRemove) {
             removeFavouriteMutation.mutate(itemToRemove);
           }
-        }}
-      />
-
-      {/* Bulk Clear Confirmation */}
-      <ConfirmActionDialog
-        open={showBulkClearConfirm && !itemToRemove}
-        onOpenChange={(open) => {
-          if (!open) {
-            setShowBulkClearConfirm(false);
-          }
-        }}
-        title={t("are_you_sure")}
-        description={t("are_you_sure_clear_starred")}
-        confirmText={t("confirm")}
-        cancelText={t("cancel")}
-        variant="destructive"
-        disabled={clearFavouritesMutation.isPending}
-        onConfirm={() => {
-          clearFavouritesMutation.mutate();
         }}
       />
     </Command>

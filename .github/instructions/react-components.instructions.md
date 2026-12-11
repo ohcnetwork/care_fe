@@ -37,6 +37,7 @@ applyTo: "src/components/**/*.{ts,tsx}"
 - Class variance authority: Use `cva()` for variant-based component styling
 - Utility function: Use `cn()` from `@/lib/utils` for conditional classes
 - Color system: Follow primary-700, gray-900, red-500 pattern with dark mode variants
+- Placeholders: Placeholder text uses the `placeholder-foreground` token: `placeholder:text-placeholder-foreground` on inputs, `text-placeholder-foreground` on a trigger's empty-state text. Not `text-muted-foreground` or `text-gray-*`
 - Shadow system: Use shadow-sm, shadow-xs for elevation
 - Focus states: Include `focus-visible:ring-1` and `focus-visible:outline-hidden`
 

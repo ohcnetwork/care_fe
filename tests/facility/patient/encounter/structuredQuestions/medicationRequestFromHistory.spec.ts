@@ -1,6 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
+import {
+  closeMedicationSearch,
+  setDuration,
+} from "tests/helper/medicationRequest";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
@@ -160,6 +164,10 @@ async function listOrders(
 }
 
 async function addFromHistory(page: Page, medicines: Medicine[]) {
+  // The desktop add field opens by itself on an empty form; a phone's doesn't.
+  if ((page.viewportSize()?.width ?? 0) >= 768) {
+    await closeMedicationSearch(page);
+  }
   await page.getByRole("button", { name: "Medication History" }).click();
   const history = page.getByRole("dialog", { name: "Medication History" });
   for (const medicine of medicines) {
@@ -253,7 +261,7 @@ test.describe("Re-prescribing from medication history", () => {
     });
 
     await test.step("Keeping the ended dates does not clear the prompt", async () => {
-      const duration = page.getByRole("textbox", { name: "Duration" });
+      const duration = page.getByRole("combobox", { name: "Duration" });
       await duration.click();
       const popover = page.locator('[data-slot="popover-content"]');
       // The calendar opens on the copied dates, not on today's month.
@@ -263,13 +271,7 @@ test.describe("Re-prescribing from medication history", () => {
     });
 
     await test.step("Replace the dates with a duration", async () => {
-      const duration = page.getByRole("textbox", { name: "Duration" });
-      await duration.click();
-      await duration.fill("7 days");
-      await page
-        .locator('[data-slot="popover-content"]')
-        .getByRole("button", { name: "7 days", exact: true })
-        .click();
+      await setDuration(page, IBUPROFEN.display, "7 days");
       await expect(datesEnded).toHaveCount(0);
     });
 
@@ -352,7 +354,7 @@ test.describe("Re-prescribing from medication history", () => {
     const confirmDates = page.getByText(CONFIRM_DATES);
     await expect(confirmDates).toBeVisible();
 
-    const duration = page.getByRole("textbox", { name: "Duration" });
+    const duration = page.getByRole("combobox", { name: "Duration" });
     await expect(duration).toBeEnabled();
     await duration.click();
     await page
@@ -396,22 +398,27 @@ test.describe("Re-prescribing from medication history", () => {
             bounds_period: { start: periodDate(30), end: periodDate(23, true) },
           },
         }),
+        order(DOXEPIN, {
+          status: "active",
+          authoredOn: daysAgo(3),
+          bounds: { bounds_duration: { value: "5", unit: "d" } },
+        }),
       ]);
 
-      await addFromHistory(page, [ASPIRIN, IBUPROFEN]);
+      await addFromHistory(page, [ASPIRIN, IBUPROFEN, DOXEPIN]);
 
-      // The flagged copy is the expanded card, not the first one added.
-      const card = (medicine: Medicine) =>
-        page
-          .locator('[data-slot="card"]')
-          .filter({ hasText: medicine.display });
+      // The editor opens on the flagged copy, which is neither the first
+      // medicine added nor the last.
+      const editor = page.getByRole("dialog", { name: IBUPROFEN.display });
+      await expect(editor.getByText(DATES_ENDED)).toBeVisible();
       await expect(
-        card(IBUPROFEN).getByRole("button", { name: "Collapse medication" }),
-      ).toBeVisible();
+        editor.getByRole("button", { name: "Previous medicine" }),
+      ).toBeEnabled();
       await expect(
-        card(ASPIRIN).getByRole("button", { name: "Expand medication" }),
-      ).toBeVisible();
-      await expect(page.getByText(DATES_ENDED)).toBeVisible();
+        editor.getByRole("button", { name: "Next medicine" }),
+      ).toBeEnabled();
+      await editor.getByRole("button", { name: "Done" }).click();
+      await expect(editor).toBeHidden();
 
       await page.getByRole("button", { name: "Save Changes" }).click();
       await expect(

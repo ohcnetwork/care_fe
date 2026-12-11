@@ -11,6 +11,12 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  invalidTriggerRing,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -41,10 +47,30 @@ interface Props {
   title?: string;
   closeOnSelect?: boolean;
   mobileTrigger?: React.ReactNode;
+  /** Replaces the default trigger in the popover and, unless
+   *  `mobileTrigger` is given, in the drawer. */
+  trigger?: React.ReactNode;
   /** Mobile only: rendered inside the drawer content, so a drawer it holds nests on top. */
   drawerChildren?: React.ReactNode;
   /** Always render the drawer, even at widths where this would be a popover. */
   drawerOnly?: boolean;
+  /** Desktop popover only. Pass false so a click outside closes it and still
+   *  reaches its target, e.g. the next field in a table row. */
+  modal?: boolean;
+  /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
+   *  user can star. On by default; pass false where the key means something
+   *  else. */
+  starShortcut?: boolean;
+  /** Rendered below the search in the popover and the drawer alike. */
+  footer?: React.ReactNode;
+  /** See `ValueSetSearchContent`. */
+  addedCodes?: ReadonlySet<string>;
+  /** See `ValueSetSearchContent`. */
+  enterHintKey?: string;
+  /** See `ValueSetSearchContent`. */
+  compactList?: boolean;
+  /** See `ValueSetSearchContent`. */
+  footerAction?: React.ReactNode;
 }
 
 export default function ValueSetSelect({
@@ -62,8 +88,16 @@ export default function ValueSetSelect({
   showCode = false,
   title,
   mobileTrigger,
+  trigger,
   drawerChildren,
   drawerOnly = false,
+  modal = true,
+  starShortcut = true,
+  footer,
+  addedCodes,
+  enterHintKey,
+  compactList,
+  footerAction,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -72,6 +106,16 @@ export default function ValueSetSelect({
   const setOpen = onControlledOpenChange ?? setUncontrolledOpen;
   const isMobile = useBreakpoints({ default: true, sm: false }) || drawerOnly;
   const inputRef = useRef<HTMLInputElement>(null);
+  // Each opening starts a fresh search. Counting openings, rather than keying
+  // on `open`, keeps a closing picker from remounting its search: the new
+  // search would autofocus and pull focus from a picker opened meanwhile,
+  // closing both.
+  const [session, setSession] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSession(session + 1);
+  }
 
   useEffect(() => {
     if (open && isMobile) {
@@ -81,9 +125,62 @@ export default function ValueSetSelect({
       return () => clearTimeout(timer);
     }
   }, [open, isMobile]);
+  // A field like the Selects and inputs beside it; a caller that asks for a
+  // button variant or size gets that button.
+  const { variant, size, className, ...triggerProps } = props;
+  const defaultTrigger = (wrap: boolean) => {
+    const label = (
+      <>
+        <span className={cn(!wrap && "truncate")}>
+          {value?.display || placeholder}
+          {value?.display && showCode && (
+            <span className="text-xs ml-1">({value?.code})</span>
+          )}
+        </span>
+        <CaretSortIcon className="size-4 shrink-0 opacity-50" />
+      </>
+    );
+    const layout = cn(
+      "justify-between font-normal",
+      wrap ? "w-full whitespace-normal text-left" : "truncate",
+      !value?.display && "text-placeholder-foreground",
+    );
+    if (variant || size) {
+      return (
+        <Button
+          type="button"
+          variant={variant ?? "white"}
+          size={size}
+          role="combobox"
+          className={cn(layout, "border-gray-300 shadow-xs", className)}
+          {...triggerProps}
+        >
+          {label}
+        </Button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        role="combobox"
+        className={cn(
+          fieldTriggerLayout,
+          fieldTriggerSurface,
+          triggerFocus,
+          invalidTriggerRing,
+          layout,
+          className as string | undefined,
+        )}
+        {...(triggerProps as React.ComponentProps<"button">)}
+      >
+        {label}
+      </button>
+    );
+  };
+
   const searchContent = (
     <ValueSetPickerSearch
-      key={String(open)}
+      key={session}
       inputRef={inputRef}
       system={system}
       valuesetId={valuesetId}
@@ -100,6 +197,11 @@ export default function ValueSetSelect({
       searchPostFix={searchPostFix}
       showCode={showCode}
       title={title}
+      starShortcut={starShortcut}
+      addedCodes={addedCodes}
+      enterHintKey={enterHintKey}
+      compactList={compactList}
+      footerAction={footerAction}
     />
   );
 
@@ -107,27 +209,7 @@ export default function ValueSetSelect({
     return (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>
-          {mobileTrigger ? (
-            mobileTrigger
-          ) : (
-            <Button
-              variant="white"
-              role="combobox"
-              className={cn(
-                "w-full flex justify-between whitespace-normal text-left font-normal border-gray-300 shadow-xs",
-                !value?.display && "text-gray-500 hover:bg-white",
-              )}
-              {...props}
-            >
-              <span>
-                {value?.display || placeholder}
-                {value?.display && showCode && (
-                  <span className="text-xs ml-1">({value?.code})</span>
-                )}
-              </span>
-              <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
-            </Button>
-          )}
+          {mobileTrigger ?? trigger ?? defaultTrigger(true)}
         </DrawerTrigger>
 
         <DrawerContent height="fixed">
@@ -135,6 +217,7 @@ export default function ValueSetSelect({
             {title || t("select_value")}
           </DrawerTitle>
           {searchContent}
+          {footer}
           {drawerChildren}
         </DrawerContent>
       </Drawer>
@@ -147,32 +230,18 @@ export default function ValueSetSelect({
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen} modal={true}>
+      <Popover open={open} onOpenChange={setOpen} modal={modal}>
         <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="white"
-            role="combobox"
-            className={cn(
-              "flex justify-between truncate font-normal border-gray-300 shadow-xs",
-              !value?.display && "text-gray-500 hover:bg-white",
-            )}
-            {...props}
-          >
-            <span className="truncate">
-              {value?.display || placeholder}
-              {value?.display && showCode && (
-                <span className="text-xs ml-1">({value?.code})</span>
-              )}
-            </span>
-            <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
-          </Button>
+          {trigger ?? defaultTrigger(false)}
         </PopoverTrigger>
         <PopoverContent
-          className="transition-all w-150 p-0 overflow-clip"
+          // One column of options: as wide as the field, within limits, and
+          // no taller than the space left on screen.
+          className="max-h-(--available-height) w-(--anchor-width) max-w-2xl min-w-96 overflow-clip p-0 transition-all"
           align="start"
         >
           {searchContent}
+          {footer}
         </PopoverContent>
       </Popover>
     </>

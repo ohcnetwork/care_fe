@@ -128,7 +128,9 @@ function SelectContent({
   children,
   side = "bottom",
   sideOffset = 4,
-  align = "center",
+  // A popup wider than its trigger lines up with the trigger's start edge,
+  // and Base UI flips it to the end edge when the start side lacks room.
+  align = "start",
   alignOffset = 0,
   position = "popper",
   alignItemWithTrigger = position === "item-aligned",
@@ -199,23 +201,53 @@ function SelectLabel({
 
 function SelectItem({
   textValue,
+  description,
   className,
   children,
   ...props
-}: SelectPrimitive.Item.Props & { textValue?: string }) {
+}: SelectPrimitive.Item.Props & {
+  textValue?: string;
+  /** A line under the label saying what the option means. The trigger shows
+   *  only the label. */
+  description?: React.ReactNode;
+}) {
+  const id = React.useId();
+  const text = (
+    <SelectPrimitive.ItemText
+      id={description ? `${id}-label` : undefined}
+      className="flex min-w-0 flex-1 gap-2 whitespace-normal wrap-anywhere"
+    >
+      {children}
+    </SelectPrimitive.ItemText>
+  );
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       label={textValue}
+      // The option is named by its label; the line under it describes it.
+      aria-labelledby={description ? `${id}-label` : undefined}
+      aria-describedby={description ? `${id}-description` : undefined}
       className={cn(
         "focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-(--select-item-py) pr-8 pl-(--select-item-pl) text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [--select-item-py:--spacing(2.5)] [--select-item-pl:--spacing(2.5)] md:[--select-item-py:--spacing(1.5)] md:[--select-item-pl:--spacing(2)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="flex min-w-0 flex-1 gap-2 whitespace-normal wrap-anywhere">
-        {children}
-      </SelectPrimitive.ItemText>
+      {description ? (
+        // A div: the item's `*:[span]:last` rule would centre a span.
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {text}
+          <span
+            id={`${id}-description`}
+            data-slot="select-item-description"
+            className="text-xs text-muted-foreground"
+          >
+            {description}
+          </span>
+        </div>
+      ) : (
+        text
+      )}
       <SelectPrimitive.ItemIndicator
         render={
           <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />

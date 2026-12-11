@@ -1059,9 +1059,10 @@ export default function ManageResponseTemplatesSheet({
   );
 
   const defaultTrigger = (
-    <Button variant="outline" size="sm" disabled={disabled} className="gap-2">
-      <BookmarkIcon className="size-4" />
-      <span className="text-xs">{t("templates")}</span>
+    // The size of the History button beside it.
+    <Button variant="outline" disabled={disabled}>
+      <BookmarkIcon aria-hidden="true" data-icon="inline-start" />
+      {t("templates")}
       {hasItemsToSave && (
         <Badge variant="primary" className="py-0 text-xs px-1.5">
           {totalItemsCount}

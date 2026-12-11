@@ -87,7 +87,12 @@ export function LocationSearch({
       aria-label={t("select_location")}
       className="min-w-0 flex-1 shrink justify-between font-normal"
     >
-      <span className={cn("truncate", !displayText && "text-muted-foreground")}>
+      <span
+        className={cn(
+          "truncate",
+          !displayText && "text-placeholder-foreground",
+        )}
+      >
         {displayText || t("select_location")}
       </span>
       <ChevronDown className="size-4 shrink-0 text-muted-foreground" />

@@ -1,6 +1,10 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import {
+  addMedicationFromProducts,
+  setFrequency,
+} from "tests/helper/medicationRequest";
+import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
@@ -59,18 +63,15 @@ test("Administer dialog shows the product name, the prescriber and who recorded 
 
   await test.step("Admin prescribes a pharmacy product with another requester", async () => {
     await page.goto(`${encounterUrl}/questionnaire/medication_request`);
-    await page.getByText("Add Medication").click();
-    await page.getByRole("tab", { name: "Product" }).click();
-    await page.getByPlaceholder("Search products").fill(PRODUCT.search);
-    await page.getByRole("option", { name: PRODUCT.name }).click();
+    const medicine = await addMedicationFromProducts(page, PRODUCT);
+    await setFrequency(page, medicine, "Q1H", "Q1H (Every 1 hour)");
 
-    await page.getByText("eg. 1-0-1").first().click();
-    await page.getByPlaceholder("Type eg. 1-0-1").fill("Q1H");
-    await page.getByRole("option", { name: "Q1H (Every 1 hour)" }).click();
-
-    // The requester column is one of the advanced fields.
-    await page.getByTitle("Show Advanced Fields").first().click();
-    await page.getByRole("combobox").filter({ hasText: creatorName }).click();
+    // The requester is set below the medicines, for all of them.
+    const requester = page
+      .getByRole("group", { name: "Requester for all entries:" })
+      .getByRole("button");
+    await expect(requester).toContainText(creatorName);
+    await requester.click();
     await page
       .getByPlaceholder("Search", { exact: true })
       .fill(PRESCRIBER_USERNAME);
@@ -78,9 +79,7 @@ test("Administer dialog shows the product name, the prescriber and who recorded 
       .getByRole("option")
       .filter({ hasText: PRESCRIBER_USERNAME })
       .click();
-    await expect(
-      page.getByRole("combobox").filter({ hasText: prescriberName }),
-    ).toBeVisible();
+    await expect(requester).toContainText(prescriberName);
 
     await submitAndExpectSuccess(page);
   });
