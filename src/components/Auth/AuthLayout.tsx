@@ -17,8 +17,9 @@ import { Separator } from "@/components/ui/separator";
 
 import { PixelCanvas } from "@/components/Auth/PixelCanvas";
 
-import { keysOf } from "@/Utils/utils";
 import { LANGUAGES } from "@/i18n";
+import { setLocalStorageItem } from "@/Utils/storage";
+import { keysOf } from "@/Utils/utils";
 
 const availableLocales = keysOf(LANGUAGES).filter((locale) =>
   careConfig.availableLocales.includes(locale),
@@ -68,7 +69,7 @@ function LanguageSelect() {
 
   const changeLanguage = (locale: string) => {
     i18n.changeLanguage(locale);
-    localStorage.setItem("i18nextLng", locale);
+    setLocalStorageItem("i18nextLng", locale);
   };
 
   return (

@@ -2,8 +2,6 @@ import { DayOfWeek } from "@/CAREUI/interactive/WeekdayCheckbox";
 
 import { Badge } from "@/components/ui/badge";
 
-import { Time } from "@/Utils/types";
-import { formatName } from "@/Utils/utils";
 import { ChargeItemDefinitionRead } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
 import { CareTeamMember, CareTeamResponse } from "@/types/careTeam/careTeam";
 import {
@@ -23,6 +21,9 @@ import { LocationRead } from "@/types/location/location";
 import { getLocationPath } from "@/types/location/utils";
 import { TokenRead } from "@/types/tokens/token/token";
 import { PublicUserRead, UserReadMinimal } from "@/types/user/user";
+import { setLocalStorageItem } from "@/Utils/storage";
+import { Time } from "@/Utils/types";
+import { formatName } from "@/Utils/utils";
 
 export enum AvailabilitySlotType {
   Appointment = "appointment",
@@ -319,7 +320,7 @@ export const getUserFromLocalStorage = (): PublicUserRead => {
 };
 
 export const storeUserInLocalStorage = (user: PublicUserRead) => {
-  localStorage.setItem("user", JSON.stringify(user));
+  setLocalStorageItem("user", JSON.stringify(user));
 };
 
 export const formatScheduleResourceName = (appointment: ScheduleResource) => {

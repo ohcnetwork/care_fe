@@ -1,3 +1,4 @@
+import { setLocalStorageItem } from "@/Utils/storage";
 import { useEffect, useState } from "react";
 
 export function useView(
@@ -8,7 +9,7 @@ export function useView(
     return localStorage.getItem(name) || defaultView;
   });
   const updateView = (newView: string) => {
-    localStorage.setItem(name, newView);
+    setLocalStorageItem(name, newView);
     setView(newView);
   };
   useEffect(() => {

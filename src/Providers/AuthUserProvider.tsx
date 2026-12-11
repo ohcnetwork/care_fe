@@ -267,11 +267,13 @@ export default function AuthUserProvider({ children }: Props) {
 
   const patientLogin = useCallback(
     (tokenData: TokenData, redirectUrl: string) => {
-      setPatientToken(tokenData);
+      // Saved first: if the browser refuses, the user stays signed out
+      // instead of holding a session that a reload would lose.
       localStorage.setItem(
         LocalStorageKeys.patientTokenKey,
         JSON.stringify(tokenData),
       );
+      setPatientToken(tokenData);
       navigate({ href: redirectUrl });
     },
     [setPatientToken],

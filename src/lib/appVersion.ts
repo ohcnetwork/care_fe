@@ -3,6 +3,7 @@ import { clearScheduleServiceTypeCache } from "@/atoms/scheduleServiceTypeAtom";
 import { clearQueryPersistenceCache } from "@/Utils/request/queryClient";
 
 import queryClient from "@/Utils/request/queryClient";
+import { setLocalStorageItem } from "@/Utils/storage";
 
 // Constants
 export const APP_VERSION_KEY = "app-version";
@@ -42,15 +43,15 @@ export function getStoredVersionInfo(): AppVersionInfo | null {
  * Set version info in localStorage
  */
 export function setStoredVersionInfo(info: AppVersionInfo): void {
-  localStorage.setItem(APP_VERSION_KEY, info.version);
-  localStorage.setItem(APP_LAST_UPDATED_KEY, info.lastUpdatedAt);
+  setLocalStorageItem(APP_VERSION_KEY, info.version);
+  setLocalStorageItem(APP_LAST_UPDATED_KEY, info.lastUpdatedAt);
 }
 
 /**
  * Mark that the app was just updated (for showing success toast after reload)
  */
 export function setAppUpdatedFlag(): void {
-  localStorage.setItem(APP_UPDATED_KEY, "true");
+  setLocalStorageItem(APP_UPDATED_KEY, "true");
 }
 
 /**

@@ -10,8 +10,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { keysOf } from "@/Utils/utils";
 import { LANGUAGES } from "@/i18n";
+import { setLocalStorageItem } from "@/Utils/storage";
+import { keysOf } from "@/Utils/utils";
 
 const LanguageSelector = () => {
   const { t, i18n } = useTranslation();
@@ -22,10 +23,8 @@ const LanguageSelector = () => {
 
   const handleLanguage = (value: string) => {
     i18n.changeLanguage(value);
-    if (window && window.localStorage) {
-      localStorage.setItem("i18nextLng", value);
-      document.documentElement.setAttribute("lang", i18n.language);
-    }
+    setLocalStorageItem("i18nextLng", value);
+    document.documentElement.setAttribute("lang", i18n.language);
   };
 
   const availableLocales = keysOf(LANGUAGES).filter((l) =>

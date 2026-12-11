@@ -32,6 +32,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
+import { setLocalStorageItem } from "@/Utils/storage";
 import { useCareAppTabs, useCareApps } from "@/hooks/useCareApps";
 import { navigate } from "@/lib/router/navigate";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
@@ -282,7 +283,7 @@ export function EncounterCommandDialog({
         MAX_RECENT_ACTIONS,
       );
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecent));
+      setLocalStorageItem(STORAGE_KEY, JSON.stringify(updatedRecent));
       setRecentActionsState(updatedRecent);
     },
     [getRecentActions],

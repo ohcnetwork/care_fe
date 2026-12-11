@@ -3,11 +3,17 @@ import { toast } from "sonner";
 
 import * as Notifications from "@/Utils/Notifications";
 import { HTTPError, StructuredError } from "@/Utils/request/types";
+import { isStorageFullError } from "@/Utils/storage";
 import { navigate } from "@/lib/router/navigate";
 
 export function handleHttpError(error: Error) {
   // Skip handling silent errors and AbortError
   if (("silent" in error && error.silent) || error.name === "AbortError") {
+    return;
+  }
+
+  if (isStorageFullError(error)) {
+    toast.error(t("browser_storage_full"));
     return;
   }
 
