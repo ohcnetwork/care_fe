@@ -1,12 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import {
-  ChevronRight,
-  Folder,
-  ListFilter,
-  RotateCcw,
-  Search,
-  Star,
-} from "lucide-react";
+import { ListFilter, RotateCcw, Search, Star } from "lucide-react";
 import { ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -39,7 +31,6 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 
 import { Code } from "@/types/base/code/code";
-import { ResourceCategoryRead } from "@/types/base/resourceCategory/resourceCategory";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
 
 import { MedicationSourcePills } from "@/components/Questionnaire/QuestionTypes/MedicationSourcePills";
@@ -49,8 +40,6 @@ import {
   MedicationResultGroup,
   MedicationResultRow,
   MedicationSource,
-  productCategoriesOptions,
-  productCategorySearchOptions,
   useMedicationSearch,
   useWhenVisible,
 } from "@/components/Questionnaire/QuestionTypes/useMedicationSearch";
@@ -150,67 +139,6 @@ function ResultGroup({
   );
 }
 
-/** Categories as folders: each one, opened, lists its products (and those
- *  of its sub-categories). */
-function CategoryGroup({
-  categories,
-  separated,
-  showParent,
-  heading,
-  onPick,
-}: {
-  categories: ResourceCategoryRead[];
-  /** Instead of "Categories". */
-  heading?: string;
-  separated: boolean;
-  /** Found by a search: where each one sits. */
-  showParent?: boolean;
-  onPick: (category: ResourceCategoryRead) => void;
-}) {
-  const { t } = useTranslation();
-  const headingId = useId();
-  return (
-    <div role="group" aria-labelledby={headingId} className="flex flex-col">
-      {separated && <Separator className="mx-2 my-1 data-horizontal:w-auto" />}
-      <FieldTitle
-        id={headingId}
-        className="px-3 pt-2 pb-1 text-muted-foreground"
-      >
-        {heading ?? t("categories")}
-      </FieldTitle>
-      {categories.map((category) => (
-        <Item
-          key={category.slug}
-          asChild
-          size="sm"
-          className="min-h-14 flex-nowrap text-left active:bg-muted"
-        >
-          <button type="button" onClick={() => onPick(category)}>
-            <Folder
-              aria-hidden="true"
-              className="text-muted-foreground size-5"
-            />
-            <ItemContent className="min-w-0 gap-0.5">
-              <ItemTitle className="line-clamp-none wrap-anywhere">
-                {category.title}
-              </ItemTitle>
-              {showParent && category.parent && (
-                <ItemDescription className="truncate">
-                  {category.parent.title}
-                </ItemDescription>
-              )}
-            </ItemContent>
-            <ChevronRight
-              aria-hidden="true"
-              className="text-muted-foreground size-5"
-            />
-          </button>
-        </Item>
-      ))}
-    </div>
-  );
-}
-
 /** A tier of a search still on its way, in its place in the list. */
 function SearchingLine({ children }: { children: ReactNode }) {
   return (
@@ -285,29 +213,9 @@ export function MobileMedicationSearch({
   const filterSummary = categories.map((step) => step.title).join(" › ");
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // Typing in Products also offers the categories it names, as filters.
-  const trimmed = search.trim();
-  const findCategories = open && source === "products" && !categories.length;
-  const foundCategoriesQuery = useQuery(
-    productCategorySearchOptions(facilityId, trimmed, findCategories),
-  );
-  const foundCategories =
-    findCategories && trimmed ? (foundCategoriesQuery.data?.results ?? []) : [];
-
-  // The folders after the starred and recent medicines: the picked
-  // category's sub-categories, or the top ones.
-  const parent = categories.at(-1);
-  const foldersOn =
-    open && source === "products" && (!parent || parent.hasChildren);
-  const foldersQuery = useQuery(
-    productCategoriesOptions(facilityId, parent?.slug, foldersOn),
-  );
-  const levelCategories = foldersOn ? (foldersQuery.data?.results ?? []) : [];
-  const folders = trimmed ? [] : levelCategories;
-  // Without categories (or a facility to have them), every product is listed.
-  const listAll =
-    !facilityId ||
-    (!parent && foldersQuery.isSuccess && !foldersQuery.data?.results.length);
+  // No folders in the list: a search finds the products of every
+  // category, and without one every product is listed. The filters narrow
+  // it to a category.
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const {
@@ -315,7 +223,6 @@ export function MobileMedicationSearch({
     loading,
     failed,
     canSearchCatalog,
-    productsNotFound,
     productsSearching,
     catalogSearching,
     morePages,
@@ -324,7 +231,6 @@ export function MobileMedicationSearch({
     source,
     search,
     categories,
-    listAll,
     facilityId,
     isProductListed,
     isCodeListed,
@@ -351,12 +257,6 @@ export function MobileMedicationSearch({
     bodyRef.current?.scrollTo({ top: 0 });
   };
 
-  const toStep = (category: ResourceCategoryRead): CategoryStep => ({
-    slug: category.slug,
-    title: category.title,
-    hasChildren: category.has_children,
-  });
-
   const isPinned = (group: MedicationResultGroup) =>
     group.key === "starred" || group.key === "recent";
   const pinned = groups.filter(isPinned);
@@ -373,24 +273,8 @@ export function MobileMedicationSearch({
       onToggleStar={toggleStar}
     />
   );
-  // A search's categories: those it names, then every top one, to narrow
-  // the search to (the server's search is fuzzy, so what it found may not be
-  // what was meant).
-  const categoryMatches =
-    !!trimmed && !parent
-      ? [
-          ...foundCategories,
-          ...levelCategories.filter(
-            (category) =>
-              !foundCategories.some((entry) => entry.slug === category.slug),
-          ),
-        ]
-      : foundCategories;
   // A tier still searching says so in its place, not as the whole list.
-  const busy =
-    (loading || (foldersOn && foldersQuery.isLoading)) &&
-    !productsSearching &&
-    !catalogSearching;
+  const busy = loading && !productsSearching && !catalogSearching;
 
   const close = () => {
     onOpenChange(false);
@@ -512,61 +396,22 @@ export function MobileMedicationSearch({
           </div>
         )}
         <DrawerBody ref={bodyRef} className="px-1 pt-0">
-          {/* Starred and recent, then the folders (in a category, then its
-              medicines). */}
+          {/* Starred and recent, then the products. */}
           {pinned.map((group, index) => resultGroup(group, index > 0))}
           {/* What starred and recent matched shows at once; the products
               follow. */}
           {productsSearching && (
             <SearchingLine>{t("searching_products")}</SearchingLine>
           )}
-          {folders.length > 0 && (
-            <CategoryGroup
-              categories={folders}
-              separated={pinned.length > 0}
-              onPick={(category) =>
-                pickCategories([...categories, toStep(category)])
-              }
-            />
-          )}
           {listed.map((group, index) =>
-            resultGroup(
-              group,
-              index > 0 || pinned.length > 0 || folders.length > 0,
-            ),
+            resultGroup(group, index > 0 || pinned.length > 0),
           )}
-          {/* The categories a search names, then the catalog's matches. */}
-          {categoryMatches.length > 0 && (
-            <CategoryGroup
-              categories={categoryMatches}
-              heading={
-                productsNotFound ? t("no_products_look_in_category") : undefined
-              }
-              separated={pinned.length + listed.length > 0}
-              showParent
-              onPick={(category) => {
-                pickCategories([toStep(category)]);
-                // One offered as a place to look keeps the search, now in
-                // it; one the search named was the search.
-                if (
-                  foundCategories.some((entry) => entry.slug === category.slug)
-                ) {
-                  setSearch("");
-                }
-              }}
-            />
-          )}
+          {/* Then the catalog's matches. */}
           {catalogSearching && (
             <SearchingLine>{t("searching_catalog")}</SearchingLine>
           )}
           {fromCatalog.map((group) =>
-            resultGroup(
-              // The categories above already say no product matched.
-              productsNotFound && categoryMatches.length
-                ? { ...group, heading: t("from_catalog") }
-                : group,
-              pinned.length + listed.length + categoryMatches.length > 0,
-            ),
+            resultGroup(group, pinned.length + listed.length > 0),
           )}
           {/* The list's next page loads once its end shows. */}
           {morePages.hasMore && morePages.failed && !morePages.loadingMore && (
@@ -626,8 +471,6 @@ export function MobileMedicationSearch({
           {!busy &&
             !failed &&
             !groups.length &&
-            !folders.length &&
-            !categoryMatches.length &&
             !productsSearching &&
             !catalogSearching && (
               <StatusLine>

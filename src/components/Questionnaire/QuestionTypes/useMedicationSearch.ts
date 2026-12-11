@@ -89,11 +89,6 @@ interface UseMedicationSearchOptions {
   search: string;
   /** From the top category to the picked one; empty means every medicine. */
   categories: CategoryStep[];
-  /**
-   * List every product when no category is picked: for a facility without
-   * categories, which has no folders to open instead.
-   */
-  listAll: boolean;
   facilityId?: string;
   isProductListed: (product: ProductKnowledgeBase) => boolean;
   isCodeListed: (code: Code) => boolean;
@@ -111,10 +106,9 @@ const asList = (
 /**
  * The medicines of one source.
  *
- * - Products: starred and recently used; the pickers show the categories
- *   as folders after them. A category lists its products (and its
- *   sub-categories'), a page at a time; without categories, every product
- *   is listed so. A search covers every product; when it finds none, the
+ * - Products: starred and recently used, then every product, a page at a
+ *   time; a picked category lists its products (and its sub-categories').
+ *   A search covers every category's products; when it finds none, the
  *   catalog's matches follow, under a heading that says they are not in
  *   the inventory.
  * - Starred: the starred products, then the starred catalog medicines.
@@ -125,7 +119,6 @@ export function useMedicationSearch({
   source,
   search,
   categories,
-  listAll,
   facilityId,
   isProductListed,
   isCodeListed,
@@ -168,7 +161,7 @@ export function useMedicationSearch({
   });
   // ─── Nothing typed: the list, a page at a time ─────────────────────────
   // A category's products: its own, then its sub-categories'; or, without
-  // categories, every product.
+  // one, every product.
   const listQuery = useInfiniteQuery({
     queryKey: [
       "productKnowledge",
@@ -206,7 +199,7 @@ export function useMedicationSearch({
       }
       return undefined;
     },
-    enabled: productsOn && !trimmed && (!!category || listAll),
+    enabled: productsOn && !trimmed,
   });
   // Kept while typing (cached), to match below.
   const listed = dedupe(
@@ -517,8 +510,6 @@ export function useMedicationSearch({
     loading,
     failed,
     canSearchCatalog,
-    /** A search in Products found none: show the categories to browse. */
-    productsNotFound: catalogFallback,
     /** A search is still looking through the products (shown with what
      *  starred and recent already matched). */
     productsSearching: productsOn && !!trimmed && productsFetching,
@@ -529,11 +520,7 @@ export function useMedicationSearch({
       (source === "catalog" ? codesOn : catalogFallback),
     /** The list's next page, for when its end comes into view. */
     morePages: {
-      hasMore:
-        productsOn &&
-        !trimmed &&
-        (!!category || listAll) &&
-        listQuery.hasNextPage,
+      hasMore: productsOn && !trimmed && listQuery.hasNextPage,
       loadingMore: listQuery.isFetchingNextPage,
       /** The next page failed: it loads again only when asked, so a failing
        *  server isn't asked again and again while the list's end shows. */
@@ -577,33 +564,6 @@ export function productCategoriesOptions(
       },
     }),
     enabled: enabled && !!facilityId,
-  };
-}
-
-/** The facility's product categories whose title contains the search, at any
- *  level, so a search can offer them as filters. */
-export function productCategorySearchOptions(
-  facilityId: string | undefined,
-  search: string,
-  enabled: boolean,
-) {
-  return {
-    queryKey: [
-      "resourceCategories",
-      facilityId,
-      "product_knowledge",
-      "search",
-      search,
-    ],
-    queryFn: query.debounced(resourceCategoryApi.list, {
-      pathParams: { facilityId: facilityId ?? "" },
-      queryParams: {
-        resource_type: "product_knowledge",
-        title: search,
-        limit: 10,
-      },
-    }),
-    enabled: enabled && !!facilityId && !!search,
   };
 }
 

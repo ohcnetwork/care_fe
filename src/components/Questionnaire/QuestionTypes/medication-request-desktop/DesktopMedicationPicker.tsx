@@ -55,7 +55,6 @@ import {
   MedicationResultRow,
   MedicationSource,
   productCategoriesOptions,
-  productCategorySearchOptions,
   useMedicationSearch,
   useWhenVisible,
 } from "@/components/Questionnaire/QuestionTypes/useMedicationSearch";
@@ -137,8 +136,8 @@ interface DesktopMedicationPickerProps {
 /**
  * The search that adds a medicine. Pills pick the source: the inventory's
  * products, the starred medicines, or the catalog's generic ones; Tab from
- * the field reaches them. "/" (or the filter button) browses the product
- * categories; each picked
+ * the field reaches them. Typing searches every category's products. "/" (or
+ * the filter button) browses the product categories; each picked
  * category is a chip that narrows the list, Backspace takes the last one
  * off. Ctrl+D (⌘D) stars the highlighted medicine.
  */
@@ -200,17 +199,12 @@ export function DesktopMedicationPicker({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Children of the deepest picked category (or the top level): to browse
-  // after "/", and as folders after the starred and recent medicines.
+  // Children of the deepest picked category (or the top level), to browse
+  // after "/". The list itself has no folders: a search finds the products
+  // of every category, and without one every product is listed.
   const parent = path.at(-1);
-  const foldersOn =
-    !browsing && source === "products" && (!parent || parent.hasChildren);
   const categoriesQuery = useQuery(
-    productCategoriesOptions(
-      facilityId,
-      parent?.slug,
-      open && (browsing || foldersOn),
-    ),
+    productCategoriesOptions(facilityId, parent?.slug, open && browsing),
   );
   const levelCategories = categoriesQuery.data?.results ?? [];
   const filterSearch = search.replace(/^\/+/, "").trim().toLowerCase();
@@ -221,38 +215,15 @@ export function DesktopMedicationPicker({
           !filterSearch || category.title.toLowerCase().includes(filterSearch),
       )
     : levelCategories;
-  const folders = foldersOn && !search.trim() ? levelCategories : [];
-  // Where the categories would be, a failed request leaves a row to retry:
-  // without them, the products are not listed either.
+  // Where the categories would be, a failed request leaves a row to retry.
   const retryCategories =
-    categoriesQuery.isError &&
-    !categoriesQuery.isFetching &&
-    (browsing || (foldersOn && !search.trim()));
-  // Without categories (or a facility to have them), every product is listed.
-  const listAll =
-    !facilityId ||
-    (!parent && categoriesQuery.isSuccess && !levelCategories.length);
-
-  // Typing in Products also offers the categories it names, as filters.
-  const categorySearch = search.trim();
-  const foundCategoriesQuery = useQuery(
-    productCategorySearchOptions(
-      facilityId,
-      categorySearch,
-      open && source === "products" && !browsing && !path.length,
-    ),
-  );
-  const foundCategories =
-    categorySearch && source === "products" && !browsing && !path.length
-      ? (foundCategoriesQuery.data?.results ?? [])
-      : [];
+    browsing && categoriesQuery.isError && !categoriesQuery.isFetching;
 
   const {
     groups,
     loading,
     failed,
     canSearchCatalog,
-    productsNotFound,
     productsSearching,
     catalogSearching,
     morePages,
@@ -261,7 +232,6 @@ export function DesktopMedicationPicker({
     source,
     search,
     categories: path,
-    listAll,
     facilityId,
     isProductListed,
     isCodeListed,
@@ -294,33 +264,6 @@ export function DesktopMedicationPicker({
       ...(group.key === "all" && morePages.hasMore ? [LOAD_PAGE] : []),
     ],
   });
-  const categoryGroup = (
-    value: string,
-    list: typeof categories,
-    heading = t("categories"),
-  ): PickerGroup[] =>
-    list.length
-      ? [
-          {
-            value,
-            heading,
-            items: list.map((category) => `${CATEGORY}${category.slug}`),
-          },
-        ]
-      : [];
-  // A search's categories: those it names, then every top one, to narrow
-  // the search to (the server's search is fuzzy, so what it found may not be
-  // what was meant).
-  const categoryMatches =
-    !!search.trim() && foldersOn && !parent
-      ? [
-          ...foundCategories,
-          ...levelCategories.filter(
-            (category) =>
-              !foundCategories.some((entry) => entry.slug === category.slug),
-          ),
-        ]
-      : foundCategories;
   const isPinned = (group: MedicationResultGroup) =>
     group.key === "starred" || group.key === "recent";
 
@@ -337,17 +280,13 @@ export function DesktopMedicationPicker({
         },
       ]
     : [
-        // Starred and recent, then the folders (in a category, then its
-        // medicines).
+        // Starred and recent, then the products.
         ...groups.filter(isPinned).map(medicineGroup),
         // What starred and recent matched shows at once; the products
         // follow.
         ...(productsSearching
           ? [{ value: "products-searching", items: [SEARCHING_PRODUCTS] }]
           : []),
-        ...(retryCategories
-          ? [{ value: "folders", items: [RETRY_CATEGORIES] }]
-          : categoryGroup("folders", folders)),
         ...groups
           .filter((group) => !isPinned(group) && group.key !== "catalog")
           .map(medicineGroup),
@@ -356,25 +295,11 @@ export function DesktopMedicationPicker({
         ...(morePages.hasMore && !groups.some((group) => group.key === "all")
           ? [{ value: "all", items: [LOAD_PAGE] }]
           : []),
-        // Then the categories, and the catalog's matches.
-        ...categoryGroup(
-          "found-categories",
-          categoryMatches,
-          productsNotFound ? t("no_products_look_in_category") : undefined,
-        ),
+        // Then the catalog's matches.
         ...(catalogSearching
           ? [{ value: "catalog-searching", items: [SEARCHING_CATALOG] }]
           : []),
-        ...groups
-          .filter((group) => group.key === "catalog")
-          .map((group) => ({
-            ...medicineGroup(group),
-            // The categories above already say no product matched.
-            heading:
-              productsNotFound && categoryMatches.length
-                ? t("from_catalog")
-                : group.heading,
-          })),
+        ...groups.filter((group) => group.key === "catalog").map(medicineGroup),
         ...(canSearchCatalog
           ? [{ value: "more", items: [SEARCH_CATALOG] }]
           : []),
@@ -452,9 +377,7 @@ export function DesktopMedicationPicker({
     }
     if (value.startsWith(CATEGORY)) {
       const slug = value.slice(CATEGORY.length);
-      const category =
-        categories.find((entry) => entry.slug === slug) ??
-        foundCategories.find((entry) => entry.slug === slug);
+      const category = categories.find((entry) => entry.slug === slug);
       if (!category) return;
       stayOpen();
       setPath([
@@ -465,13 +388,10 @@ export function DesktopMedicationPicker({
           hasChildren: category.has_children,
         },
       ]);
-      // Keep browsing into a category that has its own categories. One
-      // found by a search is a filter at once: its products, and those of
-      // its sub-categories. One offered as a place to look keeps the
-      // search, now in it; one the search named was the search.
-      const named = foundCategories.some((entry) => entry.slug === slug);
-      if (browsing && category.has_children) setSearch("/");
-      else if (browsing || named || !search.trim()) closeFilters();
+      // Keep browsing into a category that has its own categories; one
+      // without is the filter: its products.
+      if (category.has_children) setSearch("/");
+      else closeFilters();
       return;
     }
     const row = rowsByKey.get(value);
@@ -730,7 +650,7 @@ export function DesktopMedicationPicker({
         </ComboboxItem>
       );
     }
-    const category = [...categories, ...foundCategories].find(
+    const category = categories.find(
       (entry) => `${CATEGORY}${entry.slug}` === value,
     );
     if (!category) return null;
@@ -745,15 +665,9 @@ export function DesktopMedicationPicker({
         <Folder aria-hidden="true" className="text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <span className="w-full wrap-anywhere">{category.title}</span>
-          {/* Found by a search: where it sits. */}
-          {!browsing && !!search.trim() && category.parent && (
-            <span className="text-muted-foreground w-full truncate text-xs">
-              {category.parent.title}
-            </span>
-          )}
         </span>
-        {/* A folder opens; while browsing, one with sub-categories. */}
-        {(!browsing || category.has_children) && (
+        {/* One with sub-categories opens them. */}
+        {category.has_children && (
           <ChevronRight aria-hidden="true" className="text-muted-foreground" />
         )}
       </ComboboxItem>
@@ -771,7 +685,7 @@ export function DesktopMedicationPicker({
           : null
     : items.length
       ? null
-      : loading || (foldersOn && categoriesQuery.isFetching)
+      : loading
         ? "searching"
         : failed
           ? "error"
