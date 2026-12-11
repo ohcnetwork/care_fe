@@ -701,6 +701,7 @@ function OptionList<T extends string>({
   options: readonly Option<T>[];
   onPick: (value: T) => void;
 }) {
+  const id = useId();
   return (
     <ItemGroup role="group" className="gap-0.5">
       {options.map((option) => {
@@ -718,10 +719,28 @@ function OptionList<T extends string>({
             <button
               type="button"
               aria-pressed={checked}
+              // Named by the label (and the detail), described by the line
+              // under it, so the description isn't read as the name.
+              aria-labelledby={
+                option.description
+                  ? [
+                      `${id}-${option.value}-label`,
+                      option.detail && `${id}-${option.value}-detail`,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                  : undefined
+              }
+              aria-describedby={
+                option.description
+                  ? `${id}-${option.value}-description`
+                  : undefined
+              }
               onClick={() => onPick(option.value)}
             >
               <ItemContent className="min-w-0 gap-0.5">
                 <ItemTitle
+                  id={`${id}-${option.value}-label`}
                   className={cn(
                     "text-base font-medium",
                     option.destructive && "text-destructive",
@@ -734,6 +753,7 @@ function OptionList<T extends string>({
                 </ItemTitle>
                 {option.description && (
                   <ItemDescription
+                    id={`${id}-${option.value}-description`}
                     className={cn(option.destructive && "text-destructive")}
                   >
                     {option.description}
@@ -741,7 +761,10 @@ function OptionList<T extends string>({
                 )}
               </ItemContent>
               {option.detail && (
-                <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+                <span
+                  id={`${id}-${option.value}-detail`}
+                  className="text-sm whitespace-nowrap text-muted-foreground tabular-nums"
+                >
                   {option.detail}
                 </span>
               )}

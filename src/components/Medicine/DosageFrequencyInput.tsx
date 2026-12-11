@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -27,6 +27,11 @@ interface DosageFrequencyInputProps {
   disabled?: boolean;
   hasError?: boolean;
   className?: string;
+  /**
+   * Names the field for assistive tech, as "Frequency, Paracetamol". The
+   * field reads it with its value: a combobox takes no name from its text.
+   */
+  label?: string;
   /** Give a dose without a duration the frequency's default (1 day). Off
    *  for a taper's later doses, whose duration continues the dose before. */
   defaultDuration?: boolean;
@@ -117,8 +122,10 @@ export function DosageFrequencyInput({
   hasError = false,
   className,
   defaultDuration = true,
+  label,
 }: DosageFrequencyInputProps) {
   const { t } = useTranslation();
+  const labelId = useId();
   const [searchQuery, setSearchQuery] = useState("");
 
   // Derive current value from existing dosage instruction (reverse mapping)
@@ -145,27 +152,37 @@ export function DosageFrequencyInput({
       frequencyValueToUpdates(value, dosageInstruction, defaultDuration),
     );
 
+  const selected = options.find((option) => option.value === currentValue);
+
   return (
-    <Autocomplete
-      options={options}
-      value={currentValue}
-      onChange={handleChange}
-      onSearch={setSearchQuery}
-      // Every opening starts from the whole list, not the last search.
-      onOpenChange={(open) => open && setSearchQuery("")}
-      placeholder={t("frequency_placeholder")}
-      inputPlaceholder={t("frequency_input_placeholder")}
-      noOptionsMessage={t("no_frequency_found")}
-      disabled={disabled}
-      className={cn("text-sm", hasError && "border-red-500", className)}
-      popoverContentClassName="w-80"
-      showClearButton={false}
-      selectedLabel={(option) => shortFrequencyLabel(option.label)}
-      autoHighlight
-      // "1" or "s" on the closed field starts a search, never a silent pick.
-      typeToSearch
-      // CareUI's menu rows, as the duration list beside it.
-      itemClassName="min-h-11 md:min-h-10"
-    />
+    <>
+      {label && (
+        <span id={labelId} className="sr-only">
+          {`${label}: ${selected?.label || t("select_frequency")}`}
+        </span>
+      )}
+      <Autocomplete
+        aria-labelledby={label ? labelId : undefined}
+        options={options}
+        value={currentValue}
+        onChange={handleChange}
+        onSearch={setSearchQuery}
+        // Every opening starts from the whole list, not the last search.
+        onOpenChange={(open) => open && setSearchQuery("")}
+        placeholder={t("frequency_placeholder")}
+        inputPlaceholder={t("frequency_input_placeholder")}
+        noOptionsMessage={t("no_frequency_found")}
+        disabled={disabled}
+        className={cn("text-sm", hasError && "border-red-500", className)}
+        popoverContentClassName="w-80"
+        showClearButton={false}
+        selectedLabel={(option) => shortFrequencyLabel(option.label)}
+        autoHighlight
+        // "1" or "s" on the closed field starts a search, never a silent pick.
+        typeToSearch
+        // CareUI's menu rows, as the duration list beside it.
+        itemClassName="min-h-11 md:min-h-10"
+      />
+    </>
   );
 }

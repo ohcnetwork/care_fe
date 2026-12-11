@@ -304,6 +304,7 @@ export function DesktopMedicationRows({
             >
               <StackedLabel>{t("frequency")}</StackedLabel>
               <DosageFrequencyInput
+                label={`${t("frequency")}, ${lineLabel(step)}`}
                 dosageInstruction={instruction}
                 defaultDuration={step === 0}
                 onDosageInstructionChange={(updates) =>

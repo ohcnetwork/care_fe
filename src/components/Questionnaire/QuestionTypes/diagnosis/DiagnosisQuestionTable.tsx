@@ -410,7 +410,9 @@ function DiagnosisTableRow({
           rowSpan={showNote ? 2 : undefined}
           className={cn(
             cellClassName,
-            "cursor-pointer outline-none py-3 text-center text-muted-foreground tabular-nums @max-6xl:hidden",
+            // Hidden at every width below 72rem: the cell's own
+            // `@max-4xl:block` would otherwise show it again in the cards.
+            "cursor-pointer outline-none py-3 text-center text-muted-foreground tabular-nums @max-6xl:hidden @max-4xl:hidden",
           )}
         >
           {number}.
@@ -429,7 +431,7 @@ function DiagnosisTableRow({
             <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-6xl:inline">
               {number}.
             </span>
-            {diagnosis.code.display}
+            <span>{diagnosis.code.display}</span>
           </p>
         </TableCell>
 
