@@ -1,5 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import {
+  locationTrigger,
+  selectFromLocationMultiSelect,
+} from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 // Use the authenticated state
@@ -18,13 +22,7 @@ test.describe("Healthcare Services Management - Delete", () => {
     const serviceName = faker.commerce.productName();
     await page.getByRole("link", { name: "Add Healthcare Service" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill(serviceName);
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select locations" })
-      .click();
-    const plusButton = page.locator("button:has(svg.lucide-plus)").first();
-    await expect(plusButton).toBeVisible({ timeout: 5000 });
-    await plusButton.click();
+    await selectFromLocationMultiSelect(page, locationTrigger(page));
     await page.getByRole("button", { name: "Create" }).click();
 
     // Search for the created healthcare service

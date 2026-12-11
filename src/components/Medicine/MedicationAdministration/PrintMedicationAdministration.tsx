@@ -9,6 +9,7 @@ import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
@@ -251,14 +252,14 @@ export const PrintMedicationAdministration = (props: {
       </div>
       <div className="flex items-center gap-2">
         <Label className="text-sm">{t("time_slots_per_day")}:</Label>
-        <div className="flex rounded-md border border-gray-300 overflow-hidden">
+        <ButtonGroup className="rounded-md border border-gray-300 overflow-hidden">
           {[1, 2, 3, 4].map((num) => (
             <Button
               key={num}
               variant="ghost"
               size="sm"
               className={cn(
-                "h-8 w-10 rounded-none border-r last:border-r-0 border-gray-300",
+                "h-8 w-10 border-0 border-r! last:border-r-0! border-gray-300",
                 slotsPerDay === num
                   ? "bg-primary-100 text-primary-700 font-semibold"
                   : "hover:bg-gray-100",
@@ -268,7 +269,7 @@ export const PrintMedicationAdministration = (props: {
               {num}
             </Button>
           ))}
-        </div>
+        </ButtonGroup>
       </div>
     </div>
   );
