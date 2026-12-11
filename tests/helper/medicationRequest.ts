@@ -62,6 +62,9 @@ async function addMedication(
   pick: (options: Locator) => Locator,
 ): Promise<string> {
   const search = medicationSearch(page);
+  // Counted before the list opens: while it is open, the rows are hidden.
+  const doseFields = page.getByRole("combobox", { name: /^Dose, / });
+  const before = await doseFields.count();
   await search.click();
   await expect(search).toHaveAttribute("aria-expanded", "true");
   const sourcePill = page
@@ -69,8 +72,6 @@ async function addMedication(
     .getByRole("button", { name: source });
   await sourcePill.click();
   await expect(sourcePill).toHaveAttribute("aria-pressed", "true");
-  const doseFields = page.getByRole("combobox", { name: /^Dose, / });
-  const before = await doseFields.count();
   await search.fill(text);
   await pick(page.getByRole("option")).first().click();
   // The new medicine's row comes last.

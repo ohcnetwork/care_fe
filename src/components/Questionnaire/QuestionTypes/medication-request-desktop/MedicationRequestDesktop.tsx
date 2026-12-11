@@ -2,6 +2,7 @@ import { ChevronDown, Pill } from "lucide-react";
 import {
   KeyboardEvent,
   ReactNode,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -191,6 +192,41 @@ export function MedicationRequestDesktop({
     `${idPrefix(index)}-${step}-dose`;
 
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  // An active row shows its note field even when empty. A press elsewhere
+  // moves focus before its click lands, so the row it leaves keeps an empty
+  // note until the click is done: the rows below must not move under it.
+  const activeRef = useRef<number | null>(null);
+  const pointerDown = useRef(false);
+  const [heldIndex, setHeldIndex] = useState<number | null>(null);
+  const activate = useCallback((next: number | null) => {
+    const previous = activeRef.current;
+    activeRef.current = next;
+    if (pointerDown.current && previous !== null && previous !== next) {
+      setHeldIndex(previous);
+    }
+    setActiveIndex(next);
+  }, []);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const press = () => {
+      pointerDown.current = true;
+    };
+    const release = () => {
+      pointerDown.current = false;
+      // After the click that follows the release.
+      clearTimeout(timer);
+      timer = setTimeout(() => setHeldIndex(null));
+    };
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("pointerup", release, true);
+    document.addEventListener("pointercancel", release, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("pointerup", release, true);
+      document.removeEventListener("pointercancel", release, true);
+    };
+  }, []);
   // The duplicate notice and the options sheet follow a medicine, not its
   // index: removing one above it must not move them to another medicine.
   const [duplicateKey, setDuplicateKey] = useState<string | null>(null);
@@ -252,7 +288,7 @@ export function MedicationRequestDesktop({
     );
 
   const focusDose = (index: number, step: number) => {
-    setActiveIndex(index);
+    activate(index);
     pendingFocus.current = doseId(index, step);
   };
 
@@ -318,7 +354,7 @@ export function MedicationRequestDesktop({
       },
     );
     if (!target) return;
-    setActiveIndex(target.index);
+    activate(target.index);
     // Closing the sheet returns to the options button of the line it shows.
     optionsReturnRef.current =
       document.querySelector<HTMLElement>(
@@ -336,7 +372,7 @@ export function MedicationRequestDesktop({
 
   // ─── Row focus and keys ─────────────────────────────────────────────────
   const moveTo = (index: number, col: string) => {
-    setActiveIndex(index);
+    activate(index);
     // After the row renders as active: its note preview becomes a field.
     requestAnimationFrame(() => {
       const row = gridRef.current?.querySelector(`[data-row-key="${index}"]`);
@@ -363,12 +399,12 @@ export function MedicationRequestDesktop({
         !gridRef.current?.contains(target) &&
         !target.closest?.('[data-slot$="-content"]')
       ) {
-        setActiveIndex(null);
+        activate(null);
       }
     };
     document.addEventListener("focusin", handleFocusIn);
     return () => document.removeEventListener("focusin", handleFocusIn);
-  }, []);
+  }, [activate]);
 
   const handleKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!event.altKey || event.metaKey || event.ctrlKey) return;
@@ -400,7 +436,7 @@ export function MedicationRequestDesktop({
     // Popups render in portals; their keys still bubble here through React.
     if (!gridRef.current?.contains(event.target as Node)) return;
     if (event.key === "Escape" && !event.defaultPrevented) {
-      setActiveIndex(null);
+      activate(null);
       document.getElementById(searchId)?.focus();
     }
   };
@@ -421,8 +457,10 @@ export function MedicationRequestDesktop({
             <TableHeader className="@max-4xl:hidden">
               <TableRow>
                 {/* Below a 72rem table the number moves in front of the
-                    name, leaving the medicine room from a 960px screen up. */}
-                <TableHead className="w-10 border-e text-center @max-6xl:hidden">
+                    name, leaving the medicine room from a 960px screen up.
+                    Its column stays, at no width: hidden, the footer's
+                    span would add an empty column at the end instead. */}
+                <TableHead className="w-10 border-e text-center @max-6xl:invisible @max-6xl:w-0 @max-6xl:overflow-hidden @max-6xl:border-e-0 @max-6xl:p-0">
                   {t("sl_no")}
                 </TableHead>
                 {/* From a 72rem table up, as in the template, the medicine
@@ -470,7 +508,8 @@ export function MedicationRequestDesktop({
                 disabled={disabled}
                 inactive={isInactive(medication)}
                 errorFor={errorFor(index)}
-                onActivate={() => setActiveIndex(index)}
+                noteHeld={heldIndex === index}
+                onActivate={() => activate(index)}
                 onUpdate={(updates) => onUpdate(index, updates)}
                 onAddStep={() => addStep(index)}
                 onRemoveStep={(step) => removeStep(index, step)}

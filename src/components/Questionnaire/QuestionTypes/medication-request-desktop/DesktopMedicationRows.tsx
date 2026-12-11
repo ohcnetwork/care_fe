@@ -76,6 +76,8 @@ interface DesktopMedicationRowsProps {
   /** Prefix of the ids of this medicine's fields. */
   idPrefix: string;
   active: boolean;
+  /** Left by a click still in progress: an empty note stays until it ends. */
+  noteHeld: boolean;
   /** Shows "Already in the list" on the medicine for a moment. */
   duplicate: boolean;
   disabled?: boolean;
@@ -100,6 +102,7 @@ export function DesktopMedicationRows({
   index,
   idPrefix,
   active,
+  noteHeld,
   duplicate,
   disabled,
   inactive,
@@ -122,6 +125,13 @@ export function DesktopMedicationRows({
   const asNeededSteps = steps
     .map((instruction, step) => ({ instruction, step }))
     .filter(({ instruction }) => instruction.as_needed_boolean);
+
+  // An empty note shows only in the active row, which keeps the list
+  // compact; a note, once typed, reads as a line of the row.
+  const noteShown = !!medication.note || ((active || noteHeld) && !disabled);
+  const noteRow = noteShown || asNeededSteps.length > 0;
+  // The number and the name span the dose lines, and the note row if shown.
+  const nameRowSpan = steps.length + (noteRow ? 1 : 0);
 
   const lineLabel = (step: number) =>
     multiple
@@ -206,14 +216,15 @@ export function DesktopMedicationRows({
             {step === 0 && (
               <>
                 <TableCell
-                  rowSpan={steps.length + 1}
-                  // Below a 72rem table the number moves in front of the name.
-                  className="text-muted-foreground border-e py-3 text-center align-top tabular-nums @max-6xl:hidden"
+                  rowSpan={nameRowSpan}
+                  // Below a 72rem table the number moves in front of the name;
+                  // its column stays, at no width (see the table's header).
+                  className="text-muted-foreground border-e py-3 text-center align-top tabular-nums @max-6xl:invisible @max-6xl:w-0 @max-6xl:overflow-hidden @max-6xl:border-e-0 @max-6xl:p-0 @max-4xl:hidden"
                 >
                   {index + 1}.
                 </TableCell>
                 <TableCell
-                  rowSpan={steps.length + 1}
+                  rowSpan={nameRowSpan}
                   className={cn(
                     cellClassName,
                     "border-e @max-4xl:col-span-full @max-4xl:border-e-0 @max-4xl:pe-26",
@@ -438,110 +449,113 @@ export function DesktopMedicationRows({
           </TableRow>
         );
       })}
-      <TableRow className="border-0 hover:bg-transparent @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
-        <TableCell
-          data-col="note"
-          colSpan={DOSE_COLUMNS}
-          className="border-t align-top whitespace-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:p-0"
-        >
-          <div className="flex flex-col gap-2">
-            {asNeededSteps.map(({ instruction, step }) => {
-              const label = multiple
-                ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
-                : t("reason");
-              const reason = instruction.as_needed_for?.display;
-              // Out of focus, a chosen reason is a line of text, as the note.
-              if (reason && !active && reasonOpen !== step) {
-                return locked ? (
-                  <p key={step} className="py-1.5 text-sm wrap-anywhere">
-                    <span className="font-medium">{`${label}:`}</span> {reason}
-                  </p>
-                ) : (
-                  <button
-                    key={step}
-                    type="button"
-                    data-medication-preview
-                    className="focus-visible:ring-ring/50 flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
-                    onClick={() => {
-                      setReasonOpen(step);
-                      onActivate();
-                    }}
-                  >
-                    <span className="min-w-0 flex-1 wrap-anywhere">
+      {noteRow && (
+        <TableRow className="border-0 hover:bg-transparent @max-4xl:block @max-4xl:px-3 @max-4xl:pb-3">
+          <TableCell
+            data-col="note"
+            colSpan={DOSE_COLUMNS}
+            className="border-t align-top whitespace-normal @max-4xl:block @max-4xl:border-t-0 @max-4xl:p-0"
+          >
+            <div className="flex flex-col gap-2">
+              {asNeededSteps.map(({ instruction, step }) => {
+                const label = multiple
+                  ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
+                  : t("reason");
+                const reason = instruction.as_needed_for?.display;
+                // Out of focus, a chosen reason is a line of text, as the note.
+                if (reason && !active && reasonOpen !== step) {
+                  return locked ? (
+                    <p key={step} className="py-1.5 text-sm wrap-anywhere">
                       <span className="font-medium">{`${label}:`}</span>{" "}
                       {reason}
-                    </span>
-                    <span className="sr-only">{t("edit")}</span>
-                  </button>
+                    </p>
+                  ) : (
+                    <button
+                      key={step}
+                      type="button"
+                      data-medication-preview
+                      className="focus-visible:ring-ring/50 flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
+                      onClick={() => {
+                        setReasonOpen(step);
+                        onActivate();
+                      }}
+                    >
+                      <span className="min-w-0 flex-1 wrap-anywhere">
+                        <span className="font-medium">{`${label}:`}</span>{" "}
+                        {reason}
+                      </span>
+                      <span className="sr-only">{t("edit")}</span>
+                    </button>
+                  );
+                }
+                return (
+                  <Field key={step}>
+                    <FieldLabel id={`${idPrefix}-${step}-reason-label`}>
+                      {label}
+                    </FieldLabel>
+                    <ValueSetSelect
+                      aria-labelledby={`${idPrefix}-${step}-reason-label`}
+                      system="system-as-needed-reason"
+                      value={instruction.as_needed_for || null}
+                      placeholder={t("select_prn_reason")}
+                      open={reasonOpen === step}
+                      onOpenChange={(open) => setReasonOpen(open ? step : null)}
+                      onSelect={(value) =>
+                        updateStep(step, { as_needed_for: value || undefined })
+                      }
+                      disabled={locked}
+                    />
+                  </Field>
                 );
-              }
-              return (
-                <Field key={step}>
-                  <FieldLabel id={`${idPrefix}-${step}-reason-label`}>
-                    {label}
-                  </FieldLabel>
-                  <ValueSetSelect
-                    aria-labelledby={`${idPrefix}-${step}-reason-label`}
-                    system="system-as-needed-reason"
-                    value={instruction.as_needed_for || null}
-                    placeholder={t("select_prn_reason")}
-                    open={reasonOpen === step}
-                    onOpenChange={(open) => setReasonOpen(open ? step : null)}
-                    onSelect={(value) =>
-                      updateStep(step, { as_needed_for: value || undefined })
-                    }
-                    disabled={locked}
-                  />
-                </Field>
-              );
-            })}
-            {medication.note && !active && disabled ? (
-              // A disabled form shows the note as text, not to be edited.
-              <p className="py-1.5 text-sm wrap-anywhere">
-                <span className="font-medium">{`${t("note")}:`}</span>{" "}
-                {medication.note}
-              </p>
-            ) : medication.note && !active ? (
-              <button
-                type="button"
-                data-medication-preview
-                className="focus-visible:ring-ring/50 flex w-full cursor-text items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
-                onClick={() => {
-                  setEditNote(true);
-                  onActivate();
-                }}
-              >
-                <span className="min-w-0 flex-1 wrap-anywhere">
+              })}
+              {!noteShown ? null : medication.note && !active && disabled ? (
+                // A disabled form shows the note as text, not to be edited.
+                <p className="py-1.5 text-sm wrap-anywhere">
                   <span className="font-medium">{`${t("note")}:`}</span>{" "}
                   {medication.note}
-                </span>
-                <span className="sr-only">{`${t("edit_note")}, ${name}`}</span>
-              </button>
-            ) : (
-              <Field>
-                <FieldLabel htmlFor={`${idPrefix}-note`}>
-                  {t("note")}
-                </FieldLabel>
-                {/* Grows with the note (field-sizing-content), up to ten
+                </p>
+              ) : medication.note && !active ? (
+                <button
+                  type="button"
+                  data-medication-preview
+                  className="focus-visible:ring-ring/50 flex w-full cursor-text items-center gap-2 rounded-sm py-1.5 text-start text-sm whitespace-normal outline-none focus-visible:ring-3"
+                  onClick={() => {
+                    setEditNote(true);
+                    onActivate();
+                  }}
+                >
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <span className="font-medium">{`${t("note")}:`}</span>{" "}
+                    {medication.note}
+                  </span>
+                  <span className="sr-only">{`${t("edit_note")}, ${name}`}</span>
+                </button>
+              ) : (
+                <Field>
+                  <FieldLabel htmlFor={`${idPrefix}-note`}>
+                    {t("note")}
+                  </FieldLabel>
+                  {/* Grows with the note (field-sizing-content), up to ten
                     lines, then scrolls. */}
-                <Textarea
-                  id={`${idPrefix}-note`}
-                  rows={1}
-                  aria-label={`${t("note")}, ${name}`}
-                  placeholder={t("add_note")}
-                  value={medication.note ?? ""}
-                  ref={editNote ? focusNoteAtEnd : undefined}
-                  onBlur={() => setEditNote(false)}
-                  // As in the mobile card: an inactive order keeps its note editable.
-                  disabled={!!disabled}
-                  onChange={(event) => onUpdate({ note: event.target.value })}
-                  className="bg-background max-h-56 min-h-10 resize-none"
-                />
-              </Field>
-            )}
-          </div>
-        </TableCell>
-      </TableRow>
+                  <Textarea
+                    id={`${idPrefix}-note`}
+                    rows={1}
+                    aria-label={`${t("note")}, ${name}`}
+                    placeholder={t("add_note")}
+                    value={medication.note ?? ""}
+                    ref={editNote ? focusNoteAtEnd : undefined}
+                    onBlur={() => setEditNote(false)}
+                    // As in the mobile card: an inactive order keeps its note editable.
+                    disabled={!!disabled}
+                    onChange={(event) => onUpdate({ note: event.target.value })}
+                    className="bg-background max-h-56 min-h-10 resize-none"
+                  />
+                </Field>
+              )}
+            </div>
+          </TableCell>
+        </TableRow>
+      )}
     </TableBody>
   );
 }
