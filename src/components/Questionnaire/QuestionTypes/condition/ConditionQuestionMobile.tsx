@@ -490,18 +490,28 @@ function ConditionCard({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-0.5 border-b px-1.5 pb-1">
-        <Button type="button" variant="ghost" onClick={onClose}>
+      {/* As the medicine card's top bar: its buttons 8px from the drawer's
+          edges, as every drawer's close button. Too narrow for "2 of 5" as
+          well (a small phone, large text): the arrows stay and the back
+          label keeps its words. */}
+      <div className="@container flex shrink-0 items-center gap-0.5 border-b px-2 pb-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          className="me-auto min-w-0 shrink"
+          onClick={onClose}
+        >
           <ChevronLeft aria-hidden="true" data-icon="inline-start" />
-          {t(CONDITION_KINDS[kind].backLabel)}
+          <span className="truncate">{t(CONDITION_KINDS[kind].backLabel)}</span>
         </Button>
-        <span className="ms-auto px-1 text-sm text-muted-foreground tabular-nums">
+        <span className="px-1 text-sm whitespace-nowrap text-muted-foreground tabular-nums @max-xs:hidden">
           {t("x_of_y", { current: position, total })}
         </span>
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           aria-label={t("previous")}
           disabled={position <= 1}
           onClick={() => onStep(-1)}
@@ -511,7 +521,7 @@ function ConditionCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           aria-label={t("next")}
           disabled={position >= total}
           onClick={() => onStep(1)}
@@ -528,6 +538,7 @@ function ConditionCard({
             onUpdate({ verification_status: "entered_in_error" })
           }
           onRemove={onRemove}
+          size="icon-lg"
         />
       </div>
 

@@ -19,6 +19,8 @@ interface ConditionActionsMenuProps {
   removeLabel: string;
   onMarkInError: () => void;
   onRemove: () => void;
+  /** The button's size: larger in the mobile card's top bar. */
+  size?: "icon" | "icon-lg";
 }
 
 /**
@@ -35,6 +37,7 @@ export function ConditionActionsMenu({
   removeLabel,
   onMarkInError,
   onRemove,
+  size = "icon",
 }: ConditionActionsMenuProps) {
   const { t } = useTranslation();
   return (
@@ -43,7 +46,7 @@ export function ConditionActionsMenu({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size={size}
           disabled={disabled || (saved && enteredInError)}
           aria-label={label}
         >
