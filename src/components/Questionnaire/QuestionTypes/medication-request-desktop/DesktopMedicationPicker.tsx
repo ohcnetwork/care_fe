@@ -20,7 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
@@ -38,6 +38,7 @@ import {
   ComboboxSeparator,
 } from "@/components/ui/combobox";
 import { InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Tooltip,
@@ -61,6 +62,7 @@ import {
 import {
   isStarShortcut,
   STAR_SHORTCUT_ARIA,
+  STAR_SHORTCUT_KEYS,
 } from "@/components/Questionnaire/starShortcut";
 
 import { Code } from "@/types/base/code/code";
@@ -271,6 +273,9 @@ export function DesktopMedicationPicker({
     );
     return map;
   }, [groups]);
+  // Medicines listed that a star keeps at the top: the footer says how.
+  const canStar =
+    !browsing && [...rowsByKey.values()].some((row) => row.onToggleStar);
 
   /** A group's rows; the list's end loads its next page. */
   const medicineGroup = (group: MedicationResultGroup): PickerGroup => ({
@@ -702,7 +707,9 @@ export function DesktopMedicationPicker({
       <ComboboxItem
         key={value}
         value={value}
-        className="min-h-12 gap-3 md:min-h-10"
+        // The chevron as far from the end as the folder from the start: no
+        // room for the item's check mark, which a category never shows.
+        className="min-h-12 gap-3 pr-2 md:min-h-10"
       >
         <Folder aria-hidden="true" className="text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
@@ -963,6 +970,29 @@ export function DesktopMedicationPicker({
               <Spinner aria-hidden="true" />
             )}
             {statusText[status]}
+          </p>
+        )}
+        {/* As the other pickers: the keys, for those who use them. The star
+            buttons are for the pointer; the field keeps focus for the list. */}
+        {canStar && (
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
+            <Trans
+              i18nKey="valueset_enter_hint"
+              components={{ keys: <Kbd>Enter</Kbd> }}
+            />
+            <span aria-hidden="true">·</span>
+            <Trans
+              i18nKey="valueset_star_shortcut_hint"
+              components={{
+                keys: (
+                  <KbdGroup>
+                    {STAR_SHORTCUT_KEYS.map((key) => (
+                      <Kbd key={key}>{key}</Kbd>
+                    ))}
+                  </KbdGroup>
+                ),
+              }}
+            />
           </p>
         )}
         <div className="sr-only" role="status" aria-live="polite">
