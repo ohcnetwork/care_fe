@@ -26,6 +26,9 @@ import {
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
+  drawerList,
+  drawerListGroup,
+  drawerListHeader,
   popoverList,
   popoverListAction,
   popoverListGroup,
@@ -434,11 +437,13 @@ export default function ValueSetSearchContent({
     onFavourite: () => handleFavourite(option),
     isFavourite: favouriteCodes.has(option.code),
   });
+  // In a drawer, a group's border spans the drawer.
+  const groupClassName = isMobile ? drawerListGroup : popoverListGroup;
   const groups = [
     chosen && (
       <CommandGroup
         key="selected"
-        className={popoverListGroup}
+        className={groupClassName}
         data-testid="valueset-selected"
       >
         <GroupLabel>{t("selected")}</GroupLabel>
@@ -452,7 +457,7 @@ export default function ValueSetSearchContent({
     favourites.length > 0 && (
       <CommandGroup
         key="starred"
-        className={popoverListGroup}
+        className={groupClassName}
         data-testid="valueset-starred"
       >
         <GroupLabel>{t("starred")}</GroupLabel>
@@ -468,7 +473,7 @@ export default function ValueSetSearchContent({
     recents.length > 0 && (
       <CommandGroup
         key="recent"
-        className={popoverListGroup}
+        className={groupClassName}
         data-testid="valueset-search-results"
       >
         <GroupLabel>{t("recently_used")}</GroupLabel>
@@ -494,7 +499,7 @@ export default function ValueSetSearchContent({
       results.length > 0 && (
         <CommandGroup
           key="results"
-          className={popoverListGroup}
+          className={groupClassName}
           data-testid="valueset-search-results"
         >
           <GroupLabel>{t("results")}</GroupLabel>
@@ -549,6 +554,7 @@ export default function ValueSetSearchContent({
         ref={listRef}
         className={cn(
           popoverList,
+          isMobile && drawerList,
           // As tall as its options, up to 24rem (16rem compact), and less
           // when the popover has less room (it is capped at the space left
           // on screen).
@@ -643,7 +649,12 @@ export default function ValueSetSearchContent({
       ) : (
         <>
           {(title || onClose) && (
-            <div className="flex items-center gap-2 border-b border-border p-2 md:hidden">
+            <div
+              className={cn(
+                "flex border-b border-border md:hidden",
+                drawerListHeader,
+              )}
+            >
               <h3 className="min-w-0 flex-1 text-base font-semibold">
                 {title}
               </h3>

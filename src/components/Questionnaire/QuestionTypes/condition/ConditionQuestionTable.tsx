@@ -3,7 +3,10 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Indicator } from "@/components/ui/indicator";
-import { popoverListRowHeight } from "@/components/ui/popover-list-styles";
+import {
+  popoverListLabel,
+  popoverListRowHeight,
+} from "@/components/ui/popover-list-styles";
 import {
   Select,
   SelectContent,
@@ -523,7 +526,9 @@ function ConditionTableRow({
             <SelectContent>
               {CONDITION_STATUS_GROUPS.map(({ label, statuses }) => (
                 <SelectGroup key={label}>
-                  <SelectLabel>{t(label)}</SelectLabel>
+                  <SelectLabel className={popoverListLabel}>
+                    {t(label)}
+                  </SelectLabel>
                   {statuses.map((status) => (
                     <SelectItem
                       key={status}

@@ -25,13 +25,14 @@ applyTo: "src/components/**/*.{ts,tsx}"
 - Button variants: Use `buttonVariants` from `@/components/ui/button` with CVA patterns
 - Card structure: Follow `<Card><CardHeader>` pattern for consistent layouts
 - Popover lists: The options list of a picker that opens from a field (a combobox, a search popover, its mobile drawer) takes its spacing from `@/components/ui/popover-list-styles`, with `ComboboxList` or `CommandList` alike:
-  - `popoverListHeader` on the search field's area, `popoverList` on the list, `popoverListGroup` on each group, `popoverListLabel` on a group's name, `popoverListItem` on each row
+  - `popoverListHeader` on the search field's area, `popoverList` on the list, `popoverListGroup` on each group, `popoverListLabel` on a group's name (a `SelectLabel` too), `popoverListItem` on each row
   - A row's highlight sits 4px from both edges of the popup. Give rows and their wrappers no other horizontal padding or margin
   - A row is at least as tall as a default Button: 48px on touch screens, 40px from `md`. `popoverListItem` sets it; on a `SelectItem`, add `popoverListRowHeight`
   - In a `SelectContent`, put the items in a `SelectGroup` (one per group): the popup has no padding of its own, so items outside a group touch its edges. Set a last group apart with its own `SelectGroup`, not a `SelectSeparator`
   - Groups are divided by the border `popoverListGroup` draws. Do not add a separator between them as well
   - A button at a row's end (a star): `popoverListItemWithAction` on the row and `popoverListAction` on a `size="icon-sm"` button, both in a `relative flex items-center` wrapper
   - Keep `popoverList` on a `CommandList`: its `popover-list` class gives the list the platform's scrollbar, which takes no room beside the rows
+  - In a drawer (a picker on a phone): `drawerListHeader` on the title row (the title 16px in, the close button 8px from the end, centred on the title), `drawerList` on the list (rows 8px from the drawer's edges), `drawerListGroup` on each group (its border spans the drawer), and `drawerListRow` on an `Item` row. The title, group labels and row text then all start 16px in
 
 ## Healthcare-Specific Patterns
 

@@ -26,6 +26,18 @@
  *   `size="icon-sm"` button, both in a `relative flex items-center`
  *   wrapper): the button sits inside the row's highlight, 4px from its end.
  *
+ * In a drawer (a picker on a phone), the same list has room for a thumb:
+ *
+ * - Header (`drawerListHeader`): the title starts 16px in; the close button
+ *   sits 8px from the end, centred on the title (and the line under it).
+ * - List (`drawerList`, with `popoverList` on a command list): rows sit 8px
+ *   from both edges of the drawer.
+ * - Group (`drawerListGroup`, in place of `popoverListGroup`): each group
+ *   after the first starts with a border across the whole drawer.
+ * - Group labels and row text start 16px in, in line with the title: rows
+ *   and labels keep 8px of their own padding (`drawerListRow` on an
+ *   `Item`; `popoverListItem` and `popoverListLabel` already have it).
+ *
  * The rules are also in `.github/instructions/react-components.instructions.md`.
  */
 
@@ -46,16 +58,32 @@ export const popoverListGroup =
 
 /** A group's name, in line with the rows' text. */
 export const popoverListLabel =
-  "flex min-h-8 items-center py-1.5 ps-2.5 pe-2 text-xs font-medium text-soft-foreground md:ps-2";
+  "flex min-h-8 items-center px-2 py-1.5 text-xs font-medium text-soft-foreground";
 
 /** A row's least height: a default Button's (48px, 40px from `md`). */
 export const popoverListRowHeight = "min-h-12 md:min-h-10";
 
 /** A row. */
-export const popoverListItem = `${popoverListRowHeight} gap-2 rounded-sm py-1.5 ps-2.5 md:ps-2`;
+export const popoverListItem = `${popoverListRowHeight} gap-2 rounded-sm py-1.5 ps-2`;
 
 /** A row with a button at its end: room for the button. */
 export const popoverListItemWithAction = "pe-12";
 
 /** The button at the end of a row (in a `relative` wrapper). */
 export const popoverListAction = "absolute end-1";
+
+/** A drawer's title row: the title 16px in, the close button 8px from the end. */
+export const drawerListHeader =
+  "items-center gap-2 py-2 ps-4 pe-2 md:py-2 md:ps-4 md:pe-2";
+
+/** A drawer's list: rows 8px from both edges. */
+export const drawerList = "px-2";
+
+/** A group of a drawer's list; every group after the first starts with a
+ * border across the drawer. */
+export const drawerListGroup =
+  "-mx-2 border-t border-border px-2 py-1 first:border-t-0";
+
+/** A row built from `Item` in a drawer's list: a mobile Button's height,
+ * its text 8px into the row. */
+export const drawerListRow = "min-h-12 px-2";

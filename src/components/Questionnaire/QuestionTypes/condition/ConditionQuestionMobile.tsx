@@ -44,7 +44,15 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
+import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import {
+  drawerList,
+  drawerListGroup,
+  drawerListHeader,
+  drawerListRow,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 
 import { dateQueryString, parseLocalDate } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
@@ -166,18 +174,23 @@ export function ConditionQuestionMobile({
         </p>
       )}
 
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <AddConditionSearch
-            kind={kind}
-            placeholder={addPlaceholder}
-            addedCodes={addedCodes}
-            disabled={disabled}
-            onSelect={add}
-          />
+      {/* With entries listed, the add field and history stay at the bottom
+          of the screen while the list scrolls past, as the medicine form's
+          add field. */}
+      <StickyAddBar sticky={conditions.length > 0}>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <AddConditionSearch
+              kind={kind}
+              placeholder={addPlaceholder}
+              addedCodes={addedCodes}
+              disabled={disabled}
+              onSelect={add}
+            />
+          </div>
+          {addAction}
         </div>
-        {addAction}
-      </div>
+      </StickyAddBar>
 
       {/* Swiping down, "All diagnoses" ("All symptoms") and "Done" all close
           it the same way: every change is already in the form, so none of
@@ -787,7 +800,8 @@ function OptionList<T extends string>({
             size="sm"
             className={cn(
               // As tall as a mobile button; rows with a description grow.
-              "min-h-12 flex-nowrap py-2 text-left text-base active:bg-muted",
+              drawerListRow,
+              "flex-nowrap py-2 text-left text-base active:bg-muted",
               checked && "bg-primary/5",
             )}
           >
@@ -867,8 +881,8 @@ function PickerHeader({
   description: string;
 }) {
   return (
-    <DrawerHeader showCloseButton className="items-start px-4 pt-2 pb-2">
-      <DrawerTitle className="text-lg">{title}</DrawerTitle>
+    <DrawerHeader showCloseButton className={drawerListHeader}>
+      <DrawerTitle>{title}</DrawerTitle>
       <DrawerDescription className="text-left">{description}</DrawerDescription>
     </DrawerHeader>
   );
@@ -884,7 +898,7 @@ function OptionPicker<T extends string>({
   title: string;
   description: string;
   value?: string;
-  /** Option groups, labelled or split by a separator. */
+  /** Option groups, each after the first set apart by a border. */
   groups: { label?: string; options: readonly Option<T>[] }[];
   onPick: (value: T) => void;
 }) {
@@ -892,22 +906,23 @@ function OptionPicker<T extends string>({
   return (
     <>
       <PickerHeader title={title} description={description} />
-      <div className="min-h-0 overflow-y-auto px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div
+        className={cn(
+          drawerList,
+          "min-h-0 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         {groups.map((group, index) => (
           <div
             key={index}
             role="group"
             aria-labelledby={group.label ? `${id}-${index}` : undefined}
+            className={drawerListGroup}
           >
-            {group.label ? (
-              <p
-                id={`${id}-${index}`}
-                className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
-              >
+            {group.label && (
+              <p id={`${id}-${index}`} className={popoverListLabel}>
                 {group.label}
               </p>
-            ) : (
-              index > 0 && <Separator className="my-1.5" />
             )}
             <OptionList value={value} options={group.options} onPick={onPick} />
           </div>
@@ -1002,13 +1017,18 @@ function OnsetPicker({
   return (
     <>
       <PickerHeader title={t("onset_date")} description={description} />
-      <div className="min-h-0 overflow-y-auto px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div
+        className={cn(
+          drawerList,
+          "min-h-0 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         <OptionList value={value} options={options} onPick={onPick} />
-        <Separator className="my-1.5" />
+        <Separator className="-mx-2 my-1.5 w-auto" />
         <Button
           type="button"
           variant="ghost"
-          className="h-12 w-full justify-start gap-3 px-3 text-base font-semibold"
+          className="h-12 w-full justify-start gap-3 px-2 text-base font-semibold"
           onClick={() => setView("calendar")}
         >
           <CalendarDays aria-hidden="true" className="size-5" />
