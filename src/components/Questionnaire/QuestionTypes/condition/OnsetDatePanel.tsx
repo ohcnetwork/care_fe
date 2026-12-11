@@ -28,12 +28,15 @@ export function OnsetDatePanel({
   maxDate,
   onApply,
   onBack,
+  onClose,
 }: {
   title: string;
   value?: Date;
   maxDate: Date;
   onApply: (date: Date) => void;
   onBack: () => void;
+  /** A close button at the end of the header, to leave the drawer. */
+  onClose?: () => void;
 }) {
   const { t } = useTranslation();
   const formatDate = useDateLabel();
@@ -48,7 +51,7 @@ export function OnsetDatePanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <FilterHeader label={title} onBack={onBack} />
+      <FilterHeader label={title} onBack={onBack} onClose={onClose} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="px-3 pt-3">
           {/* Tapping the date brings its month back into view. */}

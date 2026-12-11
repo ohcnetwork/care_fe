@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
 import { Command as CommandPrimitive } from "cmdk";
-import { Star } from "lucide-react";
+import { Star, XIcon } from "lucide-react";
 import {
   Fragment,
   useId,
@@ -113,6 +113,11 @@ interface Props {
   search: string;
   onSearchChange: (value: string) => void;
   title?: string;
+  /**
+   * Shown in a drawer: a close button beside the title, to leave without
+   * picking, not only by swiping the drawer down.
+   */
+  onClose?: () => void;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
   /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
@@ -275,6 +280,7 @@ export default function ValueSetSearchContent({
   onSearchChange,
   placeholder,
   title,
+  onClose,
   inputRef,
   starShortcut = true,
   addedCodes,
@@ -573,9 +579,22 @@ export default function ValueSetSearchContent({
         </>
       ) : (
         <>
-          {title && (
-            <div className="border-b border-border p-2 md:hidden">
-              <h3 className="text-base font-semibold">{title}</h3>
+          {(title || onClose) && (
+            <div className="flex items-center gap-2 border-b border-border p-2 md:hidden">
+              <h3 className="min-w-0 flex-1 text-base font-semibold">
+                {title}
+              </h3>
+              {onClose && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("close")}
+                  onClick={onClose}
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              )}
             </div>
           )}
           <div className="border-b shadow-2xs">

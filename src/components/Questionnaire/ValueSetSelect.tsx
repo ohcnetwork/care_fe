@@ -146,6 +146,8 @@ export default function ValueSetSelect({
       searchPostFix={searchPostFix}
       showCode={showCode}
       title={title}
+      // In the drawer only: the popover closes by clicking outside.
+      onClose={isMobile && !hideTrigger ? () => setOpen(false) : undefined}
       starShortcut={starShortcut}
       addedCodes={addedCodes}
       enterHintKey={enterHintKey}

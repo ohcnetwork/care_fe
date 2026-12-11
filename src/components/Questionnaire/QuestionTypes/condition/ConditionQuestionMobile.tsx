@@ -745,6 +745,7 @@ function ConditionCard({
                 onUpdate({ onset: { onset_datetime } });
                 closePicker();
               }}
+              onClose={closePicker}
             />
           )}
         </DrawerContent>
@@ -948,11 +949,14 @@ function OnsetPicker({
   description,
   value,
   onPick,
+  onClose,
 }: {
   description: string;
   /** The onset as stored, "YYYY-MM-DD". */
   value?: string;
   onPick: (onset: string) => void;
+  /** Leaves the drawer without a new onset. */
+  onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<"picks" | "calendar">("picks");
@@ -967,6 +971,7 @@ function OnsetPicker({
           value={parseLocalDate(value)}
           maxDate={today}
           onBack={() => setView("picks")}
+          onClose={onClose}
           onApply={(date) => onPick(dateQueryString(date))}
         />
       </>
