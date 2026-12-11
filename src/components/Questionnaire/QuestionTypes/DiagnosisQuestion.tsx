@@ -45,16 +45,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { NotCodedBadge } from "@/components/Common/NotCodedBadge";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
+import { FindCodeButton } from "@/components/Questionnaire/QuestionTypes/FindCodeButton";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
-import query from "@/Utils/request/query";
-import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { cn } from "@/lib/utils";
 import { Code, isCodePresent } from "@/types/base/code/code";
@@ -76,6 +76,8 @@ import {
   ResponseValue,
 } from "@/types/questionnaire/form";
 import { Question } from "@/types/questionnaire/question";
+import query from "@/Utils/request/query";
+import { dateQueryString, formatName } from "@/Utils/utils";
 
 interface DiagnosisQuestionProps {
   patientId: string;
@@ -320,9 +322,10 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
     onset: diagnosis.onset
       ? {
           ...diagnosis.onset,
+          // Left out when there is no date: the backend rejects "".
           onset_datetime: diagnosis.onset.onset_datetime
             ? format(new Date(diagnosis.onset.onset_datetime), "yyyy-MM-dd")
-            : "",
+            : undefined,
         }
       : undefined,
     recorded_date: diagnosis.recorded_date,
@@ -337,14 +340,10 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
 
 function checkForDuplicateDiagnosis(
   existingDiagnoses: DiagnosisRequest[],
-  newDiagnosis: Pick<DiagnosisRequest, "code"> | Code,
+  code: Code,
   t: (key: string) => string,
 ) {
-  const codeToCheck = "code" in newDiagnosis ? newDiagnosis.code : newDiagnosis;
-  const codeValue =
-    typeof codeToCheck === "string" ? codeToCheck : codeToCheck.code;
-
-  if (hasDuplicateClinicalCode(existingDiagnoses, codeValue)) {
+  if (hasDuplicateClinicalCode(existingDiagnoses, code)) {
     toast.warning(t("diagnosis_already_exist_warning"));
     return true;
   }
@@ -533,6 +532,12 @@ export function DiagnosisQuestion({
     );
   };
 
+  const handleReplaceDiagnosisCode = (index: number, code: Code) => {
+    const otherDiagnoses = sortedDiagnoses.filter((_, i) => i !== index);
+    if (checkForDuplicateDiagnosis(otherDiagnoses, code, t)) return;
+    handleUpdateDiagnosis(index, { code });
+  };
+
   const addDiagnosisPlaceholder = t("add_diagnosis", {
     count: sortedDiagnoses.length + 1,
   });
@@ -542,7 +547,8 @@ export function DiagnosisQuestion({
   ) => {
     // Filter out duplicates before adding
     const nonDuplicateDiagnoses = selectedDiagnoses.filter(
-      (diagnosis) => !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis, t),
+      (diagnosis) =>
+        !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis.code, t),
     );
 
     if (nonDuplicateDiagnoses.length === 0) {
@@ -729,6 +735,9 @@ export function DiagnosisQuestion({
                       handleUpdateDiagnosis(index, updates)
                     }
                     onRemove={() => handleRemoveDiagnosis(index)}
+                    onReplaceCode={(code) =>
+                      handleReplaceDiagnosisCode(index, code)
+                    }
                   />
                 ))}
               </TableBody>
@@ -750,6 +759,9 @@ export function DiagnosisQuestion({
                 }
                 onUpdate={(updates) => handleUpdateDiagnosis(index, updates)}
                 onRemove={() => handleRemoveDiagnosis(index)}
+                onReplaceCode={(code) =>
+                  handleReplaceDiagnosisCode(index, code)
+                }
               />
             ))}
           </div>
@@ -761,6 +773,7 @@ export function DiagnosisQuestion({
           open={showDiagnosisSelection}
           onOpenChange={setShowDiagnosisSelection}
           system="system-condition-code"
+          allowOther
           entityType="diagnosis"
           disabled={disabled}
           onEntitySelected={handleCodeSelect}
@@ -778,6 +791,7 @@ export function DiagnosisQuestion({
       ) : (
         <ValueSetSelect
           system="system-condition-code"
+          allowOther
           placeholder={addDiagnosisPlaceholder}
           onSelect={handleCodeSelect}
           disabled={disabled}
@@ -792,6 +806,8 @@ interface DiagnosisItemProps {
   disabled?: boolean;
   onUpdate?: (diagnosis: Partial<DiagnosisRequest>) => void;
   onRemove?: () => void;
+  /** Swaps a typed-in term for the code the clinician picks. */
+  onReplaceCode?: (code: Code) => void;
 }
 
 const DiagnosisTableRow = ({
@@ -799,6 +815,7 @@ const DiagnosisTableRow = ({
   disabled,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }: DiagnosisItemProps) => {
   const [showNotes, setShowNotes] = useState(Boolean(diagnosis.note));
   const { t } = useTranslation();
@@ -813,6 +830,15 @@ const DiagnosisTableRow = ({
             >
               {diagnosis.code.display}
             </div>
+            <NotCodedBadge code={diagnosis.code} />
+            {onReplaceCode && (
+              <FindCodeButton
+                system="system-condition-code"
+                code={diagnosis.code}
+                onSelect={onReplaceCode}
+                disabled={disabled}
+              />
+            )}
             <div className="text-xs px-2 py-0.5 rounded-full shrink-0 bg-gray-100 text-gray-700">
               {t(`Diagnosis_${diagnosis.category}__title`)}
             </div>
@@ -929,6 +955,7 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
   disabled,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }) => {
   const [isOpen, setIsOpen] = useState(
     Boolean(diagnosis.dirty) || !diagnosis.id,
@@ -966,6 +993,7 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
                         title={diagnosis.code.display}
                       >
                         <span className="mr-2">{diagnosis.code.display}</span>
+                        <NotCodedBadge code={diagnosis.code} className="mr-2" />
                         <div
                           className={cn(
                             "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-700",
@@ -1043,6 +1071,15 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
+              {onReplaceCode && (
+                <FindCodeButton
+                  system="system-condition-code"
+                  code={diagnosis.code}
+                  onSelect={onReplaceCode}
+                  disabled={disabled}
+                  className="text-sm"
+                />
+              )}
               <DiagnosisDetailsForm
                 diagnosis={diagnosis}
                 onUpdate={onUpdate || (() => {})}

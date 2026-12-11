@@ -46,16 +46,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { NotCodedBadge } from "@/components/Common/NotCodedBadge";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
+import { FindCodeButton } from "@/components/Questionnaire/QuestionTypes/FindCodeButton";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
-import query from "@/Utils/request/query";
-import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
@@ -74,6 +74,8 @@ import {
   ResponseValue,
 } from "@/types/questionnaire/form";
 import { Question } from "@/types/questionnaire/question";
+import query from "@/Utils/request/query";
+import { dateQueryString, formatName } from "@/Utils/utils";
 
 interface SymptomQuestionProps {
   patientId: string;
@@ -215,9 +217,10 @@ function convertToSymptomRequest(symptom: Symptom): SymptomRequest {
     onset: symptom.onset
       ? {
           ...symptom.onset,
+          // Left out when there is no date: the backend rejects "".
           onset_datetime: symptom.onset.onset_datetime
             ? format(new Date(symptom.onset.onset_datetime), "yyyy-MM-dd")
-            : "",
+            : undefined,
         }
       : undefined,
     recorded_date: symptom.recorded_date,
@@ -236,6 +239,8 @@ interface SymptomRowProps {
   disabled?: boolean;
   onUpdate: (index: number, updates: Partial<SymptomRequest>) => void;
   onRemove: (index: number) => void;
+  /** Swaps a typed-in term for the code the clinician picks. */
+  onReplaceCode?: (index: number, code: Code) => void;
 }
 
 function SymptomActionsMenu({
@@ -298,6 +303,7 @@ const SymptomRow = React.memo(function SymptomRow({
   disabled,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }: SymptomRowProps) {
   const { t } = useTranslation();
 
@@ -360,6 +366,11 @@ const SymptomRow = React.memo(function SymptomRow({
   );
 
   const handleRemove = useCallback(() => onRemove(index), [index, onRemove]);
+
+  const handleReplaceCode = useCallback(
+    (code: Code) => onReplaceCode?.(index, code),
+    [index, onReplaceCode],
+  );
 
   if (isSymptomInSheet) {
     return (
@@ -463,6 +474,7 @@ const SymptomRow = React.memo(function SymptomRow({
                         title={symptom.code.display}
                       >
                         {symptom.code.display}
+                        <NotCodedBadge code={symptom.code} className="ml-2" />
                       </CardTitle>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -518,6 +530,15 @@ const SymptomRow = React.memo(function SymptomRow({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
+                {onReplaceCode && (
+                  <FindCodeButton
+                    system="system-symptom-code"
+                    code={symptom.code}
+                    onSelect={handleReplaceCode}
+                    disabled={disabled}
+                    className="text-sm"
+                  />
+                )}
                 <div>
                   <div className="block text-sm font-medium  mb-1">
                     {t("onset_date")}
@@ -594,8 +615,22 @@ const SymptomRow = React.memo(function SymptomRow({
     <>
       <TableRow className={cn(disabled && "opacity-40 pointer-events-none")}>
         <TableCell className="font-medium">
-          <div className="truncate max-w-[300px]" title={symptom.code.display}>
-            {symptom.code.display}
+          <div className="flex min-w-0 items-center gap-2">
+            <div
+              className="truncate max-w-[300px]"
+              title={symptom.code.display}
+            >
+              {symptom.code.display}
+            </div>
+            <NotCodedBadge code={symptom.code} />
+            {onReplaceCode && (
+              <FindCodeButton
+                system="system-symptom-code"
+                code={symptom.code}
+                onSelect={handleReplaceCode}
+                disabled={disabled}
+              />
+            )}
           </div>
           <div className="mt-1">
             <BodySiteSelect
@@ -670,14 +705,10 @@ const SymptomRow = React.memo(function SymptomRow({
 
 function checkForDuplicateSymptom(
   existingSymptoms: SymptomRequest[],
-  newSymptom: Pick<SymptomRequest, "code"> | Code,
+  code: Code,
   t: (key: string) => string,
 ) {
-  const codeToCheck = "code" in newSymptom ? newSymptom.code : newSymptom;
-  const codeValue =
-    typeof codeToCheck === "string" ? codeToCheck : codeToCheck.code;
-
-  if (hasDuplicateClinicalCode(existingSymptoms, codeValue)) {
+  if (hasDuplicateClinicalCode(existingSymptoms, code)) {
     toast.warning(t("symptom_already_exist_warning"));
     return true;
   }
@@ -819,12 +850,18 @@ export function SymptomQuestion({
     );
   };
 
+  const handleReplaceSymptomCode = (index: number, code: Code) => {
+    const otherSymptoms = symptoms.filter((_, i) => i !== index);
+    if (checkForDuplicateSymptom(otherSymptoms, code, t)) return;
+    handleUpdateSymptom(index, { code });
+  };
+
   const handleAddHistoricalSymptoms = async (
     selectedSymptoms: SymptomRequest[],
   ) => {
     // Filter out duplicates before adding
     const nonDuplicateSymptoms = selectedSymptoms.filter(
-      (symptom) => !checkForDuplicateSymptom(symptoms, symptom, t),
+      (symptom) => !checkForDuplicateSymptom(symptoms, symptom.code, t),
     );
 
     if (nonDuplicateSymptoms.length === 0) {
@@ -1001,6 +1038,7 @@ export function SymptomQuestion({
                       }
                       onUpdate={handleUpdateSymptom}
                       onRemove={handleRemoveSymptom}
+                      onReplaceCode={handleReplaceSymptomCode}
                       key={
                         symptom.id || `symptom-${symptom.code.code}-${index}`
                       }
@@ -1025,6 +1063,7 @@ export function SymptomQuestion({
                   }
                   onUpdate={handleUpdateSymptom}
                   onRemove={handleRemoveSymptom}
+                  onReplaceCode={handleReplaceSymptomCode}
                   key={symptom.id || `symptom-${symptom.code.code}-${index}`}
                 />
               ))}
@@ -1038,6 +1077,7 @@ export function SymptomQuestion({
           open={showSymptomSelection}
           onOpenChange={setShowSymptomSelection}
           system="system-symptom-code"
+          allowOther
           entityType="symptom"
           disabled={disabled}
           onEntitySelected={handleCodeSelect}
@@ -1057,6 +1097,7 @@ export function SymptomQuestion({
       ) : (
         <ValueSetSelect
           system="system-symptom-code"
+          allowOther
           placeholder={addSymptomPlaceholder}
           onSelect={handleCodeSelect}
           disabled={disabled}

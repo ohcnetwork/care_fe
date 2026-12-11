@@ -7,6 +7,12 @@ import {
   setBodySite,
 } from "tests/helper/conditionBodySite";
 import {
+  addTypedCondition,
+  OTHER_CODE,
+  savedConditionCode,
+  uncodedTerm,
+} from "tests/helper/conditionOtherCode";
+import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
@@ -147,6 +153,88 @@ test.describe("Symptom Questionnaire", () => {
         .getByRole("listitem")
         .filter({ hasText: "Symptom already exists!" }),
     ).toBeVisible();
+  });
+
+  test("saves a symptom that is not in the value set as typed", async ({
+    page,
+  }) => {
+    const typed = uncodedTerm();
+
+    await test.step("Pick the typed term and save it", async () => {
+      await addTypedCondition(page, "Symptom", typed);
+      await expect(page.getByRole("row", { name: typed })).toContainText(
+        "Not coded",
+      );
+      await submitAndExpectSuccess(page);
+      await expect
+        .poll(() =>
+          savedConditionCode("symptom", patientId, encounterId, typed),
+        )
+        .toEqual({ ...OTHER_CODE, display: typed });
+    });
+
+    await test.step("Flag the same typed term again, allow a different one", async () => {
+      await openForm(page);
+      await expect(page.getByRole("row", { name: typed })).toBeVisible();
+
+      await addTypedCondition(page, "Symptom", typed.toUpperCase());
+      await expect(
+        page
+          .getByRole("region", { name: "Notifications alt+T" })
+          .getByRole("listitem")
+          .filter({ hasText: "Symptom already exists!" }),
+      ).toBeVisible();
+
+      const anotherTyped = uncodedTerm();
+      await addTypedCondition(page, "Symptom", anotherTyped);
+      await expect(page.getByRole("row", { name: anotherTyped })).toBeVisible();
+    });
+  });
+
+  test("swaps a typed symptom for a coded one", async ({ page }) => {
+    const typed = uncodedTerm();
+
+    await test.step("Save a typed term", async () => {
+      await addTypedCondition(page, "Symptom", typed);
+      await submitAndExpectSuccess(page);
+    });
+
+    await test.step("Find a code for it and save", async () => {
+      await openForm(page);
+      await page
+        .getByRole("row", { name: typed })
+        .getByRole("button", { name: "Find code" })
+        .click();
+      const search = page.getByPlaceholder("Search", { exact: true });
+      await expect(search).toHaveValue(typed);
+      await search.fill(symptomName);
+      await valueSetColumn(page.locator("body"), "search")
+        .getByRole("option", { name: symptomName, exact: true })
+        .click();
+      const codedRow = page.getByRole("row", { name: symptomName });
+      await expect(codedRow).toBeVisible();
+      await expect(codedRow).not.toContainText("Not coded");
+      await submitAndExpectSuccess(page);
+
+      await expect
+        .poll(() =>
+          savedConditionCode("symptom", patientId, encounterId, symptomName),
+        )
+        .toMatchObject({ display: symptomName });
+      expect(
+        (
+          await savedConditionCode(
+            "symptom",
+            patientId,
+            encounterId,
+            symptomName,
+          )
+        )?.code,
+      ).not.toBe(OTHER_CODE.code);
+      expect(
+        await savedConditionCode("symptom", patientId, encounterId, typed),
+      ).toBeNull();
+    });
   });
 
   test("records and changes a body site", async ({ page }) => {

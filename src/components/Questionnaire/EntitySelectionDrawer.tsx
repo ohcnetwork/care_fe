@@ -79,6 +79,11 @@ interface EntitySelectionDrawerProps {
    * Defaults to `false`.
    */
   enableProduct?: boolean;
+  /**
+   * Offer what the user typed as an option, for terms not in the ValueSet.
+   * Ignored with `enableProduct`.
+   */
+  allowOther?: boolean;
 }
 
 export function EntitySelectionDrawer({
@@ -94,6 +99,7 @@ export function EntitySelectionDrawer({
   children,
   placeholder,
   enableProduct = false,
+  allowOther = false,
 }: EntitySelectionDrawerProps) {
   const { t } = useTranslation();
   const [selectedEntity, setSelectedEntity] = useState<Code | null>(null);
@@ -197,6 +203,7 @@ export function EntitySelectionDrawer({
       onSelect={handleSelect}
       disabled={disabled}
       searchPostFix={searchPostFix}
+      allowOther={allowOther}
       title={t(`select_${entityType}`)}
       open={searchOpen}
       onOpenChange={setSearchOpen}

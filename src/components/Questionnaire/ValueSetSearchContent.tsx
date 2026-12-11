@@ -1,5 +1,9 @@
 import { Spinner } from "@/components/ui/spinner";
-import { Star as StarFilledIcon, Star as StarIcon } from "lucide-react";
+import {
+  Plus as PlusIcon,
+  Star as StarFilledIcon,
+  Star as StarIcon,
+} from "lucide-react";
 import { useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -22,7 +26,13 @@ import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVaria
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
+import {
+  buildOtherCode,
+  Code,
+  CodeConceptMinimal,
+  Designation,
+  normalizeOtherCodeDisplay,
+} from "@/types/base/code/code";
 
 import { useValueSetPreferences } from "./useValueSetPreferences";
 import { useValueSetSearchResults } from "./useValueSetSearchResults";
@@ -98,6 +108,11 @@ interface Props {
   title?: string;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /**
+   * Offer what the user typed as an option, saved under the "other" code with
+   * the typed text as its display, for terms the valueset does not have.
+   */
+  allowOther?: boolean;
 }
 
 interface ItemProps {
@@ -175,10 +190,13 @@ export default function ValueSetSearchContent({
   placeholder,
   title,
   inputRef,
+  allowOther = false,
 }: Props) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(0);
   const isMobile = useBreakpoints({ default: true, sm: false });
+  // Below md the Search and Starred columns are tabs (see the md: classes below).
+  const hasColumnTabs = useBreakpoints({ default: true, md: false });
 
   // Outside a facility route this is undefined, and the backend falls back to
   // instance-level valuesets.
@@ -239,6 +257,22 @@ export default function ValueSetSearchContent({
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
   };
+
+  // The typed text is not offered while it names a listed concept, so a
+  // clinician who types a term in full still picks the coded one.
+  const otherText = allowOther ? normalizeOtherCodeDisplay(search) : "";
+  const otherTextLower = otherText.toLowerCase();
+  const otherTextIsListed = [...resultsWithRecents, ...(favourites ?? [])].some(
+    (option) =>
+      option.display?.toLowerCase() === otherTextLower ||
+      getSynonyms(option).some((s) => s.toLowerCase() === otherTextLower),
+  );
+  const showOtherOption =
+    !!otherText && !searchQuery.isFetching && !otherTextIsListed;
+
+  // Not added to recents: every typed term shares the same code.
+  const handleSelectOther = () => onSelect(buildOtherCode(otherText));
+
   const handleSelect = (option: CodeConceptMinimal, matchSearch: boolean) => {
     const display = matchSearch
       ? getBestMatchDisplay(option, search).primary
@@ -306,20 +340,28 @@ export default function ValueSetSearchContent({
                 {t("searching")}
               </div>
             ) : (
-              <CommandGroup>
-                {resultsWithRecents.map((option) => (
-                  <Item
-                    key={option.code}
-                    option={option}
-                    showCode={showCode}
-                    search={search}
-                    onSelect={() => handleSelect(option, true)}
-                    disableFavourite={!canMutatePreferences}
-                    onFavourite={() => handleFavourite(option)}
-                    isFavourite={favouriteCodes.has(option.code)}
-                  />
-                ))}
-              </CommandGroup>
+              <>
+                <CommandGroup>
+                  {resultsWithRecents.map((option) => (
+                    <Item
+                      key={option.code}
+                      option={option}
+                      showCode={showCode}
+                      search={search}
+                      onSelect={() => handleSelect(option, true)}
+                      disableFavourite={!canMutatePreferences}
+                      onFavourite={() => handleFavourite(option)}
+                      isFavourite={favouriteCodes.has(option.code)}
+                    />
+                  ))}
+                </CommandGroup>
+                {/* CommandEmpty stays hidden while the typed option is listed. */}
+                {showOtherOption && !resultsWithRecents.length && (
+                  <p className="p-4 text-sm text-gray-500">
+                    {t("no_results_found")}
+                  </p>
+                )}
+              </>
             )}
           </div>
 
@@ -375,6 +417,27 @@ export default function ValueSetSearchContent({
             </CommandGroup>
           </div>
         </div>
+        {/* Left out, not hidden, on the Starred tab: cmdk would still let Enter
+            pick it there. */}
+        {showOtherOption && (activeTab === 0 || !hasColumnTabs) && (
+          <CommandGroup className="sticky bottom-0 z-10 border-t border-gray-200 bg-white">
+            <CommandItem
+              value={`other-code:${otherText}`}
+              onSelect={handleSelectOther}
+              className="cursor-pointer items-start"
+            >
+              <PlusIcon className="mt-0.5 size-4 shrink-0" />
+              <div className="flex min-w-0 flex-col">
+                <span className="break-words">
+                  {t("use_entered_value", { value: otherText })}
+                </span>
+                <span className="text-xs text-gray-500">
+                  {t("use_entered_value_description")}
+                </span>
+              </div>
+            </CommandItem>
+          </CommandGroup>
+        )}
       </CommandList>
 
       {/* Slug-addressed pickers inside a facility may have more than one
