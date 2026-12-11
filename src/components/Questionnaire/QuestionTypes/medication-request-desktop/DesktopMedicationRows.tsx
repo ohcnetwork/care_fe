@@ -474,8 +474,8 @@ export function DesktopMedicationRows({
             <div className="flex flex-col gap-2">
               {asNeededSteps.map(({ instruction, step }) => {
                 const label = multiple
-                  ? `${t("reason")} · ${t("dosage_step_number", { number: step + 1 })}`
-                  : t("reason");
+                  ? `${t("sos_for")} · ${t("dosage_step_number", { number: step + 1 })}`
+                  : t("sos_for");
                 const reason = instruction.as_needed_for?.display;
                 // Out of focus, a chosen reason is a line of text, as the note.
                 if (reason && !active && reasonOpen !== step) {
@@ -512,7 +512,7 @@ export function DesktopMedicationRows({
                       aria-labelledby={`${idPrefix}-${step}-reason-label`}
                       system="system-as-needed-reason"
                       value={instruction.as_needed_for || null}
-                      placeholder={t("select_prn_reason")}
+                      placeholder={t("select_sos_reason")}
                       open={reasonOpen === step}
                       onOpenChange={(open) => setReasonOpen(open ? step : null)}
                       onSelect={(value) =>

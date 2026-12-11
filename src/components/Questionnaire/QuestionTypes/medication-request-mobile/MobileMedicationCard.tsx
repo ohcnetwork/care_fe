@@ -188,9 +188,9 @@ export function MobileMedicationCard({
         {di.as_needed_boolean && (
           <MobileSettingRow
             id={`${id}-reason-${step}`}
-            label={t("reason")}
+            label={t("sos_for")}
             value={di.as_needed_for?.display}
-            placeholder={t("select_prn_reason")}
+            placeholder={t("select_sos_reason")}
             readOnly={locked}
             onClick={open("reason")}
           />

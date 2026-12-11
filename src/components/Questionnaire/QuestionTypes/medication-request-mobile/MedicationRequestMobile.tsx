@@ -561,7 +561,7 @@ export function MedicationRequestMobile({
         return (
           <>
             <MobileDrawerHeader
-              title={t("reason")}
+              title={t("sos_for")}
               description={description}
               onBack={
                 guided ? () => back("reason", step, instruction) : undefined
@@ -572,7 +572,7 @@ export function MedicationRequestMobile({
               key={`${drawerKey}-reason`}
               system="system-as-needed-reason"
               mode="single"
-              searchLabel={t("select_prn_reason")}
+              searchLabel={t("select_sos_reason")}
               selected={
                 instruction.as_needed_for ? [instruction.as_needed_for] : []
               }
