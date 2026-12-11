@@ -15,13 +15,6 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -36,6 +29,7 @@ import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { PublicPatientRead } from "@/types/emr/patient/patient";
 
+import { PatientSwitcherDrawer } from "./components/PatientSwitcherDrawer";
 import { PeopleList } from "./components/PeopleList";
 
 function Detail({
@@ -140,49 +134,41 @@ function PeopleDrawer({
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <Drawer open={isOpen} onOpenChange={setIsOpen}>
-      <DrawerTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto w-full justify-between gap-3 rounded-xl bg-card p-3 text-left shadow-sm"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            {selected && <SidebarUserAvatar name={selected.name} />}
-            <span className="min-w-0">
-              <span className="block wrap-break-word font-semibold">
-                {selected?.name}
-              </span>
-              <span className="block text-xs font-normal text-muted-foreground">
-                {t("people_count", { count: patients.length })}
-              </span>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        aria-expanded={isOpen}
+        className="h-auto w-full justify-between gap-3 rounded-xl bg-card p-3 text-left shadow-sm"
+        onClick={() => setIsOpen(true)}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          {selected && <SidebarUserAvatar name={selected.name} />}
+          <span className="min-w-0">
+            <span className="block wrap-break-word font-semibold">
+              {selected?.name}
+            </span>
+            <span className="block text-xs font-normal text-muted-foreground">
+              {t("people_count", { count: patients.length })}
             </span>
           </span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform",
-              isOpen && "rotate-180",
-            )}
-          />
-        </Button>
-      </DrawerTrigger>
-      <DrawerContent aria-describedby={undefined}>
-        <DrawerHeader showCloseButton className="border-b py-2 shadow-2xs">
-          <DrawerTitle className="pl-2 text-lg font-semibold">
-            {t("switch_patient")}
-          </DrawerTitle>
-        </DrawerHeader>
-        <div className="min-h-0 space-y-2 overflow-y-auto px-2 pt-2 pb-4">
-          <PeopleList
-            patients={patients}
-            selectedId={selected?.id}
-            onSelect={onSelect}
-            onPick={() => setIsOpen(false)}
-          />
-        </div>
-      </DrawerContent>
-    </Drawer>
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            isOpen && "rotate-180",
+          )}
+        />
+      </Button>
+      <PatientSwitcherDrawer
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        patients={patients}
+        selectedId={selected?.id}
+        onSelect={onSelect}
+      />
+    </>
   );
 }
 

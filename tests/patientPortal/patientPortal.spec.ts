@@ -138,6 +138,43 @@ test.describe("Patient profile on a phone", () => {
 });
 
 test.describe("Patient home and visits", () => {
+  test("a number with several people asks who to show first", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    await createPublicPatient(request, session, area.leaf.id);
+    const second = await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+
+    await page.goto("/patient/home");
+    await expect(page).toHaveURL(/\/patient\/select-profile$/);
+    await expect(
+      page.getByRole("heading", { name: "Choose a patient" }),
+    ).toBeVisible();
+    await page.getByRole("radio", { name: new RegExp(second.name) }).click();
+    await page
+      .getByRole("button", {
+        name: `Continue as ${second.name.split(" ")[0]}`,
+      })
+      .click();
+
+    await expect(page).toHaveURL(/\/patient\/home$/);
+    await expect(
+      page.getByRole("heading", {
+        name: new RegExp(`, ${second.name.split(" ")[0]}$`),
+      }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page).toHaveURL(/\/patient\/home$/);
+    await expect(
+      page.getByRole("heading", {
+        name: new RegExp(`, ${second.name.split(" ")[0]}$`),
+      }),
+    ).toBeVisible();
+  });
+
   test("visits says so when the people cannot be loaded", async ({
     page,
     request,

@@ -30,6 +30,7 @@ import { Route as AppFacilityIndexRouteImport } from "./routes/_app/facility.ind
 import { Route as AppOrganizationIndexRouteImport } from "./routes/_app/organization.index";
 import { Route as AppUserIndexRouteImport } from "./routes/_app/user.index";
 import { Route as AppUserTabRouteImport } from "./routes/_app/user.$tab";
+import { Route as PatientPatientSelectProfileRouteImport } from "./routes/_patient/patient.select-profile";
 import { Route as PatientPatientVisitsRouteImport } from "./routes/_patient/patient.visits";
 import { Route as PublicFacilityIdRouteImport } from "./routes/_public/facility.$id";
 import { Route as PublicPassword_resetTokenRouteImport } from "./routes/_public/password_reset.$token";
@@ -465,6 +466,12 @@ const AppUserTabRoute = AppUserTabRouteImport.update({
   path: "/user/$tab",
   getParentRoute: () => AppRoute,
 } as any);
+const PatientPatientSelectProfileRoute =
+  PatientPatientSelectProfileRouteImport.update({
+    id: "/patient/select-profile",
+    path: "/patient/select-profile",
+    getParentRoute: () => PatientRoute,
+  } as any);
 const PatientPatientVisitsRoute = PatientPatientVisitsRouteImport.update({
   id: "/patient/visits",
   path: "/patient/visits",
@@ -2702,6 +2709,7 @@ export interface FileRoutesByFullPath {
   "/patient/home": typeof PatientHomeRoute;
   "/admin/$": typeof AppAdminSplatRoute;
   "/user/$tab": typeof AppUserTabRoute;
+  "/patient/select-profile": typeof PatientPatientSelectProfileRoute;
   "/patient/visits": typeof PatientPatientVisitsRoute;
   "/facility/$id": typeof PublicFacilityIdRoute;
   "/password_reset/$token": typeof PublicPassword_resetTokenRoute;
@@ -3054,6 +3062,7 @@ export interface FileRoutesByTo {
   "/patient/home": typeof PatientHomeRoute;
   "/admin/$": typeof AppAdminSplatRoute;
   "/user/$tab": typeof AppUserTabRoute;
+  "/patient/select-profile": typeof PatientPatientSelectProfileRoute;
   "/patient/visits": typeof PatientPatientVisitsRoute;
   "/facility/$id": typeof PublicFacilityIdRoute;
   "/password_reset/$token": typeof PublicPassword_resetTokenRoute;
@@ -3387,6 +3396,7 @@ export interface FileRoutesById {
   "/patient/home": typeof PatientHomeRoute;
   "/_app/admin/$": typeof AppAdminSplatRoute;
   "/_app/user/$tab": typeof AppUserTabRoute;
+  "/_patient/patient/select-profile": typeof PatientPatientSelectProfileRoute;
   "/_patient/patient/visits": typeof PatientPatientVisitsRoute;
   "/_public/facility/$id": typeof PublicFacilityIdRoute;
   "/_public/password_reset/$token": typeof PublicPassword_resetTokenRoute;
@@ -3741,6 +3751,7 @@ export interface FileRouteTypes {
     | "/patient/home"
     | "/admin/$"
     | "/user/$tab"
+    | "/patient/select-profile"
     | "/patient/visits"
     | "/facility/$id"
     | "/password_reset/$token"
@@ -4093,6 +4104,7 @@ export interface FileRouteTypes {
     | "/patient/home"
     | "/admin/$"
     | "/user/$tab"
+    | "/patient/select-profile"
     | "/patient/visits"
     | "/facility/$id"
     | "/password_reset/$token"
@@ -4425,6 +4437,7 @@ export interface FileRouteTypes {
     | "/patient/home"
     | "/_app/admin/$"
     | "/_app/user/$tab"
+    | "/_patient/patient/select-profile"
     | "/_patient/patient/visits"
     | "/_public/facility/$id"
     | "/_public/password_reset/$token"
@@ -4924,6 +4937,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/user/$tab";
       preLoaderRoute: typeof AppUserTabRouteImport;
       parentRoute: typeof AppRoute;
+    };
+    "/_patient/patient/select-profile": {
+      id: "/_patient/patient/select-profile";
+      path: "/patient/select-profile";
+      fullPath: "/patient/select-profile";
+      preLoaderRoute: typeof PatientPatientSelectProfileRouteImport;
+      parentRoute: typeof PatientRoute;
     };
     "/_patient/patient/visits": {
       id: "/_patient/patient/visits";
@@ -8477,6 +8497,7 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren);
 
 interface PatientRouteChildren {
+  PatientPatientSelectProfileRoute: typeof PatientPatientSelectProfileRoute;
   PatientPatientVisitsRoute: typeof PatientPatientVisitsRoute;
   PatientPatientProfileAddRoute: typeof PatientPatientProfileAddRoute;
   PatientPatientProfileIndexRoute: typeof PatientPatientProfileIndexRoute;
@@ -8488,6 +8509,7 @@ interface PatientRouteChildren {
 }
 
 const PatientRouteChildren: PatientRouteChildren = {
+  PatientPatientSelectProfileRoute: PatientPatientSelectProfileRoute,
   PatientPatientVisitsRoute: PatientPatientVisitsRoute,
   PatientPatientProfileAddRoute: PatientPatientProfileAddRoute,
   PatientPatientProfileIndexRoute: PatientPatientProfileIndexRoute,

@@ -106,7 +106,7 @@ function AppointmentDialog({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 border-b px-5 py-4 pr-12 text-left">
+          <DialogHeader className="flex-row flex-wrap items-center justify-start gap-x-3 gap-y-1 space-y-0 border-b px-5 py-4 pr-12 text-left">
             <DialogTitle className="text-base">
               {t("appointment_details")}
             </DialogTitle>

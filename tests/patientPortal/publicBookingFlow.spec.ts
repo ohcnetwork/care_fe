@@ -278,6 +278,33 @@ test.describe("Patient booking flow", () => {
     ).toBeVisible();
   });
 
+  test("Change on Confirm switches the patient in place", async ({
+    page,
+    request,
+  }) => {
+    const { booking, patients, day, slots } = await setUp(page, request, 2);
+    const [first, second] = patients;
+    const search = new URLSearchParams({
+      step: "confirm",
+      date: day,
+      slotId: slots[0].id,
+      patientId: first.id,
+    });
+
+    await page.goto(`${booking}/book-appointment?${search}`);
+    await page.getByRole("button", { name: "Change" }).last().click();
+    const drawer = page.getByRole("dialog", {
+      name: "Who is this appointment for?",
+    });
+    await drawer.getByRole("radio", { name: new RegExp(second.name) }).click();
+
+    await expect(drawer).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: "Review and confirm" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`patientId=${second.id}`));
+  });
+
   test("Add New Patient keeps the chosen time", async ({ page, request }) => {
     const { booking, day, slots } = await setUp(page, request);
     const search = new URLSearchParams({

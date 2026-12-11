@@ -43,6 +43,8 @@ import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import { PublicAppointment } from "@/types/scheduling/schedule";
 import scheduleApis from "@/types/scheduling/scheduleApi";
 
+import { PatientSwitcherDrawer } from "@/pages/Patient/components/PatientSwitcherDrawer";
+
 import { DateStrip } from "./DateStrip";
 import { usePublicDaySlots } from "./usePublicDaySlots";
 
@@ -212,6 +214,7 @@ export function PublicBookingFlow({
   });
 
   const [isBooked, setIsBooked] = useState(false);
+  const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
 
   const { mutate: book, isPending: isBooking } = useMutation({
     mutationFn: mutate(PublicAppointmentApi.createAppointment, {
@@ -460,7 +463,7 @@ export function PublicBookingFlow({
                   icon={<UserRound />}
                   label={t("patient")}
                   onChange={
-                    isReschedule ? undefined : () => goToStep("patient")
+                    isReschedule ? undefined : () => setIsSwitcherOpen(true)
                   }
                 >
                   {patient?.name}
@@ -469,6 +472,32 @@ export function PublicBookingFlow({
                   {facility?.name}
                 </SummaryRow>
               </dl>
+              {!isReschedule && (
+                <PatientSwitcherDrawer
+                  open={isSwitcherOpen}
+                  onOpenChange={setIsSwitcherOpen}
+                  title={t("who_is_this_appointment_for")}
+                  description={null}
+                  patients={patients}
+                  selectedId={patientId}
+                  onSelect={(item) => {
+                    setPatientId(item.id);
+                    setSearch({ ...search, patientId: item.id }, true);
+                  }}
+                  addAction={
+                    <ButtonLink
+                      variant="outline"
+                      className="h-auto w-full rounded-2xl border-dashed p-3.5 font-semibold text-primary-700 hover:border-primary-700 hover:bg-primary-50"
+                      to="/facility/$facilityId/appointments/$staffId/patient-registration"
+                      params={{ facilityId, staffId }}
+                      search={{ slotId, date, reason: note || undefined }}
+                    >
+                      <UserPlus />
+                      {t("add_new_patient")}
+                    </ButtonLink>
+                  }
+                />
+              )}
               <div className="space-y-2">
                 <label htmlFor="booking-note" className="text-sm font-medium">
                   {t("note_for_the_doctor")}{" "}

@@ -1,12 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
+
+import careConfig from "@careConfig";
 
 import RadioInput from "@/components/ui/RadioInput";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import GovtOrganizationPicker from "@/components/Organization/GovtOrganizationPicker";
+import { isGeoOrganizationValid } from "@/components/Patient/PatientRegistration";
 
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import { usePatientContext } from "@/hooks/usePatientUser";
@@ -31,12 +34,14 @@ import { GENDERS, GENDER_TYPES } from "@/common/constants";
 import { validateName } from "@/common/validation";
 
 import mutate from "@/Utils/request/mutate";
+import query from "@/Utils/request/query";
 import { dateQueryString, goBack } from "@/Utils/utils";
 import validators from "@/Utils/validators";
 import { navigate } from "@/lib/router/navigate";
 import { PublicPatientRead } from "@/types/emr/patient/patient";
 import publicPatientApi from "@/types/emr/patient/publicPatientApi";
 import { Organization } from "@/types/organization/organization";
+import organizationApi from "@/types/organization/organizationApi";
 
 type PatientRegistrationProps = {
   facilityId?: string;
@@ -70,10 +75,30 @@ export default function PublicPatientRegistration(
 
   const patientUserContext = usePatientContext();
   const tokenData = patientUserContext?.tokenData;
+  const title = isBooking
+    ? t("patient_registration")
+    : patientUserContext?.patients?.length
+      ? t("add_a_family_member")
+      : t("add_a_person");
 
   const [selectedGeoOrg, setSelectedGeoOrg] = useState<Organization | null>(
     null,
   );
+  const { minGeoOrganizationLevelsRequired, defaultGeoOrganization } =
+    careConfig.patientRegistration;
+  const isGeoOrgValid = (organization: Organization) =>
+    isGeoOrganizationValid(organization, {
+      required: minGeoOrganizationLevelsRequired == null,
+      requiredDepth: minGeoOrganizationLevelsRequired,
+    });
+  const { data: defaultGeoOrg } = useQuery({
+    queryKey: ["govt-organization", defaultGeoOrganization],
+    queryFn: query(organizationApi.getPublicOrganization, {
+      pathParams: { id: defaultGeoOrganization ?? "" },
+      silent: true,
+    }),
+    enabled: !!defaultGeoOrganization,
+  });
 
   const patientSchema = z
     .object({
@@ -87,7 +112,14 @@ export default function PublicPatientRegistration(
       age: z.string().optional(),
       date_of_birth: z.date().or(z.string()).optional(),
       pincode: validators().pincode,
-      geo_organization: z.string().min(1, t("organization_required")),
+      geo_organization: z.string().min(
+        1,
+        minGeoOrganizationLevelsRequired
+          ? t("govt_organization_required_depth_validation", {
+              depth: minGeoOrganizationLevelsRequired,
+            })
+          : t("organization_required"),
+      ),
       ageInputType: z.enum(["age", "date_of_birth"]),
     })
     .superRefine((data, ctx) => {
@@ -177,6 +209,18 @@ export default function PublicPatientRegistration(
   });
 
   // `isDirty` is true after empty fields report on mount, so count real changes.
+  const appliedDefaultGeoOrg = useRef(false);
+  useEffect(() => {
+    if (!defaultGeoOrg || appliedDefaultGeoOrg.current) return;
+    appliedDefaultGeoOrg.current = true;
+    if (form.getValues("geo_organization")) return;
+    setSelectedGeoOrg(defaultGeoOrg);
+    if (isGeoOrgValid(defaultGeoOrg)) {
+      form.setValue("geo_organization", defaultGeoOrg.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultGeoOrg]);
+
   const hasChanges = Object.keys(form.formState.dirtyFields).length > 0;
   useNavigationBlocker(
     hasChanges && !isCreatingPatient && !isPatientCreated,
@@ -200,17 +244,19 @@ export default function PublicPatientRegistration(
       </div>
       <Form {...form}>
         <form onSubmit={onSubmit} className="mx-auto space-y-6">
-          <div className="container mx-auto p-4 max-w-3xl">
-            <h2 className="text-xl font-semibold">
-              {isBooking ? t("patient_registration") : t("add_a_person")}
-            </h2>
-
-            <div className="mt-4 space-y-6 flex flex-col bg-white border border-gray-200/50 rounded-md p-8 shadow-md">
-              <span className="inline-block bg-primary-100 p-4 rounded-md w-full mb-4 text-primary-600 text-sm">
-                {t("phone_number_verified")}:{" "}
-                <span className="font-bold">{tokenData.phoneNumber}</span>
+          <div className="container mx-auto max-w-3xl p-4">
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+              {title}
+            </h1>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <ShieldCheck className="size-4 shrink-0 text-primary-700" />
+              {t("phone_number_verified")}:{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {tokenData.phoneNumber}
               </span>
+            </p>
 
+            <div className="mt-5 flex flex-col space-y-6 rounded-2xl border bg-card p-5 shadow-sm md:p-6">
               <FormField
                 control={form.control}
                 name="name"
@@ -339,7 +385,7 @@ export default function PublicPatientRegistration(
               </div>
             </div>
 
-            <div className="space-y-6 mt-12 flex-row bg-white border border-gray-200/50 rounded-md p-8 shadow-md">
+            <div className="mt-4 space-y-6 rounded-2xl border bg-card p-5 shadow-sm md:p-6">
               <FormField
                 control={form.control}
                 name="address"
@@ -388,14 +434,17 @@ export default function PublicPatientRegistration(
                       <GovtOrganizationPicker
                         ref={field.ref}
                         aria-invalid={!!fieldState.error}
-                        required
+                        required={minGeoOrganizationLevelsRequired == null}
+                        requiredDepth={minGeoOrganizationLevelsRequired}
                         authToken={tokenData.token}
                         value={selectedGeoOrg}
                         onChange={(organization) => {
                           setSelectedGeoOrg(organization);
-                          const isValid =
-                            !!organization && !organization.has_children;
-                          field.onChange(isValid ? organization.id : "");
+                          field.onChange(
+                            organization && isGeoOrgValid(organization)
+                              ? organization.id
+                              : "",
+                          );
                         }}
                       />
                     </FormControl>
@@ -406,7 +455,7 @@ export default function PublicPatientRegistration(
             </div>
           </div>
 
-          <div className="sticky bottom-0 z-20 border-t bg-card/95 shadow-[0_-4px_12px_-6px_rgb(0_0_0/0.08)] backdrop-blur">
+          <div className="sticky bottom-0 z-20 bg-linear-to-t from-soft-background via-soft-background to-transparent pt-4">
             <div className="container mx-auto flex max-w-3xl items-center justify-end gap-3 px-4 py-3">
               <Button
                 variant="outline"
@@ -422,7 +471,7 @@ export default function PublicPatientRegistration(
                 type="submit"
                 disabled={isCreatingPatient}
               >
-                {isBooking ? t("register_patient") : t("add_a_person")}
+                {t("register_patient")}
               </Button>
             </div>
           </div>

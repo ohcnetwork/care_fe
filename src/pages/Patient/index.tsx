@@ -7,7 +7,7 @@ import {
   History,
   Hospital,
 } from "lucide-react";
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -19,7 +19,9 @@ import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
+import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
+import { navigate } from "@/lib/router/navigate";
 import { AppointmentFinalStatuses } from "@/types/scheduling/schedule";
 
 import {
@@ -138,6 +140,9 @@ export default function PatientPortalHome() {
   const { selectedPatient, scheduled, past, isLoading, isError, refetch } =
     usePatientAppointments();
   const patientContext = usePatientContext();
+  const [storedPatientId] = useSelectedPatientId();
+  const patients = patientContext?.patients;
+  const askForPatient = !!patients && patients.length > 1 && !storedPatientId;
   const isPatientsError = !!patientContext?.isPatientsError;
   const isLoadingPatients = !patientContext?.patients && !isPatientsError;
   const isLoadingPage = isLoadingPatients || isLoading;
@@ -150,6 +155,15 @@ export default function PatientPortalHome() {
     .slice(0, UPCOMING_LIMIT);
   const recent = past?.slice(0, RECENT_LIMIT) ?? [];
   const firstName = selectedPatient?.name?.split(" ")[0];
+
+  const redirected = useRef(false);
+  useEffect(() => {
+    if (!askForPatient || redirected.current) return;
+    redirected.current = true;
+    navigate({ to: "/patient/select-profile", replace: true });
+  }, [askForPatient]);
+
+  if (askForPatient) return null;
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 py-6 md:py-8">
