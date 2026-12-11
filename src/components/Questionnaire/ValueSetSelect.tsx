@@ -11,6 +11,12 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  invalidTriggerRing,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -119,6 +125,59 @@ export default function ValueSetSelect({
       return () => clearTimeout(timer);
     }
   }, [open, isMobile]);
+  // A field like the Selects and inputs beside it; a caller that asks for a
+  // button variant or size gets that button.
+  const { variant, size, className, ...triggerProps } = props;
+  const defaultTrigger = (wrap: boolean) => {
+    const label = (
+      <>
+        <span className={cn(!wrap && "truncate")}>
+          {value?.display || placeholder}
+          {value?.display && showCode && (
+            <span className="text-xs ml-1">({value?.code})</span>
+          )}
+        </span>
+        <CaretSortIcon className="size-4 shrink-0 opacity-50" />
+      </>
+    );
+    const layout = cn(
+      "justify-between font-normal",
+      wrap ? "w-full whitespace-normal text-left" : "truncate",
+      !value?.display && "text-placeholder-foreground",
+    );
+    if (variant || size) {
+      return (
+        <Button
+          type="button"
+          variant={variant ?? "white"}
+          size={size}
+          role="combobox"
+          className={cn(layout, "border-gray-300 shadow-xs", className)}
+          {...triggerProps}
+        >
+          {label}
+        </Button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        role="combobox"
+        className={cn(
+          fieldTriggerLayout,
+          fieldTriggerSurface,
+          triggerFocus,
+          invalidTriggerRing,
+          layout,
+          className as string | undefined,
+        )}
+        {...(triggerProps as React.ComponentProps<"button">)}
+      >
+        {label}
+      </button>
+    );
+  };
+
   const searchContent = (
     <ValueSetPickerSearch
       key={session}
@@ -150,27 +209,7 @@ export default function ValueSetSelect({
     return (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>
-          {(mobileTrigger ?? trigger) ? (
-            (mobileTrigger ?? trigger)
-          ) : (
-            <Button
-              variant="white"
-              role="combobox"
-              className={cn(
-                "w-full flex justify-between whitespace-normal text-left font-normal border-gray-300 shadow-xs",
-                !value?.display && "text-placeholder-foreground hover:bg-white",
-              )}
-              {...props}
-            >
-              <span>
-                {value?.display || placeholder}
-                {value?.display && showCode && (
-                  <span className="text-xs ml-1">({value?.code})</span>
-                )}
-              </span>
-              <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
-            </Button>
-          )}
+          {mobileTrigger ?? trigger ?? defaultTrigger(true)}
         </DrawerTrigger>
 
         <DrawerContent height="fixed">
@@ -193,26 +232,7 @@ export default function ValueSetSelect({
     <>
       <Popover open={open} onOpenChange={setOpen} modal={modal}>
         <PopoverTrigger asChild>
-          {trigger ?? (
-            <Button
-              type="button"
-              variant="white"
-              role="combobox"
-              className={cn(
-                "flex justify-between truncate font-normal border-gray-300 shadow-xs",
-                !value?.display && "text-placeholder-foreground hover:bg-white",
-              )}
-              {...props}
-            >
-              <span className="truncate">
-                {value?.display || placeholder}
-                {value?.display && showCode && (
-                  <span className="text-xs ml-1">({value?.code})</span>
-                )}
-              </span>
-              <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
-            </Button>
-          )}
+          {trigger ?? defaultTrigger(false)}
         </PopoverTrigger>
         <PopoverContent
           // One column of options: as wide as the field, within limits, and
