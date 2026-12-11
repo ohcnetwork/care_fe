@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import {
   type Browser,
   type BrowserContext,
@@ -80,12 +81,7 @@ export async function createDisposableUserViaUi(
     "Transgender",
   ]);
 
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Governance" }).click();
-  await page
-    .getByRole("link", { name: /Government$/ })
-    .first()
-    .click();
+  await openFixtureGovernmentOrganization(page);
   await page.getByRole("tab", { name: "Users" }).click();
 
   await page.getByRole("button", { name: "Add User" }).click();

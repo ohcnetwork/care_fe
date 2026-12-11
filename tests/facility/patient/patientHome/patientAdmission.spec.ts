@@ -95,16 +95,22 @@ async function openPatientHome(
 const admissionButton = (page: Page) =>
   page.getByRole("button", { name: /Admission$/ });
 
-async function openAdmission(page: Page) {
+async function openAdmission(
+  page: Page,
+  { preselectsDepartment = true }: { preselectsDepartment?: boolean } = {},
+) {
   await admissionButton(page).click();
   await expect(page).toHaveURL(/\/patients\/admission\?/);
   await expect(
     page.getByRole("heading", { name: "Admit Patient", exact: true }),
   ).toBeVisible();
-  // The department picker starts with the user's preferred department.
-  await expect(
-    departmentCards(panel(page, "Departments and Teams")).first(),
-  ).toBeVisible();
+  // The department picker starts with the user's preferred department, or
+  // their only one.
+  if (preselectsDepartment) {
+    await expect(
+      departmentCards(panel(page, "Departments and Teams")).first(),
+    ).toBeVisible();
+  }
   await expect(accountChoice(page, "System Default")).toBeVisible();
 }
 
@@ -777,7 +783,9 @@ test.describe("Patient admission permissions", () => {
     await withoutFacilityPermissions(page, facilityId, ["can_create_account"]);
 
     await openPatientHome(page, facilityId, patientId);
-    await openAdmission(page);
+    // The facility admin can belong to several departments, so none need
+    // start selected.
+    await openAdmission(page, { preselectsDepartment: false });
 
     const create = accountChoice(page, "Create New Account");
     await expect(create).toBeDisabled();

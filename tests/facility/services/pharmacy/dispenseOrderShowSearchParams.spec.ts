@@ -1,4 +1,5 @@
 import { openServiceLocation } from "tests/facility/services/helpers";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test } from "tests/test";
@@ -35,7 +36,9 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
     await page
       .getByRole("option", { name: "Medications", exact: true })
       .click();
-    await page.getByRole("option", { name: "Ibuprofen", exact: true }).click();
+    await page
+      .getByRole("option", { name: SEEDED_MEDICINES.ibuprofen.name })
+      .click();
     const sheet = page.getByRole("dialog");
     await expect(sheet.getByRole("spinbutton")).toHaveValue("1");
     await sheet.getByRole("button", { name: /^Add Medication/ }).click();

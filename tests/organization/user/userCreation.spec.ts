@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { getFieldErrorMessage } from "tests/helper/error";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -19,12 +20,7 @@ test.describe("User Creation", () => {
   };
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("tab", { name: "Governance" }).click();
-    await page
-      .getByRole("link", { name: /Government$/ })
-      .first()
-      .click();
+    await openFixtureGovernmentOrganization(page);
     await page.getByRole("tab", { name: "Users" }).click();
   });
 

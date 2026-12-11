@@ -1,3 +1,4 @@
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -8,13 +9,7 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 /** Opens a government organization and returns its id. */
 async function openGovernmentOrganization(page: Page) {
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Governance" }).click();
-  await page
-    .getByRole("link", { name: /Government$/ })
-    .first()
-    .click();
-  await page.waitForURL(/\/organization\/[^/?]+/);
+  await openFixtureGovernmentOrganization(page);
   return new URL(page.url()).pathname.split("/")[2];
 }
 

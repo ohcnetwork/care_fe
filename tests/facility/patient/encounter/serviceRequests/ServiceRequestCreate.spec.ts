@@ -8,6 +8,7 @@ import {
   expectToast,
   selectComboboxOption,
 } from "tests/helper/ui";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, type Page, test } from "tests/test";
 import {
@@ -32,6 +33,55 @@ test.use({
 let facilityId: string;
 let patientId: string;
 let encounterId: string;
+
+/**
+ * Makes a facility observation definition a single value. Fixtures can define
+ * it as a panel, whose report shows the components' fields instead of the one
+ * result field a spec checks.
+ */
+async function removeObservationComponents(
+  page: Page,
+  facilityId: string,
+  title: string,
+) {
+  const headers = getApiHeaders();
+  const api = `${getApiUrl()}/api/v1/observation_definition/`;
+  const list = await page.request.get(api, {
+    headers,
+    params: { facility: facilityId, title, limit: 10 },
+  });
+  expect(list.ok(), await list.text()).toBe(true);
+  const { results } = (await list.json()) as {
+    results: { slug: string; title: string }[];
+  };
+  const definition = results.find((item) => item.title === title);
+  expect(definition, `The facility must define ${title}`).toBeDefined();
+
+  const response = await page.request.get(`${api}${definition!.slug}/`, {
+    headers,
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  const saved = (await response.json()) as Record<string, unknown> & {
+    component?: unknown[];
+    slug_config: { slug_value: string };
+  };
+  if (!saved.component?.length) return;
+
+  // Updates take the slug value instead of the read-only identifiers.
+  const body: Record<string, unknown> = {
+    ...saved,
+    slug_value: saved.slug_config.slug_value,
+    component: [],
+  };
+  for (const key of ["id", "slug", "slug_config", "facility", "version"]) {
+    delete body[key];
+  }
+  const updated = await page.request.put(`${api}${definition!.slug}/`, {
+    headers,
+    data: body,
+  });
+  expect(updated.ok(), await updated.text()).toBe(true);
+}
 
 async function holdRequests(page: Page, matches: (url: URL) => boolean) {
   let release!: () => void;
@@ -530,8 +580,13 @@ test.describe("Patient Service Request Tab", () => {
   test("ensure unit is autofilled for observations in service request", async ({
     page,
   }) => {
-    await page.goto(`/facility/${facilityId}/settings/observation_definitions`);
     const observationDefinitionTitle = "Urinalysis Observation";
+    await removeObservationComponents(
+      page,
+      facilityId,
+      observationDefinitionTitle,
+    );
+    await page.goto(`/facility/${facilityId}/settings/observation_definitions`);
     await page
       .getByRole("textbox", { name: "Search definitions" })
       .fill(observationDefinitionTitle);
