@@ -31,12 +31,16 @@ import {
  * responses for the live form.
  *
  * Only plain answers are copied. Structured answers are separate records a
- * response does not hold, a read-only answer is not the clinician's to
- * change, and a plugin group's answers are the plugin's to read.
+ * response does not hold, and a read-only answer is not the clinician's to
+ * change. A plugin's registered group holds plain answers, so it is copied
+ * like any other group.
  */
 
 function isStructured(question: Question) {
-  return question.type === "structured" || !!question.structured_type;
+  return (
+    question.type === "structured" ||
+    (!!question.structured_type && question.type !== "group")
+  );
 }
 
 /** A repeating group is copied whole, so one holding a question Copy Last
@@ -109,11 +113,13 @@ function isOfferedOption(question: Question, entry: ResponseValue): boolean {
   );
 }
 
+/** Shaped as `initializeResponses` seeds it: a form drops a seed whose
+ *  `structured_type` differs, as a plugin group's does from null. */
 function emptyResponse(question: Question): QuestionnaireResponse {
   return {
     question_id: question.id,
     link_id: question.link_id,
-    structured_type: null,
+    structured_type: question.structured_type ?? null,
     values: [],
     ...(question.type === "group" ? { sub_results: [] } : {}),
   };

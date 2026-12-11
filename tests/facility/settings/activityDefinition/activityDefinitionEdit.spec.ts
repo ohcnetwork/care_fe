@@ -8,6 +8,7 @@ import {
   closeAnyOpenPopovers,
   expectToast,
   getCardByTitle,
+  locationTrigger,
   selectFromCategoryPicker,
   selectFromCommand,
   selectFromLocationMultiSelect,
@@ -192,10 +193,7 @@ test.describe("activity definition edit", () => {
       itemIndex: 0,
     });
 
-    const locationsTrigger = page
-      .getByRole("combobox")
-      .filter({ hasText: /select.*location/i });
-    await selectFromLocationMultiSelect(page, locationsTrigger, {
+    await selectFromLocationMultiSelect(page, locationTrigger(page), {
       search: updatedData.location,
     });
 

@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { createLocationHierarchy } from "tests/helper/locations";
+import { locationTrigger, selectLocation } from "tests/helper/ui";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test } from "tests/test";
@@ -33,15 +34,7 @@ test.describe("Payment Reconciliation", () => {
       .filter({ hasText: `${selectedMethod}` })
       .click();
 
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-
-    await page
-      .locator('[data-slot="command-item"]')
-      .filter({ hasText: "Bio-Chemistry Lab" })
-      .click();
+    await selectLocation(page, locationTrigger(page), "Bio-Chemistry Lab");
 
     const paymentTypes = [/^Payment$/, /^Advance$/];
     const selectedType = faker.helpers.arrayElement(paymentTypes);
@@ -122,25 +115,22 @@ test.describe("Payment Reconciliation", () => {
       getFacilityId(),
     );
     await page.getByRole("button", { name: /advance/i }).click();
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page.getByPlaceholder("Search locations...").fill(root.name);
-    await page.getByRole("option", { name: root.name, exact: true }).click();
+    const trigger = locationTrigger(page);
+    await trigger.click();
+    const search = page.getByRole("combobox", { name: /search locations/i });
+    await search.fill(root.name);
 
+    // The ward shows under its parent; beds are not offered as locations.
     await expect(
-      page.getByRole("option", { name: ward.name, exact: true }),
+      page.getByRole("radio", { name: ward.name, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("option", { name: rootBed.name, exact: true }),
+      page.getByRole("radio", { name: rootBed.name, exact: true }),
     ).toHaveCount(0);
-    await page.getByRole("option", { name: ward.name, exact: true }).click();
+    await page.getByRole("radio", { name: ward.name, exact: true }).click();
 
-    await expect(
-      page.getByRole("combobox").filter({ hasText: ward.name }),
-    ).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByPlaceholder("Search locations...")).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(trigger).toContainText(ward.name);
   });
 
   test("only enables recording a payment for a positive amount", async ({
@@ -170,14 +160,7 @@ test.describe("Payment Reconciliation", () => {
     await page.getByRole("button", { name: /advance/i }).click();
     await page.locator("label").filter({ hasText: "Cash" }).click();
     // Without a location, Zod skips the object-level tender check on submit.
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page
-      .locator('[data-slot="command-item"]')
-      .filter({ hasText: "Bio-Chemistry Lab" })
-      .click();
+    await selectLocation(page, locationTrigger(page), "Bio-Chemistry Lab");
     const amountPaid = page.getByRole("textbox", { name: "Amount Paid" });
     const amountReceived = page.getByRole("textbox", {
       name: "Amount Received",
@@ -232,15 +215,7 @@ test.describe("Payment Reconciliation", () => {
     await page.locator("label").filter({ hasText: "Cash" }).click();
 
     // Select the location
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-
-    await page
-      .locator('[data-slot="command-item"]')
-      .filter({ hasText: "Bio-Chemistry Lab" })
-      .click();
+    await selectLocation(page, locationTrigger(page), "Bio-Chemistry Lab");
     // Enter Amount Paid
     const paymentAmount = faker.number.int({ min: 100, max: 5000 }).toString();
     await page

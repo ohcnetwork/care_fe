@@ -43,3 +43,60 @@ export async function mockTestPlugin(page: Page) {
 export async function mockRegisteredGroupPlugin(page: Page) {
   await mockPluginRemote(page, "registeredGroupRemoteEntry.js");
 }
+
+/**
+ * A `care_test_plugin.slot_chart` group as the builder saves it, to create a
+ * questionnaire through the API, and a stored answer with two rows: S1 with
+ * a flag finding, and S2 with none.
+ */
+export function slotChartQuestion() {
+  const ids = {
+    group: crypto.randomUUID(),
+    slot: crypto.randomUUID(),
+    finding: crypto.randomUUID(),
+  };
+  const question = {
+    id: ids.group,
+    link_id: "chart",
+    text: "Slot findings",
+    type: "group",
+    structured_type: "care_test_plugin.slot_chart",
+    repeats: true,
+    questions: [
+      {
+        id: ids.slot,
+        link_id: "chart__slot",
+        text: "Slot",
+        type: "choice",
+        required: true,
+        answer_option: ["S1", "S2", "S3", "S4", "S5", "S6"].map((value) => ({
+          value,
+        })),
+      },
+      {
+        id: ids.finding,
+        link_id: "chart__type",
+        text: "Finding",
+        type: "choice",
+        answer_option: [{ value: "flag" }, { value: "note" }],
+      },
+    ],
+  };
+  const answer = {
+    question_id: ids.group,
+    sub_results: [
+      [
+        { question_id: ids.slot, values: [{ value: "S1" }] },
+        { question_id: ids.finding, values: [{ value: "flag" }] },
+      ],
+      [{ question_id: ids.slot, values: [{ value: "S2" }] }],
+    ],
+  };
+  return { ids, question, answer };
+}
+
+/** A slot's toggle in the fixture plugin's slot chart input. */
+export const slotChartSlot = (page: Page, slot: string) =>
+  page.locator(
+    `.care-test-plugin-slot-chart button[data-chart-slot="${slot}"]`,
+  );

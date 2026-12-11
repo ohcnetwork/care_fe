@@ -228,17 +228,22 @@ await selectFromRequirements(page, trigger, {
 });
 ```
 
-### Location Multi-Select
+### Location Tree Select
 
 ```typescript
-import { selectFromLocationMultiSelect } from "tests/helper/ui";
+import {
+  locationTrigger,
+  selectFromLocationMultiSelect,
+  selectLocation,
+} from "tests/helper/ui";
 
-const trigger = page.getByRole("button", { name: "Select Locations" });
-await selectFromLocationMultiSelect(page, trigger, {
+// Multi-select: picks the location named "Ward" and closes with Done.
+await selectFromLocationMultiSelect(page, locationTrigger(page), {
   search: "Ward",
-  itemIndex: 0,
-  closeAfterSelect: true,
 });
+
+// Single-select: the panel closes itself.
+await selectLocation(page, locationTrigger(page), "Pharmacy");
 ```
 
 ### Category Picker (Hierarchical navigation)

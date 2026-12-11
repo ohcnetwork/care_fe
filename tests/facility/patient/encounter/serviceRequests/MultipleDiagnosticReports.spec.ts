@@ -233,14 +233,6 @@ test.describe("Multiple diagnostic reports", () => {
         name: "Conclusion",
         exact: true,
       });
-      const more = firstEntry.getByRole("button", {
-        name: "More formatting options",
-        exact: true,
-      });
-      const moreOptions = page.getByRole("dialog", {
-        name: "More formatting options",
-        exact: true,
-      });
       await conclusion.fill("Revised first draft");
       await conclusion.press("ControlOrMeta+a");
       await firstEntry
@@ -249,16 +241,12 @@ test.describe("Multiple diagnostic reports", () => {
       await firstEntry
         .getByRole("button", { name: "Underline", exact: true })
         .click();
-      await more.click();
-      await moreOptions
+      await firstEntry
         .getByRole("button", { name: "Highlight", exact: true })
         .click();
-      await more.press("Escape");
-      await firstEntry
-        .getByRole("combobox", { name: "Select block type", exact: true })
-        .click();
+      await firstEntry.getByRole("button", { name: /^Text style/ }).click();
       await page
-        .getByRole("option", { name: "Heading 2", exact: true })
+        .getByRole("menuitemcheckbox", { name: "Heading 2", exact: true })
         .click();
       await conclusion.press("ArrowRight");
       await conclusion.press("Enter");
@@ -268,11 +256,9 @@ test.describe("Multiple diagnostic reports", () => {
       await firstEntry
         .getByRole("button", { name: "Underline", exact: true })
         .click();
-      await more.click();
-      await moreOptions
+      await firstEntry
         .getByRole("button", { name: "Highlight", exact: true })
         .click();
-      await more.press("Escape");
       await firstEntry
         .getByRole("button", { name: "Bulleted list", exact: true })
         .click();
@@ -281,11 +267,9 @@ test.describe("Multiple diagnostic reports", () => {
       await conclusion.pressSequentially("Second finding");
       await conclusion.press("Enter");
       await conclusion.press("Enter");
-      await more.click();
-      await moreOptions
+      await firstEntry
         .getByRole("button", { name: "Check list", exact: true })
         .click();
-      await more.press("Escape");
       await conclusion.pressSequentially("Follow up");
       await conclusion.press("Enter");
       await conclusion.pressSequentially("Repeat sample");

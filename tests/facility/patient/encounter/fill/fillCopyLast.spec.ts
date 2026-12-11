@@ -3,6 +3,11 @@ import {
   apiBaseUrl,
   questionBlock,
 } from "tests/helper/questionnaireV2";
+import {
+  mockRegisteredGroupPlugin,
+  slotChartQuestion,
+  slotChartSlot,
+} from "tests/helper/testPlugin";
 import { expectToast } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -302,6 +307,47 @@ test.describe("Fill page Copy last", () => {
       .toBe(3);
     const { results } = await latestResponse(form.id);
     expect(byQuestion(results[0].responses)).toEqual(byQuestion(answers));
+  });
+
+  test("copies a plugin group's rows with the other answers", async ({
+    page,
+  }) => {
+    await mockRegisteredGroupPlugin(page);
+    const { questions, answers } = buildForm();
+    const chart = slotChartQuestion();
+    const form = await createQuestionnaire([...questions, chart.question]);
+    await submitResponse(form.id, [...answers, chart.answer]);
+
+    await page.goto(fillUrl(form.id));
+    await expect(slotChartSlot(page, "S1")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await copyLastButton(page, form.title).click();
+
+    await expect(complaintInput(page)).toHaveValue("Headache");
+    await expect(slotChartSlot(page, "S1")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(slotChartSlot(page, "S2")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(slotChartSlot(page, "S3")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expectToast(page, "Questionnaire submitted successfully");
+    await expect
+      .poll(async () => (await latestResponse(form.id)).count)
+      .toBe(2);
+    const { results } = await latestResponse(form.id);
+    expect(byQuestion(results[0].responses)).toEqual(
+      byQuestion([...answers, chart.answer]),
+    );
   });
 
   test("Undo puts back the answers the copy replaced", async ({ page }) => {

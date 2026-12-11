@@ -182,7 +182,7 @@ function CreateReferralContent({
   const scrollRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sendErrorRef = useRef<HTMLDivElement>(null);
-  const [actionsHeight, setActionsHeight] = useState(0);
+  const [stickyHeight, setStickyHeight] = useState(0);
   const encounterId = encounter?.id;
   const [step, setStep] = useState<"edit" | "review">("edit");
   const [availability, setAvailability] =
@@ -336,9 +336,9 @@ function CreateReferralContent({
       >
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-white px-4 py-3 md:px-8 [&_[data-question-id]]:scroll-mt-[calc(var(--fill-actions-height)+0.75rem)]"
+          className="min-h-0 flex-1 space-y-4 scroll-pt-[calc(var(--fill-sticky-height)+0.75rem)] overflow-y-auto bg-white px-4 py-3 md:px-8"
           style={
-            { "--fill-actions-height": `${actionsHeight}px` } as CSSProperties
+            { "--fill-sticky-height": `${stickyHeight}px` } as CSSProperties
           }
         >
           <FillHeader
@@ -350,7 +350,7 @@ function CreateReferralContent({
               hasPermission("can_view_clinical_data", chartPatient.permissions)
             }
             contained
-            onActionsHeightChange={setActionsHeight}
+            onStickyHeightChange={setStickyHeight}
             actions={
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Button

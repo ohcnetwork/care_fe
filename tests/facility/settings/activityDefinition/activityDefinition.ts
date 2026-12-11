@@ -5,6 +5,7 @@ import { BODY_SITES } from "tests/helper/commonConstants";
 import {
   closeAnyOpenPopovers,
   expectToast,
+  locationTrigger,
   selectFromCategoryPicker,
   selectFromCommand,
   selectFromLocationMultiSelect,
@@ -228,10 +229,7 @@ export async function createActivityDefinition(
       itemIndex: 0,
     });
 
-    const locationsTrigger = page
-      .getByRole("combobox")
-      .filter({ hasText: /select.*location/i });
-    await selectFromLocationMultiSelect(page, locationsTrigger, {
+    await selectFromLocationMultiSelect(page, locationTrigger(page), {
       search: data.location!,
     });
 
