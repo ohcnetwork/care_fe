@@ -161,7 +161,9 @@ const Item = ({
   const descriptionIds = [showCode && `${id}-code`, added && `${id}-added`];
 
   return (
-    <div className="hidden items-center gap-1 has-[[data-slot=command-item]]:flex">
+    // As the medicine picker's rows: the star sits at the end of its row,
+    // inside the row's highlight, not beside it.
+    <div className="relative hidden items-center has-[[data-slot=command-item]]:flex">
       <CommandItem
         value={`${option.display} ${option.code}`}
         data-code={option.code}
@@ -169,8 +171,9 @@ const Item = ({
         aria-labelledby={labelIds.filter(Boolean).join(" ")}
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
         // CommandItem ends in a check for checked items, which this list never
-        // marks; hidden, it would leave a gap after the badge.
-        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 [&>svg:last-child]:hidden"
+        // marks; hidden, it would leave a gap after the badge. The end keeps
+        // room for the star (pr, to override the item's own padding).
+        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 pr-12 [&>svg:last-child]:hidden"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={`${id}-name`} className="font-medium">
@@ -213,6 +216,8 @@ const Item = ({
         )}
         aria-pressed={isFavourite}
         disabled={disableFavourite}
+        // A click stars it without taking focus from the search field.
+        onPointerDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -221,7 +226,7 @@ const Item = ({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        className="absolute end-1 text-muted-foreground hover:text-foreground"
       >
         <Star className={cn(isFavourite && "fill-current text-warning-500")} />
       </Button>
