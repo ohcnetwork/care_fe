@@ -13,7 +13,6 @@ import { Avatar } from "@/components/Common/Avatar";
 import { useAuthContext } from "@/hooks/useAuthUser";
 
 import { formatName } from "@/Utils/utils";
-import { storeUserInLocalStorage } from "@/types/scheduling/schedule";
 import { PublicUserRead } from "@/types/user/user";
 
 interface Props {
@@ -60,10 +59,7 @@ export function FacilityUserCard({ user, className, facilityId }: Props) {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-y-2">
             <Button
               variant="outline"
-              onClick={() => {
-                storeUserInLocalStorage(user);
-                navigate({ href: returnLink });
-              }}
+              onClick={() => navigate({ href: returnLink })}
             >
               {t("book_appointment")}
             </Button>

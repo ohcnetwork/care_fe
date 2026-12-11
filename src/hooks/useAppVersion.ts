@@ -79,8 +79,11 @@ export function useAppVersion(): UseAppVersionReturn {
 
     // Version differs
     if (isInitial && window.location.pathname === "/") {
-      // Initial check on root route: auto-update
-      performAppUpdate(data.version);
+      // Initial check on root route: auto-update, or offer it if that can't
+      // be saved
+      performAppUpdate(data.version, { automatic: true }).then((updated) => {
+        if (!updated) setPendingUpdate(data.version);
+      });
     } else {
       // Non-root initial check or polling check: notify user, wait for confirmation
       setPendingUpdate(data.version);

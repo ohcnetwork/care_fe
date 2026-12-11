@@ -10,9 +10,8 @@ import Loading from "@/components/Common/Loading";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
 import query from "@/Utils/request/query";
-import { formatName } from "@/Utils/utils";
 import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
-import { getUserFromLocalStorage } from "@/types/scheduling/schedule";
+import { formatScheduleResourceName } from "@/types/scheduling/schedule";
 
 export function AppointmentSuccess(props: { appointmentId: string }) {
   const { appointmentId } = props;
@@ -20,8 +19,6 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
 
   const patientUserContext = usePatientContext();
   const tokenData = patientUserContext?.tokenData;
-
-  const userData = getUserFromLocalStorage();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["appointment", tokenData.phoneNumber],
@@ -45,6 +42,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
     return <Loading />;
   }
 
+  const resourceName = formatScheduleResourceName(appointmentData);
   const appointmentTime = appointmentData.token_slot.start_datetime;
   const appointmentDate = format(appointmentTime, "do MMMM");
   const appointmentTimeSlot = format(appointmentTime, "hh:mm a");
@@ -66,7 +64,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
           <h2 className="text-sm font-medium text-gray-500 mb-1">
             {t("doctor_nurse")}:
           </h2>
-          <p className="text-lg font-medium">{formatName(userData)}</p>
+          <p className="text-lg font-medium">{resourceName}</p>
         </div>
 
         <div>
@@ -93,7 +91,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
 
       <div className="mt-12 text-left space-y-2">
         <p className="text-gray-900">
-          {formatName(userData)} {t("doc_will_visit_patient")}
+          {resourceName} {t("doc_will_visit_patient")}
         </p>
         <p className="text-gray-600">{t("thank_you_for_choosing")}</p>
       </div>

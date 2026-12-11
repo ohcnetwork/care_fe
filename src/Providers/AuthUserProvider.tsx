@@ -1,5 +1,6 @@
 import careConfig from "@careConfig";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { t } from "i18next";
 import { useSetAtom } from "jotai";
 import {
   useCallback,
@@ -9,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
 
 import {
   clearOtherUsersFillDrafts,
@@ -32,6 +34,7 @@ import { getRouter } from "@/lib/router/routerRef";
 
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
+import { isStorageWriteError } from "@/Utils/storage";
 import { userAtom } from "@/atoms/user-atom";
 import {
   JwtTokenObtainPair,
@@ -81,6 +84,23 @@ function readAuthStatus(
  * for its route guards (see `src/lib/router/auth.ts`); the root route shows
  * the loading screen and selects the chrome.
  */
+
+/**
+ * Saves both staff tokens or neither: an access token saved without its
+ * refresh token would sign the user in to a session that dies at the next
+ * refresh. Throws when the browser refuses, so sign-in fails visibly.
+ */
+function saveStaffTokens(access: string, refresh: string) {
+  try {
+    localStorage.setItem(LocalStorageKeys.accessToken, access);
+    localStorage.setItem(LocalStorageKeys.refreshToken, refresh);
+  } catch (error) {
+    localStorage.removeItem(LocalStorageKeys.accessToken);
+    localStorage.removeItem(LocalStorageKeys.refreshToken);
+    throw error;
+  }
+}
+
 export default function AuthUserProvider({ children }: Props) {
   const queryClient = useQueryClient();
   const [accessToken, setAccessTokenState] = useState(
@@ -186,8 +206,15 @@ export default function AuthUserProvider({ children }: Props) {
 
     if (tokenRefreshQuery.data) {
       const { access, refresh } = tokenRefreshQuery.data;
-      localStorage.setItem(LocalStorageKeys.accessToken, access);
-      localStorage.setItem(LocalStorageKeys.refreshToken, refresh);
+      try {
+        localStorage.setItem(LocalStorageKeys.accessToken, access);
+        localStorage.setItem(LocalStorageKeys.refreshToken, refresh);
+      } catch (error) {
+        // Thrown in an effect, this would unmount the whole app. Warn instead;
+        // the session ends at the next refresh.
+        if (!isStorageWriteError(error)) throw error;
+        toast.error(t("browser_storage_full"));
+      }
     }
   }, [tokenRefreshQuery.data, tokenRefreshQuery.isError]);
 
@@ -229,9 +256,8 @@ export default function AuthUserProvider({ children }: Props) {
       }
 
       if (isJwtTokenResponse(data)) {
+        saveStaffTokens(data.access, data.refresh);
         setAccessToken(data.access);
-        localStorage.setItem(LocalStorageKeys.accessToken, data.access);
-        localStorage.setItem(LocalStorageKeys.refreshToken, data.refresh);
         // Credentials are accepted — a draft left at the login form by a
         // DIFFERENT account (e.g. a session expiry on a shared machine)
         // must not survive into this session. A draft belonging to the
@@ -250,11 +276,9 @@ export default function AuthUserProvider({ children }: Props) {
   const { mutateAsync: verifyMFA, isPending: isVerifyingMFA } = useMutation({
     mutationFn: mutate(authApi.mfa.login),
     onSuccess: async (data: JwtTokenObtainPair) => {
+      saveStaffTokens(data.access, data.refresh);
       localStorage.removeItem("mfa_temp_token");
-
       setAccessToken(data.access);
-      localStorage.setItem(LocalStorageKeys.accessToken, data.access);
-      localStorage.setItem(LocalStorageKeys.refreshToken, data.refresh);
       // Same rule as the direct JWT success branch above — the 2FA step
       // just completed, so this is the first point credentials are fully
       // accepted.
@@ -267,8 +291,7 @@ export default function AuthUserProvider({ children }: Props) {
 
   const patientLogin = useCallback(
     (tokenData: TokenData, redirectUrl: string) => {
-      // Saved first: if the browser refuses, the user stays signed out
-      // instead of holding a session that a reload would lose.
+      // Save first, so a refused write leaves the user signed out.
       localStorage.setItem(
         LocalStorageKeys.patientTokenKey,
         JSON.stringify(tokenData),

@@ -20,8 +20,7 @@ import { HealthcareServiceReadSpec } from "@/types/healthcareService/healthcareS
 import { LocationRead } from "@/types/location/location";
 import { getLocationPath } from "@/types/location/utils";
 import { TokenRead } from "@/types/tokens/token/token";
-import { PublicUserRead, UserReadMinimal } from "@/types/user/user";
-import { setLocalStorageItem } from "@/Utils/storage";
+import { UserReadMinimal } from "@/types/user/user";
 import { Time } from "@/Utils/types";
 import { formatName } from "@/Utils/utils";
 
@@ -314,14 +313,6 @@ export interface AppointmentRescheduleRequest {
   new_booking_note: string;
   tags: TagSetRequest[];
 }
-
-export const getUserFromLocalStorage = (): PublicUserRead => {
-  return JSON.parse(localStorage.getItem("user") ?? "{}");
-};
-
-export const storeUserInLocalStorage = (user: PublicUserRead) => {
-  setLocalStorageItem("user", JSON.stringify(user));
-};
 
 export const formatScheduleResourceName = (appointment: ScheduleResource) => {
   switch (appointment.resource_type) {

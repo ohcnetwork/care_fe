@@ -26,7 +26,7 @@ import { otpErrorMessages } from "@/components/Auth/otpErrorMessages";
 import { useAuthContext } from "@/hooks/useAuthUser";
 
 import mutate from "@/Utils/request/mutate";
-import { isStorageFullError } from "@/Utils/storage";
+import { isStorageWriteError } from "@/Utils/storage";
 import { LoginByOtpResponse, OTP_LENGTH } from "@/types/otp/otp";
 import otpApi from "@/types/otp/otpApi";
 
@@ -80,7 +80,7 @@ export function PatientLoginForm() {
         );
       } catch (error) {
         // The code was right, but the browser refused to save the session.
-        if (!isStorageFullError(error)) throw error;
+        if (!isStorageWriteError(error)) throw error;
         setOtpError(t("browser_storage_full"));
       }
     },
