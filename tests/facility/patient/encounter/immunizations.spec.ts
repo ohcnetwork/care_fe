@@ -104,7 +104,11 @@ async function routeImmunizations(
   return writes;
 }
 
-async function routeTerminology(page: Page) {
+/** Serves one coding per value set slug; slugs not listed get the vaccine. */
+async function routeTerminology(
+  page: Page,
+  codings: Record<string, typeof vaccine> = {},
+) {
   await page.route(
     (url) => url.pathname.startsWith("/api/v1/valueset/"),
     async (route) => {
@@ -115,11 +119,14 @@ async function routeTerminology(page: Page) {
         await route.fulfill({
           json: {
             valueset: { id: faker.string.uuid(), slug },
-            results: [{ ...vaccine, designation: [] }],
+            results: [{ ...(codings[slug] ?? vaccine), designation: [] }],
           },
         });
       } else if (request.method() === "GET") {
-        await route.fulfill({ json: [] });
+        // The value set list is paginated; favourites and recent views are arrays.
+        await route.fulfill({
+          json: path === "/api/v1/valueset/" ? { count: 0, results: [] } : [],
+        });
       } else {
         await route.fulfill({ json: { message: "Recorded" } });
       }
@@ -601,6 +608,90 @@ test.describe("Encounter immunizations", () => {
       "recommendation",
     ]) {
       expect(body).not.toHaveProperty(field);
+    }
+  });
+
+  test("keeps long vaccine, route and site names inside their fields", async ({
+    page,
+  }) => {
+    const longVaccine = {
+      ...vaccine,
+      display:
+        "Aspirin 75 mg and atorvastatin (as atorvastatin calcium) 20 mg and clopidogrel (as clopidogrel bisulfate) 75 mg oral capsule",
+    };
+    const codings = {
+      Route: {
+        system: "http://snomed.info/sct",
+        code: "418821007",
+        display: "Intracorporus cavernosum route",
+      },
+      Site: {
+        system: "http://snomed.info/sct",
+        code: "368209003",
+        display: "Structure of right deltoid muscle",
+      },
+    };
+    await routeTerminology(page, {
+      "system-route": codings.Route,
+      "system-body-site": codings.Site,
+    });
+    await routeImmunizations(page, patientId, {
+      recommendations: [recommendation({ codes: [longVaccine] })],
+    });
+    await page.goto(tabUrl);
+    await page
+      .getByRole("button", { name: `Record dose of ${longVaccine.display}` })
+      .click();
+    const sheet = page.getByRole("dialog", { name: "Record immunization" });
+    await expect(
+      sheet.getByRole("combobox", { name: "For recommendation" }),
+    ).toContainText(longVaccine.display);
+    await expect(
+      sheet.getByRole("combobox", { name: "Vaccine", exact: true }),
+    ).toHaveText(longVaccine.display);
+    for (const [name, coding] of Object.entries(codings)) {
+      const picker = sheet.getByRole("combobox", { name, exact: true });
+      await picker.click();
+      await page
+        .getByRole("option")
+        .filter({ hasText: coding.display })
+        .click();
+      await expect(picker).toHaveText(coding.display);
+    }
+
+    // A long name stays inside its column rather than widening the sheet.
+    const body = sheet.locator('[data-slot="sheet-body"]');
+    await expect
+      .poll(() => body.evaluate((node) => node.scrollWidth - node.clientWidth))
+      .toBe(0);
+    for (const name of ["For recommendation", "Vaccine", "Route", "Site"]) {
+      const control = (await sheet
+        .getByRole("combobox", { name, exact: true })
+        .boundingBox())!;
+      const column = (await sheet
+        .locator('[data-slot="form-item"]')
+        .filter({ has: page.getByRole("combobox", { name, exact: true }) })
+        .boundingBox())!;
+      expect(control.x, name).toBeGreaterThanOrEqual(column.x - 0.5);
+      expect(control.x + control.width, name).toBeLessThanOrEqual(
+        column.x + column.width + 0.5,
+      );
+    }
+    // The pickers wrap the whole name, clear of the border.
+    for (const name of ["Vaccine", "Route", "Site"]) {
+      const picker = sheet.getByRole("combobox", { name, exact: true });
+      const text = picker.locator("span").first();
+      const button = (await picker.boundingBox())!;
+      const lines = (await text.boundingBox())!;
+      expect(lines.y - button.y, name).toBeGreaterThanOrEqual(6);
+      expect(
+        button.y + button.height - (lines.y + lines.height),
+        name,
+      ).toBeGreaterThanOrEqual(6);
+      expect(
+        await text.evaluate((node) => node.scrollWidth - node.clientWidth),
+        name,
+      ).toBe(0);
     }
   });
 });

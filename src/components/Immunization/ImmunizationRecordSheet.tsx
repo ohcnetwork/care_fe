@@ -80,7 +80,7 @@ function toCode(coding?: ImmunizationPolicyCoding | null): Code | null {
 }
 
 const PICKER_CLASS =
-  "h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal text-left font-normal [&>span]:whitespace-normal";
+  "h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal py-1.5 text-left font-normal [&>span]:whitespace-normal";
 
 /** Statuses offered when recording; corrections are made by editing. */
 const CREATE_STATUSES = ["completed", "not_done"] as const;
@@ -391,8 +391,9 @@ function ImmunizationRecordForm({
                           });
                       }}
                     >
+                      {/* min-w-0: a long vaccine name truncates instead of widening the sheet. */}
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full min-w-0">
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>
