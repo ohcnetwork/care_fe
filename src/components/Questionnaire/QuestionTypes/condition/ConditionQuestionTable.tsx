@@ -328,7 +328,7 @@ export function ConditionQuestionTable({
             </TableHead>
             {/* Room for "Recurrence" beside its dot. */}
             <TableHead className="w-38 border-r">{t("status")}</TableHead>
-            <TableHead className="w-32 border-r @6xl:w-34">
+            <TableHead className="w-32 border-r @5xl:w-40">
               {t("onset")}
             </TableHead>
             <TableHead className="w-30 border-r">{t("severity")}</TableHead>
