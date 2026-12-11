@@ -1,5 +1,5 @@
-import { expect, test as setup } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, test as setup } from "tests/test";
 
 import type { WorkspaceUserDefaultAttributes } from "@/types/workspace/workspace";
 

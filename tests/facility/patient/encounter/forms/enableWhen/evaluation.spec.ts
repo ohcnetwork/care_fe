@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 import { findInvalidQuestions } from "../../../../../../src/components/QuestionnaireV2/builder/saveValidation";
 import {

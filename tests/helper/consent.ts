@@ -1,9 +1,9 @@
-import { expect, Page } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page } from "tests/test";
 
 export interface ConsentEncounter {
   patientId: string;

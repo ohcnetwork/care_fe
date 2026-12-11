@@ -1,4 +1,4 @@
-import { expect, Page } from "@playwright/test";
+import { expect, Page } from "tests/test";
 
 /**
  * Medicines the fixtures stock in the facility's Pharmacy: a search term and

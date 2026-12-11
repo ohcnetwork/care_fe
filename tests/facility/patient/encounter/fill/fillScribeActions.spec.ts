@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { expect, type Page, test } from "tests/test";
 
 // There is no host UI for invoking a federated Scribe action. This browser
 // integration harness mounts the real hook and questionnaire renderer, with

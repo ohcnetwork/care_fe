@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { selectComboboxOption } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

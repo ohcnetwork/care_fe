@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   capOptions,
   collectionOptions,
@@ -14,6 +13,7 @@ import {
 import { getFieldErrorMessage } from "tests/helper/error";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

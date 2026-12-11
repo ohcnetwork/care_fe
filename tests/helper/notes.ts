@@ -1,4 +1,4 @@
-import { Page, Request, expect } from "@playwright/test";
+import { Page, Request, expect } from "tests/test";
 
 /** Creates a discussion from an open notes page and waits until it is selected. */
 export async function createNoteThread(page: Page, title: string) {

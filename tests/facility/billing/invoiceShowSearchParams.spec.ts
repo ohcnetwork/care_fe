@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, test, type Page } from "tests/test";
 
 import { getFacilityId } from "tests/support/facilityId";
 

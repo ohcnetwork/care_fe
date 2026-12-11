@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 import { createHealthcareService, toggleSidebar } from "../helpers";
 
 // Use the authenticated state

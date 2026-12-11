@@ -1,13 +1,13 @@
 import { faker } from "@faker-js/faker";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { getFacilityId } from "tests/support/facilityId";
 import {
   expect,
   test,
   type APIResponse,
   type Locator,
   type Page,
-} from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
+} from "tests/test";
 
 import type { ChargeItemDefinitionRead } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
 import type { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";

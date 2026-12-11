@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
   clearSelectedMultiFilter,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/multiFilter";
 import { createTestPatient } from "tests/helper/patient";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

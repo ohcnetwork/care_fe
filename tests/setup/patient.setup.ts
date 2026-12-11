@@ -1,7 +1,7 @@
-import { test } from "@playwright/test";
 import { format, subDays } from "date-fns";
 import fs from "fs";
 import { getFacilityId } from "tests/support/facilityId";
+import { test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

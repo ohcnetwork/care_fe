@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
   type Request,
-} from "@playwright/test";
+} from "tests/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

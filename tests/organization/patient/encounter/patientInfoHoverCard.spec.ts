@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 import { navigateToOrganizationPatient } from "tests/organization/patient/helpers";
 import { getFacilityId } from "tests/support/facilityId";

@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator } from "tests/test";
 
 /**
  * Simulate Base UI's keyboard inset, then check that the panel keeps the

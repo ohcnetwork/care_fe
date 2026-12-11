@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { getApiUrl } from "tests/helper/utils";
+import { getFacilityId } from "tests/support/facilityId";
 import {
   APIRequestContext,
   BrowserContext,
@@ -5,10 +8,7 @@ import {
   Page,
   Response,
   test,
-} from "@playwright/test";
-import { readFile } from "node:fs/promises";
-import { getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
+} from "tests/test";
 
 const staffStorageState = "tests/.auth/staff.json";
 const preferencePath = "/api/v1/users/set_preferences/";

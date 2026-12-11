@@ -1,11 +1,5 @@
 import { faker } from "@faker-js/faker";
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-import {
   createAccount,
   createChargeItem,
   createInvoice,
@@ -21,6 +15,7 @@ import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type APIRequestContext, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

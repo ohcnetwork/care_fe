@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import {
   departmentCards,
   selectDepartment,
 } from "tests/helper/departmentSelect";
 import { serveExampleObservationCharts } from "tests/helper/observationCharts";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import type { UserReadMinimal } from "../../../src/types/user/user";
 import type {

@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { openFixtureGovernmentOrganization } from "tests/helper/organization";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

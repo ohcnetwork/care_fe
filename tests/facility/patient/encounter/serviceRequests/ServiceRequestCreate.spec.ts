@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -11,6 +10,7 @@ import {
 } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 import {
   ACTIVITY_DEFINITIONS,
   createServiceRequest,

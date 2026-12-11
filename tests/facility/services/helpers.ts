@@ -1,8 +1,8 @@
-import { expect, Page } from "@playwright/test";
 import {
   locationTrigger,
   selectFromLocationMultiSelect,
 } from "tests/helper/ui";
+import { expect, Page } from "tests/test";
 
 export async function createHealthcareService(
   page: Page,
