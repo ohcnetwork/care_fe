@@ -231,7 +231,9 @@ export function DesktopOptionsSheet({
                           // number, then what it is.
                           <SelectItem key={at} value={String(at)}>
                             <span className="shrink-0">
-                              {t("dosage_step_number", { number: at + 1 })}
+                              {t("dosage_step_number_label", {
+                                number: at + 1,
+                              })}
                             </span>
                             <span className="text-muted-foreground">
                               {stepSummary(entry) || t("no_dose")}

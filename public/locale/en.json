@@ -1890,6 +1890,7 @@
   "dosage_instructions": "Dosage Instructions",
   "dosage_step_added": "Dose {{number}} added",
   "dosage_step_number": "Dose {{number}}",
+  "dosage_step_number_label": "Dose {{number}}:",
   "dosage_step_removed": "Removed dose {{number}} of {{name}}",
   "dosage_step_restored": "Restored dose {{number}}",
   "dose": "Dose",
