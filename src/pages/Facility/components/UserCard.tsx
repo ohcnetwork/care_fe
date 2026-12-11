@@ -13,7 +13,6 @@ import { useAuthContext } from "@/hooks/useAuthUser";
 
 import { isPatientTokenActive } from "@/Utils/patientToken";
 import { formatName } from "@/Utils/utils";
-import { storeUserInLocalStorage } from "@/types/scheduling/schedule";
 import { PublicUserRead } from "@/types/user/user";
 
 interface Props {
@@ -57,10 +56,7 @@ export function FacilityUserCard({ user, className, facilityId }: Props) {
       <Button
         variant="outline"
         className="mt-auto w-full"
-        onClick={() => {
-          storeUserInLocalStorage(user);
-          navigate({ href: returnLink });
-        }}
+        onClick={() => navigate({ href: returnLink })}
       >
         <CalendarPlus />
         {t("book_appointment")}
