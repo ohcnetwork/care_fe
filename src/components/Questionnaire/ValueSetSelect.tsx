@@ -145,6 +145,7 @@ export default function ValueSetSelect({
       count={count}
       searchPostFix={searchPostFix}
       showCode={showCode}
+      selected={value}
       title={title}
       // In the drawer only: the popover closes by clicking outside.
       onClose={isMobile && !hideTrigger ? () => setOpen(false) : undefined}

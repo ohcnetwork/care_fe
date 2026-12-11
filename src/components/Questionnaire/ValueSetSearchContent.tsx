@@ -118,6 +118,11 @@ interface Props {
    * picking, not only by swiping the drawer down.
    */
   onClose?: () => void;
+  /**
+   * The picker's value: listed first, under Selected, with a check, so a
+   * single choice shows what it holds. Not listed again below.
+   */
+  selected?: Code | null;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
   /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
@@ -164,6 +169,8 @@ interface ItemProps {
   showCode: boolean;
   search: string;
   added: boolean;
+  /** The picker's value: ends in a check. */
+  checked?: boolean;
 }
 
 const Item = ({
@@ -175,6 +182,7 @@ const Item = ({
   showCode,
   search,
   added,
+  checked = false,
 }: ItemProps) => {
   const { t } = useTranslation();
   const id = useId();
@@ -182,7 +190,11 @@ const Item = ({
   // Named by its label alone, so finding an option by name doesn't depend on
   // whether its code or "Already added" shows; those describe it instead.
   const labelIds = [`${id}-name`, secondary && `${id}-secondary`];
-  const descriptionIds = [showCode && `${id}-code`, added && `${id}-added`];
+  const descriptionIds = [
+    showCode && `${id}-code`,
+    added && `${id}-added`,
+    checked && `${id}-checked`,
+  ];
 
   return (
     // As the medicine picker's rows: the star sits at the end of its row,
@@ -194,10 +206,16 @@ const Item = ({
         onSelect={onSelect}
         aria-labelledby={labelIds.filter(Boolean).join(" ")}
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
-        // CommandItem ends in a check for checked items, which this list never
-        // marks; hidden, it would leave a gap after the badge. The end keeps
-        // room for the star (pr, to override the item's own padding).
-        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 pr-12 [&>svg:last-child]:hidden"
+        data-checked={checked || undefined}
+        // CommandItem ends in a check, shown for the picker's value only;
+        // hidden otherwise, it would leave a gap after the badge. The end
+        // keeps room for the star (pr, to override the item's own padding).
+        className={cn(
+          "min-w-0 flex-1 cursor-pointer gap-3 py-1.5 pr-12",
+          checked
+            ? "bg-primary/5 [&>svg:last-child]:size-5 [&>svg:last-child]:text-primary"
+            : "[&>svg:last-child]:hidden",
+        )}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={`${id}-name`} className="font-medium">
@@ -220,6 +238,11 @@ const Item = ({
             </span>
           )}
         </span>
+        {checked && (
+          <span id={`${id}-checked`} className="sr-only">
+            {t("selected")}
+          </span>
+        )}
         {added && (
           <Badge
             id={`${id}-added`}
@@ -281,6 +304,7 @@ export default function ValueSetSearchContent({
   placeholder,
   title,
   onClose,
+  selected,
   inputRef,
   starShortcut = true,
   addedCodes,
@@ -331,10 +355,21 @@ export default function ValueSetSearchContent({
     option.code?.toLowerCase().includes(searchLower);
   const favouriteCodes = new Set(favouritesQuery.data?.map(({ code }) => code));
 
-  // One list in three groups: starred, recently used, then the value set's
-  // results. An option shows once, in the first group it belongs to.
-  const favourites = (favouritesQuery.data ?? []).filter(matchesSearch);
-  const seenCodes = new Set(favourites.map(({ code }) => code));
+  // One list in groups: the picker's value, starred, recently used, then
+  // the value set's results. An option shows once, in the first group it
+  // belongs to. The value stays on top while the search still finds it.
+  const chosen =
+    selected?.code &&
+    (!search || matchesSearch({ ...selected, designation: [] }))
+      ? { ...selected, designation: [] }
+      : undefined;
+  const favourites = (favouritesQuery.data ?? []).filter(
+    (option) => matchesSearch(option) && option.code !== chosen?.code,
+  );
+  const seenCodes = new Set([
+    ...favourites.map(({ code }) => code),
+    ...(chosen ? [chosen.code] : []),
+  ]);
   const takeUnseen = (options: CodeConceptMinimal[]) =>
     options.filter((option) => {
       if (seenCodes.has(option.code)) return false;
@@ -367,6 +402,7 @@ export default function ValueSetSearchContent({
       '[data-slot="command-item"][data-selected="true"]',
     )?.dataset.code;
     const option = [
+      ...(chosen ? [chosen] : []),
       ...(favouritesQuery.data ?? []),
       ...resultsWithRecents,
     ].find((candidate) => candidate.code === code);
@@ -394,6 +430,16 @@ export default function ValueSetSearchContent({
     isFavourite: favouriteCodes.has(option.code),
   });
   const groups = [
+    chosen && (
+      <CommandGroup key="selected" data-testid="valueset-selected">
+        <GroupLabel>{t("selected")}</GroupLabel>
+        <Item
+          {...itemProps(chosen)}
+          checked
+          onSelect={() => handleSelect(chosen, false)}
+        />
+      </CommandGroup>
+    ),
     favourites.length > 0 && (
       <CommandGroup key="starred" data-testid="valueset-starred">
         <GroupLabel>{t("starred")}</GroupLabel>
