@@ -6,7 +6,7 @@ import { loginPageSearch } from "@/lib/router/search/auth";
 export const Route = createFileRoute("/_public/login")({
   validateSearch: loginPageSearch,
   beforeLoad: ({ context, search }) => {
-    if (context.auth.status !== "patient") return;
+    if (context.auth.status !== "patient" || search.mode === "staff") return;
     if (search.redirect) {
       const url = new URL(search.redirect, window.location.origin);
       throw redirect({

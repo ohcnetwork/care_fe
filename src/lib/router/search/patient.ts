@@ -87,6 +87,11 @@ export const fileListSearch = z.object({
   include_archived: searchBoolean(),
 });
 
+/** The visits page of the patient portal. */
+export const patientVisitsSearch = z.object({
+  tab: searchEnum(["scheduled", "history"] as const),
+});
+
 /** The clinical history page of a patient. */
 export const clinicalHistoryPageSearch = z.object({
   /** The page that opened the history. The close button goes back to it. */

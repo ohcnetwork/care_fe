@@ -132,14 +132,23 @@ export function AppointmentSlotList({
     null,
   );
 
-  // Auto-select the first schedule when schedules change
+  const scheduleOfSlot = (slotId: string | undefined) =>
+    slots?.find((slot) => slot.id === slotId)?.availability.schedule.id;
+
+  // Show the schedule of the selected slot, else the first one
   useEffect(() => {
-    if (uniqueSchedules.length > 0) {
-      setSelectedScheduleId(uniqueSchedules[0].id);
-    } else {
-      setSelectedScheduleId(null);
-    }
+    setSelectedScheduleId(
+      scheduleOfSlot(selectedSlotId) ?? uniqueSchedules[0]?.id ?? null,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uniqueSchedules]);
+
+  const changeSchedule = (scheduleId: string) => {
+    setSelectedScheduleId(scheduleId);
+    if (selectedSlotId && scheduleOfSlot(selectedSlotId) !== scheduleId) {
+      onSlotSelect(undefined);
+    }
+  };
 
   // Filter slots based on selected schedule
   const filteredSlotGroups = useMemo(() => {
@@ -209,7 +218,7 @@ export function AppointmentSlotList({
             value: schedule.id,
           }))}
           value={selectedScheduleId ?? ""}
-          onValueChange={setSelectedScheduleId}
+          onValueChange={changeSchedule}
           required
         />
       )}

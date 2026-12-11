@@ -1,3 +1,4 @@
+import { Radio } from "@base-ui/react/radio";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO, startOfToday } from "date-fns";
 import {
@@ -5,12 +6,13 @@ import {
   ArrowRight,
   Building2,
   CalendarDays,
+  CalendarX,
   Check,
   Clock,
   UserPlus,
   UserRound,
 } from "lucide-react";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -18,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -146,16 +149,25 @@ export function PublicBookingFlow({
 
   const inConsultation = appointment?.status === "in_consultation";
 
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   const onBooked = (booked: PublicAppointment) => {
     queryClient.invalidateQueries({ queryKey: ["appointment"] });
     queryClient.invalidateQueries({ queryKey: ["public-slots"] });
+    sessionStorage.removeItem(flowStartKey);
+    if (!isMounted.current) return;
     const showSuccess = () =>
       navigate({
         to: "/facility/$facilityId/appointments/$appointmentId/success",
         params: { facilityId, appointmentId: booked.id },
         replace: true,
       });
-    sessionStorage.removeItem(flowStartKey);
     const history = getRouter().history;
     const stepEntries = history.location.state.__TSR_index - flowStartIndex;
     if (stepEntries <= 0) {
@@ -177,10 +189,26 @@ export function PublicBookingFlow({
   };
 
   const { mutate: cancelOld } = useMutation({
-    mutationFn: mutate(PublicAppointmentApi.cancelAppointment, {
-      headers: authHeaders,
-      silent: true,
-    }),
+    mutationFn: ({
+      appointment,
+      patient,
+    }: {
+      appointment: string;
+      patient: string;
+      booked: PublicAppointment;
+    }) =>
+      mutate(PublicAppointmentApi.cancelAppointment, {
+        headers: authHeaders,
+        silent: true,
+      })({ appointment, patient }),
+    onSuccess: (_, { booked }) => {
+      toast.success(t("appointment_rescheduled"));
+      onBooked(booked);
+    },
+    onError: (_, { booked }) => {
+      toast.error(t("reschedule_old_appointment_not_cancelled"));
+      onBooked(booked);
+    },
   });
 
   const [isBooked, setIsBooked] = useState(false);
@@ -194,25 +222,31 @@ export function PublicBookingFlow({
       setIsBooked(true);
       if (isReschedule && appointment) {
         // Book first, then cancel, so a failed booking keeps the old appointment.
-        cancelOld(
-          { appointment: appointment.id, patient: appointment.patient.id },
-          {
-            onSuccess: () => {
-              toast.success(t("appointment_rescheduled"));
-              onBooked(booked);
-            },
-            onError: () => {
-              toast.error(t("reschedule_old_appointment_not_cancelled"));
-              onBooked(booked);
-            },
-          },
-        );
+        cancelOld({
+          appointment: appointment.id,
+          patient: appointment.patient.id,
+          booked,
+        });
         return;
       }
       toast.success(t("appointment_created_success"));
       onBooked(booked);
     },
   });
+
+  const slotsError =
+    daySlots.isError && !daySlots.data ? (
+      <EmptyState
+        className="rounded-xl border border-dashed"
+        icon={<CalendarX className="size-6 text-muted-foreground" />}
+        title={t("could_not_load_time_slots")}
+        action={
+          <Button variant="outline" onClick={() => daySlots.refetch()}>
+            {t("retry")}
+          </Button>
+        }
+      />
+    ) : null;
 
   const canContinue =
     step === "time"
@@ -311,16 +345,18 @@ export function PublicBookingFlow({
                   setSlotId(undefined);
                 }}
               />
-              <AppointmentSlotList
-                slots={daySlots.data}
-                isFetching={daySlots.isFetching}
-                selectedDate={selectedDate}
-                selectedSlotId={slotId}
-                onSlotSelect={setSlotId}
-                autoSelectFirst={false}
-                showDateHeader={false}
-                slotGridClassName="grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-5 xl:grid-cols-5 2xl:grid-cols-5"
-              />
+              {slotsError ?? (
+                <AppointmentSlotList
+                  slots={daySlots.data}
+                  isFetching={daySlots.isFetching}
+                  selectedDate={selectedDate}
+                  selectedSlotId={slotId}
+                  onSlotSelect={setSlotId}
+                  autoSelectFirst={false}
+                  showDateHeader={false}
+                  slotGridClassName="grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-5 xl:grid-cols-5 2xl:grid-cols-5"
+                />
+              )}
             </div>
           )}
 
@@ -330,18 +366,20 @@ export function PublicBookingFlow({
                 {t("who_is_this_appointment_for")}
               </h1>
               {patients.length ? (
-                <div role="radiogroup" className="grid gap-3 sm:grid-cols-2">
+                <RadioGroup
+                  aria-label={t("who_is_this_appointment_for")}
+                  className="sm:grid-cols-2"
+                  value={patientId ?? ""}
+                  onValueChange={setPatientId}
+                >
                   {patients.map((item) => {
                     const selected = item.id === patientId;
                     return (
-                      <button
+                      <Radio.Root
                         key={item.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setPatientId(item.id)}
+                        value={item.id}
                         className={cn(
-                          "flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           selected
                             ? "border-primary bg-primary-50/60 ring-1 ring-primary"
                             : "bg-card hover:border-gray-300",
@@ -368,10 +406,10 @@ export function PublicBookingFlow({
                         >
                           {selected && <Check className="size-3.5" />}
                         </span>
-                      </button>
+                      </Radio.Root>
                     );
                   })}
-                </div>
+                </RadioGroup>
               ) : (
                 <EmptyState
                   className="rounded-xl border border-dashed"
@@ -384,7 +422,7 @@ export function PublicBookingFlow({
                 className="w-full sm:w-auto"
                 to="/facility/$facilityId/appointments/$staffId/patient-registration"
                 params={{ facilityId, staffId }}
-                search={{ slotId, date }}
+                search={{ slotId, date, reason: note || undefined }}
               >
                 <UserPlus />
                 {t("add_new_patient")}
@@ -397,6 +435,7 @@ export function PublicBookingFlow({
               <h1 className="text-lg font-semibold">
                 {t("review_and_confirm")}
               </h1>
+              {slotsError}
               <dl className="divide-y rounded-xl border">
                 <SummaryRow
                   icon={<CalendarDays />}

@@ -2,12 +2,15 @@ import { CalendarPlus, CalendarX, History } from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
 
+import { useQueryParams } from "@/lib/router/queryParams";
+import { patientVisitsSearch } from "@/lib/router/search/patient";
 import { PublicAppointment } from "@/types/scheduling/schedule";
 
 import { PatientAppointmentCard } from "./components/PatientAppointments";
@@ -58,8 +61,9 @@ function CountPill({ count }: { count: number }) {
 
 export default function PatientVisits() {
   const { t } = useTranslation();
-  const { selectedPatient, scheduled, past, isLoading } =
+  const { selectedPatient, scheduled, past, isLoading, isError, refetch } =
     usePatientAppointments();
+  const [{ tab }] = useQueryParams(patientVisitsSearch);
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 py-6 md:py-8">
@@ -87,8 +91,19 @@ export default function PatientVisits() {
           <Skeleton className="h-24 w-full rounded-xl" />
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
+      ) : isError ? (
+        <EmptyState
+          className="rounded-xl border border-dashed bg-card"
+          icon={<CalendarX className="size-6 text-muted-foreground" />}
+          title={t("could_not_load_appointments")}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("retry")}
+            </Button>
+          }
+        />
       ) : (
-        <Tabs defaultValue="scheduled">
+        <Tabs key={tab} defaultValue={tab ?? "scheduled"}>
           <TabsList>
             <TabsTrigger value="scheduled">
               {t("upcoming")}

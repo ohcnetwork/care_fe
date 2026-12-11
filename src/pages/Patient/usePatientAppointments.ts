@@ -24,7 +24,7 @@ export function usePatientAppointments() {
   const selectedPatient = patient?.selectedPatient;
   const tokenData = patient?.tokenData;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["appointment", tokenData?.phoneNumber],
     queryFn: query(PublicAppointmentApi.getAppointments, {
       headers: {
@@ -44,6 +44,8 @@ export function usePatientAppointments() {
 
   return {
     isLoading,
+    isError: isError && !data,
+    refetch,
     selectedPatient,
     tokenData,
     // Most recent first.

@@ -25,6 +25,7 @@ import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 import OrganizationFilter from "@/pages/Organization/components/OrganizationFilter";
 import { FACILITY_TYPES } from "@/types/facility/facility";
 import publicFacilityApi from "@/types/facility/publicFacilityApi";
+import FiltersCache from "@/Utils/FiltersCache";
 import { defaultPatientLocation } from "@/Utils/patientLocation";
 import query from "@/Utils/request/query";
 
@@ -50,8 +51,13 @@ export function FacilitiesPage() {
   useEffect(() => {
     if (autoSelected.current || !patientLocation) return;
     autoSelected.current = true;
-    if (!qParams.organization) updateQuery({ organization: patientLocation });
-  }, [patientLocation, qParams.organization, updateQuery]);
+    const current = Object.keys(qParams).length
+      ? qParams
+      : (FiltersCache.get() ?? {});
+    if (!current.organization) {
+      updateQuery({ ...current, organization: patientLocation });
+    }
+  }, [patientLocation, qParams, updateQuery]);
 
   const facilityTypeOptions = FACILITY_TYPES.map((type) => ({
     label: type.text,

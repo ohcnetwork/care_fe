@@ -37,8 +37,6 @@ import { navigate } from "@/lib/router/navigate";
 import { PublicPatientRead } from "@/types/emr/patient/patient";
 import publicPatientApi from "@/types/emr/patient/publicPatientApi";
 import { Organization } from "@/types/organization/organization";
-import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
-import { PublicAppointment } from "@/types/scheduling/schedule";
 
 type PatientRegistrationProps = {
   facilityId?: string;
@@ -127,33 +125,6 @@ export default function PublicPatientRegistration(
     },
   });
 
-  const { mutate: createAppointment, isPending: isCreatingAppointment } =
-    useMutation({
-      mutationFn: mutate(PublicAppointmentApi.createAppointment, {
-        pathParams: { id: slotId ?? "" },
-        headers: {
-          Authorization: `Bearer ${tokenData.token}`,
-        },
-      }),
-      onSuccess: (data: PublicAppointment) => {
-        toast.success(t("appointment_created_success"));
-        queryClient.invalidateQueries({
-          queryKey: [
-            ["patients", tokenData.phoneNumber],
-            ["appointment", tokenData.phoneNumber],
-          ],
-        });
-        navigate({
-          to: "/facility/$facilityId/appointments/$appointmentId/success",
-          params: {
-            facilityId: props.facilityId ?? "",
-            appointmentId: data.id,
-          },
-          replace: true,
-        });
-      },
-    });
-
   const {
     mutate: createPatient,
     isPending: isCreatingPatient,
@@ -169,14 +140,22 @@ export default function PublicPatientRegistration(
       queryClient.invalidateQueries({
         queryKey: ["patients"],
       });
-      if (!isBooking) {
-        patientUserContext?.setSelectedPatient(data);
+      patientUserContext?.setSelectedPatient(data);
+      if (!props.facilityId || !staffId) {
         navigate({ to: "/patient/profile", replace: true });
         return;
       }
-      createAppointment({
-        patient: data.id,
-        note: reason ?? "",
+      navigate({
+        to: "/facility/$facilityId/appointments/$staffId/book-appointment",
+        params: { facilityId: props.facilityId, staffId },
+        search: {
+          step: slotId ? "confirm" : "time",
+          slotId,
+          date,
+          reason,
+          patientId: data.id,
+        },
+        replace: true,
       });
     },
   });
@@ -200,10 +179,7 @@ export default function PublicPatientRegistration(
   // `isDirty` is true after empty fields report on mount, so count real changes.
   const hasChanges = Object.keys(form.formState.dirtyFields).length > 0;
   useNavigationBlocker(
-    hasChanges &&
-      !isCreatingAppointment &&
-      !isCreatingPatient &&
-      !isPatientCreated,
+    hasChanges && !isCreatingPatient && !isPatientCreated,
     t("unsaved_changes"),
   );
 
@@ -444,7 +420,7 @@ export default function PublicPatientRegistration(
                 variant="primary"
                 size="lg"
                 type="submit"
-                disabled={isCreatingAppointment || isCreatingPatient}
+                disabled={isCreatingPatient}
               >
                 {isBooking ? t("register_patient") : t("add_a_person")}
               </Button>

@@ -101,6 +101,42 @@ test.describe("Patient profile", () => {
   });
 });
 
+test.describe("Patient profile on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("arrow keys pick a person in the drawer; a tap closes it", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    const first = await createPublicPatient(request, session, area.leaf.id);
+    const second = await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+
+    await page.goto("/patient/profile");
+    await page.getByRole("button", { name: /2 people/ }).click();
+    const drawer = page.getByRole("dialog", { name: "Switch patient" });
+    const firstRadio = drawer.getByRole("radio", {
+      name: new RegExp(first.name),
+    });
+    const secondRadio = drawer.getByRole("radio", {
+      name: new RegExp(second.name),
+    });
+    await firstRadio.focus();
+    await page.keyboard.press("ArrowDown");
+
+    await expect(secondRadio).toHaveAttribute("aria-checked", "true");
+    await expect(drawer).toBeVisible();
+
+    await secondRadio.click();
+    await expect(drawer).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: second.name, level: 2 }),
+    ).toBeVisible();
+  });
+});
+
 test.describe("Patient home and visits", () => {
   test("greets the patient and shows the next appointment", async ({
     page,
@@ -132,8 +168,12 @@ test.describe("Patient home and visits", () => {
     await expect(page.getByText("No upcoming appointments")).toHaveCount(0);
 
     await page.getByRole("link", { name: /Visit history/ }).click();
-    await expect(page).toHaveURL(/\/patient\/visits$/);
-    await expect(page.getByRole("tab", { name: /Upcoming\s*1/ })).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/visits\?tab=history$/);
+    await expect(page.getByRole("tab", { name: /Past\s*0/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.getByRole("tab", { name: /Upcoming\s*1/ }).click();
     await expect(
       page.getByRole("button", { name: /^View Details:/ }),
     ).toHaveCount(1);

@@ -7,6 +7,7 @@ import {
   MapPin,
   Phone,
   UserPlus,
+  UserRound,
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +22,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
@@ -175,10 +177,8 @@ function PeopleDrawer({
           <PeopleList
             patients={patients}
             selectedId={selected?.id}
-            onSelect={(patient) => {
-              onSelect(patient);
-              setIsOpen(false);
-            }}
+            onSelect={onSelect}
+            onPick={() => setIsOpen(false)}
           />
         </div>
       </DrawerContent>
@@ -210,7 +210,18 @@ export default function PatientPortalProfile() {
         </div>
       </div>
 
-      {!patients ? (
+      {context?.isPatientsError ? (
+        <EmptyState
+          className="rounded-xl border border-dashed bg-card"
+          icon={<UserRound className="size-6 text-muted-foreground" />}
+          title={t("could_not_load_patients")}
+          action={
+            <Button variant="outline" onClick={() => context.refetchPatients()}>
+              {t("retry")}
+            </Button>
+          }
+        />
+      ) : !patients ? (
         <div className="grid gap-6 md:grid-cols-[280px_1fr]">
           <Skeleton className="h-48 rounded-xl" />
           <Skeleton className="h-72 rounded-xl" />

@@ -294,6 +294,42 @@ test.describe("Patient booking flow", () => {
     expect(params.get("slotId")).toBe(slots[0].id);
     expect(params.get("date")).toBe(day);
   });
+
+  test("a newly added patient goes on to Confirm", async ({
+    page,
+    request,
+  }) => {
+    const { booking, day, slots } = await setUp(page, request, 0);
+    const name = `E2E New ${faker.string.alpha(8)}`;
+
+    await page.goto(
+      `${booking}/patient-registration?${new URLSearchParams({ slotId: slots[0].id, date: day })}`,
+    );
+    await page.getByRole("textbox", { name: "Patient Name" }).fill(name);
+    await page.getByRole("radio", { name: "Female" }).click();
+    await page.getByRole("radio", { name: "Age", exact: true }).click();
+    await page.getByRole("spinbutton", { name: "Age" }).fill("30");
+    await page
+      .getByRole("textbox", { name: /Current Address/ })
+      .fill(faker.location.streetAddress());
+    await page.getByRole("spinbutton", { name: "PIN Code" }).fill("682001");
+    for (const level of [0, 1, 2]) {
+      const area = page.getByRole("combobox").nth(level);
+      await area.click();
+      await page.getByRole("option").first().click();
+      await expect(area).not.toHaveText("Select...");
+    }
+    await page.getByRole("button", { name: "Register Patient" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`${booking}/book-appointment`));
+    await expect(
+      page.getByRole("heading", { name: "Review and confirm" }),
+    ).toBeVisible();
+    await expect(page.getByText(name).first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Book Appointment", exact: true }),
+    ).toBeEnabled();
+  });
 });
 
 test.describe("Rescheduling and cancelling", () => {

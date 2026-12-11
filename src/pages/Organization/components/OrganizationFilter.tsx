@@ -133,7 +133,7 @@ export default function OrganizationFilter(props: OrganizationFilterProps) {
           />
         </div>
       ))}
-      {activeFilters > 1 && (
+      {activeFilters > 0 && (
         <Button
           onClick={clearSelections}
           variant="link"

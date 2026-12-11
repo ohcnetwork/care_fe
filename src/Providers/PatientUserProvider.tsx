@@ -1,20 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext } from "react";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
-import query from "@/Utils/request/query";
 import { navigate } from "@/lib/router/navigate";
 import { PublicPatientRead } from "@/types/emr/patient/patient";
 import publicPatientApi from "@/types/emr/patient/publicPatientApi";
 import { TokenData } from "@/types/otp/otp";
+import query from "@/Utils/request/query";
+import { PaginatedResponse } from "@/Utils/request/types";
 
 export type PatientUserContextType = {
   patients?: PublicPatientRead[];
   selectedPatient: PublicPatientRead | null;
   setSelectedPatient: (patient: PublicPatientRead) => void;
   tokenData: TokenData;
+  isPatientsError: boolean;
+  refetchPatients: () => void;
 };
 
 export const PatientUserContext = createContext<PatientUserContextType | null>(
@@ -28,8 +31,14 @@ interface Props {
 export default function PatientUserProvider({ children }: Props) {
   const { patientToken: tokenData } = useAuthContext();
 
-  const { data: userData } = useQuery({
-    queryKey: ["patients", tokenData],
+  const queryClient = useQueryClient();
+  const patientsQueryKey = ["patients", tokenData];
+  const {
+    data: userData,
+    isError: isPatientsError,
+    refetch: refetchPatients,
+  } = useQuery({
+    queryKey: patientsQueryKey,
     queryFn: query(publicPatientApi.list, {
       headers: {
         Authorization: `Bearer ${tokenData?.token}`,
@@ -55,8 +64,23 @@ export default function PatientUserProvider({ children }: Props) {
       value={{
         patients,
         selectedPatient,
-        setSelectedPatient: (patient) => setSelectedId(patient.id),
+        setSelectedPatient: (patient) => {
+          queryClient.setQueryData<PaginatedResponse<PublicPatientRead>>(
+            patientsQueryKey,
+            (previous) =>
+              previous && !previous.results.some(({ id }) => id === patient.id)
+                ? {
+                    ...previous,
+                    count: previous.count + 1,
+                    results: [...previous.results, patient],
+                  }
+                : previous,
+          );
+          setSelectedId(patient.id);
+        },
         tokenData: tokenData,
+        isPatientsError: isPatientsError && !userData,
+        refetchPatients: () => void refetchPatients(),
       }}
     >
       {children}

@@ -168,6 +168,32 @@ test.describe("Signed-in patient", () => {
     await expect(page).toHaveURL(/\/patient\/home$/);
   });
 
+  test("/login ignores a redirect whose path leaves the site", async ({
+    page,
+    request,
+  }) => {
+    await signInAsPatient(page, request);
+    const target = new URL("//example.com/x", "http://localhost:4000");
+
+    await page.goto(`/login?${new URLSearchParams({ redirect: target.href })}`);
+
+    await expect(page).toHaveURL(/\/patient\/home$/);
+  });
+
+  test("/login?mode=staff opens the staff sign-in", async ({
+    page,
+    request,
+  }) => {
+    await signInAsPatient(page, request);
+
+    await page.goto("/login?mode=staff");
+
+    await expect(page).toHaveURL(/\/login\?mode=staff$/);
+    await expect(
+      page.getByRole("textbox", { name: /username/i }),
+    ).toBeVisible();
+  });
+
   test("a staff page or an unknown URL shows not found", async ({
     page,
     request,

@@ -1,11 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import dayjs from "dayjs";
-import { CalendarCheck, CalendarPlus, History, Hospital } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarPlus,
+  CalendarX,
+  History,
+  Hospital,
+} from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
@@ -68,10 +75,12 @@ function ActionTileContent({
 function ListPanel({
   title,
   linkLabel,
+  linkTab,
   children,
 }: {
   title: string;
   linkLabel: string;
+  linkTab: "scheduled" | "history";
   children: ReactNode;
 }) {
   return (
@@ -80,6 +89,7 @@ function ListPanel({
         <h2 className="text-sm font-semibold">{title}</h2>
         <Link
           to="/patient/visits"
+          search={{ tab: linkTab }}
           className="text-sm font-medium text-primary hover:underline"
         >
           {linkLabel}
@@ -125,9 +135,11 @@ function HomeSkeleton() {
 
 export default function PatientPortalHome() {
   const { t } = useTranslation();
-  const { selectedPatient, scheduled, past, isLoading } =
+  const { selectedPatient, scheduled, past, isLoading, isError, refetch } =
     usePatientAppointments();
-  const isLoadingPatients = !usePatientContext()?.patients;
+  const patientContext = usePatientContext();
+  const isPatientsError = !!patientContext?.isPatientsError;
+  const isLoadingPatients = !patientContext?.patients && !isPatientsError;
   const isLoadingPage = isLoadingPatients || isLoading;
 
   const next = scheduled?.find(
@@ -162,11 +174,36 @@ export default function PatientPortalHome() {
         </ButtonLink>
       </header>
 
-      {isLoadingPage ? (
+      {isPatientsError ? (
+        <EmptyState
+          className="rounded-2xl border border-dashed bg-card"
+          icon={<CalendarX className="size-6 text-muted-foreground" />}
+          title={t("could_not_load_patients")}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => patientContext?.refetchPatients()}
+            >
+              {t("retry")}
+            </Button>
+          }
+        />
+      ) : isLoadingPage ? (
         <HomeSkeleton />
       ) : (
         <>
-          {next ? (
+          {isError ? (
+            <EmptyState
+              className="rounded-2xl border border-dashed bg-card"
+              icon={<CalendarX className="size-6 text-muted-foreground" />}
+              title={t("could_not_load_appointments")}
+              action={
+                <Button variant="outline" onClick={() => refetch()}>
+                  {t("retry")}
+                </Button>
+              }
+            />
+          ) : next ? (
             <NextAppointmentCard appointment={next} />
           ) : (
             <EmptyState
@@ -194,6 +231,7 @@ export default function PatientPortalHome() {
             </Link>
             <Link
               to="/patient/visits"
+              search={{ tab: "history" }}
               className={cn(actionTileClass, "hover:border-amber-200")}
             >
               <ActionTileContent
@@ -216,6 +254,7 @@ export default function PatientPortalHome() {
                 <ListPanel
                   title={t("also_coming_up")}
                   linkLabel={t("view_all")}
+                  linkTab="scheduled"
                 >
                   {upcoming.map((appointment) => (
                     <PatientAppointmentRow
@@ -229,6 +268,7 @@ export default function PatientPortalHome() {
                 <ListPanel
                   title={t("recent_visits")}
                   linkLabel={t("view_history")}
+                  linkTab="history"
                 >
                   {recent.map((appointment) => (
                     <PatientAppointmentRow

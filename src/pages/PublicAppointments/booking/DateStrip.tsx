@@ -64,6 +64,7 @@ export function DateStrip({
   );
 
   const allLoaded = dayQueries.every((dayQuery) => !dayQuery.isLoading);
+  const failedDays = dayQueries.filter((dayQuery) => dayQuery.isError);
   useEffect(() => {
     if (!autoPickFirstOpen || !allLoaded) return;
     const firstOpen = days.find((_, index) => {
@@ -110,6 +111,7 @@ export function DateStrip({
             <PopoverContent align="end" className="w-auto p-0">
               <Calendar
                 mode="single"
+                defaultMonth={selectedDate}
                 selected={selectedDate}
                 disabled={(date) => isBefore(date, today)}
                 onSelect={(date) => {
@@ -197,6 +199,19 @@ export function DateStrip({
           );
         })}
       </div>
+      {failedDays.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          {t("could_not_load_some_dates")}
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto p-0"
+            onClick={() => failedDays.forEach((dayQuery) => dayQuery.refetch())}
+          >
+            {t("retry")}
+          </Button>
+        </p>
+      )}
     </div>
   );
 }
