@@ -85,7 +85,7 @@ export function QualifiedRangeEditor<
                   {...field}
                   value={editedRange.title ?? ""}
                   placeholder={t("interpretation_title_placeholder")}
-                  className="h-10 text-base font-medium border-0 border-b border-gray-200 rounded-none px-0 focus-visible:ring-0 focus-visible:border-gray-900 placeholder:text-gray-300 placeholder:font-normal"
+                  className="h-10 text-base font-medium border-0 border-b border-gray-200 rounded-none px-0 focus-visible:ring-0 focus-visible:border-gray-900 placeholder:text-placeholder-foreground placeholder:font-normal"
                   onChange={(e) =>
                     setEditedRange(editedRange, "title", e.target.value)
                   }

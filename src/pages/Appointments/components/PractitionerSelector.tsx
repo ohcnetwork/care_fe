@@ -295,7 +295,7 @@ export const PractitionerSelector = ({
           </span>
         </div>
       ) : (
-        <span className="truncate text-muted-foreground">
+        <span className="truncate text-placeholder-foreground">
           {t("select_practitioner")}
         </span>
       )}
