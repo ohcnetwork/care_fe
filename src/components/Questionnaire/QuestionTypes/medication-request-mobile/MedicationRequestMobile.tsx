@@ -500,6 +500,7 @@ export function MedicationRequestMobile({
           key={drawerKey}
           description={name}
           value={medication.authored_on}
+          onClose={closeDrawer}
           onPick={(authored_on) => {
             if (!locked) update({ authored_on });
             closeDrawer();

@@ -27,12 +27,15 @@ export function MobileAuthoredOnPanel({
   description,
   value,
   onPick,
+  onClose,
 }: {
   description: string;
   /** The order's authored_on, an ISO date-time. */
   value?: string;
   /** The new authored_on: the picked day at the order's time of day. */
   onPick: (authoredOn: string) => void;
+  /** Leaves the drawer without a new date. */
+  onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<"picks" | "calendar">("picks");
@@ -49,6 +52,7 @@ export function MobileAuthoredOnPanel({
           value={current}
           maxDate={today}
           onBack={() => setView("picks")}
+          onClose={onClose}
           onApply={pick}
         />
       </>
