@@ -1,7 +1,11 @@
 import { format } from "date-fns";
 import type { TFunction } from "i18next";
 
-import { formatDosage, formatFrequency } from "@/components/Medicine/utils";
+import {
+  formatDosage,
+  formatDoseQuantity,
+  formatFrequency,
+} from "@/components/Medicine/utils";
 
 import {
   type PrintPatientHeader,
@@ -58,6 +62,8 @@ export interface MedicationAdministrationPrintContent {
         counts: number[];
         /** Administration times (`HH:mm`) per day and slot, day by day. */
         times: string[][];
+        /** Amount given at each of those times; empty when not recorded. */
+        amounts: string[][];
       }[];
     }[];
   }[];
@@ -112,10 +118,16 @@ export function buildMedicationAdministrationPrintContent({
           const administrations = dates.flatMap((date) => {
             const dateKey = format(date, "yyyy-MM-dd");
             return timeSlots.map((slot) =>
-              group.requests.flatMap(
-                (request) =>
-                  adminIndex[request.id]?.[dateKey]?.[slot.label] ?? [],
-              ),
+              group.requests
+                .flatMap(
+                  (request) =>
+                    adminIndex[request.id]?.[dateKey]?.[slot.label] ?? [],
+                )
+                .sort(
+                  (a, b) =>
+                    new Date(a.occurrence_period_start).getTime() -
+                    new Date(b.occurrence_period_start).getTime(),
+                ),
             );
           });
           // Hide the row for weeks that end before the medication started.
@@ -147,10 +159,12 @@ export function buildMedicationAdministrationPrintContent({
                   : null,
               counts: administrations.map((admins) => admins.length),
               times: administrations.map((admins) =>
-                admins
-                  .map((admin) => new Date(admin.occurrence_period_start))
-                  .sort((a, b) => a.getTime() - b.getTime())
-                  .map((date) => format(date, "HH:mm")),
+                admins.map((admin) =>
+                  format(new Date(admin.occurrence_period_start), "HH:mm"),
+                ),
+              ),
+              amounts: administrations.map((admins) =>
+                admins.map((admin) => formatDoseQuantity(admin.dosage?.dose)),
               ),
             },
           ];
