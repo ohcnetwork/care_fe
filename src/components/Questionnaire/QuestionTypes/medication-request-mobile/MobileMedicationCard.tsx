@@ -600,7 +600,7 @@ export function MobileMedicationCard({
             <Item
               asChild
               size="sm"
-              className="min-h-14 flex-nowrap px-1 text-left active:bg-muted"
+              className="min-h-14 flex-nowrap px-0 text-left active:bg-muted"
             >
               <button type="button">
                 <ItemContent className="min-w-0 gap-0.5">

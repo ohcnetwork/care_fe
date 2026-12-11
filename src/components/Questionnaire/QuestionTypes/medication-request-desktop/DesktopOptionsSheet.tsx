@@ -227,12 +227,15 @@ export function DesktopOptionsSheet({
                       </SelectTrigger>
                       <SelectContent>
                         {medication.dosage_instruction.map((entry, at) => (
-                          <SelectItem
-                            key={at}
-                            value={String(at)}
-                            description={stepSummary(entry) || t("no_dose")}
-                          >
-                            {t("dosage_step_number", { number: at + 1 })}
+                          // One line, as the field shows it: the dose's
+                          // number, then what it is.
+                          <SelectItem key={at} value={String(at)}>
+                            <span className="shrink-0">
+                              {t("dosage_step_number", { number: at + 1 })}
+                            </span>
+                            <span className="text-muted-foreground">
+                              {stepSummary(entry) || t("no_dose")}
+                            </span>
                           </SelectItem>
                         ))}
                       </SelectContent>
