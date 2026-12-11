@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAndDismissToast } from "tests/helper/ui";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
 import type { FacilityRead } from "@/types/facility/facility";
@@ -10,6 +11,8 @@ import type { FacilityRead } from "@/types/facility/facility";
 const DOCUMENT = "Medication Return";
 const OTHER_DOCUMENT = "Request Order";
 const SAVED_TOAST = "Print templates updated successfully";
+// The editor's margin for a side left blank (DEFAULT_MARGIN_MM)
+const DEFAULT_MARGIN = 10;
 
 function waitForFacilityUpdate(page: Page, facilityId: string) {
   return page.waitForResponse(
@@ -17,6 +20,27 @@ function waitForFacilityUpdate(page: Page, facilityId: string) {
       response.url().endsWith(`/api/v1/facility/${facilityId}/`) &&
       response.request().method() === "PUT",
   );
+}
+
+/**
+ * The margins a new document template starts with: those of the facility's
+ * default template, which fixtures may customize, else the editor's default.
+ */
+async function startingMargins(page: Page, facilityId: string) {
+  const response = await page.request.get(
+    `${getApiUrl()}/api/v1/facility/${facilityId}/`,
+    { headers: getApiHeaders() },
+  );
+  expect(response.ok(), await response.text()).toBe(true);
+  const facility: FacilityRead = await response.json();
+  const margin = facility.print_templates?.find(
+    (template) => template.slug === "default",
+  )?.page?.margin;
+  return {
+    right: margin?.right ?? DEFAULT_MARGIN,
+    bottom: margin?.bottom ?? DEFAULT_MARGIN,
+    left: margin?.left ?? DEFAULT_MARGIN,
+  };
 }
 
 test.describe("Print templates", () => {
@@ -37,6 +61,7 @@ test.describe("Print templates", () => {
 
   test("customizes, edits and resets a document template", async ({ page }) => {
     const watermark = faker.word.noun().toUpperCase();
+    const margins = await startingMargins(page, facilityId);
     const row = page.getByRole("listitem", { name: DOCUMENT, exact: true });
     const editor = page.getByRole("dialog", {
       name: `${DOCUMENT} Template`,
@@ -55,7 +80,8 @@ test.describe("Print templates", () => {
         .getByRole("option", { name: "Landscape", exact: true })
         .click();
       await editor.getByLabel("Top").fill("12");
-      await editor.getByRole("switch", { name: "Enable Watermark" }).click();
+      // A default template's watermark carries over, already enabled
+      await editor.getByRole("switch", { name: "Enable Watermark" }).check();
       await editor.getByLabel("Watermark Text").fill(watermark);
       await editor.getByLabel("Opacity (0–1)").fill("0.2");
 
@@ -76,12 +102,12 @@ test.describe("Print templates", () => {
         .click();
       await expect(editor.getByLabel("Page Size")).toHaveText("A5");
       await expect(editor.getByLabel("Orientation")).toHaveText("Landscape");
-      // Blank sides were saved with the default margin.
+      // The other sides keep the margins the template started with.
       for (const [side, value] of [
         ["Top", "12"],
-        ["Right", "10"],
-        ["Bottom", "10"],
-        ["Left", "10"],
+        ["Right", String(margins.right)],
+        ["Bottom", String(margins.bottom)],
+        ["Left", String(margins.left)],
       ]) {
         await expect(editor.getByLabel(side)).toHaveValue(value);
       }
@@ -103,7 +129,12 @@ test.describe("Print templates", () => {
         page: {
           size: "A5",
           orientation: "landscape",
-          margin: { top: 12, right: 10, bottom: 8, left: 10 },
+          margin: {
+            top: 12,
+            right: margins.right,
+            bottom: 8,
+            left: margins.left,
+          },
         },
         watermark: { enabled: true, text: watermark, opacity: 0.2 },
       });
