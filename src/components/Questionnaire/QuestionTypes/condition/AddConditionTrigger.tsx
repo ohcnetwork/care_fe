@@ -5,11 +5,12 @@ import { fieldTriggerLayout } from "@/components/ui/field-trigger-styles";
 import { cn } from "@/lib/utils";
 
 /**
- * The field that opens the add diagnosis picker, styled like Care UI's add
- * medication field: a primary border and plus on the field background, and a
- * primary focus ring. Pickers pass it as their trigger, so it takes their props.
+ * The field that opens the add diagnosis (or symptom) picker, styled like
+ * Care UI's add medication field: a primary border and plus on the field
+ * background, and a primary focus ring. Pickers pass it as their trigger, so
+ * it takes their props.
  */
-export function AddDiagnosisTrigger({
+export function AddConditionTrigger({
   label,
   className,
   ...props
@@ -38,7 +39,7 @@ export function AddDiagnosisTrigger({
  * The same field as a search input (desktop): the add field and the search
  * are one, with the results listed under it. Frames the picker's input.
  */
-export function AddDiagnosisField({
+export function AddConditionField({
   id,
   children,
 }: {

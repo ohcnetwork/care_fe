@@ -1,28 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
-import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
+import { ConditionQuestionLayout } from "@/components/Questionnaire/QuestionTypes/condition/ConditionQuestionLayout";
 import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTypes/conditionValidation";
-import { AddDiagnosisField } from "@/components/Questionnaire/QuestionTypes/diagnosis/AddDiagnosisTrigger";
-import { DiagnosisQuestionMobile } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionMobile";
-import { DiagnosisQuestionTable } from "@/components/Questionnaire/QuestionTypes/diagnosis/DiagnosisQuestionTable";
-import { diagnosisKey } from "@/components/Questionnaire/QuestionTypes/diagnosis/diagnosisDisplay";
-import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
-
-import useBreakpoints from "@/hooks/useBreakpoints";
 
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
@@ -101,20 +87,6 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
   };
 }
 
-/** Focus in a field, or in an open dialog or popup: someone is busy there. */
-function isBusyElsewhere() {
-  const active = document.activeElement;
-  if (!(active instanceof HTMLElement)) return false;
-  // A popup that is closing (such as the questionnaire picker that just
-  // added this form) is done with.
-  if (active.closest("[data-closed], [data-ending-style]")) return false;
-  return (
-    active.isContentEditable ||
-    active.matches("input, textarea, select") ||
-    !!active.closest('[role="dialog"], [role="alertdialog"]')
-  );
-}
-
 function checkForDuplicateDiagnosis(
   existingDiagnoses: DiagnosisRequest[],
   newDiagnosis: Pick<DiagnosisRequest, "code"> | Code,
@@ -146,13 +118,6 @@ export function DiagnosisQuestion({
   const [selectedCategory] = useState<DiagnosisRequest["category"]>(
     "encounter_diagnosis",
   );
-  // A row added on desktop opens its body site picker, the field most often set.
-  const [openSiteFor, setOpenSiteFor] = useState<string | null>(null);
-  // On mobile, the diagnosis open in the card drawer; adding one opens it.
-  const [cardKey, setCardKey] = useState<string | null>(null);
-  const isMobile = useBreakpoints({ default: true, md: false });
-  const addSearchId = useId();
-  const [addOpen, setAddOpen] = useState(false);
 
   // Sort diagnoses by date
   const sortedDiagnoses = useMemo(() => {
@@ -168,17 +133,6 @@ export function DiagnosisQuestion({
       return dateA.getTime() - dateB.getTime();
     });
   }, [questionnaireResponse.values]);
-  // The add picker marks these "Already added": the codes a pick would
-  // duplicate (an entered-in-error diagnosis can be added again).
-  const addedCodes = useMemo(
-    () =>
-      new Set(
-        sortedDiagnoses
-          .filter((d) => d.verification_status !== "entered_in_error")
-          .map((d) => d.code.code),
-      ),
-    [sortedDiagnoses],
-  );
   const { data: patientDiagnoses } = useQuery({
     queryKey: ["diagnoses", patientId, encounterId],
     queryFn: query(diagnosisApi.listDiagnosis, {
@@ -215,34 +169,8 @@ export function DiagnosisQuestion({
     initializeResponse();
   }, [patientDiagnoses]);
 
-  // Decided once, when the encounter's diagnoses have loaded: an empty
-  // question opens its add picker, unless someone is busy elsewhere.
-  const autoOpenDecided = useRef(false);
-  const autoOpen = useEffectEvent(() => {
-    if (autoOpenDecided.current || !patientDiagnoses) return;
-    autoOpenDecided.current = true;
-    if (!autoOpenAdd || disabled || isMobile || isPreview) return;
-    if (patientDiagnoses.results.length > 0 || sortedDiagnoses.length > 0) {
-      return;
-    }
-    if (isBusyElsewhere()) return;
-    const trigger = document.getElementById(addSearchId);
-    if (!trigger) return;
-    // A form added at the end of the page may be out of view.
-    const { top, bottom } = trigger.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight) {
-      trigger.scrollIntoView({ block: "center" });
-    }
-    setAddOpen(true);
-  });
-  useEffect(() => {
-    // After this frame, so a picker that just added the form has let go.
-    const frame = requestAnimationFrame(() => autoOpen());
-    return () => cancelAnimationFrame(frame);
-  }, [patientDiagnoses]);
-
   const handleCodeSelect = (code: Code) => {
-    if (checkForDuplicateDiagnosis(sortedDiagnoses, code, t)) return;
+    if (checkForDuplicateDiagnosis(sortedDiagnoses, code, t)) return false;
 
     const draft = {
       ...DIAGNOSIS_INITIAL_VALUE,
@@ -250,14 +178,7 @@ export function DiagnosisQuestion({
       code,
     };
     addNewDiagnosis(code, draft);
-
-    // Desktop opens the new row's body site picker; mobile opens its card.
-    const key = diagnosisKey({ ...draft, code } as DiagnosisRequest);
-    if (isMobile) {
-      setCardKey(key);
-    } else {
-      setOpenSiteFor(key);
-    }
+    return true;
   };
 
   const addNewDiagnosis = (code: Code, draft: Partial<DiagnosisRequest>) => {
@@ -336,17 +257,6 @@ export function DiagnosisQuestion({
     );
   };
 
-  // Rows are sorted by onset, so a row finds its saved record by id.
-  const rowDisabled = (index: number) => {
-    if (disabled) return true;
-    const id = sortedDiagnoses[index]?.id;
-    return (
-      !!id &&
-      patientDiagnoses?.results.find((saved) => saved.id === id)
-        ?.verification_status === "entered_in_error"
-    );
-  };
-
   const addDiagnosisPlaceholder = t("add_diagnosis", {
     count: sortedDiagnoses.length + 1,
   });
@@ -381,7 +291,7 @@ export function DiagnosisQuestion({
     );
   };
 
-  const history = (
+  const history = (compact: boolean) => (
     <HistoricalRecordSelector<DiagnosisRequest>
       title={t("past_diagnoses")}
       structuredTypes={[
@@ -500,65 +410,23 @@ export function DiagnosisQuestion({
       onAddSelected={handleAddHistoricalDiagnoses}
       disableAPI={isPreview}
       disabled={disabled}
-      compact={isMobile}
+      compact={compact}
     />
   );
 
   return (
-    <div className="min-w-0 w-full space-y-4">
-      {/* Desktop puts it in the question's title row; mobile beside the
-          add field. */}
-      {!isMobile && <QuestionHeaderAction>{history}</QuestionHeaderAction>}
-
-      {isMobile ? (
-        <DiagnosisQuestionMobile
-          diagnoses={sortedDiagnoses}
-          rowDisabled={rowDisabled}
-          disabled={disabled}
-          openKey={cardKey}
-          onOpenKeyChange={setCardKey}
-          onUpdate={handleUpdateDiagnosis}
-          onRemove={handleRemoveDiagnosis}
-          addPlaceholder={addDiagnosisPlaceholder}
-          addAction={history}
-          addedCodes={addedCodes}
-          onAdd={handleCodeSelect}
-        />
-      ) : (
-        <>
-          {sortedDiagnoses.length > 0 && (
-            <DiagnosisQuestionTable
-              diagnoses={sortedDiagnoses}
-              rowDisabled={rowDisabled}
-              openSiteFor={openSiteFor}
-              onSiteOpenHandled={() => setOpenSiteFor(null)}
-              onUpdate={handleUpdateDiagnosis}
-              onRemove={handleRemoveDiagnosis}
-              onLeave={() =>
-                document
-                  .getElementById(addSearchId)
-                  ?.querySelector("input")
-                  ?.focus()
-              }
-            />
-          )}
-          <ValueSetSelect
-            system="system-condition-code"
-            placeholder={addDiagnosisPlaceholder}
-            onSelect={handleCodeSelect}
-            open={addOpen}
-            onOpenChange={setAddOpen}
-            disabled={disabled}
-            // The add field is the search: typing in it lists the matches
-            // under it.
-            searchField={(input) => (
-              <AddDiagnosisField id={addSearchId}>{input}</AddDiagnosisField>
-            )}
-            addedCodes={addedCodes}
-            enterHintKey="diagnosis_add_enter_hint"
-          />
-        </>
-      )}
-    </div>
+    <ConditionQuestionLayout
+      kind="diagnosis"
+      conditions={sortedDiagnoses}
+      saved={patientDiagnoses?.results}
+      disabled={disabled}
+      isPreview={isPreview}
+      autoOpenAdd={autoOpenAdd}
+      addPlaceholder={addDiagnosisPlaceholder}
+      history={history}
+      onAdd={handleCodeSelect}
+      onUpdate={handleUpdateDiagnosis}
+      onRemove={handleRemoveDiagnosis}
+    />
   );
 }

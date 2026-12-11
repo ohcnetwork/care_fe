@@ -49,37 +49,37 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { dateQueryString, parseLocalDate } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
 import { Code, isCodePresent } from "@/types/base/code/code";
-import {
-  DIAGNOSIS_VERIFICATION_STATUS,
-  DiagnosisRequest,
-  DiagnosisSeverity,
-} from "@/types/emr/diagnosis/diagnosis";
 
-import { AddDiagnosisTrigger } from "./AddDiagnosisTrigger";
-import { DiagnosisActionsMenu } from "./DiagnosisActionsMenu";
+import { AddConditionTrigger } from "./AddConditionTrigger";
+import { ConditionActionsMenu } from "./ConditionActionsMenu";
 import { OnsetDatePanel } from "./OnsetDatePanel";
 import {
-  DIAGNOSIS_SEVERITY_ORDER,
-  DIAGNOSIS_STATUS_GROUPS,
-  DIAGNOSIS_STATUS_TONE,
-  diagnosisKey,
+  CONDITION_KINDS,
+  CONDITION_SEVERITY_ORDER,
+  CONDITION_STATUS_GROUPS,
+  CONDITION_STATUS_TONE,
+  CONDITION_VERIFICATION_ORDER,
+  ConditionKind,
+  ConditionRequest,
+  ConditionSeverity,
+  ConditionUpdate,
+  conditionKey,
   formatOnsetDate,
-  newDiagnosisKey,
+  newConditionKey,
   onsetDate,
-} from "./diagnosisDisplay";
+} from "./conditionDisplay";
 
 type Picker = "status" | "verification" | "onset";
 
-/** The status picker's groups: still present, then no longer present. */
-
-interface DiagnosisQuestionMobileProps {
-  diagnoses: DiagnosisRequest[];
+interface ConditionQuestionMobileProps {
+  kind: ConditionKind;
+  conditions: ConditionRequest[];
   rowDisabled: (index: number) => boolean;
   disabled?: boolean;
-  /** Key of the diagnosis shown in the card drawer, or null when closed. */
+  /** Key of the row shown in the card drawer, or null when closed. */
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
-  onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
+  onUpdate: (index: number, updates: ConditionUpdate) => void;
   onRemove: (index: number) => void;
   addPlaceholder: string;
   /** Shown beside the add field, at its end (the history button). */
@@ -89,11 +89,13 @@ interface DiagnosisQuestionMobileProps {
 }
 
 /**
- * Mobile diagnoses: a text-only list. Tapping one opens it as a full-height
- * bottom drawer card whose fields open their pickers as nested drawers.
+ * Mobile diagnoses or symptoms: a text-only list. Tapping one opens it as a
+ * full-height bottom drawer card whose fields open their pickers as nested
+ * drawers.
  */
-export function DiagnosisQuestionMobile({
-  diagnoses,
+export function ConditionQuestionMobile({
+  kind,
+  conditions,
   rowDisabled,
   disabled,
   openKey,
@@ -104,15 +106,16 @@ export function DiagnosisQuestionMobile({
   addAction,
   addedCodes,
   onAdd,
-}: DiagnosisQuestionMobileProps) {
+}: ConditionQuestionMobileProps) {
   const { t } = useTranslation();
-  // The card keeps its diagnosis until the drawer has slid away.
+  const copy = CONDITION_KINDS[kind];
+  // The card keeps its row until the drawer has slid away.
   const [cardKey, setCardKey] = useState(openKey);
   if (openKey && openKey !== cardKey) setCardKey(openKey);
-  const cardIndex = diagnoses.findIndex((d) => diagnosisKey(d) === cardKey);
+  const cardIndex = conditions.findIndex((c) => conditionKey(c) === cardKey);
 
-  // Diagnoses added or changed while the drawer is open. Their rows light up
-  // when it closes, to show the changes went into the form.
+  // Rows added or changed while the drawer is open. They light up when it
+  // closes, to show the changes went into the form.
   const [changedKeys, setChangedKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -129,26 +132,26 @@ export function DiagnosisQuestionMobile({
   }, [highlightedKeys]);
 
   const add = (code: Code) => {
-    markChanged(newDiagnosisKey(code));
+    markChanged(newConditionKey(code));
     onAdd(code);
   };
 
   return (
     <div className="flex flex-col gap-3">
-      {diagnoses.length > 0 && (
+      {conditions.length > 0 && (
         <div
           role="list"
-          aria-label={t("diagnoses")}
+          aria-label={t(copy.listLabel)}
           className="overflow-hidden rounded-lg border bg-card"
         >
-          {diagnoses.map((diagnosis, index) => {
-            const key = diagnosisKey(diagnosis);
+          {conditions.map((condition, index) => {
+            const key = conditionKey(condition);
             return (
               <div role="listitem" key={key}>
                 {index > 0 && <Separator className="w-auto" />}
-                <DiagnosisListRow
+                <ConditionListRow
                   number={index + 1}
-                  diagnosis={diagnosis}
+                  condition={condition}
                   highlighted={highlightedKeys.has(key)}
                   onOpen={() => onOpenKeyChange(key)}
                 />
@@ -157,15 +160,16 @@ export function DiagnosisQuestionMobile({
           })}
         </div>
       )}
-      {diagnoses.length > 0 && (
+      {conditions.length > 0 && (
         <p className="-mt-1 px-1 text-sm text-muted-foreground">
-          {t("tap_diagnosis_to_edit")}
+          {t(copy.listHint)}
         </p>
       )}
 
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <AddDiagnosisSearch
+          <AddConditionSearch
+            kind={kind}
             placeholder={addPlaceholder}
             addedCodes={addedCodes}
             disabled={disabled}
@@ -175,8 +179,9 @@ export function DiagnosisQuestionMobile({
         {addAction}
       </div>
 
-      {/* Swiping down, "All diagnoses" and "Done" all close it the same way:
-          every change is already in the form, so none of them discards. */}
+      {/* Swiping down, "All diagnoses" ("All symptoms") and "Done" all close
+          it the same way: every change is already in the form, so none of
+          them discards. */}
       <Drawer
         open={!!openKey && cardIndex >= 0}
         onOpenChange={(open) => {
@@ -191,14 +196,15 @@ export function DiagnosisQuestionMobile({
       >
         <DrawerContent className="h-dvh">
           {cardIndex >= 0 && (
-            <DiagnosisCard
+            <ConditionCard
               key={cardKey}
-              diagnosis={diagnoses[cardIndex]}
+              kind={kind}
+              condition={conditions[cardIndex]}
               position={cardIndex + 1}
-              total={diagnoses.length}
+              total={conditions.length}
               onStep={(step) => {
-                const next = diagnoses[cardIndex + step];
-                if (next) onOpenKeyChange(diagnosisKey(next));
+                const next = conditions[cardIndex + step];
+                if (next) onOpenKeyChange(conditionKey(next));
               }}
               disabled={rowDisabled(cardIndex)}
               searchDisabled={disabled}
@@ -222,39 +228,39 @@ export function DiagnosisQuestionMobile({
   );
 }
 
-function StatusLabel({ diagnosis }: { diagnosis: DiagnosisRequest }) {
+function StatusLabel({ condition }: { condition: ConditionRequest }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-1.5">
       <Indicator
         variant="outlined"
-        tone={DIAGNOSIS_STATUS_TONE[diagnosis.clinical_status]}
+        tone={CONDITION_STATUS_TONE[condition.clinical_status]}
       />
-      {t(diagnosis.clinical_status)}
+      {t(condition.clinical_status)}
     </span>
   );
 }
 
-function DiagnosisListRow({
+function ConditionListRow({
   number,
-  diagnosis,
+  condition,
   highlighted,
   onOpen,
 }: {
   number: number;
-  diagnosis: DiagnosisRequest;
+  condition: ConditionRequest;
   /** Just added or changed in the card: lit up, then fading back. */
   highlighted: boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const enteredInError = diagnosis.verification_status === "entered_in_error";
-  const isNew = !diagnosis.id;
+  const enteredInError = condition.verification_status === "entered_in_error";
+  const isNew = !condition.id;
   const details = [
-    isCodePresent(diagnosis.body_site) && (
-      <span key="site">{diagnosis.body_site.display}</span>
+    isCodePresent(condition.body_site) && (
+      <span key="site">{condition.body_site.display}</span>
     ),
-    diagnosis.note?.trim() && (
+    condition.note?.trim() && (
       <span key="note" className="font-semibold">
         {t("note")}
       </span>
@@ -286,7 +292,7 @@ function DiagnosisListRow({
               enteredInError && "text-muted-foreground line-through",
             )}
           >
-            {diagnosis.code.display}
+            {condition.code.display}
           </ItemTitle>
           {!enteredInError && (
             <ItemDescription>
@@ -296,8 +302,8 @@ function DiagnosisListRow({
                 </Badge>
               )}
               {[
-                diagnosis.severity && t(diagnosis.severity),
-                t(diagnosis.verification_status),
+                condition.severity && t(condition.severity),
+                t(condition.verification_status),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -323,7 +329,7 @@ function DiagnosisListRow({
           {enteredInError ? (
             t("entered_in_error")
           ) : (
-            <StatusLabel diagnosis={diagnosis} />
+            <StatusLabel condition={condition} />
           )}
         </span>
       </button>
@@ -331,14 +337,17 @@ function DiagnosisListRow({
   );
 }
 
-/** The "Add another diagnosis" search, opening the value set drawer. */
-function AddDiagnosisSearch({
+/** The "Add another diagnosis" (or symptom) search, opening the value set
+ *  drawer. */
+function AddConditionSearch({
+  kind,
   placeholder,
   disabled,
   onSelect,
   addedCodes,
   footerButton = false,
 }: {
+  kind: ConditionKind;
   placeholder: string;
   disabled?: boolean;
   onSelect: (code: Code) => void;
@@ -350,9 +359,9 @@ function AddDiagnosisSearch({
   const { t } = useTranslation();
   return (
     <ValueSetSelect
-      system="system-condition-code"
+      system={CONDITION_KINDS[kind].system}
       placeholder={placeholder}
-      title={t("select_diagnosis")}
+      title={t(CONDITION_KINDS[kind].pickerTitle)}
       onSelect={onSelect}
       addedCodes={addedCodes}
       drawerOnly
@@ -369,7 +378,7 @@ function AddDiagnosisSearch({
             {t("add_another_short")}
           </Button>
         ) : (
-          <AddDiagnosisTrigger
+          <AddConditionTrigger
             label={placeholder}
             disabled={disabled}
             className="text-base"
@@ -414,8 +423,9 @@ function SettingRow({
   );
 }
 
-function DiagnosisCard({
-  diagnosis,
+function ConditionCard({
+  kind,
+  condition,
   position,
   total,
   onStep,
@@ -428,8 +438,9 @@ function DiagnosisCard({
   onUpdate,
   onRemove,
 }: {
-  diagnosis: DiagnosisRequest;
-  /** Where this diagnosis sits in the list, from 1. */
+  kind: ConditionKind;
+  condition: ConditionRequest;
+  /** Where this row sits in the list, from 1. */
   position: number;
   total: number;
   onStep: (step: -1 | 1) => void;
@@ -439,22 +450,22 @@ function DiagnosisCard({
   addedCodes: ReadonlySet<string>;
   onAdd: (code: Code) => void;
   onClose: () => void;
-  onUpdate: (updates: Partial<DiagnosisRequest>) => void;
+  onUpdate: (updates: ConditionUpdate) => void;
   onRemove: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const [picker, setPicker] = useState<Picker | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const saved = !!diagnosis.id;
-  const enteredInError = diagnosis.verification_status === "entered_in_error";
-  const site = isCodePresent(diagnosis.body_site)
-    ? diagnosis.body_site
+  const saved = !!condition.id;
+  const enteredInError = condition.verification_status === "entered_in_error";
+  const site = isCodePresent(condition.body_site)
+    ? condition.body_site
     : undefined;
-  const onset = onsetDate(diagnosis);
+  const onset = onsetDate(condition);
   const onsetText = onset ? formatOnsetDate(onset, i18n.language) : "-";
   const onsetPreset = onsetPresets(t, i18n.language).find(
-    (preset) => preset.value === diagnosis.onset?.onset_datetime,
+    (preset) => preset.value === condition.onset?.onset_datetime,
   );
 
   const openPicker = (next: Picker) => {
@@ -462,14 +473,14 @@ function DiagnosisCard({
     setPickerOpen(true);
   };
   const closePicker = () => setPickerOpen(false);
-  const name = diagnosis.code.display ?? "";
+  const name = condition.code.display ?? "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-0.5 border-b px-1.5 pb-1">
         <Button type="button" variant="ghost" onClick={onClose}>
           <ChevronLeft aria-hidden="true" data-icon="inline-start" />
-          {t("all_diagnoses")}
+          {t(CONDITION_KINDS[kind].backLabel)}
         </Button>
         <span className="ms-auto px-1 text-sm text-muted-foreground tabular-nums">
           {t("x_of_y", { current: position, total })}
@@ -494,11 +505,12 @@ function DiagnosisCard({
         >
           <ChevronDown aria-hidden="true" />
         </Button>
-        <DiagnosisActionsMenu
+        <ConditionActionsMenu
           saved={saved}
           enteredInError={enteredInError}
           disabled={disabled}
           label={t("more_actions")}
+          removeLabel={t(CONDITION_KINDS[kind].removeLabel)}
           onMarkInError={() =>
             onUpdate({ verification_status: "entered_in_error" })
           }
@@ -524,7 +536,7 @@ function DiagnosisCard({
         </div>
 
         <BodySiteSelect
-          value={diagnosis.body_site}
+          value={condition.body_site}
           clearable={!saved}
           onChange={(body_site) => onUpdate({ body_site })}
           trigger={
@@ -544,7 +556,7 @@ function DiagnosisCard({
         <SettingRow
           label={t("status")}
           disabled={disabled}
-          value={<StatusLabel diagnosis={diagnosis} />}
+          value={<StatusLabel condition={condition} />}
           onClick={() => openPicker("status")}
         />
         {saved ? (
@@ -555,7 +567,7 @@ function DiagnosisCard({
             </span>
             <span className="min-w-0 flex-1 text-right text-base font-medium">
               {onsetText}
-              <span className="sr-only">, {t("diagnosis_onset_locked")}</span>
+              <span className="sr-only">, {t("condition_onset_locked")}</span>
             </span>
             <Lock
               aria-hidden="true"
@@ -594,12 +606,12 @@ function DiagnosisCard({
             aria-labelledby={`${id}-severity`}
             disabled={disabled}
             className="grid-cols-3 gap-2"
-            value={diagnosis.severity ?? ""}
-            onValueChange={(severity: DiagnosisSeverity) =>
+            value={condition.severity ?? ""}
+            onValueChange={(severity: ConditionSeverity) =>
               onUpdate({ severity })
             }
           >
-            {DIAGNOSIS_SEVERITY_ORDER.map((severity) => (
+            {CONDITION_SEVERITY_ORDER.map((severity) => (
               <FieldLabel
                 key={severity}
                 htmlFor={`${id}-severity-${severity}`}
@@ -627,7 +639,7 @@ function DiagnosisCard({
           disabled={disabled}
           value={
             <span className={cn(enteredInError && "text-destructive")}>
-              {t(diagnosis.verification_status)}
+              {t(condition.verification_status)}
             </span>
           }
           onClick={() => openPicker("verification")}
@@ -644,7 +656,7 @@ function DiagnosisCard({
             id={`${id}-note`}
             className="min-h-20 bg-background text-base"
             placeholder={t("add_note")}
-            value={diagnosis.note || ""}
+            value={condition.note || ""}
             onChange={(e) => onUpdate({ note: e.target.value })}
             disabled={disabled}
           />
@@ -654,7 +666,8 @@ function DiagnosisCard({
       {/* Pinned under the scroll area, so it stays above the keyboard. Done
           closes the card like swiping down: changes are already in the form. */}
       <div className="grid shrink-0 grid-cols-2 gap-2 border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <AddDiagnosisSearch
+        <AddConditionSearch
+          kind={kind}
           footerButton
           placeholder={addPlaceholder}
           addedCodes={addedCodes}
@@ -681,14 +694,14 @@ function DiagnosisCard({
             <OptionPicker
               title={t("status")}
               description={name}
-              value={diagnosis.clinical_status}
-              groups={DIAGNOSIS_STATUS_GROUPS.map(({ label, statuses }) => ({
+              value={condition.clinical_status}
+              groups={CONDITION_STATUS_GROUPS.map(({ label, statuses }) => ({
                 label: t(label),
                 options: statuses.map((status) => ({
                   value: status,
                   label: t(status),
-                  description: t(`diagnosis_status_${status}_description`),
-                  indicator: DIAGNOSIS_STATUS_TONE[status],
+                  description: t(`condition_status_${status}_description`),
+                  indicator: CONDITION_STATUS_TONE[status],
                 })),
               }))}
               onPick={(clinical_status) => {
@@ -701,12 +714,10 @@ function DiagnosisCard({
             <OptionPicker
               title={t("verification")}
               description={name}
-              value={diagnosis.verification_status}
+              value={condition.verification_status}
               groups={[
-                DIAGNOSIS_VERIFICATION_STATUS.filter(
-                  (status) => status !== "entered_in_error",
-                ),
-                // Only a saved diagnosis can be marked entered in error.
+                CONDITION_VERIFICATION_ORDER,
+                // Only a saved record can be marked entered in error.
                 saved ? (["entered_in_error"] as const) : [],
               ]
                 .filter((statuses) => statuses.length > 0)
@@ -715,7 +726,7 @@ function DiagnosisCard({
                     value: status,
                     label: t(status),
                     description: t(
-                      `diagnosis_verification_${status}_description`,
+                      `condition_verification_${status}_description`,
                     ),
                     destructive: status === "entered_in_error",
                   })),
@@ -729,7 +740,7 @@ function DiagnosisCard({
           {picker === "onset" && (
             <OnsetPicker
               description={name}
-              value={diagnosis.onset?.onset_datetime}
+              value={condition.onset?.onset_datetime}
               onPick={(onset_datetime) => {
                 onUpdate({ onset: { onset_datetime } });
                 closePicker();
@@ -846,7 +857,7 @@ function OptionList<T extends string>({
   );
 }
 
-/** A nested drawer's title, with the diagnosis it edits under it. */
+/** A nested drawer's title, with the row it edits under it. */
 function PickerHeader({
   title,
   description,
@@ -976,7 +987,7 @@ function OnsetPicker({
       ? [
           {
             value,
-            label: t("diagnosis_onset_current"),
+            label: t("condition_onset_current"),
             detail: shortDate(current, i18n.language),
           },
           ...presets,

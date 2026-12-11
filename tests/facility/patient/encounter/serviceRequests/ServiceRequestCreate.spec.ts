@@ -595,7 +595,8 @@ test.describe("Patient Service Request Tab", () => {
     await page.getByRole("option", { name: "String" }).click();
     await page.getByRole("combobox", { name: "Unit" }).click();
     await page.getByPlaceholder("Select Unit").fill("milligram");
-    await page.getByRole("option", { name: "milligram (mg)" }).click();
+    // An option is named by its label; its code (mg) describes it.
+    await page.getByRole("option", { name: "milligram", exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
 
     const serviceRequestData = await createServiceRequest(

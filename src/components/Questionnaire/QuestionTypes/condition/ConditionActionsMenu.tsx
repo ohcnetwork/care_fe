@@ -9,30 +9,33 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface DiagnosisActionsMenuProps {
-  /** The diagnosis is on the server, so it can't be removed, only marked. */
+interface ConditionActionsMenuProps {
+  /** The record is on the server, so it can't be removed, only marked. */
   saved: boolean;
   enteredInError: boolean;
   disabled?: boolean;
   label: string;
+  /** The remove action's label, e.g. "Remove Diagnosis". */
+  removeLabel: string;
   onMarkInError: () => void;
   onRemove: () => void;
 }
 
 /**
- * A diagnosis row's ⋯ menu, on the desktop table and on the mobile card:
- * Mark as entered in error for a saved diagnosis, Remove Diagnosis for a
- * new one. A saved diagnosis already marked has nothing left to do here;
- * its Verification field can take the mark back.
+ * A diagnosis or symptom row's ⋯ menu, on the desktop table and on the
+ * mobile card: Mark as entered in error for a saved record, Remove for a
+ * new one. A saved record already marked has nothing left to do here; its
+ * Verification field can take the mark back.
  */
-export function DiagnosisActionsMenu({
+export function ConditionActionsMenu({
   saved,
   enteredInError,
   disabled,
   label,
+  removeLabel,
   onMarkInError,
   onRemove,
-}: DiagnosisActionsMenuProps) {
+}: ConditionActionsMenuProps) {
   const { t } = useTranslation();
   return (
     <DropdownMenu modal={false}>
@@ -56,7 +59,7 @@ export function DiagnosisActionsMenu({
         ) : (
           <DropdownMenuItem variant="destructive" onClick={onRemove}>
             <CircleMinus aria-hidden="true" />
-            {t("remove_diagnosis")}
+            {removeLabel}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

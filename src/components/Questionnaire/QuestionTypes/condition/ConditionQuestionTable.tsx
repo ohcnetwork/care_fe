@@ -24,35 +24,40 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
-import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/diagnosis/OnsetDateField";
+import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/condition/OnsetDateField";
 import { useDateLabel } from "@/components/ui/date-picker-parts";
 
 import { dateQueryString } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
-import {
-  DIAGNOSIS_VERIFICATION_STATUS,
-  DiagnosisClinicalStatus,
-  DiagnosisRequest,
-  DiagnosisSeverity,
-  DiagnosisVerificationStatus,
-} from "@/types/emr/diagnosis/diagnosis";
 
-import { DiagnosisActionsMenu } from "./DiagnosisActionsMenu";
+import { ConditionActionsMenu } from "./ConditionActionsMenu";
 import {
-  DIAGNOSIS_SEVERITY_ORDER,
-  DIAGNOSIS_STATUS_GROUPS,
-  DIAGNOSIS_STATUS_TONE,
-  diagnosisKey,
+  CONDITION_KINDS,
+  CONDITION_SEVERITY_ORDER,
+  CONDITION_STATUS_GROUPS,
+  CONDITION_STATUS_TONE,
+  CONDITION_VERIFICATION_ORDER,
+  ConditionClinicalStatus,
+  ConditionKind,
+  ConditionRequest,
+  ConditionSeverity,
+  ConditionUpdate,
+  ConditionVerificationStatus,
+  conditionKey,
   onsetDate,
-} from "./diagnosisDisplay";
+} from "./conditionDisplay";
 
-interface DiagnosisQuestionTableProps {
-  diagnoses: DiagnosisRequest[];
+interface ConditionQuestionTableProps {
+  kind: ConditionKind;
+  conditions: ConditionRequest[];
   rowDisabled: (index: number) => boolean;
-  /** Key of a just-added row: its body site picker opens as it mounts. */
-  openSiteFor: string | null;
-  onSiteOpenHandled: () => void;
-  onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
+  /** Key of a just-added row. It becomes the active row (outlined, its note
+   *  a field) while focus stays where the pick was made. */
+  highlightKey: string | null;
+  /** Called once the table has taken `highlightKey`, so the host can clear
+   *  it and the same key can be highlighted again later. */
+  onHighlightHandled: () => void;
+  onUpdate: (index: number, updates: ConditionUpdate) => void;
   onRemove: (index: number) => void;
   /** Esc, or removing the last row, hands focus back, e.g. to the search. */
   onLeave: () => void;
@@ -70,6 +75,20 @@ type Column =
 
 const FOCUSABLE = "button:not(:disabled), textarea:not(:disabled), input";
 
+/** The popups a row's fields open: pickers, Selects, the ⋯ menu, and a
+ *  picker's confirmation. They render in portals, outside the table, but a
+ *  press or focus in one still belongs to the row. Only these count: pages
+ *  mark other containers "-content" too, such as the tab panel holding the
+ *  whole form. */
+const ROW_POPUPS = [
+  "popover-content",
+  "select-content",
+  "dropdown-menu-content",
+  "alert-dialog-content",
+]
+  .map((slot) => `[data-slot="${slot}"]`)
+  .join(", ");
+
 function isTypingTarget(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
@@ -77,7 +96,7 @@ function isTypingTarget(target: EventTarget | null) {
   );
 }
 
-/** The row key of the diagnosis an element sits in. */
+/** The row key of the diagnosis or symptom an element sits in. */
 function rowKeyOf(target: EventTarget | null) {
   return target instanceof Element
     ? target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey
@@ -85,29 +104,31 @@ function rowKeyOf(target: EventTarget | null) {
 }
 
 /**
- * Desktop diagnoses: one table row per diagnosis, with its note on a second
- * row. Diagnosis takes the space the fixed-width columns leave; in a container
- * under 64rem (where it would get less than about 13rem) each diagnosis
+ * Desktop diagnoses or symptoms: one table row each, with its note on a
+ * second row. The name takes the space the fixed-width columns leave; in a
+ * container under 64rem (where it would get less than about 13rem) each row
  * stacks into a bordered card with a two-column grid.
  *
- * Focus works on rows: focusing or clicking any part of a diagnosis makes it
- * the active row (tinted and outlined), whose note becomes a field.
+ * Focus works on rows: focusing or clicking any part of a row makes it the
+ * active row (tinted and outlined), whose note becomes a field. A row just
+ * added is active too, until focus or a click goes elsewhere.
  * Alt+↑/↓ moves to the same field in the row above or below, Alt+Backspace
  * removes the row, and Esc leaves the table.
  */
-export function DiagnosisQuestionTable({
-  diagnoses,
+export function ConditionQuestionTable({
+  kind,
+  conditions,
   rowDisabled,
-  openSiteFor,
-  onSiteOpenHandled,
+  highlightKey,
+  onHighlightHandled,
   onUpdate,
   onRemove,
   onLeave,
-}: DiagnosisQuestionTableProps) {
+}: ConditionQuestionTableProps) {
   const { t } = useTranslation();
   const gridRef = useRef<HTMLDivElement>(null);
-  // The table mounts with the first diagnosis added, already active.
-  const [activeKey, setActiveKey] = useState<string | null>(openSiteFor);
+  // The table mounts with the first row added, already active.
+  const [activeKey, setActiveKey] = useState<string | null>(highlightKey);
   const [focusTarget, setFocusTarget] = useState<{
     key: string;
     col: Column;
@@ -115,11 +136,16 @@ export function DiagnosisQuestionTable({
   const lastColRef = useRef<Column>("site");
 
   // A just-added row is the active one.
-  const [addedKey, setAddedKey] = useState(openSiteFor);
-  if (openSiteFor !== addedKey) {
-    setAddedKey(openSiteFor);
-    if (openSiteFor) setActiveKey(openSiteFor);
+  const [addedKey, setAddedKey] = useState(highlightKey);
+  if (highlightKey !== addedKey) {
+    setAddedKey(highlightKey);
+    if (highlightKey) setActiveKey(highlightKey);
   }
+  // Taken; the host clears it, so adding the same code again (after
+  // removing it) highlights its row again.
+  useEffect(() => {
+    if (highlightKey) onHighlightHandled();
+  }, [highlightKey, onHighlightHandled]);
 
   // Wait two frames, so a closing popup doesn't take focus back.
   useEffect(() => {
@@ -162,7 +188,7 @@ export function DiagnosisQuestionTable({
     const isOutside = (target: Element | null) =>
       !!target &&
       !gridRef.current?.contains(target) &&
-      !target.closest?.('[data-slot$="-content"]');
+      !target.closest?.(ROW_POPUPS);
     const handlePointerDown = (event: PointerEvent) => {
       pointerDownRef.current = true;
       pendingKeyRef.current = undefined;
@@ -200,8 +226,8 @@ export function DiagnosisQuestionTable({
 
   /** The nearest editable row from `index` in `step`'s direction. */
   const editableFrom = (index: number, step: 1 | -1) => {
-    for (let at = index + step; at >= 0 && at < diagnoses.length; at += step) {
-      if (!rowDisabled(at)) return diagnoses[at];
+    for (let at = index + step; at >= 0 && at < conditions.length; at += step) {
+      if (!rowDisabled(at)) return conditions[at];
     }
     return undefined;
   };
@@ -209,14 +235,14 @@ export function DiagnosisQuestionTable({
   const remove = (index: number) => {
     const target = editableFrom(index, 1) ?? editableFrom(index, -1);
     onRemove(index);
-    // A saved diagnosis stays as entered in error, so focus moves on to the
+    // A saved record stays as entered in error, so focus moves on to the
     // same field of the next row, as it does when a new one is deleted.
     if (!target) {
       setActiveKey(null);
       onLeave();
       return;
     }
-    const key = diagnosisKey(target);
+    const key = conditionKey(target);
     setActiveKey(key);
     setFocusTarget({
       key,
@@ -239,7 +265,7 @@ export function DiagnosisQuestionTable({
       // Capture: a Select opens on Alt+Arrow before a bubbling handler runs.
       onKeyDownCapture={(event) => {
         const key = rowKeyOf(event.target);
-        const index = diagnoses.findIndex((d) => diagnosisKey(d) === key);
+        const index = conditions.findIndex((c) => conditionKey(c) === key);
         if (index < 0 || !event.altKey || event.metaKey || event.ctrlKey) {
           return;
         }
@@ -251,8 +277,8 @@ export function DiagnosisQuestionTable({
           const col =
             (event.target as Element).closest<HTMLElement>("[data-col]")
               ?.dataset.col ?? "site";
-          setActiveKey(diagnosisKey(target));
-          setFocusTarget({ key: diagnosisKey(target), col: col as Column });
+          setActiveKey(conditionKey(target));
+          setFocusTarget({ key: conditionKey(target), col: col as Column });
         } else if (
           event.key === "Backspace" &&
           !isTypingTarget(event.target) &&
@@ -290,11 +316,13 @@ export function DiagnosisQuestionTable({
         <TableHeader className="@max-4xl:hidden">
           <TableRow>
             {/* Below a 72rem table the number moves in front of the name,
-                leaving the diagnosis room from a 960px screen up. */}
+                leaving the name room from a 960px screen up. */}
             <TableHead className="w-10 border-r text-center @max-6xl:hidden">
               {t("sl_no")}
             </TableHead>
-            <TableHead className="border-r">{t("diagnosis")}</TableHead>
+            <TableHead className="border-r">
+              {t(CONDITION_KINDS[kind].label)}
+            </TableHead>
             <TableHead className="w-40 border-r @6xl:w-44">
               {t("body_site")}
             </TableHead>
@@ -312,21 +340,18 @@ export function DiagnosisQuestionTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        {diagnoses.map((diagnosis, index) => {
-          const key = diagnosisKey(diagnosis);
+        {conditions.map((condition, index) => {
+          const key = conditionKey(condition);
           return (
-            <DiagnosisTableRow
+            <ConditionTableRow
               key={key}
+              kind={kind}
               rowKey={key}
               number={index + 1}
-              diagnosis={diagnosis}
+              condition={condition}
               disabled={rowDisabled(index)}
               active={activeKey === key}
               onActivate={() => setActiveKey(key)}
-              openSite={openSiteFor === key}
-              onSiteClosed={() => {
-                if (openSiteFor === key) onSiteOpenHandled();
-              }}
               onUpdate={(updates) => onUpdate(index, updates)}
               onRemove={() => remove(index)}
             />
@@ -355,41 +380,39 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
 const cellClassName =
   "border-r align-top @max-4xl:block @max-4xl:border-r-0 @max-4xl:p-0";
 
-function DiagnosisTableRow({
+function ConditionTableRow({
+  kind,
   rowKey,
   number,
-  diagnosis,
+  condition,
   disabled,
   active,
   onActivate,
-  openSite,
-  onSiteClosed,
   onUpdate,
   onRemove,
 }: {
+  kind: ConditionKind;
   rowKey: string;
   number: number;
-  diagnosis: DiagnosisRequest;
+  condition: ConditionRequest;
   disabled: boolean;
   /** The row being worked on: tinted, outlined, its note a field. */
   active: boolean;
   onActivate: () => void;
-  openSite: boolean;
-  onSiteClosed: () => void;
-  onUpdate: (updates: Partial<DiagnosisRequest>) => void;
+  onUpdate: (updates: ConditionUpdate) => void;
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
   const formatDate = useDateLabel();
   const id = useId();
-  // A new row mounts with its body site picker open; Esc or a pick closes it.
-  const [siteOpen, setSiteOpen] = useState(openSite);
+  // Controlled, so Tab in the open picker can close it (see below).
+  const [siteOpen, setSiteOpen] = useState(false);
   const siteCellRef = useRef<HTMLTableCellElement>(null);
-  const saved = !!diagnosis.id;
-  const onset = onsetDate(diagnosis);
+  const saved = !!condition.id;
+  const onset = onsetDate(condition);
   // The note is a field on the active row and text on others; a row without
   // one has no second line until it's active.
-  const showNote = active || !!diagnosis.note;
+  const showNote = active || !!condition.note;
 
   return (
     <TableBody
@@ -431,7 +454,7 @@ function DiagnosisTableRow({
             <span className="me-1.5 hidden font-normal text-muted-foreground tabular-nums @max-6xl:inline">
               {number}.
             </span>
-            <span>{diagnosis.code.display}</span>
+            <span>{condition.code.display}</span>
           </p>
         </TableCell>
 
@@ -461,7 +484,6 @@ function DiagnosisTableRow({
               return;
             }
             setSiteOpen(false);
-            onSiteClosed();
             requestAnimationFrame(() =>
               siteCellRef.current
                 ?.querySelector<HTMLElement>(FOCUSABLE)
@@ -472,16 +494,13 @@ function DiagnosisTableRow({
           <StackedLabel>{t("body_site")}</StackedLabel>
           <BodySiteSelect
             field
-            value={diagnosis.body_site}
+            value={condition.body_site}
             clearable={!saved}
             onChange={(body_site) => onUpdate({ body_site })}
             disabled={disabled}
             modal={false}
             open={siteOpen}
-            onOpenChange={(open) => {
-              setSiteOpen(open);
-              if (!open) onSiteClosed();
-            }}
+            onOpenChange={setSiteOpen}
           />
         </TableCell>
 
@@ -489,8 +508,8 @@ function DiagnosisTableRow({
           <StackedLabel id={`${id}-status`}>{t("status")}</StackedLabel>
           <Select
             modal={false}
-            value={diagnosis.clinical_status}
-            onValueChange={(value: DiagnosisClinicalStatus) =>
+            value={condition.clinical_status}
+            onValueChange={(value: ConditionClinicalStatus) =>
               onUpdate({ clinical_status: value })
             }
             disabled={disabled}
@@ -502,7 +521,7 @@ function DiagnosisTableRow({
               <SelectValue id={`${id}-status-value`} />
             </SelectTrigger>
             <SelectContent>
-              {DIAGNOSIS_STATUS_GROUPS.map(({ label, statuses }) => (
+              {CONDITION_STATUS_GROUPS.map(({ label, statuses }) => (
                 <SelectGroup key={label}>
                   <SelectLabel>{t(label)}</SelectLabel>
                   {statuses.map((status) => (
@@ -510,11 +529,11 @@ function DiagnosisTableRow({
                       key={status}
                       value={status}
                       textValue={t(status)}
-                      description={t(`diagnosis_status_${status}_description`)}
+                      description={t(`condition_status_${status}_description`)}
                     >
                       <Indicator
                         variant="outlined"
-                        tone={DIAGNOSIS_STATUS_TONE[status]}
+                        tone={CONDITION_STATUS_TONE[status]}
                         className="self-center"
                       />
                       {t(status)}
@@ -534,7 +553,7 @@ function DiagnosisTableRow({
               <Lock aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">
                 {onset ? formatDate(onset) : "-"}
-                <span className="sr-only">, {t("diagnosis_onset_locked")}</span>
+                <span className="sr-only">, {t("condition_onset_locked")}</span>
               </span>
             </p>
           ) : (
@@ -553,8 +572,8 @@ function DiagnosisTableRow({
           <StackedLabel id={`${id}-severity`}>{t("severity")}</StackedLabel>
           <Select
             modal={false}
-            value={diagnosis.severity ?? ""}
-            onValueChange={(value: DiagnosisSeverity) =>
+            value={condition.severity ?? ""}
+            onValueChange={(value: ConditionSeverity) =>
               onUpdate({ severity: value })
             }
             disabled={disabled}
@@ -569,7 +588,7 @@ function DiagnosisTableRow({
               />
             </SelectTrigger>
             <SelectContent>
-              {DIAGNOSIS_SEVERITY_ORDER.map((severity) => (
+              {CONDITION_SEVERITY_ORDER.map((severity) => (
                 <SelectItem key={severity} value={severity}>
                   {t(severity)}
                 </SelectItem>
@@ -584,8 +603,8 @@ function DiagnosisTableRow({
           </StackedLabel>
           <Select
             modal={false}
-            value={diagnosis.verification_status}
-            onValueChange={(value: DiagnosisVerificationStatus) =>
+            value={condition.verification_status}
+            onValueChange={(value: ConditionVerificationStatus) =>
               onUpdate({ verification_status: value })
             }
             disabled={disabled}
@@ -597,21 +616,19 @@ function DiagnosisTableRow({
               <SelectValue id={`${id}-verification-value`} />
             </SelectTrigger>
             <SelectContent>
-              {DIAGNOSIS_VERIFICATION_STATUS.filter(
-                (status) => status !== "entered_in_error",
-              ).map((status) => (
+              {CONDITION_VERIFICATION_ORDER.map((status) => (
                 <SelectItem
                   key={status}
                   value={status}
                   textValue={t(status)}
                   description={t(
-                    `diagnosis_verification_${status}_description`,
+                    `condition_verification_${status}_description`,
                   )}
                 >
                   {t(status)}
                 </SelectItem>
               ))}
-              {/* Only a saved diagnosis can be marked entered in error. */}
+              {/* Only a saved record can be marked entered in error. */}
               {saved && (
                 <>
                   <SelectSeparator />
@@ -619,7 +636,7 @@ function DiagnosisTableRow({
                     value="entered_in_error"
                     textValue={t("entered_in_error")}
                     description={t(
-                      "diagnosis_verification_entered_in_error_description",
+                      "condition_verification_entered_in_error_description",
                     )}
                     className="text-destructive focus:text-destructive **:data-[slot=select-item-description]:text-destructive"
                   >
@@ -635,13 +652,14 @@ function DiagnosisTableRow({
           data-col="actions"
           className="text-center align-top @max-4xl:absolute @max-4xl:top-2 @max-4xl:right-2 @max-4xl:p-0"
         >
-          <DiagnosisActionsMenu
+          <ConditionActionsMenu
             saved={saved}
             enteredInError={
-              diagnosis.verification_status === "entered_in_error"
+              condition.verification_status === "entered_in_error"
             }
             disabled={disabled}
             label={t("actions")}
+            removeLabel={t(CONDITION_KINDS[kind].removeLabel)}
             onMarkInError={() =>
               onUpdate({ verification_status: "entered_in_error" })
             }
@@ -658,8 +676,8 @@ function DiagnosisTableRow({
             className="p-2 whitespace-normal @max-4xl:block @max-4xl:p-0"
           >
             <NoteField
-              name={diagnosis.code.display ?? ""}
-              note={diagnosis.note}
+              name={condition.code.display ?? ""}
+              note={condition.note}
               active={active}
               disabled={disabled}
               onActivate={onActivate}

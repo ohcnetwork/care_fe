@@ -6,7 +6,7 @@ import { I18nextProvider } from "react-i18next";
 
 import { DatePickerSingle } from "@/components/ui/date-picker-single";
 
-import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/diagnosis/OnsetDateField";
+import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/condition/OnsetDateField";
 
 import "@/style/index.css";
 import en from "../../../public/locale/en.json";

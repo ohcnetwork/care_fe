@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { DatePickerSingle } from "@/components/ui/date-picker-single";
 
 /**
- * The onset date in a diagnosis row: DatePickerSingle with future dates
- * blocked, opened from a field trigger like the Selects beside it. A new
- * diagnosis starts with today's onset and keeps one, so there is no Clear.
+ * The onset date in a diagnosis or symptom row: DatePickerSingle with
+ * future dates blocked, opened from a field trigger like the Selects beside
+ * it. A new row starts with today's onset and keeps one, so there is no Clear.
  */
 export function OnsetDateField({
   value,
