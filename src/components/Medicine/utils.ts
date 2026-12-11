@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 
 import {
   computeTotalDoseQuantity,
+  DosageQuantity,
   formatTimingBounds,
   getFrequencyDisplayLabel,
   getTimingBounds,
@@ -41,6 +42,12 @@ export function formatDosage(instruction?: MedicationRequestDosageInstruction) {
     return `${roundDosage(dose_quantity.value)} ${dose_quantity.unit.display}`;
   }
   return "";
+}
+
+/** A single recorded dose, such as "0.5 tablets". */
+export function formatDoseQuantity(dose?: DosageQuantity) {
+  if (!dose?.value) return "";
+  return `${roundDosage(dose.value)} ${dose.unit?.display ?? ""}`.trim();
 }
 
 /**

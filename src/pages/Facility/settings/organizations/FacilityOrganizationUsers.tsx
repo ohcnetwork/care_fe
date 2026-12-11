@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { Bot, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 
 import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
@@ -151,11 +152,21 @@ export default function FacilityOrganizationUsers({
         <div className="space-y-4">
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 md:pb-6">
             {!users?.results?.length ? (
-              <Card className="col-span-full">
-                <CardContent className="p-6 text-center text-gray-500">
-                  {t("no_users_found")}
-                </CardContent>
-              </Card>
+              <EmptyState
+                className="col-span-full"
+                icon={
+                  isServiceAccount ? (
+                    <Bot className="size-6 text-primary" />
+                  ) : (
+                    <Users className="size-6 text-primary" />
+                  )
+                }
+                title={t(
+                  isServiceAccount
+                    ? "no_service_accounts_found"
+                    : "no_users_found",
+                )}
+              />
             ) : (
               users.results.map((userRole: OrganizationUserRole) => (
                 <UserCard

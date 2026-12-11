@@ -1,6 +1,7 @@
+import { Pill } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import CareIcon from "@/CAREUI/icons/CareIcon";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -29,23 +30,18 @@ export const MedicationRequestEmptyState = ({
   const { t } = useTranslation();
 
   return (
-    <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 p-8 text-center">
-      <div className="rounded-full bg-secondary/10 p-3">
-        <CareIcon icon="l-tablets" className="text-3xl text-gray-500" />
-      </div>
-      <div className="max-w-[200px] space-y-1">
-        <h3 className="font-medium">
-          {message ||
-            (searching ? t("no_matches_found") : t("no_prescriptions"))}
-        </h3>
-        <p className="text-sm text-gray-500">
-          {description ||
-            (searching
-              ? t("no_medications_match_query", { searchQuery })
-              : t("no_medications_prescribed"))}
-        </p>
-      </div>
-    </div>
+    <EmptyState
+      icon={<Pill className="text-primary size-6" />}
+      title={
+        message || (searching ? t("no_matches_found") : t("no_prescriptions"))
+      }
+      description={
+        description ||
+        (searching
+          ? t("no_medications_match_query", { searchQuery })
+          : t("no_medications_prescribed"))
+      }
+    />
   );
 };
 
