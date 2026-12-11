@@ -229,7 +229,7 @@ export function DesktopMedicationRows({
                       <span className="text-muted-foreground me-1.5 hidden font-normal tabular-nums @max-6xl:inline">
                         {index + 1}.
                       </span>
-                      {name}
+                      <span>{name}</span>
                     </span>
                     {readOnly && medication.status && (
                       <span className="text-muted-foreground text-sm">
@@ -515,7 +515,7 @@ export function DesktopMedicationRows({
                   <span className="font-medium">{`${t("note")}:`}</span>{" "}
                   {medication.note}
                 </span>
-                <span className="sr-only">{t("edit_note")}</span>
+                <span className="sr-only">{`${t("edit_note")}, ${name}`}</span>
               </button>
             ) : (
               <Field>

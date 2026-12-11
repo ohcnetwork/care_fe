@@ -7,6 +7,7 @@ import {
   setDose,
   setDuration,
   setFrequency,
+  setInstruction,
 } from "tests/helper/medicationRequest";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -184,24 +185,11 @@ test.describe("Medication Request Questionnaire", () => {
     await addRequiredFields(page);
 
     await test.step("Pick an instruction", async () => {
-      const instruction = faker.helpers.arrayElement(instructionOptions);
-      await page
-        .getByRole("combobox", {
-          name: new RegExp(`^Instructions, ${medicationName}:`),
-        })
-        .click();
-      await page
-        .getByRole("combobox", { name: "Search instructions" })
-        .fill(instruction);
-      await page
-        .getByRole("option", { name: instruction, exact: true })
-        .click();
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect(
-        page.getByRole("combobox", {
-          name: `Instructions, ${medicationName}: ${instruction}`,
-        }),
-      ).toBeVisible();
+      await setInstruction(
+        page,
+        medicationName,
+        faker.helpers.arrayElement(instructionOptions),
+      );
     });
 
     await test.step("Set the route, site, method and intent", async () => {

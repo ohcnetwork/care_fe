@@ -157,7 +157,8 @@ export function DosageFrequencyInput({
   return (
     <>
       {label && (
-        <span id={labelId} className="sr-only">
+        // Hidden: read only as the field's name, not again as text.
+        <span id={labelId} hidden>
           {`${label}: ${selected?.label || t("select_frequency")}`}
         </span>
       )}

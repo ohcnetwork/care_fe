@@ -23,8 +23,15 @@ export async function closeMedicationSearch(page: Page) {
   await expect(search).toHaveAttribute("aria-expanded", "false");
 }
 
-/** Adds a medicine from the catalog through the add field. */
-export async function addMedicationFromCatalog(page: Page, name: string) {
+/**
+ * Adds a medicine from the catalog through the add field: the first whose
+ * name starts with `name`. Returns the medicine's full name, which names
+ * the fields of its row ("Dose, <name>").
+ */
+export async function addMedicationFromCatalog(
+  page: Page,
+  name: string,
+): Promise<string> {
   const search = medicationSearch(page);
   await search.click();
   await expect(search).toHaveAttribute("aria-expanded", "true");
@@ -33,15 +40,18 @@ export async function addMedicationFromCatalog(page: Page, name: string) {
     .getByRole("button", { name: "Catalog" });
   await catalog.click();
   await expect(catalog).toHaveAttribute("aria-pressed", "true");
+  const doseFields = page.getByRole("combobox", { name: /^Dose, / });
+  const before = await doseFields.count();
   await search.fill(name);
   // An option reads "<name> Catalog": its source follows the name.
   await page
     .getByRole("option", { name: new RegExp(`^${escapeRegExp(name)}\\b`) })
     .first()
     .click();
-  await expect(
-    page.getByRole("row", { name: new RegExp(escapeRegExp(name)) }).first(),
-  ).toBeVisible();
+  // The new medicine's row comes last.
+  await expect(doseFields).toHaveCount(before + 1);
+  const label = await doseFields.last().getAttribute("aria-label");
+  return label!.replace(/^Dose, /, "");
 }
 
 /** Types an amount into the medicine's dose field and picks its unit. */
@@ -97,4 +107,24 @@ export async function setDuration(
     .getByRole("option", { name: duration, exact: true })
     .click();
   await expect(field).toHaveValue(duration);
+}
+
+/** Picks one of the medicine's additional instructions. */
+export async function setInstruction(
+  page: Page,
+  medication: string,
+  instruction: string,
+) {
+  const field = page.getByRole("combobox", {
+    name: new RegExp(`^Instructions, ${escapeRegExp(medication)}:`),
+  });
+  await field.click();
+  await page
+    .getByRole("combobox", { name: "Search instructions" })
+    .fill(instruction);
+  await page.getByRole("option", { name: instruction, exact: true }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(field).toHaveAccessibleName(
+    `Instructions, ${medication}: ${instruction}`,
+  );
 }

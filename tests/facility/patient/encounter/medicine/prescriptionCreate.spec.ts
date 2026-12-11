@@ -1,6 +1,12 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { format, subDays } from "date-fns";
+import {
+  addMedicationFromCatalog,
+  setDose,
+  setFrequency,
+  setInstruction,
+} from "tests/helper/medicationRequest";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
 import {
@@ -38,46 +44,23 @@ test.describe("Create Patient Prescription", () => {
 
     await test.step("Open prescription form", async () => {
       await page.getByRole("link", { name: /Create/i }).click();
-      // Wait for the "Add Medication" button to be visible instead of networkidle
       await expect(
-        page.getByText(/Add Medication|Add another Medication/i),
+        page.getByRole("combobox", { name: "Search Medication" }),
       ).toBeVisible();
     });
 
-    await test.step("Add medication", async () => {
-      await page.getByText(/Add Medication|Add another Medication/i).click();
-    });
+    let medicine = medicineName;
 
-    await test.step("Select medicine from list", async () => {
-      await page.getByRole("tab", { name: "Medication" }).click();
-      await page.locator("input[data-slot='command-input']").fill(medicineName);
-      await page.getByRole("option", { name: medicineName }).first().click();
-      await expect(page.getByText(medicineName).first()).toBeVisible();
+    await test.step("Add medication", async () => {
+      medicine = await addMedicationFromCatalog(page, medicineName);
     });
 
     await test.step("Fill medication details", async () => {
-      await page.getByPlaceholder("Enter a number...").first().click();
-      await page.getByPlaceholder("Enter a number...").first().fill(dosage);
-      await page.keyboard.press("Enter");
-
-      await page.getByText("eg. 1-0-1").first().click();
-      await page.getByPlaceholder("Type eg. 1-0-1").fill(frequency.input);
+      await setDose(page, medicine, dosage, "tablets");
+      await setFrequency(page, medicine, frequency.input, frequency.display);
+      await setInstruction(page, medicine, selectedInstruction);
       await page
-        .getByRole("option", { name: frequency.display })
-        .nth(0)
-        .click();
-
-      // expand
-      await page.getByTitle("Show Advanced Fields").first().click();
-
-      await page
-        .getByRole("button", { name: "No instructions selected" })
-        .last()
-        .click();
-      await page.getByRole("option", { name: selectedInstruction }).click();
-
-      await page
-        .getByPlaceholder("Enter additional notes", { exact: true })
+        .getByRole("textbox", { name: `Note, ${medicine}` })
         .fill(notes);
     });
 
@@ -129,46 +112,23 @@ test.describe("Create Patient Prescription", () => {
 
     await test.step("Open prescription form", async () => {
       await page.getByRole("link", { name: /Create/i }).click();
-      // Wait for the "Add Medication" button to be visible instead of networkidle
       await expect(
-        page.getByText(/Add Medication|Add another Medication/i),
+        page.getByRole("combobox", { name: "Search Medication" }),
       ).toBeVisible();
     });
 
-    await test.step("Add medication", async () => {
-      await page.getByText(/Add Medication|Add another Medication/i).click();
-    });
+    let medicine = medicineName;
 
-    await test.step("Select medicine from list", async () => {
-      await page.getByRole("tab", { name: "Medication" }).click();
-      await page.locator("input[data-slot='command-input']").fill(medicineName);
-      await page.getByRole("option", { name: medicineName }).first().click();
-      await expect(page.getByText(medicineName).first()).toBeVisible();
+    await test.step("Add medication", async () => {
+      medicine = await addMedicationFromCatalog(page, medicineName);
     });
 
     await test.step("Fill medication details", async () => {
-      await page.getByPlaceholder("Enter a number...").first().click();
-      await page.getByPlaceholder("Enter a number...").first().fill(dosage);
-      await page.keyboard.press("Enter");
-
-      await page.getByText("eg. 1-0-1").first().click();
-      await page.getByPlaceholder("Type eg. 1-0-1").fill(frequency.input);
+      await setDose(page, medicine, dosage, "tablets");
+      await setFrequency(page, medicine, frequency.input, frequency.display);
+      await setInstruction(page, medicine, selectedInstruction);
       await page
-        .getByRole("option", { name: frequency.display })
-        .nth(0)
-        .click();
-
-      // expand
-      await page.getByTitle("Show Advanced Fields").first().click();
-
-      await page
-        .getByRole("button", { name: "No instructions selected" })
-        .last()
-        .click();
-      await page.getByRole("option", { name: selectedInstruction }).click();
-
-      await page
-        .getByPlaceholder("Enter additional notes", { exact: true })
+        .getByRole("textbox", { name: `Note, ${medicine}` })
         .fill(notes);
     });
 
