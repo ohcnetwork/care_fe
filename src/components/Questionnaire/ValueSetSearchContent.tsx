@@ -544,6 +544,8 @@ export default function ValueSetSearchContent({
 
   return (
     <Command
+      // Names the search field; its placeholder alone would not.
+      label={placeholder}
       filter={() => 1}
       onKeyDown={handleStarShortcut}
       // Split, the Command only holds the input in the page: no surface.
