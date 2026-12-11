@@ -424,7 +424,8 @@ export function useMedicationSearch({
           },
           {
             key: "all",
-            heading: trimmed ? t("products") : t("all_medications"),
+            // The inventory's products, not the catalog's medicines.
+            heading: trimmed ? t("products") : t("all_products"),
             rows: products.map(productRow),
           },
           {
