@@ -1,5 +1,23 @@
 import { expect, Page } from "@playwright/test";
 
+/**
+ * Medicines the fixtures stock in the facility's Pharmacy: a search term and
+ * the exact product name. Care 3.1 fixtures name them with strength and form;
+ * earlier ones used the bare substance. The name is case-sensitive and
+ * anchored, so products other specs create (e.g. "Paracetamol 500 mg Tablet")
+ * never match.
+ */
+export const SEEDED_MEDICINES = {
+  paracetamol: {
+    search: "Paracetamol",
+    name: /^Paracetamol(?: 500 mg tablet)?$/,
+  },
+  ibuprofen: { search: "Ibuprofen", name: /^Ibuprofen(?: 400 mg tablet)?$/ },
+} as const;
+
+export type SeededMedicine =
+  (typeof SEEDED_MEDICINES)[keyof typeof SEEDED_MEDICINES];
+
 const ORDER_UPDATE_PATH = /\/order\/(request|delivery)\/[^/]+\/$/;
 
 /**
