@@ -30,6 +30,11 @@ import {
 
 import UserSelector from "@/components/Common/UserSelector";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
+import {
+  authoredOnDay,
+  authoredOnInputCopy,
+  authoredOnPresets,
+} from "@/components/Questionnaire/QuestionTypes/authoredOn";
 import { summarizeDose } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -44,23 +49,6 @@ import {
 export interface OptionsTarget {
   index: number;
   step: number;
-}
-
-/**
- * The picked day at the time of day the order had, so changing the date
- * keeps it; never later than now, as an order can't be authored ahead.
- */
-function onDay(day: Date, previous?: string): Date {
-  const time = previous ? new Date(previous) : new Date();
-  const next = new Date(day);
-  next.setHours(
-    time.getHours(),
-    time.getMinutes(),
-    time.getSeconds(),
-    time.getMilliseconds(),
-  );
-  const now = new Date();
-  return next > now ? now : next;
 }
 
 const ADMINISTRATION = [
@@ -100,7 +88,7 @@ export function DesktopOptionsSheet({
   onUpdate,
   returnFocusRef,
 }: DesktopOptionsSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const medication = target ? medications[target.index] : undefined;
   const step = target?.step ?? 0;
@@ -305,7 +293,7 @@ export function DesktopOptionsSheet({
                     onChange={(date) =>
                       date &&
                       onUpdate(target.index, {
-                        authored_on: onDay(
+                        authored_on: authoredOnDay(
                           date,
                           medication.authored_on,
                         ).toISOString(),
@@ -314,6 +302,9 @@ export function DesktopOptionsSheet({
                     disabled={locked}
                     disableFuture
                     clearable={false}
+                    presets={authoredOnPresets(t, i18n.language)}
+                    inputCopy={authoredOnInputCopy(t)}
+                    futureErrorText={t("authored_on_cant_be_future")}
                     aria-labelledby={`${id}-authored-on-label`}
                     className="w-full min-w-0"
                   />

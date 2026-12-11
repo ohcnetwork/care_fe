@@ -19,7 +19,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
 import {
   DrawerBody,
   DrawerDescription,
@@ -92,6 +91,7 @@ interface MobileMedicationCardProps {
   onOpenStepChange: (step: number | null) => void;
   onOpenField: (field: MobileField, step: number) => void;
   onOpenIntent: () => void;
+  onOpenAuthoredOn: () => void;
   onAddStep: () => void;
   onRemoveStep: (step: number) => void;
   onUpdate: (updates: Partial<MedicationRequestCreate>) => void;
@@ -123,6 +123,7 @@ export function MobileMedicationCard({
   onOpenStepChange,
   onOpenField,
   onOpenIntent,
+  onOpenAuthoredOn,
   onAddStep,
   onRemoveStep,
   onUpdate,
@@ -302,8 +303,8 @@ export function MobileMedicationCard({
       ));
   };
 
+  // In the order of the fields under it.
   const orderPreview = [
-    intentLabel(medication.intent),
     medication.requester ? formatName(medication.requester) : "",
     authoredOn
       ? new Intl.DateTimeFormat(i18n.language, {
@@ -313,6 +314,7 @@ export function MobileMedicationCard({
           minute: "2-digit",
         }).format(authoredOn)
       : "",
+    intentLabel(medication.intent),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -598,7 +600,7 @@ export function MobileMedicationCard({
             <Item
               asChild
               size="sm"
-              className="min-h-14 flex-nowrap text-left active:bg-muted"
+              className="min-h-14 flex-nowrap px-1 text-left active:bg-muted"
             >
               <button type="button">
                 <ItemContent className="min-w-0 gap-0.5">
@@ -623,18 +625,6 @@ export function MobileMedicationCard({
             id={detailsId}
             className="flex flex-col gap-4 pb-2"
           >
-            <MobileSettingRow
-              id={`${id}-intent`}
-              label={t("intent")}
-              value={
-                <span className="capitalize">
-                  {intentLabel(medication.intent)}
-                </span>
-              }
-              placeholder={t("select_intent")}
-              readOnly={locked}
-              onClick={onOpenIntent}
-            />
             <Field>
               <FieldLabel>{t("requester")}</FieldLabel>
               <div className="flex min-w-0 gap-1">
@@ -661,17 +651,33 @@ export function MobileMedicationCard({
                 )}
               </div>
             </Field>
-            <Field>
-              <FieldLabel>{t("authored_on")}</FieldLabel>
-              <CombinedDatePicker
-                value={authoredOn}
-                onChange={(date) =>
-                  onUpdate({ authored_on: date?.toISOString() })
-                }
-                disabled={locked}
-                blockDate={(date) => date > new Date()}
-              />
-            </Field>
+            <MobileSettingRow
+              id={`${id}-authored-on`}
+              label={t("authored_on")}
+              value={
+                authoredOn &&
+                new Intl.DateTimeFormat(i18n.language, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                }).format(authoredOn)
+              }
+              placeholder={t("pick_a_date")}
+              readOnly={locked}
+              onClick={onOpenAuthoredOn}
+            />
+            <MobileSettingRow
+              id={`${id}-intent`}
+              label={t("intent")}
+              value={
+                <span className="capitalize">
+                  {intentLabel(medication.intent)}
+                </span>
+              }
+              placeholder={t("select_intent")}
+              readOnly={locked}
+              onClick={onOpenIntent}
+            />
           </CollapsibleContent>
         </Collapsible>
       </DrawerBody>

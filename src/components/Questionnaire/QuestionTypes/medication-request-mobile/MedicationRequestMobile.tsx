@@ -38,6 +38,7 @@ import {
   unconfirmedAfterDurationPick,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 import { MobileAddBar } from "./MobileAddBar";
+import { MobileAuthoredOnPanel } from "./MobileAuthoredOnPanel";
 import { MobileDosePanel } from "./MobileDosePanel";
 import { MobileDrawerHeader } from "./MobileDrawerHeader";
 import { MobileDurationPanel } from "./MobileDurationPanel";
@@ -61,7 +62,8 @@ type DrawerState =
     }
   | { kind: "duration"; step: number; guided?: boolean; view: DurationView }
   | { kind: "administration"; step: number; view: AdministrationView }
-  | { kind: "intent" };
+  | { kind: "intent" }
+  | { kind: "authoredOn" };
 
 const ADMINISTRATION = {
   route: { system: "system-route", label: "route", search: "select_route" },
@@ -492,6 +494,20 @@ export function MedicationRequestMobile({
       );
     }
 
+    if (drawer.kind === "authoredOn") {
+      return (
+        <MobileAuthoredOnPanel
+          key={drawerKey}
+          description={name}
+          value={medication.authored_on}
+          onPick={(authored_on) => {
+            if (!locked) update({ authored_on });
+            closeDrawer();
+          }}
+        />
+      );
+    }
+
     const { step } = drawer;
     const instruction = medication.dosage_instruction[step];
     if (!instruction) return null;
@@ -864,6 +880,7 @@ export function MedicationRequestMobile({
               onOpenStepChange={setOpenStep}
               onOpenField={openField}
               onOpenIntent={() => openDrawer({ kind: "intent" })}
+              onOpenAuthoredOn={() => openDrawer({ kind: "authoredOn" })}
               onAddStep={addStep}
               onRemoveStep={removeStep}
               onUpdate={update}

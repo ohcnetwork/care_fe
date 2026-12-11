@@ -71,6 +71,11 @@ export interface DatePickerSingleProps {
   futureErrorText?: string;
   /** The footer's text while no date is selected. */
   emptySummaryText?: string;
+  /**
+   * The typed input's label, placeholder and the example under it, for a
+   * field that says what its date is ("Type when it was prescribed").
+   */
+  inputCopy?: { label: string; placeholder: string; example: string };
   className?: string;
   id?: string;
   /** Names the trigger; the selected date is appended to this label. */
@@ -167,6 +172,7 @@ function SinglePanel({
   clearable = true,
   futureErrorText,
   emptySummaryText,
+  inputCopy,
 }: Omit<
   DatePickerSingleProps,
   "onChange" | "placeholder" | "disabled" | "className" | "id"
@@ -413,11 +419,12 @@ function SinglePanel({
         <>
           <Field data-invalid={!!error} className="px-3 pt-3">
             <FieldLabel htmlFor={`${id}-input`}>
-              {t(
-                allowRelativeInput
-                  ? "date_input_label_relative"
-                  : "date_input_label",
-              )}
+              {inputCopy?.label ??
+                t(
+                  allowRelativeInput
+                    ? "date_input_label_relative"
+                    : "date_input_label",
+                )}
             </FieldLabel>
             <InputGroup>
               <InputGroupInput
@@ -426,11 +433,14 @@ function SinglePanel({
                 data-date-input=""
                 type="text"
                 autoComplete="off"
-                placeholder={t(
-                  allowRelativeInput
-                    ? "date_input_placeholder_relative"
-                    : "date_input_placeholder",
-                )}
+                placeholder={
+                  inputCopy?.placeholder ??
+                  t(
+                    allowRelativeInput
+                      ? "date_input_placeholder_relative"
+                      : "date_input_placeholder",
+                  )
+                }
                 aria-invalid={!!error}
                 aria-describedby={hintId}
                 aria-keyshortcuts="ArrowDown"
@@ -471,11 +481,12 @@ function SinglePanel({
                       </span>
                     </>
                   ) : (
+                    (inputCopy?.example ??
                     t(
                       allowRelativeInput
                         ? "date_input_example_relative"
                         : "date_input_example",
-                    )
+                    ))
                   )}
                 </FieldDescription>
               )}
