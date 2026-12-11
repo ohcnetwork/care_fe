@@ -378,6 +378,8 @@ export function MedicationRequestMobile({
       // One toast a medicine: a later removal replaces it, so Undo always
       // puts back the last step removed, where it was.
       id: `medication-step-removed-${rowKey ?? key}`,
+      // Long enough to fix another step first: Undo keeps those edits.
+      duration: 10_000,
       action: {
         label: t("undo"),
         onClick: () => {
