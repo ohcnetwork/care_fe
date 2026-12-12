@@ -1,5 +1,5 @@
 import { ChevronDown as CaretDownIcon, CheckIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -58,6 +58,8 @@ interface Props {
   isServiceAccount?: boolean;
   trigger?: React.ReactNode;
   onClear?: () => void;
+  /** The visible label's id: the trigger reads as the label, then its value. */
+  "aria-labelledby"?: string;
 }
 
 interface UserCommandContentProps {
@@ -175,8 +177,10 @@ export default function UserSelector({
   isServiceAccount = false,
   trigger,
   onClear,
+  "aria-labelledby": labelledBy,
 }: Props) {
   const { t } = useTranslation();
+  const valueId = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -231,6 +235,7 @@ export default function UserSelector({
           !selected && "text-placeholder-foreground",
         )}
         disabled={disabled}
+        aria-labelledby={labelledBy && `${labelledBy} ${valueId}`}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -246,13 +251,16 @@ export default function UserSelector({
               className="size-6"
             />
             <TooltipComponent content={formatName(selected)} side="bottom">
-              <p className="font-medium text-gray-900 truncate max-w-48 sm:max-w-56 md:max-w-64">
+              <p
+                id={valueId}
+                className="font-medium text-gray-900 truncate max-w-48 sm:max-w-56 md:max-w-64"
+              >
                 {formatName(selected)}
               </p>
             </TooltipComponent>
           </div>
         ) : (
-          <span>{placeholder || t("select_user")}</span>
+          <span id={valueId}>{placeholder || t("select_user")}</span>
         )}
         <CaretDownIcon className="text-muted-foreground ml-auto size-4 shrink-0" />
       </button>

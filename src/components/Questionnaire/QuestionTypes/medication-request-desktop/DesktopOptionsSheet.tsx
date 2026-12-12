@@ -31,7 +31,7 @@ import {
 import UserSelector from "@/components/Common/UserSelector";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import {
-  authoredOnDay,
+  authoredOnForDay,
   authoredOnInputCopy,
   authoredOnPresets,
 } from "@/components/Questionnaire/QuestionTypes/authoredOn";
@@ -295,15 +295,16 @@ export function DesktopOptionsSheet({
                         ? new Date(medication.authored_on)
                         : undefined
                     }
-                    onChange={(date) =>
-                      date &&
-                      onUpdate(target.index, {
-                        authored_on: authoredOnDay(
-                          date,
-                          medication.authored_on,
-                        ).toISOString(),
-                      })
-                    }
+                    onChange={(date) => {
+                      if (!date) return;
+                      const authored_on = authoredOnForDay(
+                        date,
+                        medication.authored_on,
+                      );
+                      if (authored_on !== medication.authored_on) {
+                        onUpdate(target.index, { authored_on });
+                      }
+                    }}
                     disabled={locked}
                     disableFuture
                     clearable={false}
@@ -315,7 +316,9 @@ export function DesktopOptionsSheet({
                   />
                 </Field>
                 <Field>
-                  <FieldLabel>{t("requester")}</FieldLabel>
+                  <FieldLabel id={`${id}-requester-label`}>
+                    {t("requester")}
+                  </FieldLabel>
                   <UserSelector
                     selected={medication.requester}
                     onChange={(user) =>
@@ -324,6 +327,7 @@ export function DesktopOptionsSheet({
                     placeholder={t("select_requester")}
                     facilityId={facilityId}
                     disabled={locked}
+                    aria-labelledby={`${id}-requester-label`}
                   />
                 </Field>
               </FieldGroup>

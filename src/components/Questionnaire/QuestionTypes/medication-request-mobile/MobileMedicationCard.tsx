@@ -214,21 +214,24 @@ export function MobileMedicationCard({
           value={
             instructions.length ? (
               // As in the desktop grid: each instruction a badge, the first
-              // two, then how many more.
+              // two, then how many more. A locked row can't open to show the
+              // rest, so it lists them all.
               <span className="flex min-w-0 flex-wrap gap-1">
-                {instructions.slice(0, 2).map((instruction) => (
-                  <Badge
-                    key={instruction.code}
-                    variant="pink"
-                    size="sm"
-                    className="max-w-full min-w-0 shrink"
-                  >
-                    <span className="truncate">
-                      {instruction.display || instruction.code}
-                    </span>
-                  </Badge>
-                ))}
-                {instructions.length > 2 && (
+                {(locked ? instructions : instructions.slice(0, 2)).map(
+                  (instruction) => (
+                    <Badge
+                      key={instruction.code}
+                      variant="pink"
+                      size="sm"
+                      className="max-w-full min-w-0 shrink"
+                    >
+                      <span className="truncate">
+                        {instruction.display || instruction.code}
+                      </span>
+                    </Badge>
+                  ),
+                )}
+                {!locked && instructions.length > 2 && (
                   <Badge variant="neutral" size="sm" className="shrink-0">
                     {t("plus_count_more", { count: instructions.length - 2 })}
                   </Badge>

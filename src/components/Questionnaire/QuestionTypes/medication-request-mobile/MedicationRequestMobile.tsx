@@ -306,22 +306,41 @@ export function MedicationRequestMobile({
     openDrawer({ kind: "dose", step: 0, guided: true });
   };
 
-  const openExisting = (at: number) => {
+  const addProduct = (product: ProductKnowledgeBase) =>
+    added(onAddProduct(product), product.name);
+  const addCode = (code: Code) => added(onAddCode(code), code.display);
+  // For an Add again that runs after other edits: an adder from an earlier
+  // render would write that render's list back.
+  const latestAdd = useRef({ addProduct, addCode });
+  useEffect(() => {
+    latestAdd.current = { addProduct, addCode };
+  });
+
+  const openExisting = (at: number, addAgain: () => void) => {
     setSearchOpen(false);
     openCard(at);
-    toast.info(t("medication_already_in_list"));
+    toast.info(t("medication_already_in_list"), {
+      id: "medication-already-in-list",
+      action: { label: t("add_again"), onClick: addAgain },
+    });
   };
 
   const pickProduct = (product: ProductKnowledgeBase) => {
     const existing = productIndex(product);
-    if (existing >= 0) return openExisting(existing);
-    added(onAddProduct(product), product.name);
+    if (existing >= 0) {
+      return openExisting(existing, () =>
+        latestAdd.current.addProduct(product),
+      );
+    }
+    addProduct(product);
   };
 
   const pickCode = (code: Code) => {
     const existing = codeIndex(code);
-    if (existing >= 0) return openExisting(existing);
-    added(onAddCode(code), code.display);
+    if (existing >= 0) {
+      return openExisting(existing, () => latestAdd.current.addCode(code));
+    }
+    addCode(code);
   };
 
   // ─── Editing the open medicine ──────────────────────────────────────────
@@ -509,7 +528,9 @@ export function MedicationRequestMobile({
           value={medication.authored_on}
           onClose={closeDrawer}
           onPick={(authored_on) => {
-            if (!locked) update({ authored_on });
+            if (!locked && authored_on !== medication?.authored_on) {
+              update({ authored_on });
+            }
             closeDrawer();
           }}
         />
@@ -826,13 +847,16 @@ export function MedicationRequestMobile({
         <div className="bg-card flex flex-col gap-6 rounded-lg border px-2 py-1.5">
           {medications.length > 1 && (
             <Field>
-              <FieldLabel>{t("requester_for_all_entries")}</FieldLabel>
+              <FieldLabel id={`${baseId}-requester-label`}>
+                {t("requester_for_all_entries")}
+              </FieldLabel>
               <UserSelector
                 selected={sharedRequester}
                 onChange={onCopyRequesterToAll}
                 placeholder={t("select_requester")}
                 facilityId={facilityId}
                 disabled={disabled}
+                aria-labelledby={`${baseId}-requester-label`}
               />
             </Field>
           )}

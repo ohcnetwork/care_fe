@@ -218,6 +218,7 @@ export function DesktopMedicationRows({
         return (
           <TableRow
             key={step}
+            data-step={step}
             className={cn(
               "border-b-0 hover:bg-transparent @max-4xl:relative @max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:p-3",
               step > 0 && "border-t border-dashed",

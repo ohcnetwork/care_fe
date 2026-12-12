@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -260,6 +261,18 @@ export function MedicationRequestDesktop({
     revealField(field, addBarRef.current);
   });
 
+  // The options button to return to, found once a removed dose line is gone.
+  const pendingOptionsReturn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingOptionsReturn.current) return;
+    const button = document.querySelector<HTMLElement>(
+      `[data-options-step="${pendingOptionsReturn.current}"]`,
+    );
+    if (!button) return;
+    pendingOptionsReturn.current = null;
+    optionsReturnRef.current = button;
+  });
+
   useEffect(() => () => clearTimeout(duplicateTimer.current), []);
 
   const errorFor = (index: number) => (fieldKey: string) => {
@@ -292,7 +305,21 @@ export function MedicationRequestDesktop({
     pendingFocus.current = doseId(index, step);
   };
 
-  const showExisting = (index: number) => {
+  const addProduct = (product: ProductKnowledgeBase) =>
+    focusDose(onAddProduct(product), 0);
+  const addCode = (code: Code) => focusDose(onAddCode(code), 0);
+  // For an Add again that runs after other edits: an adder from an earlier
+  // render would write that render's list back.
+  const latestAdd = useRef({ addProduct, addCode });
+  useEffect(() => {
+    latestAdd.current = { addProduct, addCode };
+  });
+
+  const showExisting = (index: number, addAgain: () => void) => {
+    toast.info(t("medication_already_in_list"), {
+      id: "medication-already-in-list",
+      action: { label: t("add_again"), onClick: addAgain },
+    });
     clearTimeout(duplicateTimer.current);
     setDuplicateKey(medicationKey(medications[index]));
     duplicateTimer.current = setTimeout(
@@ -304,14 +331,20 @@ export function MedicationRequestDesktop({
 
   const pickProduct = (product: ProductKnowledgeBase) => {
     const existing = productIndex(product);
-    if (existing >= 0) return showExisting(existing);
-    focusDose(onAddProduct(product), 0);
+    if (existing >= 0) {
+      return showExisting(existing, () =>
+        latestAdd.current.addProduct(product),
+      );
+    }
+    addProduct(product);
   };
 
   const pickCode = (code: Code) => {
     const existing = codeIndex(code);
-    if (existing >= 0) return showExisting(existing);
-    focusDose(onAddCode(code), 0);
+    if (existing >= 0) {
+      return showExisting(existing, () => latestAdd.current.addCode(code));
+    }
+    addCode(code);
   };
 
   // ─── Dose lines ─────────────────────────────────────────────────────────
@@ -341,6 +374,8 @@ export function MedicationRequestDesktop({
     });
     if (optionsTarget?.index === index) {
       setOptionsSelection({ key: medicationKey(medication), step: 0 });
+      // Its old button may be the one removed: find step 0's after rendering.
+      pendingOptionsReturn.current = `${idPrefix(index)}-0`;
     }
     focusDose(index, Math.max(0, step - 1));
   };
@@ -371,15 +406,18 @@ export function MedicationRequestDesktop({
     : undefined;
 
   // ─── Row focus and keys ─────────────────────────────────────────────────
-  const moveTo = (index: number, col: string) => {
+  const moveTo = (index: number, col: string, step?: string) => {
     activate(index);
     // After the row renders as active: its note preview becomes a field.
     requestAnimationFrame(() => {
       const row = gridRef.current?.querySelector(`[data-row-key="${index}"]`);
+      const inColumn = `[data-col="${col}"] :is(${FOCUSABLE})`;
+      // The same dose line where the medicine has one, else its first.
       const control =
-        row?.querySelector<HTMLElement>(
-          `[data-col="${col}"] :is(${FOCUSABLE})`,
-        ) ??
+        (step !== undefined
+          ? row?.querySelector<HTMLElement>(`[data-step="${step}"] ${inColumn}`)
+          : null) ??
+        row?.querySelector<HTMLElement>(inColumn) ??
         row?.querySelector<HTMLElement>(
           `[data-col="dose"] :is(${FOCUSABLE})`,
         ) ??
@@ -415,10 +453,11 @@ export function MedicationRequestDesktop({
       event.stopPropagation();
       const next = index + (event.key === "ArrowUp" ? -1 : 1);
       if (next < 0 || next >= medications.length) return;
+      const target = event.target as Element;
       const col =
-        (event.target as Element).closest<HTMLElement>("[data-col]")?.dataset
-          .col ?? "dose";
-      moveTo(next, col);
+        target.closest<HTMLElement>("[data-col]")?.dataset.col ?? "dose";
+      const step = target.closest<HTMLElement>("[data-step]")?.dataset.step;
+      moveTo(next, col, step);
     } else if (
       event.key === "Backspace" &&
       !isTypingTarget(event.target) &&

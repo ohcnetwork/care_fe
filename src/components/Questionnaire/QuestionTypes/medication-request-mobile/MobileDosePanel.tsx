@@ -81,7 +81,8 @@ export function MobileDosePanel({
 
   const updateRange = (next: DraftRange) => {
     setRange(next);
-    if (isCompleteRange(next)) {
+    // A reversed range stays a draft: the form keeps its last valid dose.
+    if (isCompleteRange(next) && !isDoseRangeReversed(next)) {
       onChange({
         dose_and_rate: { type: "ordered", dose_range: next },
       });
@@ -92,11 +93,14 @@ export function MobileDosePanel({
     setMode(next);
     if (next === "range" && isCompleteRange(range)) updateRange(range);
     if (next === "single" && doseAndRate?.dose_range) {
-      // Keep the start dose as the single dose.
+      // Keep the start dose as the single dose: the minimum as last typed,
+      // which a range not written yet holds only in the draft.
       onChange({
         dose_and_rate: {
           type: "ordered",
-          dose_quantity: doseAndRate.dose_range.low,
+          dose_quantity: range.low?.value
+            ? range.low
+            : doseAndRate.dose_range.low,
           dose_range: undefined,
         },
       });

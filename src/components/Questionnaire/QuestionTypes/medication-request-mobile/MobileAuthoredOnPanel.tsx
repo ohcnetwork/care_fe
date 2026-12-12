@@ -10,7 +10,7 @@ import { drawerList } from "@/components/ui/popover-list-styles";
 import { Separator } from "@/components/ui/separator";
 
 import {
-  authoredOnDay,
+  authoredOnForDay,
   authoredOnPresets,
 } from "@/components/Questionnaire/QuestionTypes/authoredOn";
 import { OnsetDatePanel } from "@/components/Questionnaire/QuestionTypes/diagnosis/OnsetDatePanel";
@@ -43,7 +43,7 @@ export function MobileAuthoredOnPanel({
   const [view, setView] = useState<"picks" | "calendar">("picks");
   const today = startOfDay(new Date());
   const current = value ? new Date(value) : undefined;
-  const pick = (day: Date) => onPick(authoredOnDay(day, value).toISOString());
+  const pick = (day: Date) => onPick(authoredOnForDay(day, value));
 
   if (view === "calendar") {
     return (

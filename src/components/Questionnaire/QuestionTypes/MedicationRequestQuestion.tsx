@@ -413,6 +413,30 @@ export function MedicationRequestQuestion({
     enabled: !isPreview && !!prescriptionId,
   });
 
+  const [expandedMedicationIndex, setExpandedMedicationIndex] = useState<
+    number | null
+  >(null);
+
+  // A refetch replaces the list in the server's order, by last change: a
+  // card open on a saved medicine follows it, not the index it had.
+  const [seenResults, setSeenResults] = useState(patientMedications?.results);
+  if (patientMedications?.results !== seenResults) {
+    setSeenResults(patientMedications?.results);
+    const results = patientMedications?.results;
+    if (
+      results &&
+      prescriptionId &&
+      initializeQuestionnaireResponseCB &&
+      expandedMedicationIndex !== null
+    ) {
+      const openId = medications[expandedMedicationIndex]?.id;
+      const next = openId
+        ? results.findIndex((medication) => medication.id === openId)
+        : -1;
+      setExpandedMedicationIndex(next >= 0 ? next : null);
+    }
+  }
+
   // Reconcile fresh server data without reinitializing on clinician edits.
   const initializeResponse = useEffectEvent(() => {
     if (
@@ -421,11 +445,12 @@ export function MedicationRequestQuestion({
       (initializeQuestionnaireResponseCB ||
         questionnaireResponse.values.length === 0)
     ) {
+      const results = patientMedications.results;
       (initializeQuestionnaireResponseCB ?? updateQuestionnaireResponseCB)(
         [
           {
             type: "medication_request",
-            value: patientMedications.results.map((medication) => ({
+            value: results.map((medication) => ({
               ...medication,
               requested_product_internal: medication.requested_product,
               requested_product: medication.requested_product?.id,
@@ -446,10 +471,6 @@ export function MedicationRequestQuestion({
   useEffect(() => {
     initializeResponse();
   }, [patientMedications, prescriptionId]);
-
-  const [expandedMedicationIndex, setExpandedMedicationIndex] = useState<
-    number | null
-  >(null);
 
   const [medicationToDelete, setMedicationToDelete] = useState<number | null>(
     null,

@@ -129,8 +129,8 @@ export function MobileValueSetPicker({
 
   const pick = (code: Code) => {
     onPick(code);
-    const option = optionOf(code);
-    if (option && canMutatePreferences) addRecentMutation.mutate(option);
+    if (!canMutatePreferences) return;
+    addRecentMutation.mutate(optionOf(code) ?? { ...code, designation: [] });
   };
 
   /** Stars or unstars a code, apart from picking it; unstarring asks first,

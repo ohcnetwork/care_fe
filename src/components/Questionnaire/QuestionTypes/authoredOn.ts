@@ -1,4 +1,4 @@
-import { subDays } from "date-fns";
+import { isSameDay, subDays } from "date-fns";
 import { TFunction } from "i18next";
 
 import { DatePreset } from "@/components/ui/date-picker-single";
@@ -36,6 +36,18 @@ export function authoredOnInputCopy(t: TFunction) {
  * The picked day at the time of day the order had, so changing the date
  * keeps it; never later than now, as an order can't be authored ahead.
  */
+/**
+ * The authored_on for a picked `day`: the order's own, unchanged, when the
+ * day is the same; else `authoredOnDay`'s.
+ */
+export function authoredOnForDay(day: Date, previous?: string): string {
+  if (previous) {
+    const current = new Date(previous);
+    if (isSameDay(day, current) && current <= new Date()) return previous;
+  }
+  return authoredOnDay(day, previous).toISOString();
+}
+
 export function authoredOnDay(day: Date, previous?: string): Date {
   const time = previous ? new Date(previous) : new Date();
   const next = new Date(day);
