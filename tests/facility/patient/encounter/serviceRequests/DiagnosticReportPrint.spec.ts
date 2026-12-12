@@ -229,6 +229,10 @@ test.describe("Diagnostic report printing", () => {
       (route) =>
         route.fulfill({ json: { count: reports.length, results: reports } }),
     );
+    await page.route(
+      `**/api/v1/patient/${patientId}/diagnostic_report/get_unique_reports/?*`,
+      (route) => route.fulfill({ json: [first.code] }),
+    );
     for (const report of reports) {
       await mockReport(page, patientId, report);
     }
@@ -275,6 +279,8 @@ test.describe("Diagnostic report printing", () => {
     await page.goto(
       `/facility/${getFacilityId()}/patient/${patientId}/encounter/${getEncounterId()}/diagnostic_reports`,
     );
+    // The tab opens on one entry per test; every report is a click away
+    await page.getByRole("button", { name: "All reports" }).click();
     // Ticked out of order; printed in list order
     for (const report of [last, first]) {
       await page

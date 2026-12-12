@@ -40,6 +40,7 @@ import {
 } from "@/types/workspace/encounterWorkspace";
 import { encounterSummaryConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
+import { DiagnosticReportsWidget } from "@/pages/Encounters/widgets/DiagnosticReportsWidget";
 import { EncounterDetectedIssuesWidget } from "@/pages/Encounters/widgets/EncounterDetectedIssuesWidget";
 import { EncounterReferralsWidget } from "@/pages/Encounters/widgets/EncounterReferralsWidget";
 import { EncounterResponsesWidget } from "@/pages/Encounters/widgets/EncounterResponsesWidget";
@@ -241,6 +242,16 @@ function WorkspaceWidgetContent({
     case "observation_chart":
       return (
         <ObservationChartWidget {...scope} title={title} config={config} />
+      );
+    case "diagnostic_reports":
+      return (
+        <DiagnosticReportsWidget
+          {...scope}
+          facilityId={facilityId}
+          title={title}
+          showEmpty={showEmpty}
+          config={config}
+        />
       );
     case "questionnaire_responses": {
       // Sections that include other encounters read like history pages.

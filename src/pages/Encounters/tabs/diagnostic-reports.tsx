@@ -1,9 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Menu, Printer } from "lucide-react";
-import { useId, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Layers,
+  Menu,
+  Printer,
+  Table2,
+} from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Autocomplete from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,25 +33,48 @@ import { navigate } from "@/lib/router/navigate";
 import { diagnosticReportListSearch } from "@/lib/router/search/encounter";
 import { cn } from "@/lib/utils";
 import { DiagnosticReportDetailCard } from "@/pages/Encounters/DiagnosticReportDetailCard";
+import { DiagnosticReportTrendTable } from "@/pages/Encounters/DiagnosticReportTrendTable";
+import {
+  DiagnosticReportTest,
+  isReportOfTest,
+  parseTestToken,
+  testLabel,
+  testQueryParams,
+  testToken,
+  useDiagnosticReportTests,
+} from "@/pages/Encounters/useDiagnosticReportTests";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
-import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import {
   DIAGNOSTIC_REPORT_STATUS_COLORS,
   DiagnosticReportRead,
 } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import query from "@/Utils/request/query";
-import { formatDateTime } from "@/Utils/utils";
+import { formatDateTime, relativeTime } from "@/Utils/utils";
+
+/** The `test` search value that lists every report. */
+const ALL_REPORTS = "all";
+
+const CARD_CLASS =
+  "h-auto min-w-0 flex-1 justify-start whitespace-normal p-3 text-left text-sm font-normal tracking-normal border border-border hover:border-primary-500 transition-colors rounded-md";
+const ACTIVE_CARD_CLASS = "border-primary-600 bg-primary-50";
+
+function reportTitle(report: DiagnosticReportRead, fallback: string) {
+  return report.service_request?.title || fallback;
+}
 
 interface LeftCardProps {
   report: DiagnosticReportRead;
   isActive: boolean;
   onClick: () => void;
+  /** In one test's list, the reports differ by date, so it leads. */
+  dateFirst?: boolean;
 }
 
-function LeftCard({ report, isActive, onClick }: LeftCardProps) {
+function LeftCard({ report, isActive, onClick, dateFirst }: LeftCardProps) {
   const { t } = useTranslation();
+  const title = reportTitle(report, t("diagnostic_report", { count: 1 }));
 
   return (
     <Button
@@ -53,19 +82,15 @@ function LeftCard({ report, isActive, onClick }: LeftCardProps) {
       variant="ghost"
       aria-current={isActive ? "true" : undefined}
       onClick={onClick}
-      className={cn(
-        "h-auto min-w-0 flex-1 justify-start whitespace-normal p-3 text-left text-sm font-normal tracking-normal border border-border hover:border-primary-500 transition-colors rounded-md",
-        isActive && "border-primary-600 bg-primary-50",
-      )}
+      className={cn(CARD_CLASS, isActive && ACTIVE_CARD_CLASS)}
     >
       <div className="flex w-full items-center justify-between">
         <div className="flex-1 min-w-0">
           <div className="font-medium pb-1 truncate">
-            {report.service_request?.title ||
-              t("diagnostic_report", { count: 1 })}
+            {dateFirst ? formatDateTime(report.created_date) : title}
           </div>
-          <div className="text-xs text-muted-foreground">
-            {formatDateTime(report.created_date)}
+          <div className="text-xs text-muted-foreground truncate">
+            {dateFirst ? title : formatDateTime(report.created_date)}
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <Badge
@@ -74,7 +99,7 @@ function LeftCard({ report, isActive, onClick }: LeftCardProps) {
             >
               {t(report.status)}
             </Badge>
-            {report.category?.display && (
+            {!dateFirst && report.category?.display && (
               <span className="text-xs text-muted-foreground">
                 {report.category.display}
               </span>
@@ -89,18 +114,118 @@ function LeftCard({ report, isActive, onClick }: LeftCardProps) {
   );
 }
 
-interface LeftPanelProps {
-  reports: DiagnosticReportRead[];
+interface TestCardProps {
+  test: DiagnosticReportTest;
+  isActive: boolean;
+  onClick: () => void;
+}
+
+function TestCard({ test, isActive, onClick }: TestCardProps) {
+  const { t } = useTranslation();
+  const { latest } = test;
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-current={isActive ? "true" : undefined}
+      onClick={onClick}
+      className={cn(CARD_CLASS, isActive && ACTIVE_CARD_CLASS)}
+    >
+      <div className="flex w-full items-center justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="font-medium pb-1 [overflow-wrap:anywhere]">
+            {testLabel(test.code)}
+          </div>
+          {latest && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <Badge
+                variant={DIAGNOSTIC_REPORT_STATUS_COLORS[latest.status]}
+                className="text-xs"
+              >
+                {t(latest.status)}
+              </Badge>
+              <time
+                dateTime={latest.created_date}
+                title={formatDateTime(latest.created_date)}
+              >
+                {t("diagnostic_report_latest_on", {
+                  date: relativeTime(latest.created_date),
+                })}
+              </time>
+              {test.count !== undefined && test.count > 1 && (
+                <span>
+                  {t("diagnostic_report_result_count", { count: test.count })}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      </div>
+    </Button>
+  );
+}
+
+interface TestsPanelProps {
+  tests: DiagnosticReportTest[];
   isLoading: boolean;
-  isFetchingNextPage: boolean;
-  hasNextPage: boolean;
   selectedReportId?: string;
-  selectedActivityDefinition?: string;
-  facilityId: string;
-  onReportClick: (report: DiagnosticReportRead) => void;
-  onActivityDefinitionChange: (activityDefinition: string | undefined) => void;
-  scrollRef: (node?: Element | null) => void;
-  selection?: PrintSelection;
+  onTestClick: (test: DiagnosticReportTest) => void;
+  onShowAll: () => void;
+}
+
+/** One entry per test, so a test that is repeated does not lengthen the list. */
+function TestsPanel({
+  tests,
+  isLoading,
+  selectedReportId,
+  onTestClick,
+  onShowAll,
+}: TestsPanelProps) {
+  const { t } = useTranslation();
+
+  if (isLoading) return <CardListSkeleton count={6} />;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onShowAll}
+        className={cn(CARD_CLASS, "w-full flex-none justify-between")}
+      >
+        <span className="flex min-w-0 items-center gap-2 font-medium">
+          <Layers aria-hidden="true" className="size-4 shrink-0" />
+          {t("all_diagnostic_reports")}
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      </Button>
+      <h3 className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t("diagnostic_report_tests", { count: tests.length })}
+      </h3>
+      <ul
+        className="grid flex-1 grid-cols-1 content-start gap-2 overflow-y-auto"
+        aria-label={t("diagnostic_report_tests", { count: tests.length })}
+      >
+        {tests.map((test) => (
+          <li key={test.key} className="flex">
+            <TestCard
+              test={test}
+              isActive={!!test.latest && test.latest.id === selectedReportId}
+              onClick={() => onTestClick(test)}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 interface PrintSelection {
@@ -114,21 +239,36 @@ interface PrintSelection {
 // Keeps the print URL within server length limits
 const MAX_PRINT_REPORTS = 50;
 
-function LeftPanel({
+interface ReportsPanelProps {
+  reports: DiagnosticReportRead[];
+  isLoading: boolean;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+  selectedReportId?: string;
+  onReportClick: (report: DiagnosticReportRead) => void;
+  scrollRef: (node?: Element | null) => void;
+  selection?: PrintSelection;
+  /** Shown above the list when it is one of the groups of the tests panel. */
+  heading?: { title: string; onBack: () => void };
+  /** Leads one test's list, for its results side by side. */
+  overview?: { isActive: boolean; onClick: () => void };
+  dateFirst?: boolean;
+}
+
+function ReportsPanel({
   reports,
   isLoading,
   isFetchingNextPage,
   hasNextPage,
   selectedReportId,
-  selectedActivityDefinition,
-  facilityId,
   onReportClick,
-  onActivityDefinitionChange,
   scrollRef,
   selection,
-}: LeftPanelProps) {
+  heading,
+  overview,
+  dateFirst,
+}: ReportsPanelProps) {
   const { t } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState("");
   const selectAllId = useId();
   const tickedCount = selection
     ? reports.filter(({ id }) => selection.ids.has(id)).length
@@ -136,40 +276,53 @@ function LeftPanel({
   const allTicked = reports.length > 0 && tickedCount === reports.length;
   const tooMany = tickedCount > MAX_PRINT_REPORTS;
 
-  const { data: activityDefinitionsData, isLoading: isSearching } = useQuery({
-    queryKey: ["activityDefinitions", facilityId, searchQuery],
-    queryFn: query.debounced(activityDefinitionApi.listActivityDefinition, {
-      pathParams: { facilityId },
-      queryParams: {
-        title: searchQuery || undefined,
-        limit: 50,
-      },
-    }),
-    enabled: !!facilityId,
-  });
-
-  const activityDefinitions = activityDefinitionsData?.results || [];
-
-  const options = activityDefinitions.map((activityDef) => ({
-    label: activityDef.title,
-    value: activityDef.title,
-  }));
-
   return (
     <>
-      {facilityId && (
-        <div className="relative w-full pb-2">
-          <Autocomplete
-            value={selectedActivityDefinition || ""}
-            onChange={(value) => onActivityDefinitionChange(value || undefined)}
-            onSearch={setSearchQuery}
-            options={options}
-            isLoading={isSearching}
-            placeholder={t("all")}
-            inputPlaceholder={t("search")}
-            noOptionsMessage={t("no_results_found")}
-          />
+      {heading && (
+        <div className="flex flex-col items-start gap-1 pb-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 h-7 px-2 text-muted-foreground"
+            onClick={heading.onBack}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {t("diagnostic_report_back_to_tests")}
+          </Button>
+          <h3 className="px-1 text-base font-semibold [overflow-wrap:anywhere]">
+            {heading.title}
+          </h3>
         </div>
+      )}
+
+      {overview && (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-current={overview.isActive ? "true" : undefined}
+          onClick={overview.onClick}
+          className={cn(
+            CARD_CLASS,
+            "mb-2 w-full flex-none justify-between",
+            overview.isActive && ACTIVE_CARD_CLASS,
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            <Table2 aria-hidden="true" className="size-4 shrink-0" />
+            {t("diagnostic_report_results_over_time")}
+          </span>
+          {overview.isActive ? (
+            <ArrowRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          ) : (
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          )}
+        </Button>
       )}
 
       {selection && reports.length > 0 && (
@@ -212,7 +365,12 @@ function LeftPanel({
         {isLoading ? (
           <CardListSkeleton count={6} />
         ) : (
-          <ul className="grid grid-cols-1 gap-2">
+          <ul
+            className="grid grid-cols-1 gap-2"
+            aria-label={
+              heading?.title ?? t("ENCOUNTER_TAB__diagnostic_reports")
+            }
+          >
             {reports.map((report) => (
               <li key={report.id} className="flex items-center gap-2">
                 {selection && (
@@ -224,16 +382,17 @@ function LeftPanel({
                       else next.delete(report.id);
                       selection.onChange(next);
                     }}
-                    aria-label={`${
-                      report.service_request?.title ||
-                      t("diagnostic_report", { count: 1 })
-                    }, ${formatDateTime(report.created_date)}`}
+                    aria-label={`${reportTitle(
+                      report,
+                      t("diagnostic_report", { count: 1 }),
+                    )}, ${formatDateTime(report.created_date)}`}
                   />
                 )}
                 <LeftCard
                   report={report}
                   isActive={selectedReportId === report.id}
                   onClick={() => onReportClick(report)}
+                  dateFirst={dateFirst}
                 />
               </li>
             ))}
@@ -269,30 +428,40 @@ export const DiagnosticReportsTab = ({
     diagnosticReportListSearch,
   );
 
-  const { reportId, activityDefinition } = qParams;
+  const { reportId, test } = qParams;
+  const testCode =
+    test && test !== ALL_REPORTS ? parseTestToken(test) : undefined;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const trendHeadingId = useId();
   const isMobile = useBreakpoints({ default: true, md: false });
 
+  const testsQuery = useDiagnosticReportTests({ patientId, encounterId });
+  const { tests } = testsQuery;
+  // A patient whose reports carry no test codes has nothing to group by, and
+  // a server without the codes endpoint fails it: list the reports instead.
+  const showTests =
+    !test && !testsQuery.isError && (testsQuery.isLoading || tests.length > 0);
+  const canGroup =
+    !testsQuery.isError && (testsQuery.isLoading || tests.length > 0);
+
   const [ticks, setTicks] = useState({
-    filter: activityDefinition,
+    filter: test,
     ids: new Set<string>(),
   });
   // Reset on any filter change, including Back
-  if (ticks.filter !== activityDefinition) {
-    setTicks({ filter: activityDefinition, ids: new Set() });
+  if (ticks.filter !== test) {
+    setTicks({ filter: test, ids: new Set() });
   }
-  const printIds =
-    ticks.filter === activityDefinition ? ticks.ids : new Set<string>();
-  const setPrintIds = (ids: Set<string>) =>
-    setTicks({ filter: activityDefinition, ids });
+  const printIds = ticks.filter === test ? ticks.ids : new Set<string>();
+  const setPrintIds = (ids: Set<string>) => setTicks({ filter: test, ids });
   const [isSelectingAll, setIsSelectingAll] = useState(false);
 
   const {
     data: reportsData,
     hasNextPage,
     isFetchingNextPage,
-    isLoading,
+    isLoading: isLoadingReports,
     fetchNextPage,
     ref,
   } = useInfiniteList({
@@ -300,13 +469,18 @@ export const DiagnosticReportsTab = ({
       "infinite-diagnosticReports",
       patientId,
       encounterId,
-      activityDefinition,
+      testCode ? testToken(testCode) : null,
     ],
     ...query.infinite(diagnosticReportApi.listDiagnosticReports, {
       pathParams: { patient_external_id: patientId },
-      queryParams: { encounter: encounterId },
+      queryParams: {
+        encounter: encounterId,
+        ordering: "-created_date",
+        ...testQueryParams(testCode),
+      },
       pageSize: 14,
     }),
+    enabled: !showTests,
   });
 
   const listReports = (data = reportsData) => {
@@ -314,16 +488,49 @@ export const DiagnosticReportsTab = ({
     const unique = new Map(
       (data?.results ?? []).map((report) => [report.id, report]),
     );
+    // The server may predate the code filter and send every report
     return [...unique.values()].filter(
-      (report) =>
-        !activityDefinition ||
-        report.service_request?.title === activityDefinition,
+      (report) => !testCode || isReportOfTest(report, testCode),
     );
   };
 
   const reports = listReports();
+  // Without the code filter, the first pages may hold none of the test's
+  // reports, and with nothing listed there is no end of the list to scroll to.
+  const needsMore = !!testCode && reports.length === 0 && !!hasNextPage;
+  useEffect(() => {
+    if (needsMore && !isFetchingNextPage) fetchNextPage();
+  }, [needsMore, isFetchingNextPage, fetchNextPage]);
+  const isLoadingList = isLoadingReports || needsMore;
+  const isLoading = showTests ? testsQuery.isLoading : isLoadingList;
 
-  const selectedReport = reports.find((r) => r.id === reportId) || reports[0];
+  const shownReports = showTests
+    ? tests.flatMap(({ latest }) => (latest ? [latest] : []))
+    : reports;
+  // A repeated test opens on its results side by side
+  const showTrend = !!testCode && !reportId && reports.length > 1;
+  const selectedReport = showTrend
+    ? undefined
+    : shownReports.find((r) => r.id === reportId) || shownReports[0];
+
+  const selectedTest = testCode
+    ? tests.find(({ key }) => key === testToken(testCode))
+    : undefined;
+  const heading =
+    test && (canGroup || testCode)
+      ? {
+          title: testCode
+            ? testLabel(
+                selectedTest?.code ??
+                  reports[0]?.code ?? { code: testCode.code },
+              )
+            : t("all_diagnostic_reports"),
+          onBack: () => {
+            const { test: _test, reportId: _reportId, ...rest } = qParams;
+            setQueryParams(rest);
+          },
+        }
+      : undefined;
 
   const handleSelectAll = async (checked: boolean) => {
     let data = reportsData;
@@ -369,29 +576,39 @@ export const DiagnosticReportsTab = ({
     if (isMobile) setIsDrawerOpen(false);
   };
 
-  const handleActivityDefinitionChange = (
-    newActivityDefinition: string | undefined,
-  ) => {
-    if (newActivityDefinition) {
-      setQueryParams({ ...qParams, activityDefinition: newActivityDefinition });
-    } else {
-      const { activityDefinition: _activityDefinition, ...rest } = qParams;
-      setQueryParams(rest);
-    }
+  const handleTestClick = (selected: DiagnosticReportTest) => {
+    const { reportId: _reportId, ...rest } = qParams;
+    // Without a report, a repeated test shows its results side by side
+    setQueryParams(
+      selected.count === 1
+        ? { ...rest, test: selected.key, reportId: selected.latest?.id }
+        : { ...rest, test: selected.key },
+    );
   };
 
-  if (!isLoading && reports.length === 0) {
+  const handleShowTrend = () => {
+    const { reportId: _reportId, ...rest } = qParams;
+    setQueryParams(rest);
+    if (isMobile) setIsDrawerOpen(false);
+  };
+
+  const handleShowAll = () => {
+    setQueryParams({
+      ...qParams,
+      test: ALL_REPORTS,
+      reportId: selectedReport?.id,
+    });
+  };
+
+  if (!isLoading && shownReports.length === 0 && !(showTests && tests.length)) {
     return (
       <EmptyState
         title={t("no_diagnostic_reports_found")}
         description={t("no_diagnostic_reports_found_description")}
         action={
-          activityDefinition ? (
-            <Button
-              variant="outline"
-              onClick={() => handleActivityDefinitionChange(undefined)}
-            >
-              {t("remove_filter")}
+          heading && testCode ? (
+            <Button variant="outline" onClick={heading.onBack}>
+              {t("diagnostic_report_back_to_tests")}
             </Button>
           ) : undefined
         }
@@ -400,22 +617,38 @@ export const DiagnosticReportsTab = ({
     );
   }
 
+  const leftPanel = showTests ? (
+    <TestsPanel
+      tests={tests}
+      isLoading={testsQuery.isLoading}
+      selectedReportId={selectedReport?.id}
+      onTestClick={handleTestClick}
+      onShowAll={handleShowAll}
+    />
+  ) : (
+    <ReportsPanel
+      reports={reports}
+      isLoading={isLoadingList}
+      isFetchingNextPage={isFetchingNextPage}
+      hasNextPage={!!hasNextPage}
+      selectedReportId={selectedReport?.id}
+      onReportClick={handleReportClick}
+      scrollRef={ref}
+      selection={selection}
+      heading={heading}
+      overview={
+        testCode && reports.length > 1
+          ? { isActive: showTrend, onClick: handleShowTrend }
+          : undefined
+      }
+      dateFirst={!!testCode}
+    />
+  );
+
   return (
     <div className="flex flex-col md:flex-row h-full">
       <div className="hidden md:flex md:w-1/4 flex-col gap-3 pt-1 md:h-full md:overflow-y-auto pr-3">
-        <LeftPanel
-          reports={reports}
-          isLoading={isLoading}
-          isFetchingNextPage={isFetchingNextPage}
-          hasNextPage={!!hasNextPage}
-          selectedReportId={selectedReport?.id}
-          selectedActivityDefinition={activityDefinition}
-          facilityId={facilityId || ""}
-          onReportClick={handleReportClick}
-          onActivityDefinitionChange={handleActivityDefinitionChange}
-          scrollRef={ref}
-          selection={selection}
-        />
+        {leftPanel}
       </div>
 
       {isMobile && (
@@ -434,19 +667,7 @@ export const DiagnosticReportsTab = ({
                 </DrawerTitle>
               </DrawerHeader>
               <DrawerBody className="flex min-h-0 p-2 flex-col pb-[env(safe-area-inset-bottom)]">
-                <LeftPanel
-                  reports={reports}
-                  isLoading={isLoading}
-                  isFetchingNextPage={isFetchingNextPage}
-                  hasNextPage={!!hasNextPage}
-                  selectedReportId={selectedReport?.id}
-                  selectedActivityDefinition={activityDefinition}
-                  facilityId={facilityId || ""}
-                  onReportClick={handleReportClick}
-                  onActivityDefinitionChange={handleActivityDefinitionChange}
-                  scrollRef={ref}
-                  selection={selection}
-                />
+                {leftPanel}
               </DrawerBody>
             </DrawerContent>
           </Drawer>
@@ -459,16 +680,62 @@ export const DiagnosticReportsTab = ({
           <div className="space-y-4 p-3">
             {isLoading ? (
               <CardListSkeleton count={1} />
+            ) : showTrend ? (
+              <section aria-labelledby={trendHeadingId} className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h3
+                    id={trendHeadingId}
+                    className="text-base font-semibold [overflow-wrap:anywhere]"
+                  >
+                    {heading?.title}
+                  </h3>
+                  {selectedTest?.count !== undefined && (
+                    <span className="text-sm text-muted-foreground">
+                      {t("diagnostic_report_result_count", {
+                        count: selectedTest.count,
+                      })}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {t("diagnostic_report_results_over_time_hint")}
+                </p>
+                <DiagnosticReportTrendTable
+                  runs={reports}
+                  patientId={patientId}
+                  encounterId={encounterId}
+                  onOpenRun={(id) =>
+                    setQueryParams({ ...qParams, reportId: id })
+                  }
+                  showObservationHistory={showObservationHistory}
+                  hasMore={!!hasNextPage}
+                  isLoadingMore={isFetchingNextPage}
+                  onLoadMore={() => fetchNextPage()}
+                />
+              </section>
             ) : (
               selectedReport && (
-                <DiagnosticReportDetailCard
-                  reportId={selectedReport.id}
-                  patientId={patientId}
-                  facilityId={facilityId}
-                  embedded={embedded}
-                  encounterId={encounterId}
-                  showObservationHistory={showObservationHistory}
-                />
+                <>
+                  {testCode && reports.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-2 h-7 px-2 text-muted-foreground md:hidden"
+                      onClick={handleShowTrend}
+                    >
+                      <ArrowLeft aria-hidden="true" />
+                      {t("diagnostic_report_results_over_time")}
+                    </Button>
+                  )}
+                  <DiagnosticReportDetailCard
+                    reportId={selectedReport.id}
+                    patientId={patientId}
+                    facilityId={facilityId}
+                    embedded={embedded}
+                    encounterId={encounterId}
+                    showObservationHistory={showObservationHistory}
+                  />
+                </>
               )
             )}
           </div>

@@ -96,6 +96,9 @@ test.describe("Diagnostic report observation history", () => {
       await page.route(`${reportsUrl}?*`, (route) =>
         route.fulfill({ json: { count: 1, results: [report] } }),
       );
+      await page.route(`${reportsUrl}get_unique_reports/?*`, (route) =>
+        route.fulfill({ json: [report.code] }),
+      );
       await page.route(`${reportsUrl}${report.id}/`, (route) =>
         route.fulfill({ json: report }),
       );
