@@ -79,22 +79,21 @@ export default function EncounterPrescriptions({
   const searchQuery = search.trim().toLowerCase();
 
   // A search looks through the whole encounter, not only the page on screen:
-  // it reads all the medications of the encounter and keeps the prescriptions
-  // with a match. Medications entered in error are hidden, so they do not
-  // count.
+  // it reads all the orders of the encounter (nutritional products too, as the
+  // prescriptions show them) and keeps the prescriptions with a match. Orders
+  // entered in error are hidden, so they do not count.
   const {
     data: encounterMedications,
     isLoading: isSearching,
     isError: searchFailed,
     refetch: retrySearch,
   } = useQuery({
-    queryKey: ["medication_requests", patientId, encounterId, "all"],
+    queryKey: ["medication_requests", patientId, encounterId, "all-products"],
     queryFn: query.paginated(medicationRequestApi.list, {
       pathParams: { patientId },
       queryParams: {
         encounter: encounterId,
         facility: facilityId,
-        medications_only: true,
       },
     }),
     enabled: !!searchQuery,
@@ -157,7 +156,7 @@ export default function EncounterPrescriptions({
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder={t("search_medications")}
+            placeholder={t("search")}
             disabled={!hasPrescriptions}
           />
         </div>

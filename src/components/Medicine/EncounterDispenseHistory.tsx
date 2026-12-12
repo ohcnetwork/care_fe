@@ -111,7 +111,7 @@ export default function EncounterDispenseHistory({
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder={t("search_medications")}
+            placeholder={t("search")}
             disabled={!hasDispenses}
           />
         </div>

@@ -9,6 +9,7 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -221,7 +222,7 @@ export default function FacilityOrganizationView({
   );
 
   return (
-    <div className="space-y-4 mx-auto max-w-4xl md:px-2">
+    <div className="space-y-4">
       <div className="flex flex-col flex-wrap sm:flex-row sm:items-center sm:justify-between w-full gap-4">
         <div className="relative w-full sm:w-72 max-w-full">
           <CareIcon
@@ -368,11 +369,10 @@ export default function FacilityOrganizationView({
               </div>
             </>
           ) : (
-            <Card className="col-span-full">
-              <CardContent className="p-6 text-center text-gray-500">
-                {t("no_departments_teams_found")}
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={<Building className="size-6 text-primary" />}
+              title={t("no_departments_teams_found")}
+            />
           )}
           {children && children.count > resultsPerPage && (
             <div className="flex justify-center">
