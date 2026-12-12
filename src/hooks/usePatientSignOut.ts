@@ -1,23 +1,24 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { LocalStorageKeys } from "@/common/constants";
-
-import { navigate } from "@/lib/router/navigate";
-
-const getRedirectURL = () => {
-  return new URLSearchParams(window.location.search).get("redirect");
-};
+import { useAuthContext } from "@/hooks/useAuthUser";
+import { clearSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
 export const usePatientSignOut = () => {
-  const signOut = useCallback(async () => {
-    localStorage.removeItem(LocalStorageKeys.patientTokenKey);
-    localStorage.removeItem("selectedPatient");
+  const { endSessionKeepingDrafts } = useAuthContext();
+  const queryClient = useQueryClient();
 
-    const redirectURL = getRedirectURL();
-    navigate({
-      href: redirectURL ? `/login?redirect=${redirectURL}` : "/login",
-    });
-  }, []);
+  const signOut = useCallback(async () => {
+    clearSelectedPatientId();
+    const patientQueries = [["patients"], ["appointment"]];
+    await Promise.all(
+      patientQueries.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+    );
+    await endSessionKeepingDrafts();
+    patientQueries.forEach((queryKey) =>
+      queryClient.removeQueries({ queryKey }),
+    );
+  }, [endSessionKeepingDrafts, queryClient]);
 
   return signOut;
 };

@@ -1,5 +1,5 @@
 import { TFunction } from "i18next";
-import { CalendarDays, Hospital } from "lucide-react";
+import { CalendarDays, Home, Hospital } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { NavMain, NavigationLink } from "@/components/ui/sidebar/nav-main";
@@ -14,32 +14,23 @@ function generatePatientLinks(
 ): NavigationLink[] {
   if (!selectedUser) return [];
 
-  const { geo_organization } = selectedUser;
-  let parentOrganization = geo_organization?.parent;
-  while (parentOrganization?.parent) {
-    if (parentOrganization.level_cache === 1) {
-      break;
-    }
-    parentOrganization = parentOrganization.parent;
-  }
-
-  const queryParams = new URLSearchParams();
-
-  if (parentOrganization) {
-    queryParams.set("organization", String(parentOrganization?.id));
-  }
-
   return [
     {
-      id: "patient.appointments",
-      name: t("appointments"),
+      id: "patient.home",
+      name: t("home"),
       url: "/patient/home",
+      icon: <Home />,
+    },
+    {
+      id: "patient.visits",
+      name: t("visits"),
+      url: "/patient/visits",
       icon: <CalendarDays />,
     },
     {
       id: "patient.nearby_facilities",
       name: t("nearby_facilities"),
-      url: `/nearby_facilities/?${queryParams.toString()}`,
+      url: "/facilities",
       icon: <Hospital />,
     },
   ];

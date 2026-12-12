@@ -1,65 +1,111 @@
-import dayjs from "dayjs";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { House, LogIn, LogOut, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
-
-import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { Avatar } from "@/components/Common/Avatar";
-
+import { useAuthContext } from "@/hooks/useAuthUser";
+import useBreakpoints from "@/hooks/useBreakpoints";
 import { usePatientSignOut } from "@/hooks/usePatientSignOut";
+import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
+
+import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
 
 import { LocalStorageKeys } from "@/common/constants";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
-import { ButtonLink } from "@/components/Common/ButtonLink";
-import { TokenData } from "@/types/otp/otp";
+import publicPatientApi from "@/types/emr/patient/publicPatientApi";
+import { isPatientTokenActive } from "@/Utils/patientToken";
+import query from "@/Utils/request/query";
 
 export const LoginHeader = () => {
   const { t } = useTranslation();
   const signOut = usePatientSignOut();
+  const { patientToken: tokenData } = useAuthContext();
+  const isSignedIn = isPatientTokenActive(tokenData);
 
-  const tokenData: TokenData = JSON.parse(
-    localStorage.getItem(LocalStorageKeys.patientTokenKey) || "{}",
+  const { data: patients } = useQuery({
+    queryKey: ["patients", tokenData],
+    queryFn: query(publicPatientApi.list, {
+      headers: { Authorization: `Bearer ${tokenData?.token}` },
+      // An expired token must not send a public page to "session expired".
+      silent: true,
+    }),
+    enabled: isSignedIn,
+    retry: false,
+  });
+  const patientList = patients?.results ?? [];
+  const [selectedId] = useSelectedPatientId();
+  const selected =
+    patientList.find((patient) => patient.id === selectedId) ?? patientList[0];
+  const isDesktop = useBreakpoints({ default: false, md: true });
+
+  const trigger = !selected ? (
+    <Button variant="outline" size="sm" aria-label={t("account")}>
+      <UserRound />
+    </Button>
+  ) : isDesktop ? (
+    <Button
+      variant="outline"
+      aria-label={selected.name}
+      className="h-10 max-w-56 gap-2 rounded-xl pr-3 pl-1"
+    >
+      <SidebarUserAvatar name={selected.name} />
+      <span className="truncate">{selected.name.split(" ")[0]}</span>
+    </Button>
+  ) : (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={selected.name}
+      className="size-10 rounded-xl p-1"
+    >
+      <SidebarUserAvatar name={selected.name} />
+    </Button>
   );
 
-  const isLoggedIn =
-    tokenData.token &&
-    Object.keys(tokenData).length > 0 &&
-    dayjs(tokenData.createdAt).isAfter(dayjs().subtract(14, "minutes"));
-
-  if (isLoggedIn) {
+  if (isSignedIn && tokenData) {
     return (
       <header className="w-full">
-        <div className="flex justify-end items-center gap-2">
-          <ButtonLink
-            variant="ghost"
-            className="text-sm font-medium hover:bg-gray-100 px-6"
-            to="/patient/home"
-          >
-            {t("home")}
-          </ButtonLink>
+        <div className="flex items-center justify-end">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Avatar name={"User"} className="size-7" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem className="text-xs text-gray-500">
-                <span className="font-medium">{tokenData.phoneNumber}</span>
+            <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-w-64 min-w-48">
+              <DropdownMenuLabel className="space-y-0.5 font-normal">
+                {selected && (
+                  <span className="block font-medium wrap-break-word text-foreground">
+                    {selected.name}
+                  </span>
+                )}
+                <span className="block tabular-nums text-muted-foreground">
+                  {tokenData.phoneNumber}
+                </span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/patient/home">
+                  <House />
+                  {t("home")}
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-red-600 focus:text-red-600 cursor-pointer"
-                onClick={signOut}
-              >
-                <CareIcon icon="l-signout" className="mr-2 size-4" />
+              <DropdownMenuItem asChild>
+                <Link to="/patient/profile">
+                  <UserRound />
+                  {t("profile")}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={signOut}>
+                <LogOut />
                 {t("sign_out")}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -71,14 +117,15 @@ export const LoginHeader = () => {
 
   return (
     <header className="w-full">
-      <div className="flex justify-end items-center">
+      <div className="flex items-center justify-end">
         <ButtonHrefLink
-          variant="ghost"
-          className="text-sm font-medium hover:bg-gray-100 rounded-full px-6"
+          variant="outline"
+          size="sm"
           href={`/login?mode=${
             localStorage.getItem(LocalStorageKeys.loginPreference) ?? "patient"
           }`}
         >
+          <LogIn />
           {t("sign_in")}
         </ButtonHrefLink>
       </div>

@@ -5,6 +5,7 @@ import {
   searchAppPath,
   searchBoolean,
   searchDate,
+  searchEnum,
   searchString,
 } from "@/lib/router/search/fields";
 
@@ -60,4 +61,15 @@ export const bookAppointmentSheetSearch = z.object({
 export const publicAppointmentPatientSearch = z.object({
   slotId: searchString(),
   reason: searchString(),
+  date: searchDate(),
 });
+
+export const publicBookingSearch = z.object({
+  step: searchEnum(["time", "patient", "confirm"] as const),
+  date: searchDate(),
+  slotId: searchString(),
+  patientId: searchString(),
+  reason: searchString(),
+});
+
+export type PublicBookingSearch = z.infer<typeof publicBookingSearch>;

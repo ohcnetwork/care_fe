@@ -1,4 +1,4 @@
-import dayjs from "dayjs";
+import { CalendarPlus } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -6,14 +6,13 @@ import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 import { Avatar } from "@/components/Common/Avatar";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 
+import { isPatientTokenActive } from "@/Utils/patientToken";
 import { formatName } from "@/Utils/utils";
-import { storeUserInLocalStorage } from "@/types/scheduling/schedule";
 import { PublicUserRead } from "@/types/user/user";
 
 interface Props {
@@ -27,49 +26,41 @@ export function FacilityUserCard({ user, className, facilityId }: Props) {
   const { patientToken: tokenData } = useAuthContext();
 
   const returnLink = useMemo(() => {
-    if (
-      tokenData &&
-      Object.keys(tokenData).length > 0 &&
-      dayjs(tokenData.createdAt).isAfter(dayjs().subtract(14, "minutes"))
-    ) {
-      return `/facility/${facilityId}/appointments/${user.id}/book-appointment`;
-    }
+    const booking = `/facility/${facilityId}/appointments/${user.id}/book-appointment`;
+    if (isPatientTokenActive(tokenData)) return booking;
     return `/facility/${facilityId}/appointments/${user.id}/otp/send`;
   }, [tokenData, facilityId, user.id]);
 
   return (
-    <Card className={cn("overflow-hidden bg-white", className)}>
-      <div className="flex flex-col justify-between h-full">
-        <div className="p-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <Avatar
-              imageUrl={user.profile_picture_url}
-              name={formatName(user, true)}
-              className="size-32 rounded-lg"
-            />
-
-            <div className="flex grow flex-col min-w-0">
-              <h3 className="truncate text-xl font-semibold">
-                {formatName(user)}
-              </h3>
-            </div>
-          </div>
+    <article
+      className={cn(
+        "flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md",
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="size-14 shrink-0">
+          <Avatar
+            imageUrl={user.profile_picture_url}
+            name={formatName(user, true)}
+            className="rounded-lg after:rounded-lg"
+          />
         </div>
-
-        <div className="mt-auto border-t border-gray-100 bg-gray-50 p-4">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-y-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                storeUserInLocalStorage(user);
-                navigate({ href: returnLink });
-              }}
-            >
-              {t("book_appointment")}
-            </Button>
-          </div>
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-semibold">
+            {formatName(user)}
+          </h3>
+          <p className="text-sm text-muted-foreground">{t("practitioner")}</p>
         </div>
       </div>
-    </Card>
+      <Button
+        variant="outline"
+        className="mt-auto w-full"
+        onClick={() => navigate({ href: returnLink })}
+      >
+        <CalendarPlus />
+        {t("book_appointment")}
+      </Button>
+    </article>
   );
 }

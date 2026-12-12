@@ -1,11 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
+
+import careConfig from "@careConfig";
 
 import RadioInput from "@/components/ui/RadioInput";
 import { Button } from "@/components/ui/button";
@@ -22,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import GovtOrganizationPicker from "@/components/Organization/GovtOrganizationPicker";
+import { isGeoOrganizationValid } from "@/components/Patient/PatientRegistration";
 
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import { usePatientContext } from "@/hooks/usePatientUser";
@@ -30,18 +34,18 @@ import { GENDERS, GENDER_TYPES } from "@/common/constants";
 import { validateName } from "@/common/validation";
 
 import mutate from "@/Utils/request/mutate";
+import query from "@/Utils/request/query";
 import { dateQueryString, goBack } from "@/Utils/utils";
 import validators from "@/Utils/validators";
 import { navigate } from "@/lib/router/navigate";
 import { PublicPatientRead } from "@/types/emr/patient/patient";
 import publicPatientApi from "@/types/emr/patient/publicPatientApi";
 import { Organization } from "@/types/organization/organization";
-import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
-import { PublicAppointment } from "@/types/scheduling/schedule";
+import organizationApi from "@/types/organization/organizationApi";
 
 type PatientRegistrationProps = {
-  facilityId: string;
-  staffId: string;
+  facilityId?: string;
+  staffId?: string;
 };
 
 export default function PublicPatientRegistration(
@@ -49,16 +53,20 @@ export default function PublicPatientRegistration(
 ) {
   const { staffId } = props;
   const { t } = useTranslation();
-  const { slotId, reason } = useSearch({
-    from: "/_patient/facility/$facilityId/appointments/$staffId/patient-registration",
-  });
+  const { slotId, reason, date } = useSearch({ strict: false });
+  const isBooking = !!(props.facilityId && staffId);
 
   const queryClient = useQueryClient();
 
   const goBackToPatientSelect = () => {
+    if (!isBooking) {
+      goBack("/patient/profile");
+      return;
+    }
     const search = new URLSearchParams();
     if (slotId) search.set("slotId", slotId);
     if (reason) search.set("reason", reason);
+    if (date) search.set("date", date);
     const query = search.toString();
     goBack(
       `/facility/${props.facilityId}/appointments/${staffId}/patient-select${query ? `?${query}` : ""}`,
@@ -67,10 +75,30 @@ export default function PublicPatientRegistration(
 
   const patientUserContext = usePatientContext();
   const tokenData = patientUserContext?.tokenData;
+  const title = isBooking
+    ? t("patient_registration")
+    : patientUserContext?.patients?.length
+      ? t("add_a_family_member")
+      : t("add_a_person");
 
   const [selectedGeoOrg, setSelectedGeoOrg] = useState<Organization | null>(
     null,
   );
+  const { minGeoOrganizationLevelsRequired, defaultGeoOrganization } =
+    careConfig.patientRegistration;
+  const isGeoOrgValid = (organization: Organization) =>
+    isGeoOrganizationValid(organization, {
+      required: minGeoOrganizationLevelsRequired == null,
+      requiredDepth: minGeoOrganizationLevelsRequired,
+    });
+  const { data: defaultGeoOrg } = useQuery({
+    queryKey: ["govt-organization", defaultGeoOrganization],
+    queryFn: query(organizationApi.getPublicOrganization, {
+      pathParams: { id: defaultGeoOrganization ?? "" },
+      silent: true,
+    }),
+    enabled: !!defaultGeoOrganization,
+  });
 
   const patientSchema = z
     .object({
@@ -84,7 +112,14 @@ export default function PublicPatientRegistration(
       age: z.string().optional(),
       date_of_birth: z.date().or(z.string()).optional(),
       pincode: validators().pincode,
-      geo_organization: z.string().min(1, t("organization_required")),
+      geo_organization: z.string().min(
+        1,
+        minGeoOrganizationLevelsRequired
+          ? t("govt_organization_required_depth_validation", {
+              depth: minGeoOrganizationLevelsRequired,
+            })
+          : t("organization_required"),
+      ),
       ageInputType: z.enum(["age", "date_of_birth"]),
     })
     .superRefine((data, ctx) => {
@@ -122,31 +157,11 @@ export default function PublicPatientRegistration(
     },
   });
 
-  const { mutate: createAppointment, isPending: isCreatingAppointment } =
-    useMutation({
-      mutationFn: mutate(PublicAppointmentApi.createAppointment, {
-        pathParams: { id: slotId ?? "" },
-        headers: {
-          Authorization: `Bearer ${tokenData.token}`,
-        },
-      }),
-      onSuccess: (data: PublicAppointment) => {
-        toast.success(t("appointment_created_success"));
-        queryClient.invalidateQueries({
-          queryKey: [
-            ["patients", tokenData.phoneNumber],
-            ["appointment", tokenData.phoneNumber],
-          ],
-        });
-        navigate({
-          to: "/facility/$facilityId/appointments/$appointmentId/success",
-          params: { facilityId: props.facilityId, appointmentId: data.id },
-          replace: true,
-        });
-      },
-    });
-
-  const { mutate: createPatient } = useMutation({
+  const {
+    mutate: createPatient,
+    isPending: isCreatingPatient,
+    isSuccess: isPatientCreated,
+  } = useMutation({
     mutationFn: mutate(publicPatientApi.create, {
       headers: {
         Authorization: `Bearer ${tokenData.token}`,
@@ -157,9 +172,22 @@ export default function PublicPatientRegistration(
       queryClient.invalidateQueries({
         queryKey: ["patients"],
       });
-      createAppointment({
-        patient: data.id,
-        note: reason ?? "",
+      patientUserContext?.setSelectedPatient(data);
+      if (!props.facilityId || !staffId) {
+        navigate({ to: "/patient/profile", replace: true });
+        return;
+      }
+      navigate({
+        to: "/facility/$facilityId/appointments/$staffId/book-appointment",
+        params: { facilityId: props.facilityId, staffId },
+        search: {
+          step: slotId ? "confirm" : "time",
+          slotId,
+          date,
+          reason,
+          patientId: data.id,
+        },
+        replace: true,
       });
     },
   });
@@ -180,8 +208,24 @@ export default function PublicPatientRegistration(
     createPatient(formattedData);
   });
 
+  // `isDirty` is true after empty fields report on mount, so count real changes.
+  const appliedDefaultGeoOrg = useRef(false);
+  const pickedGeoOrg = useRef(false);
+  useEffect(() => {
+    if (!defaultGeoOrg || appliedDefaultGeoOrg.current) return;
+    if (pickedGeoOrg.current) return;
+    appliedDefaultGeoOrg.current = true;
+    if (form.getValues("geo_organization")) return;
+    setSelectedGeoOrg(defaultGeoOrg);
+    if (isGeoOrgValid(defaultGeoOrg)) {
+      form.setValue("geo_organization", defaultGeoOrg.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultGeoOrg]);
+
+  const hasChanges = Object.keys(form.formState.dirtyFields).length > 0;
   useNavigationBlocker(
-    form.formState.isDirty && !isCreatingAppointment,
+    hasChanges && !isCreatingPatient && !isPatientCreated,
     t("unsaved_changes"),
   );
 
@@ -189,29 +233,32 @@ export default function PublicPatientRegistration(
 
   return (
     <>
-      <div className="container mx-auto p-4 max-w-4xl flex justify-start">
+      <div className="container mx-auto max-w-3xl px-4 pt-6">
         <Button
-          variant="outline"
-          className="border border-secondary-400"
+          variant="ghost"
+          size="sm"
           type="button"
           onClick={goBackToPatientSelect}
         >
-          <span className="text-sm underline">{t("back")}</span>
+          <ArrowLeft />
+          {t("back")}
         </Button>
       </div>
       <Form {...form}>
         <form onSubmit={onSubmit} className="mx-auto space-y-6">
-          <div className="container mx-auto p-4 max-w-3xl">
-            <h2 className="text-xl font-semibold">
-              {t("patient_registration")}
-            </h2>
-
-            <div className="mt-4 space-y-6 flex flex-col bg-white border border-gray-200/50 rounded-md p-8 shadow-md">
-              <span className="inline-block bg-primary-100 p-4 rounded-md w-full mb-4 text-primary-600 text-sm">
-                {t("phone_number_verified")}:{" "}
-                <span className="font-bold">{tokenData.phoneNumber}</span>
+          <div className="container mx-auto max-w-3xl p-4">
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+              {title}
+            </h1>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <ShieldCheck className="size-4 shrink-0 text-primary-700" />
+              {t("phone_number_verified")}:{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {tokenData.phoneNumber}
               </span>
+            </p>
 
+            <div className="mt-5 flex flex-col space-y-6 rounded-2xl border bg-card p-5 shadow-sm md:p-6">
               <FormField
                 control={form.control}
                 name="name"
@@ -340,7 +387,7 @@ export default function PublicPatientRegistration(
               </div>
             </div>
 
-            <div className="space-y-6 mt-12 flex-row bg-white border border-gray-200/50 rounded-md p-8 shadow-md">
+            <div className="mt-4 space-y-6 rounded-2xl border bg-card p-5 shadow-sm md:p-6">
               <FormField
                 control={form.control}
                 name="address"
@@ -389,14 +436,18 @@ export default function PublicPatientRegistration(
                       <GovtOrganizationPicker
                         ref={field.ref}
                         aria-invalid={!!fieldState.error}
-                        required
+                        required={minGeoOrganizationLevelsRequired == null}
+                        requiredDepth={minGeoOrganizationLevelsRequired}
                         authToken={tokenData.token}
                         value={selectedGeoOrg}
                         onChange={(organization) => {
+                          pickedGeoOrg.current = true;
                           setSelectedGeoOrg(organization);
-                          const isValid =
-                            !!organization && !organization.has_children;
-                          field.onChange(isValid ? organization.id : "");
+                          field.onChange(
+                            organization && isGeoOrgValid(organization)
+                              ? organization.id
+                              : "",
+                          );
                         }}
                       />
                     </FormControl>
@@ -407,23 +458,22 @@ export default function PublicPatientRegistration(
             </div>
           </div>
 
-          <div className="bg-secondary-200 pt-3 pb-8">
-            <div className="flex flex-row gap-2 justify-center sm:ml-64 mt-4">
+          <div className="sticky bottom-0 z-20 bg-linear-to-t from-soft-background via-soft-background to-transparent pt-4">
+            <div className="container mx-auto flex max-w-3xl items-center justify-end gap-3 px-4 py-3">
               <Button
-                variant="white"
-                className="sm:w-1/5"
+                variant="outline"
+                size="lg"
                 type="button"
                 onClick={goBackToPatientSelect}
               >
-                <span className="bg-linear-to-b from-white/15 to-transparent" />
                 {t("cancel")}
               </Button>
               <Button
-                variant="primary_gradient"
-                className="sm:w-1/5"
+                variant="primary"
+                size="lg"
                 type="submit"
+                disabled={isCreatingPatient}
               >
-                <span className="bg-linear-to-b from-white/15 to-transparent" />
                 {t("register_patient")}
               </Button>
             </div>
