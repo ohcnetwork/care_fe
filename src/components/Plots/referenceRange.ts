@@ -1,3 +1,5 @@
+import { addMonths, differenceInDays, isValid } from "date-fns";
+
 import type { Code } from "@/types/base/code/code";
 import type { Condition } from "@/types/base/condition/condition";
 import type { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
@@ -9,7 +11,7 @@ import type {
 } from "@/types/emr/observation/plotConfig";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import type { TagConfig } from "@/types/emr/tagConfig/tagConfig";
-import dayjs from "@/Utils/dayjs";
+import { completedMonths, parseDate } from "@/Utils/date";
 
 export type RangeSeverity = "normal" | "abnormal" | "critical";
 export type RangeDirection = "high" | "low";
@@ -69,17 +71,17 @@ function ageAt(
   unit: string = "years",
 ) {
   const born = patient?.date_of_birth
-    ? dayjs(patient.date_of_birth)
+    ? parseDate(patient.date_of_birth)
     : patient?.year_of_birth
-      ? dayjs(new Date(patient.year_of_birth, 0, 1))
+      ? new Date(patient.year_of_birth, 0, 1)
       : undefined;
-  if (!born?.isValid()) return undefined;
-  const at = dayjs(time);
-  const years = at.diff(born, "year");
-  const months = at.diff(born, "month");
+  if (!born || !isValid(born)) return undefined;
+  const at = new Date(time);
+  const months = completedMonths(at, born);
+  const years = Math.trunc(months / 12);
   if (unit === "months") return months;
   if (unit === "days") {
-    const days = at.diff(born.add(months, "month"), "day");
+    const days = differenceInDays(at, addMonths(born, months));
     return years * 365 + (months - years * 12) * 30 + days;
   }
   return years;

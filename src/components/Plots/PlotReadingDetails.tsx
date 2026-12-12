@@ -4,8 +4,7 @@ import { Badge } from "@/components/ui/badge";
 
 import { ObservationStatus } from "@/types/emr/observation/observation";
 import type { PlotGroup } from "@/types/emr/observation/plotConfig";
-import dayjs from "@/Utils/dayjs";
-import { formatName } from "@/Utils/utils";
+import { formatDateTime, formatName } from "@/Utils/utils";
 
 import { formatValue, normalRangeText } from "./plotAxis";
 import type { BalanceBucket } from "./plotBalance";
@@ -86,7 +85,7 @@ export function PlotReadingDetails({
       <div>
         <p className="font-semibold">{group.title}</p>
         <p className="text-xs text-muted-foreground">
-          {dayjs(time).format("ddd, D MMM YYYY · HH:mm")}
+          {formatDateTime(time, "EEE, d MMM yyyy · HH:mm")}
         </p>
       </div>
       <ul className="space-y-2.5">
