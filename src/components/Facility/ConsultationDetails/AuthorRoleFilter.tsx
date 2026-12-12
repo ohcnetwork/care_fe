@@ -21,7 +21,7 @@ export function AuthorRoleFilter({
   const id = useId();
 
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{t("author_role")}</Label>
       <OrgSelect
         id={id}
@@ -38,7 +38,7 @@ export function AuthorRoleFilter({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-auto px-0 py-1 text-xs"
+          className="h-auto self-start px-0 py-1 text-xs"
           disabled={disabled}
           onClick={() => onChange(undefined)}
         >
