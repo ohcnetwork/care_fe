@@ -159,7 +159,7 @@ export const SummaryPanelActionsTab = ({
               <CheckIcon />
               {encounterRequiresDischarge(selectedEncounter)
                 ? t("mark_for_discharge")
-                : t("mark_as_completed")}
+                : t("complete_encounter")}
             </Button>
           </div>
         )}
