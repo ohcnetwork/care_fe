@@ -8,7 +8,7 @@ import { DetectedIssueSeverityBadge } from "@/components/DetectedIssue/DetectedI
 import { DetectedIssueStatusBadge } from "@/components/DetectedIssue/DetectedIssueStatusBadge";
 
 import { DetectedIssueRead } from "@/types/emr/detectedIssue/detectedIssue";
-import { markdownToPlainText } from "@/Utils/markdown";
+import { hasMarkdownContent, markdownToPlainText } from "@/Utils/markdown";
 import { formatDateTime, formatName, relativeDate } from "@/Utils/utils";
 
 interface DetectedIssueRowProps {
@@ -31,7 +31,10 @@ export function DetectedIssueRow({
   } = DETECTED_ISSUE_SEVERITY_STYLES[issue.severity];
   // The note is markdown. A row is a button: it shows the note's text only,
   // so that the note's links do not nest in it.
-  const note = issue.note ? markdownToPlainText(issue.note) : "";
+  const note =
+    issue.note && hasMarkdownContent(issue.note)
+      ? markdownToPlainText(issue.note)
+      : "";
   return (
     <button
       type="button"

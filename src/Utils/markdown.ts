@@ -68,7 +68,10 @@ export function markdownToPlainText(content: string): string {
       token.type === "inline"
         ? (token.children ?? [])
             .map((child) =>
-              child.type === "text" || child.type === "code_inline"
+              // An image's content is its alt text.
+              child.type === "text" ||
+              child.type === "code_inline" ||
+              child.type === "image"
                 ? child.content
                 : child.type === "softbreak" || child.type === "hardbreak"
                   ? " "
