@@ -53,6 +53,7 @@ export default function MedicationRequestTable() {
     selectedEncounterId: encounterId,
     canWriteClinicalData: canWrite,
     canReadClinicalData: canAccess,
+    canReadPatientHistory,
     facilityId,
   } = useEncounter();
 
@@ -109,6 +110,7 @@ export default function MedicationRequestTable() {
             encounterId={encounterId}
             canWrite={canWrite}
             canAccess={canAccess}
+            canReadPatientHistory={canReadPatientHistory}
           />
         </TabsContent>
 
@@ -118,6 +120,7 @@ export default function MedicationRequestTable() {
             encounterId={encounterId}
             canWrite={canWrite}
             canAccess={canAccess}
+            canReadPatientHistory={canReadPatientHistory}
             productType={ProductKnowledgeType.nutritional_product}
           />
         </TabsContent>
