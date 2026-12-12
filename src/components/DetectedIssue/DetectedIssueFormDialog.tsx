@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 
+import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { invalidateDetectedIssues } from "@/components/DetectedIssue/detectedIssueQueries";
 import {
   DetectedIssuePickedRecord,
@@ -53,12 +54,14 @@ import {
   DetectedIssueStatus,
 } from "@/types/emr/detectedIssue/detectedIssue";
 import detectedIssueApi from "@/types/emr/detectedIssue/detectedIssueApi";
+import { hasMarkdownContent } from "@/Utils/markdown";
 import mutate from "@/Utils/request/mutate";
 
 interface FormValues {
   category: DetectedIssueCategory;
   severity: DetectedIssueSeverity;
   status: DetectedIssueStatus;
+  note: string;
 }
 
 interface DetectedIssueFormDialogProps {
@@ -100,6 +103,7 @@ export function DetectedIssueFormDialog({
           error: t("field_required"),
         }),
         status: z.enum(DETECTED_ISSUE_STATUSES),
+        note: z.string(),
       }),
     [t],
   );
@@ -109,6 +113,7 @@ export function DetectedIssueFormDialog({
       category: issue?.category,
       severity: issue?.severity,
       status: issue?.status ?? "active",
+      note: issue?.note ?? "",
     },
   });
 
@@ -152,13 +157,21 @@ export function DetectedIssueFormDialog({
   });
   const isPending = create.isPending || update.isPending;
 
-  const onSubmit = (values: FormValues) => {
+  const onSubmit = ({ note: rawNote, ...values }: FormValues) => {
+    // The note is markdown. One with only formatting, such as an empty list,
+    // says nothing.
+    const note = markdownNote(rawNote);
     if (issue) {
-      update.mutate(values);
+      // Send the note only when it changed, so that an issue without one
+      // keeps none. An empty string clears it.
+      update.mutate(
+        note === markdownNote(issue.note ?? "") ? values : { ...values, note },
+      );
       return;
     }
     create.mutate({
       ...values,
+      ...(note && { note }),
       encounter: encounterId,
       resources: records.map(({ resource_type, resource_id }) => ({
         resource_type,
@@ -265,6 +278,23 @@ export function DetectedIssueFormDialog({
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="note"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("note")}</FormLabel>
+                  <RichTextEditor
+                    label={t("note")}
+                    placeholder={t("detected_issue_note_placeholder")}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isPending}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {!issue && (
               <section
                 aria-label={t("detected_issue_linked_records")}
@@ -359,4 +389,8 @@ export function DetectedIssueFormDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function markdownNote(markdown: string) {
+  return hasMarkdownContent(markdown) ? markdown.trim() : "";
 }

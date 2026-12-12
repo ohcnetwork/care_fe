@@ -60,6 +60,29 @@ function tokensHaveContent(tokens: Token[]): boolean {
   });
 }
 
+/** The text of a note without its formatting, on one line, for a preview. */
+export function markdownToPlainText(content: string): string {
+  const blocks: string[] = [];
+  for (const token of richTextMarkdown.parse(content, {})) {
+    const text =
+      token.type === "inline"
+        ? (token.children ?? [])
+            .map((child) =>
+              child.type === "text" || child.type === "code_inline"
+                ? child.content
+                : child.type === "softbreak" || child.type === "hardbreak"
+                  ? " "
+                  : "",
+            )
+            .join("")
+        : token.type === "code_block" || token.type === "fence"
+          ? token.content
+          : "";
+    if (text.trim()) blocks.push(text);
+  }
+  return blocks.join(" ").replace(/\s+/g, " ").trim();
+}
+
 /** Formatting-only lists, headings, quotes, and dividers are not report content. */
 export function hasMarkdownContent(content: string): boolean {
   return tokensHaveContent(richTextMarkdown.parse(content, {}));
