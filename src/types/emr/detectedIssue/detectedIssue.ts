@@ -198,6 +198,8 @@ export interface DetectedIssueRead {
   status: DetectedIssueStatus;
   category: DetectedIssueCategory;
   severity: DetectedIssueSeverity;
+  /** Free text about the issue: what was found and why it needs review. */
+  note: string | null;
   patient: string;
   encounter: string;
   created_date: string;
@@ -215,6 +217,7 @@ export interface DetectedIssueCreate {
   status: DetectedIssueStatus;
   category: DetectedIssueCategory;
   severity: DetectedIssueSeverity;
+  note?: string | null;
   encounter: string;
   resources?: DetectedIssueResourceCreate[];
 }
@@ -227,6 +230,9 @@ export interface DetectedIssueResourceLookup {
   resource_ids: string[];
 }
 
-export type DetectedIssueUpdate = Partial<
+export interface DetectedIssueUpdate extends Partial<
   Pick<DetectedIssueCreate, "status" | "category" | "severity">
->;
+> {
+  /** The server does not take null here: an empty string clears the note. */
+  note?: string;
+}

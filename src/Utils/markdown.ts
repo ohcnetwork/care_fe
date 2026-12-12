@@ -60,6 +60,36 @@ function tokensHaveContent(tokens: Token[]): boolean {
   });
 }
 
+/** The text of inline tokens. An image's text is its alt text, parsed into its children. */
+function inlineText(tokens: Token[]): string {
+  return tokens
+    .map((token) =>
+      token.type === "text" || token.type === "code_inline"
+        ? token.content
+        : token.type === "image"
+          ? inlineText(token.children ?? [])
+          : token.type === "softbreak" || token.type === "hardbreak"
+            ? " "
+            : "",
+    )
+    .join("");
+}
+
+/** The text of a note without its formatting, on one line, for a preview. */
+export function markdownToPlainText(content: string): string {
+  const blocks: string[] = [];
+  for (const token of richTextMarkdown.parse(content, {})) {
+    const text =
+      token.type === "inline"
+        ? inlineText(token.children ?? [])
+        : token.type === "code_block" || token.type === "fence"
+          ? token.content
+          : "";
+    if (text.trim()) blocks.push(text);
+  }
+  return blocks.join(" ").replace(/\s+/g, " ").trim();
+}
+
 /** Formatting-only lists, headings, quotes, and dividers are not report content. */
 export function hasMarkdownContent(content: string): boolean {
   return tokensHaveContent(richTextMarkdown.parse(content, {}));

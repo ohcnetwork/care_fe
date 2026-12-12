@@ -8,6 +8,7 @@ import { DetectedIssueSeverityBadge } from "@/components/DetectedIssue/DetectedI
 import { DetectedIssueStatusBadge } from "@/components/DetectedIssue/DetectedIssueStatusBadge";
 
 import { DetectedIssueRead } from "@/types/emr/detectedIssue/detectedIssue";
+import { hasMarkdownContent, markdownToPlainText } from "@/Utils/markdown";
 import { formatDateTime, formatName, relativeDate } from "@/Utils/utils";
 
 interface DetectedIssueRowProps {
@@ -28,6 +29,12 @@ export function DetectedIssueRow({
     tile,
     edge,
   } = DETECTED_ISSUE_SEVERITY_STYLES[issue.severity];
+  // The note is markdown. A row is a button: it shows the note's text only,
+  // so that the note's links do not nest in it.
+  const note =
+    issue.note && hasMarkdownContent(issue.note)
+      ? markdownToPlainText(issue.note)
+      : "";
   return (
     <button
       type="button"
@@ -52,6 +59,11 @@ export function DetectedIssueRow({
         <span className="block text-sm font-semibold break-words text-foreground">
           {t(`detected_issue_category__${issue.category}`)}
         </span>
+        {note && (
+          <span className="mt-0.5 line-clamp-2 text-xs break-words text-muted-foreground">
+            {note}
+          </span>
+        )}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           <DetectedIssueSeverityBadge severity={issue.severity} />
           {issue.status !== "active" && (

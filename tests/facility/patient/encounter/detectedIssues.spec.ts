@@ -29,6 +29,7 @@ interface IssueOptions {
   category: string;
   severity: "high" | "moderate" | "low";
   status?: "draft" | "active";
+  note?: string;
   /** The records the issue is about. */
   resources?: { resource_type: string; resource_id: string }[];
 }
@@ -45,7 +46,7 @@ test.describe("Encounter detected issues", () => {
 
   const createIssue = async (
     request: APIRequestContext,
-    { category, severity, status = "active", resources }: IssueOptions,
+    { category, severity, status = "active", note, resources }: IssueOptions,
   ): Promise<string> =>
     (
       await send(
@@ -56,6 +57,7 @@ test.describe("Encounter detected issues", () => {
           category,
           severity,
           status,
+          note,
           encounter: encounterId,
           resources,
         },
@@ -113,6 +115,7 @@ test.describe("Encounter detected issues", () => {
   test("reports an issue, records what was done and resolves it", async ({
     page,
   }) => {
+    const note = `Two orders of the same drug ${faker.string.alphanumeric(8)}`;
     const mitigation = `Stopped the duplicate order ${faker.string.alphanumeric(8)}`;
     const resolution = `Reviewed with the pharmacist ${faker.string.alphanumeric(8)}`;
     const issues = page.getByRole("region", { name: "Issues", exact: true });
@@ -143,6 +146,11 @@ test.describe("Encounter detected issues", () => {
         .getByRole("option", { name: "Duplicate therapy alert", exact: true })
         .click();
       await dialog.getByRole("radio", { name: "High", exact: true }).click();
+      // The rich-text editor loads lazily, in place of a disabled text box.
+      const noteEditor = dialog.getByRole("textbox", { name: "Note" });
+      await expect(noteEditor).toBeEditable();
+      await noteEditor.pressSequentially(note);
+      await expect(noteEditor).toHaveText(note);
       await dialog
         .getByRole("button", { name: "Report issue", exact: true })
         .click();
@@ -158,6 +166,12 @@ test.describe("Encounter detected issues", () => {
       await expect(
         issues.getByRole("button", { name: /Duplicate therapy alert/ }),
       ).toHaveAttribute("aria-current", "true");
+      await expect(
+        issues.getByRole("button", { name: /Duplicate therapy alert/ }),
+      ).toContainText(note);
+      await expect(
+        detail.getByRole("region", { name: "Note", exact: true }),
+      ).toHaveText(note);
     });
 
     await test.step("Record a mitigation", async () => {
@@ -565,6 +579,76 @@ test.describe("Encounter detected issues", () => {
       "Active",
       "Not done",
     ]);
+  });
+
+  test("shows the markdown note of an issue, and edits and clears it", async ({
+    page,
+    request,
+  }) => {
+    const finding = `Dose above the weight limit ${faker.string.alphanumeric(8)}`;
+    const edited = `Weight rechecked; dose still high ${faker.string.alphanumeric(8)}`;
+    const issueId = await createIssue(request, {
+      category: "DOSEH",
+      severity: "low",
+      note: `**${finding}**\n\n- Recheck weight\n- Review dose`,
+    });
+    const issues = page.getByRole("region", { name: "Issues", exact: true });
+    const row = issues.getByRole("button", { name: /High dose alert/ });
+    const detail = page.getByRole("article", {
+      name: "High dose alert",
+      exact: true,
+    });
+    const note = detail.getByRole("region", { name: "Note", exact: true });
+
+    await page.goto(encounterUrl("detected_issues", `?issue=${issueId}`));
+
+    await test.step("The note shows its formatting; the row, its text", async () => {
+      await expect(note.locator("strong")).toHaveText(finding);
+      await expect(note.getByRole("listitem")).toHaveText([
+        "Recheck weight",
+        "Review dose",
+      ]);
+      await expect(row).toContainText(`${finding} Recheck weight Review dose`);
+      await expect(row).not.toContainText("**");
+    });
+
+    const editNote = async (current: string, value: string) => {
+      await detail.getByRole("button", { name: "More Actions" }).click();
+      await page.getByRole("menuitem", { name: "Edit issue" }).click();
+      const form = page.getByRole("dialog", {
+        name: "Edit issue",
+        exact: true,
+      });
+      const editor = form.getByRole("textbox", { name: "Note", exact: true });
+      // The editor loads lazily, in place of a disabled text box.
+      await expect(editor).toBeEditable();
+      await expect(editor).toContainText(current);
+      // fill() selects via a DOM range that Lexical may not have synced on a
+      // busy main thread; its own select-all updates it synchronously.
+      await editor.press("ControlOrMeta+a");
+      await editor.press("Backspace");
+      await expect(editor).toHaveText("");
+      if (value) {
+        await editor.pressSequentially(value);
+        await expect(editor).toHaveText(value);
+      }
+      await form
+        .getByRole("button", { name: "Save Changes", exact: true })
+        .click();
+      await expect(form).toBeHidden();
+    };
+
+    await test.step("Edit the note", async () => {
+      await editNote(finding, edited);
+      await expect(note).toHaveText(edited);
+      await expect(row).toContainText(edited);
+    });
+
+    await test.step("Clear the note", async () => {
+      await editNote(edited, "");
+      await expect(note).toBeHidden();
+      await expect(row).not.toContainText(edited);
+    });
   });
 
   test("is read-only once the encounter has ended", async ({

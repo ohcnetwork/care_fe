@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -35,6 +34,8 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 
+import { RichTextEditor } from "@/components/Common/RichTextEditor";
+import { DetectedIssueFormRecords } from "@/components/DetectedIssue/DetectedIssueFormRecords";
 import { invalidateDetectedIssues } from "@/components/DetectedIssue/detectedIssueQueries";
 import {
   DetectedIssuePickedRecord,
@@ -53,12 +54,14 @@ import {
   DetectedIssueStatus,
 } from "@/types/emr/detectedIssue/detectedIssue";
 import detectedIssueApi from "@/types/emr/detectedIssue/detectedIssueApi";
+import { hasMarkdownContent } from "@/Utils/markdown";
 import mutate from "@/Utils/request/mutate";
 
 interface FormValues {
   category: DetectedIssueCategory;
   severity: DetectedIssueSeverity;
   status: DetectedIssueStatus;
+  note: string;
 }
 
 interface DetectedIssueFormDialogProps {
@@ -89,6 +92,9 @@ export function DetectedIssueFormDialog({
   const [records, setRecords] =
     useState<DetectedIssuePickedRecord[]>(initialRecords);
   const [picking, setPicking] = useState(false);
+  // The note as the form loaded it. A refetch of the issue while the dialog
+  // is open must not make an untouched note look edited.
+  const [initialNote] = useState(() => markdownNote(issue?.note ?? ""));
 
   const formSchema = useMemo(
     () =>
@@ -100,6 +106,7 @@ export function DetectedIssueFormDialog({
           error: t("field_required"),
         }),
         status: z.enum(DETECTED_ISSUE_STATUSES),
+        note: z.string(),
       }),
     [t],
   );
@@ -109,6 +116,7 @@ export function DetectedIssueFormDialog({
       category: issue?.category,
       severity: issue?.severity,
       status: issue?.status ?? "active",
+      note: issue?.note ?? "",
     },
   });
 
@@ -152,13 +160,19 @@ export function DetectedIssueFormDialog({
   });
   const isPending = create.isPending || update.isPending;
 
-  const onSubmit = (values: FormValues) => {
+  const onSubmit = ({ note: rawNote, ...values }: FormValues) => {
+    // The note is markdown. One with only formatting, such as an empty list,
+    // says nothing.
+    const note = markdownNote(rawNote);
     if (issue) {
-      update.mutate(values);
+      // Send the note only when it changed, so that an issue without one
+      // keeps none. An empty string clears it.
+      update.mutate(note === initialNote ? values : { ...values, note });
       return;
     }
     create.mutate({
       ...values,
+      ...(note && { note }),
       encounter: encounterId,
       resources: records.map(({ resource_type, resource_id }) => ({
         resource_type,
@@ -265,67 +279,34 @@ export function DetectedIssueFormDialog({
                 </FormItem>
               )}
             />
-            {!issue && (
-              <section
-                aria-label={t("detected_issue_linked_records")}
-                className="space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-medium">
-                      {t("detected_issue_linked_records")}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {t("detected_issue_linked_records_hint")}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
+            <FormField
+              control={form.control}
+              name="note"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("note")}</FormLabel>
+                  <RichTextEditor
+                    label={t("note")}
+                    placeholder={t("detected_issue_note_placeholder")}
+                    value={field.value}
+                    onChange={field.onChange}
                     disabled={isPending}
-                    onClick={() => setPicking(true)}
-                  >
-                    <Link2 aria-hidden="true" />
-                    {t("detected_issue_link_record")}
-                  </Button>
-                </div>
-                {records.length > 0 && (
-                  <ul className="divide-y divide-border rounded-md border border-border">
-                    {records.map((record) => (
-                      <li
-                        key={`${record.resource_type}:${record.resource_id}`}
-                        className="flex items-center gap-2 px-3 py-2"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium break-words">
-                            {record.title}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {t(`referral_resource_${record.resource_type}`)}
-                          </p>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={isPending}
-                          aria-label={t("detected_issue_unlink_named_record", {
-                            name: record.title,
-                          })}
-                          onClick={() =>
-                            setRecords((current) =>
-                              current.filter((item) => item !== record),
-                            )
-                          }
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {!issue && (
+              <DetectedIssueFormRecords
+                records={records}
+                disabled={isPending}
+                onLink={() => setPicking(true)}
+                onUnlink={(record) =>
+                  setRecords((current) =>
+                    current.filter((item) => item !== record),
+                  )
+                }
+              />
             )}
             <DialogFooter>
               <Button
@@ -359,4 +340,8 @@ export function DetectedIssueFormDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function markdownNote(markdown: string) {
+  return hasMarkdownContent(markdown) ? markdown.trim() : "";
 }
