@@ -9,6 +9,7 @@ interface ImportMetaEnv {
   readonly REACT_APP_STORE_API_URL?: string;
   readonly REACT_CARE_API_URL?: string;
   readonly REACT_CARE_URL_MAP?: string;
+  readonly REACT_MFE_REGISTERED_COMPONENTS?: string;
   readonly REACT_OHCN_URL?: string;
   readonly REACT_MAIN_LOGO?: string;
   readonly REACT_STATE_LOGO?: string;

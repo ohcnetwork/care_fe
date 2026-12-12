@@ -81,8 +81,14 @@ Behavior:
 - Duplicate exported component names are still rejected so registration keys stay
   unambiguous.
 
-This is a build-time setting. Changing it requires restarting the Vite dev server
-or rebuilding the production bundle.
+The build's value sets which components the build can register: it wraps only
+those, and changing it requires restarting the Vite dev server or rebuilding.
+A deployment can set the value again in `runtime-env.js` (see
+[Runtime configuration](runtime-configuration.md)) to choose which of those it
+registers, without a rebuild. Components it leaves out render without the
+wrapper. The [prebuilt bundles](prebuilt-bundles.md) are built with `*`. Names
+in `runtime-env.js` are not checked against the components: a misspelled name
+registers nothing.
 
 ## Runtime Override Flow
 
