@@ -4,7 +4,10 @@ import { Badge } from "@/components/ui/badge";
 
 import { cn } from "@/lib/utils";
 
-import { sanitizeStylingClasses } from "@/components/QuestionnaireV2/form/engine/sanitizeStylingClasses";
+import {
+  sanitizeStylingClasses,
+  stackColumnsOnMobile,
+} from "@/components/QuestionnaireV2/form/engine/sanitizeStylingClasses";
 import { countLeafQuestions } from "@/components/QuestionnaireV2/shared/questionTree";
 
 import type { Question } from "@/types/questionnaire/question";
@@ -40,8 +43,8 @@ export function SectionCard({
   const decorationClasses = sanitizeStylingClasses(
     question.styling_metadata?.classes,
   );
-  const containerClasses = sanitizeStylingClasses(
-    question.styling_metadata?.containerClasses,
+  const containerClasses = stackColumnsOnMobile(
+    sanitizeStylingClasses(question.styling_metadata?.containerClasses),
   );
 
   const renderChildren = () =>
