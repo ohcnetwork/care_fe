@@ -60,24 +60,28 @@ function tokensHaveContent(tokens: Token[]): boolean {
   });
 }
 
+/** The text of inline tokens. An image's text is its alt text, parsed into its children. */
+function inlineText(tokens: Token[]): string {
+  return tokens
+    .map((token) =>
+      token.type === "text" || token.type === "code_inline"
+        ? token.content
+        : token.type === "image"
+          ? inlineText(token.children ?? [])
+          : token.type === "softbreak" || token.type === "hardbreak"
+            ? " "
+            : "",
+    )
+    .join("");
+}
+
 /** The text of a note without its formatting, on one line, for a preview. */
 export function markdownToPlainText(content: string): string {
   const blocks: string[] = [];
   for (const token of richTextMarkdown.parse(content, {})) {
     const text =
       token.type === "inline"
-        ? (token.children ?? [])
-            .map((child) =>
-              // An image's content is its alt text.
-              child.type === "text" ||
-              child.type === "code_inline" ||
-              child.type === "image"
-                ? child.content
-                : child.type === "softbreak" || child.type === "hardbreak"
-                  ? " "
-                  : "",
-            )
-            .join("")
+        ? inlineText(token.children ?? [])
         : token.type === "code_block" || token.type === "fence"
           ? token.content
           : "";
