@@ -257,7 +257,7 @@ export function coerceStructuredFillValue(
 
   try {
     const errors =
-      mergeRows && data.length === 0
+      (mergeRows && data.length === 0) || type === "medication_request"
         ? []
         : (definition.validate?.(data, question.id, !!question.required) ?? []);
     if (errors.length) {
