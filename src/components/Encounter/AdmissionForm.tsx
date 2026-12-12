@@ -2,6 +2,7 @@ import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { isBefore, startOfToday } from "date-fns";
 import { AlertCircle, ChevronRight, ExternalLink, Plus } from "lucide-react";
 import { Fragment, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -23,6 +24,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormMessage,
@@ -499,6 +501,11 @@ export function AdmissionForm({
                       />
                     </FormControl>
                     <FormMessage />
+                    {isBefore(new Date(field.value), startOfToday()) && (
+                      <FormDescription className="text-amber-700">
+                        {t("date_in_past")}
+                      </FormDescription>
+                    )}
                   </FormItem>
                 )}
               />
