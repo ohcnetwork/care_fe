@@ -135,6 +135,58 @@ test.describe("Patient profile on a phone", () => {
       page.getByRole("heading", { name: second.name, level: 2 }),
     ).toBeVisible();
   });
+
+  test("the tab bar shows on the tab pages and hides on a visit", async ({
+    page,
+    request,
+  }) => {
+    const facilityId = getFacilityId();
+    const staffId = await getStaffId(request);
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    const patient = await createPublicPatient(request, session, area.leaf.id);
+    const { slots } = await createPublicSlots(
+      request,
+      facilityId,
+      staffId,
+      session,
+    );
+    await bookPublicSlot(request, session, slots[0].id, patient.id);
+    await usePatientToken(page, session);
+
+    await page.goto("/patient/home");
+    const tabs = page.getByRole("navigation", { name: "Patient Care" });
+    await expect(tabs).toBeVisible();
+
+    await tabs.getByRole("link", { name: "Visits" }).click();
+    await expect(page).toHaveURL(/\/patient\/visits$/);
+    await expect(tabs.getByRole("link", { name: "Visits" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    await page
+      .getByRole("link", { name: /^View Details:/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/patient\/visits\/[^/]+$/);
+    await expect(tabs).toHaveCount(0);
+  });
+
+  test("Log Out on the profile page ends the session", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+
+    await page.goto("/patient/profile");
+    await page.getByRole("button", { name: "Log Out" }).click();
+
+    await expect(page).toHaveURL(/\/login\?mode=patient/);
+  });
 });
 
 test.describe("Patient home and visits", () => {
@@ -259,11 +311,11 @@ test.describe("Patient home and visits", () => {
     );
     await page.getByRole("tab", { name: /Upcoming\s*1/ }).click();
     await expect(
-      page.getByRole("button", { name: /^View Details:/ }),
+      page.getByRole("link", { name: /^View Details:/ }),
     ).toHaveCount(1);
   });
 
-  test("a number without people gets a plain welcome", async ({
+  test("a number without people is asked to register one", async ({
     page,
     request,
   }) => {
@@ -271,9 +323,27 @@ test.describe("Patient home and visits", () => {
 
     await page.goto("/patient/home");
 
+    await expect(page).toHaveURL(/\/patient\/select-profile$/);
     await expect(
-      page.getByRole("heading", { name: "Welcome back!" }),
+      page.getByRole("heading", {
+        name: "No one is registered on this number yet",
+      }),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log Out" })).toBeVisible();
+    await page.getByRole("link", { name: "Register Patient" }).click();
+    await expect(page).toHaveURL(/\/patient\/profile\/add$/);
+  });
+
+  test("Log Out works for a number without people", async ({
+    page,
+    request,
+  }) => {
+    await signInAsPatient(page, request);
+
+    await page.goto("/patient/select-profile");
+    await page.getByRole("button", { name: "Log Out" }).click();
+
+    await expect(page).toHaveURL(/\/login\?mode=patient/);
   });
 
   test("the sidebar links home, visits and facilities", async ({
@@ -293,6 +363,41 @@ test.describe("Patient home and visits", () => {
     await expect(
       sidebar(page).getByRole("link", { name: "Nearby Facilities" }),
     ).toHaveAttribute("href", "/facilities");
+  });
+});
+
+test.describe("Patient records", () => {
+  test("the status filter of each tab stays in the URL", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+
+    await page.goto("/patient/records");
+    await expect(page.getByText("No reports yet")).toBeVisible();
+
+    await page.getByRole("button", { name: "Ready" }).click();
+    await expect(page).toHaveURL(/report_status=ready/);
+
+    await page.getByRole("tab", { name: /Prescriptions/ }).click();
+    await page.getByRole("button", { name: "Active" }).click();
+    await expect(page).toHaveURL(/tab=prescriptions/);
+    await expect(page).toHaveURL(/prescription_status=active/);
+    await expect(page).toHaveURL(/report_status=ready/);
+    await expect(page.getByText("No matches found")).toBeVisible();
+
+    await page.getByRole("button", { name: "Show all" }).click();
+    await expect(page).not.toHaveURL(/prescription_status/);
+    await expect(page.getByText("No prescriptions yet")).toBeVisible();
+
+    await page.getByRole("tab", { name: /Reports/ }).click();
+    await expect(page.getByRole("button", { name: "Ready" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });
 

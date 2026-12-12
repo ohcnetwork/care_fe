@@ -3,20 +3,58 @@ import dayjs from "dayjs";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
+import { silentUnlessSignedOut } from "@/pages/Patient/records/usePatientRecords";
+
 import query from "@/Utils/request/query";
 import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import {
   AppointmentFinalStatuses,
+  AppointmentStatus,
   PublicAppointment,
 } from "@/types/scheduling/schedule";
 
+/** Upcoming until the end of its day: clinics run late. */
 function isScheduled(appointment: PublicAppointment) {
-  const start = dayjs(appointment.token_slot.start_datetime);
-  if (dayjs().isBefore(start)) return true;
-  return (
-    !AppointmentFinalStatuses.includes(appointment.status) &&
-    dayjs().isBefore(start.endOf("day"))
+  if (AppointmentFinalStatuses.includes(appointment.status)) return false;
+  return dayjs().isBefore(
+    dayjs(appointment.token_slot.start_datetime).endOf("day"),
   );
+}
+
+const CALLED_OFF_STATUSES: AppointmentStatus[] = [
+  AppointmentStatus.CANCELLED,
+  AppointmentStatus.RESCHEDULED,
+  AppointmentStatus.ENTERED_IN_ERROR,
+];
+
+/** Called off before its day. A visit seen early stays a past visit. */
+function isCancelledAhead(appointment: PublicAppointment) {
+  return (
+    CALLED_OFF_STATUSES.includes(appointment.status) &&
+    dayjs().isBefore(appointment.token_slot.start_datetime)
+  );
+}
+
+export function useAllPatientAppointments() {
+  const tokenData = usePatientContext()?.tokenData;
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["appointment", tokenData?.phoneNumber],
+    queryFn: query(PublicAppointmentApi.getAppointments, {
+      headers: {
+        Authorization: `Bearer ${tokenData?.token}`,
+      },
+      silent: silentUnlessSignedOut,
+    }),
+    enabled: !!tokenData?.token,
+  });
+  return {
+    data,
+    appointments: data?.results,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  };
 }
 
 export function usePatientAppointments() {
@@ -24,15 +62,7 @@ export function usePatientAppointments() {
   const selectedPatient = patient?.selectedPatient;
   const tokenData = patient?.tokenData;
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["appointment", tokenData?.phoneNumber],
-    queryFn: query(PublicAppointmentApi.getAppointments, {
-      headers: {
-        Authorization: `Bearer ${tokenData?.token}`,
-      },
-    }),
-    enabled: !!tokenData?.token,
-  });
+  const { data, isLoading, isError, refetch } = useAllPatientAppointments();
 
   const appointments = data?.results
     .filter((appointment) => appointment?.patient.id == selectedPatient?.id)
@@ -49,7 +79,10 @@ export function usePatientAppointments() {
     selectedPatient,
     tokenData,
     // Most recent first.
-    past: appointments?.filter((item) => !isScheduled(item)).reverse(),
+    past: appointments
+      ?.filter((item) => !isScheduled(item) && !isCancelledAhead(item))
+      .reverse(),
+    cancelled: appointments?.filter(isCancelledAhead),
     // Soonest first.
     scheduled: appointments?.filter(isScheduled),
   };

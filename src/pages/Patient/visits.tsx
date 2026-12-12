@@ -23,18 +23,25 @@ import {
 
 function AppointmentList({
   appointments,
+  cancelled = [],
   empty,
 }: {
   appointments: PublicAppointment[] | undefined;
+  cancelled?: PublicAppointment[];
   empty: ReactNode;
 }) {
-  if (!appointments?.length) {
+  const { t } = useTranslation();
+  if (!appointments?.length && !cancelled.length) {
     return empty;
   }
 
+  const groups = groupAppointmentsByMonth(appointments ?? []);
+  if (cancelled.length)
+    groups.push({ label: t("cancelled"), items: cancelled });
+
   return (
     <div className="space-y-6">
-      {groupAppointmentsByMonth(appointments).map((group) => (
+      {groups.map((group) => (
         <section key={group.label} className="space-y-2.5">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {group.label}
@@ -63,8 +70,15 @@ function CountPill({ count }: { count: number }) {
 
 export default function PatientVisits() {
   const { t } = useTranslation();
-  const { selectedPatient, scheduled, past, isLoading, isError, refetch } =
-    usePatientAppointments();
+  const {
+    selectedPatient,
+    scheduled,
+    past,
+    cancelled,
+    isLoading,
+    isError,
+    refetch,
+  } = usePatientAppointments();
   const [{ tab }] = useQueryParams(patientVisitsSearch);
   const patientContext = usePatientContext();
   const isPatientsError = !!patientContext?.isPatientsError;
@@ -123,14 +137,16 @@ export default function PatientVisits() {
         />
       ) : (
         <Tabs key={tab} defaultValue={tab ?? "scheduled"}>
-          <TabsList>
+          <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="scheduled">
               {t("upcoming")}
               <CountPill count={scheduled?.length ?? 0} />
             </TabsTrigger>
             <TabsTrigger value="history">
               {t("past")}
-              <CountPill count={past?.length ?? 0} />
+              <CountPill
+                count={(past?.length ?? 0) + (cancelled?.length ?? 0)}
+              />
             </TabsTrigger>
           </TabsList>
           <TabsContent value="scheduled" className="mt-4">
@@ -155,6 +171,7 @@ export default function PatientVisits() {
           <TabsContent value="history" className="mt-4">
             <AppointmentList
               appointments={past}
+              cancelled={cancelled}
               empty={
                 <EmptyState
                   className="rounded-xl border border-dashed bg-card"

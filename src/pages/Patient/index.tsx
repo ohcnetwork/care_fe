@@ -4,8 +4,10 @@ import {
   CalendarCheck,
   CalendarPlus,
   CalendarX,
+  FileText,
   History,
   Hospital,
+  Pill,
 } from "lucide-react";
 import { ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,16 +24,21 @@ import { usePatientContext } from "@/hooks/usePatientUser";
 import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
 import { navigate } from "@/lib/router/navigate";
-import { AppointmentFinalStatuses } from "@/types/scheduling/schedule";
 
 import {
   NextAppointmentCard,
   PatientAppointmentRow,
 } from "./components/PatientAppointments";
+import { prescribedMedicines } from "./records/prescriptionDisplay";
+import {
+  usePatientPrescription,
+  usePatientPrescriptions,
+} from "./records/usePatientRecords";
 import { usePatientAppointments } from "./usePatientAppointments";
 
 const UPCOMING_LIMIT = 3;
 const RECENT_LIMIT = 3;
+const LATEST_MEDICINES_LIMIT = 3;
 
 function greetingKey() {
   const hour = dayjs().hour();
@@ -41,32 +48,30 @@ function greetingKey() {
 }
 
 const actionTileClass =
-  "flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs transition-[box-shadow,border-color] sm:p-4 hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-14 items-center gap-2.5 rounded-xl border bg-card px-3 shadow-xs transition-[box-shadow,border-color] md:h-auto md:gap-3 md:p-4 hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function ActionTileContent({
   icon,
   title,
+  shortTitle = title,
   description,
-  iconClassName,
 }: {
   icon: ReactNode;
   title: string;
+  shortTitle?: string;
   description: string;
-  iconClassName: string;
 }) {
   return (
     <>
-      <span
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5",
-          iconClassName,
-        )}
-      >
+      <span className="flex shrink-0 items-center justify-center [&_svg]:size-5">
         {icon}
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-sm font-semibold sm:text-base">{title}</span>
-        <span className="hidden text-sm text-muted-foreground sm:block">
+        <span className="truncate text-[15px] font-semibold md:hidden">
+          {shortTitle}
+        </span>
+        <span className="hidden font-semibold md:block">{title}</span>
+        <span className="hidden text-sm text-muted-foreground md:block">
           {description}
         </span>
       </span>
@@ -74,31 +79,92 @@ function ActionTileContent({
   );
 }
 
+const listPanelLinkClass = "text-sm font-medium text-primary hover:underline";
+
 function ListPanel({
   title,
-  linkLabel,
-  linkTab,
+  action,
   children,
 }: {
-  title: string;
-  linkLabel: string;
-  linkTab: "scheduled" | "history";
+  title: ReactNode;
+  action: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
       <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <Link
-          to="/patient/visits"
-          search={{ tab: linkTab }}
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          {linkLabel}
-        </Link>
+        {action}
       </div>
       <div className="divide-y">{children}</div>
     </section>
+  );
+}
+
+function LatestPrescriptionPanel() {
+  const { t } = useTranslation();
+  // The list comes newest first.
+  const latest = usePatientPrescriptions().data?.results[0];
+  const { data: prescription } = usePatientPrescription(latest?.id);
+
+  if (!latest || !prescription) return null;
+  const medications = prescribedMedicines(prescription, t);
+  if (medications.length === 0) return null;
+  const shown = medications.slice(0, LATEST_MEDICINES_LIMIT);
+
+  return (
+    <ListPanel
+      title={t("patient_home_latest_prescription", {
+        date: dayjs(prescription.created_date).format("DD MMM YYYY"),
+      })}
+      action={
+        <Link
+          to="/patient/records/prescriptions/$prescriptionId"
+          params={{ prescriptionId: prescription.id }}
+          className={listPanelLinkClass}
+        >
+          {t("view")}
+        </Link>
+      }
+    >
+      <div className="divide-y">
+        {shown.map((medication) => (
+          <span
+            key={medication.id}
+            className="flex w-full items-center gap-3 px-4 py-3 text-left"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span
+                className={cn(
+                  "wrap-break-word text-sm font-semibold",
+                  medication.inactiveStatus && "text-muted-foreground",
+                )}
+              >
+                {medication.name}
+              </span>
+              {medication.dosages[0] && (
+                <span className="wrap-break-word text-xs text-muted-foreground">
+                  {[
+                    medication.dosages[0].dose,
+                    medication.dosages[0].when,
+                    medication.dosages[0].duration,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
+            </span>
+          </span>
+        ))}
+      </div>
+      {medications.length > shown.length && (
+        <p className="px-4 py-2.5 text-xs text-muted-foreground">
+          {t("patient_home_more_medicines", {
+            count: medications.length - shown.length,
+          })}
+        </p>
+      )}
+    </ListPanel>
   );
 }
 
@@ -121,12 +187,12 @@ function HomeSkeleton() {
         {[0, 1].map((tile) => (
           <div
             key={tile}
-            className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs sm:p-4"
+            className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs md:p-4"
           >
             <Skeleton className="bg-gray-200 size-10 shrink-0 rounded-lg" />
             <div className="flex-1 space-y-2">
               <Skeleton className="bg-gray-200 h-4 w-3/4" />
-              <Skeleton className="bg-gray-200 hidden h-3 w-full sm:block" />
+              <Skeleton className="bg-gray-200 hidden h-3 w-full md:block" />
             </div>
           </div>
         ))}
@@ -142,14 +208,14 @@ export default function PatientPortalHome() {
   const patientContext = usePatientContext();
   const [storedPatientId] = useSelectedPatientId();
   const patients = patientContext?.patients;
-  const askForPatient = !!patients && patients.length > 1 && !storedPatientId;
+  const askForPatient =
+    !!patients &&
+    (patients.length === 0 || (patients.length > 1 && !storedPatientId));
   const isPatientsError = !!patientContext?.isPatientsError;
   const isLoadingPatients = !patientContext?.patients && !isPatientsError;
   const isLoadingPage = isLoadingPatients || isLoading;
 
-  const next = scheduled?.find(
-    (appointment) => !AppointmentFinalStatuses.includes(appointment.status),
-  );
+  const next = scheduled?.[0];
   const upcoming = (scheduled ?? [])
     .filter((appointment) => appointment !== next)
     .slice(0, UPCOMING_LIMIT);
@@ -182,10 +248,6 @@ export default function PatientPortalHome() {
             </h1>
           )}
         </div>
-        <ButtonLink variant="primary" size="lg" to="/facilities">
-          <CalendarPlus />
-          {t("book_appointment")}
-        </ButtonLink>
       </header>
 
       {isPatientsError ? (
@@ -225,34 +287,60 @@ export default function PatientPortalHome() {
               icon={<CalendarCheck className="size-6 text-primary-700" />}
               title={t("patient_home_no_upcoming_title")}
               description={t("patient_home_no_upcoming_description")}
+              // Booking shows only when nothing is upcoming.
+              action={
+                <ButtonLink variant="primary" size="lg" to="/facilities">
+                  <CalendarPlus />
+                  {t("book_appointment")}
+                </ButtonLink>
+              }
             />
           )}
 
           <section
             aria-label={t("quick_actions")}
-            className="grid grid-cols-2 gap-3"
+            className="grid grid-cols-2 gap-2 md:gap-3"
           >
-            <Link
-              to="/facilities"
-              className={cn(actionTileClass, "hover:border-sky-200")}
-            >
+            <Link to="/facilities" className={actionTileClass}>
               <ActionTileContent
-                icon={<Hospital />}
+                icon={<Hospital className="text-sky-700" strokeWidth={1.5} />}
                 title={t("nearby_facilities")}
-                iconClassName="bg-sky-100 text-sky-700"
+                shortTitle={t("facilities")}
                 description={t("patient_home_nearby_description")}
               />
             </Link>
             <Link
               to="/patient/visits"
               search={{ tab: "history" }}
-              className={cn(actionTileClass, "hover:border-amber-200")}
+              className={actionTileClass}
             >
               <ActionTileContent
-                icon={<History />}
+                icon={<History className="text-purple-700" strokeWidth={1.5} />}
                 title={t("visit_history")}
-                iconClassName="bg-amber-100 text-amber-700"
+                shortTitle={t("history")}
                 description={t("patient_home_visits_description")}
+              />
+            </Link>
+            <Link
+              to="/patient/records"
+              search={{ tab: "reports" }}
+              className={actionTileClass}
+            >
+              <ActionTileContent
+                icon={<FileText className="text-pink-600" strokeWidth={1.5} />}
+                title={t("reports")}
+                description={t("patient_home_reports_description")}
+              />
+            </Link>
+            <Link
+              to="/patient/records"
+              search={{ tab: "prescriptions" }}
+              className={actionTileClass}
+            >
+              <ActionTileContent
+                icon={<Pill className="text-teal-700" strokeWidth={1.5} />}
+                title={t("prescriptions")}
+                description={t("patient_home_prescriptions_description")}
               />
             </Link>
           </section>
@@ -267,8 +355,15 @@ export default function PatientPortalHome() {
               {upcoming.length > 0 && (
                 <ListPanel
                   title={t("also_coming_up")}
-                  linkLabel={t("view_all")}
-                  linkTab="scheduled"
+                  action={
+                    <Link
+                      to="/patient/visits"
+                      search={{ tab: "scheduled" }}
+                      className={listPanelLinkClass}
+                    >
+                      {t("view_all")}
+                    </Link>
+                  }
                 >
                   {upcoming.map((appointment) => (
                     <PatientAppointmentRow
@@ -281,8 +376,15 @@ export default function PatientPortalHome() {
               {recent.length > 0 && (
                 <ListPanel
                   title={t("recent_visits")}
-                  linkLabel={t("view_history")}
-                  linkTab="history"
+                  action={
+                    <Link
+                      to="/patient/visits"
+                      search={{ tab: "history" }}
+                      className={listPanelLinkClass}
+                    >
+                      {t("view_history")}
+                    </Link>
+                  }
                 >
                   {recent.map((appointment) => (
                     <PatientAppointmentRow
@@ -294,6 +396,8 @@ export default function PatientPortalHome() {
               )}
             </div>
           )}
+
+          <LatestPrescriptionPanel />
         </>
       )}
     </div>

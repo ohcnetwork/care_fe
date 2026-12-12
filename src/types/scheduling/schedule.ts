@@ -269,6 +269,8 @@ export type Appointment = AppointmentBase & {
 
 export type PublicAppointment = AppointmentBase & {
   patient: PublicPatientRead;
+  // `{}` until the patient has been seen.
+  associated_encounter?: { id?: string };
 };
 
 export type AppointmentRead = Appointment & {

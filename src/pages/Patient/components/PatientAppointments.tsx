@@ -1,12 +1,13 @@
+import { Link } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { Building2, ChevronRight, Clock } from "lucide-react";
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 import {
   APPOINTMENT_STATUS_COLORS,
@@ -14,23 +15,6 @@ import {
   formatScheduleResourceName,
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
-
-import AppointmentDialog from "./AppointmentDialog";
-
-function useAppointmentDialog(appointment: PublicAppointment) {
-  const [open, setOpen] = useState(false);
-  return {
-    openDialog: () => setOpen(true),
-    dialog: (
-      <AppointmentDialog
-        setAppointmentDialogOpen={setOpen}
-        appointment={appointment}
-        open={open}
-        onOpenChange={setOpen}
-      />
-    ),
-  };
-}
 
 function DateBlock({
   appointment,
@@ -124,7 +108,6 @@ export function NextAppointmentCard({
   appointment: PublicAppointment;
 }) {
   const { t } = useTranslation();
-  const { openDialog, dialog } = useAppointmentDialog(appointment);
   const start = dayjs(appointment.token_slot.start_datetime);
 
   return (
@@ -132,7 +115,6 @@ export function NextAppointmentCard({
       aria-labelledby="next-appointment"
       className="@container relative overflow-hidden rounded-2xl border bg-linear-to-br from-primary-50/80 via-card to-card p-5 shadow-sm md:p-6"
     >
-      {dialog}
       <div className="flex flex-col gap-5 @2xl:flex-row @2xl:items-stretch">
         <div className="flex items-center gap-4 @2xl:contents">
           <DateBlock appointment={appointment} size="lg" />
@@ -175,9 +157,14 @@ export function NextAppointmentCard({
               </span>
             </div>
           )}
-          <Button variant="outline" size="lg" onClick={openDialog}>
+          <ButtonLink
+            variant="outline"
+            size="lg"
+            to="/patient/visits/$appointmentId"
+            params={{ appointmentId: appointment.id }}
+          >
             {t("view_details")}
-          </Button>
+          </ButtonLink>
         </div>
       </div>
     </section>
@@ -190,33 +177,29 @@ export function PatientAppointmentRow({
   appointment: PublicAppointment;
 }) {
   const { t } = useTranslation();
-  const { openDialog, dialog } = useAppointmentDialog(appointment);
   const start = dayjs(appointment.token_slot.start_datetime);
   const isPast = dayjs().isAfter(start);
 
   return (
-    <>
-      {dialog}
-      <button
-        type="button"
-        onClick={openDialog}
-        aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY")}`}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-      >
-        <DateBlock appointment={appointment} size="sm" />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="wrap-break-word text-sm font-semibold">
-            {formatScheduleResourceName(appointment)}
-          </span>
-          <span className="wrap-break-word text-xs text-muted-foreground">
-            {isPast
-              ? appointment.facility?.name
-              : `${start.format("hh:mm a")} · ${appointment.facility?.name}`}
-          </span>
+    <Link
+      to="/patient/visits/$appointmentId"
+      params={{ appointmentId: appointment.id }}
+      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY")}`}
+      className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+    >
+      <DateBlock appointment={appointment} size="sm" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="wrap-break-word text-sm font-semibold">
+          {formatScheduleResourceName(appointment)}
         </span>
-        <StatusBadge appointment={appointment} />
-      </button>
-    </>
+        <span className="wrap-break-word text-xs text-muted-foreground">
+          {isPast
+            ? appointment.facility?.name
+            : `${start.format("hh:mm a")} · ${appointment.facility?.name}`}
+        </span>
+      </span>
+      <StatusBadge appointment={appointment} />
+    </Link>
   );
 }
 
@@ -226,38 +209,32 @@ export function PatientAppointmentCard({
   appointment: PublicAppointment;
 }) {
   const { t } = useTranslation();
-  const { openDialog, dialog } = useAppointmentDialog(appointment);
   const start = dayjs(appointment.token_slot.start_datetime);
 
   return (
-    <>
-      {dialog}
-      <button
-        type="button"
-        onClick={openDialog}
-        aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY, hh:mm a")}`}
-        className="group flex w-full min-w-0 items-center gap-4 rounded-xl border bg-card p-3 text-left shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
-      >
-        <DateBlock appointment={appointment} showWeekday />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex min-w-0 items-start gap-2">
-            <p className="min-w-0 wrap-break-word font-semibold">
-              {formatScheduleResourceName(appointment)}
-            </p>
-            <StatusBadge appointment={appointment} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t(appointment.resource_type, { count: 1 })}
+    <Link
+      to="/patient/visits/$appointmentId"
+      params={{ appointmentId: appointment.id }}
+      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY, hh:mm a")}`}
+      className="group flex w-full min-w-0 items-center gap-4 rounded-xl border bg-card p-3 text-left shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+    >
+      <DateBlock appointment={appointment} showWeekday />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 items-start gap-2">
+          <p className="min-w-0 wrap-break-word font-semibold">
+            {formatScheduleResourceName(appointment)}
           </p>
-          <div className="flex flex-col gap-x-4 gap-y-1 text-sm text-muted-foreground sm:flex-row sm:items-center">
-            <MetaItem icon={<Clock />}>{timeRange(appointment)}</MetaItem>
-            <MetaItem icon={<Building2 />}>
-              {appointment.facility?.name}
-            </MetaItem>
-          </div>
+          <StatusBadge appointment={appointment} />
         </div>
-        <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-      </button>
-    </>
+        <p className="text-xs text-muted-foreground">
+          {t(appointment.resource_type, { count: 1 })}
+        </p>
+        <div className="flex flex-col gap-x-4 gap-y-1 text-sm text-muted-foreground sm:flex-row sm:items-center">
+          <MetaItem icon={<Clock />}>{timeRange(appointment)}</MetaItem>
+          <MetaItem icon={<Building2 />}>{appointment.facility?.name}</MetaItem>
+        </div>
+      </div>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </Link>
   );
 }

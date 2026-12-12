@@ -436,9 +436,12 @@ test.describe("Rescheduling and cancelling", () => {
 
     await page.goto("/patient/visits");
     await page
-      .getByRole("button", { name: /^View Details:/ })
+      .getByRole("link", { name: /^View Details:/ })
       .first()
       .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/patient/visits/${appointment.id}$`),
+    );
     await page.getByRole("button", { name: "Cancel Appointment" }).click();
     await page.getByRole("button", { name: "Yes, cancel" }).click();
 

@@ -92,6 +92,13 @@ export const patientVisitsSearch = z.object({
   tab: searchEnum(["scheduled", "history"] as const),
 });
 
+/** The records page of the patient portal. */
+export const patientRecordsSearch = z.object({
+  tab: searchEnum(["reports", "prescriptions"] as const),
+  report_status: searchEnum(["ready", "processing"] as const),
+  prescription_status: searchEnum(["active", "completed"] as const),
+});
+
 /** The clinical history page of a patient. */
 export const clinicalHistoryPageSearch = z.object({
   /** The page that opened the history. The close button goes back to it. */

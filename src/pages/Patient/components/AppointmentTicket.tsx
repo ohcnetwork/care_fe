@@ -1,5 +1,5 @@
 import { format, isAfter } from "date-fns";
-import { CalendarPlus, Clock, Share2 } from "lucide-react";
+import { Building2, CalendarPlus, Share2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -49,11 +49,10 @@ function downloadCalendarFile(appointment: PublicAppointment, title: string) {
 
 interface Props {
   appointment: PublicAppointment;
-  inDialog?: boolean;
   className?: string;
 }
 
-export function AppointmentTicket({ appointment, inDialog, className }: Props) {
+export function AppointmentTicket({ appointment, className }: Props) {
   const { t } = useTranslation();
 
   const doctor = formatScheduleResourceName(appointment);
@@ -87,53 +86,64 @@ export function AppointmentTicket({ appointment, inDialog, className }: Props) {
 
   return (
     <div className={cn("space-y-4", className)}>
-      <section
-        className={cn(
-          "flex gap-6 rounded-2xl border bg-card p-6 max-sm:flex-col",
-          inDialog ? "shadow-xs" : "shadow-md",
-        )}
-      >
-        <div className="min-w-0 flex-1 space-y-4">
-          <div>
-            <p className="text-xs text-muted-foreground">{t("patient_name")}</p>
-            <p className="font-semibold">{appointment.patient.name}</p>
-            <p className="text-sm text-muted-foreground">
-              <PatientAge patient={appointment.patient} /> ·{" "}
-              {t(`GENDER__${appointment.patient.gender}`)}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t("practitioner")}</p>
-            <p className="font-semibold">{doctor}</p>
-          </div>
-          <div className="space-y-1 border-t pt-4">
-            <p className="font-semibold">
+      <section className="overflow-hidden rounded-2xl border bg-card shadow-md sm:flex">
+        <div className="min-w-0 flex-1 space-y-5 p-5 sm:p-6">
+          <div className="space-y-1">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {appointment.token_slot.availability.name}
             </p>
-            <p className="text-sm text-muted-foreground">{when}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="font-mono text-2xl font-bold tracking-tight tabular-nums">
+              {format(start, "hh:mm a")} –{" "}
+              {format(appointment.token_slot.end_datetime, "hh:mm a")}
+            </p>
+            <p className="font-mono text-sm text-muted-foreground">
+              {format(start, "EEEE, d MMMM yyyy")}
+            </p>
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Building2 aria-hidden="true" className="size-4 shrink-0" />
               {appointment.facility.name}
             </p>
           </div>
+          <dl className="grid grid-cols-2 gap-4">
+            <div className="min-w-0">
+              <dt className="text-xs text-muted-foreground">
+                {t("patient_name")}
+              </dt>
+              <dd className="font-semibold wrap-break-word">
+                {appointment.patient.name}
+              </dd>
+              <dd className="text-sm text-muted-foreground">
+                <PatientAge patient={appointment.patient} /> ·{" "}
+                {t(`GENDER__${appointment.patient.gender}`)}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-xs text-muted-foreground">
+                {t("practitioner")}
+              </dt>
+              <dd className="font-semibold wrap-break-word">{doctor}</dd>
+            </div>
+          </dl>
           {appointment.note && (
-            <div className="border-t pt-4">
+            <div className="rounded-lg bg-muted/60 px-3 py-2.5">
               <p className="text-xs text-muted-foreground">{t("note")}</p>
-              <p className="whitespace-pre-wrap text-sm">{appointment.note}</p>
+              <p className="text-sm whitespace-pre-wrap">{appointment.note}</p>
             </div>
           )}
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2 max-sm:items-start">
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t-2 border-dashed bg-muted/30 p-5 sm:border-t-0 sm:border-l-2 sm:p-6">
+          <QRCodeSVG
+            value={appointment.patient.id}
+            size={128}
+            aria-label={t("patient_qr_code")}
+            className="rounded-md bg-white p-2"
+          />
           <p className="text-xs text-muted-foreground">
             {t("booking_reference")}
           </p>
           <p className="font-mono text-lg font-bold tracking-wider">
             {bookingReference(appointment)}
           </p>
-          <QRCodeSVG
-            value={appointment.patient.id}
-            size={112}
-            aria-label={t("patient_qr_code")}
-          />
           {appointment.token && (
             <p className="text-sm">
               {t("token_no")}{" "}
@@ -146,37 +156,33 @@ export function AppointmentTicket({ appointment, inDialog, className }: Props) {
       </section>
 
       {isUpcoming && (
-        <>
-          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() =>
-                downloadCalendarFile(
-                  appointment,
-                  t("appointment_with", { name: doctor }),
-                )
-              }
-            >
-              <CalendarPlus />
-              {t("add_to_calendar")}
-            </Button>
-            <Button variant="outline" size="lg" onClick={share}>
-              <Share2 />
-              {t("share")}
-            </Button>
-          </div>
-
-          <div className="flex gap-3 rounded-2xl border bg-muted/30 p-5">
-            <Clock className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div className="space-y-1">
-              <p className="font-semibold">{t("reach_early_title")}</p>
-              <p className="text-sm text-muted-foreground">
-                {t("reach_early_description")}
-              </p>
-            </div>
-          </div>
-        </>
+        <div className="flex gap-3 sm:grid sm:grid-cols-2">
+          <Button
+            variant="outline"
+            size="lg"
+            className="max-sm:flex-1"
+            onClick={() =>
+              downloadCalendarFile(
+                appointment,
+                t("appointment_with", { name: doctor }),
+              )
+            }
+          >
+            <CalendarPlus />
+            {t("add_to_calendar")}
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            aria-label={t("share")}
+            title={t("share")}
+            className="max-sm:size-11 max-sm:p-0"
+            onClick={share}
+          >
+            <Share2 />
+            <span className="max-sm:sr-only">{t("share")}</span>
+          </Button>
+        </div>
       )}
     </div>
   );

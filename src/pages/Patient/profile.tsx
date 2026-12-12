@@ -4,6 +4,7 @@ import {
   Hash,
   Home,
   Info,
+  LogOut,
   MapPin,
   Phone,
   UserPlus,
@@ -25,6 +26,7 @@ import { ButtonLink } from "@/components/Common/ButtonLink";
 import { PatientAge } from "@/components/Patient/PatientAge";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { PublicPatientRead } from "@/types/emr/patient/patient";
@@ -178,6 +180,7 @@ export default function PatientPortalProfile() {
   const patients = context?.patients;
   const selected = context?.selectedPatient;
   const isDesktop = useBreakpoints({ default: false, md: true });
+  const signOut = usePatientSignOut();
   const selectPatient = (patient: PublicPatientRead) =>
     context?.setSelectedPatient(patient);
 
@@ -250,6 +253,14 @@ export default function PatientPortalProfile() {
           {selected && <PersonDetails patient={selected} />}
         </div>
       )}
+      <Button
+        variant="outline"
+        className="w-full text-destructive md:hidden"
+        onClick={signOut}
+      >
+        <LogOut />
+        {t("logout")}
+      </Button>
     </div>
   );
 }

@@ -14,9 +14,17 @@ import { PatientSwitcherDrawer } from "@/pages/Patient/components/PatientSwitche
 
 interface PatientSwitcherProps {
   className?: string;
+  compact?: boolean;
 }
 
-export function PatientSwitcher({ className }: PatientSwitcherProps) {
+function shortName(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return parts.length < 2
+    ? (parts[0] ?? "")
+    : `${parts[0]} ${parts[parts.length - 1][0]}.`;
+}
+
+export function PatientSwitcher({ className, compact }: PatientSwitcherProps) {
   const { t } = useTranslation();
   const { handleMenuOpenChange } = useAppSidebar();
   const [isOpen, setIsOpen] = useState(false);
@@ -38,14 +46,22 @@ export function PatientSwitcher({ className }: PatientSwitcherProps) {
       <Button
         variant="outline"
         size="sm"
-        className="max-w-full gap-2 pl-0.5 font-normal shadow-sm"
+        className={cn(
+          "max-w-full gap-2 pl-1 font-normal shadow-sm [&_[data-slot=avatar]]:size-6 [&_[data-slot=avatar]_*]:text-[10px]",
+          compact &&
+            // Button corners come from --radius, so a round chip sets it; the
+            // avatar inside sets it back.
+            "h-auto min-h-11 [--radius:9999px] border-gray-200 bg-gray-50 py-1.5 pr-3 pl-1.5 shadow-none hover:border-gray-300 [&_[data-slot=avatar]]:[--radius:0.625rem] [&>svg]:size-3.5",
+        )}
         aria-label={`${t("switch_patient")}: ${selected.name}`}
         aria-expanded={isOpen}
         disabled={!patientUserContext.patients?.length}
         onClick={() => setOpen(true)}
       >
         <SidebarUserAvatar name={selected.name} />
-        <span className="truncate font-medium">{selected.name}</span>
+        <span className={cn("truncate", compact ? "font-bold" : "font-medium")}>
+          {compact ? shortName(selected.name) : selected.name}
+        </span>
         <ChevronDown aria-hidden="true" className="text-muted-foreground" />
       </Button>
       <PatientSwitcherDrawer

@@ -31,7 +31,6 @@ import { Route as AppOrganizationIndexRouteImport } from "./routes/_app/organiza
 import { Route as AppUserIndexRouteImport } from "./routes/_app/user.index";
 import { Route as AppUserTabRouteImport } from "./routes/_app/user.$tab";
 import { Route as PatientPatientSelectProfileRouteImport } from "./routes/_patient/patient.select-profile";
-import { Route as PatientPatientVisitsRouteImport } from "./routes/_patient/patient.visits";
 import { Route as PublicFacilityIdRouteImport } from "./routes/_public/facility.$id";
 import { Route as PublicPassword_resetTokenRouteImport } from "./routes/_public/password_reset.$token";
 import { Route as PatientIdChar123TabChar125RouteImport } from "./routes/patient.$id.{-$tab}";
@@ -78,6 +77,9 @@ import { Route as AppUsersUsernameIndexRouteImport } from "./routes/_app/users.$
 import { Route as AppUsersUsernameTabRouteImport } from "./routes/_app/users.$username.$tab";
 import { Route as PatientPatientProfileIndexRouteImport } from "./routes/_patient/patient.profile.index";
 import { Route as PatientPatientProfileAddRouteImport } from "./routes/_patient/patient.profile.add";
+import { Route as PatientPatientRecordsIndexRouteImport } from "./routes/_patient/patient.records.index";
+import { Route as PatientPatientVisitsIndexRouteImport } from "./routes/_patient/patient.visits.index";
+import { Route as PatientPatientVisitsAppointmentIdRouteImport } from "./routes/_patient/patient.visits.$appointmentId";
 import { Route as AppAdminOrganizationsGovtIndexRouteImport } from "./routes/_app/admin.organizations.govt.index";
 import { Route as AppAdminOrganizationsGovtIdRouteImport } from "./routes/_app/admin.organizations.govt.$id";
 import { Route as AppAdminOrganizationsProduct_supplierIndexRouteImport } from "./routes/_app/admin.organizations.product_supplier.index";
@@ -135,6 +137,8 @@ import { Route as AppOrganizationIdSettingsReferralsRouteImport } from "./routes
 import { Route as AppPatientPatientIdHistoryTabRouteImport } from "./routes/_app/patient.$patientId.history.$tab";
 import { Route as AppPatientPatientIdQuestionnaireIndexRouteImport } from "./routes/_app/patient.$patientId.questionnaire.index";
 import { Route as AppResponsibilitiesIdSettingsReferralsRouteImport } from "./routes/_app/responsibilities.$id.settings.referrals";
+import { Route as PatientPatientRecordsPrescriptionsPrescriptionIdRouteImport } from "./routes/_patient/patient.records.prescriptions.$prescriptionId";
+import { Route as PatientPatientRecordsReportsReportIdRouteImport } from "./routes/_patient/patient.records.reports.$reportId";
 import { Route as AppAdminQuestionnairesIdVersionsRevisionIdRouteImport } from "./routes/_app/admin.questionnaires.$id.versions.$revisionId";
 import { Route as AppFacilityFacilityIdBillingAccountIndexRouteImport } from "./routes/_app/facility.$facilityId.billing.account.index";
 import { Route as AppFacilityFacilityIdBillingInvoicesIndexRouteImport } from "./routes/_app/facility.$facilityId.billing.invoices.index";
@@ -472,11 +476,6 @@ const PatientPatientSelectProfileRoute =
     path: "/patient/select-profile",
     getParentRoute: () => PatientRoute,
   } as any);
-const PatientPatientVisitsRoute = PatientPatientVisitsRouteImport.update({
-  id: "/patient/visits",
-  path: "/patient/visits",
-  getParentRoute: () => PatientRoute,
-} as any);
 const PublicFacilityIdRoute = PublicFacilityIdRouteImport.update({
   id: "/facility/$id",
   path: "/facility/$id",
@@ -734,6 +733,24 @@ const PatientPatientProfileAddRoute =
   PatientPatientProfileAddRouteImport.update({
     id: "/patient/profile/add",
     path: "/patient/profile/add",
+    getParentRoute: () => PatientRoute,
+  } as any);
+const PatientPatientRecordsIndexRoute =
+  PatientPatientRecordsIndexRouteImport.update({
+    id: "/patient/records/",
+    path: "/patient/records/",
+    getParentRoute: () => PatientRoute,
+  } as any);
+const PatientPatientVisitsIndexRoute =
+  PatientPatientVisitsIndexRouteImport.update({
+    id: "/patient/visits/",
+    path: "/patient/visits/",
+    getParentRoute: () => PatientRoute,
+  } as any);
+const PatientPatientVisitsAppointmentIdRoute =
+  PatientPatientVisitsAppointmentIdRouteImport.update({
+    id: "/patient/visits/$appointmentId",
+    path: "/patient/visits/$appointmentId",
     getParentRoute: () => PatientRoute,
   } as any);
 const AppAdminOrganizationsGovtIndexRoute =
@@ -1076,6 +1093,18 @@ const AppResponsibilitiesIdSettingsReferralsRoute =
     id: "/responsibilities/$id/settings/referrals",
     path: "/responsibilities/$id/settings/referrals",
     getParentRoute: () => AppRoute,
+  } as any);
+const PatientPatientRecordsPrescriptionsPrescriptionIdRoute =
+  PatientPatientRecordsPrescriptionsPrescriptionIdRouteImport.update({
+    id: "/patient/records/prescriptions/$prescriptionId",
+    path: "/patient/records/prescriptions/$prescriptionId",
+    getParentRoute: () => PatientRoute,
+  } as any);
+const PatientPatientRecordsReportsReportIdRoute =
+  PatientPatientRecordsReportsReportIdRouteImport.update({
+    id: "/patient/records/reports/$reportId",
+    path: "/patient/records/reports/$reportId",
+    getParentRoute: () => PatientRoute,
   } as any);
 const AppAdminQuestionnairesIdVersionsRevisionIdRoute =
   AppAdminQuestionnairesIdVersionsRevisionIdRouteImport.update({
@@ -2710,7 +2739,6 @@ export interface FileRoutesByFullPath {
   "/admin/$": typeof AppAdminSplatRoute;
   "/user/$tab": typeof AppUserTabRoute;
   "/patient/select-profile": typeof PatientPatientSelectProfileRoute;
-  "/patient/visits": typeof PatientPatientVisitsRoute;
   "/facility/$id": typeof PublicFacilityIdRoute;
   "/password_reset/$token": typeof PublicPassword_resetTokenRoute;
   "/patient/$id/{-$tab}": typeof PatientIdChar123TabChar125Route;
@@ -2748,6 +2776,7 @@ export interface FileRoutesByFullPath {
   "/responsibilities/$id/users": typeof AppResponsibilitiesIdUsersRoute;
   "/users/$username/$tab": typeof AppUsersUsernameTabRoute;
   "/patient/profile/add": typeof PatientPatientProfileAddRoute;
+  "/patient/visits/$appointmentId": typeof PatientPatientVisitsAppointmentIdRoute;
   "/admin/actions/": typeof AppAdminActionsIndexRoute;
   "/admin/apps/": typeof AppAdminAppsIndexRoute;
   "/admin/immunization-policies/": typeof AppAdminImmunizationPoliciesIndexRoute;
@@ -2760,6 +2789,8 @@ export interface FileRoutesByFullPath {
   "/responsibilities/$id/": typeof AppResponsibilitiesIdIndexRoute;
   "/users/$username/": typeof AppUsersUsernameIndexRoute;
   "/patient/profile/": typeof PatientPatientProfileIndexRoute;
+  "/patient/records/": typeof PatientPatientRecordsIndexRoute;
+  "/patient/visits/": typeof PatientPatientVisitsIndexRoute;
   "/facility/$facilityId/services/$serviceId": typeof AppFacilityFacilityIdServicesServiceIdRouteRouteWithChildren;
   "/admin/organizations/govt/$id": typeof AppAdminOrganizationsGovtIdRoute;
   "/admin/organizations/product_supplier/$id": typeof AppAdminOrganizationsProduct_supplierIdRoute;
@@ -2803,6 +2834,8 @@ export interface FileRoutesByFullPath {
   "/organization/$id/settings/referrals": typeof AppOrganizationIdSettingsReferralsRoute;
   "/patient/$patientId/history/$tab": typeof AppPatientPatientIdHistoryTabRoute;
   "/responsibilities/$id/settings/referrals": typeof AppResponsibilitiesIdSettingsReferralsRoute;
+  "/patient/records/prescriptions/$prescriptionId": typeof PatientPatientRecordsPrescriptionsPrescriptionIdRoute;
+  "/patient/records/reports/$reportId": typeof PatientPatientRecordsReportsReportIdRoute;
   "/admin/organizations/govt/": typeof AppAdminOrganizationsGovtIndexRoute;
   "/admin/organizations/product_supplier/": typeof AppAdminOrganizationsProduct_supplierIndexRoute;
   "/admin/organizations/role/": typeof AppAdminOrganizationsRoleIndexRoute;
@@ -3063,7 +3096,6 @@ export interface FileRoutesByTo {
   "/admin/$": typeof AppAdminSplatRoute;
   "/user/$tab": typeof AppUserTabRoute;
   "/patient/select-profile": typeof PatientPatientSelectProfileRoute;
-  "/patient/visits": typeof PatientPatientVisitsRoute;
   "/facility/$id": typeof PublicFacilityIdRoute;
   "/password_reset/$token": typeof PublicPassword_resetTokenRoute;
   "/patient/$id/{-$tab}": typeof PatientIdChar123TabChar125Route;
@@ -3098,6 +3130,7 @@ export interface FileRoutesByTo {
   "/responsibilities/$id/users": typeof AppResponsibilitiesIdUsersRoute;
   "/users/$username/$tab": typeof AppUsersUsernameTabRoute;
   "/patient/profile/add": typeof PatientPatientProfileAddRoute;
+  "/patient/visits/$appointmentId": typeof PatientPatientVisitsAppointmentIdRoute;
   "/admin/actions": typeof AppAdminActionsIndexRoute;
   "/admin/apps": typeof AppAdminAppsIndexRoute;
   "/admin/immunization-policies": typeof AppAdminImmunizationPoliciesIndexRoute;
@@ -3110,6 +3143,8 @@ export interface FileRoutesByTo {
   "/responsibilities/$id": typeof AppResponsibilitiesIdIndexRoute;
   "/users/$username": typeof AppUsersUsernameIndexRoute;
   "/patient/profile": typeof PatientPatientProfileIndexRoute;
+  "/patient/records": typeof PatientPatientRecordsIndexRoute;
+  "/patient/visits": typeof PatientPatientVisitsIndexRoute;
   "/admin/organizations/govt/$id": typeof AppAdminOrganizationsGovtIdRoute;
   "/admin/organizations/product_supplier/$id": typeof AppAdminOrganizationsProduct_supplierIdRoute;
   "/admin/organizations/role/$id": typeof AppAdminOrganizationsRoleIdRoute;
@@ -3134,6 +3169,8 @@ export interface FileRoutesByTo {
   "/organization/$id/settings/referrals": typeof AppOrganizationIdSettingsReferralsRoute;
   "/patient/$patientId/history/$tab": typeof AppPatientPatientIdHistoryTabRoute;
   "/responsibilities/$id/settings/referrals": typeof AppResponsibilitiesIdSettingsReferralsRoute;
+  "/patient/records/prescriptions/$prescriptionId": typeof PatientPatientRecordsPrescriptionsPrescriptionIdRoute;
+  "/patient/records/reports/$reportId": typeof PatientPatientRecordsReportsReportIdRoute;
   "/admin/organizations/govt": typeof AppAdminOrganizationsGovtIndexRoute;
   "/admin/organizations/product_supplier": typeof AppAdminOrganizationsProduct_supplierIndexRoute;
   "/admin/organizations/role": typeof AppAdminOrganizationsRoleIndexRoute;
@@ -3397,7 +3434,6 @@ export interface FileRoutesById {
   "/_app/admin/$": typeof AppAdminSplatRoute;
   "/_app/user/$tab": typeof AppUserTabRoute;
   "/_patient/patient/select-profile": typeof PatientPatientSelectProfileRoute;
-  "/_patient/patient/visits": typeof PatientPatientVisitsRoute;
   "/_public/facility/$id": typeof PublicFacilityIdRoute;
   "/_public/password_reset/$token": typeof PublicPassword_resetTokenRoute;
   "/patient/$id/{-$tab}": typeof PatientIdChar123TabChar125Route;
@@ -3435,6 +3471,7 @@ export interface FileRoutesById {
   "/_app/responsibilities/$id/users": typeof AppResponsibilitiesIdUsersRoute;
   "/_app/users/$username/$tab": typeof AppUsersUsernameTabRoute;
   "/_patient/patient/profile/add": typeof PatientPatientProfileAddRoute;
+  "/_patient/patient/visits/$appointmentId": typeof PatientPatientVisitsAppointmentIdRoute;
   "/_app/admin/actions/": typeof AppAdminActionsIndexRoute;
   "/_app/admin/apps/": typeof AppAdminAppsIndexRoute;
   "/_app/admin/immunization-policies/": typeof AppAdminImmunizationPoliciesIndexRoute;
@@ -3447,6 +3484,8 @@ export interface FileRoutesById {
   "/_app/responsibilities/$id/": typeof AppResponsibilitiesIdIndexRoute;
   "/_app/users/$username/": typeof AppUsersUsernameIndexRoute;
   "/_patient/patient/profile/": typeof PatientPatientProfileIndexRoute;
+  "/_patient/patient/records/": typeof PatientPatientRecordsIndexRoute;
+  "/_patient/patient/visits/": typeof PatientPatientVisitsIndexRoute;
   "/_app/facility/$facilityId/services/$serviceId": typeof AppFacilityFacilityIdServicesServiceIdRouteRouteWithChildren;
   "/_app/admin/organizations/govt/$id": typeof AppAdminOrganizationsGovtIdRoute;
   "/_app/admin/organizations/product_supplier/$id": typeof AppAdminOrganizationsProduct_supplierIdRoute;
@@ -3490,6 +3529,8 @@ export interface FileRoutesById {
   "/_app/organization/$id/settings/referrals": typeof AppOrganizationIdSettingsReferralsRoute;
   "/_app/patient/$patientId/history/$tab": typeof AppPatientPatientIdHistoryTabRoute;
   "/_app/responsibilities/$id/settings/referrals": typeof AppResponsibilitiesIdSettingsReferralsRoute;
+  "/_patient/patient/records/prescriptions/$prescriptionId": typeof PatientPatientRecordsPrescriptionsPrescriptionIdRoute;
+  "/_patient/patient/records/reports/$reportId": typeof PatientPatientRecordsReportsReportIdRoute;
   "/_app/admin/organizations/govt/": typeof AppAdminOrganizationsGovtIndexRoute;
   "/_app/admin/organizations/product_supplier/": typeof AppAdminOrganizationsProduct_supplierIndexRoute;
   "/_app/admin/organizations/role/": typeof AppAdminOrganizationsRoleIndexRoute;
@@ -3752,7 +3793,6 @@ export interface FileRouteTypes {
     | "/admin/$"
     | "/user/$tab"
     | "/patient/select-profile"
-    | "/patient/visits"
     | "/facility/$id"
     | "/password_reset/$token"
     | "/patient/$id/{-$tab}"
@@ -3790,6 +3830,7 @@ export interface FileRouteTypes {
     | "/responsibilities/$id/users"
     | "/users/$username/$tab"
     | "/patient/profile/add"
+    | "/patient/visits/$appointmentId"
     | "/admin/actions/"
     | "/admin/apps/"
     | "/admin/immunization-policies/"
@@ -3802,6 +3843,8 @@ export interface FileRouteTypes {
     | "/responsibilities/$id/"
     | "/users/$username/"
     | "/patient/profile/"
+    | "/patient/records/"
+    | "/patient/visits/"
     | "/facility/$facilityId/services/$serviceId"
     | "/admin/organizations/govt/$id"
     | "/admin/organizations/product_supplier/$id"
@@ -3845,6 +3888,8 @@ export interface FileRouteTypes {
     | "/organization/$id/settings/referrals"
     | "/patient/$patientId/history/$tab"
     | "/responsibilities/$id/settings/referrals"
+    | "/patient/records/prescriptions/$prescriptionId"
+    | "/patient/records/reports/$reportId"
     | "/admin/organizations/govt/"
     | "/admin/organizations/product_supplier/"
     | "/admin/organizations/role/"
@@ -4105,7 +4150,6 @@ export interface FileRouteTypes {
     | "/admin/$"
     | "/user/$tab"
     | "/patient/select-profile"
-    | "/patient/visits"
     | "/facility/$id"
     | "/password_reset/$token"
     | "/patient/$id/{-$tab}"
@@ -4140,6 +4184,7 @@ export interface FileRouteTypes {
     | "/responsibilities/$id/users"
     | "/users/$username/$tab"
     | "/patient/profile/add"
+    | "/patient/visits/$appointmentId"
     | "/admin/actions"
     | "/admin/apps"
     | "/admin/immunization-policies"
@@ -4152,6 +4197,8 @@ export interface FileRouteTypes {
     | "/responsibilities/$id"
     | "/users/$username"
     | "/patient/profile"
+    | "/patient/records"
+    | "/patient/visits"
     | "/admin/organizations/govt/$id"
     | "/admin/organizations/product_supplier/$id"
     | "/admin/organizations/role/$id"
@@ -4176,6 +4223,8 @@ export interface FileRouteTypes {
     | "/organization/$id/settings/referrals"
     | "/patient/$patientId/history/$tab"
     | "/responsibilities/$id/settings/referrals"
+    | "/patient/records/prescriptions/$prescriptionId"
+    | "/patient/records/reports/$reportId"
     | "/admin/organizations/govt"
     | "/admin/organizations/product_supplier"
     | "/admin/organizations/role"
@@ -4438,7 +4487,6 @@ export interface FileRouteTypes {
     | "/_app/admin/$"
     | "/_app/user/$tab"
     | "/_patient/patient/select-profile"
-    | "/_patient/patient/visits"
     | "/_public/facility/$id"
     | "/_public/password_reset/$token"
     | "/patient/$id/{-$tab}"
@@ -4476,6 +4524,7 @@ export interface FileRouteTypes {
     | "/_app/responsibilities/$id/users"
     | "/_app/users/$username/$tab"
     | "/_patient/patient/profile/add"
+    | "/_patient/patient/visits/$appointmentId"
     | "/_app/admin/actions/"
     | "/_app/admin/apps/"
     | "/_app/admin/immunization-policies/"
@@ -4488,6 +4537,8 @@ export interface FileRouteTypes {
     | "/_app/responsibilities/$id/"
     | "/_app/users/$username/"
     | "/_patient/patient/profile/"
+    | "/_patient/patient/records/"
+    | "/_patient/patient/visits/"
     | "/_app/facility/$facilityId/services/$serviceId"
     | "/_app/admin/organizations/govt/$id"
     | "/_app/admin/organizations/product_supplier/$id"
@@ -4531,6 +4582,8 @@ export interface FileRouteTypes {
     | "/_app/organization/$id/settings/referrals"
     | "/_app/patient/$patientId/history/$tab"
     | "/_app/responsibilities/$id/settings/referrals"
+    | "/_patient/patient/records/prescriptions/$prescriptionId"
+    | "/_patient/patient/records/reports/$reportId"
     | "/_app/admin/organizations/govt/"
     | "/_app/admin/organizations/product_supplier/"
     | "/_app/admin/organizations/role/"
@@ -4945,13 +4998,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PatientPatientSelectProfileRouteImport;
       parentRoute: typeof PatientRoute;
     };
-    "/_patient/patient/visits": {
-      id: "/_patient/patient/visits";
-      path: "/patient/visits";
-      fullPath: "/patient/visits";
-      preLoaderRoute: typeof PatientPatientVisitsRouteImport;
-      parentRoute: typeof PatientRoute;
-    };
     "/_public/facility/$id": {
       id: "/_public/facility/$id";
       path: "/facility/$id";
@@ -5272,6 +5318,27 @@ declare module "@tanstack/react-router" {
       path: "/patient/profile/add";
       fullPath: "/patient/profile/add";
       preLoaderRoute: typeof PatientPatientProfileAddRouteImport;
+      parentRoute: typeof PatientRoute;
+    };
+    "/_patient/patient/records/": {
+      id: "/_patient/patient/records/";
+      path: "/patient/records";
+      fullPath: "/patient/records/";
+      preLoaderRoute: typeof PatientPatientRecordsIndexRouteImport;
+      parentRoute: typeof PatientRoute;
+    };
+    "/_patient/patient/visits/": {
+      id: "/_patient/patient/visits/";
+      path: "/patient/visits";
+      fullPath: "/patient/visits/";
+      preLoaderRoute: typeof PatientPatientVisitsIndexRouteImport;
+      parentRoute: typeof PatientRoute;
+    };
+    "/_patient/patient/visits/$appointmentId": {
+      id: "/_patient/patient/visits/$appointmentId";
+      path: "/patient/visits/$appointmentId";
+      fullPath: "/patient/visits/$appointmentId";
+      preLoaderRoute: typeof PatientPatientVisitsAppointmentIdRouteImport;
       parentRoute: typeof PatientRoute;
     };
     "/_app/admin/organizations/govt/": {
@@ -5672,6 +5739,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/responsibilities/$id/settings/referrals";
       preLoaderRoute: typeof AppResponsibilitiesIdSettingsReferralsRouteImport;
       parentRoute: typeof AppRoute;
+    };
+    "/_patient/patient/records/prescriptions/$prescriptionId": {
+      id: "/_patient/patient/records/prescriptions/$prescriptionId";
+      path: "/patient/records/prescriptions/$prescriptionId";
+      fullPath: "/patient/records/prescriptions/$prescriptionId";
+      preLoaderRoute: typeof PatientPatientRecordsPrescriptionsPrescriptionIdRouteImport;
+      parentRoute: typeof PatientRoute;
+    };
+    "/_patient/patient/records/reports/$reportId": {
+      id: "/_patient/patient/records/reports/$reportId";
+      path: "/patient/records/reports/$reportId";
+      fullPath: "/patient/records/reports/$reportId";
+      preLoaderRoute: typeof PatientPatientRecordsReportsReportIdRouteImport;
+      parentRoute: typeof PatientRoute;
     };
     "/_app/admin/questionnaires/$id/versions/$revisionId": {
       id: "/_app/admin/questionnaires/$id/versions/$revisionId";
@@ -8498,9 +8579,13 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren);
 
 interface PatientRouteChildren {
   PatientPatientSelectProfileRoute: typeof PatientPatientSelectProfileRoute;
-  PatientPatientVisitsRoute: typeof PatientPatientVisitsRoute;
   PatientPatientProfileAddRoute: typeof PatientPatientProfileAddRoute;
+  PatientPatientVisitsAppointmentIdRoute: typeof PatientPatientVisitsAppointmentIdRoute;
   PatientPatientProfileIndexRoute: typeof PatientPatientProfileIndexRoute;
+  PatientPatientRecordsIndexRoute: typeof PatientPatientRecordsIndexRoute;
+  PatientPatientVisitsIndexRoute: typeof PatientPatientVisitsIndexRoute;
+  PatientPatientRecordsPrescriptionsPrescriptionIdRoute: typeof PatientPatientRecordsPrescriptionsPrescriptionIdRoute;
+  PatientPatientRecordsReportsReportIdRoute: typeof PatientPatientRecordsReportsReportIdRoute;
   PatientFacilityFacilityIdAppointmentsAppointmentIdSuccessRoute: typeof PatientFacilityFacilityIdAppointmentsAppointmentIdSuccessRoute;
   PatientFacilityFacilityIdAppointmentsStaffIdBookAppointmentRoute: typeof PatientFacilityFacilityIdAppointmentsStaffIdBookAppointmentRoute;
   PatientFacilityFacilityIdAppointmentsStaffIdPatientRegistrationRoute: typeof PatientFacilityFacilityIdAppointmentsStaffIdPatientRegistrationRoute;
@@ -8510,9 +8595,16 @@ interface PatientRouteChildren {
 
 const PatientRouteChildren: PatientRouteChildren = {
   PatientPatientSelectProfileRoute: PatientPatientSelectProfileRoute,
-  PatientPatientVisitsRoute: PatientPatientVisitsRoute,
   PatientPatientProfileAddRoute: PatientPatientProfileAddRoute,
+  PatientPatientVisitsAppointmentIdRoute:
+    PatientPatientVisitsAppointmentIdRoute,
   PatientPatientProfileIndexRoute: PatientPatientProfileIndexRoute,
+  PatientPatientRecordsIndexRoute: PatientPatientRecordsIndexRoute,
+  PatientPatientVisitsIndexRoute: PatientPatientVisitsIndexRoute,
+  PatientPatientRecordsPrescriptionsPrescriptionIdRoute:
+    PatientPatientRecordsPrescriptionsPrescriptionIdRoute,
+  PatientPatientRecordsReportsReportIdRoute:
+    PatientPatientRecordsReportsReportIdRoute,
   PatientFacilityFacilityIdAppointmentsAppointmentIdSuccessRoute:
     PatientFacilityFacilityIdAppointmentsAppointmentIdSuccessRoute,
   PatientFacilityFacilityIdAppointmentsStaffIdBookAppointmentRoute:

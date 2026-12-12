@@ -15,6 +15,17 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: signedOut });
 
+// A number with nobody on it goes to the selection page, not home.
+async function signInWithPatient(
+  page: Page,
+  request: Parameters<typeof signInAsPatient>[1],
+) {
+  const session = await createPatientSession(request);
+  const area = await getPatientArea(request);
+  await createPublicPatient(request, session, area.leaf.id);
+  await usePatientToken(page, session);
+}
+
 const signInTab = (page: Page, name: "Staff sign-in" | "Patient sign-in") =>
   page.getByRole("tab", { name, exact: true });
 
@@ -128,7 +139,7 @@ test.describe("Signed-out patient pages", () => {
 
 test.describe("Signed-in patient", () => {
   test("/ goes to the patient home", async ({ page, request }) => {
-    await signInAsPatient(page, request);
+    await signInWithPatient(page, request);
 
     await page.goto("/");
 
@@ -136,7 +147,7 @@ test.describe("Signed-in patient", () => {
   });
 
   test("/login goes to the patient home", async ({ page, request }) => {
-    await signInAsPatient(page, request);
+    await signInWithPatient(page, request);
 
     await page.goto("/login");
 
@@ -159,7 +170,7 @@ test.describe("Signed-in patient", () => {
     page,
     request,
   }) => {
-    await signInAsPatient(page, request);
+    await signInWithPatient(page, request);
 
     await page.goto(
       `/login?${new URLSearchParams({ redirect: "https://example.com/x" })}`,
@@ -173,7 +184,7 @@ test.describe("Signed-in patient", () => {
     request,
     baseURL,
   }) => {
-    await signInAsPatient(page, request);
+    await signInWithPatient(page, request);
     const target = `${new URL(baseURL ?? "").origin}//example.com/x`;
 
     await page.goto(`/login?${new URLSearchParams({ redirect: target })}`);

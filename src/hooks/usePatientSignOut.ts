@@ -10,7 +10,16 @@ export const usePatientSignOut = () => {
 
   const signOut = useCallback(async () => {
     clearSelectedPatientId();
-    const patientQueries = [["patients"], ["appointment"]];
+    const patientQueries = [
+      ["patients"],
+      ["appointment"],
+      ["patient_reports"],
+      ["patient_prescriptions"],
+      ["patient_report"],
+      ["patient_prescription"],
+      ["patient_visit_reports"],
+      ["patient_visit_prescriptions"],
+    ];
     await Promise.all(
       patientQueries.map((queryKey) => queryClient.cancelQueries({ queryKey })),
     );
