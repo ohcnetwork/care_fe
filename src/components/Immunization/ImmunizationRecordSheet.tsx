@@ -79,6 +79,9 @@ function toCode(coding?: ImmunizationPolicyCoding | null): Code | null {
   };
 }
 
+const PICKER_CLASS =
+  "h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal py-1.5 text-left font-normal [&>span]:whitespace-normal";
+
 /** Statuses offered when recording; corrections are made by editing. */
 const CREATE_STATUSES = ["completed", "not_done"] as const;
 
@@ -388,8 +391,9 @@ function ImmunizationRecordForm({
                           });
                       }}
                     >
+                      {/* min-w-0: a long vaccine name truncates instead of widening the sheet. */}
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full min-w-0">
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>
@@ -432,7 +436,7 @@ function ImmunizationRecordForm({
                       placeholder={t("immunization_select_vaccine")}
                       aria-label={t("immunization_vaccine")}
                       disabled={isEdit || isPending}
-                      className="h-9 w-full justify-between text-left font-normal"
+                      className={PICKER_CLASS}
                     />
                   </FormControl>
                   <FormMessage />
@@ -643,7 +647,7 @@ function ImmunizationRecordForm({
                             placeholder={t("select_route")}
                             aria-label={t("route")}
                             disabled={isPending}
-                            className="h-9 w-full justify-between text-left font-normal"
+                            className={PICKER_CLASS}
                           />
                         </FormControl>
                       </FormItem>
@@ -663,7 +667,7 @@ function ImmunizationRecordForm({
                             placeholder={t("select_site")}
                             aria-label={t("site")}
                             disabled={isPending}
-                            className="h-9 w-full justify-between text-left font-normal"
+                            className={PICKER_CLASS}
                           />
                         </FormControl>
                       </FormItem>
