@@ -162,6 +162,11 @@ interface CreateInvoicePageProps {
   locationId?: string;
   dispenseOrderId?: string;
   skipNavigation?: boolean;
+  /** Called with the new invoice instead of navigating to it. Also adds an "Issue & Pay" action. */
+  onInvoiceCreated?: (
+    invoice: InvoiceRead,
+    options?: { collectPayment?: boolean },
+  ) => void;
 }
 
 export function CreateInvoicePage({
@@ -176,6 +181,7 @@ export function CreateInvoicePage({
   locationId,
   dispenseOrderId,
   skipNavigation = false,
+  onInvoiceCreated,
 }: CreateInvoicePageProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -248,6 +254,50 @@ export function CreateInvoicePage({
   const canAddChargeItems = scope.kind === "account";
 
   const selection = useChargeItemSelection(chargeItems);
+  const issueAfterCreateRef = useRef(false);
+
+  const openCreatedInvoice = (invoice: InvoiceRead) => {
+    // If skipNavigation is true, just call onSuccess without navigating
+    if (skipNavigation) {
+      onSuccess?.();
+      return;
+    }
+
+    // Navigate to the new invoice
+    const invoiceUrl = `/facility/${facilityId}/billing/invoices/${invoice.id}${sourceUrl ? `?sourceUrl=${sourceUrl}` : ""}`;
+    if (redirectInNewTab) {
+      window.open(invoiceUrl, "_blank");
+      onSuccess?.();
+    } else {
+      onSuccess?.();
+      // A source page stays in history: the invoice's back button returns to it
+      navigate({ href: invoiceUrl, replace: !sourceUrl });
+    }
+  };
+
+  const issueMutation = useMutation({
+    mutationFn: (invoice: InvoiceRead) =>
+      mutate(invoiceApi.updateInvoice, {
+        pathParams: { facilityId, invoiceId: invoice.id },
+      })({
+        status: InvoiceStatus.issued,
+        payment_terms: invoice.payment_terms,
+        note: invoice.note,
+        account: invoice.account.id,
+        charge_items: invoice.charge_items.map((item) => item.id),
+        issue_date: invoice.issue_date || new Date().toISOString(),
+      }),
+    onSuccess: (issuedInvoice) => {
+      queryClient.invalidateQueries({ queryKey: ["invoices", accountId] });
+      toast.success(t("invoice_issued_successfully"));
+      onInvoiceCreated?.(issuedInvoice, { collectPayment: true });
+    },
+    onError: (_error, draftInvoice) => {
+      // The draft exists and can be issued from the invoice view.
+      toast.error(t("failed_to_update_invoice"));
+      onInvoiceCreated?.(draftInvoice);
+    },
+  });
 
   const createMutation = useMutation({
     mutationFn: mutate(invoiceApi.createInvoice, {
@@ -257,24 +307,25 @@ export function CreateInvoicePage({
       queryClient.invalidateQueries({ queryKey: ["invoices", accountId] });
       toast.success(t("invoice_created_successfully"));
 
-      // If skipNavigation is true, just call onSuccess without navigating
-      if (skipNavigation) {
-        onSuccess?.();
-        return;
-      }
-
-      // Navigate to the new invoice
-      const invoiceUrl = `/facility/${facilityId}/billing/invoices/${invoice.id}${sourceUrl ? `?sourceUrl=${sourceUrl}` : ""}`;
-      if (redirectInNewTab) {
-        window.open(invoiceUrl, "_blank");
-        onSuccess?.();
+      if (!onInvoiceCreated) {
+        openCreatedInvoice(invoice);
+      } else if (issueAfterCreateRef.current) {
+        issueMutation.mutate(invoice);
       } else {
-        onSuccess?.();
-        // A source page stays in history: the invoice's back button returns to it
-        navigate({ href: invoiceUrl, replace: !sourceUrl });
+        onInvoiceCreated(invoice);
       }
     },
   });
+
+  const isSubmitting = createMutation.isPending || issueMutation.isPending;
+  const submitDisabled =
+    isSubmitting ||
+    isAddChargeItemsOpen ||
+    isQuickAddOpen ||
+    isEditDialogOpen ||
+    isApplyingInline ||
+    isSyncingChargeItems ||
+    selection.selectedItems.length === 0;
 
   const onSubmit = (values: FormValues) => {
     const payload: InvoiceCreate = {
@@ -864,7 +915,7 @@ export function CreateInvoicePage({
                     goBack();
                   }
                 }}
-                disabled={createMutation.isPending}
+                disabled={isSubmitting}
                 data-shortcut-id="go-back"
               >
                 <span className="underline">{t("cancel")}</span>
@@ -888,31 +939,43 @@ export function CreateInvoicePage({
               )}
               <Button
                 type="submit"
-                variant="primary_gradient"
-                disabled={
-                  createMutation.isPending ||
-                  isAddChargeItemsOpen ||
-                  isQuickAddOpen ||
-                  isEditDialogOpen ||
-                  isApplyingInline ||
-                  isSyncingChargeItems ||
-                  selection.selectedItems.length === 0
+                variant={
+                  onInvoiceCreated ? "outline_primary" : "primary_gradient"
                 }
+                onClick={() => {
+                  issueAfterCreateRef.current = false;
+                }}
+                disabled={submitDisabled}
               >
-                {createMutation.isPending ||
-                (isSyncingChargeItems && !isLoading) ? (
+                {isSubmitting || (isSyncingChargeItems && !isLoading) ? (
                   <div className="flex items-center gap-2">
                     <div className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                    {createMutation.isPending ? t("creating") : t("updating")}
+                    {isSubmitting ? t("creating") : t("updating")}
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
                     <PlusIcon className="size-4" />
                     {t("create_invoice")}
-                    <ShortcutBadge actionId="submit-action" />
+                    {!onInvoiceCreated && (
+                      <ShortcutBadge actionId="submit-action" />
+                    )}
                   </div>
                 )}
               </Button>
+              {onInvoiceCreated && (
+                <Button
+                  type="submit"
+                  variant="primary_gradient"
+                  onClick={() => {
+                    issueAfterCreateRef.current = true;
+                  }}
+                  disabled={submitDisabled}
+                >
+                  <CheckIcon className="size-4" />
+                  {t("issue_and_pay")}
+                  <ShortcutBadge actionId="submit-action" />
+                </Button>
+              )}
             </div>
           </form>
         </Form>
