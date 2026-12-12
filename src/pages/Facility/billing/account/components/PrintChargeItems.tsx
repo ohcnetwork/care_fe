@@ -112,7 +112,9 @@ export const PrintChargeItems = (props: {
       queryParams: {
         account: accountId,
         status: selectedStatuses.join(","),
-        ordering: qParams.ordering,
+        // Many charge items share a title. `created_date` breaks the tie so that
+        // limit-offset pages don't overlap or skip charge items.
+        ordering: qParams.ordering && `${qParams.ordering},created_date`,
       },
     }),
   });
