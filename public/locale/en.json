@@ -2330,6 +2330,7 @@
   "failed_to_load_locations": "Failed to load locations",
   "failed_to_load_medication_details": "Failed to load medication details",
   "failed_to_load_options": "Couldn't load these options.",
+  "failed_to_load_practitioners": "Could not load the practitioners, so appointments can't be shown.",
   "failed_to_load_upcoming_appointments": "Could not load the patient's upcoming appointments",
   "failed_to_lock_invoice": "Failed to lock invoice",
   "failed_to_mark_invoice_as_balanced": "Failed to mark invoice as balanced",
