@@ -25,9 +25,12 @@ import {
   ObservationReferenceRange,
   QuestionnaireSubmitResultValue,
 } from "@/types/emr/observation/observation";
+import { isObservationFlagged } from "@/Utils/observationRange";
 
 interface DiagnosticReportResultsTableProps {
   observations: ObservationRead[];
+  highlightAbnormal?: boolean;
+  className?: string;
   patientId?: string;
   encounterId?: string;
 
@@ -113,6 +116,8 @@ function interpretationLabel(interpretation?: Interpretation) {
 
 export function DiagnosticReportResultsTable({
   observations,
+  highlightAbnormal = false,
+  className,
   patientId,
   encounterId,
   showObservationHistory = false,
@@ -131,6 +136,7 @@ export function DiagnosticReportResultsTable({
     value,
     interpretation,
     referenceRange,
+    flagged = false,
     nested = false,
   }: {
     key: string;
@@ -138,6 +144,7 @@ export function DiagnosticReportResultsTable({
     value: QuestionnaireSubmitResultValue;
     interpretation?: Interpretation;
     referenceRange: ReactNode;
+    flagged?: boolean;
     nested?: boolean;
   }) => {
     const highlight = interpretation?.highlight ?? false;
@@ -153,7 +160,12 @@ export function DiagnosticReportResultsTable({
           )}
         </TableCell>
         <TableCell className={CELL}>
-          <span className={cn(highlight && "font-semibold")}>
+          <span
+            className={cn(
+              highlight && "font-semibold",
+              flagged && "font-bold text-warning-700",
+            )}
+          >
             {value.value}
             {value.unit && (
               <span className="ml-1 text-soft-foreground">
@@ -220,6 +232,7 @@ export function DiagnosticReportResultsTable({
           observation.reference_range,
           definition?.qualified_ranges,
         ),
+        flagged: highlightAbnormal && isObservationFlagged(observation),
       });
     }
 
@@ -246,6 +259,7 @@ export function DiagnosticReportResultsTable({
                 (c) => c.code?.code === component.code?.code,
               )?.qualified_ranges,
             ),
+            flagged: highlightAbnormal && isObservationFlagged(component),
             nested: true,
           }),
         )}
@@ -258,26 +272,38 @@ export function DiagnosticReportResultsTable({
   }
 
   return (
-    <Table className="w-full table-fixed cursor-default bg-background">
-      <TableHeader>
-        <TableRow className="border-soft-border">
-          <TableHead className={cn(HEAD, "w-[60%] sm:w-[30%]")}>
-            {t("test")}
-          </TableHead>
-          <TableHead className={cn(HEAD, "w-[40%] sm:w-[22%]")}>
-            {t("result")}
-          </TableHead>
-          <TableHead className={cn(HEAD, WIDE_ONLY, "sm:w-[28%]")}>
-            {t("reference_range")}
-          </TableHead>
-          {showInterpretation && (
-            <TableHead className={cn(HEAD, WIDE_ONLY, "sm:w-[20%]")}>
-              {t("interpretation")}
+    <div
+      className={cn(
+        highlightAbnormal && "overflow-hidden rounded-md border",
+        className,
+      )}
+    >
+      <Table
+        className={cn(
+          "w-full table-fixed cursor-default",
+          highlightAbnormal ? "bg-white" : "bg-background",
+        )}
+      >
+        <TableHeader>
+          <TableRow className="border-soft-border">
+            <TableHead className={cn(HEAD, "w-[60%] sm:w-[30%]")}>
+              {t("test")}
             </TableHead>
-          )}
-        </TableRow>
-      </TableHeader>
-      <TableBody>{observations.map(renderObservation)}</TableBody>
-    </Table>
+            <TableHead className={cn(HEAD, "w-[40%] sm:w-[22%]")}>
+              {t("result")}
+            </TableHead>
+            <TableHead className={cn(HEAD, WIDE_ONLY, "sm:w-[28%]")}>
+              {t("reference_range")}
+            </TableHead>
+            {showInterpretation && (
+              <TableHead className={cn(HEAD, WIDE_ONLY, "sm:w-[20%]")}>
+                {t("interpretation")}
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>{observations.map(renderObservation)}</TableBody>
+      </Table>
+    </div>
   );
 }

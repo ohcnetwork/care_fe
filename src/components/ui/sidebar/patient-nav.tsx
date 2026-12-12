@@ -1,5 +1,5 @@
 import { TFunction } from "i18next";
-import { CalendarDays, Hospital } from "lucide-react";
+import { CalendarDays, FolderClosed, Home, Hospital, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { NavMain, NavigationLink } from "@/components/ui/sidebar/nav-main";
@@ -32,9 +32,27 @@ function generatePatientLinks(
   return [
     {
       id: "patient.appointments",
-      name: t("appointments"),
+      name: t("home"),
       url: "/patient/home",
+      icon: <Home />,
+    },
+    {
+      id: "patient.visits",
+      name: t("visits"),
+      url: "/patient/visits",
       icon: <CalendarDays />,
+    },
+    {
+      id: "patient.records",
+      name: t("records"),
+      url: "/patient/records",
+      icon: <FolderClosed />,
+    },
+    {
+      id: "patient.profile",
+      name: t("profile"),
+      url: "/patient/profile",
+      icon: <User />,
     },
     {
       id: "patient.nearby_facilities",
