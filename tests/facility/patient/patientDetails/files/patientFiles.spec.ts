@@ -323,4 +323,50 @@ test.describe("Patient Files", () => {
       timeout: 10000,
     });
   });
+
+  test("Show error toast when marking file upload as complete fails", async ({
+    page,
+  }) => {
+    const inputFileName = faker.system.fileName();
+
+    await page.route(
+      "**/api/v1/files/*/mark_upload_completed/",
+      async (route) => {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Internal Server Error" }),
+        });
+      },
+    );
+
+    await page.getByRole("button", { name: "Add Files" }).click();
+    await expect(page.locator('input[type="file"]')).toBeAttached();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(`tests/fixtures/images/${fileName}`);
+
+    await expect(
+      page.getByRole("textbox", { name: "File Name" }).first(),
+    ).toBeVisible();
+    await page
+      .getByRole("textbox", { name: "File Name" })
+      .first()
+      .fill(inputFileName);
+
+    const markCompletePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes("/mark_upload_completed/") &&
+        response.request().method() === "POST",
+    );
+
+    await page.getByRole("button", { name: "Upload" }).click();
+    const response = await markCompletePromise;
+    expect(response.status()).toBe(500);
+
+    await expect(
+      page.getByText("Error while marking file upload as complete"),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Upload" })).toBeEnabled();
+  });
 });
