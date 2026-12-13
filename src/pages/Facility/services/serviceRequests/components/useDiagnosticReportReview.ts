@@ -73,6 +73,67 @@ function useReviewImages(
   };
 }
 
+function useReviewEvidence(
+  reportId: string,
+  isExpanded: boolean,
+  conclusion: string,
+  reportObservations: ObservationRead[],
+) {
+  const {
+    data: files,
+    isSuccess: isFilesFetched,
+    isFetching: isFetchingFiles,
+  } = useQuery({
+    queryKey: ["files", "diagnostic_report", reportId],
+    queryFn: query.paginated(fileApi.list, {
+      queryParams: {
+        file_type: "diagnostic_report",
+        limit: 100,
+        associating_id: reportId,
+      },
+    }),
+    enabled: isExpanded,
+  });
+  const filesReady = isFilesFetched && !isFetchingFiles;
+  const images = useReviewImages(
+    reportId,
+    conclusion,
+    files?.results ?? [],
+    isExpanded && filesReady,
+  );
+  const observations = reportObservations.filter(
+    (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
+  );
+  const hasContent = hasReportContent(
+    observations,
+    conclusion,
+    filesReady ? files.results : [],
+  );
+
+  return {
+    files: files?.results ?? [],
+    isFilesFetched,
+    hasContent,
+    observations,
+    verified: images.verified,
+    missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
+  };
+}
+
+function getReviewText(
+  report: DiagnosticReportRead,
+  fullReport: DiagnosticReportRead | undefined,
+  draft: ReturnType<typeof useConclusionDraft>["draft"],
+) {
+  const conclusion =
+    draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
+  const unsavedResults =
+    draft?.source === "results" &&
+    draft.text !== (fullReport?.conclusion ?? "");
+
+  return { conclusion, unsavedResults };
+}
+
 export function useDiagnosticReportReview({
   report,
   facilityId,
@@ -100,21 +161,7 @@ export function useDiagnosticReportReview({
     }),
     enabled: isExpanded,
   });
-  const {
-    data: files,
-    isSuccess: isFilesFetched,
-    isFetching: isFetchingFiles,
-  } = useQuery({
-    queryKey: ["files", "diagnostic_report", report.id],
-    queryFn: query.paginated(fileApi.list, {
-      queryParams: {
-        file_type: "diagnostic_report",
-        limit: 100,
-        associating_id: report.id,
-      },
-    }),
-    enabled: isExpanded,
-  });
+
   const { mutate: updateDiagnosticReport, isPending: isUpdatingReport } =
     useMutation({
       mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
@@ -142,25 +189,23 @@ export function useDiagnosticReportReview({
       },
     });
 
-  const conclusion =
-    draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
-  const unsavedResults =
-    draft?.source === "results" &&
-    draft.text !== (fullReport?.conclusion ?? "");
-  const filesReady = isFilesFetched && !isFetchingFiles;
-  const images = useReviewImages(
-    report.id,
-    conclusion,
-    files?.results ?? [],
-    isExpanded && filesReady,
+  const { conclusion, unsavedResults } = getReviewText(
+    report,
+    fullReport,
+    draft,
   );
-  const observations = (fullReport?.observations ?? []).filter(
-    (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
-  );
-  const hasContent = hasReportContent(
+  const {
+    files,
+    isFilesFetched,
+    hasContent,
     observations,
+    missingImages,
+    verified,
+  } = useReviewEvidence(
+    report.id,
+    isExpanded,
     conclusion,
-    filesReady ? files.results : [],
+    fullReport?.observations ?? [],
   );
   const canApprove =
     !!fullReport &&
@@ -170,7 +215,7 @@ export function useDiagnosticReportReview({
     !disableEdit &&
     !isUpdatingReport &&
     !unsavedResults &&
-    images.verified &&
+    verified &&
     hasContent;
 
   const onApprove = () => {
@@ -191,13 +236,13 @@ export function useDiagnosticReportReview({
     isLoadingReport,
     isReportError,
     refetchReport,
-    files: files?.results ?? [],
+    files,
     isFilesFetched,
     isUpdatingReport,
     conclusion,
     onConclusionChange: setConclusion,
     unsavedResults,
-    missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
+    missingImages,
     observations,
     hasContent,
     canApprove,
