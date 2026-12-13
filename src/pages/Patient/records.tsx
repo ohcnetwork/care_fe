@@ -35,6 +35,7 @@ import {
   PublicMedicationPrescription,
 } from "@/types/otp/records";
 
+import { groupByDate, uniqueById } from "./records/recordGroups";
 import { reportCategory, reportTitle } from "./records/reportDisplay";
 import {
   PRESCRIPTION_STATUSES,
@@ -248,33 +249,6 @@ function StatusFilter<T extends string>({
       ))}
     </ToggleGroup>
   );
-}
-
-function dateGroupLabel(date: string, t: (key: string) => string) {
-  const day = dayjs(date);
-  if (day.isSame(dayjs(), "day")) return t("today");
-  if (day.isSame(dayjs().subtract(1, "day"), "day")) return t("yesterday");
-  return day.format("MMMM YYYY");
-}
-
-function uniqueById<T extends { id: string }>(records: T[]) {
-  return [...new Map(records.map((record) => [record.id, record])).values()];
-}
-
-function groupByDate<T extends { id: string; created_date: string }>(
-  records: T[],
-  t: (key: string) => string,
-) {
-  const groups = new Map<string, T[]>();
-  // A record added while scrolling shifts the pages, so one can repeat.
-  const sorted = uniqueById(records).sort((a, b) =>
-    b.created_date.localeCompare(a.created_date),
-  );
-  for (const record of sorted) {
-    const label = dateGroupLabel(record.created_date, t);
-    groups.set(label, [...(groups.get(label) ?? []), record]);
-  }
-  return [...groups];
 }
 
 function RetryRow({ onRetry }: { onRetry: () => void }) {
@@ -601,6 +575,12 @@ function PrescriptionsList({
   );
 }
 
+function addCounts(first?: number, second?: number) {
+  return first === undefined || second === undefined
+    ? undefined
+    : first + second;
+}
+
 function TabCount({ count }: { count?: number }) {
   if (count === undefined) return null;
   return (
@@ -629,8 +609,15 @@ export default function PatientRecords() {
       { prescription_status: next === "all" ? undefined : next },
       { replace: true, overwrite: false },
     );
-  const reportCount = usePatientReports(REPORT_FILTER_STATUSES.all).data?.count;
-  const prescriptionCount = usePatientPrescriptions().data?.count;
+  // Same requests as the "All" lists, so the counts cost no extra call.
+  const reportCount = addCounts(
+    usePatientReports(READY_REPORT_STATUSES).data?.count,
+    usePatientReports(PROCESSING_REPORT_STATUSES).data?.count,
+  );
+  const prescriptionCount = addCounts(
+    usePatientPrescriptions([PrescriptionStatus.active]).data?.count,
+    usePatientPrescriptions([PrescriptionStatus.completed]).data?.count,
+  );
 
   return (
     <div className="container mx-auto max-w-3xl space-y-6 py-6 md:py-8">

@@ -175,7 +175,10 @@ test.describe("Patient booking flow", () => {
     await pickPatient(page, patients[0]);
     await page.getByRole("button", { name: "Change" }).first().click();
     await pickTime(page, scheduleName, slots[1]);
-    await pickPatient(page, patients[0]);
+    // The patient is already picked, so Change goes back to Confirm.
+    await expect(
+      page.getByRole("heading", { name: "Review and confirm" }),
+    ).toBeVisible();
     await page.reload();
     await submitBooking(page, "Book Appointment");
     await expect(page).toHaveURL(/\/success$/);
@@ -183,6 +186,29 @@ test.describe("Patient booking flow", () => {
     await page.goBack();
 
     await expect(page).toHaveURL(/\/patient\/home$/);
+  });
+
+  test("Back while changing the time keeps the original time", async ({
+    page,
+    request,
+  }) => {
+    const { booking, patients, day, scheduleName, slots } = await setUp(
+      page,
+      request,
+    );
+
+    await page.goto(`${booking}/book-appointment?date=${day}`);
+    await pickTime(page, scheduleName, slots[0]);
+    await pickPatient(page, patients[0]);
+    await page.getByRole("button", { name: "Change" }).first().click();
+    await chooseSchedule(page, scheduleName);
+    await slotButton(page, slots[1]).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+
+    await expect(
+      page.getByRole("heading", { name: "Review and confirm" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]slotId=${slots[0].id}(&|$)`));
   });
 
   test("Back on a step opened from a link goes to the previous step", async ({

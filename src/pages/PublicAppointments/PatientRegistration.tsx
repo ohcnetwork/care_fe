@@ -59,18 +59,18 @@ export default function PublicPatientRegistration(
   const queryClient = useQueryClient();
 
   const goBackToPatientSelect = () => {
-    if (!isBooking) {
+    const { facilityId } = props;
+    if (!facilityId || !staffId) {
       goBack("/patient/profile");
       return;
     }
-    const search = new URLSearchParams();
-    if (slotId) search.set("slotId", slotId);
-    if (reason) search.set("reason", reason);
-    if (date) search.set("date", date);
-    const query = search.toString();
-    goBack(
-      `/facility/${props.facilityId}/appointments/${staffId}/patient-select${query ? `?${query}` : ""}`,
-    );
+    // The booking replaced itself with this page, so return to it the same way.
+    navigate({
+      to: "/facility/$facilityId/appointments/$staffId/book-appointment",
+      params: { facilityId, staffId },
+      search: { step: slotId ? "patient" : "time", slotId, date, reason },
+      replace: true,
+    });
   };
 
   const patientUserContext = usePatientContext();
@@ -208,7 +208,6 @@ export default function PublicPatientRegistration(
     createPatient(formattedData);
   });
 
-  // `isDirty` is true after empty fields report on mount, so count real changes.
   const appliedDefaultGeoOrg = useRef(false);
   const pickedGeoOrg = useRef(false);
   useEffect(() => {
@@ -223,6 +222,7 @@ export default function PublicPatientRegistration(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultGeoOrg]);
 
+  // `isDirty` is true after empty fields report on mount, so count real changes.
   const hasChanges = Object.keys(form.formState.dirtyFields).length > 0;
   useNavigationBlocker(
     hasChanges && !isCreatingPatient && !isPatientCreated,

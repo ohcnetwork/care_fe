@@ -70,6 +70,8 @@ export const publicBookingSearch = z.object({
   slotId: searchString(),
   patientId: searchString(),
   reason: searchString(),
+  /** Set when changing the date or time from the confirm step. */
+  edit: searchBoolean(),
 });
 
 export type PublicBookingSearch = z.infer<typeof publicBookingSearch>;

@@ -24,12 +24,12 @@ function RouteComponent() {
     from: "/_patient/facility/$facilityId/appointments/$staffId/book-appointment",
   });
   const setSearch = useCallback(
-    (next: PublicBookingSearch, replace?: boolean) =>
+    (next: PublicBookingSearch) =>
       navigate({
         to: "/facility/$facilityId/appointments/$staffId/book-appointment",
         params: { facilityId, staffId },
         search: next,
-        replace,
+        replace: true,
       }),
     [facilityId, staffId],
   );

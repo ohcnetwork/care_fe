@@ -3,8 +3,7 @@ import dayjs from "dayjs";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
-import { silentUnlessSignedOut } from "@/pages/Patient/records/usePatientRecords";
-
+import { silentUnlessSignedOut } from "@/Utils/patientToken";
 import query from "@/Utils/request/query";
 import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import {

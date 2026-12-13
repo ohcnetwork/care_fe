@@ -1,22 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
+import { navigate } from "@/lib/router/navigate";
 import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { PrescriptionStatus } from "@/types/emr/prescription/prescription";
 import recordsApi from "@/types/otp/recordsApi";
+import { silentUnlessSignedOut } from "@/Utils/patientToken";
 import query from "@/Utils/request/query";
 
 const RECORDS_PAGE_SIZE = 15;
 const VISIT_RECORDS_LIMIT = 50;
-
-/**
- * The pages show their own errors, but an expired sign-in (401 or 403) still
- * goes to the global handler, which opens the session expired page.
- */
-export const silentUnlessSignedOut = (res: Response) =>
-  res.status !== 401 && res.status !== 403;
 
 export const READY_REPORT_STATUSES = [
   DiagnosticReportStatus.final,
@@ -95,6 +91,19 @@ export function usePatientPrescriptions(
     }),
     enabled: enabled && !!selectedPatient && (options.enabled ?? true),
   });
+}
+
+/** The record API doesn't say whose record it is, so a switch leaves the page. */
+export function useRecordsListOnPatientSwitch() {
+  const selectedId = usePatientContext().selectedPatient?.id;
+  const openedFor = useRef(selectedId);
+  useEffect(() => {
+    if (!selectedId) return;
+    openedFor.current ??= selectedId;
+    if (selectedId !== openedFor.current) {
+      navigate({ to: "/patient/records", replace: true });
+    }
+  }, [selectedId]);
 }
 
 export function usePatientReport(id: string) {

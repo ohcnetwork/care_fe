@@ -121,8 +121,6 @@ function PersonDetails({ patient }: { patient: PublicPatientRead }) {
   );
 }
 
-// The OTP API has no update, so changes go through a facility.
-
 function PeopleDrawer({
   patients,
   selected,

@@ -16,6 +16,8 @@ import {
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 
+import { appointmentTimeRange } from "@/pages/Patient/appointmentUtils";
+
 function DateBlock({
   appointment,
   size = "md",
@@ -96,12 +98,6 @@ function MetaItem({
   );
 }
 
-function timeRange(appointment: PublicAppointment) {
-  const start = dayjs(appointment.token_slot.start_datetime);
-  const end = dayjs(appointment.token_slot.end_datetime);
-  return `${start.format("hh:mm a")} – ${end.format("hh:mm a")}`;
-}
-
 export function NextAppointmentCard({
   appointment,
 }: {
@@ -139,7 +135,9 @@ export function NextAppointmentCard({
               </p>
             </div>
             <div className="flex flex-col gap-x-5 gap-y-1 text-sm text-muted-foreground @lg:flex-row @lg:flex-wrap">
-              <MetaItem icon={<Clock />}>{timeRange(appointment)}</MetaItem>
+              <MetaItem icon={<Clock />}>
+                {appointmentTimeRange(appointment)}
+              </MetaItem>
               <MetaItem icon={<Building2 />}>
                 {appointment.facility?.name}
               </MetaItem>
@@ -230,7 +228,9 @@ export function PatientAppointmentCard({
           {t(appointment.resource_type, { count: 1 })}
         </p>
         <div className="flex flex-col gap-x-4 gap-y-1 text-sm text-muted-foreground sm:flex-row sm:items-center">
-          <MetaItem icon={<Clock />}>{timeRange(appointment)}</MetaItem>
+          <MetaItem icon={<Clock />}>
+            {appointmentTimeRange(appointment)}
+          </MetaItem>
           <MetaItem icon={<Building2 />}>{appointment.facility?.name}</MetaItem>
         </div>
       </div>

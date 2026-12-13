@@ -35,7 +35,6 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName, goBack } from "@/Utils/utils";
 import { navigate } from "@/lib/router/navigate";
-import { getRouter } from "@/lib/router/routerRef";
 import { PublicBookingSearch } from "@/lib/router/search/appointments";
 import { AppointmentSlotList } from "@/pages/Appointments/BookAppointment/AppointmentSlotPicker";
 import publicFacilityApi from "@/types/facility/publicFacilityApi";
@@ -55,7 +54,8 @@ interface Props {
   staffId: string;
   appointmentId?: string;
   search: PublicBookingSearch;
-  setSearch: (search: PublicBookingSearch, replace?: boolean) => void;
+  /** Replaces the current history entry, so Back leaves the booking. */
+  setSearch: (search: PublicBookingSearch) => void;
 }
 
 export function PublicBookingFlow({
@@ -73,17 +73,14 @@ export function PublicBookingFlow({
   const authHeaders = { Authorization: `Bearer ${token}` };
 
   const isReschedule = !!appointmentId;
-  const steps: Step[] = isReschedule
-    ? ["time", "confirm"]
-    : ["time", "patient", "confirm"];
+  const isEditingTime = !!search.edit;
+  const steps: Step[] =
+    isReschedule || isEditingTime
+      ? ["time", "confirm"]
+      : ["time", "patient", "confirm"];
   const step: Step = search.step ?? "time";
   const stepIndex = Math.max(steps.indexOf(step), 0);
-  // Picks are written to the URL only when moving between steps, so Back and a reload keep them.
-  const flowStartKey = `care_booking_flow_start:${facilityId}:${staffId}:${appointmentId ?? ""}`;
-  const [flowStartIndex] = useState(() =>
-    readFlowStart(flowStartKey, stepIndex),
-  );
-
+  // Picks are written to the URL only when moving between steps, so a reload keeps them.
   const [date, setDate] = useState(search.date);
   const [slotId, setSlotId] = useState(search.slotId);
   const [patientId, setPatientId] = useState(search.patientId);
@@ -129,15 +126,13 @@ export function PublicBookingFlow({
     if (appointment?.note && !search.reason) setNote(appointment.note);
   }, [appointment?.note, search.reason]);
 
-  const goToStep = (next: Step) =>
-    setSearch({ ...search, step: next, date, slotId, patientId });
-  const goToStepInPlace = (next: Step) =>
-    setSearch({ ...search, step: next, date, slotId, patientId }, true);
+  const goToStep = (next: Step, edit?: boolean) =>
+    setSearch({ ...search, step: next, date, slotId, patientId, edit });
 
   useEffect(() => {
     if (step !== "time" && daySlots.isSuccess && !selectedSlot) {
       setSlotId(undefined);
-      setSearch({ ...search, step: "time", slotId: undefined }, true);
+      setSearch({ ...search, step: "time", slotId: undefined });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, daySlots.isSuccess, selectedSlot, setSearch]);
@@ -162,32 +157,12 @@ export function PublicBookingFlow({
   const onBooked = (booked: PublicAppointment) => {
     queryClient.invalidateQueries({ queryKey: ["appointment"] });
     queryClient.invalidateQueries({ queryKey: ["public-slots"] });
-    sessionStorage.removeItem(flowStartKey);
     if (!isMounted.current) return;
-    const showSuccess = () =>
-      navigate({
-        to: "/facility/$facilityId/appointments/$appointmentId/success",
-        params: { facilityId, appointmentId: booked.id },
-        replace: true,
-      });
-    const history = getRouter().history;
-    const stepEntries = history.location.state.__TSR_index - flowStartIndex;
-    if (stepEntries <= 0) {
-      showSuccess();
-      return;
-    }
-    // Replace the flow's first entry, so Back cannot reopen a finished booking.
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      unsubscribe();
-      window.clearTimeout(fallback);
-      showSuccess();
-    };
-    const unsubscribe = history.subscribe(finish);
-    const fallback = window.setTimeout(finish, 1000);
-    history.go(-stepEntries);
+    navigate({
+      to: "/facility/$facilityId/appointments/$appointmentId/success",
+      params: { facilityId, appointmentId: booked.id },
+      replace: true,
+    });
   };
 
   const { mutate: cancelOld } = useMutation({
@@ -262,6 +237,8 @@ export function PublicBookingFlow({
           !isBooked &&
           !inConsultation;
 
+  const changeTime = () => goToStep("time", true);
+
   const onPrimary = () => {
     if (step !== "confirm") {
       goToStep(steps[stepIndex + 1]);
@@ -272,12 +249,13 @@ export function PublicBookingFlow({
   };
 
   const onBack = () => {
-    if (stepIndex > 0) {
-      if (getRouter().history.location.state.__TSR_index > flowStartIndex) {
-        window.history.back();
-      } else {
-        goToStepInPlace(steps[stepIndex - 1]);
-      }
+    if (isEditingTime) {
+      // Cancels the change: Confirm keeps the time it had.
+      setDate(search.date);
+      setSlotId(search.slotId);
+      setSearch({ ...search, step: "confirm", edit: undefined });
+    } else if (stepIndex > 0) {
+      goToStep(steps[stepIndex - 1]);
     } else {
       goBack(`/facility/${facilityId}`);
     }
@@ -426,6 +404,7 @@ export function PublicBookingFlow({
                 to="/facility/$facilityId/appointments/$staffId/patient-registration"
                 params={{ facilityId, staffId }}
                 search={{ slotId, date, reason: note || undefined }}
+                replace
               >
                 <UserPlus />
                 {t("add_new_patient")}
@@ -443,7 +422,7 @@ export function PublicBookingFlow({
                 <SummaryRow
                   icon={<CalendarDays />}
                   label={t("date")}
-                  onChange={() => goToStep("time")}
+                  onChange={changeTime}
                 >
                   {selectedSlot &&
                     format(selectedSlot.start_datetime, "EEEE, d MMMM yyyy")}
@@ -451,7 +430,7 @@ export function PublicBookingFlow({
                 <SummaryRow
                   icon={<Clock />}
                   label={t("time")}
-                  onChange={() => goToStep("time")}
+                  onChange={changeTime}
                 >
                   {selectedSlot &&
                     `${format(selectedSlot.start_datetime, "hh:mm a")} – ${format(
@@ -482,7 +461,7 @@ export function PublicBookingFlow({
                   selectedId={patientId}
                   onSelect={(item) => {
                     setPatientId(item.id);
-                    setSearch({ ...search, patientId: item.id }, true);
+                    setSearch({ ...search, patientId: item.id });
                   }}
                   addAction={
                     <ButtonLink
@@ -491,6 +470,7 @@ export function PublicBookingFlow({
                       to="/facility/$facilityId/appointments/$staffId/patient-registration"
                       params={{ facilityId, staffId }}
                       search={{ slotId, date, reason: note || undefined }}
+                      replace
                     >
                       <UserPlus />
                       {t("add_new_patient")}
@@ -551,19 +531,6 @@ export function PublicBookingFlow({
       </div>
     </div>
   );
-}
-
-function readFlowStart(key: string, stepIndex: number) {
-  const current = getRouter().history.location.state.__TSR_index;
-  if (stepIndex === 0) {
-    sessionStorage.setItem(key, String(current));
-    return current;
-  }
-  const stored = sessionStorage.getItem(key);
-  const saved = stored === null ? NaN : Number(stored);
-  return Number.isInteger(saved) && saved >= 0 && saved <= current
-    ? saved
-    : current;
 }
 
 function Stepper({ steps, current }: { steps: string[]; current: number }) {

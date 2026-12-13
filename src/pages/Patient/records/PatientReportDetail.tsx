@@ -10,7 +10,10 @@ import { ObservationStatus } from "@/types/emr/observation/observation";
 import { PatientReportResults } from "./PatientReportResults";
 import { RecordFallback, RecordPage } from "./RecordPage";
 import { reportCategory, reportTitle } from "./reportDisplay";
-import { usePatientReport } from "./usePatientRecords";
+import {
+  usePatientReport,
+  useRecordsListOnPatientSwitch,
+} from "./usePatientRecords";
 
 export default function PatientReportDetail({
   reportId,
@@ -18,6 +21,7 @@ export default function PatientReportDetail({
   reportId: string;
 }) {
   const { t } = useTranslation();
+  useRecordsListOnPatientSwitch();
   const {
     data: report,
     isLoading,

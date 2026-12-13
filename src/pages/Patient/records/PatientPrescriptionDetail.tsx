@@ -18,7 +18,10 @@ import { PRESCRIPTION_STATUS_STYLES } from "@/types/emr/prescription/prescriptio
 
 import { MedicationView, prescribedMedicines } from "./prescriptionDisplay";
 import { RecordFallback, RecordPage } from "./RecordPage";
-import { usePatientPrescription } from "./usePatientRecords";
+import {
+  usePatientPrescription,
+  useRecordsListOnPatientSwitch,
+} from "./usePatientRecords";
 
 function MedicineName({ medication }: { medication: MedicationView }) {
   return (
@@ -129,6 +132,7 @@ export default function PatientPrescriptionDetail({
   prescriptionId: string;
 }) {
   const { t } = useTranslation();
+  useRecordsListOnPatientSwitch();
   const {
     data: prescription,
     isLoading,

@@ -2,7 +2,6 @@ import { format, isAfter } from "date-fns";
 import { Building2, CalendarPlus, Share2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
@@ -17,35 +16,12 @@ import {
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 
-const bookingReference = (appointment: PublicAppointment) =>
-  appointment.id.replace(/-/g, "").slice(0, 8).toUpperCase();
-
-function downloadCalendarFile(appointment: PublicAppointment, title: string) {
-  const stamp = (date: string) =>
-    new Date(date).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const escape = (text: string) => text.replace(/([,;\\])/g, "\\$1");
-  const ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//CARE//Appointment//EN",
-    "BEGIN:VEVENT",
-    `UID:${appointment.id}@care`,
-    `DTSTAMP:${stamp(new Date().toISOString())}`,
-    `DTSTART:${stamp(appointment.token_slot.start_datetime)}`,
-    `DTEND:${stamp(appointment.token_slot.end_datetime)}`,
-    `SUMMARY:${escape(title)}`,
-    `LOCATION:${escape(appointment.facility.name)}`,
-    `DESCRIPTION:${escape(`${appointment.patient.name} · ${bookingReference(appointment)}`)}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].join("\r\n");
-  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `appointment-${bookingReference(appointment)}.ics`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+import {
+  appointmentTimeRange,
+  bookingReference,
+  downloadCalendarFile,
+  shareAppointment,
+} from "@/pages/Patient/appointmentUtils";
 
 interface Props {
   appointment: PublicAppointment;
@@ -57,32 +33,9 @@ export function AppointmentTicket({ appointment, className }: Props) {
 
   const doctor = formatScheduleResourceName(appointment);
   const start = appointment.token_slot.start_datetime;
-  const when = `${format(start, "EEE, d MMM")} · ${format(start, "hh:mm a")} – ${format(
-    appointment.token_slot.end_datetime,
-    "hh:mm a",
-  )}`;
   const isUpcoming =
     isAfter(start, new Date()) &&
     !AppointmentFinalStatuses.includes(appointment.status);
-
-  const share = async () => {
-    const text = [
-      t("appointment_with", { name: doctor }),
-      when,
-      appointment.facility.name,
-      `${t("booking_reference")}: ${bookingReference(appointment)}`,
-    ].join("\n");
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: t("appointment"), text });
-      } catch {
-        // The user closed the share sheet.
-      }
-      return;
-    }
-    await navigator.clipboard.writeText(text);
-    toast.success(t("copied_to_clipboard"));
-  };
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -93,8 +46,7 @@ export function AppointmentTicket({ appointment, className }: Props) {
               {appointment.token_slot.availability.name}
             </p>
             <p className="font-mono text-2xl font-bold tracking-tight tabular-nums">
-              {format(start, "hh:mm a")} –{" "}
-              {format(appointment.token_slot.end_datetime, "hh:mm a")}
+              {appointmentTimeRange(appointment)}
             </p>
             <p className="font-mono text-sm text-muted-foreground">
               {format(start, "EEEE, d MMMM yyyy")}
@@ -177,7 +129,7 @@ export function AppointmentTicket({ appointment, className }: Props) {
             aria-label={t("share")}
             title={t("share")}
             className="max-sm:size-11 max-sm:p-0"
-            onClick={share}
+            onClick={() => shareAppointment(appointment, t)}
           >
             <Share2 />
             <span className="max-sm:sr-only">{t("share")}</span>

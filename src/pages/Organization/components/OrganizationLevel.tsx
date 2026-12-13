@@ -1,7 +1,5 @@
 import { useTranslation } from "react-i18next";
 
-import { cn } from "@/lib/utils";
-
 import Autocomplete from "@/components/ui/autocomplete";
 
 import { FilterState } from "@/hooks/useFilters";
@@ -16,7 +14,6 @@ interface OrganizationLevelProps {
   orgTypes: string[];
   setOrgTypes: React.Dispatch<React.SetStateAction<string[]>>;
   onChange: (Filter: FilterState, index?: number) => void;
-  popoverClassName?: string;
 }
 
 export function OrganizationLevel({
@@ -26,7 +23,6 @@ export function OrganizationLevel({
   orgTypes,
   setOrgTypes,
   onChange,
-  popoverClassName,
 }: OrganizationLevelProps) {
   const { t } = useTranslation();
   const { options, handleChange, handleSearch } = useOrganizationLevel({
@@ -42,7 +38,7 @@ export function OrganizationLevel({
 
   return (
     <Autocomplete
-      popoverClassName={cn("bg-card", popoverClassName)}
+      popoverClassName="bg-card"
       key={`dropdown-${index}`}
       value={selectedLevels[index]?.id || ""}
       options={options}

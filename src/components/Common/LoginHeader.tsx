@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { House, LogIn, LogOut, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -15,17 +14,15 @@ import {
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { usePatientList } from "@/hooks/usePatientList";
 import { usePatientSignOut } from "@/hooks/usePatientSignOut";
-import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
 import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
 
 import { LocalStorageKeys } from "@/common/constants";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
-import publicPatientApi from "@/types/emr/patient/publicPatientApi";
 import { isPatientTokenActive } from "@/Utils/patientToken";
-import query from "@/Utils/request/query";
 
 export const LoginHeader = () => {
   const { t } = useTranslation();
@@ -33,20 +30,7 @@ export const LoginHeader = () => {
   const { patientToken: tokenData } = useAuthContext();
   const isSignedIn = isPatientTokenActive(tokenData);
 
-  const { data: patients } = useQuery({
-    queryKey: ["patients", tokenData],
-    queryFn: query(publicPatientApi.list, {
-      headers: { Authorization: `Bearer ${tokenData?.token}` },
-      // An expired token must not send a public page to "session expired".
-      silent: true,
-    }),
-    enabled: isSignedIn,
-    retry: false,
-  });
-  const patientList = patients?.results ?? [];
-  const [selectedId] = useSelectedPatientId();
-  const selected =
-    patientList.find((patient) => patient.id === selectedId) ?? patientList[0];
+  const { selectedPatient: selected } = usePatientList(tokenData);
   const isDesktop = useBreakpoints({ default: false, md: true });
 
   const trigger = !selected ? (

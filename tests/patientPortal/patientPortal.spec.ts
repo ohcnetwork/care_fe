@@ -225,6 +225,58 @@ test.describe("Patient home and visits", () => {
     ).toBe(second.id);
   });
 
+  test("switching person on a report goes back to the records list", async ({
+    page,
+    request,
+  }) => {
+    const session = await createPatientSession(request);
+    const area = await getPatientArea(request);
+    const first = await createPublicPatient(request, session, area.leaf.id);
+    const second = await createPublicPatient(request, session, area.leaf.id);
+    await usePatientToken(page, session);
+    await page.addInitScript(
+      (id) => localStorage.setItem("care_selected_patient", id),
+      first.id,
+    );
+    const reportId = "00000000-0000-4000-8000-000000000001";
+    await page.route(`**/api/v1/otp/diagnostic_report/${reportId}/`, (route) =>
+      route.fulfill({
+        json: {
+          id: reportId,
+          encounter_id: "00000000-0000-4000-8000-000000000002",
+          status: "final",
+          category: null,
+          code: {
+            code: "24331-1",
+            system: "http://loinc.org",
+            display: "Lipid panel",
+          },
+          created_date: "2026-12-01T04:30:00Z",
+          modified_date: "2026-12-01T04:30:00Z",
+          conclusion: null,
+          observations: [],
+        },
+      }),
+    );
+
+    await page.goto(`/patient/records/reports/${reportId}`);
+    await expect(
+      page.getByRole("heading", { name: "Lipid panel" }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: `Switch patient: ${first.name}` })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Switch patient" })
+      .getByRole("radio", { name: new RegExp(second.name) })
+      .click();
+
+    await expect(page).toHaveURL(/\/patient\/records$/);
+    await expect(
+      page.getByText(`for ${second.name}`, { exact: false }),
+    ).toBeVisible();
+  });
+
   test("Add a family member from the top bar closes the switcher", async ({
     page,
     request,
