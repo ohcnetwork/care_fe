@@ -32,13 +32,11 @@ self.addEventListener("push", (event) => {
   let data: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(event.data.text());
-    // Reject non-object JSON (null, arrays, primitives) before any property access below.
     data =
       parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
         ? (parsed as Record<string, unknown>)
         : fallbackData;
   } catch {
-    // Malformed payload: still surface something rather than dropping the push silently.
     data = fallbackData;
   }
 
@@ -67,7 +65,11 @@ function notificationClickUrl(data: Record<string, unknown>) {
 // listens), so it navigates with the router. Otherwise open a new tab.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const data = (e.notification.data as Record<string, unknown>) || {};
+  const data = { ...(e.notification.data as Record<string, unknown> | null) };
+  // Notifications shown before the worker set `data` carry the id only as `tag`.
+  if (!data.external_id && e.notification.tag) {
+    data.external_id = e.notification.tag;
+  }
 
   e.waitUntil(
     self.clients
@@ -82,7 +84,6 @@ self.addEventListener("notificationclick", (e) => {
         const windowClient = await self.clients.openWindow(
           notificationClickUrl(data),
         );
-        // openWindow resolves to null, when the browser does not open the window.
         if (!windowClient) console.warn("The notification window did not open");
       })
       .catch((err) => console.warn("Failed to open notification", err)),
