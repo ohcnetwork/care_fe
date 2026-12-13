@@ -207,7 +207,7 @@ Micro-frontend architecture via `@originjs/vite-plugin-federation`. Plugins conf
 
 ### Auth Flow
 
-JWT tokens in localStorage. `AuthUserProvider` handles login/logout, token refresh (every 5 minutes), 2FA, and cross-tab session sync. Patient login uses separate OTP-based flow via `PatientRouter`.
+JWT tokens in localStorage. `AuthUserProvider` handles login/logout, token refresh (every 5 minutes), 2FA, and cross-tab session sync.
 
 ### Key Directories
 
