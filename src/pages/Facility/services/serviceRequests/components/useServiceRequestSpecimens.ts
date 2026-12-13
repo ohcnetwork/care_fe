@@ -44,6 +44,7 @@ export function createDraftPayload(
 }
 
 interface ServiceRequestSpecimensOptions {
+  disableEdit: boolean;
   request: ServiceRequestReadSpec;
   requirements: SpecimenDefinitionRead[];
   facilityId: string;
@@ -51,6 +52,7 @@ interface ServiceRequestSpecimensOptions {
 }
 
 export function useServiceRequestSpecimens({
+  disableEdit,
   request,
   requirements,
   facilityId,
@@ -81,7 +83,7 @@ export function useServiceRequestSpecimens({
     );
   const preparePrintAllQRCodes = () => {
     const missingDraftDefinitions =
-      request.status === Status.completed
+      disableEdit || request.status === Status.completed
         ? []
         : requirements.filter((requirement) => !hasActiveSpecimen(requirement));
     if (!missingDraftDefinitions.length) {

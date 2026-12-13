@@ -1,3 +1,5 @@
+import type { FileReadMinimal } from "@/types/files/file";
+
 import { richTextMarkdown } from "./markdown";
 
 export type ReportImageLayout = {
@@ -68,4 +70,34 @@ export function referencedReportImages(markdown: string): string[] {
   return reportImageBlocks(markdown).flatMap(({ images }) =>
     images.map(({ layout }) => layout.fileId),
   );
+}
+
+export function isReportImage(file: FileReadMinimal, reportId: string) {
+  return (
+    file.associating_id === reportId &&
+    file.file_type === "diagnostic_report" &&
+    !file.is_archived &&
+    file.upload_completed &&
+    /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
+  );
+}
+
+// An image outside a supported Markdown paragraph is not displayable. Keep
+// malformed and missing references out of both approval and preview.
+export function inspectReportImages(
+  text: string,
+  reportId: string,
+  files: FileReadMinimal[],
+) {
+  const ids = referencedReportImages(text);
+  const uniqueIds = [...new Set(ids)];
+  const available = new Set(
+    files
+      .filter((file) => isReportImage(file, reportId))
+      .map((file) => file.id),
+  );
+  const missing =
+    ids.length !== (text.match(/care-report-image:/gi)?.length ?? 0) ||
+    uniqueIds.some((id) => !available.has(id));
+  return { ids: uniqueIds, missing };
 }

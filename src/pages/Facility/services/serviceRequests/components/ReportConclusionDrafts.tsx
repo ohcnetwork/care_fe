@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 interface Draft {
   text: string;
@@ -15,13 +21,14 @@ const DraftContext = createContext<{
 
 export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
   const [drafts, setDrafts] = useState<Drafts>({});
-  function write(id: string, value?: Draft) {
-    setDrafts((current) => ({ ...current, [id]: value }));
-  }
+  const value = useMemo(() => {
+    function write(id: string, value?: Draft) {
+      setDrafts((current) => ({ ...current, [id]: value }));
+    }
+    return { drafts, write };
+  }, [drafts]);
   return (
-    <DraftContext.Provider value={{ drafts, write }}>
-      {children}
-    </DraftContext.Provider>
+    <DraftContext.Provider value={value}>{children}</DraftContext.Provider>
   );
 }
 

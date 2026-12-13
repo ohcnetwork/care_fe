@@ -1,6 +1,11 @@
-import { isReportImage } from "@/components/Common/ReportImageFigure";
-import { referencedReportImages } from "@/Utils/reportImage";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { reportImageQuery } from "@/components/Common/reportImageQuery";
+import { inspectReportImages } from "@/Utils/reportImage";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useConclusionDraft } from "./ReportConclusionDrafts";
@@ -39,6 +44,33 @@ function hasReportContent(
     hasMarkdownContent(conclusion) ||
     files.some((file) => !file.is_archived && file.upload_completed)
   );
+}
+
+function useReviewImages(
+  reportId: string,
+  conclusion: string,
+  files: FileReadMinimal[],
+  enabled: boolean,
+) {
+  const { ids, missing } = inspectReportImages(conclusion, reportId, files);
+  const images = useQueries({
+    queries:
+      enabled && !missing
+        ? ids.map((id) => reportImageQuery(reportId, id))
+        : [],
+  });
+  const failed = images.some(
+    (image) => image.isError || (image.isSuccess && !image.data),
+  );
+  return {
+    unavailable: missing || failed,
+    verified:
+      enabled &&
+      !missing &&
+      images.every(
+        (image) => image.isSuccess && !image.isFetching && !!image.data,
+      ),
+  };
 }
 
 export function useDiagnosticReportReview({
@@ -115,24 +147,20 @@ export function useDiagnosticReportReview({
   const unsavedResults =
     draft?.source === "results" &&
     draft.text !== (fullReport?.conclusion ?? "");
-  const references = referencedReportImages(conclusion);
   const filesReady = isFilesFetched && !isFetchingFiles;
-  const missingImages =
-    references.length !==
-      (conclusion.match(/care-report-image:/gi)?.length ?? 0) ||
-    references.some(
-      (id) =>
-        !files?.results.some(
-          (file) => file.id === id && isReportImage(file, report.id),
-        ),
-    );
+  const images = useReviewImages(
+    report.id,
+    conclusion,
+    files?.results ?? [],
+    isExpanded && filesReady,
+  );
   const observations = (fullReport?.observations ?? []).filter(
     (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
   );
   const hasContent = hasReportContent(
     observations,
     conclusion,
-    isFilesFetched && !isFetchingFiles ? files.results : [],
+    filesReady ? files.results : [],
   );
   const canApprove =
     !!fullReport &&
@@ -142,8 +170,7 @@ export function useDiagnosticReportReview({
     !disableEdit &&
     !isUpdatingReport &&
     !unsavedResults &&
-    filesReady &&
-    !missingImages &&
+    images.verified &&
     hasContent;
 
   const onApprove = () => {
@@ -170,7 +197,7 @@ export function useDiagnosticReportReview({
     conclusion,
     onConclusionChange: setConclusion,
     unsavedResults,
-    missingImages: !isFetchingFiles && (!isFilesFetched || missingImages),
+    missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
     observations,
     hasContent,
     canApprove,
