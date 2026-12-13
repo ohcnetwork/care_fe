@@ -21,6 +21,7 @@ export interface MarkdownProps extends React.HTMLAttributes<HTMLDivElement> {
   content: string;
   /** Render the supported rich-text editor formats with arbitrary HTML disabled. */
   richText?: boolean;
+  hideImages?: boolean;
   /**
    * Whether to wrap the content in article tags with prose styling
    * @default true
@@ -32,14 +33,18 @@ function Markdown({
   className,
   content,
   richText = false,
+  hideImages = false,
   prose = true,
   ref,
   ...props
 }: React.ComponentProps<"div"> & MarkdownProps) {
   const html = React.useMemo(() => {
     const renderedHtml = (richText ? richTextMarkdown : md).render(content);
-    return DOMPurify.sanitize(renderedHtml);
-  }, [content, richText]);
+    return DOMPurify.sanitize(
+      renderedHtml,
+      hideImages ? { FORBID_TAGS: ["img"] } : {},
+    );
+  }, [content, richText, hideImages]);
 
   if (prose) {
     return (

@@ -1,3 +1,7 @@
+import {
+  ReportImagePicker,
+  useIncomingReportImage,
+} from "@/components/Common/ReportImagePicker";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text";
 import { $setBlocksType } from "@lexical/selection";
@@ -132,6 +136,7 @@ interface Choice {
 }
 
 export function RichTextEditorToolbar() {
+  useIncomingReportImage();
   const { t } = useTranslation();
   const [
     activeEditor,
@@ -463,6 +468,7 @@ export function RichTextEditorToolbar() {
             inTable,
           ),
         )}
+        <ReportImagePicker />
         <span className="flex-1" />
         <ToolbarPrimitive.Button
           render={<Button type="button" variant="ghost" size="sm" />}
@@ -502,6 +508,7 @@ export function RichTextEditorToolbar() {
           disabled: !canRedo,
           mobile: true,
         })}
+        <ReportImagePicker compact />
         {iconButton(
           t("rich_text_clear_formatting"),
           RemoveFormatting,

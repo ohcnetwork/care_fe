@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 
+import type { ReportImages } from "@/components/Common/ReportImageFigure";
 import { Textarea } from "@/components/ui/textarea";
 
 const RichTextEditorContent = lazy(
@@ -12,6 +13,7 @@ export interface RichTextEditorProps {
   label: string;
   placeholder?: string;
   disabled?: boolean;
+  reportImages?: ReportImages;
 }
 
 export function RichTextEditor(props: RichTextEditorProps) {
