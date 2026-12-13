@@ -369,7 +369,7 @@ test.describe("Diagnostic report review", () => {
     });
   });
 
-  test("locks an open entry draft when review approval finalizes the fetched report", async ({
+  test("prevents approving unsaved Results and locks the draft if another reviewer approves", async ({
     page,
   }) => {
     const report = createReport();
@@ -400,14 +400,33 @@ test.describe("Diagnostic report review", () => {
         exact: true,
       })
       .click();
-    await fixture.review
-      .getByRole("button", { name: "Approve Results", exact: true })
-      .click();
-    await page
-      .getByRole("alertdialog", { name: "Confirm", exact: true })
-      .getByRole("button", { name: /^Approve(?:\s|$)/ })
-      .click();
+    await expect(
+      fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(
+      fixture.review.getByText("Unsubmitted entry draft"),
+    ).toBeVisible();
+    expect(report.conclusion).toBe("Saved conclusion");
 
+    // A different tab can still approve the persisted version.
+    await fixture.review
+      .getByRole("button", {
+        name: `Collapse ${report.code.display}`,
+        exact: true,
+      })
+      .click();
+    report.status = "final";
+    const response = page.waitForResponse(fixture.reportUrl);
+    await fixture.review
+      .getByRole("button", {
+        name: `Expand ${report.code.display}`,
+        exact: true,
+      })
+      .click();
+    await response;
     await expect(
       fixture.review.getByRole("link", { name: "Print Report" }),
     ).toBeVisible();
@@ -702,7 +721,7 @@ test.describe("Diagnostic report review", () => {
     }
   });
 
-  test("preserves a review draft across refetch and keeps conclusion editors independent", async ({
+  test("keeps the same report draft in Results and Review across a refetch", async ({
     page,
   }) => {
     const report = createReport();
@@ -732,7 +751,7 @@ test.describe("Diagnostic report review", () => {
     ).toHaveCount(2);
     await expect(entryConclusion).toHaveText("Saved conclusion");
     await conclusion.fill("Unsaved review draft");
-    await expect(entryConclusion).toHaveText("Saved conclusion");
+    await expect(entryConclusion).toHaveText("Unsaved review draft");
     report.conclusion = "Saved by another reviewer";
     await fixture.review
       .getByRole("button", {
@@ -749,7 +768,8 @@ test.describe("Diagnostic report review", () => {
       .click();
     await reportResponse;
     await expect(conclusion).toHaveText("Unsaved review draft");
-    await expect(entryConclusion).toHaveText("Saved by another reviewer");
+    await expect(entryConclusion).toHaveText("Unsaved review draft");
+    expect(report.conclusion).toBe("Saved by another reviewer");
   });
 
   test("keeps mobile formatting on one row and preserves the draft through its menus", async ({

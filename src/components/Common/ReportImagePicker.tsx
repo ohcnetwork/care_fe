@@ -67,6 +67,8 @@ export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
   const files = context.files.filter((file) =>
     isReportImage(file, context.reportId),
   );
+  // Preserve the single-row editing controls on phones with no images.
+  if (compact && !files.length) return null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -75,7 +77,9 @@ export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
             render={<Button variant="ghost" size="sm" type="button" />}
           />
         }
-        className={compact ? "size-11 p-0" : "h-8 gap-1.5 px-2 text-sm"}
+        className={
+          compact ? "size-11 min-w-0 shrink p-0" : "h-8 gap-1.5 px-2 text-sm"
+        }
         aria-label={t("report_image.insert")}
         onMouseDown={(e) => {
           e.preventDefault();
