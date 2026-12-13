@@ -391,11 +391,7 @@ function AddConditionSearch({
             {t("add_another_short")}
           </Button>
         ) : (
-          <AddConditionTrigger
-            label={placeholder}
-            disabled={disabled}
-            className="text-base"
-          />
+          <AddConditionTrigger label={placeholder} disabled={disabled} />
         )
       }
     />

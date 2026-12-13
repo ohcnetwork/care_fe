@@ -639,7 +639,8 @@ export default function ValueSetSearchContent({
               {...split.inputProps}
               className={cn(
                 // Bare: the field around it draws the border and focus ring.
-                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
+                // text-sm overrides the forms plugin's 1rem on text inputs.
+                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
                 split.inputProps?.className,
               )}
             />,
