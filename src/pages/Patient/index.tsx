@@ -20,6 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
 
+import { PLUGIN_Component } from "@/PluginEngine";
+
 import { usePatientContext } from "@/hooks/usePatientUser";
 import { useSelectedPatientId } from "@/hooks/useSelectedPatientId";
 
@@ -201,7 +203,7 @@ function HomeSkeleton() {
   );
 }
 
-export default function PatientPortalHome() {
+export default function PatientPortalIndex() {
   const { t } = useTranslation();
   const { selectedPatient, scheduled, past, isLoading, isError, refetch } =
     usePatientAppointments();
@@ -232,7 +234,7 @@ export default function PatientPortalHome() {
   if (askForPatient) return null;
 
   return (
-    <div className="container mx-auto max-w-5xl space-y-6 py-6 md:py-8">
+    <div className="container mx-auto flex max-w-5xl flex-col gap-6 py-6 md:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <p className="text-sm font-medium text-muted-foreground">
@@ -294,6 +296,13 @@ export default function PatientPortalHome() {
                   {t("book_appointment")}
                 </ButtonLink>
               }
+            />
+          )}
+
+          {selectedPatient && (
+            <PLUGIN_Component
+              __name="PatientPortalHomeSections"
+              patient={selectedPatient}
             />
           )}
 

@@ -22,7 +22,7 @@ export function RecordPage({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="container mx-auto max-w-3xl space-y-6 py-6 md:py-8">
+    <div className="container mx-auto flex max-w-3xl flex-col gap-6 py-6 md:py-8">
       <div className="flex items-start gap-2">
         <BackButton
           fallback={fallback}

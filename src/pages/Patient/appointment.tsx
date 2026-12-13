@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
+import { PLUGIN_Component } from "@/PluginEngine";
+
 import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { navigate } from "@/lib/router/navigate";
@@ -196,6 +198,11 @@ export default function PatientAppointment({
       <VisitRecords encounterId={appointment.associated_encounter?.id} />
 
       <AppointmentTicket appointment={appointment} />
+
+      <PLUGIN_Component
+        __name="PatientPortalAppointmentActions"
+        appointment={appointment}
+      />
 
       {(canCancel || canReschedule) && (
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
