@@ -766,6 +766,9 @@ test.describe("Diagnostic report review", () => {
     await conclusion.fill("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     report.conclusion = "Saved by another reviewer";
+    report.modified_date = new Date(
+      Date.parse(report.modified_date) + 1000,
+    ).toISOString();
     await fixture.review
       .getByRole("button", {
         name: `Collapse ${report.code.display}`,
@@ -783,6 +786,34 @@ test.describe("Diagnostic report review", () => {
     await expect(conclusion).toHaveText("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     expect(report.conclusion).toBe("Saved by another reviewer");
+    await fixture.review.getByText("View latest saved version").click();
+    await expect(
+      fixture.review.getByText("Saved by another reviewer", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await fixture.review
+      .getByRole("button", { name: "Use saved version", exact: true })
+      .click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Discard Changes/ })
+      .click();
+    await expect(conclusion).toHaveText("Saved by another reviewer");
+    await expect(entryConclusion).toHaveText("Saved by another reviewer");
+    await expect(
+      fixture.review.getByRole("button", { name: "Use saved version" }),
+    ).toHaveCount(0);
+    await expect(
+      fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      }),
+    ).toBeEnabled();
   });
 
   test("keeps mobile formatting on one row and preserves the draft through its menus", async ({
@@ -1064,4 +1095,78 @@ test("opens the native report panel and saves a preliminary draft without an ext
   await expect(
     fixture.entry.getByRole("textbox", { name: "Conclusion", exact: true }),
   ).toHaveText(text);
+});
+
+test("requires a decodable attachment before approving an illustrated report", async ({
+  page,
+}) => {
+  const report = createReport();
+  const file = {
+    ...createFile(report.id),
+    extension: "png",
+    mime_type: "image/png",
+    read_signed_url: "data:image/png;base64,AA==",
+  };
+  report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
+  const fixture = await mockReviewPage(page, report);
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 1, results: [file] } }),
+  );
+  await page.route("**/api/v1/files/" + file.id + "/", (route) =>
+    route.fulfill({ json: file }),
+  );
+  await page.goto(fixture.url);
+  await fixture.review
+    .getByRole("button", { name: `Expand ${report.code.display}`, exact: true })
+    .click();
+  const approve = fixture.review.getByRole("button", {
+    name: "Approve Results",
+    exact: true,
+  });
+  const retry = fixture.review.getByRole("button", {
+    name: "Try Again",
+    exact: true,
+  });
+  await expect(retry).toBeVisible();
+  await expect(approve).toBeDisabled();
+  file.read_signed_url =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  await retry.click();
+  await expect(
+    fixture.review.getByRole("img", { name: "Evidence", exact: true }),
+  ).toBeVisible();
+  await expect(approve).toBeEnabled();
+});
+
+test("reverting report text removes the unsaved navigation warning", async ({
+  page,
+}) => {
+  const report = createReport();
+  report.conclusion = "Saved text";
+  const fixture = await mockReviewPage(page, report);
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 0, results: [] } }),
+  );
+  await page.goto(fixture.url);
+  await page.getByRole("button", { name: "Open report panel" }).click();
+  const panel = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  const editor = panel.getByRole("textbox", { name: "Report", exact: true });
+  const canLeave = () =>
+    page.evaluate(() =>
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    );
+  await expect(editor).toHaveText(report.conclusion);
+  await editor.fill("Temporary note");
+  await expect(
+    panel.getByText("Unsaved changes", { exact: true }),
+  ).toBeVisible();
+  await expect.poll(canLeave).toBe(false);
+  await editor.fill("Saved text");
+  await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+  await expect.poll(canLeave).toBe(true);
+  await expect(
+    panel.getByRole("button", { name: "Save draft" }),
+  ).toBeDisabled();
 });

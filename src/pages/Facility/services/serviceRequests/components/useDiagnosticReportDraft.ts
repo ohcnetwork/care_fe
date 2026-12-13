@@ -197,7 +197,12 @@ export function useDiagnosticReportDraft(
     resultsDirty: !!resultDraft?.observations,
     editedInWorkspace: draft?.source === "workspace",
     setConclusion: (text: string) => {
-      if (fullReport) setConclusion(text, fullReport.modified_date);
+      if (fullReport)
+        setConclusion(
+          text,
+          fullReport.modified_date,
+          fullReport.conclusion ?? "",
+        );
     },
     saved,
     addedDefinitions,

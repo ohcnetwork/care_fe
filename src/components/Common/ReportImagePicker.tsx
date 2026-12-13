@@ -11,11 +11,8 @@ import { ImagePlus } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  isReportImage,
-  ReportImageContext,
-  ReportPicture,
-} from "@/components/Common/ReportImageFigure";
+import { ReportImageContext } from "@/components/Common/reportImageContext";
+import { ReportPicture } from "@/components/Common/ReportImageFigure";
 import { $insertReportImage } from "@/components/Common/ReportImagePlugin";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +20,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { isReportImage } from "@/Utils/reportImage";
 
 // The small and wide toolbars coexist in the DOM, so insert exactly once.
 export function useIncomingReportImage() {
@@ -78,7 +76,7 @@ export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
           />
         }
         className={
-          compact ? "size-11 min-w-0 shrink p-0" : "h-8 gap-1.5 px-2 text-sm"
+          compact ? "size-11 min-w-11 p-0" : "h-8 gap-1.5 px-2 text-sm"
         }
         aria-label={t("report_image.insert")}
         onMouseDown={(e) => {

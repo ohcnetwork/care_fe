@@ -133,6 +133,7 @@ export function FileListTable({
     useState<FileReadMinimal | null>(null);
   const [openArchivedFileDialog, setOpenArchivedFileDialog] = useState(false);
 
+  const protectedIds = new Set(protectedFileIds);
   const fileManager = useFileManager({
     type,
     uploadedFiles: files
@@ -224,7 +225,7 @@ export function FileListTable({
                     file={file}
                     fileManager={fileManager}
                     associatingId={associatingId}
-                    canEdit={canEdit && !protectedFileIds?.includes(file.id)}
+                    canEdit={canEdit && !protectedIds.has(file.id)}
                   />
                 </div>
               )}

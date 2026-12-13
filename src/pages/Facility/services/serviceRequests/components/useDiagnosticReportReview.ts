@@ -7,7 +7,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { isReportImage } from "@/components/Common/ReportImageFigure";
+import { reportImageQuery } from "@/components/Common/reportImageQuery";
 import {
   DiagnosticReportRead,
   DiagnosticReportStatus,
@@ -20,9 +20,10 @@ import {
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
 import { hasMarkdownContent } from "@/Utils/markdown";
-import { referencedReportImages } from "@/Utils/reportImage";
+import { inspectReportImages } from "@/Utils/reportImage";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { useQueries } from "@tanstack/react-query";
 import { useConclusionDraft } from "./ReportConclusionDrafts";
 
 interface UseDiagnosticReportReviewProps {
@@ -44,6 +45,97 @@ function hasReportContent(
     hasMarkdownContent(conclusion) ||
     files.some((file) => !file.is_archived && file.upload_completed)
   );
+}
+
+function useReviewImages(
+  reportId: string,
+  conclusion: string,
+  files: FileReadMinimal[],
+  enabled: boolean,
+) {
+  const { ids, missing } = inspectReportImages(conclusion, reportId, files);
+  const images = useQueries({
+    queries:
+      enabled && !missing
+        ? ids.map((id) => reportImageQuery(reportId, id))
+        : [],
+  });
+  const failed = images.some(
+    (image) => image.isError || (image.isSuccess && !image.data),
+  );
+  return {
+    unavailable: missing || failed,
+    verified:
+      enabled &&
+      !missing &&
+      images.every(
+        (image) => image.isSuccess && !image.isFetching && !!image.data,
+      ),
+  };
+}
+
+function useReviewEvidence(
+  reportId: string,
+  isExpanded: boolean,
+  conclusion: string,
+  reportObservations: ObservationRead[],
+) {
+  const {
+    data: files,
+    isSuccess: isFilesFetched,
+    isFetching: isFetchingFiles,
+  } = useQuery({
+    queryKey: ["files", "diagnostic_report", reportId],
+    queryFn: query.paginated(fileApi.list, {
+      queryParams: {
+        file_type: "diagnostic_report",
+        limit: 100,
+        associating_id: reportId,
+      },
+    }),
+    enabled: isExpanded,
+  });
+  const filesReady = isFilesFetched && !isFetchingFiles;
+  const images = useReviewImages(
+    reportId,
+    conclusion,
+    files?.results ?? [],
+    isExpanded && filesReady,
+  );
+  const observations = reportObservations.filter(
+    (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
+  );
+  const hasContent = hasReportContent(
+    observations,
+    conclusion,
+    filesReady ? files.results : [],
+  );
+
+  return {
+    files: files?.results ?? [],
+    isFilesFetched,
+    hasContent,
+    observations,
+    verified: images.verified,
+    missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
+  };
+}
+
+function getReviewText(
+  report: DiagnosticReportRead,
+  fullReport: DiagnosticReportRead | undefined,
+  draft: ReturnType<typeof useConclusionDraft>["draft"],
+  resultDraft: ReturnType<typeof useConclusionDraft>["resultDraft"],
+) {
+  const conclusion =
+    draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
+  const unsavedResults =
+    !!resultDraft?.observations ||
+    (!!draft &&
+      draft.source !== "review" &&
+      draft.text !== (fullReport?.conclusion ?? ""));
+
+  return { conclusion, unsavedResults };
 }
 
 export function useDiagnosticReportReview({
@@ -76,21 +168,7 @@ export function useDiagnosticReportReview({
     }),
     enabled: isExpanded,
   });
-  const {
-    data: files,
-    isSuccess: isFilesFetched,
-    isFetching: isFetchingFiles,
-  } = useQuery({
-    queryKey: ["files", "diagnostic_report", report.id],
-    queryFn: query.paginated(fileApi.list, {
-      queryParams: {
-        file_type: "diagnostic_report",
-        limit: 100,
-        associating_id: report.id,
-      },
-    }),
-    enabled: isExpanded,
-  });
+
   const mutationKey = ["report-save", report.id];
   const isUpdatingReport = useIsMutating({ mutationKey }) > 0;
   const { mutate: updateDiagnosticReport } = useMutation({
@@ -125,31 +203,24 @@ export function useDiagnosticReportReview({
       }),
   });
 
-  const conclusion =
-    draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
-  const unsavedResults =
-    !!resultDraft?.observations ||
-    (!!draft &&
-      draft.source !== "review" &&
-      draft.text !== (fullReport?.conclusion ?? ""));
-  const references = referencedReportImages(conclusion);
-  const filesReady = isFilesFetched && !isFetchingFiles;
-  const missingImages =
-    references.length !==
-      (conclusion.match(/care-report-image:/gi)?.length ?? 0) ||
-    references.some(
-      (id) =>
-        !files?.results.some(
-          (file) => file.id === id && isReportImage(file, report.id),
-        ),
-    );
-  const observations = (fullReport?.observations ?? []).filter(
-    (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
+  const { conclusion, unsavedResults } = getReviewText(
+    report,
+    fullReport,
+    draft,
+    resultDraft,
   );
-  const hasContent = hasReportContent(
+  const {
+    files,
+    isFilesFetched,
+    hasContent,
     observations,
+    missingImages,
+    verified,
+  } = useReviewEvidence(
+    report.id,
+    isExpanded,
     conclusion,
-    isFilesFetched && !isFetchingFiles ? files.results : [],
+    fullReport?.observations ?? [],
   );
   const canApprove =
     !!fullReport &&
@@ -159,8 +230,8 @@ export function useDiagnosticReportReview({
     !disableEdit &&
     !isUpdatingReport &&
     !unsavedResults &&
-    filesReady &&
-    !missingImages &&
+    (!draft || draft.base === fullReport.modified_date) &&
+    verified &&
     hasContent;
 
   const onApprove = () => {
@@ -187,15 +258,20 @@ export function useDiagnosticReportReview({
     isLoadingReport,
     isReportError,
     refetchReport,
-    files: files?.results ?? [],
+    files,
     isFilesFetched,
     isUpdatingReport,
     conclusion,
     onConclusionChange: (text: string) => {
-      if (fullReport) setConclusion(text, fullReport.modified_date);
+      if (fullReport)
+        setConclusion(
+          text,
+          fullReport.modified_date,
+          fullReport.conclusion ?? "",
+        );
     },
     unsavedResults,
-    missingImages: !isFetchingFiles && (!isFilesFetched || missingImages),
+    missingImages,
     observations,
     hasContent,
     canApprove,
