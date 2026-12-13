@@ -206,7 +206,7 @@ Refer to specific instruction files in `.github/instructions/` for detailed guid
 ### Git Workflow
 
 - Create branches: `issues/{issue#}/{short-name}`
-- PR title format: "💊 Adds support for editing prescriptions" #6369
+- PR title format: 💊 <description> #<issue>; for same-repository PRs not exempted by `.github/workflows/pr-title-jira.yml`, prepend `[ENG-<number>]` or `[QA-<number>]`.
 - Link issues using closing keywords in PR body
 - Tag `@ohcnetwork/care-fe-code-reviewers` for review
 
