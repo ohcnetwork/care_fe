@@ -223,17 +223,4 @@ JWT tokens in localStorage. `AuthUserProvider` handles login/logout, token refre
 
 `care.config.ts` centralizes runtime config (API URLs, feature flags, locale settings, plugin config). Environment variables prefixed with `REACT_`.
 
-### Quick verification cycle
-
-```bash
-# 1. Lint & format (or rely on pre-commit hooks)
-npm run lint-fix && npm run format
-
-# 2. Type check
-npx tsc --noEmit
-
-# 3. Run related tests (requires backend + build)
-npx playwright test tests/path/to/related/
-```
-
 @AGENTS.md
