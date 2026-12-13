@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import i18next from "i18next";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 
@@ -49,6 +49,18 @@ function Fixture() {
     compress: false,
   });
 
+  useEffect(() => {
+    const timeline = (
+      window as Window & {
+        __uploadTimeline?: { converting: boolean; fileCount: number }[];
+      }
+    ).__uploadTimeline;
+    timeline?.push({
+      converting: Boolean(fileUpload.converting),
+      fileCount: fileUpload.files.length,
+    });
+  }, [fileUpload.converting, fileUpload.files.length]);
+
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
       <div className="flex flex-wrap gap-3">
@@ -76,6 +88,8 @@ function Fixture() {
           })),
         )}
       </output>
+
+      <fileUpload.Input data-testid="standalone-upload-input" />
 
       <AvatarEditModal
         title="Edit Avatar"

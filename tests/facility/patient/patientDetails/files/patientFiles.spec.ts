@@ -60,7 +60,11 @@ test.describe("Patient Files", () => {
 
   // Opens the preview for a specific uploaded file and closes it again,
   // confirming the file is accessible to the current user.
-  const openFilePreview = async (page: Page, displayName: string) => {
+  const openFilePreview = async (
+    page: Page,
+    displayName: string,
+    options?: { expectImage?: boolean },
+  ) => {
     // Scope to the row for this exact file so other files on the shared
     // patient (including archived ones, whose "View" opens a different
     // dialog) can't be picked up by mistake.
@@ -78,6 +82,21 @@ test.describe("Patient Files", () => {
       .getByRole("dialog")
       .filter({ hasText: "File Preview" });
     await expect(previewDialog).toBeVisible();
+
+    if (options?.expectImage) {
+      const previewImage = previewDialog.getByRole("img");
+      await expect(previewImage).toBeVisible();
+      await expect
+        .poll(() =>
+          previewImage.evaluate((element) => {
+            const img = element as HTMLImageElement;
+            return (
+              img.complete && img.naturalWidth > 0 && img.naturalHeight > 0
+            );
+          }),
+        )
+        .toBe(true);
+    }
 
     // Close it, scoping to the dialog so page-level toasts named "Close"
     // can't cause a strict-mode match.
@@ -192,7 +211,7 @@ test.describe("Patient Files", () => {
     const filesUrl = page.url();
 
     // The uploader can preview the file they just added.
-    await openFilePreview(page, uploadedFileName);
+    await openFilePreview(page, uploadedFileName, { expectImage: true });
 
     // The same file must be accessible to a different user (nurse).
     const nurseContext = await browser.newContext({
@@ -217,7 +236,7 @@ test.describe("Patient Files", () => {
       uploadedFileName,
     );
 
-    await openFilePreview(page, uploadedFileName);
+    await openFilePreview(page, uploadedFileName, { expectImage: true });
   });
 
   test("Add a new patient file and rename it", async ({ page }) => {

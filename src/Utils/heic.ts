@@ -141,6 +141,18 @@ export async function hasHeicSignature(blob: Blob): Promise<boolean> {
 }
 
 /**
+ * Synchronously checks whether a file needs HEIC conversion or signature inspection.
+ */
+export function mayBeHeicFile(file: Pick<File, "name" | "type">): boolean {
+  if (isHeicExtensionOrMime(file)) {
+    return true;
+  }
+
+  const mime = normalizeMimeType(file.type);
+  return mime === "" || mime.startsWith("image/");
+}
+
+/**
  * Determines whether a file is HEIC/HEIF via MIME, extension, or file signature.
  */
 export async function isHeicFile(file: File): Promise<boolean> {
@@ -148,12 +160,7 @@ export async function isHeicFile(file: File): Promise<boolean> {
     return true;
   }
 
-  const mime = normalizeMimeType(file.type);
-  if (mime === "" || mime.startsWith("image/")) {
-    return hasHeicSignature(file);
-  }
-
-  return false;
+  return mayBeHeicFile(file) ? hasHeicSignature(file) : false;
 }
 
 /**

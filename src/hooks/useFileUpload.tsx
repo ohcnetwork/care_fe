@@ -18,9 +18,9 @@ import CameraCaptureDialog from "@/components/Files/CameraCaptureDialog";
 
 import {
   convertHeicBlobToJpeg,
-  getFileExtension,
-  hasHeicSignature,
   isHeicExtensionOrMime,
+  isHeicFile,
+  mayBeHeicFile,
 } from "@/Utils/heic";
 import mutate from "@/Utils/request/mutate";
 import uploadFile from "@/Utils/request/uploadFile";
@@ -106,6 +106,7 @@ export default function useFileUpload(
 
   const [files, setFiles] = useState<File[]>([]);
   const uploadSessionRef = useRef(0);
+  const activeConversionsRef = useRef(0);
   const queryClient = useQueryClient();
 
   const generatePDF = async (files: File[]): Promise<File | null> => {
@@ -190,50 +191,43 @@ export default function useFileUpload(
       // Reset the input so picking the same file again fires another change.
       e.target.value = "";
 
-      if (!allowsHeicConversion) {
-        appendSelectedFiles(selectedFiles);
-        return;
-      }
-
-      const mayContainHeic = selectedFiles.some(
-        (file) =>
-          isHeicExtensionOrMime(file) ||
-          file.type.startsWith("image/") ||
-          (file.type === "" && getFileExtension(file.name) === ""),
-      );
-
-      if (!mayContainHeic) {
+      if (!allowsHeicConversion || !selectedFiles.some(mayBeHeicFile)) {
         appendSelectedFiles(selectedFiles);
         return;
       }
 
       const sessionId = uploadSessionRef.current;
+      let conversionStarted = selectedFiles.some(isHeicExtensionOrMime);
+      let toastId: string | number | undefined;
+
+      if (conversionStarted) {
+        activeConversionsRef.current += 1;
+        setConverting(true);
+        toastId = toast.loading(t("converting_heic_image"));
+      }
 
       void (async () => {
-        const heicFlags = await Promise.all(
-          selectedFiles.map((file) =>
-            isHeicExtensionOrMime(file)
-              ? Promise.resolve(true)
-              : file.type.startsWith("image/") ||
-                  (file.type === "" && getFileExtension(file.name) === "")
-                ? hasHeicSignature(file)
-                : Promise.resolve(false),
-          ),
-        );
-
-        if (sessionId !== uploadSessionRef.current) {
-          return;
-        }
-
-        if (!heicFlags.some(Boolean)) {
-          appendSelectedFiles(selectedFiles);
-          return;
-        }
-
-        setConverting(true);
-        const toastId = toast.loading(t("converting_heic_image"));
-
         try {
+          const heicFlags = await Promise.all(
+            selectedFiles.map((file) => isHeicFile(file)),
+          );
+
+          if (sessionId !== uploadSessionRef.current) {
+            return;
+          }
+
+          if (!heicFlags.some(Boolean)) {
+            appendSelectedFiles(selectedFiles);
+            return;
+          }
+
+          if (!conversionStarted) {
+            conversionStarted = true;
+            activeConversionsRef.current += 1;
+            setConverting(true);
+            toastId = toast.loading(t("converting_heic_image"));
+          }
+
           const results = await Promise.allSettled(
             selectedFiles.map((file, index) =>
               heicFlags[index]
@@ -270,9 +264,17 @@ export default function useFileUpload(
 
           appendSelectedFiles(convertedFiles);
         } finally {
-          toast.dismiss(toastId);
-          if (sessionId === uploadSessionRef.current) {
-            setConverting(false);
+          if (toastId !== undefined) {
+            toast.dismiss(toastId);
+          }
+          if (conversionStarted && sessionId === uploadSessionRef.current) {
+            activeConversionsRef.current = Math.max(
+              0,
+              activeConversionsRef.current - 1,
+            );
+            if (activeConversionsRef.current === 0) {
+              setConverting(false);
+            }
           }
         }
       })();
@@ -461,6 +463,7 @@ export default function useFileUpload(
   // arrays without triggering re-runs on every render.
   const clearFiles = useCallback(() => {
     uploadSessionRef.current += 1;
+    activeConversionsRef.current = 0;
     setConverting(false);
     setFiles([]);
     setError(null);

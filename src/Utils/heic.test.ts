@@ -10,6 +10,7 @@ import {
   isHeicExtensionOrMime,
   isHeicFile,
   isImageFile,
+  mayBeHeicFile,
 } from "./heic";
 
 function makeFtypBlob(majorBrand: string, compatibleBrands: string[] = []) {
@@ -116,19 +117,36 @@ test("hasHeicSignature detects real HEIC files and ignores non-HEIC formats", as
   assert.equal(await hasHeicSignature(new Blob(["short"])), false);
 });
 
-test("isHeicFile detects renamed HEIC files by signature", async () => {
+test("isHeicFile and mayBeHeicFile detect renamed HEIC files including empty-MIME inputs", async () => {
   const fixtureBytes = readFileSync(
     path.resolve("tests/fixtures/images/sample_heic.heic"),
   );
   const renamedHeic = new File([fixtureBytes], "misnamed.jpg", {
     type: "image/jpeg",
   });
+  const renamedEmptyMimeHeic = new File([fixtureBytes], "photo.jpg", {
+    type: "",
+  });
   const regularJpg = new File(
     [readFileSync(path.resolve("tests/fixtures/images/avatar.jpg"))],
     "avatar.jpg",
     { type: "image/jpeg" },
   );
+  const regularEmptyMimeJpg = new File(
+    [readFileSync(path.resolve("tests/fixtures/images/avatar.jpg"))],
+    "avatar.jpg",
+    { type: "" },
+  );
+  const typedPdf = new File([Buffer.from("%PDF-1.4\n")], "document.pdf", {
+    type: "application/pdf",
+  });
+
+  assert.equal(mayBeHeicFile(renamedEmptyMimeHeic), true);
+  assert.equal(mayBeHeicFile(typedPdf), false);
 
   assert.equal(await isHeicFile(renamedHeic), true);
+  assert.equal(await isHeicFile(renamedEmptyMimeHeic), true);
   assert.equal(await isHeicFile(regularJpg), false);
+  assert.equal(await isHeicFile(regularEmptyMimeJpg), false);
+  assert.equal(await isHeicFile(typedPdf), false);
 });

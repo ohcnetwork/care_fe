@@ -157,7 +157,11 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
     return () => {
       active = false;
       if (createdObjectUrl) {
-        URL.revokeObjectURL(createdObjectUrl);
+        const revokedUrl = createdObjectUrl;
+        URL.revokeObjectURL(revokedUrl);
+        setConvertedImage((prev) =>
+          prev?.objectUrl === revokedUrl ? null : prev,
+        );
       }
     };
   }, [isHeicImage, fileUrl, file_state.name, normalizedExtension]);
@@ -361,7 +365,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
 
   return (
     <Dialog open={show} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="h-full w-full max-w-[100vw] md:max-w-[80vw] flex-col gap-4 rounded-lg p-4 shadow-xl md:p-6 overflow-y-auto">
+      <DialogContent className="h-full w-full max-w-[100vw] flex-col gap-4 overflow-y-auto rounded-lg p-4 shadow-xl md:max-w-[80vw] md:p-6">
         <DialogHeader>
           <DialogTitle className="text-sm text-gray-600">
             {t("file_preview")}
@@ -369,10 +373,10 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
         </DialogHeader>
         {fileUrl ? (
           <>
-            <div className="mb-2 flex flex-col items-start md:justify-between md:flex-row gap-4">
+            <div className="mb-2 flex flex-col items-start gap-4 md:flex-row md:justify-between">
               <div>
                 <TooltipComponent content={fileName}>
-                  <p className="text-xl font-bold text-gray-800 truncate">
+                  <p className="truncate text-xl font-bold text-gray-800">
                     {fileNameTooltip}
                   </p>
                 </TooltipComponent>
@@ -461,7 +465,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                 </Button>
               )}
 
-              <div className="flex h-[50vh] md:h-[70vh] w-full items-center justify-center overflow-hidden rounded-lg border border-secondary-200">
+              <div className="border-secondary-200 flex h-[50vh] w-full items-center justify-center overflow-hidden rounded-lg border md:h-[70vh]">
                 {file_state.isImage ? (
                   resolvedImageUrl ? (
                     <TransformWrapper
@@ -488,7 +492,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                           src={resolvedImageUrl}
                           alt={fileName}
                           className={cn(
-                            "h-full w-full select-none object-contain",
+                            "h-full w-full object-contain select-none",
                             getRotationClass(rotation),
                           )}
                           draggable={false}
@@ -501,7 +505,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                     <CircularProgress />
                   )
                 ) : file_state.extension === "pdf" ? (
-                  <div className="w-full h-full overflow-auto">
+                  <div className="h-full w-full overflow-auto">
                     <Suspense fallback={<CircularProgress />}>
                       <PDFViewer
                         url={fileUrl}
@@ -521,12 +525,12 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                     <div className="flex h-full w-full flex-col items-center justify-center">
                       <CareIcon
                         icon="l-video"
-                        className="mb-4 text-5xl text-secondary-600"
+                        className="text-secondary-600 mb-4 text-5xl"
                       />
-                      <p className="text-lg font-semibold text-gray-800 mb-2">
+                      <p className="mb-2 text-lg font-semibold text-gray-800">
                         {t("mov_file_not_supported")}
                       </p>
-                      <p className="text-sm text-gray-600 text-center max-w-md mb-4">
+                      <p className="mb-4 max-w-md text-center text-sm text-gray-600">
                         {t("mov_file_safari_only")}
                       </p>
                       {downloadURL && (
@@ -537,7 +541,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                       )}
                     </div>
                   ) : (
-                    <div className="relative w-full h-full flex items-center justify-center">
+                    <div className="relative flex h-full w-full items-center justify-center">
                       <video
                         controls
                         className="max-h-full max-w-full object-contain"
@@ -556,13 +560,13 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                     sandbox=""
                     title={t("source_file")}
                     src={fileUrl}
-                    className="h-[50vh] md:h-[70vh] w-full"
+                    className="h-[50vh] w-full md:h-[70vh]"
                   />
                 ) : (
                   <div className="flex h-full w-full flex-col items-center justify-center">
                     <CareIcon
                       icon="l-file"
-                      className="mb-4 text-5xl text-secondary-600"
+                      className="text-secondary-600 mb-4 text-5xl"
                     />
                     {t("file_preview_not_supported")}
                   </div>
@@ -581,7 +585,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
             </div>
             <div className="flex items-center justify-center">
               {file_state.isImage && (
-                <div className="mt-2 grid grid-cols-3 md:grid-cols-5 gap-4">
+                <div className="mt-2 grid grid-cols-3 gap-4 md:grid-cols-5">
                   {imageControlButtons.map((button, index) => (
                     <Button
                       variant="ghost"
@@ -623,7 +627,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
             </div>
           </>
         ) : (
-          <div className="flex h-[50vh] md:h-[70vh] items-center justify-center">
+          <div className="flex h-[50vh] items-center justify-center md:h-[70vh]">
             <CircularProgress />
           </div>
         )}

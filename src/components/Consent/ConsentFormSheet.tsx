@@ -226,7 +226,11 @@ export default function ConsentFormSheet({
     },
   });
 
-  const isPending = isCreating || isUpdating || fileUpload.uploading;
+  const isPending =
+    isCreating ||
+    isUpdating ||
+    fileUpload.uploading ||
+    Boolean(fileUpload.converting);
 
   useEffect(() => {
     if (isEdit) {
@@ -259,6 +263,9 @@ export default function ConsentFormSheet({
   }, [isOpen]);
 
   const onSubmit = (values: ConsentFormValues) => {
+    if (isPending) {
+      return;
+    }
     const consentData: CreateConsentRequest = {
       status: values.status,
       category: isEdit ? existingConsent!.category : values.category,
@@ -354,7 +361,7 @@ export default function ConsentFormSheet({
                       )}
                     />
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       <FormField
                         control={form.control}
                         name="period.start"
@@ -430,7 +437,7 @@ export default function ConsentFormSheet({
                               <SelectTrigger ref={field.ref}>
                                 <SelectValue
                                   placeholder={t("select_category")}
-                                  className="flex justify-start items-center w-full"
+                                  className="flex w-full items-center justify-start"
                                 >
                                   {field.value
                                     ? t(`consent_category__${field.value}`)
@@ -438,14 +445,14 @@ export default function ConsentFormSheet({
                                 </SelectValue>
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent className="max-w-[var(--anchor-width)] w-full">
+                            <SelectContent className="w-full max-w-[var(--anchor-width)]">
                               {CONSENT_CATEGORIES.map((category) => (
                                 <SelectItem key={category} value={category}>
                                   <div className="flex flex-col gap-1">
                                     <p className="font-medium">
                                       {t(`consent_category__${category}`)}
                                     </p>
-                                    <p className="text-xs text-gray-500 whitespace-normal">
+                                    <p className="text-xs whitespace-normal text-gray-500">
                                       {t(
                                         `consent_category__${category}_description`,
                                       )}
@@ -456,7 +463,7 @@ export default function ConsentFormSheet({
                             </SelectContent>
                           </Select>
                           <FormDescription>
-                            <div className="text-xs text-blue-600 bg-blue-100 rounded-md p-2">
+                            <div className="rounded-md bg-blue-100 p-2 text-xs text-blue-600">
                               {t(
                                 `consent_category__${form.watch("category")}_description`,
                               )}
@@ -515,7 +522,7 @@ export default function ConsentFormSheet({
                 {!isEdit && (
                   <div>
                     <FormLabel>{t("supporting_documents")}</FormLabel>
-                    <div className="flex flex-col gap-2 mt-2">
+                    <div className="mt-2 flex flex-col gap-2">
                       {fileUpload.files.map((file, index) => (
                         <FormField
                           key={index}
@@ -539,15 +546,15 @@ export default function ConsentFormSheet({
                                     }}
                                   />
                                 </FormControl>
-                                <div className="bg-gray-100 border border-gray-200 rounded-lg px-2 py-1 flex items-center gap-2 max-w-[150px]">
-                                  <span className="text-sm truncate">
+                                <div className="flex max-w-[150px] items-center gap-2 rounded-lg border border-gray-200 bg-gray-100 px-2 py-1">
+                                  <span className="truncate text-sm">
                                     {file.name}
                                   </span>
                                 </div>
                                 <Button
                                   type="button"
                                   variant="outline"
-                                  className="border border-secondary-300"
+                                  className="border-secondary-300 border"
                                   onClick={() => {
                                     fileUpload.removeFile(index);
                                     if (fileInputRef.current) {
@@ -563,6 +570,14 @@ export default function ConsentFormSheet({
                           )}
                         />
                       ))}
+                      {fileUpload.converting && (
+                        <p
+                          role="status"
+                          className="text-muted-foreground text-sm"
+                        >
+                          {t("converting_heic_image")}
+                        </p>
+                      )}
                       <FileUploadDropdown
                         fileUpload={fileUpload}
                         showAudioCapture={false}
@@ -589,7 +604,11 @@ export default function ConsentFormSheet({
                 {t("cancel")}
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? t("saving") : t("save")}
+                {fileUpload.converting
+                  ? t("converting_heic_image")
+                  : isPending
+                    ? t("saving")
+                    : t("save")}
               </Button>
             </SheetFooter>
           </form>

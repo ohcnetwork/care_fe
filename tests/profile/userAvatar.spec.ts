@@ -123,16 +123,13 @@ test.describe("User Profile Avatar Modification", () => {
       await expect(dialog.locator(".reactEasyCrop_Image")).toHaveAttribute(
         "src",
         /^(blob:|data:)/,
-        { timeout: 15000 },
       );
       await expect(page.getByRole("button", { name: "Crop" })).toBeEnabled();
     });
 
     await test.step("Crop and save the converted avatar", async () => {
       await page.getByRole("button", { name: "Crop" }).click();
-      await expect(dialog.getByAltText("Cropped preview")).toBeVisible({
-        timeout: 10000,
-      });
+      await expect(dialog.getByAltText("Cropped preview")).toBeVisible();
       await saveAvatar(page);
     });
   });
