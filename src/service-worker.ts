@@ -61,8 +61,9 @@ function notificationClickUrl(data: Record<string, unknown>) {
     : "/";
 }
 
-// With an open window, hand the click to the page (the notifications plugin
-// listens), so it navigates with the router. Otherwise open a new tab.
+// With an open window, hand the click to the page: the notifications plugin's
+// GlobalMount listener navigates with the router, without a reload.
+// Otherwise open a new tab.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const data = { ...(e.notification.data as Record<string, unknown> | null) };
