@@ -1,8 +1,16 @@
+import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
+import type { ReportPanelControls } from "@/pluginTypes";
 import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  ReportConclusionDrafts,
+  useHasPendingReportEdits,
+} from "./components/ReportConclusionDrafts";
+import { ReportWorkspace } from "./components/ReportWorkspace";
+import { ReportWorkspaceSheet } from "./components/ReportWorkspaceSheet";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -44,12 +52,22 @@ const CLASSIFICATIONS_CAN_BE_MARKED_AS_COMPLETE = [
   Classification.counselling,
 ]; // TODO: Procedure won’t be in this list, so remove this variable and directly check for the AD slug instead
 
-export default function ServiceRequestShow({
+export default function ServiceRequestShow(props: ServiceRequestShowProps) {
+  return (
+    <ReportConclusionDrafts key={props.serviceRequestId}>
+      <OrderContent {...props} />
+    </ReportConclusionDrafts>
+  );
+}
+
+function OrderContent({
   facilityId,
   serviceRequestId,
   locationId,
 }: ServiceRequestShowProps) {
   const { t } = useTranslation();
+  const hasEdits = useHasPendingReportEdits();
+  useNavigationBlocker(hasEdits, t("unsaved_changes_warning"));
   const isMobile = useBreakpoints({ default: true, sm: false });
   const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
   // Set only by a tab click; scrolling never highlights, and it fades after a moment
@@ -196,6 +214,29 @@ export default function ServiceRequestShow({
   const collectedSpecimens = matchRequirements(request, specimenRequirements)
     .collected.length;
 
+  const patient = getServiceRequestPatient(request);
+  const renderReport =
+    patient && (hasResultsSection || diagnosticReports.length > 0)
+      ? (controls: ReportPanelControls) => (
+          <ReportWorkspace
+            controls={controls}
+            patientId={patient.id}
+            facilityId={facilityId}
+            serviceRequestId={serviceRequestId}
+            diagnosticReports={diagnosticReports}
+            disableEdit={disableEdit}
+            activityDefinition={activityDefinition}
+            specimens={request.specimens ?? []}
+            observationDefinitions={
+              activityDefinition.observation_result_requirements ?? []
+            }
+            serviceRequestStatus={request.status}
+            serviceRequestCategory={request.category}
+            onReportSaved={() => {}}
+          />
+        )
+      : undefined;
+
   const goToSection = (id: string) => {
     ignoreScrollUntil.current = Date.now() + 800;
     setFocusedSectionId(id);
@@ -282,11 +323,19 @@ export default function ServiceRequestShow({
                 locationId={locationId}
                 disableEdit={disableEdit}
               />
+              {renderReport && patient && (
+                <ReportWorkspaceSheet
+                  patientName={patient.name}
+                  title={request.title}
+                  renderReport={renderReport}
+                />
+              )}
               <PLUGIN_Component
                 __name="ServiceRequestActions"
+                renderReport={renderReport}
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}
-                patientId={getServiceRequestPatient(request)?.id}
+                patientId={patient?.id}
                 readOnly={disableEdit}
               />
             </div>

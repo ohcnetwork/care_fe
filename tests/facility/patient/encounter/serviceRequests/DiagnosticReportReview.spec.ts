@@ -1029,3 +1029,39 @@ test("report authors can pair and separate ordinary report attachments", async (
     await expect(entry.locator("[data-report-figure]")).toHaveCount(2);
   });
 });
+
+test("opens the native report panel and saves a preliminary draft without an extension", async ({
+  page,
+}) => {
+  const report = createReport();
+  const fixture = await mockReviewPage(page, report);
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 0, results: [] } }),
+  );
+  await page.route("**/api/v1/plug_config/", (route) =>
+    route.fulfill({ json: { configs: [] } }),
+  );
+  await page.goto(fixture.url);
+  await page.getByRole("button", { name: "Open report panel" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  await expect(dialog).toBeVisible();
+  const text = faker.lorem.sentence();
+  const saved = page.waitForRequest(
+    (request) =>
+      request.method() === "PUT" && request.url().includes(report.id),
+  );
+  await dialog.getByRole("textbox", { name: "Report", exact: true }).fill(text);
+  expect((await saved).postDataJSON()).toMatchObject({
+    conclusion: text,
+    status: "preliminary",
+    expected_modified_date: report.modified_date,
+  });
+  await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(
+    fixture.entry.getByRole("textbox", { name: "Conclusion", exact: true }),
+  ).toHaveText(text);
+});

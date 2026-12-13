@@ -116,12 +116,27 @@ export type ServiceRequestComponentType = React.FC<{
   serviceRequestId: string;
 }>;
 
+export interface ReportPanelControls {
+  reportId?: string;
+  selectReport: (id: string) => void;
+  sourceIds?: string[];
+  openSource?: (id: string) => void;
+  incoming?: {
+    reportId: string;
+    id: string;
+    caption: string;
+    heading?: string;
+  };
+  acknowledge?: () => void;
+}
+
 /** Order-level actions, mounted once even before a diagnostic report exists. */
 export type ServiceRequestActionsComponentType = React.FC<{
   serviceRequestId: string;
   facilityId: string;
   patientId?: string;
   readOnly: boolean;
+  renderReport?: (controls: ReportPanelControls) => React.ReactNode;
 }>;
 
 export type NoteMessageInputComponentType = React.FC<{

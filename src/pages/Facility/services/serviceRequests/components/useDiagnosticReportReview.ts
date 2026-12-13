@@ -129,7 +129,8 @@ export function useDiagnosticReportReview({
     draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
   const unsavedResults =
     !!resultDraft?.observations ||
-    (draft?.source === "results" &&
+    (!!draft &&
+      draft.source !== "review" &&
       draft.text !== (fullReport?.conclusion ?? ""));
   const references = referencedReportImages(conclusion);
   const filesReady = isFilesFetched && !isFetchingFiles;

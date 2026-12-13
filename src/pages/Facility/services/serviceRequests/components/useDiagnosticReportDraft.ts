@@ -21,9 +21,10 @@ export function useDiagnosticReportDraft(
   reportId: string,
   fullReport: DiagnosticReportRead | undefined,
   observationDefinitions: ObservationDefinitionRead[],
+  source: "results" | "workspace" = "results",
 ) {
   const { draft, setConclusion, saved, resultDraft, editResults } =
-    useConclusionDraft(reportId, "results");
+    useConclusionDraft(reportId, source);
   const observationDraft = resultDraft?.observations;
   const addedDefinitions = resultDraft?.addedDefinitions ?? [];
   function setAddedDefinitions(
@@ -194,6 +195,7 @@ export function useDiagnosticReportDraft(
         ? draft.base
         : (resultDraft?.base ?? draft?.base),
     resultsDirty: !!resultDraft?.observations,
+    editedInWorkspace: draft?.source === "workspace",
     setConclusion: (text: string) => {
       if (fullReport) setConclusion(text, fullReport.modified_date);
     },

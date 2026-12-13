@@ -13,12 +13,12 @@ type UpdateResults = (current?: ResultDraft) => ResultDraft | undefined;
 
 interface Draft {
   text: string;
-  source: "results" | "review";
+  source: "results" | "review" | "workspace";
   base: string;
 }
 type Drafts = Record<string, Draft | undefined>;
 
-// Results, Review and the image viewer edit the same report on one order.
+// Results, Review and the report workspace edit the same report on one order.
 // Keep one transient value per report, including its inline figure references.
 const DraftContext = createContext<{
   drafts: Drafts;
@@ -81,4 +81,13 @@ export function useConclusionDraft(id: string, source: Draft["source"]) {
     setConclusion: (text: string, base: string) =>
       context.write(id, { text, source, base }),
   };
+}
+
+export function useHasPendingReportEdits() {
+  const context = useContext(DraftContext);
+  return (
+    !!context &&
+    (Object.values(context.drafts).some(Boolean) ||
+      Object.values(context.results).some((value) => value?.observations))
+  );
 }

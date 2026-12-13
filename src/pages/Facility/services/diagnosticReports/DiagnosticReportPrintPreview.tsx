@@ -27,11 +27,13 @@ import { formatName } from "@/Utils/utils";
 export const DiagnosticReportPrintPreview = ({
   diagnosticReports,
   allFiles,
+  embedded = false,
   isLoading,
 }: {
   diagnosticReports: DiagnosticReportRead[];
   allFiles: { reportId: string; file: FileReadMinimal }[];
   isLoading?: boolean;
+  embedded?: boolean;
 }) => {
   const { facility } = useCurrentFacilitySilently();
   const user = useAuthUser();
@@ -170,9 +172,11 @@ export const DiagnosticReportPrintPreview = ({
       templateSlug={PrintTemplateType.diagnostic_report}
       files={rendered.data?.files}
       printDisabled={hasAttachmentError}
-      suppressAutoPrint={diagnosticReports.some(
-        (report) => report.status !== "final",
-      )}
+      showBackButton={!embedded}
+      suppressAutoPrint={
+        embedded ||
+        diagnosticReports.some((report) => report.status !== "final")
+      }
       toolbar={
         hasAttachmentError && (
           <Alert variant="destructive">
