@@ -70,7 +70,6 @@ REACT_CARE_API_URL=http://127.0.0.1:9000
 
 ## Build/Lint/Test Commands
 
-- `npm run lint-fix` — ESLint with auto-fix
 - `npm run format` — Prettier formatting
 
 ### Playwright E2E Tests
