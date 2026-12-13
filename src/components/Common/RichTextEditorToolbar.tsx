@@ -118,7 +118,7 @@ const LISTS: {
 ];
 
 /** 44px touch targets on a phone. */
-const MOBILE_CONTROL = "size-11 min-w-0 shrink p-0";
+const MOBILE_CONTROL = "size-11 min-w-11 p-0";
 
 /** Keeps the editor's selection when a toolbar button is pressed. */
 const keepSelection = (event: React.MouseEvent) => event.preventDefault();
@@ -345,7 +345,7 @@ export function RichTextEditorToolbar() {
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
               "gap-0.5 px-2",
-              mobile && "h-11 min-w-0 w-11 shrink px-0 min-[400px]:w-14",
+              mobile && "h-11 min-w-11 w-11 px-0 min-[400px]:w-14",
               active && "bg-muted text-foreground",
             )}
           />
@@ -481,7 +481,7 @@ export function RichTextEditorToolbar() {
           formatting, are menus whose glyph shows what is on at the caret. */}
       <ToolbarPrimitive.Root
         aria-label={toolbarLabel}
-        className="flex items-center gap-px rounded-t-lg border-b border-border bg-soft-background px-px py-1.5 min-[375px]:gap-0.5 min-[375px]:px-1.5 md:hidden"
+        className="flex items-center gap-px overflow-x-auto rounded-t-lg border-b border-border bg-soft-background px-px py-1.5 min-[375px]:gap-0.5 min-[375px]:px-1.5 md:hidden"
       >
         {choiceMenu({
           text: `${textStyleText}, ${blockLabel}`,
