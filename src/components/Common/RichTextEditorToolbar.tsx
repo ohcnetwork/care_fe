@@ -122,7 +122,7 @@ const LISTS: {
 ];
 
 /** 44px touch targets on a phone. */
-const MOBILE_CONTROL = "size-11 min-w-11 p-0";
+const MOBILE_CONTROL = "size-11 min-w-0 shrink p-0";
 
 /** Keeps the editor's selection when a toolbar button is pressed. */
 const keepSelection = (event: React.MouseEvent) => event.preventDefault();
@@ -350,7 +350,7 @@ export function RichTextEditorToolbar() {
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
               "gap-0.5 px-2",
-              mobile && "h-11 px-2.5",
+              mobile && "h-11 min-w-0 w-11 shrink px-0 min-[400px]:w-14",
               active && "bg-muted text-foreground",
             )}
           />
@@ -359,7 +359,10 @@ export function RichTextEditorToolbar() {
       >
         <Icon className={mobile ? "size-5" : "size-4"} aria-hidden="true" />
         <ChevronDown
-          className="size-3.5 text-muted-foreground"
+          className={cn(
+            "size-3.5 text-muted-foreground",
+            mobile && "max-[360px]:size-3",
+          )}
           aria-hidden="true"
         />
       </ToolbarPrimitive.Button>
@@ -480,11 +483,11 @@ export function RichTextEditorToolbar() {
         </ToolbarPrimitive.Button>
       </ToolbarPrimitive.Root>
 
-      {/* Below md: one row of 44px controls. Text style with list type, and
+      {/* Below md: keep the controls in one 44px-high row. Text style with list type, and
           formatting, are menus whose glyph shows what is on at the caret. */}
       <ToolbarPrimitive.Root
         aria-label={toolbarLabel}
-        className="flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-border bg-soft-background px-2 py-1.5 md:hidden"
+        className="flex items-center gap-px rounded-t-lg border-b border-border bg-soft-background px-px py-1.5 min-[375px]:gap-0.5 min-[375px]:px-1.5 md:hidden"
       >
         {choiceMenu({
           text: `${textStyleText}, ${blockLabel}`,
@@ -499,7 +502,6 @@ export function RichTextEditorToolbar() {
           mobile: true,
           groups: [markChoices],
         })}
-        {separator}
         {iconButton(t("undo"), Undo2, undo, {
           disabled: !canUndo,
           mobile: true,
