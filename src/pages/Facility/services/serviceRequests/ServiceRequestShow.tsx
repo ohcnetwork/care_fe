@@ -80,7 +80,7 @@ export default function ServiceRequestShow({
     });
 
   const hasResultsSection =
-    request && activityDefinition
+    request?.encounter && activityDefinition
       ? getDiagnosticReportCreationState({
           activityDefinition,
           specimens: request.specimens || [],
@@ -103,7 +103,7 @@ export default function ServiceRequestShow({
     {
       id: SERVICE_REQUEST_REPORT_SECTION_IDS.review,
       label: t("review"),
-      show: !!request?.diagnostic_reports.length,
+      show: !!request?.encounter && !!request.diagnostic_reports.length,
     },
   ].filter((section) => section.show);
 
@@ -287,7 +287,7 @@ export default function ServiceRequestShow({
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}
                 patientId={getServiceRequestPatient(request)?.id}
-                readOnly={disableEdit}
+                readOnly={disableEdit || !request.encounter}
               />
             </div>
 

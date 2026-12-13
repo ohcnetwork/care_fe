@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, NotepadText } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ReportDraftConflict } from "./ReportDraftConflict";
 
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import FileUploadDialog from "@/components/Files/FileUploadDialog";
@@ -87,6 +88,7 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
               serviceRequestId={serviceRequestId}
             />
             <div className="space-y-2">
+              {fullReport && <ReportDraftConflict report={fullReport} />}
               {showEditor && (
                 <>
                   <PLUGIN_Component

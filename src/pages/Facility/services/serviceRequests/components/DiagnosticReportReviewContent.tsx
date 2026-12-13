@@ -1,6 +1,7 @@
 import { Check, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ReportDraftConflict } from "./ReportDraftConflict";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
@@ -58,6 +59,7 @@ export function DiagnosticReportReviewContent({
 
   return (
     <div className="space-y-3">
+      <ReportDraftConflict report={report} />
       {observations.length === 0 && (
         <EmptyState
           title={t("no_observations_entered")}
@@ -66,29 +68,14 @@ export function DiagnosticReportReviewContent({
       )}
       <DiagnosticReportResultsTable observations={observations} />
 
-      {(!isFinal || displayedConclusion) && (
-        <div className="space-y-1.5 rounded-lg border border-border bg-background px-3 py-2.5">
-          <h6 className="text-sm font-medium text-foreground">
-            {t("conclusion")}
-          </h6>
-          {isFinal || unsavedResults ? (
-            <ReportConclusion
-              reportId={report.id}
-              content={displayedConclusion}
-              className="prose-sm wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0"
-            />
-          ) : (
-            <RichTextEditor
-              label={t("conclusion")}
-              placeholder={t("enter_conclusion_of_diagnostic_report")}
-              reportImages={{ reportId: report.id, files }}
-              value={conclusion}
-              onChange={onConclusionChange}
-              disabled={disableEdit}
-            />
-          )}
-        </div>
-      )}
+      <ReviewConclusion
+        report={report}
+        files={files}
+        conclusion={displayedConclusion}
+        onConclusionChange={onConclusionChange}
+        disableEdit={disableEdit}
+        unsavedResults={unsavedResults}
+      />
 
       {files.length > 0 && (
         <div className="space-y-2 rounded-lg border border-border bg-background px-3 py-2.5">
@@ -196,6 +183,48 @@ export function DiagnosticReportReviewContent({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function ReviewConclusion({
+  report,
+  files,
+  conclusion: displayedConclusion,
+  onConclusionChange,
+  disableEdit,
+  unsavedResults,
+}: Pick<
+  DiagnosticReportReviewContentProps,
+  | "report"
+  | "files"
+  | "conclusion"
+  | "onConclusionChange"
+  | "disableEdit"
+  | "unsavedResults"
+>) {
+  const { t } = useTranslation();
+  const isFinal = report.status === DiagnosticReportStatus.final;
+  if (isFinal && !displayedConclusion) return null;
+  return (
+    <div className="space-y-1.5 rounded-lg border border-border bg-background px-3 py-2.5">
+      <h6 className="text-sm font-medium text-foreground">{t("conclusion")}</h6>
+      {isFinal || unsavedResults ? (
+        <ReportConclusion
+          reportId={report.id}
+          content={displayedConclusion}
+          className="prose-sm wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0"
+        />
+      ) : (
+        <RichTextEditor
+          label={t("conclusion")}
+          placeholder={t("enter_conclusion_of_diagnostic_report")}
+          reportImages={{ reportId: report.id, files }}
+          value={displayedConclusion}
+          onChange={onConclusionChange}
+          disabled={disableEdit}
+        />
+      )}
     </div>
   );
 }

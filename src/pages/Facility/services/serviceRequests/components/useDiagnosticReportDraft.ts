@@ -195,7 +195,12 @@ export function useDiagnosticReportDraft(
         : (resultDraft?.base ?? draft?.base),
     resultsDirty: !!resultDraft?.observations,
     setConclusion: (text: string) => {
-      if (fullReport) setConclusion(text, fullReport.modified_date);
+      if (fullReport)
+        setConclusion(
+          text,
+          fullReport.modified_date,
+          fullReport.conclusion ?? "",
+        );
     },
     saved,
     addedDefinitions,
