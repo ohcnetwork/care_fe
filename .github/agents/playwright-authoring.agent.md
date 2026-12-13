@@ -48,7 +48,7 @@ Mirror the **app's** route hierarchy — source of truth is `src/routes/`, not w
 - Directories: **camelCase** by feature (`activityDefinition/`, `patientDetails/`).
 - Files: `featureAction.spec.ts` (`locationCreation.spec.ts`, `deviceEdit.spec.ts`) — one action
   per file.
-- **There are no page objects in this repo.** Shared logic goes in `tests/helper/`; do not
+- Shared logic goes in `tests/helper/`; do not
   introduce a `tests/pageObjects/` directory.
 
 ## Canonical structure
