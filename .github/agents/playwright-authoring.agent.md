@@ -103,8 +103,8 @@ Full signatures in the guide — read them rather than guessing.
 5. **`.first()` only after searching or filtering** — never to pick arbitrarily from a full list.
 6. **`test.step()`** to group actions.
 7. Place the spec in the **matching feature directory** (see File organisation).
-8. **Verify the submit landed** — assert the UI outcome (toast + redirect + new data visible)
-   and/or the API response. Never stop at the click.
+8. **Verify the submit landed** — assert the UI outcome (toast + new data visible +
+   redirect when the flow redirects) with optional API confirmation. Never stop at the click.
 9. **Confirm navigation** — assert a heading or unique element after navigating.
 10. **Wait on elements and responses, not timeouts.** Avoid
     `page.waitForLoadState("networkidle")` — it is flaky and a last resort, not the default.
