@@ -4825,6 +4825,7 @@
     "caption": "Image caption",
     "center": "Align image center",
     "check_files": "Check the report attachments. A file is missing or could not be verified.",
+    "conflict": "This report has changed. Your edits were kept. Review the latest version before saving.",
     "down": "Move image down",
     "empty": "Upload an image to this report first.",
     "format": "Format image",

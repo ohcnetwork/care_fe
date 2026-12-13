@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { ObservationStatus } from "@/types/emr/observation/observation";
 import {
@@ -24,12 +22,20 @@ export function useDiagnosticReportDraft(
   fullReport: DiagnosticReportRead | undefined,
   observationDefinitions: ObservationDefinitionRead[],
 ) {
-  const [observationDraft, setObservationDraft] =
-    useState<ObservationsByDefinition | null>(null);
-  const [addedDefinitions, setAddedDefinitions] = useState<
-    ObservationDefinitionRead[]
-  >([]);
-  const { draft, setConclusion } = useConclusionDraft(reportId, "results");
+  const { draft, setConclusion, saved, resultDraft, editResults } =
+    useConclusionDraft(reportId, "results");
+  const observationDraft = resultDraft?.observations;
+  const addedDefinitions = resultDraft?.addedDefinitions ?? [];
+  function setAddedDefinitions(
+    update: (prior: ObservationDefinitionRead[]) => ObservationDefinitionRead[],
+  ) {
+    if (!fullReport) return;
+    editResults((previous) => ({
+      base: previous?.base ?? draft?.base ?? fullReport.modified_date,
+      observations: previous?.observations ?? null,
+      addedDefinitions: update(previous?.addedDefinitions ?? []),
+    }));
+  }
   const observations = observationDraft ?? getReportObservations(fullReport);
   const conclusion = draft?.text ?? fullReport?.conclusion ?? "";
   const definitionsById = getReportDefinitions(
@@ -42,9 +48,14 @@ export function useDiagnosticReportDraft(
   function setObservations(
     update: (previous: ObservationsByDefinition) => ObservationsByDefinition,
   ) {
-    setObservationDraft((previous) =>
-      update(previous ?? getReportObservations(fullReport)),
-    );
+    if (!fullReport) return;
+    editResults((previous) => ({
+      base: previous?.base ?? draft?.base ?? fullReport.modified_date,
+      observations: update(
+        previous?.observations ?? getReportObservations(fullReport),
+      ),
+      addedDefinitions: previous?.addedDefinitions ?? [],
+    }));
   }
 
   function updateObservation(
@@ -169,16 +180,24 @@ export function useDiagnosticReportDraft(
     });
   }
 
-  function resetDraft() {
-    setObservationDraft(null);
-    setAddedDefinitions([]);
-    setConclusion(undefined);
+  function resetObservations() {
+    editResults((current) =>
+      current?.observations === observationDraft ? undefined : current,
+    );
   }
 
   return {
     observations,
     conclusion,
-    setConclusion,
+    base:
+      draft?.base && draft.base !== fullReport?.modified_date
+        ? draft.base
+        : (resultDraft?.base ?? draft?.base),
+    resultsDirty: !!resultDraft?.observations,
+    setConclusion: (text: string) => {
+      if (fullReport) setConclusion(text, fullReport.modified_date);
+    },
+    saved,
     addedDefinitions,
     definitionsById,
     reportDefinitions,
@@ -189,7 +208,7 @@ export function useDiagnosticReportDraft(
     handleAddDefinition,
     handleAddResult,
     handleDeleteObservation,
-    resetDraft,
+    resetObservations,
   };
 }
 

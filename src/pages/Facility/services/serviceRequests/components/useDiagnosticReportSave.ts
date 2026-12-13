@@ -1,5 +1,9 @@
-import { QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  QueryClient,
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -42,7 +46,7 @@ async function resolveDefinitionSlugs(
     const definition = draft.definitionsById.get(definitionId);
     if (!definition) throw new Error("Missing observation definition");
     if (slugs.has(definitionId)) continue;
-    const catalog = await queryClient.fetchQuery({
+    const catalog = await queryClient.query({
       queryKey: [
         "diagnostic-report-observation-slug",
         facilityId,
@@ -68,7 +72,23 @@ function buildSaveRequests(
   observations: ObservationUpsertRequest[],
 ) {
   const pathParams = { patient_external_id: patientId, external_id: report.id };
-  const requests: BatchRequestObject[] = [];
+  // Check the revision before any observation writes in this atomic batch.
+  const requests: BatchRequestObject[] = [
+    {
+      api: diagnosticReportApi.updateDiagnosticReport,
+      referenceId: "update-report",
+      pathParams,
+      body: {
+        id: report.id,
+        status: report.status,
+        category: report.category,
+        code: report.code,
+        note: report.note,
+        conclusion,
+        expected_modified_date: report.modified_date,
+      },
+    },
+  ];
   if (observations.length > 0) {
     requests.push({
       api: observationApi.upsertObservations,
@@ -77,19 +97,6 @@ function buildSaveRequests(
       body: { observations },
     });
   }
-  requests.push({
-    api: diagnosticReportApi.updateDiagnosticReport,
-    referenceId: "update-report",
-    pathParams,
-    body: {
-      id: report.id,
-      status: report.status,
-      category: report.category,
-      code: report.code,
-      note: report.note,
-      conclusion,
-    },
-  });
   return requests;
 }
 
@@ -122,9 +129,36 @@ export function useDiagnosticReportSave({
 }: UseDiagnosticReportSaveOptions) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [isResolvingDefinitions, setIsResolvingDefinitions] = useState(false);
-  const { mutate: saveReport, isPending: isSubmitting } = useBatchRequest({
-    onSuccess: async ({ results }) => {
+  const mutationKey = ["report-save", report.id];
+  const isSubmitting = useIsMutating({ mutationKey }) > 0;
+  // Resolving a new observation may require a catalog lookup. Lock both
+  // Results forms for that interval as well as the batch itself.
+  const { mutateAsync: resolveDefinitions } = useMutation({
+    mutationKey: [...mutationKey, "definitions"],
+    mutationFn: () =>
+      resolveDefinitionSlugs(
+        queryClient,
+        facilityId,
+        observationDefinitions,
+        draft,
+      ),
+    retry: false,
+  });
+  const { mutate: saveReport } = useBatchRequest({
+    mutationKey,
+    // Capture the comparison against the submitted observations here. A
+    // subsequent render can replace the hook's onSuccess callback.
+    onMutate: () => draft.resetObservations,
+    onSuccess: async ({ results }, _requests, resetSubmittedObservations) => {
+      // The viewer can still be editing while Save Results is in flight.
+      // Acknowledge the submitted revision, never the next refetch.
+      const updated = results.find(
+        (result) => result.reference_id === "update-report",
+      )?.data as DiagnosticReportRead | undefined;
+      if (updated?.id === report.id && updated.modified_date) {
+        draft.saved(report.id, updated.conclusion ?? "", updated.modified_date);
+        queryClient.setQueryData(["diagnosticReport", report.id], updated);
+      }
       toast.success(
         t(
           results.some(
@@ -142,20 +176,27 @@ export function useDiagnosticReportSave({
           queryKey: ["diagnosticReport", report.id],
         }),
       ]);
-      draft.resetDraft();
+      resetSubmittedObservations();
       onSaved();
       onReportSaved({ id: report.id, savedAt: Date.now() });
     },
+    onError: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["diagnosticReport", report.id],
+      }),
   });
   const isReadOnly =
     disableEdit ||
     !fullReport ||
     isSubmitting ||
-    isResolvingDefinitions ||
     fullReport.status === DiagnosticReportStatus.final;
 
   async function handleSubmit() {
-    if (isReadOnly) return;
+    if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
+    if (draft.base && draft.base !== fullReport.modified_date) {
+      toast.error(t("report_image.conflict"));
+      return;
+    }
     try {
       const error = getReportValidationError(
         draft.observations,
@@ -166,13 +207,7 @@ export function useDiagnosticReportSave({
         toast.error(t(error));
         return;
       }
-      setIsResolvingDefinitions(true);
-      const slugs = await resolveDefinitionSlugs(
-        queryClient,
-        facilityId,
-        observationDefinitions,
-        draft,
-      );
+      const slugs = await resolveDefinitions();
       if (!slugs) {
         toast.error(t("error_loading_observation_definition"));
         return;
@@ -190,9 +225,14 @@ export function useDiagnosticReportSave({
       ]);
       if (
         !currentReport ||
-        currentReport.status === DiagnosticReportStatus.final
+        currentReport.status === DiagnosticReportStatus.final ||
+        queryClient.isMutating({ mutationKey })
       )
         return;
+      if (currentReport.modified_date !== fullReport.modified_date) {
+        toast.error(t("report_image.conflict"));
+        return;
+      }
       saveReport(
         buildSaveRequests(
           patientId,
@@ -203,8 +243,6 @@ export function useDiagnosticReportSave({
       );
     } catch (_error) {
       toast.error(t("error_validating_form"));
-    } finally {
-      setIsResolvingDefinitions(false);
     }
   }
 

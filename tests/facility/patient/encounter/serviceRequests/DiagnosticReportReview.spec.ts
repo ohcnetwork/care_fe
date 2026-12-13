@@ -438,7 +438,7 @@ test.describe("Diagnostic report review", () => {
     expect(batchRequests).toBe(0);
   });
 
-  test("cancels a pending entry save when review approval finalizes the report during catalog lookup", async ({
+  test("blocks approval during result entry and cancels a pending save on remote finalization", async ({
     page,
   }) => {
     const observation = createObservation();
@@ -497,16 +497,29 @@ test.describe("Diagnostic report review", () => {
         name: "Approve Results",
         exact: true,
       });
-      await expect(approve).toBeEnabled();
+      await expect(approve).toBeDisabled();
       const catalogRequested = page.waitForRequest(catalogUrl);
       await entry.getByRole("button", { name: "Save Results" }).click();
       await catalogRequested;
 
-      await approve.click();
-      await page
-        .getByRole("alertdialog", { name: "Confirm", exact: true })
-        .getByRole("button", { name: /^Approve(?:\s|$)/ })
+      await expect(approve).toBeDisabled();
+      // Simulate an independent approval in another session while the
+      // observation catalog response is still in flight.
+      await fixture.review
+        .getByRole("button", {
+          name: `Collapse ${report.code.display}`,
+          exact: true,
+        })
         .click();
+      report.status = "final";
+      const refresh = page.waitForResponse(fixture.reportUrl);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      await refresh;
       await expect(
         fixture.review.getByRole("link", { name: "Print Report" }),
       ).toBeVisible();
