@@ -68,11 +68,7 @@ The frontend is configured via `.env.local` to use the local backend:
 REACT_CARE_API_URL=http://127.0.0.1:9000
 ```
 
-## Build/Lint/Test Commands
-
-- `npm run format` — Prettier formatting
-
-### Playwright E2E Tests
+## Playwright E2E Tests
 
 **Prerequisites:** Backend must be running on port 9000, and a production build must exist (`npm run build`).
 
