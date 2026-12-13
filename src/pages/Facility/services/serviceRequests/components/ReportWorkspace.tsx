@@ -94,19 +94,18 @@ export function ReportWorkspace(props: Props) {
   );
 }
 
-function WorkspaceEditor({
+type WorkspaceProps = Props & { summary: DiagnosticReportRead };
+
+function useWorkspaceForm({
   summary,
   observationDefinitions,
   onReportSaved,
   patientId,
   facilityId,
   serviceRequestId,
-  controls,
   disableEdit,
-}: Props & { summary: DiagnosticReportRead }) {
+}: WorkspaceProps) {
   const reportId = summary.id;
-  const { t } = useTranslation();
-  const [preview, setPreview] = useState(false);
   const { data: report, isError } = useQuery({
     queryKey: ["diagnosticReport", reportId],
     queryFn: query(diagnosticReportApi.retrieveDiagnosticReport, {
@@ -138,8 +137,6 @@ function WorkspaceEditor({
   const dirty = !!report && !readOnly && text !== (report.conclusion ?? "");
   // Present ordered results and any work already started in Results.
   const resultsDirty = !readOnly && draft.resultsDirty;
-  const showResults =
-    !readOnly && (observationDefinitions.length > 0 || resultsDirty);
   const results = (report?.observations ?? []).filter(
     (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
   );
@@ -151,7 +148,50 @@ function WorkspaceEditor({
     (dirty || resultsDirty) &&
     !!draft.base &&
     draft.base !== report?.modified_date;
-  const { saveDraft, canSave, saving, saveFailed } = useWorkspaceSave({
+
+  return {
+    report,
+    isError,
+    readOnly,
+    draft,
+    resultSave,
+    files,
+    text,
+    dirty,
+    resultsDirty,
+    results,
+    missing,
+    conflict,
+  };
+}
+
+function WorkspaceEditor(props: WorkspaceProps) {
+  const { t } = useTranslation();
+  const {
+    summary,
+    observationDefinitions,
+    patientId,
+    facilityId,
+    serviceRequestId,
+    controls,
+  } = props;
+  const reportId = summary.id;
+  const form = useWorkspaceForm(props);
+  const {
+    report,
+    isError,
+    readOnly,
+    draft,
+    resultSave,
+    files,
+    text,
+    dirty,
+    resultsDirty,
+    results,
+    missing,
+    conflict,
+  } = form;
+  const save = useWorkspaceSave({
     report,
     reportId,
     draft,
@@ -162,6 +202,8 @@ function WorkspaceEditor({
     enabled:
       dirty && !resultsDirty && !missing && !conflict && !controls.incoming,
   });
+  const showResults =
+    !readOnly && (observationDefinitions.length > 0 || resultsDirty);
   function edit(value: string) {
     if (readOnly || !report) return;
     draft.setConclusion(value);
@@ -182,13 +224,11 @@ function WorkspaceEditor({
     sourceIds: controls.sourceIds,
     openSource: controls.openSource,
   };
-  const ready =
-    !dirty && !resultsDirty && !missing && !saving && !controls.incoming;
   return (
     <>
       <WorkspaceHeader
         status={report.status}
-        saving={saving}
+        saving={save.saving}
         dirty={dirty || resultsDirty}
         readOnly={readOnly}
       />
@@ -263,6 +303,36 @@ function WorkspaceEditor({
           </>
         )}
       </div>
+      <WorkspaceActions
+        form={form}
+        save={save}
+        controls={controls}
+        patientId={patientId}
+        reportId={reportId}
+      />
+    </>
+  );
+}
+
+function WorkspaceActions({
+  form,
+  save,
+  controls,
+  patientId,
+  reportId,
+}: Pick<Props, "controls" | "patientId"> & {
+  form: ReturnType<typeof useWorkspaceForm>;
+  save: ReturnType<typeof useWorkspaceSave>;
+  reportId: string;
+}) {
+  const { t } = useTranslation();
+  const [preview, setPreview] = useState(false);
+  const { dirty, resultsDirty, missing, conflict, resultSave, readOnly } = form;
+  const { saveDraft, canSave, saving, saveFailed } = save;
+  const ready =
+    !dirty && !resultsDirty && !missing && !saving && !controls.incoming;
+  return (
+    <>
       {!conflict && ((saveFailed && dirty) || missing) && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">
           {saveFailed && dirty
