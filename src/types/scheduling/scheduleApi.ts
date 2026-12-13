@@ -142,7 +142,9 @@ export default {
       method: HttpMethod.GET,
       TRes: Type<PaginatedResponse<AppointmentRead>>(),
       defaultQueryParams: {
-        ordering: "token_slot__start_datetime",
+        // Bookings of a slot share their start time. `created_date` breaks
+        // the tie so that limit-offset pages don't overlap or skip bookings.
+        ordering: "token_slot__start_datetime,created_date",
       },
     },
     retrieve: {

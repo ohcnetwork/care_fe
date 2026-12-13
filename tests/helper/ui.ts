@@ -1,5 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** The button that opens the location tree select (single or multi). */
+export const locationTrigger = (scope: Page | Locator) =>
+  scope.getByRole("button", { name: /select location/i });
+
+const locationSearchBox = (page: Page) =>
+  page.getByRole("combobox", { name: /search locations/i });
+
+/**
+ * Picks a location in a multi-select location tree. Without `search` it picks
+ * the `itemIndex`-th enabled location; with it, the location named `search`.
+ */
 export async function selectFromLocationMultiSelect(
   page: Page,
   trigger: Locator,
@@ -13,35 +24,35 @@ export async function selectFromLocationMultiSelect(
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
 
-  const scope = page
-    .locator("[role='dialog'], [data-radix-popper-content-wrapper]")
-    .last();
-  await scope.waitFor();
+  if (search) await locationSearchBox(page).fill(search);
 
-  if (search) {
-    const input = scope.getByPlaceholder(/search locations/i);
-    if (await input.isVisible().catch(() => false)) {
-      await input.fill("");
-      await input.fill(search);
-    }
-  }
-
-  const plusButtons = scope.locator("button:has(svg.lucide-plus)");
-  await plusButtons.first().waitFor({ state: "visible" });
-  await plusButtons.nth(itemIndex).click();
+  const checkboxes = page
+    .getByRole("tree")
+    .getByRole(
+      "checkbox",
+      search ? { name: search, exact: true } : { disabled: false },
+    );
+  const checkbox = checkboxes.nth(itemIndex);
+  await checkbox.waitFor({ state: "visible" });
+  if (!(await checkbox.isChecked())) await checkbox.click();
 
   if (closeAfterSelect) {
-    // Try to close via focused scope first; fallback to toggling the trigger
-    await scope.press("Escape").catch(() => {});
-    const waitHidden = scope.waitFor({ state: "hidden" }).catch(() => null);
-    await waitHidden;
-    const stillVisible = await scope.isVisible().catch(() => false);
-    if (stillVisible) {
-      // Fallback: click the trigger again to toggle close
-      await trigger.click().catch(() => {});
-      await scope.waitFor({ state: "hidden" }).catch(() => {});
-    }
+    await page.getByRole("button", { name: /^Done\b/ }).click();
+    await expect(locationSearchBox(page)).toBeHidden();
   }
+}
+
+/** Picks the location named `name` in a single-select location tree. */
+export async function selectLocation(
+  page: Page,
+  trigger: Locator,
+  name: string,
+) {
+  await trigger.click();
+  await locationSearchBox(page).fill(name);
+  // "My locations" repeats a match that is also in the full tree.
+  await page.getByRole("radio", { name, exact: true }).first().click();
+  await expect(locationSearchBox(page)).toBeHidden();
 }
 
 /**

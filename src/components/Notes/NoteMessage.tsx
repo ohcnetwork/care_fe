@@ -59,7 +59,7 @@ export function NoteMessage({ message, onEdit, children }: NoteMessageProps) {
               <Avatar
                 name={formatName(author, true)}
                 imageUrl={author.profile_picture_url}
-                className="flex size-full overflow-hidden rounded-full object-cover"
+                className="flex size-full overflow-hidden object-cover"
               />
             </HrefLink>
           </TooltipComponent>

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { atom, useAtom } from "jotai";
+import { MapPin } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,8 +9,8 @@ import { BreadcrumbLink, BreadcrumbPage } from "@/components/ui/breadcrumb";
 import { CareUIPageTitle } from "@/components/ui/typography";
 
 import Page from "@/components/Common/Page";
+import { TreeLayout } from "@/components/Common/TreeLayout";
 import { LocationPathBreadcrumb } from "@/components/Location/LocationPathBreadcrumb";
-import { LocationTreeLayout } from "@/components/Location/LocationTreeLayout";
 import { LocationTreeNode } from "@/components/Location/LocationTreeNode";
 import { LocationTreeSearch } from "@/components/Location/LocationTreeSearch";
 import { LocationTreeSkeleton } from "@/components/Location/LocationTreeSkeleton";
@@ -90,8 +91,14 @@ export default function LocationSettings({
       <div className="container mx-auto space-y-4 pt-4">
         <CareUIPageTitle>{t("locations")}</CareUIPageTitle>
 
-        <LocationTreeLayout
+        <TreeLayout
           className="overflow-clip rounded-lg border border-border bg-card shadow-xs md:h-[calc(100svh-9rem)]"
+          treeHeader={
+            <>
+              <MapPin className="size-4" aria-hidden="true" />
+              {t("locations")}
+            </>
+          }
           tree={
             <LocationTreeSearch facilityId={facilityId} onSelect={openLocation}>
               <nav aria-label={t("locations")}>
@@ -164,7 +171,7 @@ export default function LocationSettings({
               </div>
             </div>
           )}
-        </LocationTreeLayout>
+        </TreeLayout>
       </div>
     </Page>
   );

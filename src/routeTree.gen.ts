@@ -40,7 +40,7 @@ import { Route as AppAdminActionsIndexRouteImport } from "./routes/_app/admin.ac
 import { Route as AppAdminActionsIdRouteImport } from "./routes/_app/admin.actions.$id";
 import { Route as AppAdminActionsNewRouteImport } from "./routes/_app/admin.actions.new";
 import { Route as AppAdminAppsIndexRouteImport } from "./routes/_app/admin.apps.index";
-import { Route as AppAdminAppsSlugRouteImport } from "./routes/_app/admin.apps.$slug";
+import { Route as AppAdminAppsAppIdRouteImport } from "./routes/_app/admin.apps.$appId";
 import { Route as AppAdminImmunizationPoliciesIndexRouteImport } from "./routes/_app/admin.immunization-policies.index";
 import { Route as AppAdminImmunizationPoliciesIdRouteImport } from "./routes/_app/admin.immunization-policies.$id";
 import { Route as AppAdminImmunizationPoliciesNewRouteImport } from "./routes/_app/admin.immunization-policies.new";
@@ -518,9 +518,9 @@ const AppAdminAppsIndexRoute = AppAdminAppsIndexRouteImport.update({
   path: "/apps/",
   getParentRoute: () => AppAdminRoute,
 } as any);
-const AppAdminAppsSlugRoute = AppAdminAppsSlugRouteImport.update({
-  id: "/apps/$slug",
-  path: "/apps/$slug",
+const AppAdminAppsAppIdRoute = AppAdminAppsAppIdRouteImport.update({
+  id: "/apps/$appId",
+  path: "/apps/$appId",
   getParentRoute: () => AppAdminRoute,
 } as any);
 const AppAdminImmunizationPoliciesIndexRoute =
@@ -2701,7 +2701,7 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/settings": typeof AppFacilityFacilityIdSettingsRouteRouteWithChildren;
   "/admin/actions/$id": typeof AppAdminActionsIdRoute;
   "/admin/actions/new": typeof AppAdminActionsNewRoute;
-  "/admin/apps/$slug": typeof AppAdminAppsSlugRoute;
+  "/admin/apps/$appId": typeof AppAdminAppsAppIdRoute;
   "/admin/immunization-policies/$id": typeof AppAdminImmunizationPoliciesIdRoute;
   "/admin/immunization-policies/new": typeof AppAdminImmunizationPoliciesNewRoute;
   "/admin/patient_identifier_config/new": typeof AppAdminPatient_identifier_configNewRoute;
@@ -3050,7 +3050,7 @@ export interface FileRoutesByTo {
   "/referrals/$referralId": typeof ReferralsReferralIdIndexRoute;
   "/admin/actions/$id": typeof AppAdminActionsIdRoute;
   "/admin/actions/new": typeof AppAdminActionsNewRoute;
-  "/admin/apps/$slug": typeof AppAdminAppsSlugRoute;
+  "/admin/apps/$appId": typeof AppAdminAppsAppIdRoute;
   "/admin/immunization-policies/$id": typeof AppAdminImmunizationPoliciesIdRoute;
   "/admin/immunization-policies/new": typeof AppAdminImmunizationPoliciesNewRoute;
   "/admin/patient_identifier_config/new": typeof AppAdminPatient_identifier_configNewRoute;
@@ -3382,7 +3382,7 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/settings": typeof AppFacilityFacilityIdSettingsRouteRouteWithChildren;
   "/_app/admin/actions/$id": typeof AppAdminActionsIdRoute;
   "/_app/admin/actions/new": typeof AppAdminActionsNewRoute;
-  "/_app/admin/apps/$slug": typeof AppAdminAppsSlugRoute;
+  "/_app/admin/apps/$appId": typeof AppAdminAppsAppIdRoute;
   "/_app/admin/immunization-policies/$id": typeof AppAdminImmunizationPoliciesIdRoute;
   "/_app/admin/immunization-policies/new": typeof AppAdminImmunizationPoliciesNewRoute;
   "/_app/admin/patient_identifier_config/new": typeof AppAdminPatient_identifier_configNewRoute;
@@ -3734,7 +3734,7 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/settings"
     | "/admin/actions/$id"
     | "/admin/actions/new"
-    | "/admin/apps/$slug"
+    | "/admin/apps/$appId"
     | "/admin/immunization-policies/$id"
     | "/admin/immunization-policies/new"
     | "/admin/patient_identifier_config/new"
@@ -4083,7 +4083,7 @@ export interface FileRouteTypes {
     | "/referrals/$referralId"
     | "/admin/actions/$id"
     | "/admin/actions/new"
-    | "/admin/apps/$slug"
+    | "/admin/apps/$appId"
     | "/admin/immunization-policies/$id"
     | "/admin/immunization-policies/new"
     | "/admin/patient_identifier_config/new"
@@ -4414,7 +4414,7 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/settings"
     | "/_app/admin/actions/$id"
     | "/_app/admin/actions/new"
-    | "/_app/admin/apps/$slug"
+    | "/_app/admin/apps/$appId"
     | "/_app/admin/immunization-policies/$id"
     | "/_app/admin/immunization-policies/new"
     | "/_app/admin/patient_identifier_config/new"
@@ -4969,11 +4969,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppAdminAppsIndexRouteImport;
       parentRoute: typeof AppAdminRoute;
     };
-    "/_app/admin/apps/$slug": {
-      id: "/_app/admin/apps/$slug";
-      path: "/apps/$slug";
-      fullPath: "/admin/apps/$slug";
-      preLoaderRoute: typeof AppAdminAppsSlugRouteImport;
+    "/_app/admin/apps/$appId": {
+      id: "/_app/admin/apps/$appId";
+      path: "/apps/$appId";
+      fullPath: "/admin/apps/$appId";
+      preLoaderRoute: typeof AppAdminAppsAppIdRouteImport;
       parentRoute: typeof AppAdminRoute;
     };
     "/_app/admin/immunization-policies/": {
@@ -7216,7 +7216,7 @@ interface AppAdminRouteChildren {
   AppAdminSplatRoute: typeof AppAdminSplatRoute;
   AppAdminActionsIdRoute: typeof AppAdminActionsIdRoute;
   AppAdminActionsNewRoute: typeof AppAdminActionsNewRoute;
-  AppAdminAppsSlugRoute: typeof AppAdminAppsSlugRoute;
+  AppAdminAppsAppIdRoute: typeof AppAdminAppsAppIdRoute;
   AppAdminImmunizationPoliciesIdRoute: typeof AppAdminImmunizationPoliciesIdRoute;
   AppAdminImmunizationPoliciesNewRoute: typeof AppAdminImmunizationPoliciesNewRoute;
   AppAdminPatient_identifier_configNewRoute: typeof AppAdminPatient_identifier_configNewRoute;
@@ -7253,7 +7253,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminSplatRoute: AppAdminSplatRoute,
   AppAdminActionsIdRoute: AppAdminActionsIdRoute,
   AppAdminActionsNewRoute: AppAdminActionsNewRoute,
-  AppAdminAppsSlugRoute: AppAdminAppsSlugRoute,
+  AppAdminAppsAppIdRoute: AppAdminAppsAppIdRoute,
   AppAdminImmunizationPoliciesIdRoute: AppAdminImmunizationPoliciesIdRoute,
   AppAdminImmunizationPoliciesNewRoute: AppAdminImmunizationPoliciesNewRoute,
   AppAdminPatient_identifier_configNewRoute:

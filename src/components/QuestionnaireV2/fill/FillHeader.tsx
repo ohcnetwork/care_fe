@@ -33,7 +33,7 @@ interface FillHeaderProps {
   encounter?: EncounterRead;
   facilityId?: string;
   actions: ReactNode;
-  onActionsHeightChange?: (height: number) => void;
+  onStickyHeightChange?: (height: number) => void;
   showPatientDetails?: boolean;
   allowClinicalData?: boolean;
   /** Sticky actions sit at the top of a host's own scroll container. */
@@ -51,32 +51,44 @@ function MetaPair({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Patient details scroll away; the sibling clinical/action strip stays visible. */
+/**
+ * On desktop (lg up), the patient details stay pinned with the clinical/action
+ * strip, so the clinician always sees whose record they are filling in. On
+ * phones and tablets, the details scroll away and only the strip stays visible.
+ */
 export function FillHeader({
   patient,
   encounter,
   facilityId,
   actions,
-  onActionsHeightChange,
+  onStickyHeightChange,
   showPatientDetails = true,
   allowClinicalData = true,
   contained = false,
 }: FillHeaderProps) {
   const { t } = useTranslation();
+  const pinnedRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const element = actionsRef.current;
-    if (!element || !onActionsHeightChange) return;
+    const pinned = pinnedRef.current;
+    const actions = actionsRef.current;
+    if (!pinned || !actions || !onStickyHeightChange) return;
     const measure = () => {
-      const height = Math.ceil(element.getBoundingClientRect().height);
-      if (height > 0) onActionsHeightChange(height);
+      // The whole block is sticky from lg up (Desktop); below that, only the strip is.
+      const sticky =
+        getComputedStyle(pinned).position === "sticky" ? pinned : actions;
+      const height = Math.ceil(sticky.getBoundingClientRect().height);
+      if (height > 0) onStickyHeightChange(height);
     };
     measure();
+    // Crossing lg switches the wrapper between no box and a box, which
+    // resizes it, so this also catches the breakpoint change.
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(pinned);
+    observer.observe(actions);
     return () => observer.disconnect();
-  }, [onActionsHeightChange]);
+  }, [onStickyHeightChange]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (
@@ -118,11 +130,14 @@ export function FillHeader({
       ?.id ?? "unknown";
 
   return (
-    <>
+    <div
+      ref={pinnedRef}
+      className="contents lg:sticky lg:-top-3 lg:z-20 lg:-mt-3 lg:block lg:bg-white lg:pt-3 lg:[&_*]:scroll-mt-[calc((var(--fill-sticky-height)+0.75rem)*-1)]"
+    >
       {(patient || encounter) && (
         <header
           aria-label={t("patient_details")}
-          className="space-y-3"
+          className="mb-4 space-y-3"
           onKeyDown={handleKeyDown}
         >
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-6">
@@ -187,7 +202,7 @@ export function FillHeader({
         ref={actionsRef}
         onKeyDown={handleKeyDown}
         className={cn(
-          "sticky z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border bg-background px-3 py-1.5 shadow-sm",
+          "sticky z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border bg-background px-3 py-1.5 shadow-sm max-lg:mb-4 lg:static [&_*]:scroll-mt-[calc((var(--fill-sticky-height)+0.75rem)*-1)]",
           contained ? "top-0" : "top-(--fill-shell-header-height) md:top-0",
         )}
       >
@@ -220,6 +235,6 @@ export function FillHeader({
         )}
         {actions}
       </div>
-    </>
+    </div>
   );
 }
