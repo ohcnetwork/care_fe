@@ -3,6 +3,7 @@ import { ActivityDefinitionReadSpec } from "@/types/emr/activityDefinition/activ
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   DiagnosticReportForm,
   type SavedReportSignal,
@@ -40,6 +41,7 @@ export function ServiceRequestReportWorkflow({
 }: ServiceRequestReportWorkflowProps) {
   const [expandedReport, setExpandedReport] =
     useState<SavedReportSignal | null>(null);
+  const { t } = useTranslation();
   const observationRequirements =
     activityDefinition.observation_result_requirements ?? [];
   const { showResultsSection } = getDiagnosticReportCreationState({
@@ -48,6 +50,12 @@ export function ServiceRequestReportWorkflow({
     diagnosticReports,
     serviceRequestStatus: request.status,
   });
+  if (!request.encounter)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("service_request_report_requires_encounter")}
+      </p>
+    );
   return (
     <>
       {showResultsSection && (
@@ -69,6 +77,7 @@ export function ServiceRequestReportWorkflow({
             specimens={request.specimens || []}
             disableEdit={disableEdit}
             serviceRequestStatus={request.status}
+            serviceRequestCategory={request.category}
             onReportSaved={setExpandedReport}
           />
         </div>

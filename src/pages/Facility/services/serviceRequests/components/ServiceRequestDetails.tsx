@@ -1,3 +1,4 @@
+import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, Hash, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -70,7 +71,7 @@ export function ServiceRequestDetails({
 }: ServiceRequestDetailsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const location = request.encounter.current_location;
+  const location = request.encounter?.current_location;
 
   return (
     <div className="grid gap-x-6 gap-y-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
@@ -97,7 +98,7 @@ export function ServiceRequestDetails({
                 queryKey: ["serviceRequest", facilityId, request.id],
               });
             }}
-            patientId={request.encounter.patient.id}
+            patientId={getServiceRequestPatient(request)?.id}
             trigger={
               <Button variant="outline" size="xs">
                 <Hash />

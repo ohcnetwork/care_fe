@@ -1,3 +1,4 @@
+import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
@@ -220,17 +222,25 @@ export default function ServiceRequestShow({
                 <ArrowLeft />
                 {t("back")}
               </BackButton>
-              <PatientHeader
-                patient={request.encounter.patient}
-                facilityId={facilityId}
-                variant="encounter"
-                className="w-full min-w-0 sm:w-auto sm:flex-1"
-              />
+              {request.encounter ? (
+                <PatientHeader
+                  patient={request.encounter.patient}
+                  facilityId={facilityId}
+                  variant="encounter"
+                  className="w-full min-w-0 sm:w-auto sm:flex-1"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("service_request_patient_unavailable")}
+                </p>
+              )}
             </div>
-            <ServiceRequestEncounter
-              encounter={request.encounter}
-              facilityId={facilityId}
-            />
+            {request.encounter && (
+              <ServiceRequestEncounter
+                encounter={request.encounter}
+                facilityId={facilityId}
+              />
+            )}
           </div>
 
           {mobileSections.length > 1 && (
@@ -272,6 +282,13 @@ export default function ServiceRequestShow({
                 locationId={locationId}
                 disableEdit={disableEdit}
               />
+              <PLUGIN_Component
+                __name="ServiceRequestActions"
+                serviceRequestId={serviceRequestId}
+                facilityId={facilityId}
+                patientId={getServiceRequestPatient(request)?.id}
+                readOnly={disableEdit}
+              />
             </div>
 
             <div
@@ -287,7 +304,7 @@ export default function ServiceRequestShow({
                 requirements={specimenRequirements}
                 facilityId={facilityId}
                 serviceRequestId={serviceRequestId}
-                disableEdit={disableEdit}
+                disableEdit={disableEdit || !request.encounter}
               />
             </div>
 

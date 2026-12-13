@@ -1,3 +1,4 @@
+import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { CheckIcon, CircleCheck, PrinterIcon, TestTube } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -145,7 +146,7 @@ function BatchSpecimenCollectionForm({
   const labels = new Map(
     pending.map(({ draft, request }) => [
       draft?.id,
-      `${request.encounter.patient.name} · ${request.title}`,
+      `${getServiceRequestPatient(request)?.name ?? t("service_request_patient_unavailable")} · ${request.title}`,
     ]),
   );
 
@@ -198,7 +199,9 @@ function BatchSpecimenCollectionForm({
           )}
         </div>
         <SheetDescription>
-          {requests[0]?.encounter.patient.name}
+          {requests[0]
+            ? getServiceRequestPatient(requests[0])?.name
+            : undefined}
         </SheetDescription>
       </SheetHeader>
 

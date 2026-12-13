@@ -30,13 +30,16 @@ export function useServiceRequestSelection(
   const ids = ticked.key === resetKey ? ticked.ids : new Set<string>();
   const update = (next: Iterable<string>) =>
     setTicked({ key: resetKey, ids: new Set(next) });
-  const active = requests.filter(({ status }) => status === Status.active);
+  const active = requests.filter(
+    ({ status, encounter }) => status === Status.active && !!encounter,
+  );
   const isEnabled = enabled && active.length > 0;
   const selected = isEnabled ? active.filter(({ id }) => ids.has(id)) : [];
 
   return {
     enabled: isEnabled,
-    canSelect: ({ status }) => status === Status.active,
+    canSelect: ({ status, encounter }) =>
+      status === Status.active && !!encounter,
     selected,
     isSelected: ({ id }) => ids.has(id),
     setSelected: ({ id }, isSelected) =>

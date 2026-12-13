@@ -117,9 +117,11 @@ export function PendingServiceRequests({
         <ul className="max-h-64 divide-y divide-soft-border overflow-y-auto border-t border-soft-border">
           {serviceRequests.map((serviceRequest) => {
             const { encounter } = serviceRequest;
-            const ClassIcon = ENCOUNTER_CLASS_ICONS[encounter.encounter_class];
+            const ClassIcon = encounter
+              ? ENCOUNTER_CLASS_ICONS[encounter.encounter_class]
+              : null;
             const encounterStart =
-              encounter.period.start ?? encounter.created_date;
+              encounter?.period.start ?? encounter?.created_date;
             return (
               <li
                 key={serviceRequest.id}
@@ -145,13 +147,17 @@ export function PendingServiceRequests({
                         .join(" · ")}
                     </Muted>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-4 text-soft-foreground">
-                      <ClassIcon
-                        className="size-3 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <time dateTime={encounterStart}>
-                        {formatDateTime(encounterStart, "DD MMM YYYY")}
-                      </time>
+                      {ClassIcon && (
+                        <ClassIcon
+                          className="size-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {encounterStart && (
+                        <time dateTime={encounterStart}>
+                          {formatDateTime(encounterStart, "DD MMM YYYY")}
+                        </time>
+                      )}
                       <span
                         aria-hidden="true"
                         className="text-disabled-foreground"
@@ -159,9 +165,11 @@ export function PendingServiceRequests({
                         ·
                       </span>
                       <span>
-                        {t(`encounter_class__${encounter.encounter_class}`)}
+                        {encounter
+                          ? t(`encounter_class__${encounter.encounter_class}`)
+                          : t("service_request_no_encounter")}
                       </span>
-                      {encounter.id === currentEncounterId && (
+                      {encounter?.id === currentEncounterId && (
                         <Badge
                           variant="primary"
                           size="xs"

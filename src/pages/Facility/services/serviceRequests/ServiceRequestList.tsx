@@ -1,3 +1,4 @@
+import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScanQrCode } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -115,10 +116,11 @@ function ServiceRequestCard({
               )}
               <div>
                 <div className="font-semibold text-gray-900">
-                  {request.encounter.patient.name}
+                  {getServiceRequestPatient(request)?.name ??
+                    t("service_request_patient_unavailable")}
                 </div>
                 <div className="text-xs text-gray-500">
-                  {request.encounter.patient.id}
+                  {getServiceRequestPatient(request)?.id}
                 </div>
               </div>
             </div>
@@ -151,7 +153,7 @@ function ServiceRequestCard({
                       queryKey: ["serviceRequests", facilityId],
                     });
                   }}
-                  patientId={request.encounter.patient.id}
+                  patientId={getServiceRequestPatient(request)?.id}
                 />
               </div>
             </div>
@@ -484,8 +486,10 @@ export default function ServiceRequestList({
                 locationId={locationId}
                 onPatientClick={(request) =>
                   updateQuery({
-                    patient: request.encounter.patient.id,
-                    patient_name: request.encounter.patient.name,
+                    patient: getServiceRequestPatient(request)?.id,
+                    patient_name:
+                      getServiceRequestPatient(request)?.name ??
+                      t("service_request_patient_unavailable"),
                   })
                 }
                 selection={selection}

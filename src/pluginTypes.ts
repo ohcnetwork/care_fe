@@ -116,6 +116,14 @@ export type ServiceRequestComponentType = React.FC<{
   serviceRequestId: string;
 }>;
 
+/** Order-level actions, mounted once even before a diagnostic report exists. */
+export type ServiceRequestActionsComponentType = React.FC<{
+  serviceRequestId: string;
+  facilityId: string;
+  patientId?: string;
+  readOnly: boolean;
+}>;
+
 export type NoteMessageInputComponentType = React.FC<{
   message: string;
   setMessage: React.Dispatch<React.SetStateAction<string>>;
@@ -183,6 +191,7 @@ export type SupportedPluginComponents = {
   PatientSearchActions: PatientSearchActionsComponentType;
   PatientInfoCardActions: PatientInfoCardActionsComponentType;
   ServiceRequestAction: ServiceRequestComponentType;
+  ServiceRequestActions: ServiceRequestActionsComponentType;
   NoteMessageInput: NoteMessageInputComponentType;
   EncounterOverviewTop: EncounterOverviewTopComponentType;
   DiagnosticReportOverride: DiagnosticReportOverrideComponentType;

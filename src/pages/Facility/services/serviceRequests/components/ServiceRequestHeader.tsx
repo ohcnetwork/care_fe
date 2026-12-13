@@ -1,3 +1,4 @@
+import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { format } from "date-fns";
 import {
   CalendarClock,
@@ -170,10 +171,10 @@ export function ServiceRequestHeader({
         <ChargeItemsSection
           facilityId={facilityId}
           resourceId={request.id}
-          encounterId={request.encounter.id}
+          encounterId={request.encounter?.id}
           serviceResourceType={ChargeItemServiceResource.service_request}
           sourceUrl={`/facility/${facilityId}${locationId ? `/locations/${locationId}` : ""}/service_requests/${request.id}`}
-          patientId={request.encounter.patient.id}
+          patientId={getServiceRequestPatient(request)?.id}
           viewOnly={disableEdit}
           compact
         />
