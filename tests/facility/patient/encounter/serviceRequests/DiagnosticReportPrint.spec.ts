@@ -422,12 +422,17 @@ test.describe("Diagnostic report printing", () => {
       downloaded = true;
       return route.abort();
     });
-    await page.goto(printUrl);
-    await expect(
-      page.getByRole("alert").filter({ hasText: LOAD_ERROR }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: /^print/i })).toBeDisabled();
-    expect(downloaded).toBe(false);
+
+    await test.step("Verify a mismatched file blocks printing before download", async () => {
+      await page.goto(printUrl);
+      await expect(
+        page.getByRole("alert").filter({ hasText: LOAD_ERROR }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /^print/i }),
+      ).toBeDisabled();
+      expect(downloaded).toBe(false);
+    });
   });
 
   test("shows the report but blocks printing when one attachment fails", async ({
