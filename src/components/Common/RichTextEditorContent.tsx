@@ -26,7 +26,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ReportImageContext } from "@/components/Common/ReportImageFigure";
+import { ReportImageContext } from "@/components/Common/reportImageContext";
 import { reportImagePlugin } from "@/components/Common/ReportImagePlugin";
 import type { RichTextEditorProps } from "@/components/Common/RichTextEditor";
 import { RichTextEditorToolbar } from "@/components/Common/RichTextEditorToolbar";

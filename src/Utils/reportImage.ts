@@ -1,3 +1,5 @@
+import type { FileReadMinimal } from "@/types/files/file";
+
 import { richTextMarkdown } from "./markdown";
 
 export type ReportImageLayout = {
@@ -67,5 +69,15 @@ export function reportImageBlocks(markdown: string) {
 export function referencedReportImages(markdown: string): string[] {
   return reportImageBlocks(markdown).flatMap(({ images }) =>
     images.map(({ layout }) => layout.fileId),
+  );
+}
+
+export function isReportImage(file: FileReadMinimal, reportId: string) {
+  return (
+    file.associating_id === reportId &&
+    file.file_type === "diagnostic_report" &&
+    !file.is_archived &&
+    file.upload_completed &&
+    /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
   );
 }

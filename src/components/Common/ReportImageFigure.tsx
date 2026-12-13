@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlignCenter,
   AlignLeft,
@@ -12,41 +12,33 @@ import {
   ScanSearch,
   X,
 } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  ReportImageContext,
+  type ReportImages,
+} from "@/components/Common/reportImageContext";
+import { reportImageQuery } from "@/components/Common/reportImageQuery";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/ui/markdown";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { FileReadMinimal } from "@/types/files/file";
-import fileApi from "@/types/files/fileApi";
-import { reportImageBlocks, type ReportImageItem } from "@/Utils/reportImage";
-import query from "@/Utils/request/query";
+import {
+  isReportImage,
+  reportImageBlocks,
+  type ReportImageItem,
+} from "@/Utils/reportImage";
 
-export interface ReportImages {
-  reportId: string;
-  files?: FileReadMinimal[];
-  sourceIds?: string[];
-  openSource?: (fileId: string) => void;
-  incoming?: {
-    reportId: string;
-    id: string;
-    caption: string;
-    heading?: string;
-  };
-  acknowledge?: () => void;
-}
-
-export const ReportImageContext = createContext<ReportImages | null>(null);
-
-export function isReportImage(file: FileReadMinimal, reportId: string) {
+function canLoadReportImage(context: ReportImages | null, fileId: string) {
+  if (!context?.reportId) return false;
+  // Read-only summaries can omit the file list. Always check the response
+  // against the current report before displaying its signed URL.
   return (
-    file.associating_id === reportId &&
-    file.file_type === "diagnostic_report" &&
-    !file.is_archived &&
-    file.upload_completed &&
-    /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
+    !context.files ||
+    context.files.some(
+      (file) => file.id === fileId && isReportImage(file, context.reportId),
+    )
   );
 }
 
@@ -61,39 +53,25 @@ export function ReportPicture({
   thumbnail?: boolean;
 }) {
   const { t } = useTranslation();
-  const { reportId, files, sourceIds, openSource } =
-    useContext(ReportImageContext) ?? {};
-  const available =
-    !!reportId &&
-    (!files ||
-      files.some(
-        (file) => file.id === fileId && isReportImage(file, reportId),
-      ));
-  const [broken, setBroken] = useState(false);
-  const { data, isPending, isFetching, refetch } = useQuery({
-    queryKey: ["diagnostic_report_file_url", reportId, fileId],
-    queryFn: query(fileApi.get, { pathParams: { fileId } }),
-    enabled: available,
-    meta: { persist: false },
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 60000,
-  });
+  const context = useContext(ReportImageContext);
+  const { reportId, sourceIds, openSource } = context ?? {};
+  const available = canLoadReportImage(context, fileId);
+  const client = useQueryClient();
+  const picture = reportImageQuery(reportId, fileId);
+  const {
+    data: url,
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({ ...picture, enabled: available });
   if (isPending && available)
     return (
       <span role="status" className="block animate-pulse rounded bg-muted h-16">
         {t("loading")}
       </span>
     );
-  if (
-    !available ||
-    !data ||
-    !reportId ||
-    data.id !== fileId ||
-    !isReportImage(data, reportId) ||
-    !data.read_signed_url ||
-    broken
-  ) {
+  if (!available || !url || isError) {
     return (
       <span
         role="alert"
@@ -107,11 +85,8 @@ export function ReportPicture({
               type="button"
               variant="outline"
               size="sm"
-              disabled={isFetching}
-              onClick={async () => {
-                const result = await refetch();
-                if (result.isSuccess) setBroken(false);
-              }}
+              disabled={!available || isFetching}
+              onClick={() => void refetch()}
             >
               {t("try_again")}
             </Button>
@@ -123,11 +98,11 @@ export function ReportPicture({
   return (
     <>
       <img
-        src={data.read_signed_url}
+        src={url}
         alt={caption || t("report_image.image")}
         referrerPolicy="no-referrer"
         draggable={false}
-        onError={() => setBroken(true)}
+        onError={() => client.setQueryData(picture.queryKey, null)}
         className={cn(
           "m-0! block w-full rounded object-contain bg-black",
           thumbnail ? "h-24" : "h-auto",
@@ -223,7 +198,11 @@ export function ReportImageFigure({
       >
         {images.map(({ layout, caption }, index) => (
           <div
-            key={index}
+            key={
+              index === 1 && layout.fileId === images[0].layout.fileId
+                ? "copy-" + layout.fileId
+                : layout.fileId
+            }
             className="relative min-w-0"
             data-report-figure={layout.fileId}
           >
@@ -238,11 +217,7 @@ export function ReportImageFigure({
               )}
               style={{ width: paired ? "100%" : width + "%" }}
             >
-              <ReportPicture
-                key={layout.fileId}
-                fileId={layout.fileId}
-                caption={caption}
-              />
+              <ReportPicture fileId={layout.fileId} caption={caption} />
               {!onChange && caption && (
                 <figcaption className="mt-2 text-center text-sm text-soft-foreground wrap-anywhere">
                   {caption}
@@ -261,7 +236,7 @@ export function ReportImageFigure({
                   placeholder={t("report_image.caption")}
                   onKeyDown={(e) => {
                     e.stopPropagation();
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       e.currentTarget.blur();
                     }
@@ -393,6 +368,11 @@ export function ReportConclusion({
   content: string;
   className?: string;
 }) {
+  const { sourceIds, openSource } = sources ?? {};
+  const context = useMemo(
+    () => ({ reportId, sourceIds, openSource }),
+    [reportId, sourceIds, openSource],
+  );
   const lines = content.split(/\r\n?|\n/);
   const parts = [];
   let at = 0;
@@ -416,7 +396,7 @@ export function ReportConclusion({
   }
   addText(lines.length);
   return (
-    <ReportImageContext.Provider value={{ reportId, ...sources }}>
+    <ReportImageContext.Provider value={context}>
       {parts}
     </ReportImageContext.Provider>
   );
