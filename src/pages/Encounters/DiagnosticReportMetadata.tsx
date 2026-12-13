@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
-import { Markdown } from "@/components/ui/markdown";
+import { ReportConclusion } from "@/components/Common/ReportImageFigure";
 
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { formatName } from "@/Utils/utils";
@@ -64,8 +64,8 @@ export function DiagnosticReportMetadata({
       {report.conclusion && (
         <div className="col-span-full min-w-0">
           <div className="text-muted-foreground">{t("conclusion")}</div>
-          <Markdown
-            richText
+          <ReportConclusion
+            reportId={report.id}
             content={report.conclusion}
             className="prose-sm wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0"
           />

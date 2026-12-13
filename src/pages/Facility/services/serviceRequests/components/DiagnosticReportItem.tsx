@@ -46,7 +46,11 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
     isExpanded,
     disableEdit,
   );
-  const draft = useDiagnosticReportDraft(fullReport, observationDefinitions);
+  const draft = useDiagnosticReportDraft(
+    report.id,
+    fullReport,
+    observationDefinitions,
+  );
   const { isReadOnly, handleSubmit } = useDiagnosticReportSave({
     ...props,
     fullReport,
@@ -109,6 +113,10 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                     <RichTextEditor
                       label={t("conclusion")}
                       placeholder={t("enter_conclusion_of_diagnostic_report")}
+                      reportImages={{
+                        reportId: report.id,
+                        files: attachments.files?.results ?? [],
+                      }}
                       value={draft.conclusion}
                       onChange={draft.setConclusion}
                       disabled={isReadOnly}
@@ -119,6 +127,8 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
               <DiagnosticReportAttachments
                 reportId={report.id}
                 attachments={attachments}
+                conclusion={draft.conclusion}
+                savedConclusion={fullReport?.conclusion}
                 isPreliminary={isPreliminary}
                 isReadOnly={isReadOnly}
               />

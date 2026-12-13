@@ -945,3 +945,54 @@ test.describe("Diagnostic report review", () => {
     ).toHaveCount(0);
   });
 });
+
+test("report authors can pair and separate ordinary report attachments", async ({
+  page,
+}) => {
+  const report = createReport();
+  const files = ["First", "Second"].map((name) => ({
+    ...createFile(report.id),
+    name,
+    extension: "png",
+    mime_type: "image/png",
+    read_signed_url:
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  }));
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 2, results: files } }),
+  );
+  for (const file of files) {
+    await page.route("**/api/v1/files/" + file.id + "/", (route) =>
+      route.fulfill({ json: file }),
+    );
+  }
+  const { url, entry } = await mockReviewPage(page, report);
+  await page.goto(url);
+  const trigger = entry.locator('[data-slot="collapsible-trigger"]').first();
+  await expect(trigger).toBeVisible();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true")
+    await trigger.click();
+
+  await test.step("Insert both images from CARE attachments", async () => {
+    for (const [index, file] of files.entries()) {
+      await entry
+        .getByRole("button", { name: "Insert image", exact: true })
+        .click();
+      await page.getByRole("button", { name: file.name, exact: true }).click();
+      await expect(entry.locator("[data-report-figure]")).toHaveCount(
+        index + 1,
+      );
+    }
+  });
+
+  await test.step("Keep captions when pairing and stacking", async () => {
+    await entry.getByRole("button", { name: "Pair with next" }).click();
+    await expect(entry.locator('[data-report-row="2"]')).toHaveCount(1);
+    await expect(
+      entry.getByRole("textbox", { name: "Image caption" }),
+    ).toHaveCount(2);
+    await entry.getByRole("button", { name: "Stack", exact: true }).click();
+    await expect(entry.locator('[data-report-row="2"]')).toHaveCount(0);
+    await expect(entry.locator("[data-report-figure]")).toHaveCount(2);
+  });
+});

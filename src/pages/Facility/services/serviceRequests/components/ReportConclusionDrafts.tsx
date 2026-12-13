@@ -1,0 +1,37 @@
+import { createContext, useContext, useState, type ReactNode } from "react";
+
+interface Draft {
+  text: string;
+  source: "results" | "review";
+}
+type Drafts = Record<string, Draft | undefined>;
+
+// Results and Review are two mounted views of the same report on one order.
+// Keep one transient value per report, including its inline figure references.
+const DraftContext = createContext<{
+  drafts: Drafts;
+  write: (id: string, value?: Draft) => void;
+} | null>(null);
+
+export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
+  const [drafts, setDrafts] = useState<Drafts>({});
+  function write(id: string, value?: Draft) {
+    setDrafts((current) => ({ ...current, [id]: value }));
+  }
+  return (
+    <DraftContext.Provider value={{ drafts, write }}>
+      {children}
+    </DraftContext.Provider>
+  );
+}
+
+export function useConclusionDraft(id: string, source: Draft["source"]) {
+  const context = useContext(DraftContext);
+  if (!context)
+    throw new Error("Report drafts require the order's report workflow");
+  return {
+    draft: context.drafts[id],
+    setConclusion: (text?: string) =>
+      context.write(id, text === undefined ? undefined : { text, source }),
+  };
+}

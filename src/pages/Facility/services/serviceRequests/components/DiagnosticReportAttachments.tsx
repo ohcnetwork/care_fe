@@ -8,8 +8,12 @@ import { BACKEND_ALLOWED_EXTENSIONS } from "@/types/files/file";
 
 import { DiagnosticReportAttachmentState } from "./useDiagnosticReportAttachments";
 
+import { referencedReportImages } from "@/Utils/reportImage";
+
 interface DiagnosticReportAttachmentsProps {
   reportId: string;
+  conclusion: string;
+  savedConclusion?: string;
   attachments: DiagnosticReportAttachmentState;
   isPreliminary: boolean;
   isReadOnly: boolean;
@@ -17,6 +21,8 @@ interface DiagnosticReportAttachmentsProps {
 
 export function DiagnosticReportAttachments({
   reportId,
+  conclusion,
+  savedConclusion,
   attachments,
   isPreliminary,
   isReadOnly,
@@ -45,6 +51,9 @@ export function DiagnosticReportAttachments({
             type="diagnostic_report"
             associatingId={reportId}
             canEdit={!isReadOnly}
+            protectedFileIds={referencedReportImages(
+              conclusion + "\n\n" + (savedConclusion ?? ""),
+            )}
           />
         </div>
       )}

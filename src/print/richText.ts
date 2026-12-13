@@ -10,7 +10,22 @@ export type PrintRichNode =
   | string
   | { t: "br" | "parbreak" | "hr" }
   | { t: "code"; text: string; block: boolean }
+  | PrintRichImage
+  | PrintRichImageRow
   | PrintRichContainer;
+
+export interface PrintRichImage {
+  t: "image";
+  path: string;
+  caption: string;
+  width: 25 | 50 | 75 | 100;
+  align: "left" | "center" | "right";
+}
+
+interface PrintRichImageRow {
+  t: "image-row";
+  images: Pick<PrintRichImage, "path" | "caption">[];
+}
 
 type PrintRichContainer =
   | {
@@ -57,7 +72,13 @@ const CONTAINERS: Record<string, (token: Token) => PrintRichContainer> = {
 const BLOCKS: readonly string[] = ["h", "quote"];
 
 /** Converts rich-text Markdown, as the app shows it, for `rich-text` in prints. */
-export function markdownToRichText(markdown: string): PrintRichText {
+export function markdownToRichText(
+  markdown: string,
+  resolveImages?: (
+    sources: string[],
+    line: number,
+  ) => PrintRichImage | PrintRichImageRow | null,
+): PrintRichText {
   const root: PrintRichNode[] = [];
   const open: PrintRichContainer[] = [];
   const add = (node: PrintRichNode) =>
@@ -78,6 +99,20 @@ export function markdownToRichText(markdown: string): PrintRichText {
   const convert = (token: Token) => {
     const { type, content } = token;
     if (type === "inline") {
+      // A single paragraph may represent a complete image row. Resolve it
+      // once so neither half is printed separately or duplicated.
+      if (resolveImages && token.children) {
+        const sources = token.children
+          .filter((child) => child.type === "image")
+          .map((child) => String(child.attrGet("src") ?? ""));
+        if (sources.length) {
+          const image = resolveImages(sources, token.map?.[0] ?? -1);
+          if (image) {
+            add(image);
+            return;
+          }
+        }
+      }
       const depth = open.length;
       token.children?.forEach(convert);
       // Inline tags the user never closed end with their line.

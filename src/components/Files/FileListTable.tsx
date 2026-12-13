@@ -48,6 +48,7 @@ interface FileListTableProps {
   type: "diagnostic_report" | "patient" | "encounter";
   associatingId: string;
   canEdit?: boolean;
+  protectedFileIds?: string[];
 }
 
 interface FileActionProps {
@@ -125,6 +126,7 @@ export function FileListTable({
   type,
   associatingId,
   canEdit = false,
+  protectedFileIds,
 }: FileListTableProps) {
   const { t } = useTranslation();
   const [selectedArchivedFile, setSelectedArchivedFile] =
@@ -222,7 +224,7 @@ export function FileListTable({
                     file={file}
                     fileManager={fileManager}
                     associatingId={associatingId}
-                    canEdit={canEdit}
+                    canEdit={canEdit && !protectedFileIds?.includes(file.id)}
                   />
                 </div>
               )}

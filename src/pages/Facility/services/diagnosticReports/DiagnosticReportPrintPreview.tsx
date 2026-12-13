@@ -16,6 +16,7 @@ import {
   renderReportAttachments,
 } from "@/pages/Facility/services/diagnosticReports/reportAttachments";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
+import { activeReportFile, prepareReportImages } from "@/print/reportImages";
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { PrintTemplateType } from "@/types/facility/printTemplate";
 import { FileReadMinimal } from "@/types/files/file";
@@ -37,10 +38,9 @@ export const DiagnosticReportPrintPreview = ({
   const { t } = useTranslation();
 
   const printableFiles = allFiles.filter(
-    ({ file }) =>
-      file.upload_completed &&
-      !file.is_archived &&
-      /(pdf|jpg|jpeg|png|gif|webp)$/i.test(file.extension),
+    ({ reportId, file }) =>
+      activeReportFile(file, reportId) &&
+      /^\.?(pdf|jpe?g|png|gif|webp)$/i.test(file.extension),
   );
 
   const diagnosticReportLength = diagnosticReports.length;
@@ -49,6 +49,7 @@ export const DiagnosticReportPrintPreview = ({
   const { fileUrls, isFetchingFileUrls, isFileUrlsError } = useQueries({
     queries: printableFiles.map(({ reportId, file }) => ({
       queryKey: ["diagnostic_report_file_url", reportId, file.id],
+      meta: { persist: false },
       queryFn: query(fileApi.get, {
         queryParams: {
           file_type: "diagnostic_report",
@@ -58,12 +59,18 @@ export const DiagnosticReportPrintPreview = ({
       }),
     })),
     combine: (results) => {
-      const fileUrls: Record<string, string> = {};
-      printableFiles.forEach(({ file }, index) => {
-        const url = results[index]?.data?.read_signed_url;
-        if (url) {
-          fileUrls[file.id] = url;
+      // Keep each URL bound to the matching report/file query in a combined print.
+      const fileUrls = printableFiles.map(({ reportId, file }, index) => {
+        const detail = results[index]?.data;
+        if (
+          detail?.read_signed_url &&
+          detail.id === file.id &&
+          detail.extension === file.extension &&
+          activeReportFile(detail, reportId)
+        ) {
+          return detail.read_signed_url;
         }
+        return undefined;
       });
       return {
         fileUrls,
@@ -78,21 +85,24 @@ export const DiagnosticReportPrintPreview = ({
   });
 
   const attachments: ReportAttachment[] = printableFiles.flatMap(
-    ({ reportId, file }) =>
-      fileUrls[file.id]
+    ({ reportId, file }, index) => {
+      const url = fileUrls[index];
+      return url
         ? [
             {
               reportId,
               fileId: file.id,
-              url: fileUrls[file.id],
+              url,
               isPdf: /pdf$/i.test(file.extension),
             },
           ]
-        : [],
+        : [];
+    },
   );
 
   const rendered = useQuery({
-    queryKey: ["diagnostic_report_attachments", attachments.map((a) => a.url)],
+    queryKey: ["diagnostic_report_attachments", attachments],
+    meta: { persist: false },
     queryFn: () => renderReportAttachments(attachments),
     enabled: !isFetchingFileUrls,
     staleTime: Infinity,
@@ -114,10 +124,25 @@ export const DiagnosticReportPrintPreview = ({
   const failedFileIds = new Set(rendered.data?.failedFileIds);
   const failedFiles = isReady
     ? printableFiles.filter(
-        ({ file }) => !fileUrls[file.id] || failedFileIds.has(file.id),
+        ({ file }, index) => !fileUrls[index] || failedFileIds.has(file.id),
       )
     : [];
-  const hasAttachmentError = isFileUrlsError || failedFiles.length > 0;
+  const reportImages = isReady
+    ? Object.fromEntries(
+        diagnosticReports.map((report) => [
+          report.id,
+          prepareReportImages(
+            report.conclusion ?? "",
+            rendered.data.pagesByReport[report.id] ?? [],
+          ),
+        ]),
+      )
+    : undefined;
+  const hasAttachmentError =
+    isFileUrlsError ||
+    failedFiles.length > 0 ||
+    (reportImages &&
+      Object.values(reportImages).some((report) => report.missingImage));
   const failedFileNames = failedFiles
     .map(({ file }) => file.name)
     .filter(Boolean);
@@ -132,10 +157,10 @@ export const DiagnosticReportPrintPreview = ({
         .filter(Boolean)
         .join(" - ")}
       content={
-        isReady
+        reportImages
           ? buildDiagnosticReportPrintContent({
               diagnosticReports,
-              attachmentPaths: rendered.data.paths,
+              reportImages,
               printedBy: formatName(user),
               t,
             })
@@ -145,6 +170,9 @@ export const DiagnosticReportPrintPreview = ({
       templateSlug={PrintTemplateType.diagnostic_report}
       files={rendered.data?.files}
       printDisabled={hasAttachmentError}
+      suppressAutoPrint={diagnosticReports.some(
+        (report) => report.status !== "final",
+      )}
       toolbar={
         hasAttachmentError && (
           <Alert variant="destructive">

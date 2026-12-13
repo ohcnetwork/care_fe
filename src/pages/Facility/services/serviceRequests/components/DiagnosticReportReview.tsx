@@ -95,6 +95,8 @@ function DiagnosticReportReviewItem({
     onConclusionChange,
     observations,
     canApprove,
+    unsavedResults,
+    missingImages,
     onApprove,
   } = useDiagnosticReportReview({
     report,
@@ -145,6 +147,8 @@ function DiagnosticReportReviewItem({
                 onConclusionChange={onConclusionChange}
                 disableEdit={disableEdit || isUpdatingReport}
                 canApprove={canApprove}
+                unsavedResults={unsavedResults}
+                missingImages={missingImages}
                 onApprove={onApprove}
               />
             )}

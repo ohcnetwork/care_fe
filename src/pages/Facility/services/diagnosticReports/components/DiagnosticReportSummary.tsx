@@ -1,9 +1,9 @@
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
+import { ReportConclusion } from "@/components/Common/ReportImageFigure";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Markdown } from "@/components/ui/markdown";
 import { cn } from "@/lib/utils";
 import {
   DIAGNOSTIC_REPORT_STATUS_COLORS,
@@ -96,8 +96,8 @@ export function DiagnosticReportSummary({
                 {t("conclusion")}
               </dt>
               <dd>
-                <Markdown
-                  richText
+                <ReportConclusion
+                  reportId={report.id}
                   content={report.conclusion}
                   className="prose-sm wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0"
                 />

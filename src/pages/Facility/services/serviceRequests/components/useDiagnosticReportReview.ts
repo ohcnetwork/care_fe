@@ -1,11 +1,10 @@
+import { isReportImage } from "@/components/Common/ReportImageFigure";
+import { referencedReportImages } from "@/Utils/reportImage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useConclusionDraft } from "./ReportConclusionDrafts";
 
-import { hasMarkdownContent } from "@/Utils/markdown";
-import mutate from "@/Utils/request/mutate";
-import query from "@/Utils/request/query";
 import {
   DiagnosticReportRead,
   DiagnosticReportStatus,
@@ -17,6 +16,9 @@ import {
 } from "@/types/emr/observation/observation";
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
+import { hasMarkdownContent } from "@/Utils/markdown";
+import mutate from "@/Utils/request/mutate";
+import query from "@/Utils/request/query";
 
 interface UseDiagnosticReportReviewProps {
   report: DiagnosticReportRead;
@@ -49,7 +51,7 @@ export function useDiagnosticReportReview({
 }: UseDiagnosticReportReviewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [editedConclusion, setEditedConclusion] = useState<string | null>(null);
+  const { draft, setConclusion } = useConclusionDraft(report.id, "review");
   const {
     data: fullReport,
     isPending: isLoadingReport,
@@ -75,6 +77,7 @@ export function useDiagnosticReportReview({
     queryFn: query.paginated(fileApi.list, {
       queryParams: {
         file_type: "diagnostic_report",
+        limit: 100,
         associating_id: report.id,
       },
     }),
@@ -94,7 +97,7 @@ export function useDiagnosticReportReview({
           ["diagnosticReport", report.id],
           updatedReport,
         );
-        setEditedConclusion(null);
+        setConclusion();
         queryClient.invalidateQueries({
           queryKey: ["serviceRequest", facilityId, serviceRequestId],
         });
@@ -108,7 +111,21 @@ export function useDiagnosticReportReview({
     });
 
   const conclusion =
-    editedConclusion ?? fullReport?.conclusion ?? report.conclusion ?? "";
+    draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
+  const unsavedResults =
+    draft?.source === "results" &&
+    draft.text !== (fullReport?.conclusion ?? "");
+  const references = referencedReportImages(conclusion);
+  const filesReady = isFilesFetched && !isFetchingFiles;
+  const missingImages =
+    references.length !==
+      (conclusion.match(/care-report-image:/gi)?.length ?? 0) ||
+    references.some(
+      (id) =>
+        !files?.results.some(
+          (file) => file.id === id && isReportImage(file, report.id),
+        ),
+    );
   const observations = (fullReport?.observations ?? []).filter(
     (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
   );
@@ -124,6 +141,9 @@ export function useDiagnosticReportReview({
     !isFetchingReport &&
     !disableEdit &&
     !isUpdatingReport &&
+    !unsavedResults &&
+    filesReady &&
+    !missingImages &&
     hasContent;
 
   const onApprove = () => {
@@ -148,7 +168,9 @@ export function useDiagnosticReportReview({
     isFilesFetched,
     isUpdatingReport,
     conclusion,
-    onConclusionChange: setEditedConclusion,
+    onConclusionChange: setConclusion,
+    unsavedResults,
+    missingImages: !isFetchingFiles && (!isFilesFetched || missingImages),
     observations,
     hasContent,
     canApprove,
