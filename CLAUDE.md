@@ -70,7 +70,6 @@ REACT_CARE_API_URL=http://127.0.0.1:9000
 
 ## Build/Lint/Test Commands
 
-- `portless` — Preferred way to start the dev server
 - `npm run dev` — Start dev server directly at http://localhost:4000 (only if portless is unavailable)
 - `npm run build` — Production build (takes 2+ minutes, set timeout to 180s+)
 - `npm run typecheck` — Type check with TypeScript (`tsc --noEmit`)
