@@ -69,6 +69,24 @@ test.describe("Dashboard - Search shortcut", () => {
     });
   }
 
+  test("pressing / returns to a search that has text", async ({ page }) => {
+    const panel = page.getByRole("tabpanel");
+    const searchInput = panel.getByRole("textbox", { name: "Search" });
+
+    await test.step("Search, then leave the box", async () => {
+      await searchInput.fill("zzz_nonexistent_xyz");
+      await expect(panel.getByText(/no results found/i)).toBeVisible();
+      await searchInput.blur();
+      await expect(searchInput).not.toBeFocused();
+    });
+
+    await test.step("Press / to return to the search", async () => {
+      await page.keyboard.press("/");
+      await expect(searchInput).toBeFocused();
+      await expect(searchInput).toHaveValue("zzz_nonexistent_xyz");
+    });
+  });
+
   test("typing / in the search keeps it as text", async ({ page }) => {
     const searchInput = page
       .getByRole("tabpanel")
@@ -83,6 +101,29 @@ test.describe("Dashboard - Search shortcut", () => {
     await test.step("Type a value that contains /", async () => {
       await page.keyboard.type("a/b");
       await expect(searchInput).toHaveValue("a/b");
+      await expect(searchInput).toBeFocused();
+    });
+  });
+
+  test("the shortcuts dialog lists Search, and picking it focuses the search", async ({
+    page,
+  }) => {
+    const searchInput = page
+      .getByRole("tabpanel")
+      .getByRole("textbox", { name: "Search" });
+    const dialog = page.getByRole("dialog");
+    const searchOption = dialog.getByRole("option", { name: /^Search/ });
+
+    await test.step("Open the shortcuts dialog", async () => {
+      await expect(searchInput).toBeVisible();
+      await page.keyboard.press("Control+k");
+      await expect(searchOption).toBeVisible();
+      await expect(searchOption).toContainText("/");
+    });
+
+    await test.step("Pick Search", async () => {
+      await searchOption.click();
+      await expect(dialog).toBeHidden();
       await expect(searchInput).toBeFocused();
     });
   });

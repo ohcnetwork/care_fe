@@ -6,7 +6,7 @@ import {
   SquarePen,
   User2Icon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -24,15 +24,17 @@ import { TooltipComponent } from "@/components/ui/tooltip";
 
 import { Avatar } from "@/components/Common/Avatar";
 
+import { useShortcutSubContext } from "@/context/ShortcutContext";
+
 import { useAccessibleRoleOrganizationsList } from "@/hooks/useAccessibleRoleOrganizationsList";
 import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
 
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { formatName } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import { FacilityBareMinimum } from "@/types/facility/facility";
 import { Organization, getOrgLabel } from "@/types/organization/organization";
 
@@ -55,6 +57,7 @@ export default function UserDashboard() {
   const { signOut } = useAuthContext();
   const facilities = user.facilities || [];
   const { t } = useTranslation();
+  useShortcutSubContext("dashboard");
 
   const organizations = user.organizations || [];
   const governance = organizations.filter((org) => org.org_type === "govt");
@@ -378,24 +381,6 @@ const TabContent = ({
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // "/" focuses the search, as on the app store.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) {
-        return;
-      }
-      if (!searchRef.current) return;
-      event.preventDefault();
-      searchRef.current.focus();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
-
   const filteredItems = useMemo(() => {
     if (tabItems.length <= 1) return tabItems;
     const query = search.trim().toLowerCase();
@@ -419,13 +404,20 @@ const TabContent = ({
             aria-label={t("search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="bg-card pl-9 sm:pr-10"
+            className="bg-card pl-9 md:pr-10"
           />
-          {!search && (
-            <Kbd className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex">
-              /
-            </Kbd>
-          )}
+          {/* The "/" shortcut finds the search box through this badge, so the
+              badge stays mounted, hidden, while the box has text. */}
+          <div
+            data-shortcut-target
+            onClick={() => searchRef.current?.focus()}
+            className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2"
+          >
+            <ShortcutBadge
+              actionId="search-input-shortcut"
+              className={search ? "hidden" : undefined}
+            />
+          </div>
         </div>
       )}
 
