@@ -3,6 +3,7 @@ import { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
 import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import {
   MedicationRequestDosageInstruction,
+  MedicationRequestIntent,
   MedicationRequestStatus,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import {
@@ -43,6 +44,7 @@ export interface PublicDiagnosticReportRetrieve extends PublicDiagnosticReport {
 export interface PublicPrescribedMedication {
   id: string;
   status: MedicationRequestStatus | null;
+  intent: MedicationRequestIntent | null;
   do_not_perform: boolean;
   medication: Code | null;
   requested_product: { name: string } | null;
