@@ -1,5 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -654,7 +660,8 @@ test.describe("Serve next patient from the encounter", () => {
   /**
    * Opens the encounter of a patient whose token was served at Room 1, with
    * `handlers` serving the rest. `token` and `appointment` override theirs;
-   * `token: null` books the appointment without one.
+   * `token: null` books the appointment without one. `encounterStatus` is
+   * "completed" unless given.
    */
   async function openServedEncounter(
     page: Page,
@@ -662,7 +669,12 @@ test.describe("Serve next patient from the encounter", () => {
     {
       token = {},
       appointment = {},
-    }: { token?: Token | null; appointment?: Record<string, unknown> } = {},
+      encounterStatus = "completed",
+    }: {
+      token?: Token | null;
+      appointment?: Record<string, unknown>;
+      encounterStatus?: string;
+    } = {},
   ) {
     const patient = makePatient("Current Patient");
     const servedToken =
@@ -676,7 +688,7 @@ test.describe("Serve next patient from the encounter", () => {
     const encounter = makeEncounter(
       patient,
       { ...makeAppointment(patient, servedToken), ...appointment },
-      "completed",
+      encounterStatus,
     );
     await mockApi(page, {
       [`GET /api/v1/encounter/${encounter.id}/`]: () => encounter,
@@ -929,6 +941,237 @@ test.describe("Serve next patient from the encounter", () => {
     await serveNext.click();
     await target.expectLanded(page);
     expect(target.updates).toEqual(servedAt(roomOne));
+  });
+
+  test.describe("before the encounter is complete", () => {
+    const inService = { id: faker.string.uuid(), status: "IN_PROGRESS" };
+    const openEncounter = { token: inService, encounterStatus: "in_progress" };
+
+    /** Serves the batch request; records each one, unless it fails. */
+    function mockBatch(failures = 0) {
+      const batches: unknown[] = [];
+      const handlers: Record<string, Handler> = {
+        "POST /api/v1/batch_requests/": (request) => {
+          const { requests } = request.postDataJSON();
+          if (failures-- > 0) return new ApiError();
+          batches.push(requests);
+          return {
+            results: requests.map(
+              (r: { reference_id: string; body: unknown }) => ({
+                reference_id: r.reference_id,
+                status_code: 200,
+                data: r.body,
+              }),
+            ),
+          };
+        },
+      };
+      return { batches, handlers };
+    }
+
+    const recalled = (token: Token) => ({
+      url: tokenPath(token.id as string),
+      method: "PUT",
+      reference_id: "recall-token",
+      body: { status: "UNFULFILLED", note: "", sub_queue: null },
+    });
+    const servedNext = (token: Token) => ({
+      url: tokenPath(token.id as string),
+      method: "PUT",
+      reference_id: "serve-next-token",
+      body: { status: "IN_PROGRESS", note: "", sub_queue: roomOne.id },
+    });
+
+    /** Opens the menu beside "Complete" and finds the item in it. */
+    async function openMenuItem(page: Page, bar: Locator) {
+      await bar
+        .getByRole("button", { name: "More Actions", exact: true })
+        .click();
+      return page.getByRole("menuitem", { name: /Serve Next Patient/ });
+    }
+
+    test("moves the token in service to awaiting recall, then serves the next patient", async ({
+      page,
+    }) => {
+      const next = makeToken(5);
+      const target = mockDestination(next, "encounter");
+      const batch = mockBatch();
+      const { bar, serveNext } = await openServedEncounter(
+        page,
+        {
+          ...target.handlers,
+          ...batch.handlers,
+          [`GET ${tokenPath()}`]: waiting(next, 2),
+        },
+        openEncounter,
+      );
+
+      await expect(
+        bar.getByRole("button", { name: "Complete", exact: true }),
+      ).toBeVisible();
+      await expect(serveNext).toHaveCount(0);
+      const item = await openMenuItem(page, bar);
+      await expect(item).toContainText("Moves this token to Awaiting Re-Call");
+      await expect(item).toContainText("2 waiting");
+      await item.click();
+
+      await target.expectLanded(page);
+      // One atomic request moves both tokens.
+      expect(batch.batches).toEqual([[recalled(inService), servedNext(next)]]);
+      expect(target.updates).toEqual([]);
+    });
+
+    test("serves the next patient from the compact menu's encounter group on mobile", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      const next = makeToken(5);
+      const target = mockDestination(next, "encounter");
+      const batch = mockBatch();
+      const { bar } = await openServedEncounter(
+        page,
+        {
+          ...target.handlers,
+          ...batch.handlers,
+          [`GET ${tokenPath()}`]: waiting(next),
+        },
+        openEncounter,
+      );
+
+      await bar
+        .getByRole("button", { name: "More Actions", exact: true })
+        .click();
+      const item = page
+        .getByRole("group", { name: "Encounter", exact: true })
+        .getByRole("menuitem", { name: /Serve Next Patient/ });
+      await expect(item).toContainText("Moves this token to Awaiting Re-Call");
+      await item.click();
+
+      await target.expectLanded(page);
+      expect(batch.batches).toEqual([[recalled(inService), servedNext(next)]]);
+    });
+
+    test("only serves the next patient when the token already awaits recall", async ({
+      page,
+    }) => {
+      const next = makeToken(5);
+      const target = mockDestination(next, "encounter");
+      const batch = mockBatch();
+      const { bar } = await openServedEncounter(
+        page,
+        {
+          ...target.handlers,
+          ...batch.handlers,
+          [`GET /api/v1/facility/${facilityId}/token/sub_queue/`]: () => ({
+            count: 1,
+            results: [roomOne],
+          }),
+          [`GET ${tokenPath()}`]: waiting(next),
+        },
+        {
+          token: { status: "UNFULFILLED", sub_queue: null },
+          encounterStatus: "in_progress",
+        },
+      );
+
+      const item = await openMenuItem(page, bar);
+      await expect(item).toContainText("1 waiting");
+      await expect(item).not.toContainText("Awaiting Re-Call");
+      await item.click();
+
+      await target.expectLanded(page);
+      expect(batch.batches).toEqual([[servedNext(next)]]);
+    });
+
+    test("keeps the token in service when the last patient was just taken", async ({
+      page,
+    }) => {
+      const next = makeToken(5);
+      const batch = mockBatch();
+      let taken = false;
+      const { encounter, bar } = await openServedEncounter(
+        page,
+        {
+          ...batch.handlers,
+          [`GET ${tokenPath()}`]: (request, url) =>
+            taken ? { count: 0, results: [] } : waiting(next)(request, url),
+        },
+        openEncounter,
+      );
+
+      const item = await openMenuItem(page, bar);
+      await expect(item).toContainText("1 waiting");
+      // Another clinician serves them first.
+      taken = true;
+      await item.click();
+
+      await expect(
+        page.getByText("No patient is waiting in this queue"),
+      ).toBeVisible();
+      await expect(page).toHaveURL(
+        new RegExp(`/encounter/${encounter.id}/updates`),
+      );
+      expect(batch.batches).toEqual([]);
+      await openMenuItem(page, bar);
+      await expect(item).toContainText("0 waiting");
+      await expect(item).toBeDisabled();
+    });
+
+    test("stays on the encounter when the request fails, and can retry", async ({
+      page,
+    }) => {
+      const next = makeToken(5);
+      const target = mockDestination(next, "encounter");
+      const batch = mockBatch(1);
+      const { encounter, bar } = await openServedEncounter(
+        page,
+        {
+          ...target.handlers,
+          ...batch.handlers,
+          [`GET ${tokenPath()}`]: waiting(next),
+        },
+        openEncounter,
+      );
+
+      const failed = page.waitForResponse((response) =>
+        response.url().endsWith("/api/v1/batch_requests/"),
+      );
+      await (await openMenuItem(page, bar)).click();
+      expect((await failed).status()).toBe(400);
+
+      await expect(progress(page)).toBeHidden();
+      await expect(page).toHaveURL(
+        new RegExp(`/encounter/${encounter.id}/updates`),
+      );
+      expect(target.events).toEqual([]);
+
+      await (await openMenuItem(page, bar)).click();
+      await target.expectLanded(page);
+      expect(batch.batches).toEqual([[recalled(inService), servedNext(next)]]);
+    });
+
+    test("hides while the token still waits to be served", async ({ page }) => {
+      const facilityLoaded = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          `/api/v1/facility/${facilityId}/`,
+      );
+      const { bar } = await openServedEncounter(
+        page,
+        { [`GET ${tokenPath()}`]: waiting(makeToken(5)) },
+        {
+          token: { status: "CREATED", sub_queue: roomOne },
+          encounterStatus: "in_progress",
+        },
+      );
+
+      await facilityLoaded;
+      const item = await openMenuItem(page, bar);
+      await expect(
+        page.getByRole("menuitem", { name: /Mark as Complete/ }),
+      ).toBeVisible();
+      await expect(item).toHaveCount(0);
+    });
   });
 
   const visibility: [

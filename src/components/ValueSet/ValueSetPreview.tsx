@@ -55,7 +55,7 @@ export function ValueSetPreview({
       ...rule,
       version: rule.version?.trim() || null,
     })),
-    exclude: valueset.compose.exclude.map((rule) => ({
+    exclude: (valueset.compose.exclude ?? []).map((rule) => ({
       ...rule,
       version: rule.version?.trim() || null,
     })),
@@ -141,7 +141,7 @@ export function ValueSetPreview({
                     {t("exclude_rules")}
                   </span>
                   <span className="font-semibold tabular-nums">
-                    {valueset.compose.exclude.length}
+                    {compose.exclude.length}
                   </span>
                 </div>
               </div>

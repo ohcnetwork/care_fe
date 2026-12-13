@@ -94,12 +94,6 @@ async function createExternalDeliveryDraft(
     "The test facility must include a priced product fixture",
   ).toBeDefined();
 
-  const referenceKnowledge = await responseData<ProductKnowledgeBase>(
-    await page.request.get(
-      `${apiUrl}/api/v1/product_knowledge/${referenceProduct!.product_knowledge.slug}/`,
-      { headers },
-    ),
-  );
   const productKnowledge = await responseData<ProductKnowledgeBase>(
     await page.request.post(`${apiUrl}/api/v1/product_knowledge/`, {
       headers,
@@ -109,7 +103,13 @@ async function createExternalDeliveryDraft(
         name: `Delivery product ${faker.string.alphanumeric(10)}`,
         slug_value: faker.string.uuid(),
         facility: facilityId,
-        base_unit: referenceKnowledge.base_unit,
+        // Not copied from a fixture product: fixtures can store units that the
+        // API's unit value set rejects.
+        base_unit: {
+          system: "http://unitsofmeasure.org",
+          code: "{count}",
+          display: "count",
+        },
         names: [],
         storage_guidelines: [],
         definitional: null,
