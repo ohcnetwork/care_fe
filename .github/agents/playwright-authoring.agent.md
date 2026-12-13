@@ -41,8 +41,8 @@ page rendered is not coverage.
 
 ## File organisation
 
-Mirror the **app's** route hierarchy — source of truth is `src/Routers/routes/` and
-`src/pages/Facility/settings/layout.tsx`, not whatever `tests/` happens to contain today. E.g.
+Mirror the **app's** route hierarchy — source of truth is `src/routes/`, not whatever
+`tests/` happens to contain today. E.g.
 `tests/facility/settings/locations/` for `/facility/:id/settings/locations`.
 
 - Directories: **camelCase** by feature (`activityDefinition/`, `patientDetails/`).
