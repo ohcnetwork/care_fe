@@ -138,6 +138,6 @@ When the target is a form, cover:
 6. **Field-level validation** — invalid formats (email/phone/date), boundaries, special chars.
 7. **Reset/cancel** — cancel doesn't save; the form resets.
 8. **Duplicate-submit prevention** — the button disables after click.
-9. **Post-submit verification (mandatory)** — toast text AND URL change AND the new data visible
-   on the destination page.
+9. **Post-submit verification (mandatory)** — toast text and the new data visible;
+   assert the URL change when the submitted flow redirects.
 10. **Edit prefill** — assert existing data is prefilled before changing anything.
