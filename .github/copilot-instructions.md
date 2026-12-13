@@ -12,7 +12,6 @@ Do not run lint or prettier. For missing i18n keys, simply add the key to the en
 
 ### Technology Stack
 
-- Styling: Tailwind CSS 4.1.3 with custom healthcare-specific design system
 - UI Components: shadcn/ui as primary system, CAREUI for healthcare-specific components
 - State Management: @tanstack/react-query for server state, React hooks for client state
 - Routing: TanStack Router (file routes in `src/routes/`) for application routing
