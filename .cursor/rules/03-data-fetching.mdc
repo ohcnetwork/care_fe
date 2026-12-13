@@ -37,8 +37,8 @@ export default {
 
 // src/types/facility/facilityApi.ts
 export default {
-  getFacility: {
-    path: "/api/v1/facility/{id}/",
+  get: {
+    path: "/api/v1/facility/{facilityId}/",
     method: HttpMethod.GET,
     TRes: Type<FacilityRead>(),
   },
