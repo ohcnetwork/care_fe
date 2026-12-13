@@ -3,7 +3,7 @@ import type { ReportPanelControls } from "@/pluginTypes";
 import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ReportConclusionDrafts,
@@ -68,11 +68,6 @@ function OrderContent({
   const { t } = useTranslation();
   const hasEdits = useHasPendingReportEdits();
   useNavigationBlocker(hasEdits, t("unsaved_changes_warning"));
-  const isMobile = useBreakpoints({ default: true, sm: false });
-  const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
-  // Set only by a tab click; scrolling never highlights, and it fades after a moment
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
-  const ignoreScrollUntil = useRef(0);
   const { data: request, isLoading: isLoadingRequest } = useQuery({
     queryKey: ["serviceRequest", facilityId, serviceRequestId],
     queryFn: query(serviceRequestApi.retrieveServiceRequest, {
@@ -98,7 +93,7 @@ function OrderContent({
     });
 
   const hasResultsSection =
-    request && activityDefinition
+    request?.encounter && activityDefinition
       ? getDiagnosticReportCreationState({
           activityDefinition,
           specimens: request.specimens || [],
@@ -106,66 +101,12 @@ function OrderContent({
           serviceRequestStatus: request.status,
         }).showResultsSection
       : false;
-  const mobileSections = [
-    { id: REQUEST_SECTION_ID, label: t("request"), show: true },
-    {
-      id: SPECIMEN_SECTION_ID,
-      label: t("specimen"),
-      show: !!activityDefinition?.specimen_requirements?.length,
-    },
-    {
-      id: SERVICE_REQUEST_REPORT_SECTION_IDS.results,
-      label: t("results"),
-      show: hasResultsSection,
-    },
-    {
-      id: SERVICE_REQUEST_REPORT_SECTION_IDS.review,
-      label: t("review"),
-      show: !!request?.diagnostic_reports.length,
-    },
-  ].filter((section) => section.show);
-
-  useEffect(() => {
-    if (!isMobile || mobileSections.length <= 1) return;
-
-    const onScroll = (event: Event) => {
-      // Don't fight the smooth scroll started by a tab click
-      if (Date.now() < ignoreScrollUntil.current) return;
-      const scroller =
-        event.target instanceof Element
-          ? event.target
-          : document.scrollingElement;
-      const firstSection = document.getElementById(mobileSections[0].id);
-      // At the end of the page the last sections can't scroll up to the line
-      const atEnd =
-        !!scroller &&
-        !!firstSection &&
-        scroller.contains(firstSection) &&
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-      const line = window.innerHeight * (atEnd ? 1 : 0.4);
-      const focused = mobileSections
-        .filter(
-          ({ id }) =>
-            (document.getElementById(id)?.getBoundingClientRect().top ??
-              Infinity) <= line,
-        )
-        .at(-1);
-      setFocusedSectionId(focused?.id ?? mobileSections[0].id);
-    };
-    // Capture so scrolling inside any layout container is caught
-    document.addEventListener("scroll", onScroll, {
-      capture: true,
-      passive: true,
+  const { mobileSections, focusedSectionId, activeSectionId, goToSection } =
+    useOrderSections({
+      hasResultsSection,
+      hasSpecimens: !!activityDefinition?.specimen_requirements?.length,
+      hasReview: !!request?.encounter && !!request.diagnostic_reports.length,
     });
-    return () =>
-      document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [isMobile, mobileSections]);
-
-  useEffect(() => {
-    if (!activeSectionId) return;
-    const timeoutId = setTimeout(() => setActiveSectionId(null), 1200);
-    return () => clearTimeout(timeoutId);
-  }, [activeSectionId]);
 
   if (
     isLoadingRequest ||
@@ -236,16 +177,6 @@ function OrderContent({
           />
         )
       : undefined;
-
-  const goToSection = (id: string) => {
-    ignoreScrollUntil.current = Date.now() + 800;
-    setFocusedSectionId(id);
-    setActiveSectionId(id);
-    document.getElementById(id)?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
 
   return (
     <div className="@container relative min-h-screen bg-soft-background">
@@ -336,7 +267,7 @@ function OrderContent({
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}
                 patientId={patient?.id}
-                readOnly={disableEdit}
+                readOnly={disableEdit || !request.encounter}
               />
             </div>
 
@@ -384,4 +315,97 @@ function OrderContent({
       )}
     </div>
   );
+}
+
+function useOrderSections({
+  hasResultsSection,
+  hasSpecimens,
+  hasReview,
+}: {
+  hasResultsSection: boolean;
+  hasSpecimens: boolean;
+  hasReview: boolean;
+}) {
+  const { t } = useTranslation();
+  const isMobile = useBreakpoints({ default: true, sm: false });
+  const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
+  // Set only by a tab click; scrolling never highlights, and it fades after a moment
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const ignoreScrollUntil = useRef(0);
+  const mobileSections = useMemo(
+    () =>
+      [
+        { id: REQUEST_SECTION_ID, label: t("request"), show: true },
+        {
+          id: SPECIMEN_SECTION_ID,
+          label: t("specimen"),
+          show: hasSpecimens,
+        },
+        {
+          id: SERVICE_REQUEST_REPORT_SECTION_IDS.results,
+          label: t("results"),
+          show: hasResultsSection,
+        },
+        {
+          id: SERVICE_REQUEST_REPORT_SECTION_IDS.review,
+          label: t("review"),
+          show: hasReview,
+        },
+      ].filter((section) => section.show),
+    [hasResultsSection, hasSpecimens, hasReview, t],
+  );
+
+  useEffect(() => {
+    if (!isMobile || mobileSections.length <= 1) return;
+
+    const onScroll = (event: Event) => {
+      // Don't fight the smooth scroll started by a tab click
+      if (Date.now() < ignoreScrollUntil.current) return;
+      const scroller =
+        event.target instanceof Element
+          ? event.target
+          : document.scrollingElement;
+      const firstSection = document.getElementById(mobileSections[0].id);
+      // At the end of the page the last sections can't scroll up to the line
+      const atEnd =
+        !!scroller &&
+        !!firstSection &&
+        scroller.contains(firstSection) &&
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      const line = window.innerHeight * (atEnd ? 1 : 0.4);
+      const focused = mobileSections
+        .filter(
+          ({ id }) =>
+            (document.getElementById(id)?.getBoundingClientRect().top ??
+              Infinity) <= line,
+        )
+        .at(-1);
+      setFocusedSectionId(focused?.id ?? mobileSections[0].id);
+    };
+    // Capture so scrolling inside any layout container is caught
+    document.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true,
+    });
+    return () =>
+      document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [isMobile, mobileSections]);
+
+  useEffect(() => {
+    if (!activeSectionId) return;
+    const timeoutId = setTimeout(() => setActiveSectionId(null), 1200);
+    return () => clearTimeout(timeoutId);
+  }, [activeSectionId]);
+
+  const goToSection = (id: string) => {
+    ignoreScrollUntil.current = Date.now() + 800;
+    setFocusedSectionId(id);
+    setActiveSectionId(id);
+    document.getElementById(id)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  return { mobileSections, focusedSectionId, activeSectionId, goToSection };
 }
