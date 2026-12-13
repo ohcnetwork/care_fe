@@ -176,20 +176,8 @@ function WorkspaceEditor(props: WorkspaceProps) {
   } = props;
   const reportId = summary.id;
   const form = useWorkspaceForm(props);
-  const {
-    report,
-    isError,
-    readOnly,
-    draft,
-    resultSave,
-    files,
-    text,
-    dirty,
-    resultsDirty,
-    results,
-    missing,
-    conflict,
-  } = form;
+  const { report, isError, readOnly, draft, files, text } = form;
+  const actions = workspaceActions(form, !!controls.incoming);
   const save = useWorkspaceSave({
     report,
     reportId,
@@ -198,11 +186,8 @@ function WorkspaceEditor(props: WorkspaceProps) {
     patientId,
     facilityId,
     serviceRequestId,
-    enabled:
-      dirty && !resultsDirty && !missing && !conflict && !controls.incoming,
+    enabled: actions.canSaveText,
   });
-  const showResults =
-    !readOnly && (observationDefinitions.length > 0 || resultsDirty);
   function edit(value: string) {
     if (readOnly || !report) return;
     draft.setConclusion(value);
@@ -228,7 +213,7 @@ function WorkspaceEditor(props: WorkspaceProps) {
       <WorkspaceHeader
         status={report.status}
         saving={save.saving}
-        dirty={dirty || resultsDirty}
+        dirty={actions.hasChanges}
         readOnly={readOnly}
       />
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3">
@@ -238,38 +223,12 @@ function WorkspaceEditor(props: WorkspaceProps) {
             {report.service_request.note}
           </p>
         )}
-        {showResults ? (
-          <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold">{t("observations")}</h3>
-            <DiagnosticReportObservations
-              reportId={"workspace-" + reportId}
-              facilityId={facilityId}
-              observationDefinitions={observationDefinitions}
-              draft={draft}
-              isReadOnly={resultSave.isReadOnly || conflict}
-            />
-            {resultsDirty && (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">
-                  {t("report_image.save_results_help")}
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={resultSave.isReadOnly}
-                  onClick={() => draft.resetObservations()}
-                >
-                  {t("report_image.reset_results")}
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          results.length > 0 && (
-            <DiagnosticReportResultsTable observations={results} />
-          )
-        )}
+        <WorkspaceObservations
+          form={form}
+          reportId={reportId}
+          facilityId={facilityId}
+          observationDefinitions={observationDefinitions}
+        />
         {readOnly ? (
           <ReportConclusion
             reportId={reportId}
@@ -302,7 +261,7 @@ function WorkspaceEditor(props: WorkspaceProps) {
       <WorkspaceActions
         form={form}
         save={save}
-        controls={controls}
+        actions={actions}
         patientId={patientId}
         reportId={reportId}
       />
@@ -310,28 +269,90 @@ function WorkspaceEditor(props: WorkspaceProps) {
   );
 }
 
+type WorkspaceForm = ReturnType<typeof useWorkspaceForm>;
+
+function WorkspaceObservations({
+  form,
+  reportId,
+  facilityId,
+  observationDefinitions,
+}: Pick<Props, "facilityId" | "observationDefinitions"> & {
+  form: WorkspaceForm;
+  reportId: string;
+}) {
+  const { t } = useTranslation();
+  const { readOnly, resultsDirty, results, draft, resultSave, conflict } = form;
+  if (readOnly || (!observationDefinitions.length && !resultsDirty)) {
+    return results.length ? (
+      <DiagnosticReportResultsTable observations={results} />
+    ) : null;
+  }
+  return (
+    <div className="space-y-1.5">
+      <h3 className="text-sm font-semibold">{t("observations")}</h3>
+      <DiagnosticReportObservations
+        reportId={"workspace-" + reportId}
+        facilityId={facilityId}
+        observationDefinitions={observationDefinitions}
+        draft={draft}
+        isReadOnly={resultSave.isReadOnly || conflict}
+      />
+      {resultsDirty && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            {t("report_image.save_results_help")}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={resultSave.isReadOnly}
+            onClick={() => draft.resetObservations()}
+          >
+            {t("report_image.reset_results")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// An incoming file must be inserted before a save or preview can proceed.
+function workspaceActions(form: WorkspaceForm, incoming: boolean) {
+  const { dirty, resultsDirty, missing, conflict, resultSave } = form;
+  const blocked = missing || conflict || incoming;
+  const hasChanges = dirty || resultsDirty;
+  return {
+    hasChanges,
+    canSaveText: !blocked && dirty && !resultsDirty,
+    canSaveResults: !blocked && resultsDirty && !resultSave.isReadOnly,
+    canPreview: !blocked && !hasChanges,
+  };
+}
+
 function WorkspaceActions({
   form,
   save,
-  controls,
+  actions,
   patientId,
   reportId,
-}: Pick<Props, "controls" | "patientId"> & {
-  form: ReturnType<typeof useWorkspaceForm>;
+}: Pick<Props, "patientId"> & {
+  form: WorkspaceForm;
   save: ReturnType<typeof useWorkspaceSave>;
+  actions: ReturnType<typeof workspaceActions>;
   reportId: string;
 }) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState(false);
   const { dirty, resultsDirty, missing, conflict, resultSave, readOnly } = form;
   const { saveDraft, canSave, saving, saveFailed } = save;
-  const ready =
-    !dirty && !resultsDirty && !missing && !saving && !controls.incoming;
+  const ready = actions.canPreview && !saving;
+  const showSaveError = saveFailed && dirty;
   return (
     <>
-      {!conflict && ((saveFailed && dirty) || missing) && (
+      {!conflict && (showSaveError || missing) && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">
-          {saveFailed && dirty
+          {showSaveError
             ? t("report_image.save_error")
             : t("report_image.images_pending")}
         </p>
@@ -353,14 +374,7 @@ function WorkspaceActions({
             type="button"
             size="sm"
             variant="primary"
-            disabled={
-              resultsDirty
-                ? resultSave.isReadOnly ||
-                  missing ||
-                  conflict ||
-                  !!controls.incoming
-                : !canSave
-            }
+            disabled={resultsDirty ? !actions.canSaveResults : !canSave}
             onClick={resultsDirty ? resultSave.handleSubmit : saveDraft}
           >
             {resultsDirty ? t("save_results") : t("report_image.save_panel")}
