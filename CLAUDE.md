@@ -85,7 +85,6 @@ npm run playwright:test:ui                              # Interactive Playwright
 
 **Running tests efficiently:**
 
-- CI runs 8 Playwright shards on `ubuntu-latest-m`, with 6 Chromium workers per shard by default (see `docs/testing.md`).
 - Use `--shard=N/TOTAL` to split across multiple processes
 - Run specific test directories to iterate faster: `npx playwright test tests/auth/`
 - The `setup-*` projects run first to authenticate test users and save storage state, parallelizing independent setup tasks while preserving data dependencies.
@@ -127,7 +126,6 @@ npm run playwright:test           # Tests run against clean DB, auto-restores on
 - Use `Date.now()` or `faker.string.alphanumeric()` for unique identifiers
 - Don't rely on cleanup — the DB snapshot system handles state reset
 - Use `getFacilityId()`, `getPatientId()`, `getEncounterId()` from `tests/support/` for fixture IDs
-
 ## Code Style Guidelines
 
 - **TypeScript**: Strict mode, ES2022 target, path aliases (`@/*` → `src/*`, `@careConfig` → `care.config.ts`)
