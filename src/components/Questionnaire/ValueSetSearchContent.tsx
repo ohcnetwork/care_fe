@@ -640,7 +640,9 @@ export default function ValueSetSearchContent({
               className={cn(
                 // Bare: the field around it draws the border and focus ring.
                 // text-sm overrides the forms plugin's 1rem on text inputs.
-                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
+                // Touch screens keep 16px: iOS Safari zooms into a smaller
+                // field on focus (an iPhone in landscape is past md).
+                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm pointer-coarse:text-base shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
                 split.inputProps?.className,
               )}
             />,
