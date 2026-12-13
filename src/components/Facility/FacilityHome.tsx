@@ -163,7 +163,7 @@ export const FacilityHome = ({
         maxSize: `${careConfig.imageUploadMaxSizeInMB}MB`,
       })}
       <br />
-      {t("allowed_formats_are", { formats: "jpg, png, jpeg" })}{" "}
+      {t("allowed_formats_are", { formats: "jpg, png, jpeg, heic, heif" })}{" "}
       {t("recommended_aspect_ratio_for", { aspectRatio: "16:9" })}
     </>
   );

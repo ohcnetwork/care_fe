@@ -1,7 +1,7 @@
 import careConfig from "@careConfig";
 import DOMPurify from "dompurify";
 import { Crop } from "lucide-react";
-import { ChangeEventHandler, useEffect, useState } from "react";
+import { ChangeEventHandler, useEffect, useRef, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -24,6 +24,13 @@ import CameraCaptureDialog from "@/components/Files/CameraCaptureDialog";
 import useDragAndDrop from "@/hooks/useDragAndDrop";
 
 import { getCroppedImg } from "@/Utils/getCroppedImg";
+import {
+  convertHeicBlobToJpeg,
+  getFileExtension,
+  hasHeicSignature,
+  isHeicFile,
+  isImageFile,
+} from "@/Utils/heic";
 
 interface Props {
   title: string;
@@ -41,7 +48,6 @@ interface Props {
 }
 
 const MAX_FILE_SIZE = careConfig.imageUploadMaxSizeInMB * 1024 * 1024; // 2MB
-const isImageFile = (file?: File) => file?.type.split("/")[0] === "image";
 
 export default function AvatarEditModal({
   title,
@@ -54,8 +60,10 @@ export default function AvatarEditModal({
   aspectRatio = 1,
 }: Props) {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isConverting, setIsConverting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File>();
+  const selectionIdRef = useRef(0);
   const [preview, setPreview] = useState<string>();
   const [isCameraOpen, setIsCameraOpen] = useState<boolean>(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -68,8 +76,10 @@ export default function AvatarEditModal({
   const [showCameraPreview, setShowCameraPreview] = useState(false);
 
   const resetState = () => {
+    selectionIdRef.current += 1;
     setPreview(undefined);
     setIsProcessing(false);
+    setIsConverting(false);
     setIsDeleting(false);
     setSelectedFile(undefined);
     setIsCameraOpen(false);
@@ -87,38 +97,90 @@ export default function AvatarEditModal({
   };
 
   useEffect(() => {
-    if (!isImageFile(selectedFile)) {
+    if (!selectedFile || !isImageFile(selectedFile) || showCameraPreview) {
       return;
     }
-    // Only create object URL for file uploads, not camera captures
-    if (!showCameraPreview) {
-      const objectUrl = URL.createObjectURL(selectedFile!);
-      setPreview(objectUrl);
-      return () => URL.revokeObjectURL(objectUrl);
-    }
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
   }, [selectedFile, showCameraPreview]);
 
-  const onSelectFile: ChangeEventHandler<HTMLInputElement> = (e) => {
-    if (!e.target.files || e.target.files.length === 0) {
-      setSelectedFile(undefined);
+  const handleFileSelection = async (
+    file: File,
+    reportError: (message: string) => void,
+  ) => {
+    const requestId = ++selectionIdRef.current;
+
+    const validImage =
+      isImageFile(file) ||
+      (file.type === "" &&
+        getFileExtension(file.name) === "" &&
+        (await hasHeicSignature(file)));
+
+    if (requestId !== selectionIdRef.current) {
       return;
     }
-    const file = e.target.files[0];
-    if (file.type === "image/gif") {
-      toast.error(t("avatar_gif_not_allowed"));
+
+    if (!validImage) {
+      reportError(t("please_upload_an_image_file"));
+      return;
+    }
+    if (file.type === "image/gif" || getFileExtension(file.name) === "gif") {
+      reportError(t("avatar_gif_not_allowed"));
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      toast.error(
+      reportError(
         t("image_size_error", { size: careConfig.imageUploadMaxSizeInMB }),
       );
       return;
     }
-    setSelectedFile(file);
+
+    let nextFile = file;
+    if (await isHeicFile(file)) {
+      if (requestId !== selectionIdRef.current) {
+        return;
+      }
+      setIsConverting(true);
+      try {
+        nextFile = await convertHeicBlobToJpeg(file, file.name, {
+          quality: 0.92,
+          lastModified: file.lastModified,
+        });
+      } catch {
+        if (requestId === selectionIdRef.current) {
+          reportError(t("failed_to_convert_heic_image"));
+        }
+        return;
+      } finally {
+        if (requestId === selectionIdRef.current) {
+          setIsConverting(false);
+        }
+      }
+    }
+
+    if (requestId !== selectionIdRef.current) {
+      return;
+    }
+
+    dragProps.setFileDropError("");
+    setSelectedFile(nextFile);
+    setCroppedAreaPixels(null);
+    setCroppedPreview(null);
     setShowCroppedPreview(false);
     setShowCameraPreview(false);
     setCrop({ x: 0, y: 0 });
     setZoom(1);
+  };
+
+  const onSelectFile: ChangeEventHandler<HTMLInputElement> = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) {
+      setSelectedFile(undefined);
+      return;
+    }
+    void handleFileSelection(file, (message) => toast.error(message));
   };
 
   const cropImage = async () => {
@@ -181,26 +243,19 @@ export default function AvatarEditModal({
   };
 
   const dragProps = useDragAndDrop();
+  const isBusy = isProcessing || isConverting || isDeleting;
   const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     dragProps.setDragOver(false);
     setIsDragging(false);
     const droppedFile = e?.dataTransfer?.files[0];
-    if (!isImageFile(droppedFile))
-      return dragProps.setFileDropError(t("please_upload_an_image_file"));
-    if (droppedFile.type === "image/gif") {
-      dragProps.setFileDropError(t("avatar_gif_not_allowed"));
+    if (!droppedFile) {
+      dragProps.setFileDropError(t("please_upload_an_image_file"));
       return;
     }
-    if (droppedFile.size > MAX_FILE_SIZE) {
-      dragProps.setFileDropError(
-        t("image_size_error", { size: careConfig.imageUploadMaxSizeInMB }),
-      );
-      return;
-    }
-
-    setSelectedFile(droppedFile);
-    setShowCameraPreview(false);
+    void handleFileSelection(droppedFile, (message) =>
+      dragProps.setFileDropError(message),
+    );
   };
 
   const onDragOver = (e: React.DragEvent<HTMLDivElement>) => {
@@ -221,7 +276,7 @@ export default function AvatarEditModal({
         maxSize: `${careConfig.imageUploadMaxSizeInMB}MB`,
       })}
       <br />
-      {t("allowed_formats_are", { formats: "jpg, png, jpeg" })}{" "}
+      {t("allowed_formats_are", { formats: "jpg, png, jpeg, heic, heif" })}{" "}
       {t("recommended_aspect_ratio_for", { aspectRatio: "1:1" })}
     </>
   );
@@ -248,7 +303,17 @@ export default function AvatarEditModal({
           <div className="flex max-h-screen w-full flex-col overflow-auto">
             {!isCameraOpen ? (
               <>
-                {preview ? (
+                {isConverting ? (
+                  <div className="flex h-[400px] w-full flex-col items-center justify-center gap-3 rounded-lg bg-gray-100 text-secondary-700">
+                    <CareIcon
+                      icon="l-spinner"
+                      className="animate-spin text-3xl"
+                    />
+                    <p className="text-sm font-medium">
+                      {t("converting_heic_image")}
+                    </p>
+                  </div>
+                ) : preview ? (
                   <>
                     {!showCroppedPreview ? (
                       <>
@@ -386,7 +451,7 @@ export default function AvatarEditModal({
                       id="upload-cover-image"
                       variant="primary"
                       className="w-full"
-                      disabled={isProcessing || isDeleting}
+                      disabled={isBusy}
                       asChild
                     >
                       <label className="cursor-pointer">
@@ -398,10 +463,10 @@ export default function AvatarEditModal({
                         <input
                           title={t("change_file")}
                           type="file"
-                          accept="image/*"
+                          accept="image/*,.heic,.heif"
                           className="hidden"
                           onChange={onSelectFile}
-                          disabled={isProcessing || isDeleting}
+                          disabled={isBusy}
                         />
                       </label>
                     </Button>
@@ -411,6 +476,7 @@ export default function AvatarEditModal({
                     onClick={() => {
                       setIsCameraOpen(true);
                     }}
+                    disabled={isBusy}
                   >
                     {`${t("open_camera")}`}
                   </Button>
@@ -422,7 +488,7 @@ export default function AvatarEditModal({
                       closeModal();
                       dragProps.setFileDropError("");
                     }}
-                    disabled={isProcessing || isDeleting}
+                    disabled={isBusy}
                   >
                     {t("cancel")}
                   </Button>
@@ -430,7 +496,7 @@ export default function AvatarEditModal({
                     <Button
                       variant="destructive"
                       onClick={deleteAvatar}
-                      disabled={isProcessing || isDeleting}
+                      disabled={isBusy}
                     >
                       {isDeleting ? (
                         <CareIcon
@@ -447,8 +513,7 @@ export default function AvatarEditModal({
                     onClick={showCroppedPreview ? uploadAvatar : cropImage}
                     disabled={
                       (!!imageUrl && !preview) ||
-                      isProcessing ||
-                      isDeleting ||
+                      isBusy ||
                       !selectedFile ||
                       (!croppedAreaPixels && !showCroppedPreview)
                     }

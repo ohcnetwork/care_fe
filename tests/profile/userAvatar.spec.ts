@@ -6,6 +6,7 @@ test.describe("User Profile Avatar Modification", () => {
   const username = "care-doctor";
   const validImagePath = "tests/fixtures/images/avatar.jpg";
   const secondImagePath = "tests/fixtures/images/test-image.jpg";
+  const heicImagePath = "tests/fixtures/images/sample_heic.heic";
   const invalidFilePath = "tests/fixtures/images/sample_file.xlsx";
 
   // Helper function to open avatar editor dialog
@@ -86,7 +87,7 @@ test.describe("User Profile Avatar Modification", () => {
         dialog.getByText(/No image found.*Max size.*2MB/i),
       ).toBeVisible();
       await expect(
-        dialog.getByText(/Allowed formats.*jpg.*png.*jpeg/i),
+        dialog.getByText(/Allowed formats.*jpg.*png.*jpeg.*heic.*heif/i),
       ).toBeVisible();
     });
   });
@@ -101,6 +102,37 @@ test.describe("User Profile Avatar Modification", () => {
     });
 
     await test.step("Save the cropped avatar", async () => {
+      await saveAvatar(page);
+    });
+  });
+
+  test("Upload a new HEIC avatar image, preview it, crop it, and save", async ({
+    page,
+  }) => {
+    let dialog: Locator;
+
+    await test.step("Open avatar editor dialog", async () => {
+      dialog = await openAvatarDialog(page);
+    });
+
+    await test.step("Select HEIC image and verify preview renders", async () => {
+      await page
+        .locator("input[type='file']")
+        .first()
+        .setInputFiles(heicImagePath);
+      await expect(dialog.locator(".reactEasyCrop_Image")).toHaveAttribute(
+        "src",
+        /^(blob:|data:)/,
+        { timeout: 15000 },
+      );
+      await expect(page.getByRole("button", { name: "Crop" })).toBeEnabled();
+    });
+
+    await test.step("Crop and save the converted avatar", async () => {
+      await page.getByRole("button", { name: "Crop" }).click();
+      await expect(dialog.getByAltText("Cropped preview")).toBeVisible({
+        timeout: 10000,
+      });
       await saveAvatar(page);
     });
   });

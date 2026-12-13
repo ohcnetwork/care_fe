@@ -68,6 +68,8 @@ export interface FileRead extends FileReadMinimal {
 
 export const DEFAULT_ALLOWED_EXTENSIONS = [
   "image/*",
+  ".heic",
+  ".heif",
   "video/*",
   "audio/*",
   "text/plain",
@@ -107,7 +109,18 @@ export const BACKEND_ALLOWED_EXTENSIONS = [
 ];
 
 export const FILE_EXTENSIONS = {
-  IMAGE: ["jpeg", "jpg", "png", "gif", "svg", "bmp", "webp", "jfif"],
+  IMAGE: [
+    "jpeg",
+    "jpg",
+    "png",
+    "gif",
+    "svg",
+    "bmp",
+    "webp",
+    "jfif",
+    "heic",
+    "heif",
+  ],
   AUDIO: ["mp3", "wav"],
   VIDEO: [
     "webm",
@@ -140,6 +153,8 @@ export const PREVIEWABLE_FILE_EXTENSIONS = [
   "png",
   "gif",
   "webp",
+  "heic",
+  "heif",
   ...FILE_EXTENSIONS.VIDEO,
 ] as const;
 

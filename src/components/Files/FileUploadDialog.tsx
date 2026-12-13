@@ -68,7 +68,10 @@ export default function FileUploadDialog({
   const [isPdf, setIsPdf] = useState(false);
   const idPrefix = instanceId ? `${instanceId}-` : "";
   const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([]);
-  const pending = fileUpload.uploading || completion?.pending === true;
+  const pending =
+    fileUpload.uploading ||
+    fileUpload.converting === true ||
+    completion?.pending === true;
   const hasFiles = fileUpload.files.length > 0;
 
   const handleDialogClose = (nextOpen: boolean) => {
@@ -139,7 +142,11 @@ export default function FileUploadDialog({
             </div>
           ) : !hasFiles ? (
             <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border px-6 py-8">
-              <FileUp className="size-6 text-muted-foreground" />
+              {fileUpload.converting ? (
+                <Spinner className="size-6 animate-spin text-muted-foreground" />
+              ) : (
+                <FileUp className="size-6 text-muted-foreground" />
+              )}
               <fileUpload.Input
                 ref={inputRef}
                 disabled={pending}
@@ -150,7 +157,9 @@ export default function FileUploadDialog({
                 onClick={() => inputRef.current?.click()}
                 disabled={pending}
               >
-                {t("choose_file")}
+                {fileUpload.converting
+                  ? t("converting_heic_image")
+                  : t("choose_file")}
               </Button>
             </div>
           ) : (

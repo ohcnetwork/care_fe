@@ -1,4 +1,4 @@
-import { ReactNode, Suspense, lazy, useEffect, useRef, useState } from "react";
+import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ReactZoomPanPinchRef,
@@ -28,6 +28,7 @@ import {
   FileReadMinimal,
   getVideoMimeType,
 } from "@/types/files/file";
+import { convertHeicBlobToJpeg, HEIC_EXTENSIONS } from "@/Utils/heic";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { Printer } from "lucide-react";
 
@@ -107,6 +108,65 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
   const transformRef = useRef<ReactZoomPanPinchRef>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [parsedPdfUrl, setParsedPdfUrl] = useState<string | null>(null);
+  const [convertedImage, setConvertedImage] = useState<{
+    sourceUrl: string;
+    objectUrl: string;
+  } | null>(null);
+
+  const normalizedExtension = file_state.extension
+    .replace(/^\./, "")
+    .toLowerCase();
+  const isHeicImage =
+    show &&
+    file_state.isImage &&
+    Boolean(fileUrl) &&
+    (HEIC_EXTENSIONS as readonly string[]).includes(normalizedExtension);
+
+  useEffect(() => {
+    if (!isHeicImage) {
+      return;
+    }
+
+    let active = true;
+    let createdObjectUrl: string | null = null;
+
+    void (async () => {
+      try {
+        const response = await fetch(fileUrl);
+        if (!response.ok) {
+          throw new Error("Failed to fetch HEIC image");
+        }
+        const blob = await response.blob();
+        const convertedFile = await convertHeicBlobToJpeg(
+          blob,
+          `${file_state.name || "image"}.${normalizedExtension}`,
+          { quality: 0.92 },
+        );
+        if (!active) {
+          return;
+        }
+        createdObjectUrl = URL.createObjectURL(convertedFile);
+        setConvertedImage({ sourceUrl: fileUrl, objectUrl: createdObjectUrl });
+      } catch {
+        if (active) {
+          setConvertedImage({ sourceUrl: fileUrl, objectUrl: fileUrl });
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [isHeicImage, fileUrl, file_state.name, normalizedExtension]);
+
+  const resolvedImageUrl = isHeicImage
+    ? convertedImage?.sourceUrl === fileUrl
+      ? convertedImage.objectUrl
+      : null
+    : fileUrl;
 
   // Browser detection function
   const isSafari = () => {
@@ -222,6 +282,83 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
     }
   };
 
+  const handleResetView = () => {
+    setRotation(0);
+    transformRef.current?.resetTransform();
+  };
+
+  const createdDate = uploadedFiles?.[index]?.created_date;
+  const createdDateLabel = createdDate
+    ? new Date(createdDate).toLocaleString("en-US", {
+        dateStyle: "long",
+        timeStyle: "short",
+      })
+    : null;
+
+  const imageControlButtons: {
+    label: string;
+    icon: IconName;
+    action: () => void;
+    disabled: boolean;
+  }[] = [
+    {
+      label: t("zoom_in"),
+      icon: "l-search-plus",
+      action: handleZoomIn,
+      disabled: false,
+    },
+    {
+      label: t("reset"),
+      icon: "l-refresh",
+      action: handleResetView,
+      disabled: false,
+    },
+    {
+      label: t("zoom_out"),
+      icon: "l-search-minus",
+      action: handleZoomOut,
+      disabled: false,
+    },
+    {
+      label: t("rotate_left"),
+      icon: "l-corner-up-left",
+      action: () => handleRotate(-90),
+      disabled: false,
+    },
+    {
+      label: t("rotate_right"),
+      icon: "l-corner-up-right",
+      action: () => handleRotate(90),
+      disabled: false,
+    },
+  ];
+
+  const pdfControlButtons: {
+    label: string;
+    icon: IconName | null;
+    action: () => void;
+    disabled: boolean;
+  }[] = [
+    {
+      label: t("previous"),
+      icon: "l-arrow-left",
+      action: () => setPage((prev) => prev - 1),
+      disabled: page === 1,
+    },
+    {
+      label: `${page}/${numPages}`,
+      icon: null,
+      action: () => {},
+      disabled: false,
+    },
+    {
+      label: t("next"),
+      icon: "l-arrow-right",
+      action: () => setPage((prev) => prev + 1),
+      disabled: page === numPages,
+    },
+  ];
+
   return (
     <Dialog open={show} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="h-full w-full max-w-[100vw] md:max-w-[80vw] flex-col gap-4 rounded-lg p-4 shadow-xl md:p-6 overflow-y-auto">
@@ -239,19 +376,11 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                     {fileNameTooltip}
                   </p>
                 </TooltipComponent>
-                {uploadedFiles &&
-                  uploadedFiles[index] &&
-                  uploadedFiles[index].created_date && (
-                    <p className="mt-1 text-sm text-gray-600">
-                      {t("created_on")}{" "}
-                      {new Date(
-                        uploadedFiles[index].created_date!,
-                      ).toLocaleString("en-US", {
-                        dateStyle: "long",
-                        timeStyle: "short",
-                      })}
-                    </p>
-                  )}
+                {createdDateLabel && (
+                  <p className="mt-1 text-sm text-gray-600">
+                    {t("created_on")} {createdDateLabel}
+                  </p>
+                )}
               </div>
               <div className="flex gap-2">
                 {canPrint && (
@@ -334,39 +463,43 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
 
               <div className="flex h-[50vh] md:h-[70vh] w-full items-center justify-center overflow-hidden rounded-lg border border-secondary-200">
                 {file_state.isImage ? (
-                  <TransformWrapper
-                    ref={transformRef}
-                    initialScale={1}
-                    minScale={0.25}
-                    maxScale={2}
-                    centerOnInit
-                    wheel={{ step: 0.5 }}
-                    pinch={{ step: 5 }}
-                    doubleClick={{ disabled: false, step: 0.7 }}
-                    panning={{ velocityDisabled: true }}
-                    onPanning={() => setIsPanning(true)}
-                    onPanningStop={() => setIsPanning(false)}
-                  >
-                    <TransformComponent
-                      wrapperStyle={{ width: "100%", height: "100%" }}
-                      contentStyle={{ width: "100%", height: "100%" }}
-                      wrapperClass={
-                        isPanning ? "cursor-grabbing" : "cursor-grab"
-                      }
+                  resolvedImageUrl ? (
+                    <TransformWrapper
+                      ref={transformRef}
+                      initialScale={1}
+                      minScale={0.25}
+                      maxScale={2}
+                      centerOnInit
+                      wheel={{ step: 0.5 }}
+                      pinch={{ step: 5 }}
+                      doubleClick={{ disabled: false, step: 0.7 }}
+                      panning={{ velocityDisabled: true }}
+                      onPanning={() => setIsPanning(true)}
+                      onPanningStop={() => setIsPanning(false)}
                     >
-                      <img
-                        src={fileUrl}
-                        alt={fileName}
-                        className={cn(
-                          "h-full w-full select-none object-contain",
-                          getRotationClass(rotation),
-                        )}
-                        draggable={false}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </TransformComponent>
-                  </TransformWrapper>
+                      <TransformComponent
+                        wrapperStyle={{ width: "100%", height: "100%" }}
+                        contentStyle={{ width: "100%", height: "100%" }}
+                        wrapperClass={
+                          isPanning ? "cursor-grabbing" : "cursor-grab"
+                        }
+                      >
+                        <img
+                          src={resolvedImageUrl}
+                          alt={fileName}
+                          className={cn(
+                            "h-full w-full select-none object-contain",
+                            getRotationClass(rotation),
+                          )}
+                          draggable={false}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </TransformComponent>
+                    </TransformWrapper>
+                  ) : (
+                    <CircularProgress />
+                  )
                 ) : file_state.extension === "pdf" ? (
                   <div className="w-full h-full overflow-auto">
                     <Suspense fallback={<CircularProgress />}>
@@ -449,41 +582,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
             <div className="flex items-center justify-center">
               {file_state.isImage && (
                 <div className="mt-2 grid grid-cols-3 md:grid-cols-5 gap-4">
-                  {[
-                    {
-                      label: t("zoom_in"),
-                      icon: "l-search-plus",
-                      action: handleZoomIn,
-                      disabled: false,
-                    },
-                    {
-                      label: t("reset"),
-                      icon: "l-refresh",
-                      action: () => {
-                        setRotation(0);
-                        transformRef.current?.resetTransform();
-                      },
-                      disabled: false,
-                    },
-                    {
-                      label: t("zoom_out"),
-                      icon: "l-search-minus",
-                      action: handleZoomOut,
-                      disabled: false,
-                    },
-                    {
-                      label: t("rotate_left"),
-                      icon: "l-corner-up-left",
-                      action: () => handleRotate(-90),
-                      disabled: false,
-                    },
-                    {
-                      label: t("rotate_right"),
-                      icon: "l-corner-up-right",
-                      action: () => handleRotate(90),
-                      disabled: false,
-                    },
-                  ].map((button, index) => (
+                  {imageControlButtons.map((button, index) => (
                     <Button
                       variant="ghost"
                       key={index}
@@ -496,10 +595,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                       disabled={button.disabled}
                     >
                       {button.icon && (
-                        <CareIcon
-                          icon={button.icon as IconName}
-                          className="mr-2 text-lg"
-                        />
+                        <CareIcon icon={button.icon} className="mr-2 text-lg" />
                       )}
                       {button.label}
                     </Button>
@@ -508,26 +604,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
               )}
               {file_state.extension === "pdf" && (
                 <div className="mt-2 grid grid-cols-3 gap-4">
-                  {[
-                    {
-                      label: t("previous"),
-                      icon: "l-arrow-left",
-                      action: () => setPage((prev) => prev - 1),
-                      disabled: page === 1,
-                    },
-                    {
-                      label: `${page}/${numPages}`,
-                      icon: null,
-                      action: () => {},
-                      disabled: false,
-                    },
-                    {
-                      label: t("next"),
-                      icon: "l-arrow-right",
-                      action: () => setPage((prev) => prev + 1),
-                      disabled: page === numPages,
-                    },
-                  ].map((button, index) => (
+                  {pdfControlButtons.map((button, index) => (
                     <Button
                       variant="ghost"
                       key={index}
@@ -536,10 +613,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                       disabled={button.disabled}
                     >
                       {button.icon && (
-                        <CareIcon
-                          icon={button.icon as IconName}
-                          className="mr-2 text-lg"
-                        />
+                        <CareIcon icon={button.icon} className="mr-2 text-lg" />
                       )}
                       {button.label}
                     </Button>

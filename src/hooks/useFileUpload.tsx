@@ -7,6 +7,7 @@ import {
   InputHTMLAttributes,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +16,12 @@ import { toast } from "sonner";
 import AudioCaptureDialog from "@/components/Files/AudioCaptureDialog";
 import CameraCaptureDialog from "@/components/Files/CameraCaptureDialog";
 
+import {
+  convertHeicBlobToJpeg,
+  getFileExtension,
+  hasHeicSignature,
+  isHeicExtensionOrMime,
+} from "@/Utils/heic";
 import mutate from "@/Utils/request/mutate";
 import uploadFile from "@/Utils/request/uploadFile";
 import {
@@ -70,6 +77,7 @@ export type FileUploadReturn = {
   removeFile: (index: number) => void;
   clearFiles: () => void;
   uploading: boolean;
+  converting?: boolean;
   previewing?: boolean;
 };
 
@@ -93,9 +101,11 @@ export default function useFileUpload(
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [converting, setConverting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
 
   const [files, setFiles] = useState<File[]>([]);
+  const uploadSessionRef = useRef(0);
   const queryClient = useQueryClient();
 
   const generatePDF = async (files: File[]): Promise<File | null> => {
@@ -126,6 +136,51 @@ export default function useFileUpload(
       return null;
     }
   };
+  const allowsHeicConversion =
+    "allowAllExtensions" in options ||
+    !("allowedExtensions" in options) ||
+    Boolean(
+      options.allowedExtensions?.some((ext) =>
+        ["jpg", "jpeg"].includes(ext.replace(".", "").toLowerCase()),
+      ),
+    );
+
+  const applyOptionalCompression = useCallback(
+    (selectedFiles: File[]) => {
+      if (!options.compress) {
+        return;
+      }
+      selectedFiles.forEach((file) => {
+        const ext = file.name.split(".").pop()?.toLowerCase();
+        if (ext && (FILE_EXTENSIONS.IMAGE as readonly string[]).includes(ext)) {
+          const compressionOptions = {
+            initialQuality: 0.6,
+            alwaysKeepResolution: true,
+          };
+          imageCompression(file, compressionOptions).then(
+            (compressedFile: File) => {
+              setFiles((prev) =>
+                prev.map((f) => (f.name === file.name ? compressedFile : f)),
+              );
+            },
+          );
+        }
+      });
+    },
+    [options.compress],
+  );
+
+  const appendSelectedFiles = useCallback(
+    (selectedFiles: File[]) => {
+      if (selectedFiles.length === 0) {
+        return;
+      }
+      setFiles((prev) => [...prev, ...selectedFiles]);
+      applyOptionalCompression(selectedFiles);
+    },
+    [applyOptionalCompression],
+  );
+
   const onFileChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
       if (!e.target.files?.length) {
@@ -134,28 +189,95 @@ export default function useFileUpload(
       const selectedFiles = Array.from(e.target.files);
       // Reset the input so picking the same file again fires another change.
       e.target.value = "";
-      setFiles((prev) => [...prev, ...selectedFiles]);
-      if (options.compress) {
-        selectedFiles.forEach((file) => {
-          const ext = file.name.split(".").pop()?.toLowerCase();
-          if (
-            ext &&
-            (FILE_EXTENSIONS.IMAGE as readonly string[]).includes(ext)
-          ) {
-            const options = {
-              initialQuality: 0.6,
-              alwaysKeepResolution: true,
-            };
-            imageCompression(file, options).then((compressedFile: File) => {
-              setFiles((prev) =>
-                prev.map((f) => (f.name === file.name ? compressedFile : f)),
-              );
-            });
-          }
-        });
+
+      if (!allowsHeicConversion) {
+        appendSelectedFiles(selectedFiles);
+        return;
       }
+
+      const mayContainHeic = selectedFiles.some(
+        (file) =>
+          isHeicExtensionOrMime(file) ||
+          file.type.startsWith("image/") ||
+          (file.type === "" && getFileExtension(file.name) === ""),
+      );
+
+      if (!mayContainHeic) {
+        appendSelectedFiles(selectedFiles);
+        return;
+      }
+
+      const sessionId = uploadSessionRef.current;
+
+      void (async () => {
+        const heicFlags = await Promise.all(
+          selectedFiles.map((file) =>
+            isHeicExtensionOrMime(file)
+              ? Promise.resolve(true)
+              : file.type.startsWith("image/") ||
+                  (file.type === "" && getFileExtension(file.name) === "")
+                ? hasHeicSignature(file)
+                : Promise.resolve(false),
+          ),
+        );
+
+        if (sessionId !== uploadSessionRef.current) {
+          return;
+        }
+
+        if (!heicFlags.some(Boolean)) {
+          appendSelectedFiles(selectedFiles);
+          return;
+        }
+
+        setConverting(true);
+        const toastId = toast.loading(t("converting_heic_image"));
+
+        try {
+          const results = await Promise.allSettled(
+            selectedFiles.map((file, index) =>
+              heicFlags[index]
+                ? convertHeicBlobToJpeg(file, file.name, {
+                    quality: 0.85,
+                    lastModified: file.lastModified,
+                  })
+                : Promise.resolve(file),
+            ),
+          );
+
+          if (sessionId !== uploadSessionRef.current) {
+            return;
+          }
+
+          const convertedFiles: File[] = [];
+          let hasConversionFailure = false;
+
+          for (const result of results) {
+            if (result.status === "fulfilled") {
+              convertedFiles.push(result.value);
+            } else {
+              hasConversionFailure = true;
+            }
+          }
+
+          if (hasConversionFailure) {
+            const errorMessage = t("failed_to_convert_heic_image");
+            setError(errorMessage);
+            toast.error(errorMessage);
+          } else {
+            setError(null);
+          }
+
+          appendSelectedFiles(convertedFiles);
+        } finally {
+          toast.dismiss(toastId);
+          if (sessionId === uploadSessionRef.current) {
+            setConverting(false);
+          }
+        }
+      })();
     },
-    [options.compress],
+    [allowsHeicConversion, appendSelectedFiles, t],
   );
 
   useEffect(() => {
@@ -338,6 +460,8 @@ export default function useFileUpload(
   // Stable identity so consumers can safely list it in effect dependency
   // arrays without triggering re-runs on every render.
   const clearFiles = useCallback(() => {
+    uploadSessionRef.current += 1;
+    setConverting(false);
     setFiles([]);
     setError(null);
     setUploadFileNames([]);
@@ -365,12 +489,25 @@ export default function useFileUpload(
     </>
   );
 
-  const accept =
-    "allowedExtensions" in options
-      ? options.allowedExtensions?.map((e) => "." + e).join(",")
-      : "allowAllExtensions" in options
-        ? "*"
-        : DEFAULT_ALLOWED_EXTENSIONS.join(",");
+  const accept = (() => {
+    if ("allowedExtensions" in options) {
+      const normalized = (options.allowedExtensions ?? []).map((ext) =>
+        ext.startsWith(".") ? ext.toLowerCase() : `.${ext.toLowerCase()}`,
+      );
+      if (allowsHeicConversion) {
+        for (const heicExt of [".heic", ".heif"]) {
+          if (!normalized.includes(heicExt)) {
+            normalized.push(heicExt);
+          }
+        }
+      }
+      return normalized.join(",");
+    }
+    if ("allowAllExtensions" in options) {
+      return "*";
+    }
+    return DEFAULT_ALLOWED_EXTENSIONS.join(",");
+  })();
   // Consumers render Input as a component. Keep its identity stable so a
   // parent rerender cannot replace the native picker during file selection.
   const Input = useCallback(
@@ -413,6 +550,7 @@ export default function useFileUpload(
     },
     clearFiles,
     uploading,
+    converting,
     previewing,
   };
 }

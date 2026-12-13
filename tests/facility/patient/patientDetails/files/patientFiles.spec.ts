@@ -15,6 +15,7 @@ test.describe("Patient Files", () => {
 
   // Test fixture files
   const fileName = "sample_img1.png";
+  const heicFileName = "sample_heic.heic";
   const fileNames = ["sample_img1.png", "sample_img2.png", "sample_file.xlsx"];
 
   // Helper function to upload a file with validation
@@ -205,6 +206,18 @@ test.describe("Patient Files", () => {
       await nursePage.close();
       await nurseContext.close();
     }
+  });
+
+  test("Upload and preview a HEIC image file", async ({ page }) => {
+    const uploadedFileName = `heic-${faker.string.alphanumeric(10)}`;
+
+    await uploadFile(
+      page,
+      `tests/fixtures/images/${heicFileName}`,
+      uploadedFileName,
+    );
+
+    await openFilePreview(page, uploadedFileName);
   });
 
   test("Add a new patient file and rename it", async ({ page }) => {
