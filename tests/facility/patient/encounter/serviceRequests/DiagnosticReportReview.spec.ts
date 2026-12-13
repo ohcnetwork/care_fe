@@ -1065,3 +1065,53 @@ test("opens the native report panel and saves a preliminary draft without an ext
     fixture.entry.getByRole("textbox", { name: "Conclusion", exact: true }),
   ).toHaveText(text);
 });
+
+test("previews and edits report headings before inserting them in a blank draft", async ({
+  page,
+}) => {
+  const report = createReport();
+  const fixture = await mockReviewPage(page, report);
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 0, results: [] } }),
+  );
+  await page.goto(fixture.url);
+  const open = fixture.entry.getByRole("button", {
+    name: "Add sections",
+    exact: true,
+  });
+  await open.click();
+  await fixture.entry.getByRole("button", { name: "Detailed report" }).click();
+  const lines = fixture.entry.getByRole("textbox", {
+    name: "Section headings, one per line",
+  });
+  await expect(lines).toHaveValue(
+    "Clinical history\nTechnique\nFindings\nImpression",
+  );
+  const insert = fixture.entry.getByRole("button", { name: "Insert headings" });
+  await lines.fill("Findings\nFindings");
+  await expect(insert).toBeDisabled();
+  await lines.fill("Findings\nPlan");
+  await insert.click();
+  const conclusion = fixture.entry.getByRole("textbox", {
+    name: "Conclusion",
+    exact: true,
+  });
+  await expect(conclusion.getByRole("heading")).toHaveText([
+    "Findings",
+    "Plan",
+  ]);
+  await expect(open).toHaveCount(0);
+  await page.getByRole("button", { name: "Open report panel" }).click();
+  const panel = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  await expect(
+    panel
+      .getByRole("textbox", { name: "Report", exact: true })
+      .getByRole("heading"),
+  ).toHaveText(["Findings", "Plan"]);
+  await expect(panel.getByRole("button", { name: "Add sections" })).toHaveCount(
+    0,
+  );
+  expect(report.conclusion).toBe("");
+});

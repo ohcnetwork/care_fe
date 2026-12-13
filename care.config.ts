@@ -7,6 +7,7 @@ import {
 } from "@/types/emr/encounter/encounter";
 
 import { parseCareApp } from "@/Utils/careApps";
+import { reportTemplatesSchema } from "@/Utils/reportSections";
 import { NonEmptyArray } from "@/Utils/types";
 import Decimal from "decimal.js";
 import { CountryCode } from "libphonenumber-js";
@@ -340,6 +341,13 @@ const careConfig = {
    * Placeholders like {facilityId}, {userId} will be replaced at runtime
    */
   customShortcuts: parseJson(env.REACT_CUSTOM_SHORTCUTS) ?? [],
+
+  // Optional JSON array, e.g. [{"title":"Procedure","sections":["Findings","Plan"]}].
+  // Omitting the setting uses the translated defaults. [] enables manual headings only.
+  reportSectionTemplates: reportTemplatesSchema.safeParse(
+    parseJson(env.REACT_REPORT_SECTION_TEMPLATES),
+  ).data,
+
   /**
    * System identifier for patient phone number configuration
    */

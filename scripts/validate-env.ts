@@ -7,6 +7,7 @@ import {
   ENCOUNTER_DISCHARGE_DISPOSITION,
 } from "../src/types/emr/encounter/encounterCodes.ts";
 import { parseCareApp } from "../src/Utils/careApps.ts";
+import { reportTemplatesSchema } from "../src/Utils/reportSections.ts";
 
 import { z } from "zod";
 
@@ -215,6 +216,10 @@ export const envSchema = z
     REACT_DEFAULT_DISCHARGE_DISPOSITION: z.string().optional(),
     REACT_PATIENT_REGISTRATION_DEFAULT_GEO_ORG: z.uuid().optional(),
     REACT_CUSTOM_REMOTE_I18N_URL: z.url().optional(),
+    REACT_REPORT_SECTION_TEMPLATES: jsonAsStringSchema
+      .transform((value) => JSON.parse(value))
+      .pipe(reportTemplatesSchema)
+      .optional(),
     REACT_CUSTOM_SHORTCUTS: customShortcutsSchemaString.optional(),
     REACT_AUTO_REFRESH_INTERVAL: positiveNumberAsString.optional(),
     REACT_AUTO_REFRESH_BY_DEFAULT: booleanAsStringSchema.optional(),

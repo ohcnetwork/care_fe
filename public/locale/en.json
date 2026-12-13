@@ -4821,6 +4821,18 @@
   "repeatable_toggle_hint": "Lets the person record more than one answer.",
   "replace_parent_slug_locked": "Taken from the parent value set",
   "report": "Report",
+  "report_sections": {
+    "add": "Add sections",
+    "brief": "Brief report",
+    "detailed": "Detailed report",
+    "findings": "Findings",
+    "history": "Clinical history",
+    "impression": "Impression",
+    "insert": "Insert headings",
+    "invalid": "Enter up to 12 different plain-text headings, one per line. Start each with a letter or number and use up to 80 characters.",
+    "label": "Section headings, one per line",
+    "technique": "Technique"
+  },
   "report_image": {
     "back": "Back to report",
     "caption": "Image caption",

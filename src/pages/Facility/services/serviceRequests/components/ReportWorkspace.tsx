@@ -28,6 +28,7 @@ import query from "@/Utils/request/query";
 import { DiagnosticReportForm } from "./DiagnosticReportForm";
 import type { DiagnosticReportFormProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
+import { ReportSectionPicker } from "./ReportSectionPicker";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -311,6 +312,9 @@ function WorkspaceEditor({
           />
         ) : (
           <>
+            {!text.trim() && !conflict && (
+              <ReportSectionPicker onApply={edit} />
+            )}
             <RichTextEditor
               label={t("report_image.report")}
               value={text}

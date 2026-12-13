@@ -18,6 +18,7 @@ import { DiagnosticReportAttachments } from "./DiagnosticReportAttachments";
 import { DiagnosticReportItemProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportHeader } from "./DiagnosticReportHeader";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
+import { ReportSectionPicker } from "./ReportSectionPicker";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -110,6 +111,11 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                     <h6 className="text-sm font-medium text-foreground">
                       {t("conclusion")}
                     </h6>
+                    {isPreliminary &&
+                      !isReadOnly &&
+                      !draft.conclusion.trim() && (
+                        <ReportSectionPicker onApply={draft.setConclusion} />
+                      )}
                     <RichTextEditor
                       label={t("conclusion")}
                       placeholder={t("enter_conclusion_of_diagnostic_report")}
