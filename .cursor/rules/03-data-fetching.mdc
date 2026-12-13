@@ -80,7 +80,7 @@ const { data } = useQuery({
 // Query parameters
 const { data } = useQuery({
   queryKey: ['facilities', searchTerm],
-  queryFn: query(facilityApi.getAllFacilities, {
+  queryFn: query(facilityApi.list, {
     queryParams: { search: searchTerm }
   })
 });
