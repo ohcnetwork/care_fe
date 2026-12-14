@@ -14,6 +14,7 @@ import {
   PublicPatientRead,
 } from "@/types/emr/patient/patient";
 import { FacilityRead } from "@/types/facility/facility";
+import type { CustomNavLink } from "@/types/nav/customNavLink";
 import { PlugConfigMeta } from "@/types/plugConfig";
 import { PublicAppointment } from "@/types/scheduling/schedule";
 import { UserRead, UserReadMinimal } from "@/types/user/user";
@@ -318,6 +319,8 @@ export type PluginOverride = {
 type SupportedPluginExtensions =
   "DoctorConnectButtons" | "PatientExternalRegistration";
 
+export type PluginNavLink = CustomNavLink & { icon?: ReactNode };
+
 export type PluginManifest = {
   plugin: string;
   routes?: AppRoutes;
@@ -326,6 +329,7 @@ export type PluginManifest = {
   billingNavItems?: NavigationLink[];
   userNavItems?: NavigationLink[];
   adminNavItems?: NavigationLink[];
+  customNavItems?: PluginNavLink[];
   /**
    * Ids of sidebar links to hide (`NavigationLink.id`, e.g. `facility.billing`).
    * An item is hidden if any enabled plugin lists it. Hiding only removes the
