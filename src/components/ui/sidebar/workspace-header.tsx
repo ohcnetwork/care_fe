@@ -56,7 +56,9 @@ export function WorkspaceHeader({
     >
       <AppSidebarToggle />
       <Separator orientation="vertical" />
-      <div className="min-w-0 max-w-[min(20rem,65vw)]">
+      <div
+        className={cn("min-w-0 max-w-[min(20rem,65vw)]", patient && "ml-auto")}
+      >
         {patient ? (
           <PatientSwitcher />
         ) : responsibilityId ? (

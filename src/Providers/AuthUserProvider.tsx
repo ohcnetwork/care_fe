@@ -32,6 +32,7 @@ import { usePathname } from "@/lib/router/location";
 import { navigate } from "@/lib/router/navigate";
 import { getRouter } from "@/lib/router/routerRef";
 
+import { isPatientTokenActive } from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { isStorageWriteError } from "@/Utils/storage";
@@ -76,7 +77,7 @@ function readAuthStatus(
     const enabled = !!localStorage.getItem(LocalStorageKeys.accessToken);
     if (enabled && (!state || state.status === "pending")) return "loading";
   }
-  return patientToken?.token ? "patient" : "anonymous";
+  return isPatientTokenActive(patientToken) ? "patient" : "anonymous";
 }
 
 /**
@@ -154,7 +155,7 @@ export default function AuthUserProvider({ children }: Props) {
     ? "loading"
     : user
       ? "user"
-      : patientToken?.token
+      : isPatientTokenActive(patientToken)
         ? "patient"
         : "anonymous";
 
@@ -319,6 +320,9 @@ export default function AuthUserProvider({ children }: Props) {
     async (clearDrafts: boolean) => {
       const accessToken = localStorage.getItem(LocalStorageKeys.accessToken);
       const refreshToken = localStorage.getItem(LocalStorageKeys.refreshToken);
+      const wasPatient =
+        !accessToken &&
+        !!localStorage.getItem(LocalStorageKeys.patientTokenKey);
 
       if (accessToken && refreshToken) {
         try {
@@ -340,10 +344,12 @@ export default function AuthUserProvider({ children }: Props) {
 
       await queryClient.resetQueries({ queryKey: ["currentUser"] });
 
+      const search = new URLSearchParams();
+      if (wasPatient) search.set("mode", "patient");
       const redirectURL = getRedirectURL();
-      navigate({
-        href: redirectURL ? `/login?redirect=${redirectURL}` : "/login",
-      });
+      if (redirectURL) search.set("redirect", redirectURL);
+      const loginSearch = search.toString();
+      navigate({ href: loginSearch ? `/login?${loginSearch}` : "/login" });
     },
     [queryClient, setAccessToken, setPatientToken],
   );

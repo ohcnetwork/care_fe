@@ -2,6 +2,8 @@ import { DayOfWeek } from "@/CAREUI/interactive/WeekdayCheckbox";
 
 import { Badge } from "@/components/ui/badge";
 
+import { Time } from "@/Utils/types";
+import { formatName } from "@/Utils/utils";
 import { ChargeItemDefinitionRead } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
 import { CareTeamMember, CareTeamResponse } from "@/types/careTeam/careTeam";
 import {
@@ -21,8 +23,6 @@ import { LocationRead } from "@/types/location/location";
 import { getLocationPath } from "@/types/location/utils";
 import { TokenRead } from "@/types/tokens/token/token";
 import { UserReadMinimal } from "@/types/user/user";
-import { Time } from "@/Utils/types";
-import { formatName } from "@/Utils/utils";
 
 export enum AvailabilitySlotType {
   Appointment = "appointment",
@@ -269,6 +269,8 @@ export type Appointment = AppointmentBase & {
 
 export type PublicAppointment = AppointmentBase & {
   patient: PublicPatientRead;
+  // `{}` until the patient has been seen.
+  associated_encounter?: { id?: string };
 };
 
 export type AppointmentRead = Appointment & {
