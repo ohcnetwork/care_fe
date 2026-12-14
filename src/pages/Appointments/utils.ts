@@ -5,13 +5,11 @@ import { compareAsc, eachDayOfInterval, isPast } from "date-fns";
 import query from "@/Utils/request/query";
 import { dateQueryString, getMonthStartAndEnd } from "@/Utils/utils";
 import {
-  formatSchedulingDateTime,
   formatSchedulingTimeRange,
   getClinicTodayYmd,
 } from "@/pages/Appointments/schedulingTimeZone";
 import {
   AvailabilityHeatmapResponse,
-  PublicAppointment,
   SchedulableResourceType,
   TokenSlot,
 } from "@/types/scheduling/schedule";
@@ -161,16 +159,6 @@ const getInfiniteAvailabilityHeatmap = ({
   }
 
   return result;
-};
-
-export const formatAppointmentSlotTime = (appointment: PublicAppointment) => {
-  if (!appointment.token_slot?.start_datetime) {
-    return "";
-  }
-  return formatSchedulingDateTime(
-    appointment.token_slot.start_datetime,
-    "dd MMM, yyyy, hh:mm a",
-  );
 };
 
 export const formatSlotTimeRange = (slot: {
