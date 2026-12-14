@@ -6,6 +6,7 @@ import {
   issueInvoice,
   type InvoiceRead,
 } from "tests/helper/billing";
+import { locationTrigger, selectLocation } from "tests/helper/ui";
 
 /**
  * Seeding and UI helpers for the payment reconciliation specs. The basic
