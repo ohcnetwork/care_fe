@@ -45,9 +45,11 @@ const set = (filters: Filters, blacklist?: string[], key?: string) => {
   key ??= getKey();
   filters = clean(filters, blacklist);
 
-  if (Object.keys(filters).length) {
-    setLocalStorageItem(key, JSON.stringify(filters));
-  } else {
+  // An unsaved write would leave the previous filters to come back later.
+  if (
+    !Object.keys(filters).length ||
+    !setLocalStorageItem(key, JSON.stringify(filters))
+  ) {
     invalidate(key);
   }
 };

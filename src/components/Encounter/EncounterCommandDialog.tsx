@@ -274,14 +274,14 @@ export function EncounterCommandDialog({
     [buildEncounterUrl, actions, encounter, historyTab],
   );
 
-  // Storage holds every tab's picks while saving works; once a save fails it
-  // goes stale, so this tab's own list takes over.
+  // Storage holds every tab's picks while saving works. After a failed save,
+  // this tab's unsaved picks go first, then whatever other tabs saved.
   const isSavingRecentRef = useRef(true);
   const addRecentAction = useCallback(
     (actionId: string): void => {
       const base = isSavingRecentRef.current
         ? getRecentActions()
-        : recentActionsState;
+        : [...new Set([...recentActionsState, ...getRecentActions()])];
       const updatedRecent = [
         actionId,
         ...base.filter((id) => id !== actionId),

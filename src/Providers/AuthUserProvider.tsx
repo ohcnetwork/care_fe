@@ -81,27 +81,32 @@ function readAuthStatus(
 }
 
 /**
- * Owns the staff and patient sessions. The router reads the session status
- * for its route guards (see `src/lib/router/auth.ts`); the root route shows
- * the loading screen and selects the chrome.
- */
-
-/**
  * Saves both staff tokens or neither: an access token saved without its
  * refresh token would sign the user in to a session that dies at the next
- * refresh. Throws when the browser refuses, so sign-in fails visibly.
+ * refresh. Throws when the browser refuses, so sign-in fails visibly. On
+ * failure another tab's session is left as it was.
  */
 function saveStaffTokens(access: string, refresh: string) {
+  const previousAccess = localStorage.getItem(LocalStorageKeys.accessToken);
+  localStorage.setItem(LocalStorageKeys.accessToken, access);
   try {
-    localStorage.setItem(LocalStorageKeys.accessToken, access);
     localStorage.setItem(LocalStorageKeys.refreshToken, refresh);
   } catch (error) {
-    localStorage.removeItem(LocalStorageKeys.accessToken);
-    localStorage.removeItem(LocalStorageKeys.refreshToken);
+    try {
+      if (previousAccess === null) throw error;
+      localStorage.setItem(LocalStorageKeys.accessToken, previousAccess);
+    } catch {
+      localStorage.removeItem(LocalStorageKeys.accessToken);
+    }
     throw error;
   }
 }
 
+/**
+ * Owns the staff and patient sessions. The router reads the session status
+ * for its route guards (see `src/lib/router/auth.ts`); the root route shows
+ * the loading screen and selects the chrome.
+ */
 export default function AuthUserProvider({ children }: Props) {
   const queryClient = useQueryClient();
   const [accessToken, setAccessTokenState] = useState(
