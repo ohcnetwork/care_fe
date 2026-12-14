@@ -1,8 +1,6 @@
 import { useMatches } from "@tanstack/react-router";
 import { createContext, useContext } from "react";
 
-import BrowserWarning from "@/components/ErrorPages/BrowserWarning";
-
 import { useAuthContext } from "@/hooks/useAuthUser";
 
 import {
@@ -13,6 +11,7 @@ import {
 } from "@/lib/router/auth";
 import { AppShell } from "@/Routers/AppShell";
 import { PatientShell } from "@/Routers/PatientShell";
+import { PublicRouter } from "@/Routers/PublicRouter";
 
 const AreaContext = createContext<Area | null>(null);
 
@@ -84,12 +83,7 @@ export function AreaChrome({
       chrome = <PatientShell>{children}</PatientShell>;
       break;
     default:
-      chrome = (
-        <>
-          <BrowserWarning />
-          {children}
-        </>
-      );
+      chrome = <PublicRouter>{children}</PublicRouter>;
   }
   return <AreaContext.Provider value={area}>{chrome}</AreaContext.Provider>;
 }
