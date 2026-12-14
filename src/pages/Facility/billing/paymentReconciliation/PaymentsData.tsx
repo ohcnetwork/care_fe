@@ -9,8 +9,16 @@ import {
   ArrowUpRight,
   ChevronRight,
   Copy,
+  EllipsisVertical,
 } from "lucide-react";
-import { Fragment, MouseEvent, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  MouseEvent,
+  ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -21,6 +29,13 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +48,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Item, ItemContent } from "@/components/ui/item";
-import { MonetaryDisplay } from "@/components/ui/monetary-display";
+import {
+  MonetaryDisplay,
+  numberFormatter,
+} from "@/components/ui/monetary-display";
 import {
   Select,
   SelectContent,
@@ -57,14 +75,14 @@ import {
   TableRow,
 } from "@/components/Common/Table";
 
-import { useIsMobile } from "@/hooks/use-mobile";
+import useBreakpoints from "@/hooks/useBreakpoints";
 import useFilters from "@/hooks/useFilters";
 import { navigate } from "@/lib/router/navigate";
 import { paymentListSearch } from "@/lib/router/search/billing";
 
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 
-import { multiply } from "@/Utils/decimal";
+import { multiply, toNumber } from "@/Utils/decimal";
 import query from "@/Utils/request/query";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
@@ -154,7 +172,13 @@ export default function PaymentsData({
   canChangeAccount?: boolean;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
+  // Phones and tablets (below lg) get the list: the table needs a laptop's
+  // width beside the sidebar.
+  const isMobile = useBreakpoints({ default: true, lg: false });
+  // The payment whose details the mobile ⋯ drawer shows.
+  const [detailsPayment, setDetailsPayment] =
+    useState<PaymentReconciliationRead>();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [createdBy, setCreatedBy] = useState<UserReadMinimal | undefined>(
     undefined,
   );
@@ -390,10 +414,11 @@ export default function PaymentsData({
       </Badge>
     );
 
+  /** Credit notes (outgoing transfers) are money out. */
+  const signedAmount = (payment: PaymentReconciliationRead) =>
+    multiply(payment.amount, payment.is_credit_note ? -1 : 1);
   const renderAmount = (payment: PaymentReconciliationRead) => (
-    <MonetaryDisplay
-      amount={multiply(payment.amount, payment.is_credit_note ? -1 : 1)}
-    />
+    <MonetaryDisplay amount={signedAmount(payment)} />
   );
 
   const renderCheckbox = (payment: PaymentReconciliationRead) => {
@@ -759,92 +784,262 @@ export default function PaymentsData({
     </div>
   );
 
-  // On a phone each payment is one row that opens it; the account and the
-  // invoice are a tap away on the payment's page.
-  const mobileList = (
-    <ul
-      aria-label={t("payments")}
-      className="flex flex-col divide-y rounded-md border bg-card"
-    >
-      {payments.map((payment) => {
-        const notCounted = isNotCounted(payment);
-        const date = dateOf(payment);
-        const details = [
-          !hideAccountColumn && typeLabel(payment),
-          payment.target_invoice?.number,
-          PAYMENT_RECONCILIATION_METHOD_MAP[payment.method],
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        const meta = [
-          [formatDate(date), formatTime(date)].filter(Boolean).join(", "),
-          payment.id.slice(0, 8),
-          t(payment.issuer_type),
-        ].join(" · ");
-        return (
-          <li
-            key={payment.id}
-            className={cn(
-              "flex items-center",
-              selectedItems.has(payment.id) && "bg-primary/5",
-            )}
+  // On a phone the payments are grouped by day, in the list's order, under
+  // the day's date (the same date as the table's: the payment's, or when it
+  // was entered when sorted by that). Display only, within the page.
+  const paymentDays = payments.reduce<
+    { key: string; label: string; payments: PaymentReconciliationRead[] }[]
+  >((days, payment) => {
+    const date = dateOf(payment);
+    const key = date ? format(new Date(date), "yyyy-MM-dd") : "";
+    const day = days.at(-1);
+    if (day?.key === key) {
+      day.payments.push(payment);
+    } else {
+      days.push({
+        key,
+        label: date ? format(new Date(date), "EEE, d MMM") : "—",
+        payments: [payment],
+      });
+    }
+    return days;
+  }, []);
+
+  // Each payment is a row that opens it, beside a ⋯ button that opens a
+  // drawer with the rest: the account, the invoice and the ID are plain
+  // text in the row, as links inside it would be too small to tap. The
+  // checkbox, the row and the button are siblings, so none sets off another.
+  const renderMobileRow = (payment: PaymentReconciliationRead) => {
+    const notCounted = isNotCounted(payment);
+    const details = [
+      payment.target_invoice?.number,
+      PAYMENT_RECONCILIATION_METHOD_MAP[payment.method],
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const amountText = numberFormatter.format(toNumber(signedAmount(payment)));
+    return (
+      <li
+        key={payment.id}
+        className={cn(
+          "flex items-center",
+          selectedItems.has(payment.id) && "bg-primary/5",
+        )}
+      >
+        {showSelection && (
+          <div className="flex shrink-0 items-center ps-3">
+            {renderCheckbox(payment)}
+          </div>
+        )}
+        <Item
+          asChild
+          size="sm"
+          className="active:bg-soft-background min-h-11 min-w-0 flex-1 flex-nowrap rounded-none py-3"
+        >
+          <Link
+            to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+            params={{ facilityId, paymentReconciliationId: payment.id }}
           >
-            {showSelection && (
-              <div className="flex shrink-0 items-center ps-3">
-                {renderCheckbox(payment)}
+            <ItemContent className="min-w-0 gap-1">
+              <div className="flex items-baseline justify-between gap-3 text-base">
+                <span className="truncate font-semibold">
+                  {hideAccountColumn
+                    ? typeLabel(payment)
+                    : payment.account?.name}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 tabular-nums",
+                    notCounted
+                      ? "font-medium text-muted-foreground line-through"
+                      : "font-semibold",
+                  )}
+                >
+                  {renderAmount(payment)}
+                </span>
+                {notCounted && (
+                  // The strike-through alone isn't read out.
+                  <span className="sr-only">{t("not_counted")}</span>
+                )}
               </div>
-            )}
-            <Item
-              asChild
-              size="sm"
-              className="min-h-11 min-w-0 flex-1 flex-nowrap rounded-none"
+              <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                <span className="truncate">{details}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {renderStatus(payment)}
+                  {formatTime(dateOf(payment))}
+                </span>
+              </div>
+            </ItemContent>
+          </Link>
+        </Item>
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className="me-1 shrink-0"
+          aria-label={[t("more_options"), amountText, payment.account?.name]
+            .filter(Boolean)
+            .join(", ")}
+          onClick={() => {
+            setDetailsPayment(payment);
+            setDetailsOpen(true);
+          }}
+        >
+          <EllipsisVertical aria-hidden="true" />
+        </Button>
+      </li>
+    );
+  };
+
+  // The ⋯ drawer: the payment's other details, and where to go from it.
+  const detailsItem =
+    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start outline-none hover:bg-muted focus-visible:bg-muted active:bg-soft-background";
+  const detailsText = (title: string, sub?: ReactNode) => (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span className="text-base">{title}</span>
+      {sub && <span className="truncate text-muted-foreground">{sub}</span>}
+    </span>
+  );
+  const detailsChevron = (
+    <ChevronRight
+      aria-hidden="true"
+      className="size-4 shrink-0 text-muted-foreground"
+    />
+  );
+  const closeDetails = () => setDetailsOpen(false);
+  const renderDetails = (payment: PaymentReconciliationRead) => {
+    const date = dateOf(payment);
+    return (
+      <>
+        <DrawerHeader className="px-4 pt-2 pb-3 md:p-4">
+          <DrawerTitle className="text-lg">
+            <span
+              className={cn(
+                "tabular-nums",
+                isNotCounted(payment) &&
+                  "font-medium text-muted-foreground line-through",
+              )}
             >
-              <Link
-                to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
-                params={{ facilityId, paymentReconciliationId: payment.id }}
-              >
-                <ItemContent className="min-w-0 gap-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-semibold">
-                      {hideAccountColumn
-                        ? typeLabel(payment)
-                        : payment.account?.name}
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 tabular-nums",
-                        notCounted
-                          ? "font-medium text-muted-foreground line-through"
-                          : "font-semibold",
-                      )}
-                    >
-                      {renderAmount(payment)}
-                    </span>
-                    {notCounted && (
-                      // The strike-through alone isn't read out.
-                      <span className="sr-only">{t("not_counted")}</span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="truncate text-muted-foreground">
-                      {details}
-                    </span>
-                    {renderStatus(payment)}
-                  </div>
-                  <span className="truncate text-sm text-muted-foreground">
-                    {meta}
-                  </span>
-                </ItemContent>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-              </Link>
-            </Item>
-          </li>
-        );
-      })}
-    </ul>
+              {renderAmount(payment)}
+            </span>
+            {` · ${payment.account?.name ?? typeLabel(payment)}`}
+          </DrawerTitle>
+          <DrawerDescription className="text-balance">
+            {[
+              typeLabel(payment),
+              date && format(new Date(date), "d MMM, h:mm a"),
+              `${t("issuer")}: ${t(payment.issuer_type)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            {` · ${t("id")} `}
+            <span className="font-mono">{payment.id.slice(0, 8)}</span>
+          </DrawerDescription>
+          {payment.status !== PaymentReconciliationStatus.active && (
+            <div className="mt-1.5">{renderStatus(payment)}</div>
+          )}
+        </DrawerHeader>
+        <div className="flex flex-col pb-4">
+          <Link
+            to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+            params={{ facilityId, paymentReconciliationId: payment.id }}
+            onClick={closeDetails}
+            className={detailsItem}
+          >
+            {detailsText(t("open_payment"))}
+            {detailsChevron}
+          </Link>
+          {!hideAccountColumn && payment.account && (
+            <Link
+              to="/facility/$facilityId/billing/account/$accountId"
+              params={{ facilityId, accountId: payment.account.id }}
+              onClick={closeDetails}
+              className={detailsItem}
+            >
+              {detailsText(t("open_account"), payment.account.name)}
+              {detailsChevron}
+            </Link>
+          )}
+          {payment.target_invoice && (
+            <Link
+              to="/facility/$facilityId/billing/invoices/$invoiceId"
+              params={{ facilityId, invoiceId: payment.target_invoice.id }}
+              onClick={closeDetails}
+              className={detailsItem}
+            >
+              {detailsText(t("open_invoice"), payment.target_invoice.number)}
+              {detailsChevron}
+            </Link>
+          )}
+          <button
+            type="button"
+            className={detailsItem}
+            onClick={() => {
+              copyPaymentId(payment.id);
+              closeDetails();
+            }}
+          >
+            {detailsText(
+              t("copy_payment_id"),
+              <span className="font-mono">{payment.id.slice(0, 8)}</span>,
+            )}
+          </button>
+        </div>
+      </>
+    );
+  };
+
+  // Each day is one frame: its date heads the payments made on it.
+  const mobileList = (
+    <div className="flex flex-col gap-4">
+      {showSelection && (
+        // Select all, as the table's header checkbox.
+        <div className="flex min-h-11 items-center gap-3 rounded-md border bg-card ps-3">
+          <Checkbox
+            id="payments-select-all"
+            checked={
+              allMovableSelected
+                ? true
+                : selectedItems.size > 0
+                  ? "indeterminate"
+                  : false
+            }
+            disabled={!movablePayments.length}
+            onCheckedChange={(checked: CheckedState) =>
+              handleSelectAll(checked === true)
+            }
+          />
+          <label
+            htmlFor="payments-select-all"
+            className="flex-1 py-3 text-sm font-medium"
+          >
+            {t("select_all")}
+          </label>
+        </div>
+      )}
+      {paymentDays.map((day) => (
+        <section
+          key={day.key}
+          aria-labelledby={`payments-day-${day.key}`}
+          className="overflow-hidden rounded-md border bg-card"
+        >
+          <h3
+            id={`payments-day-${day.key}`}
+            className="bg-muted-background border-b px-4 py-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase"
+          >
+            {day.label}
+          </h3>
+          <ul className="flex flex-col divide-y">
+            {day.payments.map(renderMobileRow)}
+          </ul>
+        </section>
+      ))}
+      <Drawer open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <DrawerContent>
+          {/* Kept while it closes, so its content doesn't vanish mid-way. */}
+          {detailsPayment && renderDetails(detailsPayment)}
+        </DrawerContent>
+      </Drawer>
+    </div>
   );
 
   return (
@@ -907,7 +1102,7 @@ export default function PaymentsData({
         </div>
       </div>
       {showSelection && selectedItems.size > 0 && !!payments.length && (
-        <div className="mb-4 flex items-center gap-3 rounded-md border bg-primary/5 border-primary/20 p-3">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border bg-primary/5 border-primary/20 p-3">
           <span className="text-sm font-medium">
             {selectedItems.size} {t("items_selected")}
           </span>
