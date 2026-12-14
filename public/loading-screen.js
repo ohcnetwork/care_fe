@@ -15,8 +15,8 @@
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out at the next settled shape once no <Loading /> holds it, so
  *      the animation is never cut off mid-transition.
- *   5. If React hasn't committed 20s after the page's load event, clears the
- *      service workers and caches and reloads once (see stuck-load recovery).
+ *   5. If React hasn't committed after "load" and the network has been idle
+ *      for 20s, clears the service workers and caches and reloads once.
  */
 (function () {
   var ROWS = 8,
@@ -426,10 +426,22 @@
   cycle();
 
   // ─── stuck-load recovery ──────────────────────────────────────────────────
-  // A stale service worker or cache can leave React never committing. Once
-  // every resource has loaded, wait for the commit; if it doesn't come, drop
-  // the service workers and caches and reload, once per tab session. Waiting
-  // for "load" keeps slow networks from triggering it mid-download.
+  // A stale service worker or cache can leave React never committing. After
+  // "load", if React still hasn't committed once the network has been idle for
+  // RECOVERY_DELAY_MS, drop the service workers and caches and reload, once
+  // per tab session. Idle rather than "load" alone because shared and lazy
+  // chunks are still fetched by dynamic imports after "load" on slow networks.
+  var lastNetworkActivity = Date.now();
+  if (window.PerformanceObserver) {
+    try {
+      new PerformanceObserver(function () {
+        lastNetworkActivity = Date.now();
+      }).observe({ type: "resource" });
+    } catch (e) {
+      /* unsupported: falls back to the time since "load" */
+    }
+  }
+
   function recoverStuckLoad() {
     if (!mounted || pendingRemove) return;
     try {
@@ -464,12 +476,23 @@
     Promise.all(cleanup)
       .catch(function () {})
       .then(function () {
-        location.reload();
+        // React may have committed while the cleanup ran.
+        if (mounted && !pendingRemove) location.reload();
       });
   }
 
+  function watchForStuckLoad() {
+    if (!mounted || pendingRemove) return;
+    if (Date.now() - lastNetworkActivity >= RECOVERY_DELAY_MS) {
+      recoverStuckLoad();
+      return;
+    }
+    setTimeout(watchForStuckLoad, 5000);
+  }
+
   function armRecovery() {
-    setTimeout(recoverStuckLoad, RECOVERY_DELAY_MS);
+    lastNetworkActivity = Date.now();
+    watchForStuckLoad();
   }
 
   if (document.readyState === "complete") armRecovery();
