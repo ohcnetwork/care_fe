@@ -109,7 +109,9 @@ test.describe("Dispense from an encounter", () => {
     await page.goto(`${encounterUrl}/medicines`);
     await page.getByRole("tab", { name: "Dispense History" }).click();
     const panel = page.getByRole("tabpanel", { name: "Dispense History" });
-    await expect(panel.getByPlaceholder("Search Medications")).toBeVisible();
+    await expect(
+      panel.getByPlaceholder("Search", { exact: true }),
+    ).toBeVisible();
     return panel;
   }
 
@@ -371,7 +373,7 @@ test.describe("Dispense from an encounter", () => {
       });
 
       await test.step("Search keeps the orders with a matching medicine", async () => {
-        const search = panel.getByPlaceholder("Search Medications");
+        const search = panel.getByPlaceholder("Search", { exact: true });
         await search.fill(medicine.productKnowledge.name);
         await expect(orderLinks(panel)).toHaveCount(5);
         await search.fill(otherMedicine.productKnowledge.name);

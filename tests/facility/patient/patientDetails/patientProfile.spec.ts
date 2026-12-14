@@ -169,7 +169,7 @@ test.describe("View a patient's profile", () => {
     try {
       await openProfile(page, facilityId, patient.id);
       await expect(
-        page.getByText("Patient Not Found", { exact: true }),
+        page.getByText("Patient not found or not accessible", { exact: true }),
       ).toBeVisible();
       await expect(profileTabs(page)).toHaveCount(0);
       await expect(page.getByText(patient.name)).toHaveCount(0);

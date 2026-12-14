@@ -1,4 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  locationTrigger,
+  selectFromLocationMultiSelect,
+} from "tests/helper/ui";
 
 /**
  * Helpers for the healthcare service form (Create/Edit Healthcare Service)
@@ -22,56 +26,45 @@ export const servicePaths = (facilityId: string) => {
   };
 };
 
-/**
- * The location picker trigger: "Select locations", or the count of selected
- * locations ("2 items selected", rendered without a space after the count).
- */
-export const locationsTrigger = (page: Page) =>
-  page
-    .getByRole("combobox")
-    .filter({ hasText: /^(Select locations|\d+\s*items selected)$/ });
+/** The location picker trigger. It reads "Select locations" at all times. */
+const locationsTrigger = (page: Page) => locationTrigger(page);
 
-/** Matches the location picker trigger's text for `count` selected locations. */
-export const itemsSelected = (count: number) =>
-  new RegExp(`^${count}\\s*items selected$`);
+/** The cards of the selected locations, listed below the picker. */
+export const selectedLocationCards = (page: Page) =>
+  page.getByRole("list", { name: "Selected" }).getByRole("listitem");
+
+/** A location the open picker offers, found by its name. */
+export const locationOption = (page: Page, name: string) =>
+  page.getByRole("tree").getByRole("checkbox", { name, exact: true });
 
 /** Opens the location picker and returns its search box. */
 export async function openLocationPicker(page: Page) {
   await locationsTrigger(page).click();
-  const search = page.getByRole("textbox", { name: "Search locations..." });
+  const search = page.getByRole("combobox", { name: /search locations/i });
   await expect(search).toBeVisible();
   return search;
 }
 
 /** Adds a location in the service form's picker, found by searching its name. */
 export async function pickServiceLocation(page: Page, name: string) {
-  const search = await openLocationPicker(page);
-  await search.fill(name);
-  await page
-    .getByRole("button", { name: `Select ${name}`, exact: true })
-    .click();
-  await page.keyboard.press("Escape");
-  await expect(search).toBeHidden();
+  await selectFromLocationMultiSelect(page, locationsTrigger(page), {
+    search: name,
+  });
 }
 
-/**
- * The card of a selected location below the picker. The card's remove
- * button has no accessible name, so the card is the innermost element that
- * holds both the location name and a button (ancestors come first in
- * document order, so the last match is the card itself).
- */
+/** The card of a selected location below the picker. */
 export function selectedLocationCard(page: Page, name: string): Locator {
-  return page
-    .locator("form div")
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .filter({ has: page.getByRole("button") })
-    .last();
+  return selectedLocationCards(page).filter({
+    has: page.getByText(name, { exact: true }),
+  });
 }
 
-/** Removes a selected location with the trash button on its card. */
+/** Removes a selected location with the remove button on its card. */
 export async function removeServiceLocation(page: Page, name: string) {
-  await selectedLocationCard(page, name).getByRole("button").click();
-  await expect(page.getByText(name, { exact: true })).toHaveCount(0);
+  await selectedLocationCard(page, name)
+    .getByRole("button", { name: /^Remove / })
+    .click();
+  await expect(selectedLocationCard(page, name)).toHaveCount(0);
 }
 
 /** The Internal Type select of the service form. */

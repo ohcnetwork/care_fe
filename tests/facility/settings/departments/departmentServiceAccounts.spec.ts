@@ -45,7 +45,7 @@ test.describe("Service accounts of a department", () => {
     const department = await createDepartment(request, facilityId);
     const account = newServiceAccountDetails();
     await openServiceAccountsTab(page, facilityId, department.id);
-    await expect(page.getByText("No Users Found")).toBeVisible();
+    await expect(page.getByText("No service accounts found")).toBeVisible();
 
     await test.step("Create the service account", async () => {
       await page.getByRole("button", { name: "Add Service Account" }).click();
@@ -157,7 +157,7 @@ test.describe("Service accounts of a department", () => {
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: "Remove" }).click();
       await expectToast(page, "User removed from organization successfully");
-      await expect(page.getByText("No Users Found")).toBeVisible();
+      await expect(page.getByText("No service accounts found")).toBeVisible();
       await expect(accountCard(page, account.username)).toHaveCount(0);
     });
 

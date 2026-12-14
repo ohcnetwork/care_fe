@@ -9,13 +9,12 @@ import { getFacilityId } from "tests/support/facilityId";
 
 import {
   internalTypeSelect,
-  itemsSelected,
   linkCard,
-  locationsTrigger,
   pickServiceLocation,
   removeServiceLocation,
   selectInternalType,
   selectedLocationCard,
+  selectedLocationCards,
   servicePaths,
 } from "./serviceForm";
 
@@ -71,7 +70,7 @@ test.describe("Healthcare Service Edit", () => {
       await expect(
         page.getByRole("textbox", { name: "Extra Details" }),
       ).toHaveValue("Before the edit");
-      await expect(locationsTrigger(page)).toHaveText(itemsSelected(1));
+      await expect(selectedLocationCards(page)).toHaveCount(1);
       await expect(selectedLocationCard(page, first.name)).toBeVisible();
       await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     });
@@ -80,7 +79,7 @@ test.describe("Healthcare Service Edit", () => {
       await page.getByRole("textbox", { name: "Name" }).fill(newName);
       await selectInternalType(page, "Store");
       await pickServiceLocation(page, second.name);
-      await expect(locationsTrigger(page)).toHaveText(itemsSelected(2));
+      await expect(selectedLocationCards(page)).toHaveCount(2);
       await page.getByRole("button", { name: "Save" }).click();
       await expectToast(page, "Healthcare service updated successfully");
       await expect(page).toHaveURL(new RegExp(`${paths.details(service.id)}$`));
@@ -168,7 +167,7 @@ test.describe("Healthcare Service Edit", () => {
 
     await test.step("Removing the only location blocks Save", async () => {
       await removeServiceLocation(page, location.name);
-      await expect(locationsTrigger(page)).toHaveText("Select locations");
+      await expect(selectedLocationCards(page)).toHaveCount(0);
       await page.getByRole("button", { name: "Save" }).click();
       await expect(
         page.getByText("At least one location is required", { exact: true }),

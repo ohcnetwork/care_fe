@@ -129,7 +129,9 @@ test.describe("Prescriptions of an encounter", () => {
     await expect(
       panel.getByText("No medications have been prescribed yet"),
     ).toBeVisible();
-    await expect(panel.getByPlaceholder("Search Medications")).toBeDisabled();
+    await expect(
+      panel.getByPlaceholder("Search", { exact: true }),
+    ).toBeDisabled();
     await expect(panel.getByRole("link", { name: "Create" })).toBeVisible();
   });
 
@@ -160,7 +162,7 @@ test.describe("Prescriptions of an encounter", () => {
     });
 
     await test.step("Searching finds the medicine on page 2", async () => {
-      await panel.getByPlaceholder("Search Medications").fill("aspirin");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("aspirin");
       const [card] = await loadedPrescriptionCards(page, 1);
       expectCardToContain(card, RX_MEDICINES.aspirin.display);
       await expect(
@@ -169,7 +171,7 @@ test.describe("Prescriptions of an encounter", () => {
     });
 
     await test.step("A search without matches says so", async () => {
-      await panel.getByPlaceholder("Search Medications").fill("zzqx");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("zzqx");
       await expect(
         panel.getByText("No matches found", { exact: true }),
       ).toBeVisible();
@@ -177,7 +179,7 @@ test.describe("Prescriptions of an encounter", () => {
     });
 
     await test.step("Page 2 holds the oldest prescription", async () => {
-      await panel.getByPlaceholder("Search Medications").fill("");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("");
       await loadedPrescriptionCards(page, 5);
       await page.getByRole("button", { name: "Go to page 2" }).click();
       const [card] = await loadedPrescriptionCards(page, 1);
@@ -202,7 +204,7 @@ test.describe("Prescriptions of an encounter", () => {
         await route.fallback();
       }
     });
-    await panel.getByPlaceholder("Search Medications").fill("senna");
+    await panel.getByPlaceholder("Search", { exact: true }).fill("senna");
     await expect(
       panel.getByText("Could not load the medications", { exact: true }),
     ).toBeVisible();
@@ -243,11 +245,11 @@ test.describe("Prescriptions of an encounter", () => {
     });
 
     await test.step("Search does not find it either", async () => {
-      await panel.getByPlaceholder("Search Medications").fill("zinc");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("zinc");
       await expect(
         panel.getByText("No matches found", { exact: true }),
       ).toBeVisible();
-      await panel.getByPlaceholder("Search Medications").fill("");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("");
       await loadedPrescriptionCards(page, 1);
     });
 
@@ -324,10 +326,10 @@ test.describe("Prescriptions of an encounter", () => {
     });
 
     await test.step("Search narrows the list", async () => {
-      await panel.getByPlaceholder("Search Medications").fill("zinc");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("zinc");
       await expect(row(RX_MEDICINES.zinc)).toBeVisible();
       await expect(row(RX_MEDICINES.senna)).toHaveCount(0);
-      await panel.getByPlaceholder("Search Medications").fill("zzqx");
+      await panel.getByPlaceholder("Search", { exact: true }).fill("zzqx");
       await expect(
         panel.getByText("No matches found", { exact: true }),
       ).toBeVisible();

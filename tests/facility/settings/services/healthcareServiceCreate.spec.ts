@@ -8,14 +8,14 @@ import { getFacilityId } from "tests/support/facilityId";
 
 import {
   internalTypeSelect,
-  itemsSelected,
   linkCard,
-  locationsTrigger,
+  locationOption,
   openLocationPicker,
   pickServiceLocation,
   selectInternalType,
   selectServiceIcon,
   selectedLocationCard,
+  selectedLocationCards,
   serviceIcon,
   servicePaths,
 } from "./serviceForm";
@@ -81,7 +81,7 @@ test.describe("Healthcare Service Create", () => {
       await page.getByRole("textbox", { name: "Extra Details" }).fill(details);
       await pickServiceLocation(page, first.name);
       await pickServiceLocation(page, second.name);
-      await expect(locationsTrigger(page)).toHaveText(itemsSelected(2));
+      await expect(selectedLocationCards(page)).toHaveCount(2);
       await expect(selectedLocationCard(page, first.name)).toBeVisible();
       await expect(selectedLocationCard(page, second.name)).toBeVisible();
       await selectDepartment(page, page, department.name);
@@ -137,7 +137,7 @@ test.describe("Healthcare Service Create", () => {
       await expect(
         page.getByRole("combobox").filter({ hasText: /^microscope$/ }),
       ).toBeVisible();
-      await expect(locationsTrigger(page)).toHaveText(itemsSelected(2));
+      await expect(selectedLocationCards(page)).toHaveCount(2);
       await expect(
         page.getByRole("button", { name: department.name }),
       ).toBeVisible();
@@ -180,14 +180,10 @@ test.describe("Healthcare Service Create", () => {
 
     const search = await openLocationPicker(page);
     await search.fill(bed.name);
-    await expect(page.getByText("No locations found")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: `Select ${bed.name}` }),
-    ).toHaveCount(0);
+    await expect(page.getByText("No Results Found")).toBeVisible();
+    await expect(locationOption(page, bed.name)).toHaveCount(0);
     await search.fill(ward.name);
-    await expect(
-      page.getByRole("button", { name: `Select ${ward.name}`, exact: true }),
-    ).toBeVisible();
+    await expect(locationOption(page, ward.name)).toBeVisible();
   });
 });
 

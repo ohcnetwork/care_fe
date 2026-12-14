@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { getInvoice } from "tests/helper/billing";
+import { selectPaymentLocation } from "tests/helper/payments";
 import { getDispenseOrder, listOrderDispenses } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
 
@@ -53,15 +54,7 @@ test.describe("Collect payment and complete a dispense order", () => {
         sheet.getByText(`Recording payment for Invoice ${invoice.number}`),
       ).toBeVisible();
       await sheet.getByRole("radio", { name: "payment-method-cash" }).click();
-      await sheet
-        .getByRole("combobox")
-        .filter({ hasText: "Select Location" })
-        .click();
-      // Admin's own locations: the Pharmacy is not one of them
-      await page.getByPlaceholder("Search locations...").fill(PAYMENT_LOCATION);
-      await page
-        .getByRole("option", { name: PAYMENT_LOCATION, exact: true })
-        .click();
+      await selectPaymentLocation(page, sheet, PAYMENT_LOCATION);
       await expect(
         sheet.getByRole("textbox", { name: "Amount Paid" }),
       ).toHaveValue("20.00");
