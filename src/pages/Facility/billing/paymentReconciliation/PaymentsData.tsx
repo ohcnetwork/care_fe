@@ -1,16 +1,37 @@
 import { CheckedState } from "@/components/ui/checkbox";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { ArrowRightLeft, EyeIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowRightLeft,
+  ArrowUp,
+  ChevronRight,
+  Copy,
+} from "lucide-react";
+import { Fragment, MouseEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+
+import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Item, ItemContent } from "@/components/ui/item";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import {
   Select,
@@ -35,7 +56,9 @@ import {
   TableRow,
 } from "@/components/Common/Table";
 
+import { useIsMobile } from "@/hooks/use-mobile";
 import useFilters from "@/hooks/useFilters";
+import { navigate } from "@/lib/router/navigate";
 import { paymentListSearch } from "@/lib/router/search/billing";
 
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
@@ -78,6 +101,20 @@ const SORT_OPTIONS = {
   created_date: "sort_by_oldest_created",
 };
 
+/** The same orderings, grouped by the date they sort on, for the header. */
+const SORT_GROUPS: {
+  label: string;
+  options: (keyof typeof SORT_OPTIONS)[];
+}[] = [
+  { label: "payment_date", options: ["-payment_datetime", "payment_datetime"] },
+  { label: "entry_date", options: ["-created_date", "created_date"] },
+];
+
+const NOT_COUNTED_STATUSES = [
+  PaymentReconciliationStatus.cancelled,
+  PaymentReconciliationStatus.entered_in_error,
+];
+
 const MOVABLE_PAYMENT_STATUSES = [
   PaymentReconciliationStatus.active,
   PaymentReconciliationStatus.draft,
@@ -116,6 +153,7 @@ export default function PaymentsData({
   canChangeAccount?: boolean;
 }) {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const [createdBy, setCreatedBy] = useState<UserReadMinimal | undefined>(
     undefined,
   );
@@ -303,51 +341,486 @@ export default function PaymentsData({
     location: [],
   });
 
+  // The date column follows the sort: the payment's date, or when it was
+  // entered when sorted by that.
+  const ordering = qParams.ordering || "-payment_datetime";
+  const byEntryDate = ordering.replace(/^-/, "") === "created_date";
+  const newestFirst = ordering.startsWith("-");
+  const dateLabel = t(byEntryDate ? "entered_on" : "paid_on");
+  const SortIcon = newestFirst ? ArrowDown : ArrowUp;
+  const dateOf = (payment: PaymentReconciliationRead) =>
+    byEntryDate ? payment.created_date : payment.payment_datetime;
+
+  const openPayment = (payment: PaymentReconciliationRead) =>
+    navigate({
+      to: "/facility/$facilityId/billing/payments/$paymentReconciliationId",
+      params: { facilityId, paymentReconciliationId: payment.id },
+    });
+
+  const copyPaymentId = (id: string) => {
+    navigator.clipboard.writeText(id);
+    toast.success(t("copied_to_clipboard"));
+  };
+
+  /** Cancelled and entered-in-error payments don't count towards totals. */
+  const isNotCounted = (payment: PaymentReconciliationRead) =>
+    NOT_COUNTED_STATUSES.includes(payment.status);
+
+  const typeLabel = (payment: PaymentReconciliationRead) =>
+    t(
+      getPaymentTypeLabelKey(
+        payment.reconciliation_type,
+        payment.is_credit_note,
+      ),
+    );
+
+  const renderStatus = (payment: PaymentReconciliationRead) =>
+    payment.status === PaymentReconciliationStatus.active ? (
+      // Active is the usual case: kept quiet, so the others stand out.
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-gray-500">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+        {t("active")}
+      </span>
+    ) : (
+      <Badge
+        size="sm"
+        variant={PAYMENT_RECONCILIATION_STATUS_COLORS[payment.status]}
+        className="shrink-0"
+      >
+        {t(payment.status)}
+      </Badge>
+    );
+
+  const renderAmount = (payment: PaymentReconciliationRead) => (
+    <MonetaryDisplay
+      amount={multiply(payment.amount, payment.is_credit_note ? -1 : 1)}
+    />
+  );
+
+  const renderCheckbox = (payment: PaymentReconciliationRead) => {
+    const changeAccountBlocker = getChangeAccountBlocker(payment);
+    return changeAccountBlocker ? (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex">
+            <Checkbox
+              checked={false}
+              disabled
+              aria-label={t(changeAccountBlocker)}
+            />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{t(changeAccountBlocker)}</TooltipContent>
+      </Tooltip>
+    ) : (
+      <Checkbox
+        checked={selectedItems.has(payment.id)}
+        onCheckedChange={(checked: CheckedState) =>
+          handleSelectItem(payment.id, checked === true)
+        }
+        aria-label={t("select_item")}
+      />
+    );
+  };
+
+  const formatDate = (date?: string) =>
+    date ? format(new Date(date), "d MMM yyyy") : "—";
+  const formatTime = (date?: string) =>
+    date ? format(new Date(date), "h:mm a") : undefined;
+
+  const stopRowClick = (event: MouseEvent) => event.stopPropagation();
+  const textLink =
+    "underline decoration-gray-300 underline-offset-4 hover:text-primary hover:decoration-current";
+
+  const headerLabel = (main: string, sub?: string) => (
+    <div className="flex flex-col">
+      <span className="font-semibold">{main}</span>
+      {sub && <span className="text-xs font-normal text-gray-500">{sub}</span>}
+    </div>
+  );
+
+  const typeSub = (payment: PaymentReconciliationRead) =>
+    [
+      PAYMENT_RECONCILIATION_METHOD_MAP[payment.method],
+      hideAccountColumn && t(payment.issuer_type),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  const desktopTable = (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow>
+          {showSelection && (
+            <TableHead className="h-auto w-10 py-2 align-top">
+              <Checkbox
+                checked={
+                  allMovableSelected
+                    ? true
+                    : selectedItems.size > 0
+                      ? "indeterminate"
+                      : false
+                }
+                disabled={!movablePayments.length}
+                onCheckedChange={(checked: CheckedState) =>
+                  handleSelectAll(checked === true)
+                }
+                aria-label={t("select_all")}
+              />
+            </TableHead>
+          )}
+          {!hideAccountColumn && (
+            <TableHead className="h-auto py-2 whitespace-normal align-top">
+              {headerLabel(t("patient_account"), t("issuer_type"))}
+            </TableHead>
+          )}
+          <TableHead className="h-auto py-2 whitespace-normal align-top">
+            {headerLabel(
+              `${t("type")} · ${t("status")}`,
+              hideAccountColumn
+                ? `${t("method")} · ${t("issuer_type")}`
+                : t("method"),
+            )}
+          </TableHead>
+          <TableHead className="h-auto w-28 py-2 whitespace-normal align-top">
+            {headerLabel(t("invoice"))}
+          </TableHead>
+          <TableHead
+            className="h-auto w-40 py-2 whitespace-normal align-top"
+            aria-sort={newestFirst ? "descending" : "ascending"}
+          >
+            <div className="flex flex-col">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="-mx-1 flex items-start gap-1.5 self-start rounded-sm px-1 font-semibold outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`${dateLabel}, ${t("sort_by")}: ${t(SORT_OPTIONS[ordering as keyof typeof SORT_OPTIONS] ?? "")}`}
+                  >
+                    {dateLabel}
+                    <SortIcon
+                      aria-hidden="true"
+                      className="mt-0.5 size-3.5 shrink-0 text-primary"
+                    />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuRadioGroup
+                    value={qParams.ordering || ""}
+                    onValueChange={(value) =>
+                      updateQuery({ ordering: value as string })
+                    }
+                  >
+                    {SORT_GROUPS.map(({ label, options }, index) => (
+                      <Fragment key={label}>
+                        {index > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuGroup>
+                          <DropdownMenuLabel>{t(label)}</DropdownMenuLabel>
+                          {options.map((value) => (
+                            <DropdownMenuRadioItem key={value} value={value}>
+                              {t(SORT_OPTIONS[value])}
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuGroup>
+                      </Fragment>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <span className="text-xs font-normal text-gray-500">
+                {t("time")} · {t("payment_id")}
+              </span>
+            </div>
+          </TableHead>
+          <TableHead className="h-auto w-32 py-2 text-right whitespace-normal align-top">
+            {headerLabel(t("amount"))}
+          </TableHead>
+          <TableHead className="h-auto w-12 py-2 align-top">
+            <span className="sr-only">{t("view")}</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {payments.map((payment) => {
+          const notCounted = isNotCounted(payment);
+          const date = dateOf(payment);
+          const time = formatTime(date);
+          return (
+            <TableRow
+              key={payment.id}
+              // The chevron is the link to the payment for the keyboard and
+              // screen readers; the row is a larger target for the pointer.
+              onClick={() => {
+                if (window.getSelection()?.toString()) return;
+                openPayment(payment);
+              }}
+              className={cn(
+                "cursor-pointer hover:bg-gray-50",
+                selectedItems.has(payment.id) && "bg-primary/5",
+              )}
+            >
+              {showSelection && (
+                <TableCell className="align-top" onClick={stopRowClick}>
+                  {renderCheckbox(payment)}
+                </TableCell>
+              )}
+              {!hideAccountColumn && (
+                <TableCell className="align-top">
+                  <div className="flex min-w-0 flex-col">
+                    <Link
+                      to="/facility/$facilityId/billing/account/$accountId"
+                      params={{ facilityId, accountId: payment.account?.id }}
+                      title={payment.account?.name}
+                      onClick={stopRowClick}
+                      className={cn("truncate font-medium", textLink)}
+                    >
+                      {payment.account?.name}
+                    </Link>
+                    <span className="truncate text-xs text-gray-500">
+                      {t(payment.issuer_type)}
+                    </span>
+                  </div>
+                </TableCell>
+              )}
+              <TableCell className="align-top">
+                <div className="flex min-w-0 flex-col">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="truncate" title={typeLabel(payment)}>
+                      {typeLabel(payment)}
+                    </span>
+                    {renderStatus(payment)}
+                  </div>
+                  <span
+                    className="truncate text-xs text-gray-500"
+                    title={typeSub(payment)}
+                  >
+                    {typeSub(payment)}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell className="align-top">
+                {payment.target_invoice ? (
+                  <Link
+                    to="/facility/$facilityId/billing/invoices/$invoiceId"
+                    params={{
+                      facilityId,
+                      invoiceId: payment.target_invoice.id,
+                    }}
+                    title={payment.target_invoice.number || t("view_invoice")}
+                    onClick={stopRowClick}
+                    className={cn("block truncate", textLink)}
+                  >
+                    {payment.target_invoice.number || t("view_invoice")}
+                  </Link>
+                ) : (
+                  <span className="text-gray-500">—</span>
+                )}
+              </TableCell>
+              <TableCell className="align-top">
+                <div className="flex min-w-0 flex-col">
+                  <span>{formatDate(date)}</span>
+                  <div className="flex min-w-0 items-center gap-1 text-xs text-gray-500">
+                    {time && <span className="shrink-0">{time} ·</span>}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* 24px to hit, laid out at the line's height. */}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          className="-my-1 h-6 min-w-0 gap-1 px-1.5 font-mono text-xs font-normal text-gray-500"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            copyPaymentId(payment.id);
+                          }}
+                        >
+                          {payment.id.slice(0, 8)}
+                          <span className="sr-only">
+                            {t("copy_payment_id")}
+                          </span>
+                          <Copy
+                            aria-hidden="true"
+                            className="size-3 opacity-60"
+                          />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="font-mono">
+                        {payment.id}
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell className="align-top text-right">
+                <div className="flex flex-col items-end">
+                  <span
+                    className={cn(
+                      "tabular-nums",
+                      notCounted
+                        ? "font-medium text-gray-500 line-through"
+                        : "font-semibold",
+                    )}
+                  >
+                    {renderAmount(payment)}
+                  </span>
+                  {notCounted && (
+                    <span className="text-xs text-gray-500">
+                      {t("not_counted")}
+                    </span>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell className="text-right">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ButtonLink
+                      variant="ghost"
+                      size="icon-sm"
+                      to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                      params={{
+                        facilityId,
+                        paymentReconciliationId: payment.id,
+                      }}
+                      aria-label={t("view")}
+                      onClick={stopRowClick}
+                    >
+                      <ChevronRight aria-hidden="true" />
+                    </ButtonLink>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("view")}</TooltipContent>
+                </Tooltip>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+
+  // On a phone each payment is one row that opens it; the account and the
+  // invoice are a tap away on the payment's page.
+  const mobileList = (
+    <ul className="flex flex-col divide-y rounded-md border bg-card">
+      {payments.map((payment) => {
+        const notCounted = isNotCounted(payment);
+        const date = dateOf(payment);
+        const details = [
+          !hideAccountColumn && typeLabel(payment),
+          payment.target_invoice?.number,
+          PAYMENT_RECONCILIATION_METHOD_MAP[payment.method],
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const meta = [
+          [formatDate(date), formatTime(date)].filter(Boolean).join(", "),
+          payment.id.slice(0, 8),
+          t(payment.issuer_type),
+        ].join(" · ");
+        return (
+          <li
+            key={payment.id}
+            className={cn(
+              "flex items-center",
+              selectedItems.has(payment.id) && "bg-primary/5",
+            )}
+          >
+            {showSelection && (
+              <div className="flex shrink-0 items-center ps-3">
+                {renderCheckbox(payment)}
+              </div>
+            )}
+            <Item
+              asChild
+              size="sm"
+              className="min-h-11 min-w-0 flex-1 flex-nowrap rounded-none"
+            >
+              <Link
+                to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                params={{ facilityId, paymentReconciliationId: payment.id }}
+              >
+                <ItemContent className="min-w-0 gap-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate font-semibold">
+                      {hideAccountColumn
+                        ? typeLabel(payment)
+                        : payment.account?.name}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 tabular-nums",
+                        notCounted
+                          ? "font-medium text-gray-500 line-through"
+                          : "font-semibold",
+                      )}
+                    >
+                      {renderAmount(payment)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate text-gray-700">{details}</span>
+                    {renderStatus(payment)}
+                  </div>
+                  <span className="truncate text-xs text-gray-500">{meta}</span>
+                </ItemContent>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-gray-400"
+                />
+              </Link>
+            </Item>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <>
-      <div className="my-4 flex w-full flex-wrap items-start gap-2">
-        <div className="w-full sm:w-auto sm:shrink-0">
-          <UserSelector
-            selected={createdBy}
-            onChange={(user) => {
-              setCreatedBy(user);
-              updateQuery({
-                created_by: user.id,
-                created_by_username: user.username,
-              });
-            }}
-            onClear={() => {
-              setCreatedBy(undefined);
-              updateQuery({
-                created_by: undefined,
-                created_by_username: undefined,
-              });
-            }}
-            placeholder={t("filter_by_user")}
-            facilityId={facilityId}
-          />
+      <div className="my-4 flex w-full flex-col gap-2 md:flex-row md:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
+          <div className="w-full sm:w-auto sm:shrink-0">
+            <UserSelector
+              selected={createdBy}
+              onChange={(user) => {
+                setCreatedBy(user);
+                updateQuery({
+                  created_by: user.id,
+                  created_by_username: user.username,
+                });
+              }}
+              onClear={() => {
+                setCreatedBy(undefined);
+                updateQuery({
+                  created_by: undefined,
+                  created_by_username: undefined,
+                });
+              }}
+              placeholder={t("filter_by_user")}
+              facilityId={facilityId}
+            />
+          </div>
+          <div className="w-full sm:w-auto">
+            <MultiFilter
+              selectedFilters={selectedFilters}
+              onFilterChange={handleFilterChange}
+              onOperationChange={handleOperationChange}
+              onClearAll={handleClearAll}
+              onClearFilter={handleClearFilter}
+              className="w-full items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
+              triggerButtonClassName="self-start sm:self-center"
+              clearAllButtonClassName="self-center"
+              facilityId={facilityId}
+            />
+          </div>
         </div>
-        <div className="w-full sm:w-auto">
-          <MultiFilter
-            selectedFilters={selectedFilters}
-            onFilterChange={handleFilterChange}
-            onOperationChange={handleOperationChange}
-            onClearAll={handleClearAll}
-            onClearFilter={handleClearFilter}
-            className="w-full items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-            triggerButtonClassName="self-start sm:self-center"
-            clearAllButtonClassName="self-center"
-            facilityId={facilityId}
-          />
-        </div>
-        <div className="w-full sm:ml-auto sm:w-auto sm:shrink-0">
+        <div className="w-full md:w-auto md:shrink-0">
           <Select
             value={qParams.ordering || ""}
             onValueChange={(value) => {
               updateQuery({ ordering: value });
             }}
           >
-            <SelectTrigger className="w-full rounded-sm border-gray-400 text-gray-950 sm:w-auto sm:min-w-48">
+            <SelectTrigger className="w-full md:w-auto md:min-w-48">
               <SelectValue placeholder={t("sort_by")} />
             </SelectTrigger>
             <SelectContent align="end">
@@ -392,186 +865,10 @@ export default function PaymentsData({
           title={t("no_payments")}
           description={t("no_payments_description")}
         />
+      ) : isMobile ? (
+        mobileList
       ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {showSelection && (
-                  <TableHead className="w-10">
-                    <Checkbox
-                      checked={
-                        allMovableSelected
-                          ? true
-                          : selectedItems.size > 0
-                            ? "indeterminate"
-                            : false
-                      }
-                      disabled={!movablePayments.length}
-                      onCheckedChange={(checked: CheckedState) =>
-                        handleSelectAll(checked === true)
-                      }
-                      aria-label={t("select_all")}
-                    />
-                  </TableHead>
-                )}
-                {!hideAccountColumn && <TableHead>{t("account")}</TableHead>}
-                <TableHead>{t("date")}</TableHead>
-                <TableHead>{t("invoice")}</TableHead>
-                <TableHead>{t("type")}</TableHead>
-                <TableHead>{t("issuer_type")}</TableHead>
-                <TableHead>{t("method")}</TableHead>
-                <TableHead>{t("amount")}</TableHead>
-                <TableHead>{t("status")}</TableHead>
-                <TableHead>{t("actions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {payments.map((payment) => {
-                const changeAccountBlocker = getChangeAccountBlocker(payment);
-                return (
-                  <TableRow
-                    key={payment.id}
-                    className={
-                      selectedItems.has(payment.id) ? "bg-primary/5" : ""
-                    }
-                  >
-                    {showSelection && (
-                      <TableCell>
-                        {changeAccountBlocker ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="inline-flex">
-                                <Checkbox
-                                  checked={false}
-                                  disabled
-                                  aria-label={t(changeAccountBlocker)}
-                                />
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {t(changeAccountBlocker)}
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          <Checkbox
-                            checked={selectedItems.has(payment.id)}
-                            onCheckedChange={(checked: CheckedState) =>
-                              handleSelectItem(payment.id, checked === true)
-                            }
-                            aria-label={t("select_item")}
-                          />
-                        )}
-                      </TableCell>
-                    )}
-                    {!hideAccountColumn && (
-                      <TableCell>
-                        <ButtonLink
-                          variant="link"
-                          to="/facility/$facilityId/billing/account/$accountId"
-                          params={{
-                            facilityId,
-                            accountId: payment.account?.id,
-                          }}
-                          className="hover:text-primary "
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <div className="text-base flex items-center gap-1">
-                            {payment.account?.name}
-                            <CareIcon
-                              icon="l-external-link-alt"
-                              className="size-3"
-                            />
-                          </div>
-                        </ButtonLink>
-                      </TableCell>
-                    )}
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span>
-                          {payment.payment_datetime
-                            ? format(
-                                new Date(payment.payment_datetime),
-                                "MMM d, yyyy hh:mm a",
-                              )
-                            : "-"}
-                        </span>
-                        <span className="font-mono text-xs text-gray-500">
-                          {payment.id}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {payment.target_invoice && (
-                        <ButtonLink
-                          variant="link"
-                          to="/facility/$facilityId/billing/invoices/$invoiceId"
-                          params={{
-                            facilityId,
-                            invoiceId: payment.target_invoice?.id,
-                          }}
-                          className="hover:text-primary underline underline-offset-2"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {payment.target_invoice.number || t("view_invoice")}
-                          <CareIcon
-                            icon="l-external-link-alt"
-                            className="size-3"
-                          />
-                        </ButtonLink>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {t(
-                        getPaymentTypeLabelKey(
-                          payment.reconciliation_type,
-                          payment.is_credit_note,
-                        ),
-                      )}
-                    </TableCell>
-                    <TableCell>{t(payment.issuer_type)}</TableCell>
-                    <TableCell>
-                      {PAYMENT_RECONCILIATION_METHOD_MAP[payment.method]}
-                    </TableCell>
-                    <TableCell>
-                      <MonetaryDisplay
-                        amount={multiply(
-                          payment.amount,
-                          payment.is_credit_note ? -1 : 1,
-                        )}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          PAYMENT_RECONCILIATION_STATUS_COLORS[payment.status]
-                        }
-                      >
-                        {t(payment.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <ButtonLink
-                        variant="outline"
-                        className="font-semibold"
-                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
-                        params={{
-                          facilityId,
-                          paymentReconciliationId: payment.id,
-                        }}
-                      >
-                        <EyeIcon />
-                        {t("view")}
-                      </ButtonLink>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        desktopTable
       )}
       {response && <Pagination totalCount={response.count} />}
 
