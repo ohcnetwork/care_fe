@@ -206,23 +206,29 @@ test.describe("Print the drug chart", () => {
   test("View Drug Chart is unavailable without medicines, and the page says so", async ({
     page,
   }) => {
-    await installChartClock(page, now);
-    await openAdministrationChart(page, encounterUrl);
-    await expect(
-      page.getByText("No Medications", { exact: true }),
-    ).toBeVisible();
-    await expect(page.getByText("No medications to administer")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Administer Medicine" }),
-    ).toBeDisabled();
-    await expect(
-      page.getByRole("link", { name: "View Drug Chart" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    await test.step("The chart without medicines disables View Drug Chart", async () => {
+      await installChartClock(page, now);
+      await openAdministrationChart(page, encounterUrl);
+      await expect(
+        page.getByText("No Medications", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("No medications to administer"),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Administer Medicine" }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("link", { name: "View Drug Chart" }),
+      ).toHaveAttribute("aria-disabled", "true");
+    });
 
-    await page.goto(`${encounterUrl}/type/medication/administrations/print`);
-    await expect(
-      page.getByText("No medications found for this encounter."),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
+    await test.step("The print page says there are no medicines", async () => {
+      await page.goto(`${encounterUrl}/type/medication/administrations/print`);
+      await expect(
+        page.getByText("No medications found for this encounter."),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
+    });
   });
 });

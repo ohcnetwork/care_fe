@@ -258,16 +258,26 @@ test.describe("Manage departments/teams association to an encounter", () => {
 
   test("A closed encounter has no Update Department", async ({ page }) => {
     await setEncounterStatus(encounterId, "completed");
-    await page.goto(encounterUrl());
-    await expect(statusBadge(page)).toHaveAccessibleName(
-      "Status History: Completed",
-    );
-    await expect(departmentsPanel(page)).toBeVisible();
-    await expect(
-      departmentsPanel(page).getByRole("button", { name: "Update Department" }),
-    ).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Actions" })).toHaveCount(0);
-    const actions = await openEncounterActions(page);
-    await expect(encounterAction(actions, "Update Department")).toHaveCount(0);
+
+    await test.step("Open the completed encounter", async () => {
+      await page.goto(encounterUrl());
+      await expect(statusBadge(page)).toHaveAccessibleName(
+        "Status History: Completed",
+      );
+    });
+
+    await test.step("Nothing offers Update Department", async () => {
+      await expect(departmentsPanel(page)).toBeVisible();
+      await expect(
+        departmentsPanel(page).getByRole("button", {
+          name: "Update Department",
+        }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: "Actions" })).toHaveCount(0);
+      const actions = await openEncounterActions(page);
+      await expect(encounterAction(actions, "Update Department")).toHaveCount(
+        0,
+      );
+    });
   });
 });

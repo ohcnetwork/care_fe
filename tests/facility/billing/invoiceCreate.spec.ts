@@ -168,23 +168,27 @@ test.describe("Create an invoice", () => {
     await page.goto(
       `/facility/${facilityId}/billing/account/${patient.account.id}/invoices/create`,
     );
-
-    await expect(page.getByText("No Billable Items Found")).toBeVisible();
-    // With nothing to bill, the definition picker opens by itself.
     const suggestions = page.getByRole("listbox", { name: "Suggestions" });
-    await expect(suggestions).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(suggestions).toBeHidden();
-    await expect(
-      page
-        .getByRole("combobox")
-        .filter({ hasText: "Select charge item definition" }),
-    ).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText(item.title)).toHaveCount(0);
-    await expect(page.getByText("No items selected")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /^Create Invoice/ }),
-    ).toBeDisabled();
+
+    await test.step("With nothing to bill, the definition picker opens by itself", async () => {
+      await expect(page.getByText("No Billable Items Found")).toBeVisible();
+      await expect(suggestions).toBeVisible();
+    });
+
+    await test.step("Closing the picker leaves nothing to invoice", async () => {
+      await page.keyboard.press("Escape");
+      await expect(suggestions).toBeHidden();
+      await expect(
+        page
+          .getByRole("combobox")
+          .filter({ hasText: "Select charge item definition" }),
+      ).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByText(item.title)).toHaveCount(0);
+      await expect(page.getByText("No items selected")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /^Create Invoice/ }),
+      ).toBeDisabled();
+    });
   });
 
   test("does not offer Create Invoice on an inactive account", async ({
@@ -196,13 +200,16 @@ test.describe("Create an invoice", () => {
       status: "inactive",
     });
 
-    await page.goto(`/facility/${facilityId}/billing/account/${inactive.id}`);
-
-    await expect(page.getByText(inactive.name, { exact: true })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Invoices" })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: /^(Create )?Invoice\b/ }),
-    ).toHaveCount(0);
+    await test.step("The inactive account page has no Create Invoice", async () => {
+      await page.goto(`/facility/${facilityId}/billing/account/${inactive.id}`);
+      await expect(
+        page.getByText(inactive.name, { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Invoices" })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^(Create )?Invoice\b/ }),
+      ).toHaveCount(0);
+    });
   });
 
   test("creates an invoice from a service request and returns to it", async ({

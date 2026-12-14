@@ -195,18 +195,25 @@ test.describe("Fill an encounter form", () => {
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(getFacilityId());
     const submissions = trackSubmissions(page);
-    await openFillPage(page, patientId, encounterId, form);
-    const fillUrl = page.url();
 
-    await saveChanges(page).click();
+    const fillUrl = await test.step("Open the form", async () => {
+      await openFillPage(page, patientId, encounterId, form);
+      return page.url();
+    });
 
-    await expectToast(
-      page,
-      "Nothing to submit yet — answer at least one question",
-    );
-    await expect(page).toHaveURL(fillUrl);
-    expect(submissions).toHaveLength(0);
-    expect(await listResponses(patientId)).toHaveLength(0);
+    await test.step("Save with nothing answered", async () => {
+      await saveChanges(page).click();
+    });
+
+    await test.step("The save is refused without a request", async () => {
+      await expectToast(
+        page,
+        "Nothing to submit yet — answer at least one question",
+      );
+      await expect(page).toHaveURL(fillUrl);
+      expect(submissions).toHaveLength(0);
+      expect(await listResponses(patientId)).toHaveLength(0);
+    });
   });
 
   test("a required question left blank is refused without a request", async ({
@@ -216,31 +223,39 @@ test.describe("Fill an encounter form", () => {
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(getFacilityId());
     const submissions = trackSubmissions(page);
-    await openFillPage(page, patientId, encounterId, form);
-    const fillUrl = page.url();
-
-    await questionBlock(page, "Pain score").getByRole("spinbutton").fill("5");
-    await saveChanges(page).click();
-
-    await expectToast(page, "Validation failed");
     const complaint = questionBlock(page, "Chief complaint");
-    await expect(complaint.getByText("This field is required")).toBeVisible();
-    await expect(complaint.getByRole("textbox")).toHaveAccessibleDescription(
-      "This field is required",
-    );
-    await expect(
-      questionBlock(page, "Pain score").getByText("This field is required"),
-    ).toHaveCount(0);
-    await expect(page).toHaveURL(fillUrl);
-    expect(submissions).toHaveLength(0);
-    expect(await listResponses(patientId)).toHaveLength(0);
 
-    // Answering it lets the same session save.
-    await complaint.getByRole("textbox").fill("Breathless at night");
-    await saveChanges(page).click();
-    await expectToast(page, "Questionnaire submitted successfully");
-    await expect(page).toHaveURL(/\/updates$/);
-    expect(await listResponses(patientId)).toHaveLength(1);
+    const fillUrl = await test.step("Open the form", async () => {
+      await openFillPage(page, patientId, encounterId, form);
+      return page.url();
+    });
+
+    await test.step("Answer only the optional question and save", async () => {
+      await questionBlock(page, "Pain score").getByRole("spinbutton").fill("5");
+      await saveChanges(page).click();
+    });
+
+    await test.step("The save is refused and names the required question", async () => {
+      await expectToast(page, "Validation failed");
+      await expect(complaint.getByText("This field is required")).toBeVisible();
+      await expect(complaint.getByRole("textbox")).toHaveAccessibleDescription(
+        "This field is required",
+      );
+      await expect(
+        questionBlock(page, "Pain score").getByText("This field is required"),
+      ).toHaveCount(0);
+      await expect(page).toHaveURL(fillUrl);
+      expect(submissions).toHaveLength(0);
+      expect(await listResponses(patientId)).toHaveLength(0);
+    });
+
+    await test.step("Answering it lets the same session save", async () => {
+      await complaint.getByRole("textbox").fill("Breathless at night");
+      await saveChanges(page).click();
+      await expectToast(page, "Questionnaire submitted successfully");
+      await expect(page).toHaveURL(/\/updates$/);
+      expect(await listResponses(patientId)).toHaveLength(1);
+    });
   });
 
   test("a closed encounter hides Forms and refuses a save from the fill URL", async ({
@@ -251,38 +266,47 @@ test.describe("Fill an encounter form", () => {
       await createQuestionnaireEncounter(getFacilityId());
     await setEncounterStatus(encounterId, "completed");
 
-    await page.goto(`${encounterPath(patientId, encounterId)}/updates`);
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(
-      page.getByRole("button", { name: "Status History: Completed" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Quick Actions" }),
-    ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Forms" })).toHaveCount(0);
+    await test.step("The closed encounter hides Forms", async () => {
+      await page.goto(`${encounterPath(patientId, encounterId)}/updates`);
+      await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(
+        page.getByRole("button", { name: "Status History: Completed" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Quick Actions" }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Forms" })).toHaveCount(0);
+    });
 
-    // The fill page has no closed-encounter guard; the server refuses.
-    await openFillPage(page, patientId, encounterId, form);
-    const fillUrl = page.url();
-    await questionBlock(page, "Chief complaint")
-      .getByRole("textbox")
-      .fill("Answer after closing");
-    await saveChanges(page).click();
+    const fillUrl = await test.step("Open the fill page directly", async () => {
+      // The fill page has no closed-encounter guard; the server refuses.
+      await openFillPage(page, patientId, encounterId, form);
+      return page.url();
+    });
 
-    await expectToast(page, "Failed to submit questionnaire");
-    await expect(
-      page
-        .getByRole("alert")
-        .filter({ hasText: "Failed to submit questionnaire" }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(fillUrl);
-    await expect(
-      questionBlock(page, "Chief complaint").getByRole("textbox"),
-    ).toHaveValue("Answer after closing");
-    expect(await listResponses(patientId)).toHaveLength(0);
+    await test.step("Answer and save", async () => {
+      await questionBlock(page, "Chief complaint")
+        .getByRole("textbox")
+        .fill("Answer after closing");
+      await saveChanges(page).click();
+    });
+
+    await test.step("The server refuses the save and the answer is kept", async () => {
+      await expectToast(page, "Failed to submit questionnaire");
+      await expect(
+        page
+          .getByRole("alert")
+          .filter({ hasText: "Failed to submit questionnaire" }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(fillUrl);
+      await expect(
+        questionBlock(page, "Chief complaint").getByRole("textbox"),
+      ).toHaveValue("Answer after closing");
+      expect(await listResponses(patientId)).toHaveLength(0);
+    });
   });
 
   test("a user without permission to submit encounter forms sees Forms, but the save is refused", async ({
@@ -298,32 +322,38 @@ test.describe("Fill an encounter form", () => {
     });
     const { context, page } = await newSignedInPage(browser, user);
     try {
-      await page.goto(`${encounterPath(patientId, encounterId)}/updates`);
-      await page
-        .getByRole("region", { name: "Quick Actions" })
-        .getByRole("button", { name: "Forms" })
-        .click();
-      const dialog = page.getByRole("dialog", { name: "Forms", exact: true });
-      await dialog.getByPlaceholder("Search Forms").fill(form.title);
-      await dialog.getByRole("option", { name: form.title }).click();
-      await expect(
-        page.getByRole("heading", { name: form.title, level: 2 }),
-      ).toBeVisible();
-      const fillUrl = page.url();
+      const fillUrl = await test.step("Open the form from Forms", async () => {
+        await page.goto(`${encounterPath(patientId, encounterId)}/updates`);
+        await page
+          .getByRole("region", { name: "Quick Actions" })
+          .getByRole("button", { name: "Forms" })
+          .click();
+        const dialog = page.getByRole("dialog", { name: "Forms", exact: true });
+        await dialog.getByPlaceholder("Search Forms").fill(form.title);
+        await dialog.getByRole("option", { name: form.title }).click();
+        await expect(
+          page.getByRole("heading", { name: form.title, level: 2 }),
+        ).toBeVisible();
+        return page.url();
+      });
 
-      await questionBlock(page, "Chief complaint")
-        .getByRole("textbox")
-        .fill("Answer without permission");
-      await saveChanges(page).click();
+      await test.step("Answer and save", async () => {
+        await questionBlock(page, "Chief complaint")
+          .getByRole("textbox")
+          .fill("Answer without permission");
+        await saveChanges(page).click();
+      });
 
-      await expectToast(page, "Failed to submit questionnaire");
-      await expect(
-        page
-          .getByRole("alert")
-          .filter({ hasText: "Failed to submit questionnaire" }),
-      ).toBeVisible();
-      await expect(page).toHaveURL(fillUrl);
-      expect(await listResponses(patientId)).toHaveLength(0);
+      await test.step("The save is refused", async () => {
+        await expectToast(page, "Failed to submit questionnaire");
+        await expect(
+          page
+            .getByRole("alert")
+            .filter({ hasText: "Failed to submit questionnaire" }),
+        ).toBeVisible();
+        await expect(page).toHaveURL(fillUrl);
+        expect(await listResponses(patientId)).toHaveLength(0);
+      });
     } finally {
       await context.close();
     }

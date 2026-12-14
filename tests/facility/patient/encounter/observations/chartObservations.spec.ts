@@ -283,19 +283,24 @@ test.describe("Chart observations over time", () => {
       unit: FAHRENHEIT,
     });
 
-    await openCharts(page, encounter.path);
-    const sheet = await openChartHistory(page, "Temperature");
-    await expect(sheet).toContainText("2 recordings");
-    await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
-      /^Body temperature\s*\(degree (Celsius|Fahrenheit)\)$/,
-      /^Body temperature\s*\(degree (Celsius|Fahrenheit)\)$/,
-    ]);
-    await expect(
-      sheet.getByRole("heading", { level: 3, name: /degree Celsius/ }),
-    ).toHaveCount(1);
-    await expect(
-      sheet.getByRole("heading", { level: 3, name: /degree Fahrenheit/ }),
-    ).toHaveCount(1);
+    const sheet = await test.step("Open the Temperature history", async () => {
+      await openCharts(page, encounter.path);
+      return openChartHistory(page, "Temperature");
+    });
+
+    await test.step("The panel draws one chart per unit", async () => {
+      await expect(sheet).toContainText("2 recordings");
+      await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
+        /^Body temperature\s*\(degree (Celsius|Fahrenheit)\)$/,
+        /^Body temperature\s*\(degree (Celsius|Fahrenheit)\)$/,
+      ]);
+      await expect(
+        sheet.getByRole("heading", { level: 3, name: /degree Celsius/ }),
+      ).toHaveCount(1);
+      await expect(
+        sheet.getByRole("heading", { level: 3, name: /degree Fahrenheit/ }),
+      ).toHaveCount(1);
+    });
   });
 
   test("leaves entered-in-error readings out of the chart, its table and the history panel", async ({
@@ -347,17 +352,26 @@ test.describe("Chart observations over time", () => {
     const encounter = await newObservationEncounter(facilityId);
     await submitObservationAnswers(encounter, { painSeverity: "Moderate" });
 
-    await page.goto(`${encounter.path}/observations`);
-    await observationEntries(page)
-      .filter({ hasText: PAIN_SEVERITY_CODE.display })
-      .click();
+    await test.step("Open the pain severity history", async () => {
+      await page.goto(`${encounter.path}/observations`);
+      await observationEntries(page)
+        .filter({ hasText: PAIN_SEVERITY_CODE.display })
+        .click();
+    });
+
     const sheet = historySheet(page, PAIN_SEVERITY_CODE.display);
-    await expect(sheet).toContainText("1 recording");
-    await expect(sheet.getByText("No plottable values")).toBeVisible();
-    await sheet.getByRole("tab", { name: "Table", exact: true }).click();
-    await expect(historyRow(sheet, PAIN_SEVERITY_CODE.display)).toContainText(
-      "Moderate",
-    );
+
+    await test.step("The chart says No plottable values", async () => {
+      await expect(sheet).toContainText("1 recording");
+      await expect(sheet.getByText("No plottable values")).toBeVisible();
+    });
+
+    await test.step("The Table tab lists the text value", async () => {
+      await sheet.getByRole("tab", { name: "Table", exact: true }).click();
+      await expect(historyRow(sheet, PAIN_SEVERITY_CODE.display)).toContainText(
+        "Moderate",
+      );
+    });
   });
 
   test("retries a failed history load", async ({ page }) => {
@@ -378,21 +392,31 @@ test.describe("Chart observations over time", () => {
       route.fulfill({ status: 500, json: { detail: "Server error" } }),
     );
 
-    await openCharts(page, encounter.path);
-    const sheet = await openChartHistory(page, "Pulse");
-    await expect(
-      sheet.getByText("Could not load this clinical information. Try again.", {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(sheet).not.toContainText(/\d+ recordings?/);
+    const sheet = await test.step("Open the Pulse history", async () => {
+      await openCharts(page, encounter.path);
+      return openChartHistory(page, "Pulse");
+    });
 
-    await page.unroute(historyList);
-    await sheet.getByRole("button", { name: "Try Again" }).click();
-    await expect(sheet).toContainText("1 recording");
-    await expect(
-      sheet.getByText("Could not load this clinical information. Try again."),
-    ).toHaveCount(0);
+    await test.step("The failed load says so", async () => {
+      await expect(
+        sheet.getByText(
+          "Could not load this clinical information. Try again.",
+          {
+            exact: true,
+          },
+        ),
+      ).toBeVisible();
+      await expect(sheet).not.toContainText(/\d+ recordings?/);
+    });
+
+    await test.step("Try Again loads the history", async () => {
+      await page.unroute(historyList);
+      await sheet.getByRole("button", { name: "Try Again" }).click();
+      await expect(sheet).toContainText("1 recording");
+      await expect(
+        sheet.getByText("Could not load this clinical information. Try again."),
+      ).toHaveCount(0);
+    });
   });
 
   test("an encounter-only reader sees no encounter checkbox", async ({
@@ -407,15 +431,20 @@ test.describe("Chart observations over time", () => {
     const doctor = await createRoleUser({ role: "Doctor" });
     const { context, page } = await newSignedInPage(browser, doctor);
     try {
-      await openCharts(page, encounter.path);
-      const sheet = await openChartHistory(page, "Pulse");
-      await expect(sheet).toContainText("Current Encounter");
-      await expect(sheet).toContainText("1 recording");
-      await expect(
-        sheet.getByRole("checkbox", {
-          name: "Show current encounter recordings",
-        }),
-      ).toHaveCount(0);
+      const sheet = await test.step("Open the Pulse history", async () => {
+        await openCharts(page, encounter.path);
+        return openChartHistory(page, "Pulse");
+      });
+
+      await test.step("The panel shows only this encounter, with no checkbox", async () => {
+        await expect(sheet).toContainText("Current Encounter");
+        await expect(sheet).toContainText("1 recording");
+        await expect(
+          sheet.getByRole("checkbox", {
+            name: "Show current encounter recordings",
+          }),
+        ).toHaveCount(0);
+      });
     } finally {
       await context.close();
     }

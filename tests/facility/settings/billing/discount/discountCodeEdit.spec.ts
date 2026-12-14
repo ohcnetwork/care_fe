@@ -124,15 +124,22 @@ test("refuses to delete a code that a discount component uses", async ({
     components: [discountComponent(10, code)],
   });
 
-  await openCodes(page, facilityId);
   const row = codeRow(page, code.display);
-  await deleteButton(row).click();
-  await confirmDialog(page).getByRole("button", { name: "Confirm" }).click();
 
-  await expectToast(page, /All monetary components code must be defined/);
-  await page.reload();
-  await expect(row).toBeVisible();
-  expect((await getBillingSettings(facilityId)).discount_codes).toEqual([code]);
+  await test.step("Delete the code that a component uses", async () => {
+    await openCodes(page, facilityId);
+    await deleteButton(row).click();
+    await confirmDialog(page).getByRole("button", { name: "Confirm" }).click();
+  });
+
+  await test.step("The delete is refused and the code stays", async () => {
+    await expectToast(page, /All monetary components code must be defined/);
+    await page.reload();
+    await expect(row).toBeVisible();
+    expect((await getBillingSettings(facilityId)).discount_codes).toEqual([
+      code,
+    ]);
+  });
 });
 
 test("instance codes are read-only", async ({ page, request }) => {
@@ -140,11 +147,18 @@ test("instance codes are read-only", async ({ page, request }) => {
   const code = discountCode("Facility");
   await setDiscountSettings(facilityId, { codes: [code] });
 
-  await openCodes(page, facilityId);
-  await expect(codeRow(page, code.display).getByRole("button")).toHaveCount(2);
-  for (const instance of INSTANCE_DISCOUNT_CODES) {
-    const row = codeRow(page, instance.display);
-    await expect(row.getByText("Instance", { exact: true })).toBeVisible();
-    await expect(row.getByRole("button")).toHaveCount(0);
-  }
+  await test.step("A facility code has its edit and delete buttons", async () => {
+    await openCodes(page, facilityId);
+    await expect(codeRow(page, code.display).getByRole("button")).toHaveCount(
+      2,
+    );
+  });
+
+  await test.step("Instance codes have no buttons", async () => {
+    for (const instance of INSTANCE_DISCOUNT_CODES) {
+      const row = codeRow(page, instance.display);
+      await expect(row.getByText("Instance", { exact: true })).toBeVisible();
+      await expect(row.getByRole("button")).toHaveCount(0);
+    }
+  });
 });

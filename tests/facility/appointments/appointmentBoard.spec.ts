@@ -284,34 +284,43 @@ test("a card opens Appointment Details with its schedule, resource, note and qui
   const day = facilityDay(2);
   const fixture = await practitionerDay(request, day);
   const booked = await fixture.book();
-  await page.goto(fixture.boardPath);
 
-  await boardCard(boardColumn(page, "Booked"), booked.name).click();
+  await test.step("Open the booked card from the board", async () => {
+    await page.goto(fixture.boardPath);
+    await boardCard(boardColumn(page, "Booked"), booked.name).click();
+    await expect(page).toHaveURL(booked.path);
+  });
 
-  await expect(page).toHaveURL(booked.path);
-  await expect(appointmentStatus(page)).toHaveText("Booked");
-  await expect(scheduleInformation(page)).toContainText(
-    format(parseISO(day), "MMMM d, yyyy"),
-  );
-  await expect(scheduleInformation(page)).toContainText("10:00 AM - 10:15 AM");
-  await expect(getCardByTitle(page, /^Practitioner$/)).toContainText(
-    fixture.practitioner.name,
-  );
-  await expect(noteCard(page)).toContainText("No note provided");
-  // No token yet, and the appointment is not final.
-  await expect(
-    page.getByRole("button", { name: /Generate Token/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Quick Actions", level: 3 }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /Print Appointment$/ }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: /Accounts$/ })).toBeVisible();
-  // The slot is more than a day away: the consultation cannot start yet.
-  await expect(quickAction(page, "Start Consultation")).toHaveCount(0);
-  await expect(quickAction(page, "Create Planned Encounter")).toBeVisible();
+  await test.step("The details show the status, schedule, resource and note", async () => {
+    await expect(appointmentStatus(page)).toHaveText("Booked");
+    await expect(scheduleInformation(page)).toContainText(
+      format(parseISO(day), "MMMM d, yyyy"),
+    );
+    await expect(scheduleInformation(page)).toContainText(
+      "10:00 AM - 10:15 AM",
+    );
+    await expect(getCardByTitle(page, /^Practitioner$/)).toContainText(
+      fixture.practitioner.name,
+    );
+    await expect(noteCard(page)).toContainText("No note provided");
+  });
+
+  await test.step("The token and quick actions match a future booking", async () => {
+    // No token yet, and the appointment is not final.
+    await expect(
+      page.getByRole("button", { name: /Generate Token/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Quick Actions", level: 3 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Print Appointment$/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Accounts$/ })).toBeVisible();
+    // The slot is more than a day away: the consultation cannot start yet.
+    await expect(quickAction(page, "Start Consultation")).toHaveCount(0);
+    await expect(quickAction(page, "Create Planned Encounter")).toBeVisible();
+  });
 });
 
 test("a user without Can list bookings is sent back to the facility overview", async ({
@@ -329,10 +338,15 @@ test("a user without Can list bookings is sent back to the facility overview", a
     timezoneId: FACILITY_TIME_ZONE,
   });
   try {
-    await page.goto(booked.path);
-    await expectToast(page, "You do not have permissions to view this page");
-    await expect(page).toHaveURL(`/facility/${fixture.facilityId}/overview`);
-    await expect(appointmentStatus(page)).toHaveCount(0);
+    await test.step("Open the booking as a volunteer", async () => {
+      await page.goto(booked.path);
+    });
+
+    await test.step("The volunteer is refused and sent to the overview", async () => {
+      await expectToast(page, "You do not have permissions to view this page");
+      await expect(page).toHaveURL(`/facility/${fixture.facilityId}/overview`);
+      await expect(appointmentStatus(page)).toHaveCount(0);
+    });
   } finally {
     await context.close();
   }

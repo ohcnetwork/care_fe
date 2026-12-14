@@ -112,25 +112,31 @@ test("saves a valid expression and numbers the next invoices with it", async ({
 
 test("rejects an invalid expression", async ({ page, request }) => {
   const facilityId = await createBillingSettingsFacility(request);
-
-  await openSettings(page, facilityId);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const input = page.getByRole("textbox", { name: EXPRESSION_LABEL });
-  // Not an f-string, and `invoice_number` is not one of the variables.
-  await input.fill("INV-{invoice_number}");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
 
-  await expectToast(page, /Invalid Expression/);
-  await expect(page.getByText("Error", { exact: true })).toBeVisible();
-  await expect(page.getByText("Saved successfully")).toHaveCount(0);
-  // The form stays open with the entry.
-  await expect(input).toHaveValue("INV-{invoice_number}");
+  await test.step("Save an expression that is not valid", async () => {
+    await openSettings(page, facilityId);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    // Not an f-string, and `invoice_number` is not one of the variables.
+    await input.fill("INV-{invoice_number}");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+  });
 
-  await page.reload();
-  await expect(savedExpression(page)).toHaveText("-");
-  expect(
-    (await getBillingSettings(facilityId)).invoice_number_expression ?? null,
-  ).toBeNull();
+  await test.step("Care refuses it and keeps the form open", async () => {
+    await expectToast(page, /Invalid Expression/);
+    await expect(page.getByText("Error", { exact: true })).toBeVisible();
+    await expect(page.getByText("Saved successfully")).toHaveCount(0);
+    // The form stays open with the entry.
+    await expect(input).toHaveValue("INV-{invoice_number}");
+  });
+
+  await test.step("Nothing is saved", async () => {
+    await page.reload();
+    await expect(savedExpression(page)).toHaveText("-");
+    expect(
+      (await getBillingSettings(facilityId)).invoice_number_expression ?? null,
+    ).toBeNull();
+  });
 });
 
 test("Save is disabled for an empty expression and Cancel keeps the saved one", async ({

@@ -98,6 +98,7 @@ export interface ObservationRecord {
   note?: string | null;
   effective_datetime: string;
   created_by?: { username: string };
+  data_entered_by?: { username: string } | null;
 }
 
 async function api<T>(path: string, method = "GET", body?: unknown) {

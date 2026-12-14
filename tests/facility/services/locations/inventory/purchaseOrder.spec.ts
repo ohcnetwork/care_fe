@@ -63,9 +63,10 @@ async function openPurchaseOrders(page: Page, tab: keyof typeof TABS) {
   await expect(
     page.getByRole("tab", { name: tab, exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  // The loading skeleton is a table too, but without column names.
   await expect(
     page
-      .getByRole("table")
+      .getByRole("columnheader", { name: "Status", exact: true })
       .or(page.getByText("No orders found", { exact: true })),
   ).toBeVisible();
 }

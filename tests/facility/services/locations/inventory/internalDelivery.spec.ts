@@ -126,9 +126,10 @@ async function openDeliveries(
   await expect(
     page.getByRole("tab", { name: tab, exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  // The loading skeleton is a table too, but without column names.
   await expect(
     page
-      .getByRole("table")
+      .getByRole("columnheader", { name: "Status", exact: true })
       .or(page.getByText("No orders found", { exact: true })),
   ).toBeVisible();
 }
@@ -196,20 +197,30 @@ test.describe("Internal deliveries", () => {
       items: [{ productKnowledgeId: productKnowledge.id, quantity: 2 }],
     });
 
-    await page.goto(stockRequestUrl(pharmacy.id, stockRequest.id, "dispatch"));
-    await page.getByRole("link", { name: /^Create Delivery Order/ }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/deliveries/new\\?supplyOrder=${stockRequest.id}$`),
-    );
-    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
-      stockRequest.name,
-    );
-    await expect(page.getByRole("textbox", { name: /^Note/ })).toHaveValue(
-      `Needed for the morning run ${stamp}`,
-    );
-    const deliverTo = page.getByRole("combobox", { name: "Deliver To" });
-    await expect(deliverTo).toContainText(lab.name);
-    await expect(deliverTo).toBeDisabled();
+    await test.step("Create Delivery Order on the request opens the delivery form", async () => {
+      await page.goto(
+        stockRequestUrl(pharmacy.id, stockRequest.id, "dispatch"),
+      );
+      await page.getByRole("link", { name: /^Create Delivery Order/ }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/deliveries/new\\?supplyOrder=${stockRequest.id}$`),
+      );
+    });
+
+    await test.step("The form takes the request's name and note", async () => {
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+        stockRequest.name,
+      );
+      await expect(page.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+        `Needed for the morning run ${stamp}`,
+      );
+    });
+
+    await test.step("Deliver To is the requester and cannot be changed", async () => {
+      const deliverTo = page.getByRole("combobox", { name: "Deliver To" });
+      await expect(deliverTo).toContainText(lab.name);
+      await expect(deliverTo).toBeDisabled();
+    });
   });
 
   test("saving a delivered item takes it from the sender's stock and cancelling gives it back", async ({
@@ -333,36 +344,50 @@ test.describe("Internal deliveries", () => {
       note: "First note",
     });
     const newName = `E2E Edited delivery ${stamp}`;
-
-    await page.goto(internalDeliveryUrl(pharmacy.id, delivery.id, "dispatch"));
-    await page.getByRole("link", { name: /^Edit Order/ }).click();
-    await expect(
-      page.getByRole("heading", { name: /^Edit Delivery/ }),
-    ).toBeVisible();
     const name = page.getByRole("textbox", { name: "Name" });
-    await expect(name).toHaveValue(delivery.name);
-    await name.clear();
-    await page.getByRole("button", { name: /^Save\b/ }).click();
-    await expect(page.getByText("Name is required")).toBeVisible();
 
-    await name.fill(newName);
-    await page
-      .getByRole("textbox", { name: /^Note/ })
-      .fill(`Second note ${stamp}`);
-    await chooseAutocompleteOption(
-      page,
-      page.getByRole("combobox", { name: "Deliver To" }),
-      "Search location",
-      otherWard.name,
-    );
-    await page.getByRole("button", { name: /^Save\b/ }).click();
-    await expectToast(page, "Order updated successfully");
-    await expect(
-      page.getByRole("heading", { name: newName, exact: true }),
-    ).toBeVisible();
-    await expect(detailValue(page, "Note")).toHaveText(`Second note ${stamp}`);
-    await expect(detailValue(page, "Deliver To")).toHaveText(lab.name);
-    await expect(detailValue(page, "Status")).toHaveText("Draft");
+    await test.step("Edit Order opens the form with the saved name", async () => {
+      await page.goto(
+        internalDeliveryUrl(pharmacy.id, delivery.id, "dispatch"),
+      );
+      await page.getByRole("link", { name: /^Edit Order/ }).click();
+      await expect(
+        page.getByRole("heading", { name: /^Edit Delivery/ }),
+      ).toBeVisible();
+      await expect(name).toHaveValue(delivery.name);
+    });
+
+    await test.step("The name cannot be cleared", async () => {
+      await name.clear();
+      await page.getByRole("button", { name: /^Save\b/ }).click();
+      await expect(page.getByText("Name is required")).toBeVisible();
+    });
+
+    await test.step("Saving a new name, note and destination updates the name and note", async () => {
+      await name.fill(newName);
+      await page
+        .getByRole("textbox", { name: /^Note/ })
+        .fill(`Second note ${stamp}`);
+      await chooseAutocompleteOption(
+        page,
+        page.getByRole("combobox", { name: "Deliver To" }),
+        "Search location",
+        otherWard.name,
+      );
+      await page.getByRole("button", { name: /^Save\b/ }).click();
+      await expectToast(page, "Order updated successfully");
+      await expect(
+        page.getByRole("heading", { name: newName, exact: true }),
+      ).toBeVisible();
+      await expect(detailValue(page, "Note")).toHaveText(
+        `Second note ${stamp}`,
+      );
+    });
+
+    await test.step("The destination and the status stay as they were", async () => {
+      await expect(detailValue(page, "Deliver To")).toHaveText(lab.name);
+      await expect(detailValue(page, "Status")).toHaveText("Draft");
+    });
   });
 
   test("receiving moves stock to the receiver and abandoning gives it back", async ({
@@ -523,44 +548,59 @@ test.describe("Internal deliveries", () => {
     });
     expect(await locationStock(stock.productId, pharmacy.id)).toBe(5);
 
-    await page.goto(internalDeliveryUrl(pharmacy.id, delivery.id, "dispatch"));
-    await orderActionsMenu(page).click();
-    await expect(page.getByRole("menuitem")).toHaveText([
-      "Mark as entered in error",
-      "Mark as Abandoned",
-    ]);
-    await page
-      .getByRole("menuitem", { name: "Mark as entered in error" })
-      .click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText(
-      "Are you sure you want to mark this delivery order as entered in error?",
-    );
-    await dialog.getByRole("button", { name: "Confirm" }).click();
-    await expectToast(page, "Order successfully marked as Entered in Error");
-    await expect(detailValue(page, "Status")).toHaveText("Entered in Error");
-    await expect(
-      page.getByText(
-        "There are no active delivery items. Show cancelled items to view abandoned entries and entries marked in error.",
-      ),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Print/ })).toBeVisible();
-    for (const control of [/^Edit Order/, /^Mark as Approved/, /^Actions$/]) {
-      await expect(page.getByRole("button", { name: control })).toHaveCount(0);
-    }
-    await expect(page.getByRole("link", { name: /^Edit Order/ })).toHaveCount(
-      0,
-    );
-    await page
-      .getByRole("button", { name: "Show cancelled items (1)" })
-      .click();
-    await expect(itemRows(page, stock.productKnowledge.name)).toContainText(
-      "Entered in Error",
-    );
-    expect(await locationStock(stock.productId, pharmacy.id)).toBe(10);
-    await openDeliveries(page, "dispatch", "Completed");
-    await expect(orderRow(page, delivery.name)).toContainText(
-      "Entered in Error",
-    );
+    await test.step("Mark as entered in error asks for confirmation and cancels the delivery", async () => {
+      await page.goto(
+        internalDeliveryUrl(pharmacy.id, delivery.id, "dispatch"),
+      );
+      await orderActionsMenu(page).click();
+      await expect(page.getByRole("menuitem")).toHaveText([
+        "Mark as entered in error",
+        "Mark as Abandoned",
+      ]);
+      await page
+        .getByRole("menuitem", { name: "Mark as entered in error" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText(
+        "Are you sure you want to mark this delivery order as entered in error?",
+      );
+      await dialog.getByRole("button", { name: "Confirm" }).click();
+      await expectToast(page, "Order successfully marked as Entered in Error");
+      await expect(detailValue(page, "Status")).toHaveText("Entered in Error");
+    });
+
+    await test.step("The cancelled delivery can only be printed", async () => {
+      await expect(
+        page.getByText(
+          "There are no active delivery items. Show cancelled items to view abandoned entries and entries marked in error.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Print/ })).toBeVisible();
+      for (const control of [/^Edit Order/, /^Mark as Approved/, /^Actions$/]) {
+        await expect(page.getByRole("button", { name: control })).toHaveCount(
+          0,
+        );
+      }
+      await expect(page.getByRole("link", { name: /^Edit Order/ })).toHaveCount(
+        0,
+      );
+    });
+
+    await test.step("The item is cancelled and its stock is back at the sender", async () => {
+      await page
+        .getByRole("button", { name: "Show cancelled items (1)" })
+        .click();
+      await expect(itemRows(page, stock.productKnowledge.name)).toContainText(
+        "Entered in Error",
+      );
+      expect(await locationStock(stock.productId, pharmacy.id)).toBe(10);
+    });
+
+    await test.step("The sender lists it as completed", async () => {
+      await openDeliveries(page, "dispatch", "Completed");
+      await expect(orderRow(page, delivery.name)).toContainText(
+        "Entered in Error",
+      );
+    });
   });
 });

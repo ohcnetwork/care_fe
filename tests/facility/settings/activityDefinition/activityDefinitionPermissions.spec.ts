@@ -34,22 +34,28 @@ test.describe("Activity definition permissions (nurse)", () => {
       facilityId,
       `E2E AD category ${faker.string.alphanumeric(8)}`,
     );
-    await page.goto(newActivityDefinitionUrl(facilityId, category.slug));
-    await expect(
-      page.getByRole("heading", { name: "Create Activity Definition" }),
-    ).toBeVisible();
-    const data = await fillRequiredActivityDefinitionFields(page);
 
-    const refused = page.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        response.url().endsWith("/activity_definition/"),
-    );
-    await page.getByRole("button", { name: /^create$/i }).click();
-    expect((await refused).status()).toBe(403);
-    await expectToast(page, ACCESS_DENIED);
-    await expect(page).toHaveURL(/\/new$/);
-    expect(await findActivityDefinitions(facilityId, data.title)).toEqual([]);
+    const data =
+      await test.step("Open the create form and fill it", async () => {
+        await page.goto(newActivityDefinitionUrl(facilityId, category.slug));
+        await expect(
+          page.getByRole("heading", { name: "Create Activity Definition" }),
+        ).toBeVisible();
+        return fillRequiredActivityDefinitionFields(page);
+      });
+
+    await test.step("Create is refused and nothing is saved", async () => {
+      const refused = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith("/activity_definition/"),
+      );
+      await page.getByRole("button", { name: /^create$/i }).click();
+      expect((await refused).status()).toBe(403);
+      await expectToast(page, ACCESS_DENIED);
+      await expect(page).toHaveURL(/\/new$/);
+      expect(await findActivityDefinitions(facilityId, data.title)).toEqual([]);
+    });
   });
 
   test("Edit and Delete are offered to a nurse but both are refused", async ({

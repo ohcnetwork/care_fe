@@ -212,16 +212,22 @@ test.describe("Find an encounter's discussions", () => {
         `Hidden ${faker.string.alphanumeric(8)}`,
         { encounterId },
       );
-      await page.goto(notesUrl);
-      await expect(
-        page
-          .getByRole("alert")
-          .filter({ hasText: "You cannot access this discussion." }),
-      ).toBeVisible();
-      await expect(page.getByText(thread.title)).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: "New", exact: true }),
-      ).toHaveCount(0);
+
+      await test.step("Open the encounter's discussions", async () => {
+        await page.goto(notesUrl);
+      });
+
+      await test.step("Access is denied and nothing is listed", async () => {
+        await expect(
+          page
+            .getByRole("alert")
+            .filter({ hasText: "You cannot access this discussion." }),
+        ).toBeVisible();
+        await expect(page.getByText(thread.title)).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "New", exact: true }),
+        ).toHaveCount(0);
+      });
     });
   });
 });

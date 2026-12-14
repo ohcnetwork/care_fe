@@ -227,29 +227,37 @@ test.describe("Collect a specimen", () => {
       );
       const specimens = specimensSection(page);
 
-      await openServiceRequest(page, order);
-      await specimens
-        .getByRole("textbox", { name: "Specimen ID", exact: true })
-        .fill(newSpecimenId());
-      await specimens
-        .getByRole("spinbutton", { name: "Quantity", exact: true })
-        .fill("2");
-      const refused = page.waitForResponse(
-        (response) =>
-          response.url().includes("/create_specimen_from_definition/") &&
-          response.request().method() === "POST",
-      );
-      await specimens
-        .getByRole("button", { name: "Collect", exact: true })
-        .click();
-      expect((await refused).status()).toBe(403);
-      await expectToast(page, "Failed to update specimen");
-      await expect(specimens.getByText("0 of 1 collected")).toBeVisible();
-      const { specimens: saved } = await getServiceRequest(
-        facilityId,
-        order.id,
-      );
-      expect(saved).toEqual([]);
+      await test.step("Fill in a specimen", async () => {
+        await openServiceRequest(page, order);
+        await specimens
+          .getByRole("textbox", { name: "Specimen ID", exact: true })
+          .fill(newSpecimenId());
+        await specimens
+          .getByRole("spinbutton", { name: "Quantity", exact: true })
+          .fill("2");
+      });
+
+      await test.step("Collecting it is refused", async () => {
+        const refused = page.waitForResponse(
+          (response) =>
+            response.url().includes("/create_specimen_from_definition/") &&
+            response.request().method() === "POST",
+        );
+        await specimens
+          .getByRole("button", { name: "Collect", exact: true })
+          .click();
+        expect((await refused).status()).toBe(403);
+        await expectToast(page, "Failed to update specimen");
+      });
+
+      await test.step("No specimen is collected", async () => {
+        await expect(specimens.getByText("0 of 1 collected")).toBeVisible();
+        const { specimens: saved } = await getServiceRequest(
+          facilityId,
+          order.id,
+        );
+        expect(saved).toEqual([]);
+      });
     });
   });
 
@@ -262,19 +270,27 @@ test.describe("Collect a specimen", () => {
     const specimens = specimensSection(page);
     await completeServiceRequestViaApi(facilityId, order.id);
 
-    await openServiceRequest(page, order);
-    await expect(specimens.getByText("0 of 1 collected")).toBeVisible();
-    await expect(
-      specimens.getByRole("textbox", { name: "Specimen ID", exact: true }),
-    ).toBeDisabled();
-    await expect(
-      specimens.getByRole("spinbutton", { name: "Quantity", exact: true }),
-    ).toBeDisabled();
-    await expect(
-      specimens.getByRole("button", { name: "Collect", exact: true }),
-    ).toBeDisabled();
-    await expect(
-      specimens.getByRole("button", { name: "Scan with Camera", exact: true }),
-    ).toBeDisabled();
+    await test.step("Open the completed request", async () => {
+      await openServiceRequest(page, order);
+      await expect(specimens.getByText("0 of 1 collected")).toBeVisible();
+    });
+
+    await test.step("The collection controls are disabled", async () => {
+      await expect(
+        specimens.getByRole("textbox", { name: "Specimen ID", exact: true }),
+      ).toBeDisabled();
+      await expect(
+        specimens.getByRole("spinbutton", { name: "Quantity", exact: true }),
+      ).toBeDisabled();
+      await expect(
+        specimens.getByRole("button", { name: "Collect", exact: true }),
+      ).toBeDisabled();
+      await expect(
+        specimens.getByRole("button", {
+          name: "Scan with Camera",
+          exact: true,
+        }),
+      ).toBeDisabled();
+    });
   });
 });

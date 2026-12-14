@@ -115,24 +115,31 @@ test.describe("Check in", () => {
     request,
   }) => {
     const fixture = await bookedAppointment(request);
-    await page.goto(fixture.path);
-    await expect(appointmentStatus(page)).toHaveText("Booked");
-    await expect(checkInButton(page)).toBeEnabled();
 
-    await page.keyboard.press("c");
+    await test.step("Open the booked appointment", async () => {
+      await page.goto(fixture.path);
+      await expect(appointmentStatus(page)).toHaveText("Booked");
+      await expect(checkInButton(page)).toBeEnabled();
+    });
 
-    await expect(appointmentStatus(page)).toHaveText("Checked-In");
-    await expect(checkInButton(page)).toHaveCount(0);
-    // Checked-In is not final: the actions and the consultation remain.
-    await expect(actionsButton(page)).toBeVisible();
-    await expect(quickAction(page, "Start Consultation")).toBeVisible();
+    await test.step("Check in with the C shortcut", async () => {
+      await page.keyboard.press("c");
 
-    await page.reload();
-    await expect(appointmentStatus(page)).toHaveText("Checked-In");
-    await expect(checkInButton(page)).toHaveCount(0);
-    expect((await fixture.read()).status).toBe("checked_in");
-    // Checking in keeps the patient's place in the slot.
-    expect(await fixture.allocated()).toBe(1);
+      await expect(appointmentStatus(page)).toHaveText("Checked-In");
+      await expect(checkInButton(page)).toHaveCount(0);
+      // Checked-In is not final: the actions and the consultation remain.
+      await expect(actionsButton(page)).toBeVisible();
+      await expect(quickAction(page, "Start Consultation")).toBeVisible();
+    });
+
+    await test.step("The check-in is saved and keeps the slot", async () => {
+      await page.reload();
+      await expect(appointmentStatus(page)).toHaveText("Checked-In");
+      await expect(checkInButton(page)).toHaveCount(0);
+      expect((await fixture.read()).status).toBe("checked_in");
+      // Checking in keeps the patient's place in the slot.
+      expect(await fixture.allocated()).toBe(1);
+    });
   });
 });
 
@@ -145,23 +152,30 @@ test("check-in, fulfilled and no-show wait until a day before the slot", async (
     start: "10:00",
     end: "10:15",
   });
-  await page.goto(fixture.path);
-  await expect(appointmentStatus(page)).toHaveText("Booked");
 
-  await expect(checkInButton(page)).toBeDisabled();
-  const menu = await openActionsMenu(page);
-  await expect(
-    menu.getByRole("menuitem", { name: "Mark as Fulfilled", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    menu.getByRole("menuitem", { name: "Mark as no-show", exact: true }),
-  ).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await test.step("Open the booked appointment", async () => {
+    await page.goto(fixture.path);
+    await expect(appointmentStatus(page)).toHaveText("Booked");
+  });
 
-  // The consultation can only start from a day before the slot; a planned
-  // encounter can be created any time.
-  await expect(quickAction(page, "Start Consultation")).toHaveCount(0);
-  await expect(quickAction(page, "Create Planned Encounter")).toBeVisible();
+  await test.step("Check-in, fulfilled and no-show are disabled", async () => {
+    await expect(checkInButton(page)).toBeDisabled();
+    const menu = await openActionsMenu(page);
+    await expect(
+      menu.getByRole("menuitem", { name: "Mark as Fulfilled", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      menu.getByRole("menuitem", { name: "Mark as no-show", exact: true }),
+    ).toBeDisabled();
+    await page.keyboard.press("Escape");
+  });
+
+  await test.step("Only a planned encounter can be created", async () => {
+    // The consultation can only start from a day before the slot; a planned
+    // encounter can be created any time.
+    await expect(quickAction(page, "Start Consultation")).toHaveCount(0);
+    await expect(quickAction(page, "Create Planned Encounter")).toBeVisible();
+  });
 });
 
 test.describe("Mark as fulfilled", () => {
@@ -172,31 +186,42 @@ test.describe("Mark as fulfilled", () => {
     request,
   }) => {
     const fixture = await bookedAppointment(request);
-    await page.goto(fixture.path);
-    await expect(appointmentStatus(page)).toHaveText("Booked");
 
-    const menu = await openActionsMenu(page);
-    await menu
-      .getByRole("menuitem", { name: "Mark as Fulfilled", exact: true })
-      .click();
+    await test.step("Open the booked appointment", async () => {
+      await page.goto(fixture.path);
+      await expect(appointmentStatus(page)).toHaveText("Booked");
+    });
 
-    await expect(appointmentStatus(page)).toHaveText("Fulfilled");
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    // Fulfilled is final.
-    await expect(actionsButton(page)).toHaveCount(0);
-    await expect(checkInButton(page)).toHaveCount(0);
-    await expect(quickAction(page, "Start Consultation")).toHaveCount(0);
-    await expect(quickAction(page, "Create Planned Encounter")).toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: /Print Appointment$/ }),
-    ).toBeVisible();
+    await test.step("Mark it fulfilled from the actions menu", async () => {
+      const menu = await openActionsMenu(page);
+      await menu
+        .getByRole("menuitem", { name: "Mark as Fulfilled", exact: true })
+        .click();
+    });
 
-    await page.reload();
-    await expect(appointmentStatus(page)).toHaveText("Fulfilled");
-    await expect(actionsButton(page)).toHaveCount(0);
-    expect((await fixture.read()).status).toBe("fulfilled");
-    // A fulfilled appointment keeps its place in the slot.
-    expect(await fixture.allocated()).toBe(1);
+    await test.step("The appointment ends without a dialog", async () => {
+      await expect(appointmentStatus(page)).toHaveText("Fulfilled");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      // Fulfilled is final.
+      await expect(actionsButton(page)).toHaveCount(0);
+      await expect(checkInButton(page)).toHaveCount(0);
+      await expect(quickAction(page, "Start Consultation")).toHaveCount(0);
+      await expect(quickAction(page, "Create Planned Encounter")).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByRole("link", { name: /Print Appointment$/ }),
+      ).toBeVisible();
+    });
+
+    await test.step("The fulfilled status is saved and keeps the slot", async () => {
+      await page.reload();
+      await expect(appointmentStatus(page)).toHaveText("Fulfilled");
+      await expect(actionsButton(page)).toHaveCount(0);
+      expect((await fixture.read()).status).toBe("fulfilled");
+      // A fulfilled appointment keeps its place in the slot.
+      expect(await fixture.allocated()).toBe(1);
+    });
   });
 });
 
@@ -337,33 +362,42 @@ test("marking as entered in error asks for no note and ends the appointment", as
 }) => {
   const currentNote = `Booked twice by mistake ${faker.string.alphanumeric(6)}`;
   const fixture = await bookedAppointment(request, { note: currentNote });
-  await page.goto(fixture.path);
-  await expect(appointmentStatus(page)).toHaveText("Booked");
 
-  const menu = await openActionsMenu(page);
-  await menu
-    .getByRole("menuitem", { name: "Mark as entered in error", exact: true })
-    .click();
-  const dialog = page.getByRole("alertdialog", {
-    name: "Mark as entered in error",
+  await test.step("Open the booked appointment", async () => {
+    await page.goto(fixture.path);
+    await expect(appointmentStatus(page)).toHaveText("Booked");
   });
-  await expect(dialog.getByRole("alert")).toContainText(
-    "This action cannot be undone. The appointment will be marked as entered in error and removed from the system.",
-  );
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
 
-  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  await test.step("Confirm Mark as entered in error without a note", async () => {
+    const menu = await openActionsMenu(page);
+    await menu
+      .getByRole("menuitem", { name: "Mark as entered in error", exact: true })
+      .click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Mark as entered in error",
+    });
+    await expect(dialog.getByRole("alert")).toContainText(
+      "This action cannot be undone. The appointment will be marked as entered in error and removed from the system.",
+    );
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
 
-  await expectToast(page, "Appointment has been cancelled!");
-  await expect(appointmentStatus(page)).toHaveText("Entered in Error");
-  await expect(noteCard(page)).toContainText(currentNote);
-  await expect(actionsButton(page)).toHaveCount(0);
-  await expect(checkInButton(page)).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  });
 
-  await page.reload();
-  await expect(appointmentStatus(page)).toHaveText("Entered in Error");
-  expect((await fixture.read()).status).toBe("entered_in_error");
-  expect(await fixture.allocated()).toBe(0);
+  await test.step("The appointment ends and keeps its note", async () => {
+    await expectToast(page, "Appointment has been cancelled!");
+    await expect(appointmentStatus(page)).toHaveText("Entered in Error");
+    await expect(noteCard(page)).toContainText(currentNote);
+    await expect(actionsButton(page)).toHaveCount(0);
+    await expect(checkInButton(page)).toHaveCount(0);
+  });
+
+  await test.step("The status is saved and the slot is freed", async () => {
+    await page.reload();
+    await expect(appointmentStatus(page)).toHaveText("Entered in Error");
+    expect((await fixture.read()).status).toBe("entered_in_error");
+    expect(await fixture.allocated()).toBe(0);
+  });
 });
 
 test("an in-consultation appointment cannot be cancelled or marked as entered in error", async ({
@@ -379,39 +413,53 @@ test("an in-consultation appointment cannot be cancelled or marked as entered in
       facilityId: fixture.facilityId,
     },
   );
-  await page.goto(fixture.path);
-  await expect(appointmentStatus(page)).toHaveText("In-Consultation");
-  await expect(checkInButton(page)).toHaveCount(0);
 
-  const menu = await openActionsMenu(page);
-  await expect(
-    menu.getByRole("menuitem", { name: "Mark as Fulfilled", exact: true }),
-  ).toBeEnabled();
-  for (const absent of [
-    "Cancel Appointment",
-    "Reschedule",
-    "Mark as no-show",
-  ]) {
-    await expect(
-      menu.getByRole("menuitem", { name: absent, exact: true }),
-    ).toHaveCount(0);
-  }
+  await test.step("Open the in-consultation appointment", async () => {
+    await page.goto(fixture.path);
+    await expect(appointmentStatus(page)).toHaveText("In-Consultation");
+    await expect(checkInButton(page)).toHaveCount(0);
+  });
 
-  // Mark as entered in error is still offered, but Care refuses it.
-  await menu
-    .getByRole("menuitem", { name: "Mark as entered in error", exact: true })
-    .click();
-  await page
-    .getByRole("alertdialog", { name: "Mark as entered in error" })
-    .getByRole("button", { name: "Confirm", exact: true })
-    .click();
-  await expectToast(page, "You cannot cancel an appointment In-Consultation");
+  const menu =
+    await test.step("The actions menu offers no cancel, reschedule or no-show", async () => {
+      const actions = await openActionsMenu(page);
+      await expect(
+        actions.getByRole("menuitem", {
+          name: "Mark as Fulfilled",
+          exact: true,
+        }),
+      ).toBeEnabled();
+      for (const absent of [
+        "Cancel Appointment",
+        "Reschedule",
+        "Mark as no-show",
+      ]) {
+        await expect(
+          actions.getByRole("menuitem", { name: absent, exact: true }),
+        ).toHaveCount(0);
+      }
+      return actions;
+    });
 
-  await page.reload();
-  await expect(appointmentStatus(page)).toHaveText("In-Consultation");
-  await expect(actionsButton(page)).toBeVisible();
-  expect((await fixture.read()).status).toBe("in_consultation");
-  expect(await fixture.allocated()).toBe(1);
+  await test.step("Care refuses Mark as entered in error", async () => {
+    // Mark as entered in error is still offered, but Care refuses it.
+    await menu
+      .getByRole("menuitem", { name: "Mark as entered in error", exact: true })
+      .click();
+    await page
+      .getByRole("alertdialog", { name: "Mark as entered in error" })
+      .getByRole("button", { name: "Confirm", exact: true })
+      .click();
+    await expectToast(page, "You cannot cancel an appointment In-Consultation");
+  });
+
+  await test.step("The appointment stays in consultation", async () => {
+    await page.reload();
+    await expect(appointmentStatus(page)).toHaveText("In-Consultation");
+    await expect(actionsButton(page)).toBeVisible();
+    expect((await fixture.read()).status).toBe("in_consultation");
+    expect(await fixture.allocated()).toBe(1);
+  });
 });
 
 test("an Administrator can open the appointment but gets no status actions", async ({
@@ -423,10 +471,15 @@ test("an Administrator can open the appointment but gets no status actions", asy
   const administrator = await createRoleUser({ role: "Administrator" });
   const { context, page } = await newSignedInPage(browser, administrator);
   try {
-    await page.goto(fixture.path);
-    await expect(appointmentStatus(page)).toHaveText("Booked");
-    await expect(checkInButton(page)).toHaveCount(0);
-    await expect(actionsButton(page)).toHaveCount(0);
+    await test.step("Open the appointment as an Administrator", async () => {
+      await page.goto(fixture.path);
+      await expect(appointmentStatus(page)).toHaveText("Booked");
+    });
+
+    await test.step("Check-in and the actions menu are not offered", async () => {
+      await expect(checkInButton(page)).toHaveCount(0);
+      await expect(actionsButton(page)).toHaveCount(0);
+    });
   } finally {
     await context.close();
   }

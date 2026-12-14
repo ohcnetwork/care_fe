@@ -232,27 +232,31 @@ test("refuses an exception over a booked slot", async ({ page, request }) => {
     slot.id,
     await createTestPatient("Exception booking"),
   );
-  await page.goto(
-    `${fixture.path}?tab=exceptions&sheet=add_exception&valid_from=${day}&valid_to=${day}`,
-  );
   const sheet = exceptionSheet(page);
-  await sheet
-    .getByRole("textbox", { name: "Reason *" })
-    .fill(`Meeting ${faker.string.alphanumeric(6)}`);
-  // The booked slot starts at 09:00, inside the exception.
-  await sheet.getByRole("textbox", { name: "From *" }).fill("08:00");
-  await sheet.getByRole("textbox", { name: "To *" }).fill("09:30");
-  await sheet
-    .getByRole("button", { name: "Confirm Unavailability", exact: true })
-    .click();
 
-  await expectToast(page, "There are bookings during this exception");
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByText(NO_EXCEPTIONS, { exact: true })).toBeVisible();
-  // The booking and the other slots are untouched.
-  expect(await slotAllocated(request, fixture.schedule, slot.id)).toBe(1);
-  expect(await fixture.slots()).toHaveLength(4);
+  await test.step("An exception over the booked slot is refused", async () => {
+    await page.goto(
+      `${fixture.path}?tab=exceptions&sheet=add_exception&valid_from=${day}&valid_to=${day}`,
+    );
+    await sheet
+      .getByRole("textbox", { name: "Reason *" })
+      .fill(`Meeting ${faker.string.alphanumeric(6)}`);
+    // The booked slot starts at 09:00, inside the exception.
+    await sheet.getByRole("textbox", { name: "From *" }).fill("08:00");
+    await sheet.getByRole("textbox", { name: "To *" }).fill("09:30");
+    await sheet
+      .getByRole("button", { name: "Confirm Unavailability", exact: true })
+      .click();
+    await expectToast(page, "There are bookings during this exception");
+    await expect(sheet).toBeVisible();
+  });
+
+  await test.step("No exception is added; the booking and the slots are untouched", async () => {
+    await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByText(NO_EXCEPTIONS, { exact: true })).toBeVisible();
+    expect(await slotAllocated(request, fixture.schedule, slot.id)).toBe(1);
+    expect(await fixture.slots()).toHaveLength(4);
+  });
 });
 
 test("removes an exception, and its slots come back", async ({
@@ -269,27 +273,33 @@ test("removes an exception, and its slots come back", async ({
     endTime: "10:00",
   });
   expect(await fixture.slots()).toHaveLength(2);
-  await page.goto(fixture.path);
-  await showScheduleMonth(page, day);
-  await showScheduleTab(page, "Exceptions");
   const card = exceptionCard(page, reason);
-  await expect(card).toContainText(`9:30 AM - 10 AM on ${cardDate(day)}`);
 
-  await card.getByRole("button", { name: "Remove", exact: true }).click();
-  const dialog = confirmRemovalDialog(page);
-  await expect(dialog.getByRole("alert")).toContainText(
-    "This will permanently remove the exception and cannot be undone",
-  );
-  await dialog.getByRole("button", { name: /^Delete/ }).click();
+  await test.step("The Exceptions tab lists the exception", async () => {
+    await page.goto(fixture.path);
+    await showScheduleMonth(page, day);
+    await showScheduleTab(page, "Exceptions");
+    await expect(card).toContainText(`9:30 AM - 10 AM on ${cardDate(day)}`);
+  });
 
-  await expectToast(page, "Exception deleted");
-  await expect(card).toHaveCount(0);
-  await expect(page.getByText(NO_EXCEPTIONS, { exact: true })).toBeVisible();
+  await test.step("Remove deletes it after confirming", async () => {
+    await card.getByRole("button", { name: "Remove", exact: true }).click();
+    const dialog = confirmRemovalDialog(page);
+    await expect(dialog.getByRole("alert")).toContainText(
+      "This will permanently remove the exception and cannot be undone",
+    );
+    await dialog.getByRole("button", { name: /^Delete/ }).click();
+    await expectToast(page, "Exception deleted");
+    await expect(card).toHaveCount(0);
+    await expect(page.getByText(NO_EXCEPTIONS, { exact: true })).toBeVisible();
+  });
 
-  const popup = await openCalendarDay(page, day);
-  await expect(popup).toContainText("4 slots of 15 mins.");
-  await expect(popup).not.toContainText("Exception:");
-  expect(await fixture.slots()).toHaveLength(4);
+  await test.step("Its slots come back", async () => {
+    const popup = await openCalendarDay(page, day);
+    await expect(popup).toContainText("4 slots of 15 mins.");
+    await expect(popup).not.toContainText("Exception:");
+    expect(await fixture.slots()).toHaveLength(4);
+  });
 });
 
 test("lists only the exceptions of the month on the calendar", async ({
@@ -383,36 +393,44 @@ test("a user without Can Create on Schedule sees the schedule but cannot change 
     timezoneId: FACILITY_TIME_ZONE,
   });
   try {
-    await page.goto(fixture.path);
-    await showScheduleMonth(page, day);
-    const card = templateCard(page, fixture.schedule.name);
-    await expect(card).toBeVisible();
-    await expect(scheduleButton(page, "Create Template")).toHaveCount(0);
-    await expect(
-      card.getByRole("button", { name: "Edit Schedule Template" }),
-    ).toHaveCount(0);
-    await expect(
-      card.getByRole("button", { name: "Manage Charges" }),
-    ).toHaveCount(0);
-    const popup = await openCalendarDay(page, day);
-    await expect(
-      popup.getByRole("button", { name: "Add Exception", exact: true }),
-    ).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await test.step("The schedule shows without template or exception actions", async () => {
+      await page.goto(fixture.path);
+      await showScheduleMonth(page, day);
+      const card = templateCard(page, fixture.schedule.name);
+      await expect(card).toBeVisible();
+      await expect(scheduleButton(page, "Create Template")).toHaveCount(0);
+      await expect(
+        card.getByRole("button", { name: "Edit Schedule Template" }),
+      ).toHaveCount(0);
+      await expect(
+        card.getByRole("button", { name: "Manage Charges" }),
+      ).toHaveCount(0);
+      const popup = await openCalendarDay(page, day);
+      await expect(
+        popup.getByRole("button", { name: "Add Exception", exact: true }),
+      ).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    });
 
-    await showScheduleTab(page, "Exceptions");
-    await expect(scheduleButton(page, "Add Exception")).toHaveCount(0);
-    // Remove shows for everyone; the backend refuses it.
-    const exception = exceptionCard(page, reason);
-    await exception
-      .getByRole("button", { name: "Remove", exact: true })
-      .click();
-    await confirmRemovalDialog(page)
-      .getByRole("button", { name: /^Delete/ })
-      .click();
-    await expectToast(page, "You do not have permission to update schedule");
-    await page.reload();
-    await expect(exceptionCard(page, reason)).toBeVisible();
+    await test.step("The Exceptions tab has no Add Exception", async () => {
+      await showScheduleTab(page, "Exceptions");
+      await expect(scheduleButton(page, "Add Exception")).toHaveCount(0);
+    });
+
+    await test.step("Remove shows for everyone; the backend refuses it", async () => {
+      const exception = exceptionCard(page, reason);
+      await exception
+        .getByRole("button", { name: "Remove", exact: true })
+        .click();
+      await confirmRemovalDialog(page)
+        .getByRole("button", { name: /^Delete/ })
+        .click();
+      await expectToast(page, "You do not have permission to update schedule");
+      await page.reload();
+      // The reload opens the calendar on the current month again.
+      await showScheduleMonth(page, day);
+      await expect(exception).toBeVisible();
+    });
   } finally {
     await context.close();
   }

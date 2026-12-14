@@ -111,15 +111,20 @@ test.describe("Settle and close an account", () => {
       await expect(dialog.getByText(HELP.baddebt)).toBeVisible();
     });
 
-    await dialog.getByRole("button", { name: "Close Account" }).click();
-    await expectToast(page, "Account closed successfully");
-    await expect(dialog).toBeHidden();
+    await test.step("Close the account", async () => {
+      await dialog.getByRole("button", { name: "Close Account" }).click();
+      await expectToast(page, "Account closed successfully");
+      await expect(dialog).toBeHidden();
+    });
 
     await test.step("The account is Inactive and offers no billing actions", async () => {
       const { settleClose, createInvoice, advanceReceipt } =
         accountBillingActions(page);
       await expect(accountField(page, "Status")).toHaveText("Inactive");
-      await expect(accountField(page, "End date")).toHaveText(accountDate());
+      const { service_period } = await getAccount(facilityId, account.id);
+      await expect(accountField(page, "End date")).toHaveText(
+        accountDate(service_period.end!),
+      );
       await expect(settleClose).toHaveCount(0);
       await expect(createInvoice).toHaveCount(0);
       await expect(advanceReceipt).toHaveCount(0);
@@ -139,10 +144,12 @@ test.describe("Settle and close an account", () => {
       await expect(dialog).toHaveCount(0);
     });
 
-    const saved = await getAccount(facilityId, account.id);
-    expect(saved.status).toBe("inactive");
-    expect(saved.billing_status).toBe("closed_baddebt");
-    expect(saved.service_period.end).toBeTruthy();
+    await test.step("The account is saved as closed bad debt", async () => {
+      const saved = await getAccount(facilityId, account.id);
+      expect(saved.status).toBe("inactive");
+      expect(saved.billing_status).toBe("closed_baddebt");
+      expect(saved.service_period.end).toBeTruthy();
+    });
   });
 
   test("defaults to Closed Completed for a settled account and leaves the active list", async ({
@@ -154,16 +161,23 @@ test.describe("Settle and close an account", () => {
     });
 
     await openAccountPage(page, facilityId, account);
-    await accountBillingActions(page).settleClose.click();
     const dialog = closeAccountDialog(page);
-    await expect(dialog.getByRole("combobox")).toHaveText("Closed Completed");
-    await expect(dialog.getByText(HELP.completed)).toBeVisible();
-    await expect(dialog.getByText(DUES_WARNING)).toHaveCount(0);
-    await expect(dialog.getByText(PENDING_ITEMS_WARNING)).toHaveCount(0);
 
-    await dialog.getByRole("button", { name: "Close Account" }).click();
-    await expectToast(page, "Account closed successfully");
-    await expect(accountField(page, "Status")).toHaveText("Inactive");
+    await test.step("A settled account defaults to Closed Completed without warnings", async () => {
+      await accountBillingActions(page).settleClose.click();
+      await expect(dialog.getByRole("combobox")).toHaveText("Closed Completed");
+      await expect(dialog.getByText(HELP.completed)).toBeVisible();
+      await expect(dialog.getByText(DUES_WARNING)).toHaveCount(0);
+      await expect(dialog.getByText(PENDING_ITEMS_WARNING)).toHaveCount(0);
+    });
+
+    await test.step("Close the account", async () => {
+      await dialog.getByRole("button", { name: "Close Account" }).click();
+      await expectToast(page, "Account closed successfully");
+      await expect(accountField(page, "Status")).toHaveText("Inactive");
+    });
+
+    const saved = await getAccount(facilityId, account.id);
 
     await test.step("The default (Active) list no longer shows it", async () => {
       await openAccountListForPatient(page, facilityId, patient, "active");
@@ -176,13 +190,14 @@ test.describe("Settle and close an account", () => {
       await expectRowCells(page.getByRole("table"), row, {
         "Account Status": "Inactive",
         "Billing Status": "Closed Completed",
-        Period: `${accountDate()} - ${accountDate()}`,
+        Period: `${accountDate(saved.service_period.start!)} - ${accountDate(saved.service_period.end!)}`,
       });
     });
 
-    const saved = await getAccount(facilityId, account.id);
-    expect(saved.status).toBe("inactive");
-    expect(saved.billing_status).toBe("closed_completed");
+    await test.step("The account is saved as closed completed", async () => {
+      expect(saved.status).toBe("inactive");
+      expect(saved.billing_status).toBe("closed_completed");
+    });
   });
 });
 
@@ -196,18 +211,22 @@ test.describe("Settle and close an account without Can Update Account", () => {
     });
 
     await openAccountPage(page, facilityId, account);
-    // Settle & Close shows, but saving is refused.
-    await accountBillingActions(page).settleClose.click();
-    const dialog = closeAccountDialog(page);
-    await dialog.getByRole("button", { name: "Close Account" }).click();
-    await expectToast(page, "You are not authorized to update accounts");
 
-    await page.reload();
-    await expect(accountField(page, "Status")).toHaveText("Active");
-    await expect(accountField(page, "End date")).toHaveText("Ongoing");
-    await expect(billingStep(page, "Open")).toHaveText(/Open/);
-    const saved = await getAccount(facilityId, account.id);
-    expect(saved.status).toBe("active");
-    expect(saved.billing_status).toBe("open");
+    await test.step("Settle & Close shows, but saving is refused", async () => {
+      await accountBillingActions(page).settleClose.click();
+      const dialog = closeAccountDialog(page);
+      await dialog.getByRole("button", { name: "Close Account" }).click();
+      await expectToast(page, "You are not authorized to update accounts");
+    });
+
+    await test.step("The account stays Active and Open", async () => {
+      await page.reload();
+      await expect(accountField(page, "Status")).toHaveText("Active");
+      await expect(accountField(page, "End date")).toHaveText("Ongoing");
+      await expect(billingStep(page, "Open")).toHaveText(/Open/);
+      const saved = await getAccount(facilityId, account.id);
+      expect(saved.status).toBe("active");
+      expect(saved.billing_status).toBe("open");
+    });
   });
 });

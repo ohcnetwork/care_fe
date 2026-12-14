@@ -171,41 +171,51 @@ test.describe("Dispense from an encounter", () => {
           quantity: 5,
         });
 
-        const panel = await openDispenseHistory(page);
-        const drawer = await openDrawer(page, panel, dispensary);
-        const row = await addItem(page, drawer, medicine);
-        // The quantity shows once the lot is picked.
-        await expect(row.getByRole("spinbutton")).toHaveValue("1");
-        await drawer.getByRole("button", { name: /^Confirm Dispense/ }).click();
+        const { panel, drawer } =
+          await test.step("Dispense the medicine", async () => {
+            const panel = await openDispenseHistory(page);
+            const drawer = await openDrawer(page, panel, dispensary);
+            const row = await addItem(page, drawer, medicine);
+            // The quantity shows once the lot is picked.
+            await expect(row.getByRole("spinbutton")).toHaveValue("1");
+            await drawer
+              .getByRole("button", { name: /^Confirm Dispense/ })
+              .click();
+            return { panel, drawer };
+          });
 
-        // Only a pharmacist may complete the order; the items are dispensed.
-        const toasts = page.locator("li[data-sonner-toast]");
-        await expect(
-          toasts.filter({ hasText: "Items dispensed successfully" }),
-        ).toBeVisible();
-        await expect(
-          toasts.filter({
-            hasText: "You do not have permission to update dispense order",
-          }),
-        ).toBeVisible();
-        await expect(drawer).toBeHidden();
+        await test.step("The items are dispensed, but completing the order is refused", async () => {
+          // Only a pharmacist may complete the order; the items are dispensed.
+          const toasts = page.locator("li[data-sonner-toast]");
+          await expect(
+            toasts.filter({ hasText: "Items dispensed successfully" }),
+          ).toBeVisible();
+          await expect(
+            toasts.filter({
+              hasText: "You do not have permission to update dispense order",
+            }),
+          ).toBeVisible();
+          await expect(drawer).toBeHidden();
+        });
 
-        await expect(orderLinks(panel)).toHaveCount(1);
-        await expect(panel).toContainText(`${dispensary.name}Draft`);
-        // The dispense itself is Completed.
-        await expect
-          .poll(async () => (await panel.innerText()).replace(/\s+/g, " "))
-          .toContain(` ${medicine.productKnowledge.name} Batch: `);
-        await expect
-          .poll(async () => (await panel.innerText()).replace(/\s+/g, " "))
-          .toMatch(/ 1 Completed$/);
-        expect(await stockOf(medicine)).toBe(4);
-        const orderId = (await orderLinks(panel).getAttribute("href"))!
-          .split("/")
-          .at(-1)!;
-        expect((await getDispenseOrder(facilityId, orderId)).status).toBe(
-          "draft",
-        );
+        await test.step("The order stays in Draft with a completed dispense", async () => {
+          await expect(orderLinks(panel)).toHaveCount(1);
+          await expect(panel).toContainText(`${dispensary.name}Draft`);
+          // The dispense itself is Completed.
+          await expect
+            .poll(async () => (await panel.innerText()).replace(/\s+/g, " "))
+            .toContain(` ${medicine.productKnowledge.name} Batch: `);
+          await expect
+            .poll(async () => (await panel.innerText()).replace(/\s+/g, " "))
+            .toMatch(/ 1 Completed$/);
+          expect(await stockOf(medicine)).toBe(4);
+          const orderId = (await orderLinks(panel).getAttribute("href"))!
+            .split("/")
+            .at(-1)!;
+          expect((await getDispenseOrder(facilityId, orderId)).status).toBe(
+            "draft",
+          );
+        });
       });
     });
   }
@@ -327,13 +337,19 @@ test.describe("Dispense from an encounter", () => {
 
   test("a completed encounter has no Dispense button", async ({ page }) => {
     await setEncounterStatus(encounterId, "completed");
-    const panel = await openDispenseHistory(page);
-    await expect(
-      panel.getByText("No dispense history found", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Dispense", exact: true }),
-    ).toHaveCount(0);
+
+    const panel =
+      await test.step("Open the completed encounter's dispense history", async () =>
+        openDispenseHistory(page));
+
+    await test.step("The history offers no Dispense", async () => {
+      await expect(
+        panel.getByText("No dispense history found", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        panel.getByRole("button", { name: "Dispense", exact: true }),
+      ).toHaveCount(0);
+    });
   });
 
   test.describe("as a nurse", () => {

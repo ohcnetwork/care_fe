@@ -580,53 +580,75 @@ test.describe("Immunization schedule from a closed encounter", () => {
   test("a dose for a recommendation from a closed encounter is saved but the recommendation stays due", async ({
     page,
   }) => {
-    await page.goto(
-      immunizationsTabUrl(facilityId, patientId, openEncounterId),
-    );
-    const sheet = await openRecordDose(page, "Dose 1 of 2");
-    await expect(
-      sheet.getByRole("checkbox", {
-        name: "Mark the recommendation as complete",
-      }),
-    ).toBeChecked();
-    await sheet.getByRole("button", { name: "Save immunization" }).click();
+    const sheet =
+      await test.step("Open Record dose for the recommendation", async () => {
+        await page.goto(
+          immunizationsTabUrl(facilityId, patientId, openEncounterId),
+        );
+        return openRecordDose(page, "Dose 1 of 2");
+      });
 
-    await expectToast(
-      page,
-      "The immunization was recorded, but its recommendation could not be marked complete.",
-    );
-    await expectToast(page, "Access denied to immunization recommendations");
-    await expectToast(page, "Immunization recorded");
-    await expect(sheet).toBeHidden();
-    await expect(
-      rowBadge(administeredList(page).getByRole("listitem", { name: VACCINE })),
-    ).toHaveText("Completed");
-    await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText("Due");
-    await expect(recordDoseButton(page, "Dose 1 of 2")).toBeVisible();
+    await test.step("Record the dose with Mark the recommendation as complete", async () => {
+      await expect(
+        sheet.getByRole("checkbox", {
+          name: "Mark the recommendation as complete",
+        }),
+      ).toBeChecked();
+      await sheet.getByRole("button", { name: "Save immunization" }).click();
 
-    const records = await listRecords(patientId);
-    expect(records.results.map((record) => record.recommendation)).toEqual([
-      recommendation.id,
-    ]);
-    expect(
-      (await getRecommendation(patientId, recommendation.id)).forecast_status,
-    ).toBe("due");
+      await expectToast(
+        page,
+        "The immunization was recorded, but its recommendation could not be marked complete.",
+      );
+      await expectToast(page, "Access denied to immunization recommendations");
+      await expectToast(page, "Immunization recorded");
+      await expect(sheet).toBeHidden();
+      await expect(
+        rowBadge(
+          administeredList(page).getByRole("listitem", { name: VACCINE }),
+        ),
+      ).toHaveText("Completed");
+    });
+
+    await test.step("The recommendation stays due", async () => {
+      await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
+        "Due",
+      );
+      await expect(recordDoseButton(page, "Dose 1 of 2")).toBeVisible();
+
+      const records = await listRecords(patientId);
+      expect(records.results.map((record) => record.recommendation)).toEqual([
+        recommendation.id,
+      ]);
+      expect(
+        (await getRecommendation(patientId, recommendation.id)).forecast_status,
+      ).toBe("due");
+    });
   });
 
   test("a status change on a recommendation from a closed encounter is refused", async ({
     page,
   }) => {
-    await page.goto(
-      immunizationsTabUrl(facilityId, patientId, openEncounterId),
-    );
-    await chooseForecastStatus(page, "Dose 1 of 2", "Immune");
-    await expectToast(page, "Access denied to immunization recommendations");
-    await expect(page.getByText("Recommendation updated")).toHaveCount(0);
-    await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText("Due");
-    await page.reload();
-    await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText("Due");
-    expect(
-      (await getRecommendation(patientId, recommendation.id)).forecast_status,
-    ).toBe("due");
+    await test.step("Choosing Immune is refused", async () => {
+      await page.goto(
+        immunizationsTabUrl(facilityId, patientId, openEncounterId),
+      );
+      await chooseForecastStatus(page, "Dose 1 of 2", "Immune");
+      await expectToast(page, "Access denied to immunization recommendations");
+      await expect(page.getByText("Recommendation updated")).toHaveCount(0);
+      await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
+        "Due",
+      );
+    });
+
+    await test.step("After a reload the recommendation is still due", async () => {
+      await page.reload();
+      await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
+        "Due",
+      );
+      expect(
+        (await getRecommendation(patientId, recommendation.id)).forecast_status,
+      ).toBe("due");
+    });
   });
 });

@@ -50,10 +50,11 @@ test.describe("Payment Reconciliation", () => {
     await gotoPaymentPage(
       page,
       `/facility/${facilityId}/billing/account/${account.id}`,
+      () =>
+        expect(
+          page.getByRole("button", { name: /Advance\/Receipt/ }),
+        ).toBeVisible(),
     );
-    await expect(
-      page.getByRole("button", { name: /Advance\/Receipt/ }),
-    ).toBeVisible();
   });
 
   test("an advance payment shows on the Payments tab and raises Total Paid", async ({
@@ -112,9 +113,11 @@ test.describe("Payment Reconciliation", () => {
       );
     });
 
-    expect(Number((await getAccount(facilityId, account.id)).total_paid)).toBe(
-      1234,
-    );
+    await test.step("The account's Total Paid is saved", async () => {
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(1234);
+    });
   });
 
   test("should open record payment dialog using keyboard shortcut C", async ({
@@ -175,21 +178,26 @@ test.describe("Payment Reconciliation", () => {
 
   test("rejects cash received below the amount paid", async ({ page }) => {
     const sheet = await openAdvanceSheet(page);
-    await paymentRadio(sheet, "payment-method", "cash").click();
-    await selectPaymentLocation(page, sheet);
-    await sheet.getByLabel("Amount Paid").fill("100");
-    await sheet.getByLabel("Amount Received").fill("50");
-    await sheet.getByRole("button", { name: "Record Payment" }).click();
 
-    await expect(
-      sheet.getByText("Tender amount cannot be less than payment amount"),
-    ).toBeVisible();
-    await expect(sheet.getByText("Payment Recorded Successfully!")).toHaveCount(
-      0,
-    );
-    expect(Number((await getAccount(facilityId, account.id)).total_paid)).toBe(
-      0,
-    );
+    await test.step("Record 100 in cash with 50 received", async () => {
+      await paymentRadio(sheet, "payment-method", "cash").click();
+      await selectPaymentLocation(page, sheet);
+      await sheet.getByLabel("Amount Paid").fill("100");
+      await sheet.getByLabel("Amount Received").fill("50");
+      await sheet.getByRole("button", { name: "Record Payment" }).click();
+    });
+
+    await test.step("The form refuses it and nothing is paid", async () => {
+      await expect(
+        sheet.getByText("Tender amount cannot be less than payment amount"),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText("Payment Recorded Successfully!"),
+      ).toHaveCount(0);
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(0);
+    });
   });
 
   test("keeps the cash payment sheet usable while an amount is partial input", async ({
@@ -251,20 +259,26 @@ test.describe("Payment Reconciliation", () => {
       await closeSuccessView(page);
     };
 
-    const first = await openAdvanceSheet(page);
-    await selectPaymentLocation(page, first);
-    await pay("300", "500");
+    await test.step("Record a first payment at the location", async () => {
+      const first = await openAdvanceSheet(page);
+      await selectPaymentLocation(page, first);
+      await pay("300", "500");
+    });
 
-    const second = await openAdvanceSheet(page);
-    await expect(locationTrigger(second)).toContainText(PAYMENT_LOCATION);
-    await pay("45", "45");
+    await test.step("The second payment reuses the location", async () => {
+      const second = await openAdvanceSheet(page);
+      await expect(locationTrigger(second)).toContainText(PAYMENT_LOCATION);
+      await pay("45", "45");
+    });
 
-    await expect(
-      page.getByText("Total Paid", { exact: true }).locator(".."),
-    ).toContainText(inr(345));
-    expect(Number((await getAccount(facilityId, account.id)).total_paid)).toBe(
-      345,
-    );
+    await test.step("Total Paid counts both payments", async () => {
+      await expect(
+        page.getByText("Total Paid", { exact: true }).locator(".."),
+      ).toContainText(inr(345));
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(345);
+    });
   });
 });
 
@@ -290,28 +304,33 @@ test.describe("Advance payments on closed accounts", () => {
       );
       await page.goto(`/facility/${facilityId}/billing/account/${account.id}`);
       await expect(page.getByText(account.name, { exact: true })).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: /Advance\/Receipt/ }),
-      ).toHaveCount(0);
-      await page.keyboard.press("c");
-      await expect(collectPaymentSheet(page)).toHaveCount(0);
 
-      // The more-options (⋮) menu has no accessible name; inactive accounts
-      // don't show it at all.
-      const more = page.locator(
-        "[data-slot='dropdown-menu-trigger']:has(svg.lucide-ellipsis-vertical)",
-      );
-      if (closed.status === "inactive") {
-        await expect(more).toHaveCount(0);
-      } else {
-        await more.click();
+      await test.step("Neither the button nor C opens the payment sheet", async () => {
         await expect(
-          page.getByRole("menuitem", { name: /Transfer Payment/ }),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("menuitem", { name: "Record Credit Note" }),
+          page.getByRole("button", { name: /Advance\/Receipt/ }),
         ).toHaveCount(0);
-      }
+        await page.keyboard.press("c");
+        await expect(collectPaymentSheet(page)).toHaveCount(0);
+      });
+
+      await test.step("The more-options menu offers no credit note", async () => {
+        // The more-options (⋮) menu has no accessible name; inactive accounts
+        // don't show it at all.
+        const more = page.locator(
+          "[data-slot='dropdown-menu-trigger']:has(svg.lucide-ellipsis-vertical)",
+        );
+        if (closed.status === "inactive") {
+          await expect(more).toHaveCount(0);
+        } else {
+          await more.click();
+          await expect(
+            page.getByRole("menuitem", { name: /Transfer Payment/ }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("menuitem", { name: "Record Credit Note" }),
+          ).toHaveCount(0);
+        }
+      });
     });
   }
 });

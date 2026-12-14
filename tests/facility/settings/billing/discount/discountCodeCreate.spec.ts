@@ -54,23 +54,27 @@ test.describe("Discount Code Settings", () => {
       .filter({ has: page.getByText("Facility", { exact: true }) });
 
   test("validate required Code field", async ({ page }) => {
-    await page.getByRole("button", { name: "Create Discount Code" }).click();
     const sheet = createSheet(page);
     const save = sheet.getByRole("button", { name: "Save" });
 
-    // Save stays disabled until a field changes.
-    await expect(save).toBeDisabled();
-    await sheet.getByRole("textbox", { name: "Name" }).fill(discountName);
-    await expect(save).toBeEnabled();
-    await save.click();
+    await test.step("Save stays disabled until a field changes", async () => {
+      await page.getByRole("button", { name: "Create Discount Code" }).click();
+      await expect(save).toBeDisabled();
+      await sheet.getByRole("textbox", { name: "Name" }).fill(discountName);
+      await expect(save).toBeEnabled();
+    });
 
-    const codeField = sheet.getByRole("textbox", { name: "Code" });
-    await expect(codeField).toHaveAttribute("aria-invalid", "true");
-    await expect(getFieldErrorMessage(codeField)).toHaveText(
-      "This field is required",
-    );
-    await expect(sheet).toBeVisible();
-    expect((await getBillingSettings(facilityId)).discount_codes).toEqual([]);
+    await test.step("Saving without a code is refused", async () => {
+      await save.click();
+
+      const codeField = sheet.getByRole("textbox", { name: "Code" });
+      await expect(codeField).toHaveAttribute("aria-invalid", "true");
+      await expect(getFieldErrorMessage(codeField)).toHaveText(
+        "This field is required",
+      );
+      await expect(sheet).toBeVisible();
+      expect((await getBillingSettings(facilityId)).discount_codes).toEqual([]);
+    });
   });
 
   test("create discount code and search", async ({ page }) => {
@@ -168,19 +172,24 @@ test("refuses to save a code until the facility has a discount configuration", a
 }) => {
   const facilityId = await createBillingSettingsFacility(request);
   const code = discountCode("Too early");
-  await page.goto(`/facility/${facilityId}/settings/billing/discount_codes`);
-  await page.getByRole("button", { name: "Create Discount Code" }).click();
-  const sheet = page.getByRole("dialog", { name: "Create Discount Code" });
-  await sheet.getByRole("textbox", { name: "Name" }).fill(code.display);
-  await sheet.getByRole("textbox", { name: "Code" }).fill(code.code);
-  await sheet.getByRole("button", { name: "Save" }).click();
 
-  // One message for each missing field of the discount configuration.
-  await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: "Field required" }),
-  ).toHaveCount(2);
-  await expect(
-    page.getByRole("row").filter({ hasText: code.display }),
-  ).toHaveCount(0);
-  expect((await getBillingSettings(facilityId)).discount_codes).toEqual([]);
+  await test.step("Fill and save a new code", async () => {
+    await page.goto(`/facility/${facilityId}/settings/billing/discount_codes`);
+    await page.getByRole("button", { name: "Create Discount Code" }).click();
+    const sheet = page.getByRole("dialog", { name: "Create Discount Code" });
+    await sheet.getByRole("textbox", { name: "Name" }).fill(code.display);
+    await sheet.getByRole("textbox", { name: "Code" }).fill(code.code);
+    await sheet.getByRole("button", { name: "Save" }).click();
+  });
+
+  await test.step("Each missing configuration field is reported, and nothing is saved", async () => {
+    // One message for each missing field of the discount configuration.
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "Field required" }),
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole("row").filter({ hasText: code.display }),
+    ).toHaveCount(0);
+    expect((await getBillingSettings(facilityId)).discount_codes).toEqual([]);
+  });
 });

@@ -105,17 +105,23 @@ test.describe("Print a payment receipt", () => {
       isCreditNote: true,
     });
     await stubWindowPrint(page, { canShare: false });
-    await page.goto(
-      `/facility/${facilityId}/billing/payments/${creditNote.id}`,
-    );
-    await expect(
-      page.getByRole("heading", { name: "Refund", exact: true }),
-    ).toBeVisible();
-    await page.keyboard.press("p");
-    await expect(page).toHaveURL(receiptUrl(creditNote.id));
-    await expectReceiptPreview(page, "Refund Receipt");
-    const text = await readPrintedText(page);
-    expect(text).toContain("REFUND RECEIPT");
-    expect(text).not.toContain("PAYMENT RECEIPT");
+
+    await test.step("P on the refund opens its receipt", async () => {
+      await page.goto(
+        `/facility/${facilityId}/billing/payments/${creditNote.id}`,
+      );
+      await expect(
+        page.getByRole("heading", { name: "Refund", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("p");
+      await expect(page).toHaveURL(receiptUrl(creditNote.id));
+    });
+
+    await test.step("The receipt is a Refund Receipt", async () => {
+      await expectReceiptPreview(page, "Refund Receipt");
+      const text = await readPrintedText(page);
+      expect(text).toContain("REFUND RECEIPT");
+      expect(text).not.toContain("PAYMENT RECEIPT");
+    });
   });
 });

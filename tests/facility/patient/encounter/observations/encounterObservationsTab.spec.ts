@@ -157,37 +157,48 @@ test.describe("Encounter Observations tab", () => {
     const encounter = await newObservationEncounter(facilityId);
     await submitObservationAnswers(encounter, { heartRate: 88 });
 
-    await openObservationsTab(page, encounter.path);
-    await observationEntries(page)
-      .filter({ hasText: VITAL_CODES.heartRate.display })
-      .click();
+    await test.step("Open the heart rate entry", async () => {
+      await openObservationsTab(page, encounter.path);
+      await observationEntries(page)
+        .filter({ hasText: VITAL_CODES.heartRate.display })
+        .click();
+    });
 
     const sheet = historySheet(page, VITAL_CODES.heartRate.display);
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText("All Encounters");
-    await expect(sheet).toContainText("1 recording");
-    await expect(
-      sheet.getByRole("checkbox", {
-        name: "Show current encounter recordings",
-      }),
-    ).not.toBeChecked();
-    await expect(
-      sheet.getByRole("tab", { name: "Charts", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
-    await sheet.getByRole("tab", { name: "Table", exact: true }).click();
-    await expect(
-      sheet.getByRole("heading", { name: "Observation History" }),
-    ).toBeVisible();
-    await expect(sheet.getByText("Showing all 1 record")).toBeVisible();
-    await expect(
-      sheet
-        .getByRole("row")
-        .filter({ hasText: VITAL_CODES.heartRate.display })
-        .getByRole("cell")
-        .nth(1),
-    ).toHaveText("88per minute");
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
+
+    await test.step("The history panel opens on all encounters, with charts", async () => {
+      await expect(sheet).toBeVisible();
+      await expect(sheet).toContainText("All Encounters");
+      await expect(sheet).toContainText("1 recording");
+      await expect(
+        sheet.getByRole("checkbox", {
+          name: "Show current encounter recordings",
+        }),
+      ).not.toBeChecked();
+      await expect(
+        sheet.getByRole("tab", { name: "Charts", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+    });
+
+    await test.step("The Table tab lists the recording", async () => {
+      await sheet.getByRole("tab", { name: "Table", exact: true }).click();
+      await expect(
+        sheet.getByRole("heading", { name: "Observation History" }),
+      ).toBeVisible();
+      await expect(sheet.getByText("Showing all 1 record")).toBeVisible();
+      await expect(
+        sheet
+          .getByRole("row")
+          .filter({ hasText: VITAL_CODES.heartRate.display })
+          .getByRole("cell")
+          .nth(1),
+      ).toHaveText("88per minute");
+    });
+
+    await test.step("Escape closes the panel", async () => {
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+    });
   });
 
   test("loads 20 observations at a time", async ({ page }) => {
@@ -204,15 +215,23 @@ test.describe("Encounter Observations tab", () => {
       });
     }
 
-    await openObservationsTab(page, encounter.path);
+    await test.step("Open the Observations tab", async () => {
+      await openObservationsTab(page, encounter.path);
+    });
+
     const entries = observationEntries(page);
     const loadMore = page.getByText("Load More", { exact: true });
-    await expect(entries).toHaveCount(20);
-    await expect(loadMore).toBeVisible();
 
-    await loadMore.scrollIntoViewIfNeeded();
-    await expect(entries).toHaveCount(24);
-    await expect(loadMore).toHaveCount(0);
+    await test.step("The first 20 observations show, with Load More", async () => {
+      await expect(entries).toHaveCount(20);
+      await expect(loadMore).toBeVisible();
+    });
+
+    await test.step("Scrolling to Load More loads the rest", async () => {
+      await loadMore.scrollIntoViewIfNeeded();
+      await expect(entries).toHaveCount(24);
+      await expect(loadMore).toHaveCount(0);
+    });
   });
 
   test("groups older dates, names unnamed entries by code or Unknown, and test results have no filed-by line", async ({

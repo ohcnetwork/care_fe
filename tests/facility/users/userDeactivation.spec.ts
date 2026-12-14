@@ -183,11 +183,6 @@ test.describe("Deactivate a user account", () => {
   test("on your own profile the confirm button reads Delete My Account", async ({
     page,
   }) => {
-    await page.goto("/users/admin/security");
-    await page
-      .getByRole("region", { name: "Delete Account", exact: true })
-      .getByRole("button", { name: CONFIRMATION_TEXT, exact: true })
-      .click();
     const dialog = page.getByRole("alertdialog", {
       name: "Verify Account Deletion request",
       exact: true,
@@ -196,11 +191,25 @@ test.describe("Deactivate a user account", () => {
       name: "Delete My Account",
       exact: true,
     });
-    await expect(confirm).toBeDisabled();
-    await expect(
-      dialog.getByRole("button", { name: CONFIRMATION_TEXT, exact: true }),
-    ).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toBeHidden();
+
+    await test.step("Open the deletion request on your own profile", async () => {
+      await page.goto("/users/admin/security");
+      await page
+        .getByRole("region", { name: "Delete Account", exact: true })
+        .getByRole("button", { name: CONFIRMATION_TEXT, exact: true })
+        .click();
+    });
+
+    await test.step("The dialog offers a disabled Delete My Account", async () => {
+      await expect(confirm).toBeDisabled();
+      await expect(
+        dialog.getByRole("button", { name: CONFIRMATION_TEXT, exact: true }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("Cancel closes the dialog", async () => {
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(dialog).toBeHidden();
+    });
   });
 });

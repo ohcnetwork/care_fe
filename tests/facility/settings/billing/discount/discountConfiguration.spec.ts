@@ -105,31 +105,39 @@ test("Cancel keeps the saved configuration", async ({ page, request }) => {
     }
   });
 
-  await openConfiguration(page, facilityId);
-  await expect(savedValue(page, MAX)).toHaveText("3");
-  await expect(savedValue(page, ORDER)).toHaveText("Highest value first");
+  await test.step("Open the saved configuration", async () => {
+    await openConfiguration(page, facilityId);
+    await expect(savedValue(page, MAX)).toHaveText("3");
+    await expect(savedValue(page, ORDER)).toHaveText("Highest value first");
+  });
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await fillConfiguration(page, "5", "Lowest value first");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await test.step("Edit new values, then Cancel", async () => {
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await fillConfiguration(page, "5", "Lowest value first");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  });
 
-  await expect(page.getByRole("spinbutton", { name: MAX })).toHaveCount(0);
-  await expect(savedValue(page, MAX)).toHaveText("3");
-  await expect(savedValue(page, ORDER)).toHaveText("Highest value first");
-  await page.reload();
-  await expect(savedValue(page, MAX)).toHaveText("3");
-  await expect(savedValue(page, ORDER)).toHaveText("Highest value first");
+  await test.step("The saved values stay, also after a reload", async () => {
+    await expect(page.getByRole("spinbutton", { name: MAX })).toHaveCount(0);
+    await expect(savedValue(page, MAX)).toHaveText("3");
+    await expect(savedValue(page, ORDER)).toHaveText("Highest value first");
+    await page.reload();
+    await expect(savedValue(page, MAX)).toHaveText("3");
+    await expect(savedValue(page, ORDER)).toHaveText("Highest value first");
+  });
 
-  // Edit starts again from the saved values, not the discarded ones.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("spinbutton", { name: MAX })).toHaveValue("3");
-  await expect(page.getByRole("combobox", { name: ORDER })).toHaveText(
-    "Highest value first",
-  );
-  expect(saves).toEqual([]);
-  expect((await getBillingSettings(facilityId)).discount_configuration).toEqual(
-    { max_applicable: 3, applicability_order: "total_desc" },
-  );
+  await test.step("Edit starts again from the saved values, and nothing was saved", async () => {
+    // Edit starts again from the saved values, not the discarded ones.
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByRole("spinbutton", { name: MAX })).toHaveValue("3");
+    await expect(page.getByRole("combobox", { name: ORDER })).toHaveText(
+      "Highest value first",
+    );
+    expect(saves).toEqual([]);
+    expect(
+      (await getBillingSettings(facilityId)).discount_configuration,
+    ).toEqual({ max_applicable: 3, applicability_order: "total_desc" });
+  });
 });
 
 test("saving the configuration keeps the discount codes and components", async ({
@@ -144,21 +152,25 @@ test("saving the configuration keeps the discount codes and components", async (
     components: [component],
   });
 
-  await openConfiguration(page, facilityId);
-  await expect(savedValue(page, MAX)).toHaveText("2");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await fillConfiguration(page, "1", "Lowest value first");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expectToast(page, "Discount configuration saved successfully");
-  await expect(savedValue(page, MAX)).toHaveText("1");
-
-  const saved = await getBillingSettings(facilityId);
-  expect(saved.discount_configuration).toEqual({
-    max_applicable: 1,
-    applicability_order: "total_asc",
+  await test.step("Save a new configuration", async () => {
+    await openConfiguration(page, facilityId);
+    await expect(savedValue(page, MAX)).toHaveText("2");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await fillConfiguration(page, "1", "Lowest value first");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expectToast(page, "Discount configuration saved successfully");
+    await expect(savedValue(page, MAX)).toHaveText("1");
   });
-  expect(saved.discount_codes.map(({ code }) => code)).toEqual([code.code]);
-  expect(saved.discount_monetary_components.map(({ title }) => title)).toEqual([
-    component.title,
-  ]);
+
+  await test.step("The codes and components are kept", async () => {
+    const saved = await getBillingSettings(facilityId);
+    expect(saved.discount_configuration).toEqual({
+      max_applicable: 1,
+      applicability_order: "total_asc",
+    });
+    expect(saved.discount_codes.map(({ code }) => code)).toEqual([code.code]);
+    expect(
+      saved.discount_monetary_components.map(({ title }) => title),
+    ).toEqual([component.title]);
+  });
 });

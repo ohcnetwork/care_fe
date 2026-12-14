@@ -95,11 +95,16 @@ test.describe("Healthcare Service Delete as Staff", () => {
     const paths = servicePaths(getFacilityId());
     const service = await seedService(request);
 
-    await page.goto(paths.details(service.id));
-    await expect(page.getByText(service.name, { exact: true })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Edit", exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await test.step("Open the service as staff", async () => {
+      await page.goto(paths.details(service.id));
+      await expect(page.getByText(service.name, { exact: true })).toBeVisible();
+    });
+
+    await test.step("Edit is shown but Delete is not", async () => {
+      await expect(
+        page.getByRole("link", { name: "Edit", exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    });
   });
 });

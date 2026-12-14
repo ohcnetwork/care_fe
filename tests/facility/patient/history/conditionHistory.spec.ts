@@ -189,26 +189,32 @@ test.describe("Symptom and diagnosis history", () => {
   test("empty Past Symptoms and Past Diagnoses tabs show their empty states", async ({
     page,
   }) => {
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/history/symptoms`,
-    );
-    const symptomsTab = historyTab(page, "Past Symptoms");
-    await expect(
-      symptomsTab.getByText("No Symptoms", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      symptomsTab.getByText("No symptoms have been recorded", { exact: true }),
-    ).toBeVisible();
+    await test.step("Past Symptoms shows its empty state", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/history/symptoms`,
+      );
+      const symptomsTab = historyTab(page, "Past Symptoms");
+      await expect(
+        symptomsTab.getByText("No Symptoms", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        symptomsTab.getByText("No symptoms have been recorded", {
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
 
-    await page.getByRole("tab", { name: "Past Diagnoses" }).click();
-    const diagnosesTab = historyTab(page, "Past Diagnoses");
-    await expect(
-      diagnosesTab.getByText("No Diagnoses", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      diagnosesTab.getByText("No Diagnoses have been recorded", {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await test.step("Past Diagnoses shows its empty state", async () => {
+      await page.getByRole("tab", { name: "Past Diagnoses" }).click();
+      const diagnosesTab = historyTab(page, "Past Diagnoses");
+      await expect(
+        diagnosesTab.getByText("No Diagnoses", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        diagnosesTab.getByText("No Diagnoses have been recorded", {
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
   });
 });

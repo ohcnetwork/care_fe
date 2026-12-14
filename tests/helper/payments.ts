@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import Decimal from "decimal.js";
+import { gotoWithFormsReady } from "tests/helper/accounts";
 import { apiRequest } from "tests/helper/api";
 import {
   createChargeItem,
@@ -68,7 +70,7 @@ export function createPaymentRecord(
       method: opts.method ?? "cash",
       payment_datetime: (opts.paymentDatetime ?? new Date()).toISOString(),
       tendered_amount: tendered,
-      returned_amount: String(Number(tendered) - Number(opts.amount)),
+      returned_amount: new Decimal(tendered).minus(opts.amount).toString(),
       is_credit_note: opts.isCreditNote ?? false,
       reference_number: opts.referenceNumber,
       note: opts.note,
@@ -105,18 +107,19 @@ export async function seedIssuedInvoice(
 
 /**
  * Opens a page that holds the payment sheet (an account or an invoice) and
- * waits for the extension schemas the sheet loads. The sheet resets its form
- * when they arrive, so a choice made before that is lost (the method radio
- * stays checked, but the form forgets it).
+ * waits until `ready` (content that renders with the sheet; by default the
+ * page's amounts) shows and the extension schemas the sheet loads, fetched
+ * or restored from the cache, are applied. The sheet resets its form when
+ * they arrive, so a choice made before that is lost (the method radio stays
+ * checked, but the form forgets it).
  */
-export async function gotoPaymentPage(page: Page, url: string) {
-  const extensions = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/v1/extensions/" &&
-      response.ok(),
-  );
-  await page.goto(url);
-  await extensions;
+export async function gotoPaymentPage(
+  page: Page,
+  url: string,
+  ready: () => Promise<void> = () =>
+    expect(page.locator('[data-slot="monetary-value"]').first()).toBeVisible(),
+) {
+  await gotoWithFormsReady(page, url, ready);
 }
 
 /** Picks the location in the open payment sheet. */

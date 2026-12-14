@@ -220,16 +220,21 @@ test.describe("Nurse", () => {
     request,
   }) => {
     const { schedule, path } = await practitionerTemplate(request);
-    await page.goto(path);
-    await showScheduleMonth(page, schedule.day);
     const card = templateCard(page, schedule.name);
 
-    await expect(
-      card.getByRole("button", { name: "Edit Schedule Template" }),
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "Manage Charges" }),
-    ).toHaveCount(0);
+    await test.step("Open the practitioner's schedule", async () => {
+      await page.goto(path);
+      await showScheduleMonth(page, schedule.day);
+    });
+
+    await test.step("The template offers Edit but not Manage Charges", async () => {
+      await expect(
+        card.getByRole("button", { name: "Edit Schedule Template" }),
+      ).toBeVisible();
+      await expect(
+        card.getByRole("button", { name: "Manage Charges" }),
+      ).toHaveCount(0);
+    });
   });
 });
 
@@ -257,29 +262,37 @@ test("a facility admin outside the Administration organization sees Manage Charg
     timezoneId: FACILITY_TIME_ZONE,
   });
   try {
-    await page.goto(path);
-    await showScheduleMonth(page, schedule.day);
-    const sheet = await openManageCharges(page, schedule.name);
-    await selectFromCategoryPicker(
-      page,
-      chargePicker(sheet, "Consultation Charge"),
-      { search: consultation.title },
-    );
-    await sheet
-      .getByRole("spinbutton", { name: "Re-visit allowed days" })
-      .fill("0");
-    await sheet.getByRole("button", { name: "Save", exact: true }).click();
+    const sheet =
+      await test.step("Manage Charges opens for the department admin", async () => {
+        await page.goto(path);
+        await showScheduleMonth(page, schedule.day);
+        return openManageCharges(page, schedule.name);
+      });
 
-    await expectToast(
-      page,
-      "You do not have permission to set charge item definition",
-    );
-    const saved = await readScheduleCharges(
-      request,
-      schedule.facilityId,
-      schedule.id,
-    );
-    expect(saved.charge_item_definition).toBeNull();
+    await test.step("Saving a consultation charge is refused", async () => {
+      await selectFromCategoryPicker(
+        page,
+        chargePicker(sheet, "Consultation Charge"),
+        { search: consultation.title },
+      );
+      await sheet
+        .getByRole("spinbutton", { name: "Re-visit allowed days" })
+        .fill("0");
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+      await expectToast(
+        page,
+        "You do not have permission to set charge item definition",
+      );
+    });
+
+    await test.step("The schedule keeps no charge", async () => {
+      const saved = await readScheduleCharges(
+        request,
+        schedule.facilityId,
+        schedule.id,
+      );
+      expect(saved.charge_item_definition).toBeNull();
+    });
   } finally {
     await context.close();
   }

@@ -61,43 +61,53 @@ test.describe("Department members", () => {
   });
 
   test("closing Link User without a role adds nobody", async ({ page }) => {
-    await openUsersTab(page, facilityId, departmentId);
-    await expect(page.getByText("No Users Found")).toBeVisible();
+    await test.step("The department starts without members", async () => {
+      await openUsersTab(page, facilityId, departmentId);
+      await expect(page.getByText("No Users Found")).toBeVisible();
+    });
 
-    const sheet = await linkUserSheet(page, user);
-    await expect(
-      sheet.getByRole("button", { name: "Add to Organization" }),
-    ).toBeDisabled();
-    await sheet.getByRole("button", { name: "Close" }).click();
-    await expect(sheet).toBeHidden();
+    await test.step("Close Link User without picking a role", async () => {
+      const sheet = await linkUserSheet(page, user);
+      await expect(
+        sheet.getByRole("button", { name: "Add to Organization" }),
+      ).toBeDisabled();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      await expect(sheet).toBeHidden();
+    });
 
-    await page.reload();
-    await expect(page.getByText("No Users Found")).toBeVisible();
+    await test.step("Nobody is added", async () => {
+      await page.reload();
+      await expect(page.getByText("No Users Found")).toBeVisible();
+    });
   });
 
   test("links a user with a role", async ({ page }) => {
-    await openUsersTab(page, facilityId, departmentId);
+    await test.step("Link the user as a Doctor", async () => {
+      await openUsersTab(page, facilityId, departmentId);
 
-    const sheet = await linkUserSheet(page, user);
-    const add = sheet.getByRole("button", { name: "Add to Organization" });
-    await expect(add).toBeDisabled();
-    await sheet
-      .getByRole("combobox")
-      .filter({ hasText: "Select Role" })
-      .click();
-    await pickRole(page, "Doctor");
-    await expect(add).toBeEnabled();
-    await add.click();
-    await expectToast(page, "User added to organization successfully");
-    await expect(sheet).toBeHidden();
+      const sheet = await linkUserSheet(page, user);
+      const add = sheet.getByRole("button", { name: "Add to Organization" });
+      await expect(add).toBeDisabled();
+      await sheet
+        .getByRole("combobox")
+        .filter({ hasText: "Select Role" })
+        .click();
+      await pickRole(page, "Doctor");
+      await expect(add).toBeEnabled();
+      await add.click();
+      await expectToast(page, "User added to organization successfully");
+      await expect(sheet).toBeHidden();
+    });
 
-    const card = memberCard(page, user.username);
-    await expect(card).toContainText(`${user.firstName} ${user.lastName}`);
-    await expect(card.getByText("Doctor", { exact: true })).toBeVisible();
-    await page.reload();
-    await expect(
-      memberCard(page, user.username).getByText("Doctor", { exact: true }),
-    ).toBeVisible();
+    await test.step("The member card shows the Doctor role, also after a reload", async () => {
+      const card = memberCard(page, user.username);
+      await expect(card).toContainText(`${user.firstName} ${user.lastName}`);
+      await expect(card.getByText("Doctor", { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(
+        memberCard(page, user.username).getByText("Doctor", { exact: true }),
+      ).toBeVisible();
+    });
   });
 
   test("changes a member's role", async ({ page }) => {
@@ -149,23 +159,29 @@ test.describe("Department members", () => {
       facilityId,
       organizationId: departmentId,
     });
-    await openUsersTab(page, facilityId, departmentId);
 
-    const sheet = await openEditUserRole(page, user.username);
-    await sheet.getByRole("button", { name: "Remove User" }).click();
-    const confirm = page.getByRole("alertdialog", {
-      name: "Remove User from Organization",
+    await test.step("Remove the member from Edit User Role", async () => {
+      await openUsersTab(page, facilityId, departmentId);
+
+      const sheet = await openEditUserRole(page, user.username);
+      await sheet.getByRole("button", { name: "Remove User" }).click();
+      const confirm = page.getByRole("alertdialog", {
+        name: "Remove User from Organization",
+      });
+      await expect(confirm).toContainText(
+        `Are you sure you want to remove ${user.firstName} ${user.lastName} from this organization? This action cannot be undone.`,
+      );
+      await confirm.getByRole("button", { name: "Remove" }).click();
     });
-    await expect(confirm).toContainText(
-      `Are you sure you want to remove ${user.firstName} ${user.lastName} from this organization? This action cannot be undone.`,
-    );
-    await confirm.getByRole("button", { name: "Remove" }).click();
-    await expectToast(page, "User removed from organization successfully");
-    await expect(memberCard(page, user.username)).toHaveCount(0);
-    await expect(page.getByText("No Users Found")).toBeVisible();
 
-    await page.reload();
-    await expect(page.getByText("No Users Found")).toBeVisible();
+    await test.step("The department has no members, also after a reload", async () => {
+      await expectToast(page, "User removed from organization successfully");
+      await expect(memberCard(page, user.username)).toHaveCount(0);
+      await expect(page.getByText("No Users Found")).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByText("No Users Found")).toBeVisible();
+    });
   });
 
   test("keeps the last Facility Admin of the root department", async ({
@@ -241,33 +257,47 @@ test.describe("Department members: role limits", () => {
 
     const { context, page } = await newSignedInPage(browser, administrator);
     try {
-      await openUsersTab(page, facility.id, department.id);
-      const sheet = await linkUserSheet(page, user);
-      const roleSelect = sheet
-        .getByRole("combobox")
-        .filter({ hasText: "Select Role" });
-      await roleSelect.click();
-      await pickRole(page, "Facility Admin");
-      await sheet.getByRole("button", { name: "Add to Organization" }).click();
-      await expectAndDismissToast(
-        page,
-        "User does not have permission for this action",
-      );
-      await expect(sheet).toBeVisible();
-      await expect(
-        page.getByText("User added to organization successfully"),
-      ).toHaveCount(0);
+      const sheet =
+        await test.step("Open Link User as the Administrator", async () => {
+          await openUsersTab(page, facility.id, department.id);
+          return linkUserSheet(page, user);
+        });
 
-      await sheet
-        .getByRole("combobox")
-        .filter({ hasText: "Facility Admin" })
-        .click();
-      await pickRole(page, "Volunteer");
-      await sheet.getByRole("button", { name: "Add to Organization" }).click();
-      await expectToast(page, "User added to organization successfully");
-      await expect(
-        memberCard(page, user.username).getByText("Volunteer", { exact: true }),
-      ).toBeVisible();
+      await test.step("Facility Admin is refused", async () => {
+        const roleSelect = sheet
+          .getByRole("combobox")
+          .filter({ hasText: "Select Role" });
+        await roleSelect.click();
+        await pickRole(page, "Facility Admin");
+        await sheet
+          .getByRole("button", { name: "Add to Organization" })
+          .click();
+        await expectAndDismissToast(
+          page,
+          "User does not have permission for this action",
+        );
+        await expect(sheet).toBeVisible();
+        await expect(
+          page.getByText("User added to organization successfully"),
+        ).toHaveCount(0);
+      });
+
+      await test.step("Volunteer is allowed", async () => {
+        await sheet
+          .getByRole("combobox")
+          .filter({ hasText: "Facility Admin" })
+          .click();
+        await pickRole(page, "Volunteer");
+        await sheet
+          .getByRole("button", { name: "Add to Organization" })
+          .click();
+        await expectToast(page, "User added to organization successfully");
+        await expect(
+          memberCard(page, user.username).getByText("Volunteer", {
+            exact: true,
+          }),
+        ).toBeVisible();
+      });
     } finally {
       await context.close();
     }
@@ -285,29 +315,37 @@ test.describe("Department members: permissions", () => {
       "Administration",
       facilityId,
     );
-    await openUsersTab(page, facilityId, administration);
 
-    for (const [username, role] of [
-      ["care-fac-admin", "Facility Admin"],
-      ["care-nurse", "Nurse"],
-    ]) {
-      // Other specs add many users to Administration, so the list (12 a
-      // page) is searched for each.
-      await page
-        .getByRole("textbox", { name: "Search by username" })
-        .fill(username);
-      // The fixture users also hold a same-named responsibility, shown as a
-      // badge after the role line: the first match is the department role.
+    await test.step("The members of Administration are listed with their roles", async () => {
+      await openUsersTab(page, facilityId, administration);
+
+      for (const [username, role] of [
+        ["care-fac-admin", "Facility Admin"],
+        ["care-nurse", "Nurse"],
+      ]) {
+        // Other specs add many users to Administration, so the list (12 a
+        // page) is searched for each.
+        await page
+          .getByRole("textbox", { name: "Search by username" })
+          .fill(username);
+        // The fixture users also hold a same-named responsibility, shown as a
+        // badge after the role line: the first match is the department role.
+        await expect(
+          memberCard(page, username).getByText(role, { exact: true }).first(),
+        ).toBeVisible();
+      }
+    });
+
+    await test.step("Link User, Add User and Edit are not offered", async () => {
+      await expect(page.getByRole("button", { name: "Link User" })).toHaveCount(
+        0,
+      );
+      await expect(page.getByRole("button", { name: "Add User" })).toHaveCount(
+        0,
+      );
       await expect(
-        memberCard(page, username).getByText(role, { exact: true }).first(),
-      ).toBeVisible();
-    }
-    await expect(page.getByRole("button", { name: "Link User" })).toHaveCount(
-      0,
-    );
-    await expect(page.getByRole("button", { name: "Add User" })).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Edit", exact: true }),
-    ).toHaveCount(0);
+        page.getByRole("button", { name: "Edit", exact: true }),
+      ).toHaveCount(0);
+    });
   });
 });

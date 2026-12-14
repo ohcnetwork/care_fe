@@ -51,17 +51,20 @@ test.describe("Account create", () => {
     page,
   }) => {
     await openPatientAccounts(page, getPatientId());
-    await page.getByRole("button", { name: "Create Account" }).click();
-
     const sheet = createSheet(page);
     const nameField = sheet.getByRole("textbox", { name: "Name *" });
-    await nameField.fill("   ");
 
-    await sheet.getByRole("button", { name: "Create", exact: true }).click();
+    await test.step("Submit a name of only spaces", async () => {
+      await page.getByRole("button", { name: "Create Account" }).click();
+      await nameField.fill("   ");
+      await sheet.getByRole("button", { name: "Create", exact: true }).click();
+    });
 
-    const errorMessage = getFieldErrorMessage(nameField);
-    await expect(errorMessage).toBeVisible();
-    await expect(errorMessage).toHaveText("Name is required");
+    await test.step("The name is required", async () => {
+      const errorMessage = getFieldErrorMessage(nameField);
+      await expect(errorMessage).toBeVisible();
+      await expect(errorMessage).toHaveText("Name is required");
+    });
   });
 
   test("creates an active open account from the patient's Accounts tab", async ({
@@ -98,18 +101,26 @@ test.describe("Account create", () => {
       ).toHaveCount(0);
     });
 
-    await sheet.getByRole("textbox", { name: "Name *" }).fill(name);
-    await sheet.getByRole("textbox", { name: "Description" }).fill(description);
-    await expect(create).toBeEnabled();
-    await create.click();
+    await test.step("Fill the name and description and create", async () => {
+      await sheet.getByRole("textbox", { name: "Name *" }).fill(name);
+      await sheet
+        .getByRole("textbox", { name: "Description" })
+        .fill(description);
+      await expect(create).toBeEnabled();
+      await create.click();
+    });
+
+    let startDate = "";
 
     await test.step("The sheet closes without a message and lists the account", async () => {
       await expect(sheet).toBeHidden();
+      const [saved] = await listPatientAccounts(patientId);
+      startDate = accountDate(saved.service_period.start!);
       const row = accountListRow(page, name);
       await expect(row).toBeVisible();
       await expect(row.getByText("Active", { exact: true })).toBeVisible();
       await expect(row.getByText("Open", { exact: true })).toBeVisible();
-      await expect(row).toContainText(accountDate());
+      await expect(row).toContainText(startDate);
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     });
 
@@ -123,17 +134,19 @@ test.describe("Account create", () => {
         "true",
       );
       await expect(accountField(page, "Status")).toHaveText("Active");
-      await expect(accountField(page, "Start date")).toHaveText(accountDate());
+      await expect(accountField(page, "Start date")).toHaveText(startDate);
       await expect(accountField(page, "End date")).toHaveText("Ongoing");
     });
 
-    const accounts = await listPatientAccounts(patientId);
-    expect(accounts).toHaveLength(1);
-    expect(accounts[0]).toMatchObject({
-      name,
-      description,
-      status: "active",
-      billing_status: "open",
+    await test.step("The patient has only the new active open account", async () => {
+      const accounts = await listPatientAccounts(patientId);
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0]).toMatchObject({
+        name,
+        description,
+        status: "active",
+        billing_status: "open",
+      });
     });
   });
 
@@ -148,24 +161,28 @@ test.describe("Account create", () => {
 
     await openPatientAccounts(page, patientId);
     await expect(accountListRow(page, existing.name)).toBeVisible();
-    await page.getByRole("button", { name: "Create Account" }).click();
     const sheet = createSheet(page);
-    await sheet.getByRole("textbox", { name: "Name *" }).fill(duplicate);
-    await sheet.getByRole("button", { name: "Create", exact: true }).click();
 
-    await expectToast(page, "Active account already exists for this patient");
-    // The sheet stays open with the entry, and nothing is added.
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("textbox", { name: "Name *" })).toHaveValue(
-      duplicate,
-    );
-    await sheet.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(sheet).toBeHidden();
-    await expect(page.getByRole("row")).toHaveCount(2);
-    await expect(accountListRow(page, duplicate)).toHaveCount(0);
-    expect((await listPatientAccounts(patientId)).map(({ id }) => id)).toEqual([
-      existing.id,
-    ]);
+    await test.step("Create a second account", async () => {
+      await page.getByRole("button", { name: "Create Account" }).click();
+      await sheet.getByRole("textbox", { name: "Name *" }).fill(duplicate);
+      await sheet.getByRole("button", { name: "Create", exact: true }).click();
+      await expectToast(page, "Active account already exists for this patient");
+    });
+
+    await test.step("The sheet keeps the entry and nothing is added", async () => {
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole("textbox", { name: "Name *" })).toHaveValue(
+        duplicate,
+      );
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await expect(page.getByRole("row")).toHaveCount(2);
+      await expect(accountListRow(page, duplicate)).toHaveCount(0);
+      expect(
+        (await listPatientAccounts(patientId)).map(({ id }) => id),
+      ).toEqual([existing.id]);
+    });
   });
 
   test("the facility's account list offers no Create Account", async ({
@@ -183,11 +200,14 @@ test.describe("Account create", () => {
       patient_filter: patientId,
       patient_name: patientName,
     });
-    await page.goto(`/facility/${facilityId}/billing/account?${params}`);
-    await expect(accountListRow(page, account.name)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create Account" }),
-    ).toHaveCount(0);
+
+    await test.step("The list shows the account without Create Account", async () => {
+      await page.goto(`/facility/${facilityId}/billing/account?${params}`);
+      await expect(accountListRow(page, account.name)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Create Account" }),
+      ).toHaveCount(0);
+    });
   });
 });
 
@@ -204,10 +224,12 @@ test.describe("Account create without Can Create Account", () => {
       name: `E2E Nurse account ${faker.string.alphanumeric(8)}`,
     });
 
-    await page.goto(patientAccountsUrl(patientId));
-    await expect(accountListRow(page, account.name)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create Account" }),
-    ).toHaveCount(0);
+    await test.step("The Accounts tab lists the account without Create Account", async () => {
+      await page.goto(patientAccountsUrl(patientId));
+      await expect(accountListRow(page, account.name)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Create Account" }),
+      ).toHaveCount(0);
+    });
   });
 });

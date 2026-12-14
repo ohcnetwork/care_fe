@@ -104,7 +104,7 @@ test.describe("Admin Roles Management", () => {
   test("creates a role with all permissions and verifies assigned permissions", async ({
     page,
   }) => {
-    const roleName = faker.person.jobTitle();
+    const roleName = `${faker.person.jobTitle()} ${faker.string.alphanumeric(8)}`;
     const description = faker.lorem.sentence();
     const randomPermissions = faker.helpers.arrayElements(permissions, 5);
     createdRoles.push(roleName);
@@ -129,7 +129,7 @@ test.describe("Admin Roles Management", () => {
   test("updates an existing role by removing a permission and verifies the change", async ({
     page,
   }) => {
-    const roleName = faker.person.jobTitle();
+    const roleName = `${faker.person.jobTitle()} ${faker.string.alphanumeric(8)}`;
     const description = faker.lorem.sentence();
     const uncheckedPermission = faker.helpers.arrayElement(permissions);
     const updatedRoleName = `${roleName} - updated`;
@@ -179,7 +179,7 @@ test.describe("Admin Roles Management", () => {
   test("clones an existing role and verifies newly added permissions", async ({
     page,
   }) => {
-    const roleName = faker.person.jobTitle();
+    const roleName = `${faker.person.jobTitle()} ${faker.string.alphanumeric(8)}`;
     const description = faker.lorem.sentence();
     const randomPermissions = faker.helpers.arrayElements(permissions, 3);
     const clonedRoleName = `${roleName} (Copy)`;
@@ -588,35 +588,54 @@ test.describe("Custom and system roles", () => {
       permissions: ["can_view_organization"],
       contexts: ["FACILITY"],
     });
-    try {
-      const response = page.waitForResponse((candidate) => {
+    interface RolePage {
+      count: number;
+      results: { id: string; name: string }[];
+    }
+    const rolePageResponse = (offset: number) =>
+      page.waitForResponse((candidate) => {
         const url = new URL(candidate.url());
         return (
           url.pathname === "/api/v1/role/" &&
           url.searchParams.get("limit") === "15" &&
-          url.searchParams.get("offset") === "0"
+          url.searchParams.get("offset") === String(offset)
         );
       });
+    try {
+      const response = rolePageResponse(0);
       await page.reload();
-      const { count, results } = (await (await response).json()) as {
-        count: number;
-        results: { id: string; name: string }[];
-      };
+      const { count, results } = (await (await response).json()) as RolePage;
       expect(results).toHaveLength(Math.min(15, count));
-      // The new role comes before every system role (the oldest roles).
-      const names = results.map((role) => role.name);
-      const newestIndex = results.findIndex((role) => role.id === newest.id);
-      expect(newestIndex).toBeGreaterThanOrEqual(0);
-      for (const systemRole of ["Doctor", "Nurse", "Staff", "Admin"]) {
-        const index = names.indexOf(systemRole);
-        if (index >= 0) expect(index).toBeGreaterThan(newestIndex);
-      }
       await expect(page.getByRole("heading", { level: 3 })).toHaveText(
         results.map((role) => role.name),
       );
       await expect(
         page.getByRole("button", { name: "Go to page 2" }),
       ).toHaveCount(count > 15 ? 1 : 0);
+
+      // Roles other specs add meanwhile can push the new one to a later page,
+      // so page to it.
+      let loaded: RolePage = { count, results };
+      for (let pageNumber = 1; ; pageNumber++) {
+        if (loaded.results.some((role) => role.id === newest.id)) break;
+        expect(loaded.count, "the new role is listed").toBeGreaterThan(
+          pageNumber * 15,
+        );
+        const next = rolePageResponse(pageNumber * 15);
+        await page
+          .getByRole("button", { name: `Go to page ${pageNumber + 1}` })
+          .click();
+        loaded = (await (await next).json()) as RolePage;
+      }
+      // The new role comes before every system role (the oldest roles).
+      const names = loaded.results.map((role) => role.name);
+      const newestIndex = loaded.results.findIndex(
+        (role) => role.id === newest.id,
+      );
+      for (const systemRole of ["Doctor", "Nurse", "Staff", "Admin"]) {
+        const index = names.indexOf(systemRole);
+        if (index >= 0) expect(index).toBeGreaterThan(newestIndex);
+      }
     } finally {
       await deleteRoles([newest.id]);
     }

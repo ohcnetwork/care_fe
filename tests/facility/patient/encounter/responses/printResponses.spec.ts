@@ -78,36 +78,45 @@ test.describe("Print questionnaire responses", () => {
     await stubWindowPrint(page, { canShare: false });
 
     const responsesUrl = `${patientPath(patientId)}/encounter/${encounterId}/responses`;
-    await page.goto(responsesUrl);
-    const menu = await openResponseActions(responseCard(page, printed));
-    await menu.getByRole("menuitem", { name: "Print this response" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(
-        `/encounter/${encounterId}/questionnaire_response/${printed}/print$`,
-      ),
-    );
 
-    const text = await printedText(page);
-    for (const expected of [
-      "QUESTIONNAIRE RESPONSE LOGS",
-      `Patient : ${patient.name}`,
-      form.title,
-      `Created By: ${admin}`,
-      `Chief complaint Fever ${stamp} (${note})`,
-      "Pain score 7",
-      `Dose unit ${MILLIGRAM.display}`,
-    ]) {
-      expect(text).toContain(expected);
-    }
-    expect(occurrences(text, "Created By:")).toBe(1);
-    expect(text).not.toContain(otherAnswer);
+    await test.step("Print this response opens its print page", async () => {
+      await page.goto(responsesUrl);
+      const menu = await openResponseActions(responseCard(page, printed));
+      await menu.getByRole("menuitem", { name: "Print this response" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/encounter/${encounterId}/questionnaire_response/${printed}/print$`,
+        ),
+      );
+    });
 
-    await printButton(page).click();
-    await expect.poll(() => printCalls(page)).toHaveLength(1);
+    await test.step("The PDF has only that response, with Created By and its answers", async () => {
+      const text = await printedText(page);
+      for (const expected of [
+        "QUESTIONNAIRE RESPONSE LOGS",
+        `Patient : ${patient.name}`,
+        form.title,
+        `Created By: ${admin}`,
+        `Chief complaint Fever ${stamp} (${note})`,
+        "Pain score 7",
+        `Dose unit ${MILLIGRAM.display}`,
+      ]) {
+        expect(text).toContain(expected);
+      }
+      expect(occurrences(text, "Created By:")).toBe(1);
+      expect(text).not.toContain(otherAnswer);
+    });
 
-    await page.getByRole("button", { name: /^Back/ }).click();
-    await expect(page).toHaveURL(new RegExp(`${responsesUrl}$`));
-    await expect(responseCard(page, printed)).toBeVisible();
+    await test.step("Print prints the PDF", async () => {
+      await printButton(page).click();
+      await expect.poll(() => printCalls(page)).toHaveLength(1);
+    });
+
+    await test.step("Back returns to the Responses tab", async () => {
+      await page.getByRole("button", { name: /^Back/ }).click();
+      await expect(page).toHaveURL(new RegExp(`${responsesUrl}$`));
+      await expect(responseCard(page, printed)).toBeVisible();
+    });
   });
 
   test("Print all is encounter-scoped in an encounter, patient-wide from clinical history, and leaves out entered-in-error responses", async ({
@@ -197,24 +206,35 @@ test.describe("Print questionnaire responses", () => {
       });
       await stubWindowPrint(page);
 
-      await page.goto(
-        `${patientPath(patientId)}/encounter/${encounterId}/questionnaire_response/${responseId}/print`,
-      );
-      const share = page.getByRole("button", { name: /^Share/ });
-      await expect(share).toBeEnabled();
-      await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
-      await share.click();
+      await test.step("Open the response's print page", async () => {
+        await page.goto(
+          `${patientPath(patientId)}/encounter/${encounterId}/questionnaire_response/${responseId}/print`,
+        );
+      });
 
-      await expect.poll(() => shareCalls(page)).toHaveLength(1);
-      const [call] = await shareCalls(page);
-      expect(call.files).toEqual([
-        expect.objectContaining({
-          name: "Questionnaire Response Logs.pdf",
-          type: "application/pdf",
-        }),
-      ]);
-      const text = (await readSharedPdfPages(page)).join(" ");
-      expect(text).toContain(`Chief complaint Shared answer ${stamp}`);
+      const share = page.getByRole("button", { name: /^Share/ });
+
+      await test.step("The page offers Share instead of Print", async () => {
+        await expect(share).toBeEnabled();
+        await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(
+          0,
+        );
+      });
+
+      await test.step("Share shares the PDF", async () => {
+        await share.click();
+
+        await expect.poll(() => shareCalls(page)).toHaveLength(1);
+        const [call] = await shareCalls(page);
+        expect(call.files).toEqual([
+          expect.objectContaining({
+            name: "Questionnaire Response Logs.pdf",
+            type: "application/pdf",
+          }),
+        ]);
+        const text = (await readSharedPdfPages(page)).join(" ");
+        expect(text).toContain(`Chief complaint Shared answer ${stamp}`);
+      });
     });
   });
 });

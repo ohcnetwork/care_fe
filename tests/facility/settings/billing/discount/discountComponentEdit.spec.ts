@@ -142,26 +142,34 @@ test("searches by component name, code and code name", async ({
     components: [coded, plain],
   });
 
-  await openComponents(page, facilityId);
   const search = page.getByPlaceholder("Search");
   const rows = page.getByRole("row");
 
-  for (const term of [coded.title, code.code, code.display]) {
-    await search.fill(term);
+  await test.step("The coded component is found by its name, code and code name", async () => {
+    await openComponents(page, facilityId);
+    for (const term of [coded.title, code.code, code.display]) {
+      await search.fill(term);
+      await expect(rows).toHaveCount(2);
+      await expect(componentRow(page, coded.title)).toBeVisible();
+    }
+  });
+
+  await test.step("The plain component is found by its name", async () => {
+    await search.fill(plain.title);
     await expect(rows).toHaveCount(2);
+    await expect(componentRow(page, plain.title)).toBeVisible();
+  });
+
+  await test.step("An unknown term shows the empty state", async () => {
+    await search.fill("no-such-discount-xyz");
+    await expect(
+      page.getByText("No discount components match this search"),
+    ).toBeVisible();
+  });
+
+  await test.step("Clearing the search lists both again", async () => {
+    await search.fill("");
     await expect(componentRow(page, coded.title)).toBeVisible();
-  }
-
-  await search.fill(plain.title);
-  await expect(rows).toHaveCount(2);
-  await expect(componentRow(page, plain.title)).toBeVisible();
-
-  await search.fill("no-such-discount-xyz");
-  await expect(
-    page.getByText("No discount components match this search"),
-  ).toBeVisible();
-
-  await search.fill("");
-  await expect(componentRow(page, coded.title)).toBeVisible();
-  await expect(componentRow(page, plain.title)).toBeVisible();
+    await expect(componentRow(page, plain.title)).toBeVisible();
+  });
 });

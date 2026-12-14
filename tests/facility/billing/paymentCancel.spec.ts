@@ -117,39 +117,44 @@ test.describe("Cancel a payment", () => {
     await setInvoiceStatus(facilityId, invoice.id, "balanced");
     await openPayment(page, payment.id);
 
-    const dialog = page.getByRole("alertdialog", {
-      name: "Confirm Mark as Entered in Error",
+    await test.step("E marks the payment entered in error", async () => {
+      const dialog = page.getByRole("alertdialog", {
+        name: "Confirm Mark as Entered in Error",
+      });
+      await page.keyboard.press("e");
+      await expect(dialog).toContainText(
+        "Are you sure you want to mark this payment as entered in error?",
+      );
+      await dialog.getByRole("textbox").fill("Mark as Error");
+      await dialog.getByRole("button", { name: "Proceed" }).click();
+      await expectToast(page, "Payment status updated");
+      await expect(headerBadges(page)).toContainText("Entered in Error");
+      await expect(
+        page.getByRole("button", { name: /^Mark as Cancelled/ }),
+      ).toHaveCount(0);
     });
-    await page.keyboard.press("e");
-    await expect(dialog).toContainText(
-      "Are you sure you want to mark this payment as entered in error?",
-    );
-    await dialog.getByRole("textbox").fill("Mark as Error");
-    await dialog.getByRole("button", { name: "Proceed" }).click();
-    await expectToast(page, "Payment status updated");
-    await expect(headerBadges(page)).toContainText("Entered in Error");
-    await expect(
-      page.getByRole("button", { name: /^Mark as Cancelled/ }),
-    ).toHaveCount(0);
 
-    await page
-      .getByRole("link", { name: /^View Invoice/ })
-      .first()
-      .click();
-    await expect(
-      page.getByText(`Invoice: ${invoice.number}`, { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Invoice Summary", { exact: true }).locator("../.."),
-    ).toContainText("Balanced");
-    await expect(
-      page.getByText("Payments Received Against This Invoice"),
-    ).toHaveCount(0);
-
-    expect((await getInvoice(facilityId, invoice.id)).status).toBe("balanced");
-    expect(Number((await getAccount(facilityId, account.id)).total_paid)).toBe(
-      0,
-    );
+    await test.step("The invoice stays balanced without the payment", async () => {
+      await page
+        .getByRole("link", { name: /^View Invoice/ })
+        .first()
+        .click();
+      await expect(
+        page.getByText(`Invoice: ${invoice.number}`, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Invoice Summary", { exact: true }).locator("../.."),
+      ).toContainText("Balanced");
+      await expect(
+        page.getByText("Payments Received Against This Invoice"),
+      ).toHaveCount(0);
+      expect((await getInvoice(facilityId, invoice.id)).status).toBe(
+        "balanced",
+      );
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(0);
+    });
   });
 });
 
@@ -163,22 +168,27 @@ test.describe("Cancel a payment without Can Destroy Payment Reconciliation", () 
       amount: "250",
     });
     await openPayment(page, payment.id);
-    await page.getByRole("button", { name: /^Mark as Cancelled/ }).click();
-    const dialog = page.getByRole("alertdialog", {
-      name: "Confirm Cancel Payment",
-    });
-    await dialog.getByRole("textbox").fill("Cancel Payment");
-    await dialog.getByRole("button", { name: "Proceed" }).click();
 
-    await expectToast(
-      page,
-      "User does not have permission to cancel payment reconciliation",
-    );
-    await page.reload();
-    await expect(headerBadges(page)).toContainText("Active");
-    await expect(
-      page.getByRole("button", { name: /^Mark as Cancelled/ }),
-    ).toBeVisible();
-    expect((await getPayment(facilityId, payment.id)).status).toBe("active");
+    await test.step("Mark as Cancelled is refused", async () => {
+      await page.getByRole("button", { name: /^Mark as Cancelled/ }).click();
+      const dialog = page.getByRole("alertdialog", {
+        name: "Confirm Cancel Payment",
+      });
+      await dialog.getByRole("textbox").fill("Cancel Payment");
+      await dialog.getByRole("button", { name: "Proceed" }).click();
+      await expectToast(
+        page,
+        "User does not have permission to cancel payment reconciliation",
+      );
+    });
+
+    await test.step("The payment stays active", async () => {
+      await page.reload();
+      await expect(headerBadges(page)).toContainText("Active");
+      await expect(
+        page.getByRole("button", { name: /^Mark as Cancelled/ }),
+      ).toBeVisible();
+      expect((await getPayment(facilityId, payment.id)).status).toBe("active");
+    });
   });
 });

@@ -180,16 +180,18 @@ test.describe("Services location cards", () => {
   });
 
   test("a missing service says Service Not Found", async ({ page }) => {
-    await page.goto(paths.services(faker.string.uuid()));
-    await expect(
-      page.getByText("Service Not Found", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Back to Services" }),
-    ).toHaveCount(2);
-    await expect(
-      page.getByRole("heading", { name: "Service Details", level: 1 }),
-    ).toBeVisible();
+    await test.step("A missing service shows Service Not Found", async () => {
+      await page.goto(paths.services(faker.string.uuid()));
+      await expect(
+        page.getByText("Service Not Found", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Back to Services" }),
+      ).toHaveCount(2);
+      await expect(
+        page.getByRole("heading", { name: "Service Details", level: 1 }),
+      ).toBeVisible();
+    });
   });
 
   test("View Prescriptions remembers the pharmacy for Dispense Medicine", async ({

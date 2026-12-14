@@ -185,16 +185,18 @@ test.describe("View a patient's appointments and tokens", () => {
       `/facility/${facilityId}/patient/${patientId}/appointments`,
     );
     for (const name of ["Upcoming", "Past", "Cancelled"] as const) {
-      await listTab(page, name).click();
-      await expect(listTab(page, name)).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(
-        listPanel(page, name).getByText("No appointments found", {
-          exact: true,
-        }),
-      ).toBeVisible();
+      await test.step(`${name} says No appointments found`, async () => {
+        await listTab(page, name).click();
+        await expect(listTab(page, name)).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await expect(
+          listPanel(page, name).getByText("No appointments found", {
+            exact: true,
+          }),
+        ).toBeVisible();
+      });
     }
   });
 
@@ -276,20 +278,26 @@ test.describe("View a patient's appointments and tokens", () => {
   }) => {
     const patientId = await createTestPatient("No Tokens");
     await openPatientHome(page, facilityId, patientId);
-    const heading = page.getByRole("heading", {
-      level: 3,
-      name: "Tokens",
-      exact: true,
+
+    await test.step("The tokens panel counts none", async () => {
+      const heading = page.getByRole("heading", {
+        level: 3,
+        name: "Tokens",
+        exact: true,
+      });
+      await expect(heading.locator("xpath=following-sibling::*[1]")).toHaveText(
+        "0",
+      );
+      await expect(
+        page.getByText("No tokens available", { exact: true }),
+      ).toBeVisible();
     });
-    await expect(heading.locator("xpath=following-sibling::*[1]")).toHaveText(
-      "0",
-    );
-    await expect(
-      page.getByText("No tokens available", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Upcoming Appointment" }),
-    ).toHaveCount(0);
+
+    await test.step("There is no Upcoming Appointment card", async () => {
+      await expect(
+        page.getByRole("heading", { name: "Upcoming Appointment" }),
+      ).toHaveCount(0);
+    });
   });
 
   test("a role that can't update bookings sees today's appointment but no Appointments tab", async ({
@@ -305,23 +313,28 @@ test.describe("View a patient's appointments and tokens", () => {
       timezoneId: FACILITY_TIME_ZONE,
     });
     try {
-      await page.clock.install({ time: noonOn(day) });
-      await page.goto(patientHomePath(facilityId, patient));
-      await expect(
-        page.getByRole("heading", { level: 5, name: patient.name }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "Upcoming Appointment" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("link").filter({ hasText: practitioner.name }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("tablist").first().getByRole("tab"),
-      ).toHaveText(["Encounters"]);
-      await expect(
-        page.getByRole("button", { name: "S Schedule Appointment" }),
-      ).toHaveCount(0);
+      await test.step("Patient Home shows today's appointment", async () => {
+        await page.clock.install({ time: noonOn(day) });
+        await page.goto(patientHomePath(facilityId, patient));
+        await expect(
+          page.getByRole("heading", { level: 5, name: patient.name }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Upcoming Appointment" }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("link").filter({ hasText: practitioner.name }),
+        ).toBeVisible();
+      });
+
+      await test.step("There is no Appointments tab or Schedule Appointment", async () => {
+        await expect(
+          page.getByRole("tablist").first().getByRole("tab"),
+        ).toHaveText(["Encounters"]);
+        await expect(
+          page.getByRole("button", { name: "S Schedule Appointment" }),
+        ).toHaveCount(0);
+      });
     } finally {
       await context.close();
     }

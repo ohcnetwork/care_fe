@@ -231,16 +231,20 @@ test.describe("Encounter Files", () => {
     });
     await setEncounterStatus(encounterId, "completed");
 
-    await page.goto(encounterFilesUrl());
-    await waitForFilesList(page);
+    await test.step("Open the completed encounter's files", async () => {
+      await page.goto(encounterFilesUrl());
+      await waitForFilesList(page);
+    });
 
-    // The files stay listed and can still be downloaded, but not changed.
-    const row = fileRow(page, fileLabel(file));
-    await expect(row).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add Files" })).toHaveCount(
-      0,
-    );
-    const menu = await openMoreActions(row);
-    await expect(menu.getByRole("menuitem")).toHaveText(["Download"]);
+    await test.step("The file stays listed, with Download only and no Add Files", async () => {
+      // The files stay listed and can still be downloaded, but not changed.
+      const row = fileRow(page, fileLabel(file));
+      await expect(row).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add Files" })).toHaveCount(
+        0,
+      );
+      const menu = await openMoreActions(row);
+      await expect(menu.getByRole("menuitem")).toHaveText(["Download"]);
+    });
   });
 });

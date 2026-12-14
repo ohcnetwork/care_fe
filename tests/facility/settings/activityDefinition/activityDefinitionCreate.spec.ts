@@ -217,22 +217,34 @@ test.describe("activity definition form", () => {
       slugValue,
     });
 
-    await page.goto(newActivityDefinitionUrl(facilityId, category.slug));
-    const data = await fillRequiredActivityDefinitionFields(page, {
-      slug: slugValue,
-    });
-    await page.getByRole("button", { name: /^create$/i }).click();
+    const data =
+      await test.step("Create with the slug of an existing definition", async () => {
+        await page.goto(newActivityDefinitionUrl(facilityId, category.slug));
+        const filled = await fillRequiredActivityDefinitionFields(page, {
+          slug: slugValue,
+        });
+        await page.getByRole("button", { name: /^create$/i }).click();
+        return filled;
+      });
 
-    await expectToast(
-      page,
-      "Activity Definition with this slug already exists.",
-    );
-    await expect(page).toHaveURL(
-      newActivityDefinitionUrl(facilityId, category.slug),
-    );
-    await expect(page.getByLabel(/title.*\*/i)).toHaveValue(data.title);
-    expect(await findActivityDefinitions(facilityId, data.title)).toEqual([]);
-    const sameSlug = await findActivityDefinitions(facilityId, existing.title);
-    expect(sameSlug.map(({ slug }) => slug)).toEqual([existing.slug]);
+    await test.step("Create is refused and the form stays open", async () => {
+      await expectToast(
+        page,
+        "Activity Definition with this slug already exists.",
+      );
+      await expect(page).toHaveURL(
+        newActivityDefinitionUrl(facilityId, category.slug),
+      );
+      await expect(page.getByLabel(/title.*\*/i)).toHaveValue(data.title);
+    });
+
+    await test.step("Only the existing definition has the slug", async () => {
+      expect(await findActivityDefinitions(facilityId, data.title)).toEqual([]);
+      const sameSlug = await findActivityDefinitions(
+        facilityId,
+        existing.title,
+      );
+      expect(sameSlug.map(({ slug }) => slug)).toEqual([existing.slug]);
+    });
   });
 });

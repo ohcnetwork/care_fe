@@ -458,26 +458,32 @@ test.describe("Quick Add packages", () => {
     const quantities = sheet.getByRole("spinbutton", { name: "Quantity" });
     const add = sheet.getByRole("button", { name: /^Add Items/ });
 
-    await combo.click();
-    await expect(quantities).toHaveCount(2);
-    await expect(sheet.getByText("(1 selected)")).toBeVisible();
-    await combo.click();
-    await expect(sheet.getByText("Items to Add")).toBeHidden();
-    await expect(sheet.getByText("(1 selected)")).toBeHidden();
-    await expect(add).toHaveText(/^Add Items \(0\)/);
-    await expect(add).toBeDisabled();
+    await test.step("Re-selecting the package removes its items", async () => {
+      await combo.click();
+      await expect(quantities).toHaveCount(2);
+      await expect(sheet.getByText("(1 selected)")).toBeVisible();
+      await combo.click();
+      await expect(sheet.getByText("Items to Add")).toBeHidden();
+      await expect(sheet.getByText("(1 selected)")).toBeHidden();
+      await expect(add).toHaveText(/^Add Items \(0\)/);
+      await expect(add).toBeDisabled();
+    });
 
-    await combo.click();
-    await expect(quantities).toHaveCount(2);
-    await sheet.getByRole("button", { name: "Clear all" }).click();
-    await expect(quantities).toHaveCount(0);
-    await expect(sheet.getByText("Estimated Total")).toBeHidden();
-    await expect(sheet.getByText("(1 selected)")).toBeHidden();
-    await expect(add).toBeDisabled();
+    await test.step("Clear all empties the list", async () => {
+      await combo.click();
+      await expect(quantities).toHaveCount(2);
+      await sheet.getByRole("button", { name: "Clear all" }).click();
+      await expect(quantities).toHaveCount(0);
+      await expect(sheet.getByText("Estimated Total")).toBeHidden();
+      await expect(sheet.getByText("(1 selected)")).toBeHidden();
+      await expect(add).toBeDisabled();
+    });
 
-    await sheet.getByRole("button", { name: "Cancel" }).click();
-    await expect(sheet).toHaveCount(0);
-    expect(posts).toBe(0);
-    expect(await listChargeItems(getFacilityId(), accountId)).toHaveLength(0);
+    await test.step("Cancel adds nothing", async () => {
+      await sheet.getByRole("button", { name: "Cancel" }).click();
+      await expect(sheet).toHaveCount(0);
+      expect(posts).toBe(0);
+      expect(await listChargeItems(getFacilityId(), accountId)).toHaveLength(0);
+    });
   });
 });

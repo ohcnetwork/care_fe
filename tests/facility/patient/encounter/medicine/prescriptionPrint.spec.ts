@@ -161,35 +161,41 @@ test.describe("Prescription print pages", () => {
       medication: RX_MEDICINES.zinc,
     });
 
-    await openPrescriptions(page, facilityId, patientId, encounterId);
-    await loadedPrescriptionCards(page, 2);
-    await page.getByRole("link", { name: "Print All Prescriptions" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/encounter/${encounterId}/prescriptions/print$`),
-    );
+    await test.step("Print All opens the print page", async () => {
+      await openPrescriptions(page, facilityId, patientId, encounterId);
+      await loadedPrescriptionCards(page, 2);
+      await page.getByRole("link", { name: "Print All Prescriptions" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/encounter/${encounterId}/prescriptions/print$`),
+      );
+    });
 
-    const text = await printedText(page);
-    // Newest first, each with its prescriber, note and medicines.
-    for (const expected of [
-      facilityName,
-      `Patient : ${patientName}`,
-      "2 Prescriptions",
-      "[1 of 2]",
-      `1 ${RX_MEDICINES.zinc.display} 1 tablets QD (Once a day) 1 day`,
-      `[2 of 2] `,
-      `Prescribed by: ${doctor.name} Note: ${rxNote}`,
-      "# Medicine Dosage Frequency Duration Instructions",
-      `1 ${RX_MEDICINES.senna.display} 1 tablets 1-0-1 (Twice a day) 5 days`,
-      "This is a computer generated prescription.",
-    ]) {
-      expect(text).toContain(expected);
-    }
-    expect(text.indexOf(RX_MEDICINES.zinc.display)).toBeLessThan(
-      text.indexOf(RX_MEDICINES.senna.display),
-    );
+    await test.step("The PDF lists each prescription, newest first", async () => {
+      const text = await printedText(page);
+      // Newest first, each with its prescriber, note and medicines.
+      for (const expected of [
+        facilityName,
+        `Patient : ${patientName}`,
+        "2 Prescriptions",
+        "[1 of 2]",
+        `1 ${RX_MEDICINES.zinc.display} 1 tablets QD (Once a day) 1 day`,
+        `[2 of 2] `,
+        `Prescribed by: ${doctor.name} Note: ${rxNote}`,
+        "# Medicine Dosage Frequency Duration Instructions",
+        `1 ${RX_MEDICINES.senna.display} 1 tablets 1-0-1 (Twice a day) 5 days`,
+        "This is a computer generated prescription.",
+      ]) {
+        expect(text).toContain(expected);
+      }
+      expect(text.indexOf(RX_MEDICINES.zinc.display)).toBeLessThan(
+        text.indexOf(RX_MEDICINES.senna.display),
+      );
+    });
 
-    await page.getByRole("button", { name: /^Print/ }).click();
-    await expect.poll(() => printCalls(page)).toHaveLength(1);
+    await test.step("Print prints the PDF", async () => {
+      await page.getByRole("button", { name: /^Print/ }).click();
+      await expect.poll(() => printCalls(page)).toHaveLength(1);
+    });
   });
 
   test("Print Prescription prints only that prescription's medicines", async ({
@@ -216,36 +222,45 @@ test.describe("Prescription print pages", () => {
       medication: RX_MEDICINES.doxepin,
     });
 
-    await openPrescriptions(page, facilityId, patientId, encounterId);
-    const cards = await loadedPrescriptionCards(page, 2);
-    // Newest first: the senna prescription is the second card.
-    expect(cards[1]).toContain(RX_MEDICINES.senna.display);
-    await page.getByRole("button", { name: "More Actions" }).nth(1).click();
-    await page.getByRole("menuitem", { name: "Print Prescription" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/prescription/${prescriptionId}/print$`),
-    );
+    await test.step("Print Prescription on the senna card opens its print page", async () => {
+      await openPrescriptions(page, facilityId, patientId, encounterId);
+      const cards = await loadedPrescriptionCards(page, 2);
+      // Newest first: the senna prescription is the second card.
+      expect(cards[1]).toContain(RX_MEDICINES.senna.display);
+      await page.getByRole("button", { name: "More Actions" }).nth(1).click();
+      await page.getByRole("menuitem", { name: "Print Prescription" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/prescription/${prescriptionId}/print$`),
+      );
+    });
 
-    const text = await printedText(page);
-    expect(text).toContain(`Patient : ${patientName}`);
-    // A single prescription names the encounter's date and has no count.
-    expect(text).toMatch(/Encounter Date : \d{2} \w{3} \d{4}, \w+day/);
-    expect(text).not.toContain("Prescriptions");
-    expect(text).not.toContain(" of 2]");
-    expect(text).toContain(
-      `1 ${RX_MEDICINES.senna.display} 1 tablets QD (Once a day) 1 day`,
-    );
-    expect(text).not.toContain(RX_MEDICINES.zinc.display);
-    expect(text).not.toContain(RX_MEDICINES.doxepin.display);
+    await test.step("The PDF has only that prescription's medicines", async () => {
+      const text = await printedText(page);
+      expect(text).toContain(`Patient : ${patientName}`);
+      // A single prescription names the encounter's date and has no count.
+      expect(text).toMatch(/Encounter Date : \d{2} \w{3} \d{4}, \w+day/);
+      expect(text).not.toContain("Prescriptions");
+      expect(text).not.toContain(" of 2]");
+      expect(text).toContain(
+        `1 ${RX_MEDICINES.senna.display} 1 tablets QD (Once a day) 1 day`,
+      );
+      expect(text).not.toContain(RX_MEDICINES.zinc.display);
+      expect(text).not.toContain(RX_MEDICINES.doxepin.display);
+    });
   });
 
   test("the print-all page of an encounter without prescriptions says so", async ({
     page,
   }) => {
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/prescriptions/print`,
-    );
-    await expect(page.getByText("No prescriptions found")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
+    await test.step("Open the print-all page", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/prescriptions/print`,
+      );
+    });
+
+    await test.step("The page says there are no prescriptions", async () => {
+      await expect(page.getByText("No prescriptions found")).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
+    });
   });
 });

@@ -141,14 +141,19 @@ test.describe("Inventory stock levels", () => {
     const pharmacy = await getPharmacyLocation(facilityId);
     const productKnowledge = await createProductKnowledge();
 
-    await page.goto(`${locationPath(pharmacy.id)}/inventory/summary`);
-    await filterByProduct(page, productKnowledge.name);
-    await expect(page.getByText("No inventory items found")).toBeVisible();
-    await expect(
-      page.getByText(
-        "There are no inventory items in this location yet or try adjusting your filters",
-      ),
-    ).toBeVisible();
-    await expect(page.getByRole("table")).toHaveCount(0);
+    await test.step("Filter the Pharmacy's inventory by a product it has no stock of", async () => {
+      await page.goto(`${locationPath(pharmacy.id)}/inventory/summary`);
+      await filterByProduct(page, productKnowledge.name);
+    });
+
+    await test.step("The list shows the empty state instead of a table", async () => {
+      await expect(page.getByText("No inventory items found")).toBeVisible();
+      await expect(
+        page.getByText(
+          "There are no inventory items in this location yet or try adjusting your filters",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("table")).toHaveCount(0);
+    });
   });
 });

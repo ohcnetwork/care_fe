@@ -514,7 +514,6 @@ test.describe("Specimen Definitions Create", () => {
   test("the same patient preparation cannot be added twice", async ({
     page,
   }) => {
-    await page.getByRole("link", { name: "Add Definition" }).click();
     const preparation = faker.helpers.arrayElement(preparationOptions);
     // Only the first picker is named by the field label; the empty one shows
     // its placeholder.
@@ -522,21 +521,29 @@ test.describe("Specimen Definitions Create", () => {
       .getByRole("combobox")
       .filter({ hasText: "Select Patient Preparation" });
 
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await emptyPicker.click();
-    await page.getByRole("option", { name: preparation }).click();
-    await expect(
-      page.getByRole("combobox", { name: "Patient Preparation" }),
-    ).toContainText(preparation);
+    await test.step("Add a patient preparation", async () => {
+      await page.getByRole("link", { name: "Add Definition" }).click();
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await emptyPicker.click();
+      await page.getByRole("option", { name: preparation }).click();
+      await expect(
+        page.getByRole("combobox", { name: "Patient Preparation" }),
+      ).toContainText(preparation);
+    });
 
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await emptyPicker.click();
-    await page.getByRole("option", { name: preparation }).click();
-    await expectToast(page, "This patient preparation has already been added");
-    await expect(emptyPicker).toHaveCount(1);
-    await expect(
-      page.getByRole("combobox").filter({ hasText: preparation }),
-    ).toHaveCount(1);
+    await test.step("Adding the same preparation again is refused", async () => {
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await emptyPicker.click();
+      await page.getByRole("option", { name: preparation }).click();
+      await expectToast(
+        page,
+        "This patient preparation has already been added",
+      );
+      await expect(emptyPicker).toHaveCount(1);
+      await expect(
+        page.getByRole("combobox").filter({ hasText: preparation }),
+      ).toHaveCount(1);
+    });
   });
 
   test("an expected quantity typed without picking a unit takes the first unit", async ({
@@ -546,64 +553,8 @@ test.describe("Specimen Definitions Create", () => {
     // The v3.1 doc says a quantity without a unit shows "This field is
     // required". The input assigns the first unit as soon as a value is
     // typed (ComboboxQuantityInput), so the definition saves with it.
-    await page.getByRole("link", { name: "Add Definition" }).click();
-    await fillRequiredFields(page, {
-      title,
-      slug: definitionSlug,
-      description: definitionDescription,
-      status,
-      typeCollected,
-    });
-    const expectedQuantity = page.getByRole("combobox", {
-      name: "Expected Quantity",
-    });
-    await expectedQuantity.fill("3");
-    // The first unit is shown beside the value as soon as it is typed.
-    await expect(expectedQuantity.locator("xpath=..")).toContainText(
-      "milligram",
-    );
-    await expectedQuantity.press("Tab");
-    await expect(expectedQuantity).toHaveValue("3");
-    await expect(expectedQuantity).toHaveAttribute("aria-invalid", "false");
 
-    const created = waitForCreate(page, facilityId);
-    await page.getByRole("button", { name: /save/i }).click();
-    const response = await created;
-    expect(response.ok()).toBe(true);
-    expect(
-      response.request().postDataJSON().collection.quantity.unit.display,
-    ).toBe("milligram");
-    await expectToast(page, "Specimen definition created");
-    expect(await countSpecimenDefinitions(facilityId, title)).toBe(1);
-  });
-
-  test("a duplicate slug is refused and nothing is saved", async ({ page }) => {
-    const existing = await createSpecimenDefinition(facilityId);
-    const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
-    await page.getByRole("link", { name: "Add Definition" }).click();
-    await fillRequiredFields(page, {
-      title,
-      slug: existing.slugValue,
-      description: definitionDescription,
-      status,
-      typeCollected,
-    });
-    const created = waitForCreate(page, facilityId);
-    await page.getByRole("button", { name: /save/i }).click();
-    expect((await created).status()).toBe(400);
-    await expectToast(
-      page,
-      "Specimen Definition with this slug already exists.",
-    );
-    await expect(page).toHaveURL(/\/specimen_definitions\/new$/);
-    expect(await countSpecimenDefinitions(facilityId, title)).toBe(0);
-  });
-
-  test.describe("as a nurse", () => {
-    test.use({ storageState: "tests/.auth/nurse.json" });
-
-    test("a nurse cannot create a specimen definition", async ({ page }) => {
-      const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
+    await test.step("Fill the required fields", async () => {
       await page.getByRole("link", { name: "Add Definition" }).click();
       await fillRequiredFields(page, {
         title,
@@ -612,12 +563,88 @@ test.describe("Specimen Definitions Create", () => {
         status,
         typeCollected,
       });
+    });
+
+    await test.step("A quantity typed without a unit takes the first unit", async () => {
+      const expectedQuantity = page.getByRole("combobox", {
+        name: "Expected Quantity",
+      });
+      await expectedQuantity.fill("3");
+      // The first unit is shown beside the value as soon as it is typed.
+      await expect(expectedQuantity.locator("xpath=..")).toContainText(
+        "milligram",
+      );
+      await expectedQuantity.press("Tab");
+      await expect(expectedQuantity).toHaveValue("3");
+      await expect(expectedQuantity).toHaveAttribute("aria-invalid", "false");
+    });
+
+    await test.step("The definition saves with that unit", async () => {
       const created = waitForCreate(page, facilityId);
       await page.getByRole("button", { name: /save/i }).click();
-      expect((await created).status()).toBe(403);
-      await expectToast(page, "Access Denied to Specimen Definition");
+      const response = await created;
+      expect(response.ok()).toBe(true);
+      expect(
+        response.request().postDataJSON().collection.quantity.unit.display,
+      ).toBe("milligram");
+      await expectToast(page, "Specimen definition created");
+      expect(await countSpecimenDefinitions(facilityId, title)).toBe(1);
+    });
+  });
+
+  test("a duplicate slug is refused and nothing is saved", async ({ page }) => {
+    const existing = await createSpecimenDefinition(facilityId);
+    const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
+
+    await test.step("Fill the form with an existing slug", async () => {
+      await page.getByRole("link", { name: "Add Definition" }).click();
+      await fillRequiredFields(page, {
+        title,
+        slug: existing.slugValue,
+        description: definitionDescription,
+        status,
+        typeCollected,
+      });
+    });
+
+    await test.step("Save is refused and nothing is saved", async () => {
+      const created = waitForCreate(page, facilityId);
+      await page.getByRole("button", { name: /save/i }).click();
+      expect((await created).status()).toBe(400);
+      await expectToast(
+        page,
+        "Specimen Definition with this slug already exists.",
+      );
       await expect(page).toHaveURL(/\/specimen_definitions\/new$/);
       expect(await countSpecimenDefinitions(facilityId, title)).toBe(0);
+    });
+  });
+
+  test.describe("as a nurse", () => {
+    test.use({ storageState: "tests/.auth/nurse.json" });
+
+    test("a nurse cannot create a specimen definition", async ({ page }) => {
+      const title = `${definitionTitle} ${faker.string.alphanumeric(6)}`;
+
+      await test.step("Fill the required fields", async () => {
+        await page.getByRole("link", { name: "Add Definition" }).click();
+        await fillRequiredFields(page, {
+          title,
+          slug: definitionSlug,
+          description: definitionDescription,
+          status,
+          typeCollected,
+        });
+      });
+
+      await test.step("Save is refused and nothing is saved", async () => {
+        const created = waitForCreate(page, facilityId);
+        await page.getByRole("button", { name: /save/i }).click();
+        expect((await created).status()).toBe(403);
+        await expectToast(page, "Access Denied to Specimen Definition");
+        await expect(page).toHaveURL(/\/specimen_definitions\/new$/);
+        expect(await countSpecimenDefinitions(facilityId, title)).toBe(0);
+      });
     });
   });
 });

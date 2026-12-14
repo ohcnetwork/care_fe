@@ -115,6 +115,7 @@ test.describe("View an account", () => {
     });
 
     await test.step("The active filter lists only the active account", async () => {
+      const { service_period } = await getAccount(facilityId, active.id);
       const row = accountListRow(page, active.name);
       await expect(page.getByRole("row")).toHaveCount(2);
       await expectRowCells(page.getByRole("table"), row, {
@@ -123,7 +124,7 @@ test.describe("View an account", () => {
         Billable: inr(100),
         "Account Status": "Active",
         "Billing Status": "Open",
-        Period: accountDate(),
+        Period: accountDate(service_period.start!),
       });
       await expect(
         row.getByRole("link", { name: "Go to account" }),
@@ -175,8 +176,11 @@ test.describe("View an account", () => {
     await openAccountPage(page, facilityId, account);
 
     await test.step("Header details", async () => {
+      const { service_period } = await getAccount(facilityId, account.id);
       await expect(accountField(page, "Status")).toHaveText("Active");
-      await expect(accountField(page, "Start date")).toHaveText(accountDate());
+      await expect(accountField(page, "Start date")).toHaveText(
+        accountDate(service_period.start!),
+      );
       await expect(accountField(page, "End date")).toHaveText("Ongoing");
       await expect(
         page.getByRole("heading", { name: patient.name, level: 5 }).filter({
@@ -228,17 +232,22 @@ test.describe("View an account", () => {
     await createPayment(facilityId, { accountId: account.id, amount: "200" });
 
     await openAccountPage(page, facilityId, account);
-    await expect(accountTotalAmount(page, "Amount Due")).toHaveText(inr(-200));
-    await expect(accountTotal(page, "Amount Due")).toContainText(
-      "Overpaid amount to be refunded",
-    );
-    await expect(accountTotal(page, "Amount Due")).not.toContainText(
-      "Pending from Patient",
-    );
-    await expect(
-      accountTotalAmount(page, "Amount Due").locator(".."),
-    ).toHaveClass(/text-green-700/);
-    await expect(accountTotalAmount(page, "Total Paid")).toHaveText(inr(200));
+
+    await test.step("Amount Due shows the overpaid amount in green", async () => {
+      await expect(accountTotalAmount(page, "Amount Due")).toHaveText(
+        inr(-200),
+      );
+      await expect(accountTotal(page, "Amount Due")).toContainText(
+        "Overpaid amount to be refunded",
+      );
+      await expect(accountTotal(page, "Amount Due")).not.toContainText(
+        "Pending from Patient",
+      );
+      await expect(
+        accountTotalAmount(page, "Amount Due").locator(".."),
+      ).toHaveClass(/text-green-700/);
+      await expect(accountTotalAmount(page, "Total Paid")).toHaveText(inr(200));
+    });
   });
 
   test("switches tabs with Shift+1..5 and explains the bed tab without an encounter", async ({
@@ -258,22 +267,24 @@ test.describe("View an account", () => {
       ["Shift+Digit1", /^Invoices/, "invoices"],
     ];
     for (const [key, name, path] of tabs) {
-      await page.keyboard.press(key);
-      await expect(accountTab(page, name)).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(page).toHaveURL(
-        new RegExp(`/billing/account/${account.id}/${path}(\\?|$)`),
-      );
-      if (path === "bed_charge_items") {
-        // The bed tab needs a primary encounter.
-        await expect(
-          page
-            .getByRole("tabpanel", { name: "Bed Charge Items" })
-            .getByText("No encounter associated"),
-        ).toBeVisible();
-      }
+      await test.step(`${key} opens the ${path} tab`, async () => {
+        await page.keyboard.press(key);
+        await expect(accountTab(page, name)).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await expect(page).toHaveURL(
+          new RegExp(`/billing/account/${account.id}/${path}(\\?|$)`),
+        );
+        if (path === "bed_charge_items") {
+          // The bed tab needs a primary encounter.
+          await expect(
+            page
+              .getByRole("tabpanel", { name: "Bed Charge Items" })
+              .getByText("No encounter associated"),
+          ).toBeVisible();
+        }
+      });
     }
 
     await test.step("Past Accounts opens the patient's accounts", async () => {
@@ -301,28 +312,40 @@ test.describe("Rebalance an account", () => {
     });
 
     await openAccountPage(page, facilityId, account);
-    await expect(accountTotalAmount(page, "Total Billable")).toHaveText(inr(0));
-    await expect(page.getByText(/^Last calculated/)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Rebalance", exact: true }).click();
-    await expectToast(page, "Account rebalanced successfully");
-    await expect(accountTotalAmount(page, "Total Billable")).toHaveText(
-      inr(100),
-    );
-    await expect(
-      page.getByText("Last calculated less than a minute ago"),
-    ).toBeVisible();
-    await expect(accountTotalAmount(page, "Amount Due")).toHaveText(inr(0));
+    await test.step("Total Billable starts out of date", async () => {
+      await expect(accountTotalAmount(page, "Total Billable")).toHaveText(
+        inr(0),
+      );
+      await expect(page.getByText(/^Last calculated/)).toHaveCount(0);
+    });
 
-    await page.reload();
-    await expect(accountTotalAmount(page, "Total Billable")).toHaveText(
-      inr(100),
-    );
-    expect(
-      Number(
-        (await getAccount(facilityId, account.id)).total_billable_charge_items,
-      ),
-    ).toBe(100);
+    await test.step("Rebalance recalculates the totals", async () => {
+      await page
+        .getByRole("button", { name: "Rebalance", exact: true })
+        .click();
+      await expectToast(page, "Account rebalanced successfully");
+      await expect(accountTotalAmount(page, "Total Billable")).toHaveText(
+        inr(100),
+      );
+      await expect(
+        page.getByText("Last calculated less than a minute ago"),
+      ).toBeVisible();
+      await expect(accountTotalAmount(page, "Amount Due")).toHaveText(inr(0));
+    });
+
+    await test.step("The new total is saved", async () => {
+      await page.reload();
+      await expect(accountTotalAmount(page, "Total Billable")).toHaveText(
+        inr(100),
+      );
+      expect(
+        Number(
+          (await getAccount(facilityId, account.id))
+            .total_billable_charge_items,
+        ),
+      ).toBe(100);
+    });
   });
 
   test("shows a failure toast when rebalance fails", async ({ page }) => {
@@ -343,11 +366,18 @@ test.describe("Rebalance an account", () => {
     );
 
     await openAccountPage(page, facilityId, account);
-    await page.getByRole("button", { name: "Rebalance", exact: true }).click();
-    await expectToast(page, "Failed to rebalance account");
-    await expect(accountTotalAmount(page, "Total Billable")).toHaveText(inr(0));
-    await expect(
-      page.getByRole("button", { name: "Rebalance", exact: true }),
-    ).toBeEnabled();
+
+    await test.step("A failed rebalance says so and changes nothing", async () => {
+      await page
+        .getByRole("button", { name: "Rebalance", exact: true })
+        .click();
+      await expectToast(page, "Failed to rebalance account");
+      await expect(accountTotalAmount(page, "Total Billable")).toHaveText(
+        inr(0),
+      );
+      await expect(
+        page.getByRole("button", { name: "Rebalance", exact: true }),
+      ).toBeEnabled();
+    });
   });
 });

@@ -584,73 +584,93 @@ test.describe("Facility Creation", () => {
   test("a new facility has an Administration department with its creator as Facility Admin", async ({
     page,
   }) => {
-    await openOwnFacility(page);
-    await expect(
-      page.getByText(
-        "No cover photo yet. It appears on this facility's card and page.",
-      ),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Add cover photo" }),
-    ).toBeVisible();
-
-    await page.getByRole("link", { name: "Departments", exact: true }).click();
     const administration = page
       .getByRole("row")
       .filter({ has: page.getByRole("cell", { name: "Administration" }) });
-    await expect(administration).toContainText("Root");
-    // The header row and Administration: no other department yet.
-    await expect(page.getByRole("row")).toHaveCount(2);
 
-    await administration.click();
-    await page.getByRole("tab", { name: "Users" }).click();
-    const member = page
-      .locator('[data-slot="card"]')
-      .filter({ has: page.getByText("admin", { exact: true }) });
-    await expect(member).toHaveCount(1);
-    await expect(
-      member.getByText("Facility Admin", { exact: true }),
-    ).toBeVisible();
+    await test.step("The new facility has no cover photo yet", async () => {
+      await openOwnFacility(page);
+      await expect(
+        page.getByText(
+          "No cover photo yet. It appears on this facility's card and page.",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Add cover photo" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Administration is its only department, at the root", async () => {
+      await page
+        .getByRole("link", { name: "Departments", exact: true })
+        .click();
+      await expect(administration).toContainText("Root");
+      // The header row and Administration: no other department yet.
+      await expect(page.getByRole("row")).toHaveCount(2);
+    });
+
+    await test.step("Its creator is the department's Facility Admin", async () => {
+      await administration.click();
+      await page.getByRole("tab", { name: "Users" }).click();
+      const member = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByText("admin", { exact: true }) });
+      await expect(member).toHaveCount(1);
+      await expect(
+        member.getByText("Facility Admin", { exact: true }),
+      ).toBeVisible();
+    });
   });
 
   test("rejects a short PIN code and an invalid phone number", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Add Facility" }).click();
     const dialog = page.getByRole("dialog", { name: "Add New Facility" });
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Facility Type" })
-      .click();
-    await page.getByPlaceholder("Search facility type").fill(facilityType);
-    await page.getByRole("option", { name: facilityType, exact: true }).click();
-    await dialog
-      .getByRole("textbox", { name: "Facility Name *" })
-      .fill(facilityName);
-    await dialog.getByRole("textbox", { name: "Phone Number *" }).fill("12345");
-    await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill("6712");
-    await pickFixtureDistrict(page);
-    await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
-    // The form starts with the facility public.
-    await expect(
-      dialog.getByRole("checkbox", { name: "Make this facility public" }),
-    ).toBeChecked();
-    await dialog.getByRole("button", { name: "Create Facility" }).click();
 
-    await expect(dialog.getByText("Pincode must be 6 digits")).toBeVisible();
-    await expect(
-      dialog.getByText("Entered phone number is not valid"),
-    ).toBeVisible();
-    await expect(dialog).toBeVisible();
-    await expect(page.getByText("Facility created successfully")).toHaveCount(
-      0,
-    );
+    await test.step("Fill the form with a short PIN code and an invalid phone number", async () => {
+      await page.getByRole("button", { name: "Add Facility" }).click();
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: "Select Facility Type" })
+        .click();
+      await page.getByPlaceholder("Search facility type").fill(facilityType);
+      await page
+        .getByRole("option", { name: facilityType, exact: true })
+        .click();
+      await dialog
+        .getByRole("textbox", { name: "Facility Name *" })
+        .fill(facilityName);
+      await dialog
+        .getByRole("textbox", { name: "Phone Number *" })
+        .fill("12345");
+      await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill("6712");
+      await pickFixtureDistrict(page);
+      await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
+      // The form starts with the facility public.
+      await expect(
+        dialog.getByRole("checkbox", { name: "Make this facility public" }),
+      ).toBeChecked();
+      await dialog.getByRole("button", { name: "Create Facility" }).click();
+    });
 
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await page
-      .getByRole("textbox", { name: "Search by facility name" })
-      .fill(facilityName);
-    await expect(page.getByText("No facilities found")).toBeVisible();
+    await test.step("Both fields are refused and nothing is created", async () => {
+      await expect(dialog.getByText("Pincode must be 6 digits")).toBeVisible();
+      await expect(
+        dialog.getByText("Entered phone number is not valid"),
+      ).toBeVisible();
+      await expect(dialog).toBeVisible();
+      await expect(page.getByText("Facility created successfully")).toHaveCount(
+        0,
+      );
+    });
+
+    await test.step("The facility is not listed", async () => {
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await page
+        .getByRole("textbox", { name: "Search by facility name" })
+        .fill(facilityName);
+      await expect(page.getByText("No facilities found")).toBeVisible();
+    });
   });
 });
 

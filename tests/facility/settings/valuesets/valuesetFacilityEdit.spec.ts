@@ -157,34 +157,40 @@ test.describe("Update or retire a facility value set", () => {
         await facilityRootOrganizationId(facilityId),
       ]);
 
-      await page.goto(valuesetsPath(facilityId));
-      const row = await searchValueSets(page, name);
-      await expect(row).toHaveCount(1);
-      await expect(row.getByRole("link", { name: "Edit" })).toHaveCount(0);
-      await row.getByRole("link", { name: "View" }).click();
+      await test.step("The list offers View but not Edit", async () => {
+        await page.goto(valuesetsPath(facilityId));
+        const row = await searchValueSets(page, name);
+        await expect(row).toHaveCount(1);
+        await expect(row.getByRole("link", { name: "Edit" })).toHaveCount(0);
+        await row.getByRole("link", { name: "View" }).click();
+      });
 
-      await expect(page).toHaveURL(`${valuesetsPath(facilityId)}/${id}/edit`);
-      await expect(
-        page.getByRole("heading", { name: "Preview ValueSet" }),
-      ).toBeVisible();
-      await expect(page.getByText("Read only", { exact: true })).toBeVisible();
-      await expect(
-        page.getByText("You do not have permission to edit this value set"),
-      ).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Name *" })).toHaveValue(
-        name,
-      );
-      await expect(
-        page.getByRole("textbox", { name: "Name *" }),
-      ).toBeDisabled();
-      await expect(
-        page.getByRole("button", { name: "Save ValueSet" }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: "Add Rule" }).first(),
-      ).toBeDisabled();
-      // The departments field needs write access, so it is left out.
-      await expect(page.getByText("Departments with access")).toHaveCount(0);
+      await test.step("View opens a read-only preview", async () => {
+        await expect(page).toHaveURL(`${valuesetsPath(facilityId)}/${id}/edit`);
+        await expect(
+          page.getByRole("heading", { name: "Preview ValueSet" }),
+        ).toBeVisible();
+        await expect(
+          page.getByText("Read only", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByText("You do not have permission to edit this value set"),
+        ).toBeVisible();
+        await expect(page.getByRole("textbox", { name: "Name *" })).toHaveValue(
+          name,
+        );
+        await expect(
+          page.getByRole("textbox", { name: "Name *" }),
+        ).toBeDisabled();
+        await expect(
+          page.getByRole("button", { name: "Save ValueSet" }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "Add Rule" }).first(),
+        ).toBeDisabled();
+        // The departments field needs write access, so it is left out.
+        await expect(page.getByText("Departments with access")).toHaveCount(0);
+      });
     });
   });
 });

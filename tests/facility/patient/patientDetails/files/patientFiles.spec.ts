@@ -186,33 +186,35 @@ test.describe("Patient Files", () => {
     await createTestEncounter(facilityId, patientId);
     const uploadedFileName = `access-${faker.string.alphanumeric(10)}`;
     const label = `${uploadedFileName}.png`;
-    await openFilesTab(page);
-
-    // Upload the file as the admin.
-    const dialog = await chooseFilesToUpload(page, FILE_FIXTURES.png);
-    await dialog
-      .getByRole("textbox", { name: "File Name" })
-      .fill(uploadedFileName);
-    await dialog.getByRole("button", { name: "Upload" }).click();
-    await expectToast(page, fileUploadSuccessToast);
 
     // Capture the stable Files-tab URL to reopen as a different user.
-    const filesUrl = page.url();
-
-    // The uploader can preview the file they just added.
-    await openFilePreview(page, label);
-
-    // The same file must be accessible to a different user (nurse).
-    const nurseContext = await browser.newContext({
-      storageState: "tests/.auth/nurse.json",
+    const filesUrl = await test.step("The admin uploads a file", async () => {
+      await openFilesTab(page);
+      const dialog = await chooseFilesToUpload(page, FILE_FIXTURES.png);
+      await dialog
+        .getByRole("textbox", { name: "File Name" })
+        .fill(uploadedFileName);
+      await dialog.getByRole("button", { name: "Upload" }).click();
+      await expectToast(page, fileUploadSuccessToast);
+      return page.url();
     });
-    const nursePage = await nurseContext.newPage();
-    try {
-      await nursePage.goto(filesUrl);
-      await openFilePreview(nursePage, label);
-    } finally {
-      await nurseContext.close();
-    }
+
+    await test.step("The uploader can preview the file", async () => {
+      await openFilePreview(page, label);
+    });
+
+    await test.step("A nurse can preview the same file", async () => {
+      const nurseContext = await browser.newContext({
+        storageState: "tests/.auth/nurse.json",
+      });
+      const nursePage = await nurseContext.newPage();
+      try {
+        await nursePage.goto(filesUrl);
+        await openFilePreview(nursePage, label);
+      } finally {
+        await nurseContext.close();
+      }
+    });
   });
 
   test("Add a new patient file and rename it", async ({ page }) => {

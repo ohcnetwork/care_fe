@@ -149,9 +149,15 @@ test.describe("Edit a charge item", () => {
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
     };
-    await expectEdit(`Open item ${suffix}`, true);
-    await expectEdit(`Invoiced item ${suffix}`, false);
-    await expectEdit(`Voided item ${suffix}`, false);
+
+    await test.step("A billable item can be edited", async () => {
+      await expectEdit(`Open item ${suffix}`, true);
+    });
+
+    await test.step("Billed and cancelled items cannot", async () => {
+      await expectEdit(`Invoiced item ${suffix}`, false);
+      await expectEdit(`Voided item ${suffix}`, false);
+    });
   });
 
   test("a definition without Can Edit Charge Item locks the price but not the performer", async ({
@@ -230,22 +236,27 @@ test.describe("Edit a charge item without Can Update Charge Item", () => {
       "charge_items",
     );
     const { dialog, row } = await openEditDialog(page, title);
-    await row.getByRole("textbox").fill("10");
-    await dialog.getByRole("button", { name: /^Save/ }).click();
 
-    await expectToast(page, "Failed to update invoice");
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: /^Cancel/ }).click();
-    await page.reload();
-    await expectRowCells(
-      panel.getByRole("table"),
-      chargeItemRow(panel, title),
-      {
-        "Unit Price": inr(100),
-        Total: inr(100),
-      },
-    );
-    const [saved] = await listChargeItems(facilityId, account.id);
-    expect(Number(saved.total_price)).toBe(100);
+    await test.step("Saving a new price is refused", async () => {
+      await row.getByRole("textbox").fill("10");
+      await dialog.getByRole("button", { name: /^Save/ }).click();
+      await expectToast(page, "Failed to update invoice");
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: /^Cancel/ }).click();
+    });
+
+    await test.step("The item keeps its price", async () => {
+      await page.reload();
+      await expectRowCells(
+        panel.getByRole("table"),
+        chargeItemRow(panel, title),
+        {
+          "Unit Price": inr(100),
+          Total: inr(100),
+        },
+      );
+      const [saved] = await listChargeItems(facilityId, account.id);
+      expect(Number(saved.total_price)).toBe(100);
+    });
   });
 });

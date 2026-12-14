@@ -269,29 +269,35 @@ test.describe("Action results at fill time", () => {
       [{ condition: "True", instructions: messages.map(showMessageStep) }],
     );
 
-    await page.goto(fillPath(patientId, encounterId, form.id));
-    await fillStringField(page, noteTitle, "four results");
-    await submitAndExpectSuccess(page);
-
-    const summary = newToasts(page).filter({
-      hasText: "4 instruction results",
+    await test.step("Fill and submit the form", async () => {
+      await page.goto(fillPath(patientId, encounterId, form.id));
+      await fillStringField(page, noteTitle, "four results");
+      await submitAndExpectSuccess(page);
     });
-    await expect(summary).toHaveCount(1);
-    await expect(summary.getByRole("listitem")).toHaveCount(4);
-    for (const [index, message] of messages.entries()) {
-      const entry = summary.getByRole("listitem").nth(index);
-      await expect(entry).toContainText("Show a message");
-      await expect(entry).toContainText(message);
-    }
-    // No result has a toast of its own.
-    await expect(
-      newToasts(page).filter({
-        has: page.locator("[data-title]", { hasText: "Show a message" }),
-      }),
-    ).toHaveCount(0);
-    for (const message of messages) {
-      await expect(newToasts(page).filter({ hasText: message })).toHaveCount(1);
-    }
+
+    await test.step("One summary toast lists the four results", async () => {
+      const summary = newToasts(page).filter({
+        hasText: "4 instruction results",
+      });
+      await expect(summary).toHaveCount(1);
+      await expect(summary.getByRole("listitem")).toHaveCount(4);
+      for (const [index, message] of messages.entries()) {
+        const entry = summary.getByRole("listitem").nth(index);
+        await expect(entry).toContainText("Show a message");
+        await expect(entry).toContainText(message);
+      }
+      // No result has a toast of its own.
+      await expect(
+        newToasts(page).filter({
+          has: page.locator("[data-title]", { hasText: "Show a message" }),
+        }),
+      ).toHaveCount(0);
+      for (const message of messages) {
+        await expect(newToasts(page).filter({ hasText: message })).toHaveCount(
+          1,
+        );
+      }
+    });
   });
 
   test("an action that fails to run saves nothing and keeps the answers", async ({
@@ -320,29 +326,33 @@ test.describe("Action results at fill time", () => {
     );
     const url = fillPath(patientId, encounterId, form.id);
 
-    await page.goto(url);
-    await fillStringField(page, noteTitle, `kept-${stamp}`);
-    const batch = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/batch_requests/") &&
-        response.request().method() === "POST",
-    );
-    await submitForm(page);
-    expect((await batch).status()).toBe(500);
+    await test.step("Submit the form; its actions fail to run", async () => {
+      await page.goto(url);
+      await fillStringField(page, noteTitle, `kept-${stamp}`);
+      const batch = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/v1/batch_requests/") &&
+          response.request().method() === "POST",
+      );
+      await submitForm(page);
+      expect((await batch).status()).toBe(500);
+    });
 
-    await expectToast(
-      page,
-      "This form's actions failed to run, so nothing was saved. Ask the form's author to check its actions.",
-    );
-    await expect(
-      page.getByText("Questionnaire submitted successfully"),
-    ).toHaveCount(0);
-    await expect(page.getByText(`Never shown ${stamp}`)).toHaveCount(0);
-    await expect(page).toHaveURL(url);
-    await expect(
-      questionBlock(page, noteTitle).getByRole("textbox"),
-    ).toHaveValue(`kept-${stamp}`);
-    expect(await savedResponses(patientId, encounterId, form.slug)).toBe(0);
+    await test.step("Nothing is saved and the answer is kept", async () => {
+      await expectToast(
+        page,
+        "This form's actions failed to run, so nothing was saved. Ask the form's author to check its actions.",
+      );
+      await expect(
+        page.getByText("Questionnaire submitted successfully"),
+      ).toHaveCount(0);
+      await expect(page.getByText(`Never shown ${stamp}`)).toHaveCount(0);
+      await expect(page).toHaveURL(url);
+      await expect(
+        questionBlock(page, noteTitle).getByRole("textbox"),
+      ).toHaveValue(`kept-${stamp}`);
+      expect(await savedResponses(patientId, encounterId, form.slug)).toBe(0);
+    });
   });
 });
 

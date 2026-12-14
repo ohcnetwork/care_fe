@@ -99,18 +99,24 @@ test.describe("Mark a patient as deceased", () => {
     const patient = await createSeededPatient();
     await createTestEncounter(facilityId, patient.id);
 
-    await openProfile(page, facilityId, patient.id);
-    await openUpdateForm(page);
-    await deceasedCheckbox(page).check();
-    await deathTimeInput(page).fill("1989-12-31T10:00");
-    await updateButton(page).click();
+    await test.step("Submit a time of death before the date of birth", async () => {
+      await openProfile(page, facilityId, patient.id);
+      await openUpdateForm(page);
+      await deceasedCheckbox(page).check();
+      await deathTimeInput(page).fill("1989-12-31T10:00");
+      await updateButton(page).click();
+    });
 
-    await expect(
-      page.getByText("Death date must be after date of birth"),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/update\?/);
-    await expect(page.getByText("Patient Updated Successfully")).toHaveCount(0);
-    expect((await getPatient(patient.id)).deceased_datetime).toBeNull();
+    await test.step("The form shows the error and nothing is saved", async () => {
+      await expect(
+        page.getByText("Death date must be after date of birth"),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/update\?/);
+      await expect(page.getByText("Patient Updated Successfully")).toHaveCount(
+        0,
+      );
+      expect((await getPatient(patient.id)).deceased_datetime).toBeNull();
+    });
   });
 
   test("unticking Mark as deceased and saving keeps the patient deceased", async ({

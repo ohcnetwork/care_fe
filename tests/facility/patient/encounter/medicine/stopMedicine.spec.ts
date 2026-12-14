@@ -173,38 +173,49 @@ test.describe("Stop, hold or complete a medicine", () => {
     });
     const row = chartRow(page, MEDICINES.senna.display);
 
-    await openChart(page);
-    await row.getByRole("button", { name: "Expand" }).click();
-    await expect(
-      entryCell(page, "First course").getByText("Active", { exact: true }),
-    ).toBeVisible();
-
-    const menu = await openStatusMenu(page, entryActions(page, "First course"));
-    await menu.getByRole("menuitem", { name: "Discontinue" }).click();
-    const confirm = page.getByRole("alertdialog", {
-      name: "Discontinue Medication",
+    await test.step("Expand the medicine's orders", async () => {
+      await openChart(page);
+      await row.getByRole("button", { name: "Expand" }).click();
+      await expect(
+        entryCell(page, "First course").getByText("Active", { exact: true }),
+      ).toBeVisible();
     });
-    // One order: the dialog names the medicine, not a count of orders.
-    await expect(confirm).toContainText(
-      `${MEDICINES.senna.display} will be marked as ended.`,
-    );
-    await confirm.getByRole("button", { name: "Discontinue" }).click();
-    await expectAndDismissToast(page, "Medication status updated");
 
-    await expect(
-      entryCell(page, "First course").getByText("Ended", { exact: true }),
-    ).toBeVisible();
-    await expect(entryActions(page, "First course")).toHaveCount(0);
-    await expect(
-      entryCell(page, "Second course").getByText("Active", { exact: true }),
-    ).toBeVisible();
-    // The medicine is still given, from its other order.
-    await expect(row.getByText("Active", { exact: true })).toBeVisible();
-    await expect(
-      row.getByRole("button", { name: "Administer", exact: true }),
-    ).toBeVisible();
-    expect((await getOrderViaApi(patientId, first.id)).status).toBe("ended");
-    expect((await getOrderViaApi(patientId, second.id)).status).toBe("active");
+    await test.step("Discontinue the first order", async () => {
+      const menu = await openStatusMenu(
+        page,
+        entryActions(page, "First course"),
+      );
+      await menu.getByRole("menuitem", { name: "Discontinue" }).click();
+      const confirm = page.getByRole("alertdialog", {
+        name: "Discontinue Medication",
+      });
+      // One order: the dialog names the medicine, not a count of orders.
+      await expect(confirm).toContainText(
+        `${MEDICINES.senna.display} will be marked as ended.`,
+      );
+      await confirm.getByRole("button", { name: "Discontinue" }).click();
+      await expectAndDismissToast(page, "Medication status updated");
+    });
+
+    await test.step("Only the first order ends; the medicine is still given", async () => {
+      await expect(
+        entryCell(page, "First course").getByText("Ended", { exact: true }),
+      ).toBeVisible();
+      await expect(entryActions(page, "First course")).toHaveCount(0);
+      await expect(
+        entryCell(page, "Second course").getByText("Active", { exact: true }),
+      ).toBeVisible();
+      // The medicine is still given, from its other order.
+      await expect(row.getByText("Active", { exact: true })).toBeVisible();
+      await expect(
+        row.getByRole("button", { name: "Administer", exact: true }),
+      ).toBeVisible();
+      expect((await getOrderViaApi(patientId, first.id)).status).toBe("ended");
+      expect((await getOrderViaApi(patientId, second.id)).status).toBe(
+        "active",
+      );
+    });
   });
 
   test("a medicine on hold cannot be given until it is resumed", async ({
@@ -283,35 +294,41 @@ test.describe("Stop, hold or complete a medicine", () => {
     const senna = await order(MEDICINES.senna);
     const dialog = page.getByRole("dialog", { name: "Administer Medicine" });
 
-    await openChart(page);
-    await chartRow(page, MEDICINES.senna.display)
-      .getByRole("button", { name: "Administer", exact: true })
-      .click();
-    await expect(
-      dialog.getByRole("button", { name: "Administer Medicine" }),
-    ).toBeEnabled();
+    await test.step("Open Administer for the medicine", async () => {
+      await openChart(page);
+      await chartRow(page, MEDICINES.senna.display)
+        .getByRole("button", { name: "Administer", exact: true })
+        .click();
+      await expect(
+        dialog.getByRole("button", { name: "Administer Medicine" }),
+      ).toBeEnabled();
+    });
 
-    // Another clinician puts the order on hold while the dialog is open. The
-    // chart reloads its orders when the connection comes back (orders are
-    // kept for 10 seconds before they are reloaded).
-    await setOrderStatusViaApi(patientId, senna.id, "on_hold");
-    await page.clock.fastForward("00:15");
-    const reloaded = page.waitForResponse(
-      (response) =>
-        response.url().includes("/medication/request/") &&
-        response.url().includes("status=active") &&
-        response.ok(),
-    );
-    await page.context().setOffline(true);
-    await page.context().setOffline(false);
-    await reloaded;
+    await test.step("Another clinician puts the order on hold", async () => {
+      // Another clinician puts the order on hold while the dialog is open. The
+      // chart reloads its orders when the connection comes back (orders are
+      // kept for 10 seconds before they are reloaded).
+      await setOrderStatusViaApi(patientId, senna.id, "on_hold");
+      await page.clock.fastForward("00:15");
+      const reloaded = page.waitForResponse(
+        (response) =>
+          response.url().includes("/medication/request/") &&
+          response.url().includes("status=active") &&
+          response.ok(),
+      );
+      await page.context().setOffline(true);
+      await page.context().setOffline(false);
+      await reloaded;
+    });
 
-    await expect(dialog.getByRole("alert")).toHaveText(
-      "This order was put on hold or stopped, so a dose cannot be recorded for it.",
-    );
-    await expect(
-      dialog.getByRole("button", { name: "Administer Medicine" }),
-    ).toBeDisabled();
+    await test.step("The dialog no longer records a dose", async () => {
+      await expect(dialog.getByRole("alert")).toHaveText(
+        "This order was put on hold or stopped, so a dose cannot be recorded for it.",
+      );
+      await expect(
+        dialog.getByRole("button", { name: "Administer Medicine" }),
+      ).toBeDisabled();
+    });
   });
 
   test("marking a medicine completed ends it on the chart", async ({
@@ -320,31 +337,39 @@ test.describe("Stop, hold or complete a medicine", () => {
     const senna = await order(MEDICINES.senna);
     const row = chartRow(page, MEDICINES.senna.display);
 
-    await openChart(page);
-    await (
-      await openStatusMenu(
-        page,
-        row.getByRole("button", { name: "More Actions" }),
+    await test.step("Mark the medicine as completed", async () => {
+      await openChart(page);
+      await (
+        await openStatusMenu(
+          page,
+          row.getByRole("button", { name: "More Actions" }),
+        )
       )
-    )
-      .getByRole("menuitem", { name: "Mark as Completed" })
-      .click();
-    const confirm = page.getByRole("alertdialog", {
-      name: "Mark as Completed",
+        .getByRole("menuitem", { name: "Mark as Completed" })
+        .click();
+      const confirm = page.getByRole("alertdialog", {
+        name: "Mark as Completed",
+      });
+      await expect(confirm).toContainText(
+        `${MEDICINES.senna.display} will be marked as completed. This cannot be undone here.`,
+      );
+      await confirm.getByRole("button", { name: "Mark as Completed" }).click();
+      await expectAndDismissToast(page, "Medication status updated");
     });
-    await expect(confirm).toContainText(
-      `${MEDICINES.senna.display} will be marked as completed. This cannot be undone here.`,
-    );
-    await confirm.getByRole("button", { name: "Mark as Completed" }).click();
-    await expectAndDismissToast(page, "Medication status updated");
 
-    // With no running order left, the chart has nothing to give.
-    await expect(page.getByText(MEDICINES.senna.display)).toHaveCount(0);
-    await expect(page.getByText("No Active Medication Recorded")).toBeVisible();
-    await page.getByRole("checkbox", { name: "Show discontinued (1)" }).check();
-    await expect(row.getByText("Stopped", { exact: true })).toBeVisible();
-    expect((await getOrderViaApi(patientId, senna.id)).status).toBe(
-      "completed",
-    );
+    await test.step("The medicine leaves the chart and shows as Stopped", async () => {
+      // With no running order left, the chart has nothing to give.
+      await expect(page.getByText(MEDICINES.senna.display)).toHaveCount(0);
+      await expect(
+        page.getByText("No Active Medication Recorded"),
+      ).toBeVisible();
+      await page
+        .getByRole("checkbox", { name: "Show discontinued (1)" })
+        .check();
+      await expect(row.getByText("Stopped", { exact: true })).toBeVisible();
+      expect((await getOrderViaApi(patientId, senna.id)).status).toBe(
+        "completed",
+      );
+    });
   });
 });

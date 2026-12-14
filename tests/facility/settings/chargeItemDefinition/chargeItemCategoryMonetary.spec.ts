@@ -248,27 +248,35 @@ test.describe("Charge item category taxes and discounts", () => {
       await setCategoryMonetaryComponents(facilityId, category.slug, [
         taxComponent("cgst", "9"),
       ]);
-
-      await openCategoryMenuItem(
-        page,
-        facilityId,
-        category.title,
-        "Set Monetary Components",
-      );
       const sheet = monetarySheet(page);
-      await expect(sheet.getByText("CGST @ 9.00%")).toBeVisible();
-      await sheet.getByText("Add Discount", { exact: true }).click();
-      const picker = page.getByRole("dialog").last();
-      await picker.getByRole("checkbox").first().click();
-      await picker.getByRole("button", { name: "Done" }).click();
-      await sheet.getByRole("button", { name: "Save" }).click();
-      await expectToast(page, "Access denied to resource category");
-      await expect(sheet).toBeVisible();
 
-      const saved = await getResourceCategory(facilityId, category.slug);
-      expect(
-        saved.configured_monetary_components.map(({ code }) => code?.code),
-      ).toEqual(["cgst"]);
+      await test.step("Open the category's monetary components", async () => {
+        await openCategoryMenuItem(
+          page,
+          facilityId,
+          category.title,
+          "Set Monetary Components",
+        );
+        await expect(sheet.getByText("CGST @ 9.00%")).toBeVisible();
+      });
+
+      await test.step("Add a discount and save", async () => {
+        await sheet.getByText("Add Discount", { exact: true }).click();
+        const picker = page.getByRole("dialog").last();
+        await picker.getByRole("checkbox").first().click();
+        await picker.getByRole("button", { name: "Done" }).click();
+        await sheet.getByRole("button", { name: "Save" }).click();
+      });
+
+      await test.step("The save is refused and the components stay", async () => {
+        await expectToast(page, "Access denied to resource category");
+        await expect(sheet).toBeVisible();
+
+        const saved = await getResourceCategory(facilityId, category.slug);
+        expect(
+          saved.configured_monetary_components.map(({ code }) => code?.code),
+        ).toEqual(["cgst"]);
+      });
     });
   });
 });

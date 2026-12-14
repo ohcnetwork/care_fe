@@ -167,23 +167,27 @@ test.describe("Healthcare Service Create", () => {
         posts += 1;
     });
 
-    await page.goto(paths.new);
-    await page
-      .getByRole("textbox", { name: "Name" })
-      .fill(`No location ${suffix}`);
-    await page.getByRole("button", { name: "Create" }).click();
-    await expect(
-      page.getByText("At least one location is required", { exact: true }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${paths.new}$`));
-    expect(posts).toBe(0);
+    await test.step("Create without a location is refused", async () => {
+      await page.goto(paths.new);
+      await page
+        .getByRole("textbox", { name: "Name" })
+        .fill(`No location ${suffix}`);
+      await page.getByRole("button", { name: "Create" }).click();
+      await expect(
+        page.getByText("At least one location is required", { exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`${paths.new}$`));
+      expect(posts).toBe(0);
+    });
 
-    const search = await openLocationPicker(page);
-    await search.fill(bed.name);
-    await expect(page.getByText("No Results Found")).toBeVisible();
-    await expect(locationOption(page, bed.name)).toHaveCount(0);
-    await search.fill(ward.name);
-    await expect(locationOption(page, ward.name)).toBeVisible();
+    await test.step("The location picker offers the ward but not its bed", async () => {
+      const search = await openLocationPicker(page);
+      await search.fill(bed.name);
+      await expect(page.getByText("No Results Found")).toBeVisible();
+      await expect(locationOption(page, bed.name)).toHaveCount(0);
+      await search.fill(ward.name);
+      await expect(locationOption(page, ward.name)).toBeVisible();
+    });
   });
 });
 
@@ -199,23 +203,32 @@ test.describe("Healthcare Service Create as Staff", () => {
       name: `Staff room ${suffix}`,
     });
 
-    await page.goto(paths.new);
-    await page.getByRole("textbox", { name: "Name" }).fill(name);
-    await pickServiceLocation(page, location.name);
-    const created = page.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        new URL(response.url()).pathname.endsWith("/healthcare_service/"),
-    );
-    await page.getByRole("button", { name: "Create" }).click();
-    expect((await created).status()).toBe(403);
-    await expectToast(page, "Access Denied to Healthcare Service");
-    await expect(page).toHaveURL(new RegExp(`${paths.new}$`));
+    await test.step("Fill the service form", async () => {
+      await page.goto(paths.new);
+      await page.getByRole("textbox", { name: "Name" }).fill(name);
+      await pickServiceLocation(page, location.name);
+    });
 
-    await page.goto(paths.list);
-    await page
-      .getByRole("textbox", { name: "Search healthcare services..." })
-      .fill(name);
-    await expect(page.getByText("No healthcare services found")).toBeVisible();
+    await test.step("Create is refused", async () => {
+      const created = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          new URL(response.url()).pathname.endsWith("/healthcare_service/"),
+      );
+      await page.getByRole("button", { name: "Create" }).click();
+      expect((await created).status()).toBe(403);
+      await expectToast(page, "Access Denied to Healthcare Service");
+      await expect(page).toHaveURL(new RegExp(`${paths.new}$`));
+    });
+
+    await test.step("The service is not listed", async () => {
+      await page.goto(paths.list);
+      await page
+        .getByRole("textbox", { name: "Search healthcare services..." })
+        .fill(name);
+      await expect(
+        page.getByText("No healthcare services found"),
+      ).toBeVisible();
+    });
   });
 });

@@ -17,7 +17,7 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const facilityId = getFacilityId();
+let facilityId: string;
 /**
  * The Product Type option of a consumable. It is matched without case
  * because the app shows the raw key "consumable" (see the fixme test at
@@ -131,6 +131,10 @@ async function chooseOption(
 }
 
 test.describe("Product knowledge lifecycle", () => {
+  test.beforeEach(() => {
+    facilityId = getFacilityId();
+  });
+
   test("Add Product Knowledge shows only in a category without subcategories, and the slug follows the name", async ({
     page,
   }) => {

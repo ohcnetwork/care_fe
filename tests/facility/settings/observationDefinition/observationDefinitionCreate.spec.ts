@@ -179,31 +179,44 @@ test.describe("Observation Definitions Create", () => {
     page,
   }) => {
     const { title } = uniqueObservationTitle("E2E Cancelled Observation");
-    await page.goto(listPath(facilityId));
-    await page.getByRole("link", { name: "Add Definition" }).click();
-    await page.getByRole("textbox", { name: "Title *" }).fill(title);
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${listPath(facilityId)}(\\?|$)`));
-    await expect(
-      page.getByRole("heading", { name: "Observation Definitions" }),
-    ).toBeVisible();
-    expect(await countObservationDefinitions(facilityId, title)).toBe(0);
+
+    await test.step("Enter a title, then Cancel", async () => {
+      await page.goto(listPath(facilityId));
+      await page.getByRole("link", { name: "Add Definition" }).click();
+      await page.getByRole("textbox", { name: "Title *" }).fill(title);
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    });
+
+    await test.step("The list opens and nothing is saved", async () => {
+      await expect(page).toHaveURL(
+        new RegExp(`${listPath(facilityId)}(\\?|$)`),
+      );
+      await expect(
+        page.getByRole("heading", { name: "Observation Definitions" }),
+      ).toBeVisible();
+      expect(await countObservationDefinitions(facilityId, title)).toBe(0);
+    });
   });
 
   test("a duplicate slug is refused and nothing is saved", async ({ page }) => {
     const existing = await createObservationDefinition(facilityId);
     const { title } = uniqueObservationTitle("E2E Duplicate Slug");
 
-    await fillRequiredFields(page, { title, description: "Duplicate slug" });
-    await page
-      .getByRole("textbox", { name: "Slug *" })
-      .fill(existing.slugValue);
-    const created = waitForCreate(page);
-    await page.getByRole("button", { name: "Create", exact: true }).click();
-    expect((await created).status()).toBe(400);
-    await expectToast(page, "Slug already exists.");
-    await expect(page).toHaveURL(`${listPath(facilityId)}/new`);
-    expect(await countObservationDefinitions(facilityId, title)).toBe(0);
+    await test.step("Fill the form with an existing slug", async () => {
+      await fillRequiredFields(page, { title, description: "Duplicate slug" });
+      await page
+        .getByRole("textbox", { name: "Slug *" })
+        .fill(existing.slugValue);
+    });
+
+    await test.step("Create is refused and nothing is saved", async () => {
+      const created = waitForCreate(page);
+      await page.getByRole("button", { name: "Create", exact: true }).click();
+      expect((await created).status()).toBe(400);
+      await expectToast(page, "Slug already exists.");
+      await expect(page).toHaveURL(`${listPath(facilityId)}/new`);
+      expect(await countObservationDefinitions(facilityId, title)).toBe(0);
+    });
   });
 
   test("overlapping ranges are refused on Create; ranges that only share an end value are not", async ({
@@ -279,13 +292,19 @@ test.describe("Observation Definitions Create", () => {
       page,
     }) => {
       const { title } = uniqueObservationTitle("E2E Nurse Observation");
-      await fillRequiredFields(page, { title, description: "Nurse attempt" });
-      const created = waitForCreate(page);
-      await page.getByRole("button", { name: "Create", exact: true }).click();
-      expect((await created).status()).toBe(403);
-      await expectToast(page, "Access Denied to Observation Definition");
-      await expect(page).toHaveURL(`${listPath(facilityId)}/new`);
-      expect(await countObservationDefinitions(facilityId, title)).toBe(0);
+
+      await test.step("Fill the required fields", async () => {
+        await fillRequiredFields(page, { title, description: "Nurse attempt" });
+      });
+
+      await test.step("Create is refused and nothing is saved", async () => {
+        const created = waitForCreate(page);
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        expect((await created).status()).toBe(403);
+        await expectToast(page, "Access Denied to Observation Definition");
+        await expect(page).toHaveURL(`${listPath(facilityId)}/new`);
+        expect(await countObservationDefinitions(facilityId, title)).toBe(0);
+      });
     });
   });
 });

@@ -1051,41 +1051,53 @@ test.describe("Location overview and forms", () => {
       },
     );
 
-    const responsesPath = `/facility/${facilityId}/locations/${location.id}/responses`;
-    await page.goto(`${responsesPath}?response=${response.id}`);
     const viewer = page.getByRole("dialog", {
       name: LOCATION_QUESTIONNAIRE_TITLE,
     });
-    await expect(viewer.getByText(answer, { exact: true })).toBeVisible();
-    await expect(viewer.getByText("Completed", { exact: true })).toBeVisible();
     const markButton = viewer.getByRole("button", {
       name: "Mark as entered in error",
       exact: true,
     });
-    await markButton.click();
-    const statusUpdate = page.waitForResponse(
-      (sent) =>
-        new URL(sent.url()).pathname === updatePath &&
-        sent.request().method() === "PUT",
-    );
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /^Confirm\b/ })
-      .click();
-    expect((await statusUpdate).status()).toBe(403);
-    await expectToast(page, "Questionnaire Response cannot be edited");
-    await expect(
-      page
-        .locator(".toaster.group")
-        .getByText("Questionnaire response marked as entered in error"),
-    ).toHaveCount(0);
 
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-    await page.reload();
-    await expect(viewer.getByText("Completed", { exact: true })).toBeVisible();
-    await expect(
-      viewer.getByText("Entered in Error", { exact: true }),
-    ).toHaveCount(0);
-    await expect(markButton).toBeVisible();
+    await test.step("Open the completed response", async () => {
+      const responsesPath = `/facility/${facilityId}/locations/${location.id}/responses`;
+      await page.goto(`${responsesPath}?response=${response.id}`);
+      await expect(viewer.getByText(answer, { exact: true })).toBeVisible();
+      await expect(
+        viewer.getByText("Completed", { exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("The correction is refused and the response is unchanged", async () => {
+      await markButton.click();
+      const statusUpdate = page.waitForResponse(
+        (sent) =>
+          new URL(sent.url()).pathname === updatePath &&
+          sent.request().method() === "PUT",
+      );
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: /^Confirm\b/ })
+        .click();
+      expect((await statusUpdate).status()).toBe(403);
+      await expectToast(page, "Questionnaire Response cannot be edited");
+      await expect(
+        page
+          .locator(".toaster.group")
+          .getByText("Questionnaire response marked as entered in error"),
+      ).toHaveCount(0);
+    });
+
+    await test.step("After a reload the response is still completed", async () => {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await page.reload();
+      await expect(
+        viewer.getByText("Completed", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        viewer.getByText("Entered in Error", { exact: true }),
+      ).toHaveCount(0);
+      await expect(markButton).toBeVisible();
+    });
   });
 });

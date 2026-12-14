@@ -296,16 +296,21 @@ test.describe("Medicine administration chart", () => {
       });
     }
 
-    await openChart(page);
-    const row = chartRow(page, MEDICINES.senna.display);
-    await expect(row.getByRole("button", { name: DOSE_TIME })).toHaveCount(3);
-    await expect(row.getByText("+1 More", { exact: true })).toBeVisible();
-    // The newest dose, at 12:40, was 1 h 50 min before now.
-    await expect(
-      page.getByText("Last Modified about 2 hours ago", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      row.getByText("Last administered: about 2 hours ago"),
-    ).toBeVisible();
+    await test.step("Open the administration chart", async () => {
+      await openChart(page);
+    });
+
+    await test.step("The slot shows three doses, +1 More and the last dose time", async () => {
+      const row = chartRow(page, MEDICINES.senna.display);
+      await expect(row.getByRole("button", { name: DOSE_TIME })).toHaveCount(3);
+      await expect(row.getByText("+1 More", { exact: true })).toBeVisible();
+      // The newest dose, at 12:40, was 1 h 50 min before now.
+      await expect(
+        page.getByText("Last Modified about 2 hours ago", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        row.getByText("Last administered: about 2 hours ago"),
+      ).toBeVisible();
+    });
   });
 });

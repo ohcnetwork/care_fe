@@ -143,21 +143,27 @@ test.describe("Account tags", () => {
     try {
       await openAccountListForPatient(page, facilityId, patient);
       const cell = tagsCell(page, account.name);
-      await expect(cell).toContainText("Add Tags");
 
-      await toggleTag(page, cell.getByRole("button"), tag.display);
-      await expect(cell).toContainText(tag.display);
-      await expect(cell).not.toContainText("Add Tags");
+      await test.step("The Tags cell adds the tag", async () => {
+        await expect(cell).toContainText("Add Tags");
+        await toggleTag(page, cell.getByRole("button"), tag.display);
+        await expect(cell).toContainText(tag.display);
+        await expect(cell).not.toContainText("Add Tags");
+      });
 
-      await openAccountPage(page, facilityId, account);
-      const tags = accountField(page, "Tags");
-      await expect(tags.getByText(tag.display, { exact: true })).toBeVisible();
-      await expect(
-        tags.getByRole("button", { name: "Manage Tags" }),
-      ).toBeVisible();
-      expect(
-        (await getAccount(facilityId, account.id)).tags.map(({ id }) => id),
-      ).toEqual([tag.id]);
+      await test.step("The account page shows the tag", async () => {
+        await openAccountPage(page, facilityId, account);
+        const tags = accountField(page, "Tags");
+        await expect(
+          tags.getByText(tag.display, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          tags.getByRole("button", { name: "Manage Tags" }),
+        ).toBeVisible();
+        expect(
+          (await getAccount(facilityId, account.id)).tags.map(({ id }) => id),
+        ).toEqual([tag.id]);
+      });
     } finally {
       await archiveTagConfig(tag);
     }

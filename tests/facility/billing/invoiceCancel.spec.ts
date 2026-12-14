@@ -230,20 +230,24 @@ test.describe("Cancel an invoice as a nurse", () => {
       invoice.number,
     );
 
-    const menu = await openInvoiceActions(page);
-    await menu.getByRole("menuitem", { name: "Mark as Cancelled" }).click();
-    await page
-      .getByRole("alertdialog", { name: "Confirm" })
-      .getByRole("button", { name: /^Confirm/ })
-      .click();
+    await test.step("Mark as Cancelled is refused", async () => {
+      const menu = await openInvoiceActions(page);
+      await menu.getByRole("menuitem", { name: "Mark as Cancelled" }).click();
+      await page
+        .getByRole("alertdialog", { name: "Confirm" })
+        .getByRole("button", { name: /^Confirm/ })
+        .click();
+      await expectToast(page, "Cannot cancel invoice");
+      await expectToast(page, "Failed to cancel invoice");
+    });
 
-    await expectToast(page, "Cannot cancel invoice");
-    await expectToast(page, "Failed to cancel invoice");
-    await page.reload();
-    await expect(heading.getByText("Draft", { exact: true })).toBeVisible();
-    expect((await getInvoice(facilityId, invoice.id)).status).toBe("draft");
-    expect(
-      (await listChargeItems(facilityId, patient.account.id))[0].status,
-    ).toBe("billed");
+    await test.step("The invoice stays a draft with its item billed", async () => {
+      await page.reload();
+      await expect(heading.getByText("Draft", { exact: true })).toBeVisible();
+      expect((await getInvoice(facilityId, invoice.id)).status).toBe("draft");
+      expect(
+        (await listChargeItems(facilityId, patient.account.id))[0].status,
+      ).toBe("billed");
+    });
   });
 });

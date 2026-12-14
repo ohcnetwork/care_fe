@@ -509,28 +509,36 @@ test.describe("Immunizations of a closed encounter", () => {
     page,
   }) => {
     const note = "Corrected after the encounter closed";
-    await page.goto(
-      immunizationsTabUrl(facilityId, patientId, openEncounterId),
-    );
-    const sheet = await openEditSheet(page, HEP_B);
-    await sheet.getByRole("textbox", { name: "Note" }).fill(note);
-    await sheet.getByRole("button", { name: "Save", exact: true }).click();
 
-    await expectToast(
-      page,
-      "You do not have permission to update immunizations",
-    );
-    await expect(page.getByText("Immunization updated")).toHaveCount(0);
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("textbox", { name: "Note" })).toHaveValue(
-      note,
-    );
+    const sheet = await test.step("Open the record's edit sheet", async () => {
+      await page.goto(
+        immunizationsTabUrl(facilityId, patientId, openEncounterId),
+      );
+      return openEditSheet(page, HEP_B);
+    });
 
-    await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(sheet).toBeHidden();
-    await page.reload();
-    await expect(recordRow(page, HEP_B)).not.toContainText(note);
-    expect((await getRecord(patientId, record.id)).note ?? null).toBeNull();
+    await test.step("Saving the correction is refused and the sheet stays open", async () => {
+      await sheet.getByRole("textbox", { name: "Note" }).fill(note);
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+
+      await expectToast(
+        page,
+        "You do not have permission to update immunizations",
+      );
+      await expect(page.getByText("Immunization updated")).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole("textbox", { name: "Note" })).toHaveValue(
+        note,
+      );
+    });
+
+    await test.step("After Cancel and a reload the record is unchanged", async () => {
+      await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await page.reload();
+      await expect(recordRow(page, HEP_B)).not.toContainText(note);
+      expect((await getRecord(patientId, record.id)).note ?? null).toBeNull();
+    });
   });
 });
 
@@ -553,20 +561,28 @@ test.describe("Immunizations for limited roles", () => {
       ]);
       await createRecord(patientId, encounterId, { note: "Given at birth" });
 
-      await page.goto(immunizationsTabUrl(facilityId, patientId, encounterId));
-      await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
-        "Overdue",
-      );
-      await expect(page.getByText("1 overdue", { exact: true })).toBeVisible();
-      await expect(recordRow(page, HEP_B)).toContainText("Given at birth");
-      await expectNoWriteControls(page);
+      await test.step("The encounter's tab shows the immunizations read only", async () => {
+        await page.goto(
+          immunizationsTabUrl(facilityId, patientId, encounterId),
+        );
+        await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
+          "Overdue",
+        );
+        await expect(
+          page.getByText("1 overdue", { exact: true }),
+        ).toBeVisible();
+        await expect(recordRow(page, HEP_B)).toContainText("Given at birth");
+        await expectNoWriteControls(page);
+      });
 
-      await page.goto(immunizationHistoryUrl(facilityId, patientId));
-      await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
-        "Overdue",
-      );
-      await expect(recordRow(page, HEP_B)).toContainText("Given at birth");
-      await expectNoWriteControls(page);
+      await test.step("The clinical history shows them read only", async () => {
+        await page.goto(immunizationHistoryUrl(facilityId, patientId));
+        await expect(rowBadge(scheduleRow(page, "Dose 1 of 2"))).toHaveText(
+          "Overdue",
+        );
+        await expect(recordRow(page, HEP_B)).toContainText("Given at birth");
+        await expectNoWriteControls(page);
+      });
     });
   });
 

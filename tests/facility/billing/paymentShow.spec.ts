@@ -110,13 +110,15 @@ test.describe("View a payment", () => {
     });
     await openPayment(page, creditNote.id);
 
-    await expect(
-      page.getByRole("heading", { name: "Refund", exact: true }),
-    ).toBeVisible();
-    await expect(infoItem(page, "Refund Amount")).toContainText(inr(75));
-    await expect(infoItem(page, "Amount Tendered")).toContainText(inr(75));
-    await expect(page.getByText("Change Returned")).toHaveCount(0);
-    await expect(page.getByText("Payment Amount")).toHaveCount(0);
-    await expect(page.getByText("Related Invoice")).toHaveCount(0);
+    await test.step("The page shows the refund amounts only", async () => {
+      await expect(
+        page.getByRole("heading", { name: "Refund", exact: true }),
+      ).toBeVisible();
+      await expect(infoItem(page, "Refund Amount")).toContainText(inr(75));
+      await expect(infoItem(page, "Amount Tendered")).toContainText(inr(75));
+      await expect(page.getByText("Change Returned")).toHaveCount(0);
+      await expect(page.getByText("Payment Amount")).toHaveCount(0);
+      await expect(page.getByText("Related Invoice")).toHaveCount(0);
+    });
   });
 });

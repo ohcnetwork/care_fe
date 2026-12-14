@@ -283,7 +283,7 @@ test.describe("Patient Service Request Tab", () => {
 
       const locationId = await locationIdByName(facilityId);
       await page.goto(
-        `/facility/${facilityId}/locations/${locationId}/service_requests`,
+        `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
       );
       const row = page.getByRole("row").filter({ hasText: patientId });
       await expect(row).toContainText("Urinalysis");
@@ -299,29 +299,33 @@ test.describe("Patient Service Request Tab", () => {
     await setEncounterStatus(encounterId, "completed");
     const encounterPath = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
 
-    await page.goto(`${encounterPath}/updates`);
-    await expect(
-      page.getByRole("button", { name: "Status History: Completed" }),
-    ).toBeVisible();
-    // Wait for the overview's widgets before checking what it leaves out.
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(
-      page.getByRole("button", { name: "Loading workspace…" }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("region", { name: "Quick Actions" }),
-    ).toHaveCount(0);
+    await test.step("The overview has no quick actions", async () => {
+      await page.goto(`${encounterPath}/updates`);
+      await expect(
+        page.getByRole("button", { name: "Status History: Completed" }),
+      ).toBeVisible();
+      // Wait for the overview's widgets before checking what it leaves out.
+      await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(
+        page.getByRole("button", { name: "Loading workspace…" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Quick Actions" }),
+      ).toHaveCount(0);
+    });
 
-    await page.goto(`${encounterPath}/service_requests`);
-    await expect(
-      page.getByText("No service requests found", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Create Service Request" }),
-    ).toHaveCount(0);
+    await test.step("The service requests tab has no create link", async () => {
+      await page.goto(`${encounterPath}/service_requests`);
+      await expect(
+        page.getByText("No service requests found", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Create Service Request" }),
+      ).toHaveCount(0);
+    });
   });
 
   test("should add several service requests from one picker", async ({

@@ -293,27 +293,33 @@ test.describe("activity definition edit", () => {
     const newTitle = `E2E Renamed AD ${faker.string.alphanumeric(8)}`;
     const detailUrl = activityDefinitionUrl(facilityId, definition.slug);
 
-    await page.goto(`${detailUrl}/edit`);
-    await expect(page.getByLabel(/title.*\*/i)).toHaveValue(definition.title);
-    await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+    await test.step("The edit form opens with the saved title and slug", async () => {
+      await page.goto(`${detailUrl}/edit`);
+      await expect(page.getByLabel(/title.*\*/i)).toHaveValue(definition.title);
+      await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+    });
 
-    await page.getByLabel(/title.*\*/i).fill(newTitle);
-    // The slug follows the title only while creating.
-    await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
-    await page.getByRole("button", { name: "Save" }).click();
+    await test.step("A new title saves and leaves the slug unchanged", async () => {
+      await page.getByLabel(/title.*\*/i).fill(newTitle);
+      // The slug follows the title only while creating.
+      await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+      await page.getByRole("button", { name: "Save" }).click();
 
-    await expectToast(page, "Activity definition updated successfully");
-    await expect(page).toHaveURL(detailUrl);
-    await expect(page.getByRole("heading", { name: newTitle })).toBeVisible();
+      await expectToast(page, "Activity definition updated successfully");
+      await expect(page).toHaveURL(detailUrl);
+      await expect(page.getByRole("heading", { name: newTitle })).toBeVisible();
+    });
 
-    await page.goto(`${detailUrl}/edit`);
-    await expect(page.getByLabel(/title.*\*/i)).toHaveValue(newTitle);
-    await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
-    const saved = await getActivityDefinitionViaApi(
-      facilityId,
-      definition.slug,
-    );
-    expect(saved.title).toBe(newTitle);
-    expect(saved.slug).toBe(definition.slug);
+    await test.step("The saved definition keeps its slug", async () => {
+      await page.goto(`${detailUrl}/edit`);
+      await expect(page.getByLabel(/title.*\*/i)).toHaveValue(newTitle);
+      await expect(page.getByLabel(/slug/i)).toHaveValue(slugValue);
+      const saved = await getActivityDefinitionViaApi(
+        facilityId,
+        definition.slug,
+      );
+      expect(saved.title).toBe(newTitle);
+      expect(saved.slug).toBe(definition.slug);
+    });
   });
 });

@@ -206,11 +206,13 @@ test.describe("Bed charge items", () => {
       await page.keyboard.press("Escape");
     });
 
-    const [saved] = await listChargeItems(facilityId, account.id);
-    expect(saved.title).toBe(bedCharge.title);
-    expect(saved.status).toBe("billable");
-    expect(saved.service_resource).toBe("bed_association");
-    expect(saved.service_resource_id).toBe(stayId);
+    await test.step("The charge item is saved on the bed stay", async () => {
+      const [saved] = await listChargeItems(facilityId, account.id);
+      expect(saved.title).toBe(bedCharge.title);
+      expect(saved.status).toBe("billable");
+      expect(saved.service_resource).toBe("bed_association");
+      expect(saved.service_resource_id).toBe(stayId);
+    });
   });
 
   test("explains a missing primary encounter and an encounter without beds", async ({
@@ -226,25 +228,30 @@ test.describe("Bed charge items", () => {
       account.id,
       "bed_charge_items",
     );
-    await expect(panel.getByText("No encounter associated")).toBeVisible();
-    await expect(
-      panel.getByText(
-        "An encounter must be associated to view bed charge items",
-      ),
-    ).toBeVisible();
 
-    const encounterId = await createTestEncounter(facilityId, patientId);
-    await setPrimaryEncounter(facilityId, account.id, encounterId);
-    await page.reload();
-    await expect(
-      panel.getByText("No locations", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      panel.getByText("No location history found for this encounter"),
-    ).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Add Charge Items" }),
-    ).toHaveCount(0);
+    await test.step("Without a primary encounter the tab says one is needed", async () => {
+      await expect(panel.getByText("No encounter associated")).toBeVisible();
+      await expect(
+        panel.getByText(
+          "An encounter must be associated to view bed charge items",
+        ),
+      ).toBeVisible();
+    });
+
+    await test.step("An encounter without beds shows no locations", async () => {
+      const encounterId = await createTestEncounter(facilityId, patientId);
+      await setPrimaryEncounter(facilityId, account.id, encounterId);
+      await page.reload();
+      await expect(
+        panel.getByText("No locations", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        panel.getByText("No location history found for this encounter"),
+      ).toBeVisible();
+      await expect(
+        panel.getByRole("button", { name: "Add Charge Items" }),
+      ).toHaveCount(0);
+    });
   });
 
   test("refuses bed charges once the encounter is completed", async ({
@@ -264,17 +271,21 @@ test.describe("Bed charge items", () => {
       panel.getByRole("row").filter({ hasText: bed.name }),
     ).toBeVisible();
 
-    const sheet = await openAddOnStay(page, bed.name);
-    await sheet
-      .getByRole("combobox")
-      .filter({ hasText: "Select Charge Item Definitions" })
-      .click();
-    await page.getByRole("option", { name: bedCategory.title }).click();
-    await page.getByRole("option", { name: bedCharge.title }).click();
-    await sheet.getByRole("button", { name: "Add Items" }).click();
+    await test.step("Add a bed charge to the stay", async () => {
+      const sheet = await openAddOnStay(page, bed.name);
+      await sheet
+        .getByRole("combobox")
+        .filter({ hasText: "Select Charge Item Definitions" })
+        .click();
+      await page.getByRole("option", { name: bedCategory.title }).click();
+      await page.getByRole("option", { name: bedCharge.title }).click();
+      await sheet.getByRole("button", { name: "Add Items" }).click();
+      await expectToast(page, "Invalid service resource");
+      await expect(sheet).toBeVisible();
+    });
 
-    await expectToast(page, "Invalid service resource");
-    await expect(sheet).toBeVisible();
-    expect(await listChargeItems(facilityId, account.id)).toHaveLength(0);
+    await test.step("No charge item is added", async () => {
+      expect(await listChargeItems(facilityId, account.id)).toHaveLength(0);
+    });
   });
 });

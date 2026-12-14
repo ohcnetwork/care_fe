@@ -834,25 +834,33 @@ test.describe("Encounter immunizations", () => {
   });
 
   test("opens the Immunizations tab with G then I", async ({ page }) => {
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
-    );
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await page.keyboard.press("g");
-    await page.keyboard.press("i");
-    await expect(
-      page.getByRole("tab", { name: "Immunizations" }),
-    ).toHaveAttribute("aria-selected", "true");
-    await expect(page).toHaveURL(tabUrl);
-    await expect(
-      page.getByText("No recommendations scheduled", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Apply policy" }),
-    ).toBeVisible();
+    await test.step("Open the encounter's Overview", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
+      );
+      await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+
+    await test.step("Press G then I", async () => {
+      await page.keyboard.press("g");
+      await page.keyboard.press("i");
+    });
+
+    await test.step("The Immunizations tab opens", async () => {
+      await expect(
+        page.getByRole("tab", { name: "Immunizations" }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(tabUrl);
+      await expect(
+        page.getByText("No recommendations scheduled", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Apply policy" }),
+      ).toBeVisible();
+    });
   });
 });
 

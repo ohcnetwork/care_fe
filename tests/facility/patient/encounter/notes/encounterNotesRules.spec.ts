@@ -289,32 +289,42 @@ test.describe("Encounter discussions: rules", () => {
       exact: true,
     });
 
-    await page.goto(notesUrl);
-    await createNoteThread(page, threadTitle);
-    await sendNote(page, original);
-    for (const [from, to] of [
-      [original, second],
-      [second, third],
-    ]) {
-      await noteItem(page, from)
-        .getByRole("button", { name: "Edit message", exact: true })
-        .click();
-      await editor.fill(to);
-      await Promise.all([
-        page.waitForResponse(
-          (response) => isUpdateOf("note", response.request()) && response.ok(),
-        ),
-        page.getByRole("button", { name: "Save Changes", exact: true }).click(),
-      ]);
-      await expect(editor).toBeHidden();
-    }
+    await test.step("Start a discussion with a message", async () => {
+      await page.goto(notesUrl);
+      await createNoteThread(page, threadTitle);
+      await sendNote(page, original);
+    });
 
-    await page.reload();
-    const note = noteItem(page, third);
-    await expect(note.getByText("Edited", { exact: true })).toBeVisible();
-    await note.getByText("Edit history (2 changes)", { exact: true }).click();
-    await expect(note.getByText(original, { exact: true })).toBeVisible();
-    await expect(note.getByText(second, { exact: true })).toBeVisible();
+    await test.step("Edit the message twice", async () => {
+      for (const [from, to] of [
+        [original, second],
+        [second, third],
+      ]) {
+        await noteItem(page, from)
+          .getByRole("button", { name: "Edit message", exact: true })
+          .click();
+        await editor.fill(to);
+        await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              isUpdateOf("note", response.request()) && response.ok(),
+          ),
+          page
+            .getByRole("button", { name: "Save Changes", exact: true })
+            .click(),
+        ]);
+        await expect(editor).toBeHidden();
+      }
+    });
+
+    await test.step("After a reload the edit history lists both changes", async () => {
+      await page.reload();
+      const note = noteItem(page, third);
+      await expect(note.getByText("Edited", { exact: true })).toBeVisible();
+      await note.getByText("Edit history (2 changes)", { exact: true }).click();
+      await expect(note.getByText(original, { exact: true })).toBeVisible();
+      await expect(note.getByText(second, { exact: true })).toBeVisible();
+    });
   });
 
   test("another user who can write the encounter can rename the discussion", async ({
@@ -329,36 +339,40 @@ test.describe("Encounter discussions: rules", () => {
       storageState: "tests/.auth/facilityAdmin.json",
     });
     try {
-      const otherPage = await otherContext.newPage();
-      await otherPage.goto(notesUrl);
-      await expect(threadHeading(otherPage, threadTitle)).toBeVisible();
-      await otherPage
-        .getByRole("button", { name: "Rename discussion", exact: true })
-        .click();
-      const dialog = otherPage.getByRole("dialog", {
-        name: "Rename discussion",
-        exact: true,
+      await test.step("The facility admin renames the discussion", async () => {
+        const otherPage = await otherContext.newPage();
+        await otherPage.goto(notesUrl);
+        await expect(threadHeading(otherPage, threadTitle)).toBeVisible();
+        await otherPage
+          .getByRole("button", { name: "Rename discussion", exact: true })
+          .click();
+        const dialog = otherPage.getByRole("dialog", {
+          name: "Rename discussion",
+          exact: true,
+        });
+        await dialog
+          .getByRole("textbox", { name: "Discussion title", exact: true })
+          .fill(newTitle);
+        await Promise.all([
+          otherPage.waitForResponse(
+            (response) =>
+              isUpdateOf("thread", response.request()) && response.ok(),
+          ),
+          dialog
+            .getByRole("button", { name: "Save Changes", exact: true })
+            .click(),
+        ]);
+        await expect(threadHeading(otherPage, newTitle)).toBeVisible();
       });
-      await dialog
-        .getByRole("textbox", { name: "Discussion title", exact: true })
-        .fill(newTitle);
-      await Promise.all([
-        otherPage.waitForResponse(
-          (response) =>
-            isUpdateOf("thread", response.request()) && response.ok(),
-        ),
-        dialog
-          .getByRole("button", { name: "Save Changes", exact: true })
-          .click(),
-      ]);
-      await expect(threadHeading(otherPage, newTitle)).toBeVisible();
     } finally {
       await otherContext.close();
     }
 
-    await page.goto(notesUrl);
-    await expect(threadHeading(page, newTitle)).toBeVisible();
-    await expect(threadButtons(page)).toHaveText([newTitle]);
+    await test.step("The new title shows for this user", async () => {
+      await page.goto(notesUrl);
+      await expect(threadHeading(page, newTitle)).toBeVisible();
+      await expect(threadButtons(page)).toHaveText([newTitle]);
+    });
   });
 
   test("a closed encounter's discussions can be read but not written", async ({

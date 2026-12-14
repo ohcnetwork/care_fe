@@ -339,23 +339,29 @@ test.describe("Encounter devices", () => {
     await deleteDeviceViaApi(facilityId, linked.id);
     await deleteDeviceViaApi(facilityId, deleted.id);
 
-    await openDevicesTab(page, facilityId, encounter);
-    await expect(page.getByText("No devices available")).toBeVisible();
+    await test.step("The Devices tab no longer lists the deleted device", async () => {
+      await openDevicesTab(page, facilityId, encounter);
+      await expect(page.getByText("No devices available")).toBeVisible();
+    });
 
-    await associateButton(page).click();
-    const sheet = associateSheet(page);
-    await sheet.getByRole("combobox", { name: "Select device..." }).click();
-    await page.getByPlaceholder("Search devices...").fill(prefix);
-    await expect(
-      page.getByRole("option", { name: kept.registered_name, exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("option")).toHaveCount(1);
+    await test.step("The device picker offers only the kept device", async () => {
+      await associateButton(page).click();
+      const sheet = associateSheet(page);
+      await sheet.getByRole("combobox", { name: "Select device..." }).click();
+      await page.getByPlaceholder("Search devices...").fill(prefix);
+      await expect(
+        page.getByRole("option", { name: kept.registered_name, exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("option")).toHaveCount(1);
+    });
 
-    await page
-      .getByPlaceholder("Search devices...")
-      .fill(deleted.registered_name);
-    await expect(page.getByText("No devices found")).toBeVisible();
-    await expect(page.getByRole("option")).toHaveCount(0);
+    await test.step("Searching for the deleted device finds nothing", async () => {
+      await page
+        .getByPlaceholder("Search devices...")
+        .fill(deleted.registered_name);
+      await expect(page.getByText("No devices found")).toBeVisible();
+      await expect(page.getByRole("option")).toHaveCount(0);
+    });
   });
 });
 

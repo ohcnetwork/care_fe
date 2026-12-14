@@ -181,35 +181,41 @@ test.describe("Discharge a patient", () => {
     const encounter = await createLifecycleEncounter({ encounterClass: "imp" });
     await setEncounterStatus(encounter.encounterId, "discharged");
 
-    await openEncounter(page, encounter);
-    await expect(statusBadge(page)).toHaveAccessibleName(
-      "Status History: Discharged",
-    );
-    await expect(encounterDates(page)).not.toContainText("Ongoing");
+    await test.step("The discharged encounter shows its discharge date", async () => {
+      await openEncounter(page, encounter);
+      await expect(statusBadge(page)).toHaveAccessibleName(
+        "Status History: Discharged",
+      );
+      await expect(encounterDates(page)).not.toContainText("Ongoing");
+    });
 
-    await openEncounterForm(page);
-    await encounterStatusCombobox(page).click();
-    await page
-      .getByRole("option", { name: "In Progress", exact: true })
-      .click();
-    await expect(
-      page.getByText("Discharge Date and Time", { exact: true }),
-    ).toHaveCount(0);
-    await submitAndExpectSuccess(page);
+    await test.step("Set the status back to In Progress", async () => {
+      await openEncounterForm(page);
+      await encounterStatusCombobox(page).click();
+      await page
+        .getByRole("option", { name: "In Progress", exact: true })
+        .click();
+      await expect(
+        page.getByText("Discharge Date and Time", { exact: true }),
+      ).toHaveCount(0);
+      await submitAndExpectSuccess(page);
+    });
 
-    await expect(statusBadge(page)).toHaveAccessibleName(
-      "Status History: In Progress",
-    );
-    await expect(encounterDates(page)).toContainText("Ongoing");
-    await expect(
-      encounterRegion(page).getByRole("button", {
-        name: "Mark for discharge",
-        exact: true,
-      }),
-    ).toBeVisible();
-    const saved = await getEncounter(encounter.encounterId);
-    expect(saved.status).toBe("in_progress");
-    expect(saved.period.end ?? null).toBeNull();
+    await test.step("The encounter is in progress again, with no discharge date", async () => {
+      await expect(statusBadge(page)).toHaveAccessibleName(
+        "Status History: In Progress",
+      );
+      await expect(encounterDates(page)).toContainText("Ongoing");
+      await expect(
+        encounterRegion(page).getByRole("button", {
+          name: "Mark for discharge",
+          exact: true,
+        }),
+      ).toBeVisible();
+      const saved = await getEncounter(encounter.encounterId);
+      expect(saved.status).toBe("in_progress");
+      expect(saved.period.end ?? null).toBeNull();
+    });
   });
 
   for (const { encounterClass, label } of [

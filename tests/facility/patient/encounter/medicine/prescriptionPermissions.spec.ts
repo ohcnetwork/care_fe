@@ -76,51 +76,62 @@ test.describe("Who can prescribe", () => {
     // Staff can't update the encounter's clinical data, so the server
     // refuses an order with Staff as its requester.
     const staff = await fixtureUser("care-staff");
-    await page.goto(`${encounterUrl}/questionnaire/medication_request`);
-    await addMedicineToForm(page, RX_MEDICINES.zinc);
-    await fillDoseAndFrequency(page, "1", {
-      input: "1-0-1",
-      display: "1-0-1 (Twice a day)",
+
+    await test.step("Prescribe a medicine with Staff as its requester", async () => {
+      await page.goto(`${encounterUrl}/questionnaire/medication_request`);
+      await addMedicineToForm(page, RX_MEDICINES.zinc);
+      await fillDoseAndFrequency(page, "1", {
+        input: "1-0-1",
+        display: "1-0-1 (Twice a day)",
+      });
+      await page.getByTitle("Show Advanced Fields").first().click();
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: "Admin User" })
+        .click();
+      // The picker lists the facility's users 50 at a time, and other tests
+      // add users to the facility, so search for this one.
+      await page
+        .getByRole("combobox", { name: "Search", exact: true })
+        .fill("care-staff");
+      await page
+        .getByRole("option", { name: `${staff.name} care-staff` })
+        .click();
+      await expect(
+        page.getByRole("combobox").filter({ hasText: staff.name }),
+      ).toBeVisible();
     });
-    await page.getByTitle("Show Advanced Fields").first().click();
-    await page.getByRole("combobox").filter({ hasText: "Admin User" }).click();
-    // The picker lists the facility's users 50 at a time, and other tests
-    // add users to the facility, so search for this one.
-    await page
-      .getByRole("combobox", { name: "Search", exact: true })
-      .fill("care-staff");
-    await page
-      .getByRole("option", { name: `${staff.name} care-staff` })
-      .click();
-    await expect(
-      page.getByRole("combobox").filter({ hasText: staff.name }),
-    ).toBeVisible();
 
-    const batch = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/batch_requests/") &&
-        response.request().method() === "POST",
-    );
-    await page.getByRole("button", { name: "Save Changes" }).click();
-    const body = JSON.stringify(await (await batch).json());
-    expect(body).toContain(
-      "Requester does not have permission to update encounter",
-    );
-    await expect(
-      page.getByText("Questionnaire submitted successfully"),
-    ).toHaveCount(0);
-    // The form stays open with a general error; the server's reason is not shown.
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .filter({ hasText: "Failed to submit questionnaire" }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/questionnaire\/medication_request$/);
+    await test.step("The server refuses the save", async () => {
+      const batch = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/v1/batch_requests/") &&
+          response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      const body = JSON.stringify(await (await batch).json());
+      expect(body).toContain(
+        "Requester does not have permission to update encounter",
+      );
+      await expect(
+        page.getByText("Questionnaire submitted successfully"),
+      ).toHaveCount(0);
+    });
 
-    const orders = await listEncounterOrders(patientId, encounterId);
-    expect(orders.map(({ medication }) => medication?.code)).toEqual([
-      RX_MEDICINES.senna.code,
-    ]);
+    await test.step("The form stays open and nothing is saved", async () => {
+      // The form stays open with a general error; the server's reason is not shown.
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "Failed to submit questionnaire" }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/questionnaire\/medication_request$/);
+
+      const orders = await listEncounterOrders(patientId, encounterId);
+      expect(orders.map(({ medication }) => medication?.code)).toEqual([
+        RX_MEDICINES.senna.code,
+      ]);
+    });
   });
 
   test.describe("as staff", () => {
@@ -129,14 +140,19 @@ test.describe("Who can prescribe", () => {
     test("staff sees the encounter's medicines on the Active sub-tab", async ({
       page,
     }) => {
-      await page.goto(`${encounterUrl}/medicines`);
-      await page.getByRole("tab", { name: "Active", exact: true }).click();
-      await expect(
-        page
-          .getByRole("tabpanel", { name: "Active" })
-          .getByRole("row")
-          .filter({ hasText: RX_MEDICINES.senna.display }),
-      ).toBeVisible();
+      await test.step("Open the Active sub-tab", async () => {
+        await page.goto(`${encounterUrl}/medicines`);
+        await page.getByRole("tab", { name: "Active", exact: true }).click();
+      });
+
+      await test.step("Staff sees the encounter's medicine", async () => {
+        await expect(
+          page
+            .getByRole("tabpanel", { name: "Active" })
+            .getByRole("row")
+            .filter({ hasText: RX_MEDICINES.senna.display }),
+        ).toBeVisible();
+      });
     });
   });
 });

@@ -77,29 +77,32 @@ test.describe("View or preview a file", () => {
     const pdf = await addFile(`Report ${suffix}`, FILE_FIXTURES.pdf, false);
     const audio = await addFile(`Voice ${suffix}`, FILE_FIXTURES.wav, false);
     const sheet = await addFile(`Chart ${suffix}`, FILE_FIXTURES.xlsx, false);
-    await openFiles(page);
 
-    for (const [file, buttons] of [
-      [image, ["View"]],
-      [pdf, ["View"]],
-      [audio, ["Play"]],
-      [sheet, []],
-    ] as const) {
-      const row = fileRow(page, fileLabel(file));
-      await expect(row.getByRole("button")).toHaveText([
-        ...buttons,
-        "", // More Actions shows only an icon.
-      ]);
+    await test.step("Each row offers the buttons of its file type", async () => {
+      await openFiles(page);
+      for (const [file, buttons] of [
+        [image, ["View"]],
+        [pdf, ["View"]],
+        [audio, ["Play"]],
+        [sheet, []],
+      ] as const) {
+        const row = fileRow(page, fileLabel(file));
+        await expect(row.getByRole("button")).toHaveText([
+          ...buttons,
+          "", // More Actions shows only an icon.
+        ]);
+        await expect(
+          row.getByRole("button", { name: "More Actions" }),
+        ).toBeVisible();
+      }
+    });
+
+    await test.step("A file without a preview is downloaded from More Actions", async () => {
+      const menu = await openMoreActions(fileRow(page, fileLabel(sheet)));
       await expect(
-        row.getByRole("button", { name: "More Actions" }),
+        menu.getByRole("menuitem", { name: "Download" }),
       ).toBeVisible();
-    }
-
-    // A file without a preview is downloaded from More Actions.
-    const menu = await openMoreActions(fileRow(page, fileLabel(sheet)));
-    await expect(
-      menu.getByRole("menuitem", { name: "Download" }),
-    ).toBeVisible();
+    });
   });
 
   test("previews an image with zoom, rotate and reset", async ({ page }) => {
@@ -217,36 +220,43 @@ test.describe("View or preview a file", () => {
     const previousFile = preview.getByRole("button", { name: "Previous file" });
     const nextFile = preview.getByRole("button", { name: "Next file" });
 
-    // The newest active file is the last one: the archived file is skipped.
-    await expect(nextFile).toBeDisabled();
-    await expect(previousFile).toBeEnabled();
+    await test.step("The newest active file is the last one: the archived file is skipped", async () => {
+      await expect(nextFile).toBeDisabled();
+      await expect(previousFile).toBeEnabled();
+    });
 
-    await previousFile.click();
-    await expect(
-      preview.getByText(fileLabel(older), { exact: true }),
-    ).toBeVisible();
-    await expect(
-      preview.getByRole("img", { name: fileLabel(older) }),
-    ).toBeVisible();
+    await test.step("Previous file moves to the older image", async () => {
+      await previousFile.click();
+      await expect(
+        preview.getByText(fileLabel(older), { exact: true }),
+      ).toBeVisible();
+      await expect(
+        preview.getByRole("img", { name: fileLabel(older) }),
+      ).toBeVisible();
+    });
 
-    await previousFile.click();
-    await expect(
-      preview.getByText(fileLabel(sheet), { exact: true }),
-    ).toBeVisible();
-    await expect(
-      preview.getByText("Can't preview this file. Try downloading it."),
-    ).toBeVisible();
-    await expect(
-      preview.getByRole("button", { name: "Download" }),
-    ).toBeVisible();
-    await expect(previousFile).toBeDisabled();
-    await expect(nextFile).toBeEnabled();
+    await test.step("The first file has no preview and offers Download", async () => {
+      await previousFile.click();
+      await expect(
+        preview.getByText(fileLabel(sheet), { exact: true }),
+      ).toBeVisible();
+      await expect(
+        preview.getByText("Can't preview this file. Try downloading it."),
+      ).toBeVisible();
+      await expect(
+        preview.getByRole("button", { name: "Download" }),
+      ).toBeVisible();
+      await expect(previousFile).toBeDisabled();
+      await expect(nextFile).toBeEnabled();
+    });
 
-    await nextFile.click();
-    await expect(
-      preview.getByText(fileLabel(older), { exact: true }),
-    ).toBeVisible();
-    await expect(preview.getByText(fileLabel(archived))).toHaveCount(0);
+    await test.step("Next file moves back without the archived file", async () => {
+      await nextFile.click();
+      await expect(
+        preview.getByText(fileLabel(older), { exact: true }),
+      ).toBeVisible();
+      await expect(preview.getByText(fileLabel(archived))).toHaveCount(0);
+    });
   });
 
   test("plays an audio file in a dialog", async ({ page }) => {
@@ -254,17 +264,21 @@ test.describe("View or preview a file", () => {
       `Voice ${faker.string.alphanumeric(6)}`,
       FILE_FIXTURES.wav,
     );
-    await openFiles(page);
-    const row = fileRow(page, fileLabel(file));
-    await expect(row.getByRole("cell").nth(1)).toHaveText("Audio");
-    await row.getByRole("button", { name: "Play", exact: true }).click();
-
     const dialog = page.getByRole("dialog", { name: "Play Audio" });
-    await expect(dialog).toBeVisible();
-    // The total time comes from the recording itself: two seconds.
-    await expect(dialog.getByText(/\/ 0:02$/)).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(dialog).toBeHidden();
+    await test.step("Play opens the audio file in a dialog", async () => {
+      await openFiles(page);
+      const row = fileRow(page, fileLabel(file));
+      await expect(row.getByRole("cell").nth(1)).toHaveText("Audio");
+      await row.getByRole("button", { name: "Play", exact: true }).click();
+      await expect(dialog).toBeVisible();
+      // The total time comes from the recording itself: two seconds.
+      await expect(dialog.getByText(/\/ 0:02$/)).toBeVisible();
+    });
+
+    await test.step("Close closes the dialog", async () => {
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(dialog).toBeHidden();
+    });
   });
 });

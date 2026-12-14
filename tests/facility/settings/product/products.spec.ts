@@ -40,6 +40,9 @@ test.describe("Product List", () => {
     const otherLot = `E2E-SKIP-${stamp}`;
     await createProduct({ productKnowledge: chosen, lotNumber: chosenLot });
     await createProduct({ productKnowledge: other, lotNumber: otherLot });
+    // The picker loads its categories on mount and does not refetch them on
+    // open, so load the page again to list the new category.
+    await page.reload();
     const rows = page.getByRole("table").locator("tbody tr");
 
     await test.step("Open the category in the product knowledge picker", async () => {

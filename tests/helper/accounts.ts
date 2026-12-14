@@ -105,7 +105,11 @@ export async function gotoWithFormsReady(
     await ready();
     await settleRender(page);
     for (const request of fetches) {
-      expect((await request.response())?.ok(), "extension schemas").toBe(true);
+      const response = await request.response();
+      expect(response?.ok(), "extension schemas").toBe(true);
+      // The response resolves with the headers; the form resets once the
+      // body is in.
+      await response?.finished();
     }
     if (fetches.length) await settleRender(page);
   } finally {

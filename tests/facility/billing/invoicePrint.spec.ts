@@ -38,9 +38,7 @@ async function printedText(page: Page, number: string) {
   await expect(
     page.getByRole("heading", { name: `Invoice ${number}` }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Print/ })).toBeEnabled({
-    timeout: 30_000,
-  });
+  await expect(page.getByRole("button", { name: /^Print/ })).toBeEnabled();
   return readPrintedText(page);
 }
 

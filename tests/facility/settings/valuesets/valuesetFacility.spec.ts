@@ -334,17 +334,20 @@ test.describe("Facility value set create form", () => {
     page,
   }) => {
     const writes = recordValueSetWrites(page);
-    await page.goto(`/facility/${facilityId}/settings/valuesets`);
-    await page.getByRole("link", { name: "Create ValueSet" }).click();
-    await expect(page).toHaveURL(createPath);
-    await expect(saveStatus(page)).toHaveText("No changes to save");
-    await expect(saveButton(page)).toBeDisabled();
 
-    await page
-      .getByRole("textbox", { name: "Name *" })
-      .fill(uniqueValueSet().name);
-    await expect(saveStatus(page)).toHaveText("Unsaved changes");
-    await expect(saveButton(page)).toBeEnabled();
+    await test.step("Save stays off until a change", async () => {
+      await page.goto(`/facility/${facilityId}/settings/valuesets`);
+      await page.getByRole("link", { name: "Create ValueSet" }).click();
+      await expect(page).toHaveURL(createPath);
+      await expect(saveStatus(page)).toHaveText("No changes to save");
+      await expect(saveButton(page)).toBeDisabled();
+
+      await page
+        .getByRole("textbox", { name: "Name *" })
+        .fill(uniqueValueSet().name);
+      await expect(saveStatus(page)).toHaveText("Unsaved changes");
+      await expect(saveButton(page)).toBeEnabled();
+    });
 
     // The prompt is the browser's confirm dialog: dismiss it first to stay,
     // then accept it to leave.
@@ -354,21 +357,26 @@ test.describe("Facility value set create form", () => {
       void (prompts.length === 1 ? dialog.dismiss() : dialog.accept());
     });
     const back = page.getByRole("button", { name: "Back to ValueSets" });
-    await back.click();
-    await expect
-      .poll(() => prompts)
-      .toEqual(["You have unsaved changes. Leave without saving?"]);
-    await expect(page).toHaveURL(createPath);
 
-    await back.click();
-    await expect.poll(() => prompts.length).toBe(2);
-    await expect(page).toHaveURL(
-      new RegExp(`/facility/${facilityId}/settings/valuesets(\\?|$)`),
-    );
-    await expect(
-      page.getByRole("heading", { name: "ValueSets", level: 1 }),
-    ).toBeVisible();
-    expect(writes).toHaveLength(0);
+    await test.step("Dismissing the prompt stays on the form", async () => {
+      await back.click();
+      await expect
+        .poll(() => prompts)
+        .toEqual(["You have unsaved changes. Leave without saving?"]);
+      await expect(page).toHaveURL(createPath);
+    });
+
+    await test.step("Accepting the prompt leaves without saving", async () => {
+      await back.click();
+      await expect.poll(() => prompts.length).toBe(2);
+      await expect(page).toHaveURL(
+        new RegExp(`/facility/${facilityId}/settings/valuesets(\\?|$)`),
+      );
+      await expect(
+        page.getByRole("heading", { name: "ValueSets", level: 1 }),
+      ).toBeVisible();
+      expect(writes).toHaveLength(0);
+    });
   });
 });
 

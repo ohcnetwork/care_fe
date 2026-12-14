@@ -139,16 +139,22 @@ test.describe("Cancel a charge item", () => {
       "charge_items",
     );
     const row = chargeItemRow(panel, title);
-    await expectRowCells(panel.getByRole("table"), row, {
-      Status: /^Billed/,
+
+    await test.step("The item is Billed", async () => {
+      await expectRowCells(panel.getByRole("table"), row, {
+        Status: /^Billed/,
+      });
     });
-    const menu = await openChargeItemMenu(page, row);
-    await expect(
-      menu.getByRole("menuitem", { name: "Edit", exact: true }),
-    ).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: /^Mark as/ })).toHaveCount(
-      0,
-    );
+
+    await test.step("Its menu offers Edit but no cancel option", async () => {
+      const menu = await openChargeItemMenu(page, row);
+      await expect(
+        menu.getByRole("menuitem", { name: "Edit", exact: true }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole("menuitem", { name: /^Mark as/ }),
+      ).toHaveCount(0);
+    });
   });
 });
 
@@ -157,23 +163,28 @@ test.describe("Cancel a charge item without Can Cancel Charge Item", () => {
 
   test("a nurse cannot cancel a charge item", async ({ page }) => {
     const { account, panel, row } = await openAccountWithItem(page);
-    const menu = await openChargeItemMenu(page, row);
-    await menu
-      .getByRole("menuitem", { name: "Mark as 'Not Billable'" })
-      .click();
-    const dialog = page.getByRole("alertdialog", {
-      name: "Confirm Status Change",
-    });
-    await dialog
-      .getByRole("button", { name: "Mark as 'Not Billable'" })
-      .click();
 
-    await expectToast(page, "Access Denied to Charge Item");
-    await page.reload();
-    await expectRowCells(panel.getByRole("table"), row, {
-      Status: "Billable",
+    await test.step("Marking the item Not Billable is refused", async () => {
+      const menu = await openChargeItemMenu(page, row);
+      await menu
+        .getByRole("menuitem", { name: "Mark as 'Not Billable'" })
+        .click();
+      const dialog = page.getByRole("alertdialog", {
+        name: "Confirm Status Change",
+      });
+      await dialog
+        .getByRole("button", { name: "Mark as 'Not Billable'" })
+        .click();
+      await expectToast(page, "Access Denied to Charge Item");
     });
-    const [saved] = await listChargeItems(facilityId, account.id);
-    expect(saved.status).toBe("billable");
+
+    await test.step("The item stays Billable", async () => {
+      await page.reload();
+      await expectRowCells(panel.getByRole("table"), row, {
+        Status: "Billable",
+      });
+      const [saved] = await listChargeItems(facilityId, account.id);
+      expect(saved.status).toBe("billable");
+    });
   });
 });

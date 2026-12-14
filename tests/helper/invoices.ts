@@ -126,13 +126,15 @@ export async function submitCreateInvoice(
 ): Promise<void> {
   const path = `/api/v1/facility/${facilityId}/invoice/`;
   for (let attempt = 1; attempt <= 5; attempt++) {
-    const response = page.waitForResponse(
-      (candidate) =>
-        candidate.request().method() === "POST" &&
-        new URL(candidate.url()).pathname === path,
-    );
-    await button.click();
-    const status = (await response).status();
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (candidate) =>
+          candidate.request().method() === "POST" &&
+          new URL(candidate.url()).pathname === path,
+      ),
+      button.click(),
+    ]);
+    const status = response.status();
     if (status !== 423) {
       expect(status, "create invoice response").toBe(200);
       return;
@@ -224,5 +226,7 @@ export async function openAccountChargeItem(
 
 /** The row of an invoice in an invoice list (Invoice Management or the account tab). */
 export function invoiceListRow(page: Page, number: string): Locator {
-  return page.getByRole("row").filter({ hasText: number });
+  return page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: number, exact: true }),
+  });
 }

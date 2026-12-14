@@ -172,41 +172,50 @@ test("creates a planned encounter without starting the consultation", async ({
   request,
 }) => {
   const fixture = await consultationAppointment(request);
-  await page.goto(fixture.path);
-  await expect(appointmentStatus(page)).toHaveText("Booked");
-
-  await quickAction(page, "Create Planned Encounter").click();
   const form = encounterForm(page);
-  await expect(form.getByRole("combobox", { name: "Status" })).toContainText(
-    "Planned",
-  );
-  await form.getByRole("button", { name: /^Ambulatory/ }).click();
-  await selectDepartment(page, form, DEPARTMENT, { multiple: true });
-  await form.getByRole("button", { name: /^Create Encounter/ }).click();
 
-  await expectToast(page, "Encounter created successfully");
-  await expect(form).toBeHidden();
-  // Care stays on Appointment Details; the appointment keeps its status.
-  await expect(page).toHaveURL(new RegExp(`${fixture.appointment.id}$`));
-  await expect(appointmentStatus(page)).toHaveText("Booked");
-  await expect(quickAction(page, "Create Planned Encounter")).toHaveCount(0);
-  await expect(quickAction(page, "Start Consultation")).toBeVisible();
-  const saved = await fixture.read();
-  expect(saved.status).toBe("booked");
-  expect(saved.associated_encounter?.status).toBe("planned");
+  await test.step("Open the booked appointment", async () => {
+    await page.goto(fixture.path);
+    await expect(appointmentStatus(page)).toHaveText("Booked");
+  });
 
-  // The planned encounter's appointment bar offers Start Encounter.
-  await page.getByRole("button", { name: "View Encounter" }).click();
-  await expect(page).toHaveURL(
-    encounterPath(fixture.facilityId, fixture.patientId),
-  );
-  const actions = page.getByRole("group", { name: "Encounter Actions" });
-  await expect(
-    actions.getByRole("button", { name: "Start Encounter", exact: true }),
-  ).toBeVisible();
-  await expect(
-    actions.getByRole("button", { name: "More Actions" }),
-  ).toHaveCount(0);
+  await test.step("Create a planned encounter from the appointment", async () => {
+    await quickAction(page, "Create Planned Encounter").click();
+    await expect(form.getByRole("combobox", { name: "Status" })).toContainText(
+      "Planned",
+    );
+    await form.getByRole("button", { name: /^Ambulatory/ }).click();
+    await selectDepartment(page, form, DEPARTMENT, { multiple: true });
+    await form.getByRole("button", { name: /^Create Encounter/ }).click();
+  });
+
+  await test.step("The appointment stays booked, with a planned encounter", async () => {
+    await expectToast(page, "Encounter created successfully");
+    await expect(form).toBeHidden();
+    // Care stays on Appointment Details; the appointment keeps its status.
+    await expect(page).toHaveURL(new RegExp(`${fixture.appointment.id}$`));
+    await expect(appointmentStatus(page)).toHaveText("Booked");
+    await expect(quickAction(page, "Create Planned Encounter")).toHaveCount(0);
+    await expect(quickAction(page, "Start Consultation")).toBeVisible();
+    const saved = await fixture.read();
+    expect(saved.status).toBe("booked");
+    expect(saved.associated_encounter?.status).toBe("planned");
+  });
+
+  await test.step("The planned encounter offers Start Encounter", async () => {
+    // The planned encounter's appointment bar offers Start Encounter.
+    await page.getByRole("button", { name: "View Encounter" }).click();
+    await expect(page).toHaveURL(
+      encounterPath(fixture.facilityId, fixture.patientId),
+    );
+    const actions = page.getByRole("group", { name: "Encounter Actions" });
+    await expect(
+      actions.getByRole("button", { name: "Start Encounter", exact: true }),
+    ).toBeVisible();
+    await expect(
+      actions.getByRole("button", { name: "More Actions" }),
+    ).toHaveCount(0);
+  });
 });
 
 test("a schedule with an encounter type and a department starts without the form", async ({
@@ -217,28 +226,36 @@ test("a schedule with an encounter type and a department starts without the form
     encounter_type: "amb",
     organizations: [await facilityOrganizationIdByName(DEPARTMENT)],
   });
-  await page.goto(fixture.path);
-  await expect(appointmentStatus(page)).toHaveText("Booked");
 
-  await quickAction(page, "Start Consultation").click();
+  await test.step("Start the consultation", async () => {
+    await page.goto(fixture.path);
+    await expect(appointmentStatus(page)).toHaveText("Booked");
 
-  await expect(page).toHaveURL(
-    encounterPath(fixture.facilityId, fixture.patientId),
-  );
-  await expect(encounterForm(page)).toHaveCount(0);
-  const encounterId = encounterPath(fixture.facilityId, fixture.patientId).exec(
-    page.url(),
-  )![1];
-  await expect
-    .poll(async () => (await fixture.read()).status)
-    .toBe("in_consultation");
-  expect((await fixture.read()).associated_encounter?.id).toBe(encounterId);
-  const encounter = await readEncounter(request, encounterId);
-  expect(encounter).toMatchObject({
-    status: "in_progress",
-    encounter_class: "amb",
+    await quickAction(page, "Start Consultation").click();
   });
-  expect(encounter.organizations.map(({ name }) => name)).toEqual([DEPARTMENT]);
+
+  await test.step("The encounter starts in progress with the department, without the form", async () => {
+    await expect(page).toHaveURL(
+      encounterPath(fixture.facilityId, fixture.patientId),
+    );
+    await expect(encounterForm(page)).toHaveCount(0);
+    const encounterId = encounterPath(
+      fixture.facilityId,
+      fixture.patientId,
+    ).exec(page.url())![1];
+    await expect
+      .poll(async () => (await fixture.read()).status)
+      .toBe("in_consultation");
+    expect((await fixture.read()).associated_encounter?.id).toBe(encounterId);
+    const encounter = await readEncounter(request, encounterId);
+    expect(encounter).toMatchObject({
+      status: "in_progress",
+      encounter_class: "amb",
+    });
+    expect(encounter.organizations.map(({ name }) => name)).toEqual([
+      DEPARTMENT,
+    ]);
+  });
 });
 
 test("a schedule's Form to open opens right after the encounter is created", async ({
@@ -254,22 +271,27 @@ test("a schedule's Form to open opens right after the encounter is created", asy
     organizations: [await facilityOrganizationIdByName(DEPARTMENT)],
     questionnaire_id: questionnaireId,
   });
-  await page.goto(fixture.path);
-  await expect(appointmentStatus(page)).toHaveText("Booked");
 
-  await quickAction(page, "Start Consultation").click();
+  await test.step("Start the consultation", async () => {
+    await page.goto(fixture.path);
+    await expect(appointmentStatus(page)).toHaveText("Booked");
 
-  await expect(page).toHaveURL(
-    new RegExp(
-      `/patient/${fixture.patientId}/encounter/[0-9a-f-]{36}/questionnaire/${questionnaireId}$`,
-    ),
-  );
-  await expect(
-    page.getByRole("heading", { name: "E2E Kitchen Sink (Instance)" }),
-  ).toBeVisible();
-  await expect
-    .poll(async () => (await fixture.read()).status)
-    .toBe("in_consultation");
+    await quickAction(page, "Start Consultation").click();
+  });
+
+  await test.step("The schedule's form opens and the appointment is in consultation", async () => {
+    await expect(page).toHaveURL(
+      new RegExp(
+        `/patient/${fixture.patientId}/encounter/[0-9a-f-]{36}/questionnaire/${questionnaireId}$`,
+      ),
+    );
+    await expect(
+      page.getByRole("heading", { name: "E2E Kitchen Sink (Instance)" }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => (await fixture.read()).status)
+      .toBe("in_consultation");
+  });
 });
 
 test.describe("Staff", () => {
@@ -280,22 +302,29 @@ test.describe("Staff", () => {
     request,
   }) => {
     const fixture = await consultationAppointment(request);
-    await page.goto(fixture.path);
-    await expect(appointmentStatus(page)).toHaveText("Booked");
-
-    // Care shows Start Consultation without checking Can Create encounter.
-    await quickAction(page, "Start Consultation").click();
     const form = encounterForm(page);
-    await form.getByRole("button", { name: /^Ambulatory/ }).click();
-    await selectDepartment(page, form, DEPARTMENT, { multiple: true });
-    await form.getByRole("button", { name: /^Create Encounter/ }).click();
 
-    await expectToast(page, "You do not have permission to create encounter");
-    await expect(form).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${fixture.appointment.id}$`));
-    const saved = await fixture.read();
-    expect(saved.status).toBe("booked");
-    // The API sends an empty object when no encounter is linked.
-    expect(saved.associated_encounter?.id).toBeUndefined();
+    await test.step("Open the booked appointment", async () => {
+      await page.goto(fixture.path);
+      await expect(appointmentStatus(page)).toHaveText("Booked");
+    });
+
+    await test.step("Try to create the encounter", async () => {
+      // Care shows Start Consultation without checking Can Create encounter.
+      await quickAction(page, "Start Consultation").click();
+      await form.getByRole("button", { name: /^Ambulatory/ }).click();
+      await selectDepartment(page, form, DEPARTMENT, { multiple: true });
+      await form.getByRole("button", { name: /^Create Encounter/ }).click();
+    });
+
+    await test.step("Care refuses the encounter and the appointment stays booked", async () => {
+      await expectToast(page, "You do not have permission to create encounter");
+      await expect(form).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`${fixture.appointment.id}$`));
+      const saved = await fixture.read();
+      expect(saved.status).toBe("booked");
+      // The API sends an empty object when no encounter is linked.
+      expect(saved.associated_encounter?.id).toBeUndefined();
+    });
   });
 });

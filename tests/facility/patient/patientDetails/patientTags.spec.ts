@@ -208,48 +208,63 @@ test.describe("Manage patient tags", () => {
       facilityId,
       expiryMetadata: { modification_allowed: true },
     });
-    await openProfile(page, facilityId, patient.id);
-    await openTagPicker(page);
-    await searchTags(page, tag.display);
-    await tagPicker(page)
-      .getByRole("menuitemcheckbox", { name: tag.display })
-      .click();
-
-    await expect(page.getByText(`Set expiry for ${tag.display}`)).toBeVisible();
-    await expect(
-      page.getByText("Leave empty to apply without an expiry."),
-    ).toBeVisible();
     const days = page.getByRole("spinbutton", { name: "Days" });
     const apply = page.getByRole("button", { name: "Apply tag" });
 
-    await days.fill("3651");
-    await expect(
-      page.getByText("Expiry can't be longer than 3650 days"),
-    ).toBeVisible();
-    await expect(apply).toBeDisabled();
+    await test.step("Picking the tag asks for its expiry", async () => {
+      await openProfile(page, facilityId, patient.id);
+      await openTagPicker(page);
+      await searchTags(page, tag.display);
+      await tagPicker(page)
+        .getByRole("menuitemcheckbox", { name: tag.display })
+        .click();
+      await expect(
+        page.getByText(`Set expiry for ${tag.display}`),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Leave empty to apply without an expiry."),
+      ).toBeVisible();
+    });
 
-    await days.fill("3650");
-    await expect(
-      page.getByText("Expiry can't be longer than 3650 days"),
-    ).toHaveCount(0);
-    await expect(apply).toBeEnabled();
+    await test.step("3651 days is refused; 3650 days is allowed", async () => {
+      await days.fill("3651");
+      await expect(
+        page.getByText("Expiry can't be longer than 3650 days"),
+      ).toBeVisible();
+      await expect(apply).toBeDisabled();
 
-    await days.fill("5");
-    await apply.click();
-    await expectToast(page, TAGS_UPDATED);
-    await page.keyboard.press("Escape");
-    await expect(
-      headerTags(page).locator('[data-slot="badge"]', { hasText: tag.display }),
-    ).toHaveAttribute("title", /^Expires on /);
+      await days.fill("3650");
+      await expect(
+        page.getByText("Expiry can't be longer than 3650 days"),
+      ).toHaveCount(0);
+      await expect(apply).toBeEnabled();
+    });
+
+    await test.step("A valid expiry applies the tag", async () => {
+      await days.fill("5");
+      await apply.click();
+      await expectToast(page, TAGS_UPDATED);
+      await page.keyboard.press("Escape");
+      await expect(
+        headerTags(page).locator('[data-slot="badge"]', {
+          hasText: tag.display,
+        }),
+      ).toHaveAttribute("title", /^Expires on /);
+    });
   });
 
   test("shows a message when no tag matches the search", async ({ page }) => {
-    await openProfile(page, facilityId, patient.id);
-    await openTagPicker(page);
-    await searchTags(page, faker.string.uuid());
-    await expect(
-      tagPicker(page).getByText("No tags or groups found"),
-    ).toBeVisible();
+    await test.step("Search the tag picker for an unknown tag", async () => {
+      await openProfile(page, facilityId, patient.id);
+      await openTagPicker(page);
+      await searchTags(page, faker.string.uuid());
+    });
+
+    await test.step("The picker says no tag matches", async () => {
+      await expect(
+        tagPicker(page).getByText("No tags or groups found"),
+      ).toBeVisible();
+    });
   });
 
   test("Patient Tags has no Edit without permission to update the patient", async ({
@@ -261,14 +276,15 @@ test.describe("Manage patient tags", () => {
     await applyPatientFacilityTag(patient.id, facilityId, tag.id);
     const { context, page } = await newSignedInPage(browser, volunteer);
     try {
-      await openProfile(page, facilityId, patient.id);
-      // The volunteer sees the tags but cannot change them.
-      await expect(tagsSection(page)).toContainText(
-        `${tag.display}${tag.display}`,
-      );
-      await expect(
-        tagsSection(page).getByRole("button", { name: "Edit" }),
-      ).toHaveCount(0);
+      await test.step("The volunteer sees the tags but cannot change them", async () => {
+        await openProfile(page, facilityId, patient.id);
+        await expect(tagsSection(page)).toContainText(
+          `${tag.display}${tag.display}`,
+        );
+        await expect(
+          tagsSection(page).getByRole("button", { name: "Edit" }),
+        ).toHaveCount(0);
+      });
     } finally {
       await context.close();
     }

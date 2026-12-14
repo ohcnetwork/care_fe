@@ -105,16 +105,21 @@ test.describe("Print a diagnostic report", () => {
   });
 
   test("an unknown report does not print", async ({ page }) => {
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/diagnostic_reports/${faker.string.uuid()}/print`,
-    );
-    // The backend answers 404, which the page reports as a load error.
-    await expect(
-      page.getByRole("alert").filter({
-        hasText:
-          "Unable to load all reports and attachments. Please reload the page and try again.",
-      }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
+    await test.step("Open the print page of an unknown report", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/diagnostic_reports/${faker.string.uuid()}/print`,
+      );
+    });
+
+    await test.step("The page reports the load error and offers no Print", async () => {
+      // The backend answers 404, which the page reports as a load error.
+      await expect(
+        page.getByRole("alert").filter({
+          hasText:
+            "Unable to load all reports and attachments. Please reload the page and try again.",
+        }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Print/ })).toHaveCount(0);
+    });
   });
 });

@@ -176,7 +176,7 @@ test.describe("View service requests", () => {
     await test.step("The request still opens from the lab's list", async () => {
       const locationId = await locationIdByName(facilityId);
       await page.goto(
-        `/facility/${facilityId}/locations/${locationId}/service_requests`,
+        `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
       );
       await expect(
         page.getByRole("heading", { name: "Service Requests", level: 1 }),

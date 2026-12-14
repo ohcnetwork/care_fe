@@ -23,7 +23,7 @@ import { getFacilityId } from "tests/support/facilityId";
  * flows/billing/account/rebalance-account.mdx.
  */
 
-const facilityId = getFacilityId();
+let facilityId: string;
 
 /**
  * A new patient's account with a ₹100 charge item that the totals don't
@@ -72,6 +72,10 @@ async function editAndRebalance(page: Page) {
 }
 
 test.describe("Account Management Permissions", () => {
+  test.beforeEach(() => {
+    facilityId = getFacilityId();
+  });
+
   test.describe("facility admin", () => {
     test.use({ storageState: "tests/.auth/facilityAdmin.json" });
 

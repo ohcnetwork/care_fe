@@ -133,22 +133,26 @@ test.describe("Department users without create permission", () => {
   test.use({ storageState: "tests/.auth/staff.json" });
 
   test("staff without create permission see no Add User", async ({ page }) => {
-    // care-staff holds Staff in "Administration", a role without
-    // "Can create User in care" or the manage-users permission.
-    await openDepartmentUsers(page, getFacilityId(), "Administration");
-    // Other specs add members to Administration, past the first page.
-    await page
-      .getByRole("textbox", { name: "Search by username" })
-      .fill("care-staff");
+    await test.step("Find care-staff among the Administration members", async () => {
+      // care-staff holds Staff in "Administration", a role without
+      // "Can create User in care" or the manage-users permission.
+      await openDepartmentUsers(page, getFacilityId(), "Administration");
+      // Other specs add members to Administration, past the first page.
+      await page
+        .getByRole("textbox", { name: "Search by username" })
+        .fill("care-staff");
+      await expect(
+        page.locator('[data-slot="card"]').filter({ hasText: "care-staff" }),
+      ).toBeVisible();
+    });
 
-    await expect(
-      page.locator('[data-slot="card"]').filter({ hasText: "care-staff" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Add User", exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Link User", exact: true }),
-    ).toHaveCount(0);
+    await test.step("Add User and Link User are not offered", async () => {
+      await expect(
+        page.getByRole("button", { name: "Add User", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Link User", exact: true }),
+      ).toHaveCount(0);
+    });
   });
 });

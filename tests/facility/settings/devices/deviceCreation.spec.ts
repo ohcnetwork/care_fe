@@ -141,26 +141,34 @@ test.describe("Facility Devices Management", () => {
   });
 
   test("Save starts disabled and Cancel creates nothing", async ({ page }) => {
-    await page.getByRole("link", { name: "Add Device" }).click();
     const save = page.getByRole("button", { name: "Save" });
-    await expect(save).toBeDisabled();
 
-    await page
-      .getByRole("textbox", { name: "Registered Name *" })
-      .fill(deviceName);
-    await expect(save).toBeEnabled();
+    await test.step("Save is enabled once a name is entered", async () => {
+      await page.getByRole("link", { name: "Add Device" }).click();
+      await expect(save).toBeDisabled();
 
-    await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/facility/${facilityId}/settings/devices$`),
-    );
-    await page
-      .getByRole("textbox", { name: "Search devices..." })
-      .fill(deviceName);
-    await expect(
-      page.getByText("No devices match your search criteria"),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name: deviceName })).toHaveCount(0);
+      await page
+        .getByRole("textbox", { name: "Registered Name *" })
+        .fill(deviceName);
+      await expect(save).toBeEnabled();
+    });
+
+    await test.step("Cancel returns to the list", async () => {
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/facility/${facilityId}/settings/devices$`),
+      );
+    });
+
+    await test.step("The device is not created", async () => {
+      await page
+        .getByRole("textbox", { name: "Search devices..." })
+        .fill(deviceName);
+      await expect(
+        page.getByText("No devices match your search criteria"),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: deviceName })).toHaveCount(0);
+    });
   });
 
   test("Add a new device with all fields and verify", async ({ page }) => {

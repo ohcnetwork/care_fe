@@ -8,7 +8,8 @@ import {
   getDeviceViaApi,
 } from "tests/helper/devices";
 import { createDevice, createLocation } from "tests/helper/facilitySeed";
-import { expectToast } from "tests/helper/ui";
+import { apiRequest } from "tests/helper/roleUser";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -43,6 +44,31 @@ async function pickLocation(page: Page, sheet: Locator, name: string) {
   ).toContainText(name);
 }
 
+/**
+ * Checks the dates an entry shows against the saved placement at this
+ * location: a placement can start and end on different days.
+ */
+async function expectPlacementDates(
+  entry: Locator,
+  facilityId: string,
+  deviceId: string,
+  locationId: string,
+) {
+  const { results } = await apiRequest<{
+    results: { location: { id: string }; start: string; end: string | null }[];
+  }>(`/api/v1/facility/${facilityId}/device/${deviceId}/location_history/`);
+  const placement = results.find((item) => item.location.id === locationId);
+  if (!placement) throw new Error(`No placement at location ${locationId}`);
+  const dates = [placement.start, placement.end]
+    .filter((date): date is string => !!date)
+    .map((date) => format(new Date(date), "MMM d, yyyy"));
+  for (const date of new Set(dates)) {
+    await expect(entry.getByText(date, { exact: true })).toHaveCount(
+      dates.filter((item) => item === date).length,
+    );
+  }
+}
+
 /** Closes the sheet with its own control: Escape can be taken by the picker. */
 async function closeSheet(sheet: Locator) {
   await sheet.getByRole("button", { name: "Close" }).click();
@@ -54,7 +80,6 @@ test.describe("Device Location Association", () => {
   let deviceId: string;
   let locationA: { id: string; name: string };
   let locationB: { id: string; name: string };
-  const today = format(new Date(), "MMM d, yyyy");
 
   test.beforeEach(async ({ page, request }) => {
     facilityId = getFacilityId();
@@ -110,7 +135,7 @@ test.describe("Device Location Association", () => {
       await expect(entries.getByRole("link")).toHaveText(locationA.name);
       await expect(entries).toContainText("Room");
       await expect(entries).toContainText(`Associated by ${linkedBy}`);
-      await expect(entries.getByText(today, { exact: true })).toHaveCount(1);
+      await expectPlacementDates(entries, facilityId, deviceId, locationA.id);
       await expect(entries.getByText("now", { exact: true })).toBeVisible();
     });
 
@@ -142,7 +167,7 @@ test.describe("Device Location Association", () => {
       await sheet
         .getByRole("button", { name: "Associate", exact: true })
         .click();
-      await expectToast(page, "Location associated successfully");
+      await expectAndDismissToast(page, "Location associated successfully");
       await expect(sheet.getByText("Current Location")).toBeVisible();
       await closeSheet(sheet);
     });
@@ -162,8 +187,7 @@ test.describe("Device Location Association", () => {
       const entry = historyEntries(sheet).filter({ hasText: locationA.name });
       await expect(entry).toHaveCount(1);
       await expect(entry.getByText("now", { exact: true })).toHaveCount(0);
-      // Started and ended today.
-      await expect(entry.getByText(today, { exact: true })).toHaveCount(2);
+      await expectPlacementDates(entry, facilityId, deviceId, locationA.id);
     });
 
     await test.step("Associate location B: B is open, A stays ended", async () => {
@@ -186,7 +210,7 @@ test.describe("Device Location Association", () => {
       ).toBeVisible();
       const entryA = entries.filter({ hasText: locationA.name });
       await expect(entryA.getByText("now", { exact: true })).toHaveCount(0);
-      await expect(entryA.getByText(today, { exact: true })).toHaveCount(2);
+      await expectPlacementDates(entryA, facilityId, deviceId, locationA.id);
       await closeSheet(sheet);
     });
 

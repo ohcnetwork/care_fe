@@ -44,10 +44,12 @@ test.describe("Advance the billing status", () => {
       await expect(billingStep(page, "Closed")).toBeEnabled();
     });
 
-    // A step can be skipped: Open goes straight to Billing.
-    await billingStep(page, "Billing").click();
-    await expectToast(page, "Billing status updated successfully");
-    await expect(billingStep(page, "Billing")).toHaveText(/Billing/);
+    await test.step("Open goes straight to Billing", async () => {
+      // A step can be skipped.
+      await billingStep(page, "Billing").click();
+      await expectToast(page, "Billing status updated successfully");
+      await expect(billingStep(page, "Billing")).toHaveText(/Billing/);
+    });
 
     await test.step("The stepper never goes back", async () => {
       await page.reload();
@@ -68,47 +70,57 @@ test.describe("Advance the billing status", () => {
       await expect(settleClose).toBeVisible();
     });
 
-    const saved = await getAccount(facilityId, account.id);
-    expect(saved.billing_status).toBe("billing");
-    expect(saved.status).toBe("active");
+    await test.step("The account is saved as Active and Billing", async () => {
+      const saved = await getAccount(facilityId, account.id);
+      expect(saved.billing_status).toBe("billing");
+      expect(saved.status).toBe("active");
+    });
   });
 
   test("advances one step to Care Completed", async ({ page }) => {
     const account = await seedAccount();
     await openAccountPage(page, facilityId, account);
 
-    await billingStep(page, "Care Completed").click();
-    await expectToast(page, "Billing status updated successfully");
-    await expect(billingStep(page, "Care Completed")).toBeDisabled();
-    await expect(billingStep(page, "Care Completed")).toHaveText(
-      /Care Completed/,
-    );
-    // The next step is now Billing.
-    await expect(billingStep(page, "Billing")).toHaveText(/Billing/);
-    await expect(billingStep(page, "Billing")).toBeEnabled();
-    expect((await getAccount(facilityId, account.id)).billing_status).toBe(
-      "carecomplete_notbilled",
-    );
+    await test.step("Select Care Completed", async () => {
+      await billingStep(page, "Care Completed").click();
+      await expectToast(page, "Billing status updated successfully");
+    });
+
+    await test.step("Care Completed is current and Billing is next", async () => {
+      await expect(billingStep(page, "Care Completed")).toBeDisabled();
+      await expect(billingStep(page, "Care Completed")).toHaveText(
+        /Care Completed/,
+      );
+      await expect(billingStep(page, "Billing")).toHaveText(/Billing/);
+      await expect(billingStep(page, "Billing")).toBeEnabled();
+      expect((await getAccount(facilityId, account.id)).billing_status).toBe(
+        "carecomplete_notbilled",
+      );
+    });
   });
 
   test("the Closed step opens the Close Account dialog", async ({ page }) => {
     const account = await seedAccount("billing");
     await openAccountPage(page, facilityId, account);
 
-    await billingStep(page, "Closed").click();
     const dialog = closeAccountDialog(page);
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("button", { name: "Close Account" }),
-    ).toBeVisible();
 
-    // Leaving the dialog changes nothing.
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(billingStep(page, "Billing")).toHaveText(/Billing/);
-    expect((await getAccount(facilityId, account.id)).billing_status).toBe(
-      "billing",
-    );
+    await test.step("Closed opens the Close Account dialog", async () => {
+      await billingStep(page, "Closed").click();
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("button", { name: "Close Account" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Leaving the dialog changes nothing", async () => {
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(billingStep(page, "Billing")).toHaveText(/Billing/);
+      expect((await getAccount(facilityId, account.id)).billing_status).toBe(
+        "billing",
+      );
+    });
   });
 
   test("a closed account offers no step", async ({ page }) => {
@@ -120,10 +132,12 @@ test.describe("Advance the billing status", () => {
     });
     await openAccountPage(page, facilityId, account);
 
-    await expect(billingStep(page, "Closed")).toHaveText(/Closed/);
-    for (const step of BILLING_STEPS) {
-      await expect(billingStep(page, step)).toBeDisabled();
-    }
+    await test.step("Closed is current and every step is disabled", async () => {
+      await expect(billingStep(page, "Closed")).toHaveText(/Closed/);
+      for (const step of BILLING_STEPS) {
+        await expect(billingStep(page, step)).toBeDisabled();
+      }
+    });
   });
 });
 
@@ -134,13 +148,14 @@ test.describe("Advance the billing status without Can Update Account", () => {
     const account = await seedAccount();
     await openAccountPage(page, facilityId, account);
 
-    await expect(billingStep(page, "Open")).toHaveText(/Open/);
-    for (const step of BILLING_STEPS) {
-      await expect(billingStep(page, step)).toBeDisabled();
-    }
-    // Without the permission, no next step is offered by name.
-    await expect(billingStep(page, "Care Completed")).not.toHaveText(
-      /Care Completed/,
-    );
+    await test.step("Every step is disabled and none is offered by name", async () => {
+      await expect(billingStep(page, "Open")).toHaveText(/Open/);
+      for (const step of BILLING_STEPS) {
+        await expect(billingStep(page, step)).toBeDisabled();
+      }
+      await expect(billingStep(page, "Care Completed")).not.toHaveText(
+        /Care Completed/,
+      );
+    });
   });
 });

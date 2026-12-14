@@ -172,6 +172,9 @@ export async function searchAndPickDefinition(
       .click();
   }
   await search.fill(title);
-  await page.getByRole("option", { name: title }).click();
+  await page
+    .getByRole("option")
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .click();
   await expect(search).toBeHidden();
 }

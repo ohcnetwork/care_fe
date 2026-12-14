@@ -106,19 +106,24 @@ test.describe("Put a dispense order on hold and resume it", () => {
   test("a fully paid order cannot be put on hold", async ({ page }) => {
     const { patient, dispenseOrderId, invoiceId } =
       await billPrescribedMedicine(page);
-    await payInvoiceInFull(patient.facilityId, invoiceId);
 
-    await page.goto(orderPath(patient, dispenseOrderId));
-    await expect(page.getByText("Fully Paid")).toBeVisible();
-    const putOnHold = page.getByRole("button", { name: /^Put on hold/ });
-    await expect(putOnHold).toBeDisabled();
-    await expect(putOnHold).toHaveAttribute(
-      "title",
-      "Cannot put on hold once an invoice has been fully paid.",
-    );
-    await expect(
-      page.getByRole("button", { name: /^Complete Dispense/ }),
-    ).toBeEnabled();
+    await test.step("Pay the invoice in full", async () => {
+      await payInvoiceInFull(patient.facilityId, invoiceId);
+      await page.goto(orderPath(patient, dispenseOrderId));
+      await expect(page.getByText("Fully Paid")).toBeVisible();
+    });
+
+    await test.step("Put on hold is disabled and Complete Dispense is offered", async () => {
+      const putOnHold = page.getByRole("button", { name: /^Put on hold/ });
+      await expect(putOnHold).toBeDisabled();
+      await expect(putOnHold).toHaveAttribute(
+        "title",
+        "Cannot put on hold once an invoice has been fully paid.",
+      );
+      await expect(
+        page.getByRole("button", { name: /^Complete Dispense/ }),
+      ).toBeEnabled();
+    });
   });
 
   test("a nurse without Pharmacist in Care cannot put an order on hold", async ({
@@ -136,33 +141,38 @@ test.describe("Put a dispense order on hold and resume it", () => {
     });
     try {
       const nursePage = await context.newPage();
-      await nursePage.goto(orderPath(patient, dispenseOrderId));
-      await expect(orderStatusBadge(nursePage)).toHaveText(
-        "Status: In Progress",
-      );
-      await nursePage.getByRole("button", { name: /^Put on hold/ }).click();
       const holdDialog = nursePage.getByRole("alertdialog", {
         name: "Put this dispense on hold?",
       });
-      await holdDialog.getByRole("button", { name: /^Put on hold/ }).click();
-      await expectToast(
-        nursePage,
-        "You do not have permission to update dispense order",
-      );
-      // The dialog stays open on the order, which is unchanged
-      await expect(holdDialog).toBeVisible();
-      await expect(nursePage).toHaveURL(
-        new RegExp(`/medication_dispense/order/${dispenseOrderId}`),
-      );
-      await nursePage.reload();
-      await expect(orderStatusBadge(nursePage)).toHaveText(
-        "Status: In Progress",
-      );
-      expect(
-        (await getDispenseOrder(patient.facilityId, dispenseOrderId)).status,
-      ).toBe("in_progress");
-      expect(await dispenseStatuses()).toEqual(statusesBefore);
-      expect(statusesBefore).not.toContain("on_hold");
+
+      await test.step("The nurse's Put on hold is refused", async () => {
+        await nursePage.goto(orderPath(patient, dispenseOrderId));
+        await expect(orderStatusBadge(nursePage)).toHaveText(
+          "Status: In Progress",
+        );
+        await nursePage.getByRole("button", { name: /^Put on hold/ }).click();
+        await holdDialog.getByRole("button", { name: /^Put on hold/ }).click();
+        await expectToast(
+          nursePage,
+          "You do not have permission to update dispense order",
+        );
+      });
+
+      await test.step("The dialog stays open on the unchanged order", async () => {
+        await expect(holdDialog).toBeVisible();
+        await expect(nursePage).toHaveURL(
+          new RegExp(`/medication_dispense/order/${dispenseOrderId}`),
+        );
+        await nursePage.reload();
+        await expect(orderStatusBadge(nursePage)).toHaveText(
+          "Status: In Progress",
+        );
+        expect(
+          (await getDispenseOrder(patient.facilityId, dispenseOrderId)).status,
+        ).toBe("in_progress");
+        expect(await dispenseStatuses()).toEqual(statusesBefore);
+        expect(statusesBefore).not.toContain("on_hold");
+      });
     } finally {
       await context.close();
     }

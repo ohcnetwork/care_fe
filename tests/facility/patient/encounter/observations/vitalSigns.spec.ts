@@ -182,34 +182,44 @@ test.describe("Vitals panel", () => {
     const shown = readings.slice(0, 4);
     const labels = columnLabels(shown.map(({ at }) => at));
 
-    await openOverview(page, encounter.path, encounter.patientId);
+    await test.step("Open the encounter's Overview", async () => {
+      await openOverview(page, encounter.path, encounter.patientId);
+    });
+
     const panel = vitalsPanel(page);
-    const headers = panel.getByRole("columnheader");
-    await expect(headers).toHaveCount(5);
-    await expect(headers.nth(0)).toHaveText("Component");
-    await expect(headers.nth(1)).toHaveAccessibleName(
-      `Latest reading ${labels[0]}`,
-    );
-    for (const [index, label] of labels.entries()) {
-      await expect(headers.nth(index + 1)).toHaveText(label);
-    }
 
-    const pulse = vitalRow(panel, "Pulse");
-    await expect(pulse.getByRole("cell")).toHaveText(
-      shown.map(({ value }) => value),
-    );
-    await expect(panel.getByText("82", { exact: true })).toHaveCount(0);
+    await test.step("The columns are the four latest reading times, newest first", async () => {
+      const headers = panel.getByRole("columnheader");
+      await expect(headers).toHaveCount(5);
+      await expect(headers.nth(0)).toHaveText("Component");
+      await expect(headers.nth(1)).toHaveAccessibleName(
+        `Latest reading ${labels[0]}`,
+      );
+      for (const [index, label] of labels.entries()) {
+        await expect(headers.nth(index + 1)).toHaveText(label);
+      }
+    });
 
-    // Vitals with no reading at a time show "-".
-    const systolic = vitalRow(panel, "Systolic").getByRole("cell");
-    await expect(systolic).toHaveText(["-", "-", "-", "-"]);
-    await expect(systolic.first()).toHaveAccessibleName("No reading");
+    await test.step("Pulse shows the four latest readings", async () => {
+      const pulse = vitalRow(panel, "Pulse");
+      await expect(pulse.getByRole("cell")).toHaveText(
+        shown.map(({ value }) => value),
+      );
+      await expect(panel.getByText("82", { exact: true })).toHaveCount(0);
+    });
 
-    await expect(
-      panel.getByText(`Latest 4 readings · last entered by ${admin}`, {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await test.step("Other vitals show - and the panel names who entered the readings", async () => {
+      // Vitals with no reading at a time show "-".
+      const systolic = vitalRow(panel, "Systolic").getByRole("cell");
+      await expect(systolic).toHaveText(["-", "-", "-", "-"]);
+      await expect(systolic.first()).toHaveAccessibleName("No reading");
+
+      await expect(
+        panel.getByText(`Latest 4 readings · last entered by ${admin}`, {
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
   });
 
   test("opens the history panel from All readings and from a vital name", async ({
@@ -420,37 +430,45 @@ test.describe("Vitals panel", () => {
       },
     );
 
-    await openOverview(page, encounter.path, encounter.patientId);
-    const panel = vitalsPanel(page);
-    await expect(
-      vitalRow(panel, "Pulse").getByRole("cell", {
-        name: "140 /min Above normal range",
-      }),
-    ).toBeVisible();
-    await expect(
-      vitalRow(panel, "SpO2").getByRole("cell", {
-        name: "86 % Below normal range",
-      }),
-    ).toBeVisible();
-    await expect(
-      vitalRow(panel, "Temperature").getByRole("cell", {
-        name: "39.9 Cel Abnormal",
-      }),
-    ).toBeVisible();
-    // An interpretation that is not highlighted is no flag.
-    await expect(
-      vitalRow(panel, "Respiratory Rate").getByRole("cell", {
-        name: "18 /min",
-        exact: true,
-      }),
-    ).toBeVisible();
+    await test.step("Open the encounter's Overview", async () => {
+      await openOverview(page, encounter.path, encounter.patientId);
+    });
 
-    await panel.getByRole("switch", { name: "Abnormal only" }).click();
-    await expect(panel.getByRole("row").getByRole("button")).toHaveText([
-      "Pulse",
-      "Temperature",
-      "SpO2",
-    ]);
+    const panel = vitalsPanel(page);
+
+    await test.step("Each highlighted reading is named by its direction", async () => {
+      await expect(
+        vitalRow(panel, "Pulse").getByRole("cell", {
+          name: "140 /min Above normal range",
+        }),
+      ).toBeVisible();
+      await expect(
+        vitalRow(panel, "SpO2").getByRole("cell", {
+          name: "86 % Below normal range",
+        }),
+      ).toBeVisible();
+      await expect(
+        vitalRow(panel, "Temperature").getByRole("cell", {
+          name: "39.9 Cel Abnormal",
+        }),
+      ).toBeVisible();
+      // An interpretation that is not highlighted is no flag.
+      await expect(
+        vitalRow(panel, "Respiratory Rate").getByRole("cell", {
+          name: "18 /min",
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
+
+    await test.step("Abnormal only shows the flagged rows", async () => {
+      await panel.getByRole("switch", { name: "Abnormal only" }).click();
+      await expect(panel.getByRole("row").getByRole("button")).toHaveText([
+        "Pulse",
+        "Temperature",
+        "SpO2",
+      ]);
+    });
   });
 
   test("leaves readings of an entered-in-error response out of the panel", async ({
@@ -508,25 +526,36 @@ test.describe("Vitals panel", () => {
       route.fulfill({ status: 500, json: { detail: "Server error" } }),
     );
 
-    await openOverview(page, encounter.path, encounter.patientId);
-    const panel = vitalsPanel(page);
-    await expect(
-      panel.getByText("Could not load this clinical information. Try again.", {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(panel.getByRole("table")).toHaveCount(0);
+    await test.step("Open the encounter's Overview", async () => {
+      await openOverview(page, encounter.path, encounter.patientId);
+    });
 
-    await page.unroute(fail);
-    await panel.getByRole("button", { name: "Try Again" }).click();
-    await expect(
-      vitalRow(panel, "Pulse").getByRole("cell", {
-        name: "72 /min",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      panel.getByText("Could not load this clinical information. Try again."),
-    ).toHaveCount(0);
+    const panel = vitalsPanel(page);
+
+    await test.step("The panel shows the load error", async () => {
+      await expect(
+        panel.getByText(
+          "Could not load this clinical information. Try again.",
+          {
+            exact: true,
+          },
+        ),
+      ).toBeVisible();
+      await expect(panel.getByRole("table")).toHaveCount(0);
+    });
+
+    await test.step("Try Again loads the readings", async () => {
+      await page.unroute(fail);
+      await panel.getByRole("button", { name: "Try Again" }).click();
+      await expect(
+        vitalRow(panel, "Pulse").getByRole("cell", {
+          name: "72 /min",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        panel.getByText("Could not load this clinical information. Try again."),
+      ).toHaveCount(0);
+    });
   });
 });

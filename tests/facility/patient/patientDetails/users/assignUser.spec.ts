@@ -100,38 +100,44 @@ test.describe("Assign users to a patient", () => {
   });
 
   test("Assign user to patient", async ({ page }) => {
-    await openUsersTab(page, facilityId, patientId);
-    await expect(page.getByText(NO_USERS)).toBeVisible();
+    await test.step("The patient starts with no users", async () => {
+      await openUsersTab(page, facilityId, patientId);
+      await expect(page.getByText(NO_USERS)).toBeVisible();
+    });
 
-    await assignUser(page, "admin", "Nurse");
-    await expectToast(page, "User added to patient successfully");
-    await expect(assignSheet(page)).toHaveCount(0);
+    await test.step("Assign a user as Nurse", async () => {
+      await assignUser(page, "admin", "Nurse");
+      await expectToast(page, "User added to patient successfully");
+      await expect(assignSheet(page)).toHaveCount(0);
+      // The card lists the user's name and username.
+      await expect(userCard(page, "admin")).toContainText("Admin User");
+      await expect(page.getByText(NO_USERS)).toHaveCount(0);
+    });
 
-    // The card lists the user's name and username.
-    await expect(userCard(page, "admin")).toContainText("Admin User");
-    await expect(page.getByText(NO_USERS)).toHaveCount(0);
-
-    await removeButton(page, "admin").click();
-    const dialog = page.getByRole("alertdialog", { name: "Remove User" });
-    await expect(dialog).toContainText(
-      "Are you sure you want to remove Admin User from the patient?",
-    );
-    await dialog.getByRole("button", { name: "Remove" }).click();
-    await expectToast(page, "User removed successfully");
-    await expect(page.getByText(NO_USERS)).toBeVisible();
+    await test.step("Remove the user after confirming", async () => {
+      await removeButton(page, "admin").click();
+      const dialog = page.getByRole("alertdialog", { name: "Remove User" });
+      await expect(dialog).toContainText(
+        "Are you sure you want to remove Admin User from the patient?",
+      );
+      await dialog.getByRole("button", { name: "Remove" }).click();
+      await expectToast(page, "User removed successfully");
+      await expect(page.getByText(NO_USERS)).toBeVisible();
+    });
   });
 
   test("Cancel user assignment without selecting role", async ({ page }) => {
-    await openUsersTab(page, facilityId, patientId);
-    await openAssignUserSheet(page);
-    await selectUser(page, "care-doctor");
-    await expect(assignButton(page)).toBeDisabled();
+    await test.step("Without a role, Assign to Patient stays disabled", async () => {
+      await openUsersTab(page, facilityId, patientId);
+      await openAssignUserSheet(page);
+      await selectUser(page, "care-doctor");
+      await expect(assignButton(page)).toBeDisabled();
+    });
 
-    // Close the sheet without selecting a role.
-    await assignSheet(page).getByRole("button", { name: "Close" }).click();
-
-    // The user was not added.
-    await expect(page.getByText(NO_USERS)).toBeVisible();
+    await test.step("Closing the sheet adds no user", async () => {
+      await assignSheet(page).getByRole("button", { name: "Close" }).click();
+      await expect(page.getByText(NO_USERS)).toBeVisible();
+    });
   });
 
   test("Assign to Patient waits for a user and a role", async ({ page }) => {
@@ -166,16 +172,21 @@ test.describe("Assign users to a patient", () => {
   test("a user cannot be assigned to the patient twice", async ({ page }) => {
     const user = await createRoleUser({ role: "Staff" });
     await assignUserToPatient(patientId, user.id, "Doctor");
-    await openUsersTab(page, facilityId, patientId);
-    await expect(userCard(page, user.username)).toBeVisible();
 
-    await assignUser(page, user.username, "Staff");
-    await expectToast(page, "User already exists");
-    await expect(assignSheet(page)).toBeVisible();
-    await assignSheet(page).getByRole("button", { name: "Close" }).click();
-    await expect(
-      page.getByRole("main").getByText(user.username, { exact: true }),
-    ).toHaveCount(1);
+    await test.step("Assigning an assigned user again is refused", async () => {
+      await openUsersTab(page, facilityId, patientId);
+      await expect(userCard(page, user.username)).toBeVisible();
+      await assignUser(page, user.username, "Staff");
+      await expectToast(page, "User already exists");
+      await expect(assignSheet(page)).toBeVisible();
+    });
+
+    await test.step("The user is still listed once", async () => {
+      await assignSheet(page).getByRole("button", { name: "Close" }).click();
+      await expect(
+        page.getByRole("main").getByText(user.username, { exact: true }),
+      ).toHaveCount(1);
+    });
   });
 
   test("users without permission to update the patient cannot assign or remove users", async ({
@@ -188,12 +199,14 @@ test.describe("Assign users to a patient", () => {
 
     const { context, page } = await newSignedInPage(browser, volunteer);
     try {
-      await openUsersTab(page, facilityId, patientId);
-      await expect(userCard(page, assigned.username)).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Assign User" }),
-      ).toHaveCount(0);
-      await expect(removeButton(page, assigned.username)).toHaveCount(0);
+      await test.step("The volunteer sees the users but cannot change them", async () => {
+        await openUsersTab(page, facilityId, patientId);
+        await expect(userCard(page, assigned.username)).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Assign User" }),
+        ).toHaveCount(0);
+        await expect(removeButton(page, assigned.username)).toHaveCount(0);
+      });
     } finally {
       await context.close();
     }

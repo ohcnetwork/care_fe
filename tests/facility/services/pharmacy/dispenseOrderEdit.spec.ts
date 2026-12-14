@@ -197,53 +197,65 @@ test.describe("Change items in an open dispense order", () => {
     const added = await seedMedicine();
     const { orderId } = await dispenseViaApi(patient, prescribed);
 
-    await page.goto(orderPath(patient, orderId));
-    await expect(monetary(page, "10.00")).toBeVisible();
+    await test.step("The order has one charge", async () => {
+      await page.goto(orderPath(patient, orderId));
+      await expect(monetary(page, "10.00")).toBeVisible();
+    });
 
-    await pickProduct(
-      page,
-      addMedicationPicker(page),
-      added.productKnowledge.name,
-    );
-    const sheet = page.getByRole("dialog", { name: "Add Medication" });
-    await expect(sheet.getByRole("spinbutton")).toHaveValue("1");
-    await sheet.getByRole("button", { name: /^Add Medication/ }).click();
-    await expectToast(page, "Medication added successfully");
-    await expect(sheet).toBeHidden();
+    await test.step("Add a medicine", async () => {
+      await pickProduct(
+        page,
+        addMedicationPicker(page),
+        added.productKnowledge.name,
+      );
+      const sheet = page.getByRole("dialog", { name: "Add Medication" });
+      await expect(sheet.getByRole("spinbutton")).toHaveValue("1");
+      await sheet.getByRole("button", { name: /^Add Medication/ }).click();
+      await expectToast(page, "Medication added successfully");
+      await expect(sheet).toBeHidden();
+    });
 
-    // Both charges wait for an invoice
-    await expect(page.getByText("(2 Items)")).toBeVisible();
-    await expect(monetary(page, "20.00")).toBeVisible();
-    await searchOrder(page, added.productKnowledge.name);
-    await expect(
-      page.getByRole("combobox").filter({ hasText: "Preparation" }),
-    ).toBeVisible();
-    expect(await stockOf(added)).toBe(9);
-    const dispenses = await listOrderDispenses(orderId, patient.pharmacy.id);
-    expect(dispenses).toHaveLength(2);
+    await test.step("Both charges wait for an invoice", async () => {
+      await expect(page.getByText("(2 Items)")).toBeVisible();
+      await expect(monetary(page, "20.00")).toBeVisible();
+      await searchOrder(page, added.productKnowledge.name);
+      await expect(
+        page.getByRole("combobox").filter({ hasText: "Preparation" }),
+      ).toBeVisible();
+      expect(await stockOf(added)).toBe(9);
+      const dispenses = await listOrderDispenses(orderId, patient.pharmacy.id);
+      expect(dispenses).toHaveLength(2);
+    });
   });
 
   test("an issued invoice locks the lot, the quantity and the cancelling statuses", async ({
     page,
   }) => {
-    await billPrescribedMedicine(page);
-    await closeCollectPayment(page);
+    await test.step("Bill the medicine and leave the payment", async () => {
+      await billPrescribedMedicine(page);
+      await closeCollectPayment(page);
+      await expect(page.getByText("Payment Pending")).toBeVisible();
+    });
 
-    await expect(page.getByText("Payment Pending")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Edit Dispense" }),
-    ).toHaveCount(0);
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: /Preparation|In Progress/ })
-      .click();
-    const options = page.getByRole("option");
-    await expect(options).toHaveText([
-      "Preparation",
-      "In Progress",
-      "On Hold",
-      "Completed",
-    ]);
-    await page.keyboard.press("Escape");
+    await test.step("The dispense cannot be edited", async () => {
+      await expect(
+        page.getByRole("button", { name: "Edit Dispense" }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("The status offers no cancelling status", async () => {
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: /Preparation|In Progress/ })
+        .click();
+      const options = page.getByRole("option");
+      await expect(options).toHaveText([
+        "Preparation",
+        "In Progress",
+        "On Hold",
+        "Completed",
+      ]);
+      await page.keyboard.press("Escape");
+    });
   });
 });

@@ -548,33 +548,43 @@ test.describe("Purchase deliveries", () => {
     });
     await setDeliveryOrderStatus(facilityId, order.id, "pending");
 
-    await page.goto(purchaseDeliveryUrl(pharmacy.id, order.id));
-    await expect(detailValue(page, "Status")).toHaveText("Pending");
-    await expect(page.getByRole("button", { name: /^Add Item\b/ })).toHaveCount(
-      0,
-    );
-    await page.getByRole("button", { name: "Actions", exact: true }).click();
-    await expect(page.getByRole("menuitem")).toHaveText([
-      "Mark as Draft",
-      "Mark as entered in error",
-      "Mark as Abandoned",
-    ]);
-    await page.getByRole("menuitem", { name: "Mark as Draft" }).click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText(
-      "Are you sure you want to mark this delivery order as draft?",
-    );
-    await dialog.getByRole("button", { name: "Confirm" }).click();
-    await expectToast(page, "Order successfully marked as Draft");
-    await expect(detailValue(page, "Status")).toHaveText("Draft");
-    await expect(
-      page.getByRole("button", { name: /^Add Item\b/ }),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Edit Order/ })).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /^Mark as Approved\b/ }),
-    ).toBeEnabled();
-    expect(await deliveryOrderStatus(order.id)).toBe("draft");
+    await test.step("A Pending delivery takes no new items", async () => {
+      await page.goto(purchaseDeliveryUrl(pharmacy.id, order.id));
+      await expect(detailValue(page, "Status")).toHaveText("Pending");
+      await expect(
+        page.getByRole("button", { name: /^Add Item\b/ }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("Mark as Draft asks for confirmation and returns it to Draft", async () => {
+      await page.getByRole("button", { name: "Actions", exact: true }).click();
+      await expect(page.getByRole("menuitem")).toHaveText([
+        "Mark as Draft",
+        "Mark as entered in error",
+        "Mark as Abandoned",
+      ]);
+      await page.getByRole("menuitem", { name: "Mark as Draft" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText(
+        "Are you sure you want to mark this delivery order as draft?",
+      );
+      await dialog.getByRole("button", { name: "Confirm" }).click();
+      await expectToast(page, "Order successfully marked as Draft");
+    });
+
+    await test.step("The Draft delivery can be changed and approved again", async () => {
+      await expect(detailValue(page, "Status")).toHaveText("Draft");
+      await expect(
+        page.getByRole("button", { name: /^Add Item\b/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^Edit Order/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /^Mark as Approved\b/ }),
+      ).toBeEnabled();
+      expect(await deliveryOrderStatus(order.id)).toBe("draft");
+    });
   });
 
   test("cancelling a delivery whose stock was moved on is refused", async ({

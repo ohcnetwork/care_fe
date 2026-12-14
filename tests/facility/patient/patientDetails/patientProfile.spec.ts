@@ -167,12 +167,16 @@ test.describe("View a patient's profile", () => {
     });
     const { context, page } = await newSignedInPage(browser, doctor);
     try {
-      await openProfile(page, facilityId, patient.id);
-      await expect(
-        page.getByText("Patient not found or not accessible", { exact: true }),
-      ).toBeVisible();
-      await expect(profileTabs(page)).toHaveCount(0);
-      await expect(page.getByText(patient.name)).toHaveCount(0);
+      await test.step("The profile shows Patient Not Found and no details", async () => {
+        await openProfile(page, facilityId, patient.id);
+        await expect(
+          page.getByText("Patient not found or not accessible", {
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(profileTabs(page)).toHaveCount(0);
+        await expect(page.getByText(patient.name)).toHaveCount(0);
+      });
     } finally {
       await context.close();
     }
@@ -193,17 +197,27 @@ test.describe("View a patient's profile", () => {
     });
     const { context, page } = await newSignedInPage(browser, staff);
     try {
-      await openProfile(page, facilityId, patient.id);
-      await expect(
-        detail(section(page, "general-info"), "Full Name"),
-      ).toHaveText(patient.name);
-      await expect(profileTabs(page)).toHaveText(ALL_TABS);
+      await test.step("The profile shows every tab", async () => {
+        await openProfile(page, facilityId, patient.id);
+        await expect(
+          detail(section(page, "general-info"), "Full Name"),
+        ).toHaveText(patient.name);
+        await expect(profileTabs(page)).toHaveText(ALL_TABS);
+      });
 
-      await page.getByRole("tab", { name: "Notes", exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`/patient/${patient.id}/notes$`));
-      await expect(
-        page.getByRole("heading", { level: 2, name: discussion, exact: true }),
-      ).toBeVisible();
+      await test.step("Notes shows the patient's discussion", async () => {
+        await page.getByRole("tab", { name: "Notes", exact: true }).click();
+        await expect(page).toHaveURL(
+          new RegExp(`/patient/${patient.id}/notes$`),
+        );
+        await expect(
+          page.getByRole("heading", {
+            level: 2,
+            name: discussion,
+            exact: true,
+          }),
+        ).toBeVisible();
+      });
     } finally {
       await context.close();
     }
@@ -222,26 +236,30 @@ test.describe("View a patient's profile", () => {
     await assignUserToPatient(patient.id, volunteer.id, "Volunteer");
     const { context, page } = await newSignedInPage(browser, volunteer);
     try {
-      await openProfile(page, facilityId, patient.id);
-      await expect(
-        detail(section(page, "general-info"), "Full Name"),
-      ).toHaveText(patient.name);
-      await expect(profileTabs(page)).toHaveText([
-        "Demography",
-        "Encounters",
-        "Updates",
-        "Requests",
-        "Users",
-        "Notes",
-        "Accounts",
-      ]);
+      await test.step("The profile has no Files or Clinical History tab", async () => {
+        await openProfile(page, facilityId, patient.id);
+        await expect(
+          detail(section(page, "general-info"), "Full Name"),
+        ).toHaveText(patient.name);
+        await expect(profileTabs(page)).toHaveText([
+          "Demography",
+          "Encounters",
+          "Updates",
+          "Requests",
+          "Users",
+          "Notes",
+          "Accounts",
+        ]);
+      });
 
-      await page.getByRole("tab", { name: "Notes", exact: true }).click();
-      await expect(
-        page
-          .getByRole("alert")
-          .filter({ hasText: "You cannot access this discussion." }),
-      ).toBeVisible();
+      await test.step("Notes refuses the discussion", async () => {
+        await page.getByRole("tab", { name: "Notes", exact: true }).click();
+        await expect(
+          page
+            .getByRole("alert")
+            .filter({ hasText: "You cannot access this discussion." }),
+        ).toBeVisible();
+      });
     } finally {
       await context.close();
     }

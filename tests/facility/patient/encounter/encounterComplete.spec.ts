@@ -217,29 +217,39 @@ test.describe("Complete an encounter", () => {
     const encounter = await createLifecycleEncounter();
     const { context, page } = await newStaffPage(browser);
     try {
-      await openEncounter(page, encounter);
-      const actions = await openEncounterActions(page);
-      await encounterAction(actions, "Mark as Completed").click();
-      const update = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === "/api/v1/batch_requests/",
-      );
-      await confirmDialog(page)
-        .getByRole("button", { name: /^Mark as Complete/ })
-        .click();
-      expect((await update).status()).toBe(400);
-      await expectToast(page, "You do not have permission to update encounter");
-      await expect(
-        page.getByText("Encounter Completed", { exact: true }),
-      ).toHaveCount(0);
+      await test.step("Staff opens Mark as Completed from Encounter Actions", async () => {
+        await openEncounter(page, encounter);
+        const actions = await openEncounterActions(page);
+        await encounterAction(actions, "Mark as Completed").click();
+      });
 
-      expect((await getEncounter(encounter.encounterId)).status).toBe(
-        "in_progress",
-      );
-      await page.reload();
-      await expect(statusBadge(page)).toHaveAccessibleName(
-        "Status History: In Progress",
-      );
+      await test.step("The completion is refused", async () => {
+        const update = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/v1/batch_requests/",
+        );
+        await confirmDialog(page)
+          .getByRole("button", { name: /^Mark as Complete/ })
+          .click();
+        expect((await update).status()).toBe(400);
+        await expectToast(
+          page,
+          "You do not have permission to update encounter",
+        );
+        await expect(
+          page.getByText("Encounter Completed", { exact: true }),
+        ).toHaveCount(0);
+      });
+
+      await test.step("The encounter stays in progress", async () => {
+        expect((await getEncounter(encounter.encounterId)).status).toBe(
+          "in_progress",
+        );
+        await page.reload();
+        await expect(statusBadge(page)).toHaveAccessibleName(
+          "Status History: In Progress",
+        );
+      });
     } finally {
       await context.close();
     }

@@ -635,7 +635,7 @@ test.describe("Create Template on a new practitioner", () => {
         await sheet.getByRole("button", { name: weekday, exact: true }).click();
       }
       await fillSession(sheet, {
-        title: "Clinic",
+        title: `Clinic ${faker.string.alphanumeric(6)}`,
         start: "11:00",
         end: "10:00",
         slotMinutes: 15,
@@ -665,7 +665,7 @@ test.describe("Create Template on a new practitioner", () => {
     await test.step("The server refuses slots that do not fill the session", async () => {
       await sheet.getByRole("button", { name: "Add another session" }).click();
       await fillSession(sheet, {
-        title: "Clinic",
+        title: `Clinic ${faker.string.alphanumeric(6)}`,
         start: "10:00",
         end: "11:00",
         slotMinutes: 25,
@@ -688,7 +688,7 @@ test.describe("Create Template on a new practitioner", () => {
       await slotDuration.fill("15");
       await sheet.getByRole("button", { name: "Add another session" }).click();
       await fillSession(sheet, {
-        title: "Second clinic",
+        title: `Second clinic ${faker.string.alphanumeric(6)}`,
         start: "10:30",
         end: "11:30",
         slotMinutes: 15,
@@ -730,7 +730,7 @@ test.describe("Create Template on a new practitioner", () => {
       from: day,
       to: day,
       session: {
-        title: "Morning clinic",
+        title: `Morning clinic ${faker.string.alphanumeric(6)}`,
         start: "09:00",
         end: "10:00",
         slotMinutes: 15,

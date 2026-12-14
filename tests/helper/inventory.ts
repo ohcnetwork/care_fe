@@ -99,13 +99,20 @@ export async function responseData<T>(response: APIResponse): Promise<T> {
  * with one In Progress item of 2 packs × 5 and an Abandoned and an Entered in
  * Error copy of it. `metadata` gives the definition codes, a discount
  * configuration and a tag, and the product extensions; `withoutPricingMetadata`
- * makes a product with no batch, expiry, price or definition. Returns the
- * ids and the delivery's page URL.
+ * makes a product with no batch, expiry, price or definition, so it cannot be
+ * combined with `metadata`. Returns the ids and the delivery's page URL.
  */
 export async function createExternalDeliveryDraft(
   page: Page,
-  options: { metadata?: boolean; withoutPricingMetadata?: boolean } = {},
+  options:
+    | { metadata?: false; withoutPricingMetadata?: boolean }
+    | { metadata: true; withoutPricingMetadata?: false } = {},
 ) {
+  if (options.metadata && options.withoutPricingMetadata) {
+    throw new Error(
+      "createExternalDeliveryDraft: metadata needs a charge item definition; drop withoutPricingMetadata",
+    );
+  }
   const facilityId = getFacilityId();
   const apiUrl = getApiUrl();
   const headers = getApiHeaders();

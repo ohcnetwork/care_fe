@@ -292,42 +292,52 @@ test.describe("View questionnaire responses", () => {
     });
     await markResponseEnteredInError(patientId, wrong);
 
-    await page.goto(
-      `${patientPath(patientId)}/encounter/${encounterId}/responses`,
-    );
+    await test.step("Open the encounter's Responses tab", async () => {
+      await page.goto(
+        `${patientPath(patientId)}/encounter/${encounterId}/responses`,
+      );
+    });
+
     const card = responseCard(page, wrong);
-    await expect(
-      card.getByText("Entered in Error", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      card
-        .locator('[data-slot="card"]')
-        .filter({ hasText: "Entered in Error" })
-        .last(),
-    ).toHaveCSS("opacity", "0.7");
-    await expect(answerRow(card, "Chief complaint")).toHaveCount(0);
-    await expect(
-      card.getByRole("button", { name: "More Actions" }),
-    ).toHaveCount(0);
 
-    // The valid response next to it stays open, with its actions.
-    const validCard = responseCard(page, valid);
-    await expect(answerRow(validCard, "Chief complaint")).toContainText(
-      `Right patient ${stamp}`,
-    );
-    await expect(validCard.getByText("Entered in Error")).toHaveCount(0);
-    await expect(
-      validCard.getByRole("button", { name: "More Actions" }),
-    ).toBeVisible();
+    await test.step("The entered-in-error response is faded and collapsed, with no actions", async () => {
+      await expect(
+        card.getByText("Entered in Error", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        card
+          .locator('[data-slot="card"]')
+          .filter({ hasText: "Entered in Error" })
+          .last(),
+      ).toHaveCSS("opacity", "0.7");
+      await expect(answerRow(card, "Chief complaint")).toHaveCount(0);
+      await expect(
+        card.getByRole("button", { name: "More Actions" }),
+      ).toHaveCount(0);
+    });
 
-    await card.getByText(form.title, { exact: true }).click();
-    await expect(answerRow(card, "Chief complaint")).toContainText(
-      `Wrong patient ${stamp}`,
-    );
-    // Its title does not filter the list.
-    expect(new URL(page.url()).searchParams.get("questionnaire")).toBeNull();
-    await card.getByText(form.title, { exact: true }).click();
-    await expect(answerRow(card, "Chief complaint")).toHaveCount(0);
+    await test.step("The valid response next to it stays open, with its actions", async () => {
+      // The valid response next to it stays open, with its actions.
+      const validCard = responseCard(page, valid);
+      await expect(answerRow(validCard, "Chief complaint")).toContainText(
+        `Right patient ${stamp}`,
+      );
+      await expect(validCard.getByText("Entered in Error")).toHaveCount(0);
+      await expect(
+        validCard.getByRole("button", { name: "More Actions" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Its header expands and collapses it", async () => {
+      await card.getByText(form.title, { exact: true }).click();
+      await expect(answerRow(card, "Chief complaint")).toContainText(
+        `Wrong patient ${stamp}`,
+      );
+      // Its title does not filter the list.
+      expect(new URL(page.url()).searchParams.get("questionnaire")).toBeNull();
+      await card.getByText(form.title, { exact: true }).click();
+      await expect(answerRow(card, "Chief complaint")).toHaveCount(0);
+    });
   });
 
   test("an amended response shows its new answers, and the original is entered in error", async ({
@@ -343,38 +353,50 @@ test.describe("View questionnaire responses", () => {
       answers: { complaint: `Headache ${stamp}`, pain: 6 },
     });
 
-    await page.goto(
-      `${patientPath(patientId)}/encounter/${encounterId}/responses`,
-    );
-    const menu = await openResponseActions(responseCard(page, original));
-    await menu.getByRole("menuitem", { name: "Amend response" }).click();
-    await expect(page.getByText("Amending a submitted response")).toBeVisible();
-    const pain = questionBlock(page, "Pain score").getByRole("spinbutton");
-    await expect(pain).toHaveValue("6");
-    await pain.fill("3");
-    await page
-      .getByRole("button", { name: "Save Changes", exact: true })
-      .click();
-    await expectToast(page, "Response amended");
-    await expect(page).toHaveURL(
-      new RegExp(`/encounter/${encounterId}/responses`),
-    );
-
-    const [amended] = await listResponses(patientId, {
-      status: "completed",
+    await test.step("Amend response opens the form", async () => {
+      await page.goto(
+        `${patientPath(patientId)}/encounter/${encounterId}/responses`,
+      );
+      const menu = await openResponseActions(responseCard(page, original));
+      await menu.getByRole("menuitem", { name: "Amend response" }).click();
+      await expect(
+        page.getByText("Amending a submitted response"),
+      ).toBeVisible();
     });
-    expect(amended.id).not.toBe(original);
-    const cards = responseCards(page);
-    await expect(cards).toHaveCount(2);
-    await expect(cards.nth(0)).toHaveAttribute("id", `response-${amended.id}`);
-    const amendedCard = responseCard(page, amended.id);
-    await expect(answerRow(amendedCard, "Pain score")).toContainText("3");
-    await expect(answerRow(amendedCard, "Chief complaint")).toContainText(
-      `Headache ${stamp}`,
-    );
-    const originalCard = responseCard(page, original);
-    await expect(originalCard.getByText("Entered in Error")).toBeVisible();
-    await expect(answerRow(originalCard, "Pain score")).toHaveCount(0);
+
+    await test.step("Change the pain score and save", async () => {
+      const pain = questionBlock(page, "Pain score").getByRole("spinbutton");
+      await expect(pain).toHaveValue("6");
+      await pain.fill("3");
+      await page
+        .getByRole("button", { name: "Save Changes", exact: true })
+        .click();
+      await expectToast(page, "Response amended");
+      await expect(page).toHaveURL(
+        new RegExp(`/encounter/${encounterId}/responses`),
+      );
+    });
+
+    await test.step("The amended response comes first; the original is entered in error", async () => {
+      const [amended] = await listResponses(patientId, {
+        status: "completed",
+      });
+      expect(amended.id).not.toBe(original);
+      const cards = responseCards(page);
+      await expect(cards).toHaveCount(2);
+      await expect(cards.nth(0)).toHaveAttribute(
+        "id",
+        `response-${amended.id}`,
+      );
+      const amendedCard = responseCard(page, amended.id);
+      await expect(answerRow(amendedCard, "Pain score")).toContainText("3");
+      await expect(answerRow(amendedCard, "Chief complaint")).toContainText(
+        `Headache ${stamp}`,
+      );
+      const originalCard = responseCard(page, original);
+      await expect(originalCard.getByText("Entered in Error")).toBeVisible();
+      await expect(answerRow(originalCard, "Pain score")).toHaveCount(0);
+    });
   });
 
   test("a small screen opens the list with View Responses", async ({
@@ -395,22 +417,26 @@ test.describe("View questionnaire responses", () => {
       answers: { complaint: `Newer ${stamp}` },
     });
 
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(
-      `${patientPath(patientId)}/encounter/${encounterId}/responses`,
-    );
-    await expect(responseCards(page)).toHaveCount(2);
-    // The list panel is in a drawer on a small screen.
-    await expect(responseListEntries(page)).toHaveCount(0);
+    await test.step("On a small screen the list panel is not shown", async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(
+        `${patientPath(patientId)}/encounter/${encounterId}/responses`,
+      );
+      await expect(responseCards(page)).toHaveCount(2);
+      // The list panel is in a drawer on a small screen.
+      await expect(responseListEntries(page)).toHaveCount(0);
+    });
 
-    await page.getByRole("button", { name: "View Responses" }).click();
-    const drawer = page.getByRole("dialog");
-    const entries = drawer.getByRole("button", { name: / filed by / });
-    await expect(entries).toHaveCount(2);
-    await entries.nth(1).click();
-    await expect(drawer).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`responseId=${older}`));
-    await expect(responseCard(page, older)).toBeInViewport();
+    await test.step("View Responses opens the list, and an entry scrolls to its card", async () => {
+      await page.getByRole("button", { name: "View Responses" }).click();
+      const drawer = page.getByRole("dialog");
+      const entries = drawer.getByRole("button", { name: / filed by / });
+      await expect(entries).toHaveCount(2);
+      await entries.nth(1).click();
+      await expect(drawer).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`responseId=${older}`));
+      await expect(responseCard(page, older)).toBeInViewport();
+    });
   });
 
   test("clinical history lists every encounter's responses; Updates lists only patient forms", async ({

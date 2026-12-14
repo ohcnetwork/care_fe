@@ -447,10 +447,12 @@ test.describe("Medication statements", () => {
 
     test("staff can read the statements", async ({ browser, baseURL }) => {
       await openAsStaff(browser, baseURL, async (panel) => {
-        const zinc = statementRow(panel, MEDICINES.zinc.display);
-        await expect(zinc.getByRole("cell").nth(2)).toHaveText(
-          `${ddmmyyyy(daysAgo(10))} – Ongoing`,
-        );
+        await test.step("Staff sees the statement with its period", async () => {
+          const zinc = statementRow(panel, MEDICINES.zinc.display);
+          await expect(zinc.getByRole("cell").nth(2)).toHaveText(
+            `${ddmmyyyy(daysAgo(10))} – Ongoing`,
+          );
+        });
       });
     });
   });

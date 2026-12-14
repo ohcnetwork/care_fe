@@ -136,29 +136,37 @@ test.describe("Mark a questionnaire response as entered in error", () => {
       answers: { complaint: `Lives alone ${stamp}` },
     });
 
-    await page.goto(`${patientPath(patientId)}/updates`);
     const card = updatesCard(page, form.title);
-    await expect(answerRow(card, "Chief complaint")).toContainText(
-      `Lives alone ${stamp}`,
-    );
-    const dialog = await chooseMarkAsEnteredInError(card);
-    await expect(dialog).toContainText(WARNING);
-    await dialog.getByRole("button", { name: "Confirm" }).click();
-    await expectToast(
-      page,
-      "Questionnaire response marked as entered in error",
-    );
-    await expectEnteredInError(card, "Chief complaint");
 
-    await page.reload();
-    await expectEnteredInError(
-      updatesCard(page, form.title),
-      "Chief complaint",
-    );
-    const [response] = await listResponses(patientId);
-    expect(response).toMatchObject({
-      id: responseId,
-      status: "entered_in_error",
+    await test.step("Updates shows the patient-form response", async () => {
+      await page.goto(`${patientPath(patientId)}/updates`);
+      await expect(answerRow(card, "Chief complaint")).toContainText(
+        `Lives alone ${stamp}`,
+      );
+    });
+
+    await test.step("Confirm marks it entered in error", async () => {
+      const dialog = await chooseMarkAsEnteredInError(card);
+      await expect(dialog).toContainText(WARNING);
+      await dialog.getByRole("button", { name: "Confirm" }).click();
+      await expectToast(
+        page,
+        "Questionnaire response marked as entered in error",
+      );
+      await expectEnteredInError(card, "Chief complaint");
+    });
+
+    await test.step("It stays marked after a reload", async () => {
+      await page.reload();
+      await expectEnteredInError(
+        updatesCard(page, form.title),
+        "Chief complaint",
+      );
+      const [response] = await listResponses(patientId);
+      expect(response).toMatchObject({
+        id: responseId,
+        status: "entered_in_error",
+      });
     });
   });
 
@@ -242,31 +250,35 @@ test.describe("Mark a questionnaire response as entered in error", () => {
     });
     const { context, page } = await newSignedInPage(browser, user);
     try {
-      await page.goto(
-        `${patientPath(patientId)}/encounter/${encounterId}/responses`,
-      );
-      const card = responseCard(page, responseId);
-      const dialog = await chooseMarkAsEnteredInError(card);
-      await dialog.getByRole("button", { name: "Confirm" }).click();
-      await expectToast(
-        page,
-        "Permission Denied to update encounter questionnaire",
-      );
-      await expect(dialog).toBeHidden();
-      await expect(card.getByText("Entered in Error")).toHaveCount(0);
-      await expect(answerRow(card, "Chief complaint")).toContainText(
-        `Keep me ${stamp}`,
-      );
+      await test.step("Marking it entered in error is refused and the response stays valid", async () => {
+        await page.goto(
+          `${patientPath(patientId)}/encounter/${encounterId}/responses`,
+        );
+        const card = responseCard(page, responseId);
+        const dialog = await chooseMarkAsEnteredInError(card);
+        await dialog.getByRole("button", { name: "Confirm" }).click();
+        await expectToast(
+          page,
+          "Permission Denied to update encounter questionnaire",
+        );
+        await expect(dialog).toBeHidden();
+        await expect(card.getByText("Entered in Error")).toHaveCount(0);
+        await expect(answerRow(card, "Chief complaint")).toContainText(
+          `Keep me ${stamp}`,
+        );
+      });
 
-      await page.reload();
-      await expect(
-        answerRow(responseCard(page, responseId), "Chief complaint"),
-      ).toContainText(`Keep me ${stamp}`);
-      await expect(
-        responseCard(page, responseId).getByText("Entered in Error"),
-      ).toHaveCount(0);
-      const [response] = await listResponses(patientId);
-      expect(response.status).toBe("completed");
+      await test.step("After a reload the response is still valid", async () => {
+        await page.reload();
+        await expect(
+          answerRow(responseCard(page, responseId), "Chief complaint"),
+        ).toContainText(`Keep me ${stamp}`);
+        await expect(
+          responseCard(page, responseId).getByText("Entered in Error"),
+        ).toHaveCount(0);
+        const [response] = await listResponses(patientId);
+        expect(response.status).toBe("completed");
+      });
     } finally {
       await context.close();
     }

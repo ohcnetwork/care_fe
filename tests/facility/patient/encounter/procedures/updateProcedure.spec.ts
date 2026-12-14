@@ -267,17 +267,22 @@ test.describe("Update a procedure as Staff", () => {
     ]);
     const row = procedureFormRow(page, code.display);
 
-    await openOverview(page, { facilityId, patientId, encounterId });
-    await openFormFromPanel(page, patientId, encounterId);
-    await chooseOption(page, outcomeSelect(row), "Unsuccessful");
-    await submitForm(page);
-    await expectSubmitRefused(page);
-    await expect(page).toHaveURL(
-      new RegExp(
-        `${procedureFormPath(facilityId, patientId, encounterId)}(\\?.*)?$`,
-      ),
-    );
-    const [saved] = await listProcedures(patientId, encounterId);
-    expect(saved.outcome).toBe("successful");
+    await test.step("Staff changes the outcome with the Edit pencil and saves", async () => {
+      await openOverview(page, { facilityId, patientId, encounterId });
+      await openFormFromPanel(page, patientId, encounterId);
+      await chooseOption(page, outcomeSelect(row), "Unsuccessful");
+      await submitForm(page);
+    });
+
+    await test.step("Care refuses the change and keeps the saved outcome", async () => {
+      await expectSubmitRefused(page);
+      await expect(page).toHaveURL(
+        new RegExp(
+          `${procedureFormPath(facilityId, patientId, encounterId)}(\\?.*)?$`,
+        ),
+      );
+      const [saved] = await listProcedures(patientId, encounterId);
+      expect(saved.outcome).toBe("successful");
+    });
   });
 });

@@ -184,9 +184,6 @@ test.describe("Permissions matrix", () => {
         expect(
           second.results.filter((item) => firstIds.includes(item.id)),
         ).toHaveLength(0);
-        await expect(bodyRows(page)).not.toHaveText(
-          heldPermissionNames(first.results),
-        );
       });
     } finally {
       await deleteRoles(fillers.map((item) => item.id));

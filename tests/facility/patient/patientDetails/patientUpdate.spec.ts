@@ -132,25 +132,35 @@ test.describe("Update a patient's details", () => {
     const age = 40;
     const yearOfBirth = new Date().getFullYear() - age;
 
-    await openProfile(page, facilityId, patient.id);
-    await expect(generalInfo(page)).toContainText("Date of Birth");
-    await openUpdateForm(page);
+    await test.step("Open the form of a patient with a date of birth", async () => {
+      await openProfile(page, facilityId, patient.id);
+      await expect(generalInfo(page)).toContainText("Date of Birth");
+      await openUpdateForm(page);
+    });
 
-    await page.getByRole("tab", { name: "Age" }).click();
-    await page.getByPlaceholder("Age").fill(String(age));
-    await expect(page.getByText(`Year of Birth: ${yearOfBirth}`)).toBeVisible();
-    // Shift+Enter saves the form, like Update.
-    await page.getByPlaceholder("Age").press("Shift+Enter");
+    await test.step("An age shows its year of birth", async () => {
+      await page.getByRole("tab", { name: "Age" }).click();
+      await page.getByPlaceholder("Age").fill(String(age));
+      await expect(
+        page.getByText(`Year of Birth: ${yearOfBirth}`),
+      ).toBeVisible();
+    });
 
-    await expectToast(page, "Patient Updated Successfully");
-    await expect(page).toHaveURL(/\/demography$/);
-    await expect(generalInfo(page)).toContainText(
-      `Year of Birth${yearOfBirth} (${age}y)`,
-    );
-    await expect(generalInfo(page)).not.toContainText("Date of Birth");
-    const saved = await getPatient(patient.id);
-    expect(saved.date_of_birth).toBeNull();
-    expect(saved.year_of_birth).toBe(yearOfBirth);
+    await test.step("Shift+Enter saves the form, like Update", async () => {
+      await page.getByPlaceholder("Age").press("Shift+Enter");
+      await expectToast(page, "Patient Updated Successfully");
+      await expect(page).toHaveURL(/\/demography$/);
+    });
+
+    await test.step("The year of birth replaces the date of birth", async () => {
+      await expect(generalInfo(page)).toContainText(
+        `Year of Birth${yearOfBirth} (${age}y)`,
+      );
+      await expect(generalInfo(page)).not.toContainText("Date of Birth");
+      const saved = await getPatient(patient.id);
+      expect(saved.date_of_birth).toBeNull();
+      expect(saved.year_of_birth).toBe(yearOfBirth);
+    });
   });
 
   test("keeps the form open on invalid input", async ({ page }) => {
@@ -185,35 +195,45 @@ test.describe("Update a patient's details", () => {
   });
 
   test("refuses an empty emergency phone number", async ({ page }) => {
-    await openProfile(page, facilityId, patient.id);
-    await openUpdateForm(page);
-
-    await page
-      .getByRole("checkbox", {
-        name: "Use a different emergency contact number",
-      })
-      .check();
     const emergencyPhone = page.getByRole("textbox", {
       name: /^Emergency Phone Number/,
     });
-    // The field starts with the phone number.
-    await expect(emergencyPhone).toHaveValue(phoneValue(patient.phone_number));
-    await emergencyPhone.clear();
-    const save = page.waitForResponse(
-      (response) =>
-        response.request().method() === "PUT" &&
-        new URL(response.url()).pathname === `/api/v1/patient/${patient.id}/`,
-    );
-    await updateButton(page).click();
 
-    // The form lets the empty number through; the server refuses it.
-    expect((await save).status()).toBe(400);
-    await expectToast(page, "value is not a valid phone number");
-    await expect(page).toHaveURL(/\/update\?/);
-    await expect(page.getByText("Patient Updated Successfully")).toHaveCount(0);
-    expect((await getPatient(patient.id)).emergency_phone_number).toBe(
-      patient.phone_number,
-    );
+    await test.step("Clear the emergency phone number", async () => {
+      await openProfile(page, facilityId, patient.id);
+      await openUpdateForm(page);
+      await page
+        .getByRole("checkbox", {
+          name: "Use a different emergency contact number",
+        })
+        .check();
+      // The field starts with the phone number.
+      await expect(emergencyPhone).toHaveValue(
+        phoneValue(patient.phone_number),
+      );
+      await emergencyPhone.clear();
+    });
+
+    await test.step("The form lets the empty number through; the server refuses it", async () => {
+      const save = page.waitForResponse(
+        (response) =>
+          response.request().method() === "PUT" &&
+          new URL(response.url()).pathname === `/api/v1/patient/${patient.id}/`,
+      );
+      await updateButton(page).click();
+      expect((await save).status()).toBe(400);
+      await expectToast(page, "value is not a valid phone number");
+    });
+
+    await test.step("Nothing was saved", async () => {
+      await expect(page).toHaveURL(/\/update\?/);
+      await expect(page.getByText("Patient Updated Successfully")).toHaveCount(
+        0,
+      );
+      expect((await getPatient(patient.id)).emergency_phone_number).toBe(
+        patient.phone_number,
+      );
+    });
   });
 
   test("asks before leaving unsaved changes and does not look for duplicates", async ({

@@ -279,18 +279,23 @@ test.describe("Product edit", () => {
     });
     const createdTitle = `E2E Created price ${stamp}`;
 
-    await page.goto(`${productPath(productId)}/edit`);
-    const sheet = await createDefinitionFromProductForm(page, {
-      title: createdTitle,
-      category: category.title,
+    await test.step("Create a definition from the product form", async () => {
+      await page.goto(`${productPath(productId)}/edit`);
+      const sheet = await createDefinitionFromProductForm(page, {
+        title: createdTitle,
+        category: category.title,
+      });
+      await expect(sheet).toBeHidden();
     });
-    await expect(sheet).toBeHidden();
-    const created = await apiList<{ title: string; status: string }>(
-      `/api/v1/facility/${facilityId}/charge_item_definition/?category=${category.slug}&limit=10`,
-    );
-    expect(created.map(({ title, status }) => ({ title, status }))).toEqual([
-      { title: createdTitle, status: "active" },
-    ]);
+
+    await test.step("The category holds the new active definition", async () => {
+      const created = await apiList<{ title: string; status: string }>(
+        `/api/v1/facility/${facilityId}/charge_item_definition/?category=${category.slug}&limit=10`,
+      );
+      expect(created.map(({ title, status }) => ({ title, status }))).toEqual([
+        { title: createdTitle, status: "active" },
+      ]);
+    });
   });
 
   test("an Inactive product leaves the Active list and the delivery's Existing Batches", async ({
@@ -405,27 +410,31 @@ test.describe("Product edit", () => {
     );
     const expiry = page.getByLabel(/^Expiration Date/);
 
-    await page.goto(`${productPath(product.id)}/edit`);
-    await expect(lotNumberField(page)).toHaveValue(lotNumber);
-    await expect(expiry).toHaveValue("");
-    await page
-      .getByRole("spinbutton", { name: "Standard Pack Size" })
-      .fill("4");
-    await page.getByRole("button", { name: "Update", exact: true }).click();
-    await expect(
-      expiry.locator("..").locator('[data-slot="form-message"]'),
-    ).toHaveText("Required");
-    await expect(page).toHaveURL(`${productPath(product.id)}/edit`);
-    expect((await getProduct(product.id)).standard_pack_size).toBe(5);
+    await test.step("Update is refused without an expiration date", async () => {
+      await page.goto(`${productPath(product.id)}/edit`);
+      await expect(lotNumberField(page)).toHaveValue(lotNumber);
+      await expect(expiry).toHaveValue("");
+      await page
+        .getByRole("spinbutton", { name: "Standard Pack Size" })
+        .fill("4");
+      await page.getByRole("button", { name: "Update", exact: true }).click();
+      await expect(
+        expiry.locator("..").locator('[data-slot="form-message"]'),
+      ).toHaveText("Required");
+      await expect(page).toHaveURL(`${productPath(product.id)}/edit`);
+      expect((await getProduct(product.id)).standard_pack_size).toBe(5);
+    });
 
-    await expiry.fill("2032-01-31");
-    await page.getByRole("button", { name: "Update", exact: true }).click();
-    await expectToast(page, "Product updated successfully");
-    await expect(page).toHaveURL(productPath(product.id));
-    await expect(productDetail(page, "Expiration Date")).toHaveText(
-      "January 31st, 2032",
-    );
-    await expect(productDetail(page, "Standard Pack Size")).toHaveText("4");
+    await test.step("Update saves once an expiration date is entered", async () => {
+      await expiry.fill("2032-01-31");
+      await page.getByRole("button", { name: "Update", exact: true }).click();
+      await expectToast(page, "Product updated successfully");
+      await expect(page).toHaveURL(productPath(product.id));
+      await expect(productDetail(page, "Expiration Date")).toHaveText(
+        "January 31st, 2032",
+      );
+      await expect(productDetail(page, "Standard Pack Size")).toHaveText("4");
+    });
   });
 });
 
@@ -441,20 +450,25 @@ test.describe("Product edit as a nurse", () => {
     const lotNumber = `E2E-NURSE-${faker.string.alphanumeric(8).toUpperCase()}`;
     const productId = await seedProduct({ productKnowledge, lotNumber });
 
-    await page.goto(productPath(productId));
-    await expect(productDetail(page, "Lot Number")).toHaveText(lotNumber);
-    await page.getByRole("link", { name: "Edit" }).click();
-    await expect(lotNumberField(page)).toHaveValue(lotNumber);
-    await lotNumberField(page).fill(`${lotNumber}-X`);
-    const save = page.waitForResponse(
-      (res) =>
-        res.request().method() === "PUT" &&
-        new URL(res.url()).pathname.endsWith(`/product/${productId}/`),
-    );
-    await page.getByRole("button", { name: "Update", exact: true }).click();
-    expect((await save).status()).toBe(403);
-    await expectToast(page, "Cannot write product");
-    await expect(page).toHaveURL(`${productPath(productId)}/edit`);
-    expect((await getProduct(productId)).batch?.lot_number).toBe(lotNumber);
+    await test.step("Open Edit and change the lot number", async () => {
+      await page.goto(productPath(productId));
+      await expect(productDetail(page, "Lot Number")).toHaveText(lotNumber);
+      await page.getByRole("link", { name: "Edit" }).click();
+      await expect(lotNumberField(page)).toHaveValue(lotNumber);
+      await lotNumberField(page).fill(`${lotNumber}-X`);
+    });
+
+    await test.step("Update is refused and the lot number is unchanged", async () => {
+      const save = page.waitForResponse(
+        (res) =>
+          res.request().method() === "PUT" &&
+          new URL(res.url()).pathname.endsWith(`/product/${productId}/`),
+      );
+      await page.getByRole("button", { name: "Update", exact: true }).click();
+      expect((await save).status()).toBe(403);
+      await expectToast(page, "Cannot write product");
+      await expect(page).toHaveURL(`${productPath(productId)}/edit`);
+      expect((await getProduct(productId)).batch?.lot_number).toBe(lotNumber);
+    });
   });
 });

@@ -385,22 +385,32 @@ test.describe("View a patient's procedures", () => {
       },
     ]);
     const panel = procedurePanel(page);
-
-    await openOverview(page, { facilityId, patientId, encounterId });
     const name = visibleText(panel, code.display);
-    await expect(name).toBeVisible();
-    // The table header is not shown; each card labels its own fields.
-    await expect(visibleText(panel, "Status")).toHaveCount(0);
     const card = name.locator("xpath=../..");
-    await expect(card).toContainText("Stopped");
-    await expect(card).toContainText("Outcome Unsuccessful", {
-      useInnerText: true,
+
+    await test.step("Open the encounter's Overview", async () => {
+      await openOverview(page, { facilityId, patientId, encounterId });
     });
-    await expect(card).toContainText("Date Performed Last spring", {
-      useInnerText: true,
+
+    await test.step("The procedure is a card that labels its own fields", async () => {
+      await expect(name).toBeVisible();
+      // The table header is not shown; each card labels its own fields.
+      await expect(visibleText(panel, "Status")).toHaveCount(0);
+      await expect(card).toContainText("Stopped");
+      await expect(card).toContainText("Outcome Unsuccessful", {
+        useInnerText: true,
+      });
+      await expect(card).toContainText("Date Performed Last spring", {
+        useInnerText: true,
+      });
     });
-    await card.getByRole("button", { name: "More Actions, Has Note" }).click();
-    await page.getByRole("menuitem", { name: "See Note" }).click();
-    await expect(card.getByText(note, { exact: true })).toBeVisible();
+
+    await test.step("See Note shows the note", async () => {
+      await card
+        .getByRole("button", { name: "More Actions, Has Note" })
+        .click();
+      await page.getByRole("menuitem", { name: "See Note" }).click();
+      await expect(card.getByText(note, { exact: true })).toBeVisible();
+    });
   });
 });

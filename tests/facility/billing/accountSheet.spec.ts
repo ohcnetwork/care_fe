@@ -56,27 +56,29 @@ test("shows translated closed billing statuses without offering them as new choi
   // A patient of its own: accounts left on the fixture patient pile up.
   const patientId = await createTestPatient("Account closed statuses");
   for (const [status, label] of statuses) {
-    const account = await createAccount(facilityId, patientId, {
-      name: `Account editor ${faker.string.alphanumeric(12)}`,
-      billing_status: status,
-    });
-    await page.goto(`/facility/${facilityId}/billing/account/${account.id}`);
-    await page.getByRole("button", { name: /^Edit(?:\s|$)/ }).click();
+    await test.step(`${label} shows, but is not offered`, async () => {
+      const account = await createAccount(facilityId, patientId, {
+        name: `Account editor ${faker.string.alphanumeric(12)}`,
+        billing_status: status,
+      });
+      await page.goto(`/facility/${facilityId}/billing/account/${account.id}`);
+      await page.getByRole("button", { name: /^Edit(?:\s|$)/ }).click();
 
-    const billingStatus = page.getByRole("combobox", {
-      name: "Billing Status",
-      exact: true,
+      const billingStatus = page.getByRole("combobox", {
+        name: "Billing Status",
+        exact: true,
+      });
+      await expect(billingStatus).toHaveText(label);
+      await billingStatus.click();
+      await expect(
+        page.getByRole("option", { name: label, exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("option", { name: "Open", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
     });
-    await expect(billingStatus).toHaveText(label);
-    await billingStatus.click();
-    await expect(
-      page.getByRole("option", { name: label, exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("option", { name: "Open", exact: true }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
   }
 });
 
@@ -105,10 +107,12 @@ test("saves the name and description", async ({ page }) => {
     await expect(update).toBeDisabled();
   });
 
-  await name.fill(newName);
-  await sheet.getByRole("textbox", { name: "Description" }).fill(description);
-  await expect(update).toBeEnabled();
-  await update.click();
+  await test.step("Change the name and description and update", async () => {
+    await name.fill(newName);
+    await sheet.getByRole("textbox", { name: "Description" }).fill(description);
+    await expect(update).toBeEnabled();
+    await update.click();
+  });
 
   await test.step("Care saves without a message and shows the new name", async () => {
     await expect(sheet).toBeHidden();
@@ -123,12 +127,14 @@ test("saves the name and description", async ({ page }) => {
     ).toHaveValue(description);
   });
 
-  const saved = await getAccount(facilityId, account.id);
-  expect(saved).toMatchObject({
-    name: newName,
-    description,
-    status: "active",
-    billing_status: "open",
+  await test.step("The account is saved", async () => {
+    const saved = await getAccount(facilityId, account.id);
+    expect(saved).toMatchObject({
+      name: newName,
+      description,
+      status: "active",
+      billing_status: "open",
+    });
   });
 });
 
@@ -143,18 +149,23 @@ test("reopens a closed account as active and open", async ({ page }) => {
     accountBillingActions(page);
 
   await openAccountPage(page, facilityId, account);
-  await expect(accountField(page, "Status")).toHaveText("Inactive");
-  await expect(settleClose).toHaveCount(0);
-  await expect(accountMoreOptions(page)).toHaveCount(0);
 
-  // Edit shows whatever the status of the account.
-  await accountEditButton(page).click();
-  await choose(page, "Status *", "Active");
-  await choose(page, "Billing Status", "Open");
-  await editSheet(page)
-    .getByRole("button", { name: "Update", exact: true })
-    .click();
-  await expect(editSheet(page)).toBeHidden();
+  await test.step("A closed account offers no billing actions", async () => {
+    await expect(accountField(page, "Status")).toHaveText("Inactive");
+    await expect(settleClose).toHaveCount(0);
+    await expect(accountMoreOptions(page)).toHaveCount(0);
+  });
+
+  await test.step("Edit sets it Active and Open", async () => {
+    // Edit shows whatever the status of the account.
+    await accountEditButton(page).click();
+    await choose(page, "Status *", "Active");
+    await choose(page, "Billing Status", "Open");
+    await editSheet(page)
+      .getByRole("button", { name: "Update", exact: true })
+      .click();
+    await expect(editSheet(page)).toBeHidden();
+  });
 
   await test.step("The account is Active and Open again", async () => {
     await expect(accountField(page, "Status")).toHaveText("Active");
@@ -166,9 +177,11 @@ test("reopens a closed account as active and open", async ({ page }) => {
     await expect(accountMoreOptions(page)).toBeVisible();
   });
 
-  const saved = await getAccount(facilityId, account.id);
-  expect(saved.status).toBe("active");
-  expect(saved.billing_status).toBe("open");
+  await test.step("The account is saved as Active and Open", async () => {
+    const saved = await getAccount(facilityId, account.id);
+    expect(saved.status).toBe("active");
+    expect(saved.billing_status).toBe("open");
+  });
 });
 
 test("refuses reopening while the patient has another open account", async ({
@@ -185,27 +198,35 @@ test("refuses reopening while the patient has another open account", async ({
   });
 
   await openAccountPage(page, facilityId, closed);
-  await accountEditButton(page).click();
-  await choose(page, "Status *", "Active");
-  await choose(page, "Billing Status", "Open");
-  await editSheet(page)
-    .getByRole("button", { name: "Update", exact: true })
-    .click();
 
-  await expectToast(page, "Active account already exists for this patient");
-  await expect(editSheet(page)).toBeVisible();
-  await page.reload();
-  await expect(accountField(page, "Status")).toHaveText("Inactive");
-  const saved = await getAccount(facilityId, closed.id);
-  expect(saved.status).toBe("inactive");
-  expect(saved.billing_status).toBe("closed_completed");
+  await test.step("Edit sets it Active and Open", async () => {
+    await accountEditButton(page).click();
+    await choose(page, "Status *", "Active");
+    await choose(page, "Billing Status", "Open");
+    await editSheet(page)
+      .getByRole("button", { name: "Update", exact: true })
+      .click();
+    await expectToast(page, "Active account already exists for this patient");
+  });
+
+  await test.step("The account stays closed", async () => {
+    await expect(editSheet(page)).toBeVisible();
+    await page.reload();
+    await expect(accountField(page, "Status")).toHaveText("Inactive");
+    const saved = await getAccount(facilityId, closed.id);
+    expect(saved.status).toBe("inactive");
+    expect(saved.billing_status).toBe("closed_completed");
+  });
 });
 
 test("sets a primary encounter, which enables the Bed Charge Items tab", async ({
   page,
 }) => {
   const patientId = await createTestPatient("Account primary encounter");
-  const encounterId = await createTestEncounter(facilityId, patientId);
+  const encounterStart = new Date().toISOString();
+  const encounterId = await createTestEncounter(facilityId, patientId, {
+    period: { start: encounterStart },
+  });
   const account = await createAccount(facilityId, patientId, {
     name: accountName("Encounter account"),
   });
@@ -217,31 +238,37 @@ test("sets a primary encounter, which enables the Bed Charge Items tab", async (
     () => expect(panel.getByText("No encounter associated")).toBeVisible(),
   );
 
-  await accountEditButton(page).click();
-  const primaryEncounter = editSheet(page).getByRole("combobox", {
-    name: "Primary Encounter",
+  await test.step("Pick the encounter as the primary encounter", async () => {
+    await accountEditButton(page).click();
+    const primaryEncounter = editSheet(page).getByRole("combobox", {
+      name: "Primary Encounter",
+    });
+    await expect(primaryEncounter).toHaveText("Select primary encounter");
+    await primaryEncounter.click();
+    // Each choice shows the encounter class, status and start date.
+    const choice = page.getByRole("option", {
+      name: new RegExp(
+        ` - In Progress \\(${new Date(encounterStart).toLocaleDateString("en-IN")}\\)$`,
+      ),
+    });
+    await expect(choice).toHaveCount(1);
+    await choice.click();
+    await editSheet(page)
+      .getByRole("button", { name: "Update", exact: true })
+      .click();
+    await expect(editSheet(page)).toBeHidden();
   });
-  await expect(primaryEncounter).toHaveText("Select primary encounter");
-  await primaryEncounter.click();
-  // Each choice shows the encounter class, status and start date.
-  const choice = page.getByRole("option", {
-    name: new RegExp(
-      ` - In Progress \\(${new Date().toLocaleDateString("en-IN")}\\)$`,
-    ),
-  });
-  await expect(choice).toHaveCount(1);
-  await choice.click();
-  await editSheet(page)
-    .getByRole("button", { name: "Update", exact: true })
-    .click();
-  await expect(editSheet(page)).toBeHidden();
 
-  await expect(panel.getByText("No encounter associated")).toHaveCount(0);
-  // The encounter has no bed stays yet.
-  await expect(panel.getByText("No locations", { exact: true })).toBeVisible();
-  expect((await getAccount(facilityId, account.id)).primary_encounter?.id).toBe(
-    encounterId,
-  );
+  await test.step("The Bed Charge Items tab shows the encounter's beds", async () => {
+    await expect(panel.getByText("No encounter associated")).toHaveCount(0);
+    // The encounter has no bed stays yet.
+    await expect(
+      panel.getByText("No locations", { exact: true }),
+    ).toBeVisible();
+    expect(
+      (await getAccount(facilityId, account.id)).primary_encounter?.id,
+    ).toBe(encounterId);
+  });
 });
 
 test("refuses an encounter that is another account's primary encounter", async ({
@@ -260,21 +287,26 @@ test("refuses an encounter that is another account's primary encounter", async (
   });
 
   await openAccountPage(page, facilityId, account);
-  await accountEditButton(page).click();
-  await editSheet(page)
-    .getByRole("combobox", { name: "Primary Encounter" })
-    .click();
-  await page.getByRole("option", { name: / - In Progress / }).click();
-  await editSheet(page)
-    .getByRole("button", { name: "Update", exact: true })
-    .click();
 
-  await expectToast(page, "Encounter is already associated with an account");
-  await expect(editSheet(page)).toBeVisible();
-  expect((await getAccount(facilityId, account.id)).primary_encounter?.id).toBe(
-    undefined,
-  );
-  expect((await getAccount(facilityId, closed.id)).primary_encounter?.id).toBe(
-    encounterId,
-  );
+  await test.step("Pick the other account's encounter", async () => {
+    await accountEditButton(page).click();
+    await editSheet(page)
+      .getByRole("combobox", { name: "Primary Encounter" })
+      .click();
+    await page.getByRole("option", { name: / - In Progress / }).click();
+    await editSheet(page)
+      .getByRole("button", { name: "Update", exact: true })
+      .click();
+    await expectToast(page, "Encounter is already associated with an account");
+  });
+
+  await test.step("Neither account changes", async () => {
+    await expect(editSheet(page)).toBeVisible();
+    expect(
+      (await getAccount(facilityId, account.id)).primary_encounter?.id,
+    ).toBe(undefined);
+    expect(
+      (await getAccount(facilityId, closed.id)).primary_encounter?.id,
+    ).toBe(encounterId);
+  });
 });

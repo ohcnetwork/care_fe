@@ -87,28 +87,32 @@ test.describe("Create Patient Prescription", () => {
     const notes = `Highlighted dosage ${faker.string.uuid()}`;
     const admin = await fixtureUser("admin");
 
-    const { frequency, instruction } = await prescribeOne(page, dosage, notes);
+    const { frequency, instruction } =
+      await test.step("Fill and save the prescription", async () =>
+        prescribeOne(page, dosage, notes));
 
-    const prescriptions = prescriptionsPanel(page);
-    const [card] = await loadedPrescriptionCards(page, 1);
-    expectCardToContain(
-      card,
-      `Prescribed by ${admin.name}`,
-      "(1 items)",
-      RX_MEDICINES.senna.display,
-    );
-    // The cell with the dose, schedule, instructions and note of the medication
-    const dosageCell = prescriptions
-      .getByText(notes, { exact: true })
-      .locator("..");
-    await expect(dosageCell).toHaveCount(1);
-    await expect(dosageCell).toContainText(frequency.display);
-    await expect(dosageCell).toContainText(instruction);
-    await expect(dosageCell).toHaveText(new RegExp(`^${dosage} tablets `));
-    // Non-unit dosages (value !== 1) are shown on a coloured background.
-    await expect(
-      dosageCell.getByText(`${dosage} tablets`, { exact: true }),
-    ).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await test.step("Verify the highlighted dosage in the prescription", async () => {
+      const prescriptions = prescriptionsPanel(page);
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(
+        card,
+        `Prescribed by ${admin.name}`,
+        "(1 items)",
+        RX_MEDICINES.senna.display,
+      );
+      // The cell with the dose, schedule, instructions and note of the medication
+      const dosageCell = prescriptions
+        .getByText(notes, { exact: true })
+        .locator("..");
+      await expect(dosageCell).toHaveCount(1);
+      await expect(dosageCell).toContainText(frequency.display);
+      await expect(dosageCell).toContainText(instruction);
+      await expect(dosageCell).toHaveText(new RegExp(`^${dosage} tablets `));
+      // Non-unit dosages (value !== 1) are shown on a coloured background.
+      await expect(
+        dosageCell.getByText(`${dosage} tablets`, { exact: true }),
+      ).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    });
   });
 
   test("Unit dosage is not highlighted in patient prescription", async ({
@@ -116,23 +120,26 @@ test.describe("Create Patient Prescription", () => {
   }) => {
     const notes = `Unit dosage ${faker.string.uuid()}`;
 
-    const { frequency, instruction } = await prescribeOne(page, "1", notes);
+    const { frequency, instruction } =
+      await test.step("Fill and save the prescription", async () =>
+        prescribeOne(page, "1", notes));
 
-    const prescriptions = prescriptionsPanel(page);
-    const [card] = await loadedPrescriptionCards(page, 1);
-    expectCardToContain(card, RX_MEDICINES.senna.display);
-    const dosageCell = prescriptions
-      .getByText(notes, { exact: true })
-      .locator("..");
-    await expect(dosageCell).toHaveCount(1);
-    await expect(dosageCell).toContainText(frequency.display);
-    await expect(dosageCell).toContainText(instruction);
-    await expect(dosageCell).toHaveText(/^1 tablets /);
-    // Unit dosages (value === 1) have no background.
-    await expect(dosageCell.getByText("1 tablets", { exact: true })).toHaveCSS(
-      "background-color",
-      "rgba(0, 0, 0, 0)",
-    );
+    await test.step("Verify the unit dosage is not highlighted", async () => {
+      const prescriptions = prescriptionsPanel(page);
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(card, RX_MEDICINES.senna.display);
+      const dosageCell = prescriptions
+        .getByText(notes, { exact: true })
+        .locator("..");
+      await expect(dosageCell).toHaveCount(1);
+      await expect(dosageCell).toContainText(frequency.display);
+      await expect(dosageCell).toContainText(instruction);
+      await expect(dosageCell).toHaveText(/^1 tablets /);
+      // Unit dosages (value === 1) have no background.
+      await expect(
+        dosageCell.getByText("1 tablets", { exact: true }),
+      ).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    });
   });
 
   test("two medicines saved together form one prescription with its note", async ({

@@ -214,20 +214,30 @@ test.describe("Who can change the care team", () => {
     const encounter = await createLifecycleEncounter();
     const { context, page } = await newStaffPage(browser);
     try {
-      await openEncounter(page, encounter);
-      await openCareTeamDialog(page);
-      await pickMember(page, "care-doctor");
-      await pickRole(page, "Acupuncturist");
-      await expectToast(page, "You do not have permission to update encounter");
-      await expect(page.getByText(/member added successfully/i)).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(
-        careTeamDialog(page).getByText("No care team members"),
-      ).toBeVisible();
-      const { care_team } = await apiRequest<{ care_team: unknown[] }>(
-        `/api/v1/encounter/${encounter.encounterId}/`,
-      );
-      expect(care_team).toEqual([]);
+      await test.step("Staff picks a member and a role", async () => {
+        await openEncounter(page, encounter);
+        await openCareTeamDialog(page);
+        await pickMember(page, "care-doctor");
+        await pickRole(page, "Acupuncturist");
+      });
+
+      await test.step("The save is refused and the care team stays empty", async () => {
+        await expectToast(
+          page,
+          "You do not have permission to update encounter",
+        );
+        await expect(page.getByText(/member added successfully/i)).toHaveCount(
+          0,
+        );
+        await page.keyboard.press("Escape");
+        await expect(
+          careTeamDialog(page).getByText("No care team members"),
+        ).toBeVisible();
+        const { care_team } = await apiRequest<{ care_team: unknown[] }>(
+          `/api/v1/encounter/${encounter.encounterId}/`,
+        );
+        expect(care_team).toEqual([]);
+      });
     } finally {
       await context.close();
     }
@@ -238,18 +248,27 @@ test.describe("Who can change the care team", () => {
   }) => {
     const encounter = await createLifecycleEncounter({ encounterClass: "imp" });
     await setEncounterStatus(encounter.encounterId, "discharged");
-    await openEncounter(page, encounter);
-    await expect(
-      careTeamCard(page).getByRole("button", { name: "Manage Care Team" }),
-    ).toBeVisible();
-    await openCareTeamDialog(page);
-    await pickMember(page, "care-doctor");
-    await pickRole(page, "Acupuncturist");
-    await expectToast(page, /member added successfully/i);
-    await page.keyboard.press("Escape");
-    await expect(careTeamDialog(page)).toHaveText(
-      inOrder("Primary", "Acupuncturist"),
-    );
+
+    await test.step("The discharged encounter offers Manage Care Team", async () => {
+      await openEncounter(page, encounter);
+      await expect(
+        careTeamCard(page).getByRole("button", { name: "Manage Care Team" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Pick a member and a role", async () => {
+      await openCareTeamDialog(page);
+      await pickMember(page, "care-doctor");
+      await pickRole(page, "Acupuncturist");
+    });
+
+    await test.step("The member is added to the care team", async () => {
+      await expectToast(page, /member added successfully/i);
+      await page.keyboard.press("Escape");
+      await expect(careTeamDialog(page)).toHaveText(
+        inOrder("Primary", "Acupuncturist"),
+      );
+    });
   });
 
   test("A closed encounter shows View Care Team without any controls", async ({
@@ -259,18 +278,23 @@ test.describe("Who can change the care team", () => {
     const [member] = await careTeamMembers(1);
     await setCareTeam(encounter.encounterId, [member]);
     await setEncounterStatus(encounter.encounterId, "completed");
-    await openEncounter(page, encounter);
 
-    const card = careTeamCard(page, "View Care Team");
-    await expect(card).toHaveText(
-      inOrder("View Care Team", member.name, member.role.display, "Primary"),
-    );
-    await expect(card.getByRole("button")).toHaveCount(0);
-    await expect(careTeamCard(page, "Manage Care Team")).toHaveCount(0);
-    await expect(sidePanelTab(page, "Actions")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Add Member" })).toHaveCount(
-      0,
-    );
+    await test.step("Open the closed encounter", async () => {
+      await openEncounter(page, encounter);
+    });
+
+    await test.step("The care team card has no controls", async () => {
+      const card = careTeamCard(page, "View Care Team");
+      await expect(card).toHaveText(
+        inOrder("View Care Team", member.name, member.role.display, "Primary"),
+      );
+      await expect(card.getByRole("button")).toHaveCount(0);
+      await expect(careTeamCard(page, "Manage Care Team")).toHaveCount(0);
+      await expect(sidePanelTab(page, "Actions")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Add Member" }),
+      ).toHaveCount(0);
+    });
   });
 
   test("Another encounter picked from Encounter History is read-only", async ({
@@ -283,20 +307,24 @@ test.describe("Who can change the care team", () => {
     const [member] = await careTeamMembers(1);
     await setCareTeam(other.encounterId, [member]);
 
-    // Encounter History opens the other encounter in this one's page.
-    await page.goto(
-      `${encounter.path}/updates?selectedEncounter=${other.encounterId}`,
-    );
-    const card = careTeamCard(page, "View Care Team");
-    await expect(card).toHaveText(
-      inOrder("View Care Team", member.name, "Primary"),
-    );
-    await expect(card.getByRole("button")).toHaveCount(0);
-    await expect(sidePanelTab(page, "Actions")).toHaveCount(0);
+    await test.step("The encounter picked from Encounter History is read-only", async () => {
+      // Encounter History opens the other encounter in this one's page.
+      await page.goto(
+        `${encounter.path}/updates?selectedEncounter=${other.encounterId}`,
+      );
+      const card = careTeamCard(page, "View Care Team");
+      await expect(card).toHaveText(
+        inOrder("View Care Team", member.name, "Primary"),
+      );
+      await expect(card.getByRole("button")).toHaveCount(0);
+      await expect(sidePanelTab(page, "Actions")).toHaveCount(0);
+    });
 
-    // The encounter that was opened can still be changed.
-    await page.goto(`${encounter.path}/updates`);
-    await expect(careTeamCard(page, "Manage Care Team")).toBeVisible();
-    await expect(sidePanelTab(page, "Actions")).toBeVisible();
+    await test.step("The encounter that was opened can still be changed", async () => {
+      // The encounter that was opened can still be changed.
+      await page.goto(`${encounter.path}/updates`);
+      await expect(careTeamCard(page, "Manage Care Team")).toBeVisible();
+      await expect(sidePanelTab(page, "Actions")).toBeVisible();
+    });
   });
 });

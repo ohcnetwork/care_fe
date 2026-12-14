@@ -408,14 +408,20 @@ test.describe("Create an Encounter: limits and fields", () => {
   }) => {
     const facilityId = getFacilityId();
     const patientId = await createTestPatient("Encounter Cancel");
-    await openPatientHome(page, facilityId, patientId);
-    await page.getByRole("button", { name: "Create Encounter" }).click();
     const dialog = getEncounterCreateDialog(page);
-    await expect(dialog).toContainText("Begin a new clinical encounter for");
-    await dialog.getByRole("button", { name: "Ambulatory" }).click();
-    await dialog.getByRole("button", { name: /^Cancel/ }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page).toHaveURL(/\/patients\/home/);
-    expect(await countEncounters(patientId)).toBe(0);
+
+    await test.step("Open the encounter form and choose Ambulatory", async () => {
+      await openPatientHome(page, facilityId, patientId);
+      await page.getByRole("button", { name: "Create Encounter" }).click();
+      await expect(dialog).toContainText("Begin a new clinical encounter for");
+      await dialog.getByRole("button", { name: "Ambulatory" }).click();
+    });
+
+    await test.step("Cancel closes the form without creating an encounter", async () => {
+      await dialog.getByRole("button", { name: /^Cancel/ }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/\/patients\/home/);
+      expect(await countEncounters(patientId)).toBe(0);
+    });
   });
 });

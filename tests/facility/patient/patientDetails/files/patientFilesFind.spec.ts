@@ -94,33 +94,38 @@ test.describe("Find a patient file", () => {
     const sheet = await addFile(`Fluid chart ${suffix}`, FILE_FIXTURES.xlsx);
     const sharedBy = await adminDisplayName();
 
-    await page.goto(filesUrl());
-    await waitForFilesList(page);
+    await test.step("The Files sub-tab lists the files newest first", async () => {
+      await page.goto(filesUrl());
+      await waitForFilesList(page);
+      await expect(subTab(page, "Files")).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expectListed(page, [sheet, audio, pdf, image]);
+    });
 
-    await expect(subTab(page, "Files")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expectListed(page, [sheet, audio, pdf, image]);
-    for (const [file, type] of [
-      [image, "Image"],
-      [pdf, "Document"],
-      [audio, "Audio"],
-      [sheet, "Other"],
-    ] as const) {
-      await expectFileRow(fileRow(page, fileLabel(file)), {
-        type,
-        sharedBy,
-        date: listDate(file.created_date),
-      });
-    }
-    await expect(page.getByText("Showing 1–4 of 4 files")).toBeVisible();
+    await test.step("Each row shows its type, uploader and date", async () => {
+      for (const [file, type] of [
+        [image, "Image"],
+        [pdf, "Document"],
+        [audio, "Audio"],
+        [sheet, "Other"],
+      ] as const) {
+        await expectFileRow(fileRow(page, fileLabel(file)), {
+          type,
+          sharedBy,
+          date: listDate(file.created_date),
+        });
+      }
+      await expect(page.getByText("Showing 1–4 of 4 files")).toBeVisible();
+    });
 
-    // The date shows the full date and time on hover.
-    await fileRow(page, fileLabel(image))
-      .getByText(listDate(image.created_date), { exact: true })
-      .hover();
-    await expect(tooltip(page)).toHaveText(listDateTime(image.created_date));
+    await test.step("The date shows the full date and time on hover", async () => {
+      await fileRow(page, fileLabel(image))
+        .getByText(listDate(image.created_date), { exact: true })
+        .hover();
+      await expect(tooltip(page)).toHaveText(listDateTime(image.created_date));
+    });
   });
 
   test("searches by part of the name in any case", async ({ page }) => {
@@ -165,18 +170,26 @@ test.describe("Find a patient file", () => {
   });
 
   test("explains an empty list", async ({ page }) => {
-    await page.goto(filesUrl());
-    await waitForFilesList(page);
-    await expectEmpty(page, "Upload a file to keep it alongside this record.");
-    await expect(page.getByText(/^Showing /)).toHaveCount(0);
+    await test.step("A patient without files is asked to upload one", async () => {
+      await page.goto(filesUrl());
+      await waitForFilesList(page);
+      await expectEmpty(
+        page,
+        "Upload a file to keep it alongside this record.",
+      );
+      await expect(page.getByText(/^Showing /)).toHaveCount(0);
+    });
 
-    // With a status filter, Care suggests changing the filter instead.
-    await filterSelectButton(page, "Status").click();
-    await page
-      .getByRole("menuitemradio", { name: "Archived", exact: true })
-      .click();
-    await expect(filterSelectButton(page, "Status")).toContainText("Archived");
-    await expectEmpty(page, "Try adjusting your filters or search");
+    await test.step("With a status filter, Care suggests changing the filter instead", async () => {
+      await filterSelectButton(page, "Status").click();
+      await page
+        .getByRole("menuitemradio", { name: "Archived", exact: true })
+        .click();
+      await expect(filterSelectButton(page, "Status")).toContainText(
+        "Archived",
+      );
+      await expectEmpty(page, "Try adjusting your filters or search");
+    });
   });
 
   test("an archived file shows why it was archived", async ({ page }) => {

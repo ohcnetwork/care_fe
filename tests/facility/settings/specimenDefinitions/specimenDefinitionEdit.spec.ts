@@ -266,32 +266,38 @@ test.describe("Specimen Definitions Edit", () => {
     const seeded = await createSpecimenDefinition(facilityId);
     const detailPath = `/facility/${facilityId}/settings/specimen_definitions/${seeded.slug}`;
     const newTitle = `${seeded.title} renamed`;
-
-    await page.goto(detailPath);
-    await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page).toHaveURL(`${detailPath}/edit`);
     const title = page.getByRole("textbox", { name: "Title *" });
     const slug = page.getByRole("textbox", { name: "Slug *" });
-    await expect(title).toHaveValue(seeded.title);
-    await expect(slug).toHaveValue(seeded.slugValue);
 
-    await title.fill(newTitle);
-    await expect(slug).toHaveValue(seeded.slugValue);
-    const saved = page.waitForResponse(
-      (response) =>
-        response.url().includes(`/specimen_definition/${seeded.slug}/`) &&
-        response.request().method() === "PUT",
-    );
-    await page.getByRole("button", { name: /save/i }).click();
-    expect((await saved).ok()).toBe(true);
-    await expectToast(page, "Specimen Definition updated");
-    await expect(page).toHaveURL(detailPath);
-    await expect(
-      page.getByRole("heading", { name: newTitle, level: 1 }),
-    ).toBeVisible();
+    await test.step("The edit form opens with the saved title and slug", async () => {
+      await page.goto(detailPath);
+      await page.getByRole("button", { name: "Edit" }).click();
+      await expect(page).toHaveURL(`${detailPath}/edit`);
+      await expect(title).toHaveValue(seeded.title);
+      await expect(slug).toHaveValue(seeded.slugValue);
+    });
 
-    const stored = await getSpecimenDefinition(facilityId, seeded.slug);
-    expect(stored.title).toBe(newTitle);
-    expect(stored.slug_config.slug_value).toBe(seeded.slugValue);
+    await test.step("A new title saves and leaves the slug unchanged", async () => {
+      await title.fill(newTitle);
+      await expect(slug).toHaveValue(seeded.slugValue);
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/specimen_definition/${seeded.slug}/`) &&
+          response.request().method() === "PUT",
+      );
+      await page.getByRole("button", { name: /save/i }).click();
+      expect((await saved).ok()).toBe(true);
+      await expectToast(page, "Specimen Definition updated");
+      await expect(page).toHaveURL(detailPath);
+      await expect(
+        page.getByRole("heading", { name: newTitle, level: 1 }),
+      ).toBeVisible();
+    });
+
+    await test.step("The saved definition keeps its slug", async () => {
+      const stored = await getSpecimenDefinition(facilityId, seeded.slug);
+      expect(stored.title).toBe(newTitle);
+      expect(stored.slug_config.slug_value).toBe(seeded.slugValue);
+    });
   });
 });

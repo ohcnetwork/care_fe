@@ -53,6 +53,18 @@ const RAISED_STATUSES = {
 const DISPATCH_STATUSES = { Pending: "pending", Completed: "completed" };
 
 /**
+ * Waits for a request list's rows or its empty state. The loading skeleton
+ * is a table too, but without column names.
+ */
+async function expectRequestListRendered(page: Page) {
+  await expect(
+    page
+      .getByRole("columnheader", { name: "Status", exact: true })
+      .or(page.getByText("No orders found", { exact: true })),
+  ).toBeVisible();
+}
+
+/**
  * Opens a status tab of a To Receive or To Dispatch request list and waits
  * for its rows, so a missing row means the request is not listed there.
  */
@@ -85,11 +97,7 @@ async function openRequestList(
   await expect(
     page.getByRole("tab", { name: opts.tab, exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(
-    page
-      .getByRole("table")
-      .or(page.getByText("No orders found", { exact: true })),
-  ).toBeVisible();
+  await expectRequestListRendered(page);
 }
 
 /** Opens the requesting location's list of raised requests on `tab`. */
@@ -318,6 +326,7 @@ test.describe("Stock request lifecycle", () => {
       await filtered;
       await page.keyboard.press("Escape");
       await expect(page).toHaveURL(/[?&]priority=stat(&|$)/);
+      await expectRequestListRendered(page);
       await expect(orderRow(page, newName)).toHaveCount(0);
     });
   });

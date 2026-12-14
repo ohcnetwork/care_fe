@@ -151,30 +151,41 @@ test.describe("Cancel a service request", () => {
       encounterId,
       LAB_TESTS.urinalysis,
     );
-    const [chargeItem] = await listOrderChargeItems(order);
-    const [account] = await apiList<{ id: string }>(
-      `/api/v1/facility/${facilityId}/account/?patient=${patientId}&status=active`,
-    );
-    const invoice = await createInvoice(facilityId, {
-      accountId: account.id,
-      chargeItemIds: [chargeItem.id],
-    });
-    await issueInvoice(facilityId, invoice.id);
     const card = requestCard(page, order.title);
 
-    await openServiceRequest(page, order);
-    await cancelFromMenu(page, "Mark as entered in error");
-    await expectToast(page, "Cannot cancel charge item in a non-draft invoice");
-    await expect(card.getByText("Active", { exact: true })).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "More Actions", exact: true }),
-    ).toBeVisible();
-    await page.reload();
-    await expect(card.getByText("Active", { exact: true })).toBeVisible();
-    expect((await getServiceRequest(facilityId, order.id)).status).toBe(
-      "active",
-    );
-    const [unchanged] = await listOrderChargeItems(order);
-    expect(unchanged.status).toBe("billed");
+    await test.step("Bill the request's charge item on an issued invoice", async () => {
+      const [chargeItem] = await listOrderChargeItems(order);
+      const [account] = await apiList<{ id: string }>(
+        `/api/v1/facility/${facilityId}/account/?patient=${patientId}&status=active`,
+      );
+      const invoice = await createInvoice(facilityId, {
+        accountId: account.id,
+        chargeItemIds: [chargeItem.id],
+      });
+      await issueInvoice(facilityId, invoice.id);
+    });
+
+    await test.step("Cancelling the request is refused", async () => {
+      await openServiceRequest(page, order);
+      await cancelFromMenu(page, "Mark as entered in error");
+      await expectToast(
+        page,
+        "Cannot cancel charge item in a non-draft invoice",
+      );
+      await expect(card.getByText("Active", { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "More Actions", exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("After a reload the request and its charge item are unchanged", async () => {
+      await page.reload();
+      await expect(card.getByText("Active", { exact: true })).toBeVisible();
+      expect((await getServiceRequest(facilityId, order.id)).status).toBe(
+        "active",
+      );
+      const [unchanged] = await listOrderChargeItems(order);
+      expect(unchanged.status).toBe("billed");
+    });
   });
 });

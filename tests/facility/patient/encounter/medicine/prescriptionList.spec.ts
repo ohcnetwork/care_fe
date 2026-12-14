@@ -76,7 +76,14 @@ test.describe("Prescriptions of an encounter", () => {
       `/api/v1/patient/${patientId}/medication/prescription/${older.prescriptionId}/set_tags/`,
       { tags: [{ tag: tag.id }] },
     );
-    await prescribe(RX_MEDICINES.doxepin, { requester: admin.id });
+    const latest = await prescribe(RX_MEDICINES.doxepin, {
+      requester: admin.id,
+    });
+    // The card shows when the prescription was created.
+    const { created_date } = await apiRequest<{ created_date: string }>(
+      "GET",
+      `/api/v1/patient/${patientId}/medication/prescription/${latest.prescriptionId}/`,
+    );
 
     await openMedications(page, encounterUrl);
     const [newest, oldest] = await loadedPrescriptionCards(page, 2);
@@ -85,7 +92,7 @@ test.describe("Prescriptions of an encounter", () => {
       expectCardToContain(
         newest,
         `Prescribed by ${admin.name}`,
-        `${cardDate(new Date())} · `,
+        `${cardDate(new Date(created_date))} · `,
         "(1 items)",
         RX_MEDICINES.doxepin.display,
       );
@@ -121,18 +128,23 @@ test.describe("Prescriptions of an encounter", () => {
   });
 
   test("an encounter without prescriptions says so", async ({ page }) => {
-    await openMedications(page, encounterUrl);
-    const panel = prescriptionsPanel(page);
-    await expect(
-      panel.getByText("No prescriptions", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      panel.getByText("No medications have been prescribed yet"),
-    ).toBeVisible();
-    await expect(
-      panel.getByPlaceholder("Search", { exact: true }),
-    ).toBeDisabled();
-    await expect(panel.getByRole("link", { name: "Create" })).toBeVisible();
+    await test.step("Open the encounter's medicines", async () => {
+      await openMedications(page, encounterUrl);
+    });
+
+    await test.step("The panel says there are no prescriptions", async () => {
+      const panel = prescriptionsPanel(page);
+      await expect(
+        panel.getByText("No prescriptions", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        panel.getByText("No medications have been prescribed yet"),
+      ).toBeVisible();
+      await expect(
+        panel.getByPlaceholder("Search", { exact: true }),
+      ).toBeDisabled();
+      await expect(panel.getByRole("link", { name: "Create" })).toBeVisible();
+    });
   });
 
   test("search finds a medicine on any page; a page holds five prescriptions", async ({
@@ -191,8 +203,12 @@ test.describe("Prescriptions of an encounter", () => {
     page,
   }) => {
     await prescribe(RX_MEDICINES.senna);
-    await openMedications(page, encounterUrl);
-    await loadedPrescriptionCards(page, 1);
+
+    await test.step("Open the encounter's prescriptions", async () => {
+      await openMedications(page, encounterUrl);
+      await loadedPrescriptionCards(page, 1);
+    });
+
     const panel = prescriptionsPanel(page);
 
     // The search reads every order of the encounter; only the Active list
@@ -205,16 +221,21 @@ test.describe("Prescriptions of an encounter", () => {
         await route.fallback();
       }
     });
-    await panel.getByPlaceholder("Search", { exact: true }).fill("senna");
-    await expect(
-      panel.getByText("Could not load the medications", { exact: true }),
-    ).toBeVisible();
-    await expect(panel.getByText("No matches found")).toHaveCount(0);
 
-    failing = false;
-    await panel.getByRole("button", { name: "Try again" }).click();
-    const [card] = await loadedPrescriptionCards(page, 1);
-    expectCardToContain(card, RX_MEDICINES.senna.display);
+    await test.step("A search that fails to load says so", async () => {
+      await panel.getByPlaceholder("Search", { exact: true }).fill("senna");
+      await expect(
+        panel.getByText("Could not load the medications", { exact: true }),
+      ).toBeVisible();
+      await expect(panel.getByText("No matches found")).toHaveCount(0);
+    });
+
+    await test.step("Try again shows the matching prescription", async () => {
+      failing = false;
+      await panel.getByRole("button", { name: "Try again" }).click();
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(card, RX_MEDICINES.senna.display);
+    });
   });
 
   test("entered-in-error medicines stay hidden until shown; other statuses show a badge", async ({
@@ -282,7 +303,11 @@ test.describe("Prescriptions of an encounter", () => {
     page,
   }) => {
     const doctor = await fixtureUser("care-doctor");
-    await prescribe(RX_MEDICINES.senna, { requester: doctor.id });
+    const authoredOn = new Date();
+    await prescribe(RX_MEDICINES.senna, {
+      requester: doctor.id,
+      authoredOn: authoredOn.toISOString(),
+    });
     await prescribe(RX_MEDICINES.zinc, { status: "on_hold" });
     await prescribe(RX_MEDICINES.apixaban, { status: "ended" });
     await prescribe(RX_MEDICINES.doxepin, { status: "entered_in_error" });
@@ -298,7 +323,7 @@ test.describe("Prescriptions of an encounter", () => {
       // The Prescribed column: the date and the prescriber.
       await expect(
         row(RX_MEDICINES.senna).getByRole("cell", {
-          name: `${cardDate(new Date())} ${doctor.name}`,
+          name: `${cardDate(authoredOn)} ${doctor.name}`,
         }),
       ).toBeVisible();
       await expect(
@@ -346,19 +371,24 @@ test.describe("Prescriptions of an encounter", () => {
       `/api/v1/patient/${patientId}/`,
     );
 
-    await page.goto(
-      `/organization/${patient.geo_organization.id}/patient/${patientId}/encounter/${encounterId}/medicines`,
-    );
-    const panel = prescriptionsPanel(page);
-    const [card] = await loadedPrescriptionCards(page, 1);
-    expectCardToContain(card, RX_MEDICINES.senna.display);
-    await expect(panel.getByRole("link", { name: "Create" })).toHaveCount(0);
-    await expect(panel.getByRole("link", { name: "Edit" })).toHaveCount(0);
-    await expect(
-      panel.getByRole("link", { name: /Print All Prescriptions/ }),
-    ).toHaveCount(0);
-    await expect(
-      panel.getByRole("button", { name: "More Actions" }),
-    ).toHaveCount(0);
+    await test.step("Open the encounter from its organization", async () => {
+      await page.goto(
+        `/organization/${patient.geo_organization.id}/patient/${patientId}/encounter/${encounterId}/medicines`,
+      );
+    });
+
+    await test.step("The prescriptions are read-only", async () => {
+      const panel = prescriptionsPanel(page);
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(card, RX_MEDICINES.senna.display);
+      await expect(panel.getByRole("link", { name: "Create" })).toHaveCount(0);
+      await expect(panel.getByRole("link", { name: "Edit" })).toHaveCount(0);
+      await expect(
+        panel.getByRole("link", { name: /Print All Prescriptions/ }),
+      ).toHaveCount(0);
+      await expect(
+        panel.getByRole("button", { name: "More Actions" }),
+      ).toHaveCount(0);
+    });
   });
 });

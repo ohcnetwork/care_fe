@@ -128,20 +128,24 @@ test.describe("Discount Component Settings", () => {
     await setDiscountSettings(facilityId, {});
     const title = `E2E Flat discount ${Date.now()}`;
 
-    const sheet = await openCreateSheet(page, facilityId);
-    await sheet.getByRole("textbox", { name: "Name" }).fill(title);
-    await sheet.getByRole("spinbutton").fill("75");
-    await sheet.getByRole("button", { name: "Save" }).click();
+    await test.step("Save a fixed amount without a code", async () => {
+      const sheet = await openCreateSheet(page, facilityId);
+      await sheet.getByRole("textbox", { name: "Name" }).fill(title);
+      await sheet.getByRole("spinbutton").fill("75");
+      await sheet.getByRole("button", { name: "Save" }).click();
+    });
 
-    await expectToast(page, "Discount component created!");
-    const row = page.getByRole("row").filter({ hasText: title });
-    await expect(row).toContainText("₹75.00");
-    await expect(row.getByText("Facility", { exact: true })).toBeVisible();
-    const [saved] = (await getBillingSettings(facilityId))
-      .discount_monetary_components;
-    expect(saved.title).toBe(title);
-    expect(Number(saved.amount)).toBe(75);
-    expect(saved.code ?? null).toBeNull();
+    await test.step("The component is listed and saved as a Facility amount", async () => {
+      await expectToast(page, "Discount component created!");
+      const row = page.getByRole("row").filter({ hasText: title });
+      await expect(row).toContainText("₹75.00");
+      await expect(row.getByText("Facility", { exact: true })).toBeVisible();
+      const [saved] = (await getBillingSettings(facilityId))
+        .discount_monetary_components;
+      expect(saved.title).toBe(title);
+      expect(Number(saved.amount)).toBe(75);
+      expect(saved.code ?? null).toBeNull();
+    });
   });
 
   test("validates the amount and factor and clears the value on switch", async ({
@@ -153,7 +157,9 @@ test.describe("Discount Component Settings", () => {
     const sheet = await openCreateSheet(page, facilityId);
     const value = sheet.getByRole("spinbutton");
     const save = sheet.getByRole("button", { name: "Save" });
-    await sheet.getByRole("textbox", { name: "Name" }).fill("E2E Invalid");
+    await sheet
+      .getByRole("textbox", { name: "Name" })
+      .fill(`E2E Invalid ${Date.now()}`);
 
     // The browser checks the range of the number box before the form's own
     // checks run, so it refuses the save with its own message.

@@ -164,28 +164,32 @@ test.describe("Report template list", () => {
   }) => {
     const facility = await createFacility(request);
 
-    await page.goto(`/facility/${facility.id}/template`);
-    await expect(
-      page.getByText("No templates found", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        "Create and manage templates for generating standardized reports and clinical documentation.",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(templateCards(page)).toHaveCount(0);
+    await test.step("The empty list explains templates", async () => {
+      await page.goto(`/facility/${facility.id}/template`);
+      await expect(
+        page.getByText("No templates found", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          "Create and manage templates for generating standardized reports and clinical documentation.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(templateCards(page)).toHaveCount(0);
+    });
 
-    await page
-      .getByRole("link", { name: "Create Your First Template" })
-      .click();
-    await expect(page).toHaveURL(`/facility/${facility.id}/template/builder`);
-    await expect(
-      page.getByRole("heading", { name: "Template Builder" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("textbox", { name: "Template Name" }),
-    ).toHaveValue("");
+    await test.step("Create Your First Template opens an empty builder", async () => {
+      await page
+        .getByRole("link", { name: "Create Your First Template" })
+        .click();
+      await expect(page).toHaveURL(`/facility/${facility.id}/template/builder`);
+      await expect(
+        page.getByRole("heading", { name: "Template Builder" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("textbox", { name: "Template Name" }),
+      ).toHaveValue("");
+    });
   });
 
   test("staff can list the templates but not create or edit them", async ({
@@ -202,17 +206,22 @@ test.describe("Report template list", () => {
     });
     const { context, page } = await newSignedInPage(browser, staff);
     try {
-      await page.goto(`/facility/${facility.id}/template`);
-      await expect(
-        page.getByRole("heading", { name: "Templates", exact: true }),
-      ).toBeVisible();
-      await expectCard(page, template);
-      await expect(
-        templateCard(page, template.name).getByRole("link", { name: "Edit" }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("link", { name: "Create Template" }),
-      ).toHaveCount(0);
+      await test.step("Staff see the facility's template", async () => {
+        await page.goto(`/facility/${facility.id}/template`);
+        await expect(
+          page.getByRole("heading", { name: "Templates", exact: true }),
+        ).toBeVisible();
+        await expectCard(page, template);
+      });
+
+      await test.step("Edit and Create Template are not offered", async () => {
+        await expect(
+          templateCard(page, template.name).getByRole("link", { name: "Edit" }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("link", { name: "Create Template" }),
+        ).toHaveCount(0);
+      });
     } finally {
       await context.close();
     }

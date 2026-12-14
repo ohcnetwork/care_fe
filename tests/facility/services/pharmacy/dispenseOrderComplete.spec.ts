@@ -53,6 +53,11 @@ test.describe("Collect payment and complete a dispense order", () => {
       await expect(
         sheet.getByText(`Recording payment for Invoice ${invoice.number}`),
       ).toBeVisible();
+      // Record Payment (its amount prefilled) is enabled once the extension
+      // schemas are in; the form resets when they arrive.
+      await expect(
+        sheet.getByRole("button", { name: "Record Payment" }),
+      ).toBeEnabled();
       await sheet.getByRole("radio", { name: "payment-method-cash" }).click();
       await selectPaymentLocation(page, sheet, PAYMENT_LOCATION);
       await expect(

@@ -268,10 +268,10 @@ test.describe("Generate Token on Patient Home", () => {
   });
 
   /**
-   * Turns on REACT_ENABLE_TOKEN_GENERATION_IN_PATIENT_HOME (off by default)
+   * Sets REACT_ENABLE_TOKEN_GENERATION_IN_PATIENT_HOME (off by default)
    * through runtime-env.js, keeping the deployment's other values.
    */
-  async function enableTokenGeneration(page: Page) {
+  async function setTokenGeneration(page: Page, enabled: boolean) {
     await page.route("**/runtime-env.js", async (route) => {
       const response = await route.fetch();
       await route.fulfill({
@@ -279,7 +279,7 @@ test.describe("Generate Token on Patient Home", () => {
         contentType: "text/javascript",
         body: `${await response.text()}
 window.__CARE_RUNTIME_ENV__ = Object.assign({}, window.__CARE_RUNTIME_ENV__, {
-  REACT_ENABLE_TOKEN_GENERATION_IN_PATIENT_HOME: "true",
+  REACT_ENABLE_TOKEN_GENERATION_IN_PATIENT_HOME: "${enabled}",
 });`,
       });
     });
@@ -290,6 +290,7 @@ window.__CARE_RUNTIME_ENV__ = Object.assign({}, window.__CARE_RUNTIME_ENV__, {
 
   test("is not offered unless the deployment turns it on", async ({ page }) => {
     const patientId = await createTestPatient("Token off");
+    await setTokenGeneration(page, false);
     await openPatientHome(page, getFacilityId(), patientId);
     await expect(
       page.getByRole("button", { name: /Schedule Appointment/ }),
@@ -304,7 +305,7 @@ window.__CARE_RUNTIME_ENV__ = Object.assign({}, window.__CARE_RUNTIME_ENV__, {
     const facilityId = getFacilityId();
     await ensureTokenCategory(request, "practitioner");
     const patientId = await createTestPatient("Token walk-in");
-    await enableTokenGeneration(page);
+    await setTokenGeneration(page, true);
 
     const categories = page.waitForResponse(
       (response) =>
@@ -397,7 +398,7 @@ window.__CARE_RUNTIME_ENV__ = Object.assign({}, window.__CARE_RUNTIME_ENV__, {
     page,
   }) => {
     const patientId = await createTestPatient("Token no category");
-    await enableTokenGeneration(page);
+    await setTokenGeneration(page, true);
     // Other tests add categories for every resource type, so the list is
     // emptied here for one resource type only.
     await page.route(

@@ -476,22 +476,26 @@ test.describe("Questionnaire response templates", () => {
     const { patientId, encounterId } = await openFillPage(page, questionnaire);
     const meds = medicationQuestion(page);
 
-    const panel = await openTemplates(page, meds);
-    await searchTemplates(page, panel, pair.name);
-    const card = templateCard(panel, pair.name);
-    await expandTemplate(card);
-    await card
-      .getByRole("button", { name: templateMedicationLabel(ibuprofen) })
-      .click();
-    await expectToast(page, /^Medication added$/);
-    // Adding one item keeps the panel open for more.
-    await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: "Close" }).click();
+    await test.step("Select one medication of the expanded template", async () => {
+      const panel = await openTemplates(page, meds);
+      await searchTemplates(page, panel, pair.name);
+      const card = templateCard(panel, pair.name);
+      await expandTemplate(card);
+      await card
+        .getByRole("button", { name: templateMedicationLabel(ibuprofen) })
+        .click();
+      await expectToast(page, /^Medication added$/);
+      // Adding one item keeps the panel open for more.
+      await expect(panel).toBeVisible();
+      await panel.getByRole("button", { name: "Close" }).click();
+    });
 
-    await expect(templatesButton(meds)).toHaveAccessibleName("Templates 1");
-    await expect(meds).toContainText(ibuprofen.display);
-    await expect(meds).not.toContainText(aspirin.display);
-    expect(await listEncounterOrders(patientId, encounterId)).toEqual([]);
+    await test.step("Only that medication is added, and nothing is saved", async () => {
+      await expect(templatesButton(meds)).toHaveAccessibleName("Templates 1");
+      await expect(meds).toContainText(ibuprofen.display);
+      await expect(meds).not.toContainText(aspirin.display);
+      expect(await listEncounterOrders(patientId, encounterId)).toEqual([]);
+    });
   });
 
   test("a Service Request question lists only service-request templates, applies them and saves new ones", async ({
@@ -847,17 +851,27 @@ test.describe("Questionnaire response templates", () => {
       });
 
       await test.step("Deleting a template is refused", async () => {
+        const denied = page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: ACCESS_DENIED });
+        // Wait until the earlier denials close so the check below sees this one.
+        await expect(denied).toHaveCount(0);
         await searchTemplates(page, panel, template.name);
         await deleteTemplateButton(templateCard(panel, template.name)).click();
         const confirm = page.getByRole("alertdialog", {
           name: "Delete Template",
         });
+        const refused = page.waitForResponse(
+          (response) =>
+            response
+              .url()
+              .includes(
+                `/api/v1/questionnaire_response_template/${template.id}/`,
+              ) && response.request().method() === "DELETE",
+        );
         await confirm.getByRole("button", { name: /^Delete/ }).click();
-        await expect(
-          page
-            .locator("li[data-sonner-toast]")
-            .filter({ hasText: ACCESS_DENIED }),
-        ).not.toHaveCount(0);
+        expect((await refused).status()).toBe(403);
+        await expect(denied).toBeVisible();
         expect(
           await findTemplates(template.name, session.headers),
         ).toHaveLength(1);

@@ -136,7 +136,7 @@ test("completes from the bar once every report is final", async ({ page }) => {
     const locationId = await locationIdByName(facilityId);
     const row = page.getByRole("row").filter({ hasText: patientId });
     await page.goto(
-      `/facility/${facilityId}/locations/${locationId}/service_requests`,
+      `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
     );
     await expect(
       page

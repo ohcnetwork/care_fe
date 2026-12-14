@@ -131,38 +131,45 @@ test.describe("View a diagnostic report", () => {
   test("opens the report page from the review card", async ({ page }) => {
     const review = reviewSection(page);
 
-    await openServiceRequest(page, report.order);
-    await expandReview(page, labTest.report);
-    await review
-      .getByRole("link", { name: "View Report", exact: true })
-      .click();
-    await expect(page).toHaveURL(
-      `/facility/${facilityId}/patient/${patientId}/diagnostic_reports/${report.id}`,
-    );
-    const summary = page
-      .locator('[data-slot="card"]')
-      .filter({ hasText: "Category" })
-      .first();
-    await expect(summary).toContainText(labTest.report);
-    await expect(summary).toContainText("CategoryLaboratory");
-    await expect(summary).toContainText("StatusFinal");
-    await expect(summary).toContainText("Requested ByAdmin User");
-    await expect(summary.getByText(CONCLUSION)).toBeVisible();
-    const results = page
-      .locator('[data-slot="card"]')
-      .filter({ has: page.getByText("Test Results", { exact: true }) });
-    await expect(
-      results.getByRole("row").filter({ hasText: labTest.result }),
-    ).toContainText("250");
-    await expect(page.getByRole("link", { name: /^Print/ })).toHaveAttribute(
-      "href",
-      `/facility/${facilityId}/patient/${patientId}/diagnostic_reports/${report.id}/print`,
-    );
+    await test.step("View Report on the review card opens the report page", async () => {
+      await openServiceRequest(page, report.order);
+      await expandReview(page, labTest.report);
+      await review
+        .getByRole("link", { name: "View Report", exact: true })
+        .click();
+      await expect(page).toHaveURL(
+        `/facility/${facilityId}/patient/${patientId}/diagnostic_reports/${report.id}`,
+      );
+    });
 
-    await page.getByRole("button", { name: "Back", exact: true }).click();
-    await expect(requestCard(page, report.order.title)).toBeVisible();
-    await expect(page).toHaveURL(
-      `/facility/${facilityId}/service_requests/${report.order.id}`,
-    );
+    await test.step("The report page shows the summary, the results and Print", async () => {
+      const summary = page
+        .locator('[data-slot="card"]')
+        .filter({ hasText: "Category" })
+        .first();
+      await expect(summary).toContainText(labTest.report);
+      await expect(summary).toContainText("CategoryLaboratory");
+      await expect(summary).toContainText("StatusFinal");
+      await expect(summary).toContainText("Requested ByAdmin User");
+      await expect(summary.getByText(CONCLUSION)).toBeVisible();
+      const results = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByText("Test Results", { exact: true }) });
+      await expect(
+        results.getByRole("row").filter({ hasText: labTest.result }),
+      ).toContainText("250");
+      await expect(page.getByRole("link", { name: /^Print/ })).toHaveAttribute(
+        "href",
+        `/facility/${facilityId}/patient/${patientId}/diagnostic_reports/${report.id}/print`,
+      );
+    });
+
+    await test.step("Back returns to the service request", async () => {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(requestCard(page, report.order.title)).toBeVisible();
+      await expect(page).toHaveURL(
+        `/facility/${facilityId}/service_requests/${report.order.id}`,
+      );
+    });
   });
 });

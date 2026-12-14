@@ -131,23 +131,31 @@ test.describe("Encounter account card", () => {
     const account = await createAccount(facilityId, patientId, {
       name: `E2E Panel account ${faker.string.alphanumeric(8)}`,
     });
-
-    await openEncounter(page, patientId, encounterId);
-    await expect(accountCard(page)).toContainText(account.name);
-    await accountPanelTrigger(page).click();
-
     const panel = accountPanel(page);
-    await expect(
-      panel.getByRole("heading", { name: account.name }),
-    ).toBeVisible();
-    await expect(panel.getByText("Account Details")).toBeVisible();
-    await expect(panel.getByText("Account Summary")).toBeVisible();
 
-    await panel.getByRole("button", { name: "More details" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/billing/account/${account.id}\\?encounterId=${encounterId}`),
-    );
-    await expect(accountField(page, "Account")).toHaveText(account.name);
+    await test.step("Open the encounter's Account panel", async () => {
+      await openEncounter(page, patientId, encounterId);
+      await expect(accountCard(page)).toContainText(account.name);
+      await accountPanelTrigger(page).click();
+    });
+
+    await test.step("The panel shows the open account", async () => {
+      await expect(
+        panel.getByRole("heading", { name: account.name }),
+      ).toBeVisible();
+      await expect(panel.getByText("Account Details")).toBeVisible();
+      await expect(panel.getByText("Account Summary")).toBeVisible();
+    });
+
+    await test.step("More details opens the account", async () => {
+      await panel.getByRole("button", { name: "More details" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/billing/account/${account.id}\\?encounterId=${encounterId}`,
+        ),
+      );
+      await expect(accountField(page, "Account")).toHaveText(account.name);
+    });
   });
 
   test("creates an account from the Account panel when the patient has none", async ({
@@ -210,14 +218,19 @@ test.describe("Encounter account card without Can Create Account", () => {
       "Encounter account nurse",
     );
 
-    await openEncounter(page, patientId, encounterId);
-    await expect(accountCard(page)).toContainText("No account found");
-    await accountPanelTrigger(page).click();
-    const panel = accountPanel(page);
-    await expect(panel.getByText("No active account found")).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Create Account" }),
-    ).toHaveCount(0);
+    await test.step("Open the encounter's Account panel", async () => {
+      await openEncounter(page, patientId, encounterId);
+      await expect(accountCard(page)).toContainText("No account found");
+      await accountPanelTrigger(page).click();
+    });
+
+    await test.step("The panel offers no Create Account", async () => {
+      const panel = accountPanel(page);
+      await expect(panel.getByText("No active account found")).toBeVisible();
+      await expect(
+        panel.getByRole("button", { name: "Create Account" }),
+      ).toHaveCount(0);
+    });
   });
 
   test("a nurse sees Assign This Encounter but cannot save it", async ({
@@ -230,17 +243,22 @@ test.describe("Encounter account card without Can Create Account", () => {
       name: `E2E Nurse encounter account ${faker.string.alphanumeric(8)}`,
     });
 
-    await openEncounter(page, patientId, encounterId);
     const card = accountCard(page);
     const assign = card.getByRole("button", { name: "Assign This Encounter" });
-    await assign.click();
-    await expectToast(page, "You are not authorized to update accounts");
 
-    await page.reload();
-    await expect(card).toContainText(account.name);
-    await expect(assign).toBeVisible();
-    expect(
-      (await getAccount(facilityId, account.id)).primary_encounter?.id,
-    ).toBeUndefined();
+    await test.step("Assign This Encounter is refused", async () => {
+      await openEncounter(page, patientId, encounterId);
+      await assign.click();
+      await expectToast(page, "You are not authorized to update accounts");
+    });
+
+    await test.step("After a reload the account is still not linked", async () => {
+      await page.reload();
+      await expect(card).toContainText(account.name);
+      await expect(assign).toBeVisible();
+      expect(
+        (await getAccount(facilityId, account.id)).primary_encounter?.id,
+      ).toBeUndefined();
+    });
   });
 });

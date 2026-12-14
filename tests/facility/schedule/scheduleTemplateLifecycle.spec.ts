@@ -122,24 +122,28 @@ test("a template card shows its weekdays, sessions, period and the lock of a pri
     end: "16:00",
     slotMinutes: 20,
   });
-  await page.goto(path);
-  await showScheduleMonth(page, schedule.day);
   const card = templateCard(page, schedule.name);
 
-  await expect(card).toContainText("Scheduled for: Mon, Wed, Fri");
-  await expect(card).toContainText(
-    `Valid from ${cardDate(facilityDay(1))} till ${cardDate(facilityDay(3))}`,
-  );
-  const session = card.getByRole("listitem");
-  await expect(session).toHaveCount(1);
-  await expect(session).toContainText(sessionName);
-  await expect(session).toContainText("Appointment|6 slots of 20 mins.");
-  await expect(session).toContainText("2 PM - 4 PM");
+  await test.step("The card shows the weekdays, the period and the session", async () => {
+    await page.goto(path);
+    await showScheduleMonth(page, schedule.day);
+    await expect(card).toContainText("Scheduled for: Mon, Wed, Fri");
+    await expect(card).toContainText(
+      `Valid from ${cardDate(facilityDay(1))} till ${cardDate(facilityDay(3))}`,
+    );
+    const session = card.getByRole("listitem");
+    await expect(session).toHaveCount(1);
+    await expect(session).toContainText(sessionName);
+    await expect(session).toContainText("Appointment|6 slots of 20 mins.");
+    await expect(session).toContainText("2 PM - 4 PM");
+  });
 
-  await templateLockIcon(card).hover();
-  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
-    "This schedule is private",
-  );
+  await test.step("The lock says the template is private", async () => {
+    await templateLockIcon(card).hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
+      "This schedule is private",
+    );
+  });
 });
 
 test("renames a template and makes it public, which removes its lock", async ({
@@ -212,26 +216,30 @@ test("refuses a new period that leaves out a booked slot", async ({
     until: facilityDay(5),
   });
   await bookOn(request, schedule, facilityDay(3));
-  await page.goto(path);
-  await showScheduleMonth(page, schedule.day);
 
-  const sheet = await openEditTemplateSheet(page, schedule.name);
-  await fillValidPeriod(page, sheet, facilityDay(1), facilityDay(2));
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await test.step("A period that ends before the booked day is refused", async () => {
+    await page.goto(path);
+    await showScheduleMonth(page, schedule.day);
+    const sheet = await openEditTemplateSheet(page, schedule.name);
+    await fillValidPeriod(page, sheet, facilityDay(1), facilityDay(2));
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
+    await expectToast(
+      page,
+      "Cannot modify schedule validity as it would exclude some allocated slots. Old range has 1 allocated slots while new range has 0 allocated slots.",
+    );
+    await closeEditTemplateSheet(page);
+  });
 
-  await expectToast(
-    page,
-    "Cannot modify schedule validity as it would exclude some allocated slots. Old range has 1 allocated slots while new range has 0 allocated slots.",
-  );
-  await closeEditTemplateSheet(page);
-  await page.reload();
-  await showScheduleMonth(page, schedule.day);
-  await expect(templateCard(page, schedule.name)).toContainText(
-    `till ${cardDate(facilityDay(5))}`,
-  );
-  expect(
-    (await readSchedule(request, schedule.facilityId, schedule.id)).valid_to,
-  ).toContain(facilityDay(5));
+  await test.step("After a reload the template keeps its period", async () => {
+    await page.reload();
+    await showScheduleMonth(page, schedule.day);
+    await expect(templateCard(page, schedule.name)).toContainText(
+      `till ${cardDate(facilityDay(5))}`,
+    );
+    expect(
+      (await readSchedule(request, schedule.facilityId, schedule.id)).valid_to,
+    ).toContain(facilityDay(5));
+  });
 });
 
 test("adds a session, then removes sessions until none is left", async ({
@@ -316,6 +324,7 @@ test("refuses a session that overlaps another and removing a session with future
   request,
 }) => {
   const { schedule, sessionName, path } = await practitionerTemplate(request);
+  const touchingSession = `Touching session ${faker.string.alphanumeric(6)}`;
   await page.goto(path);
   await showScheduleMonth(page, schedule.day);
   const sheet = await openEditTemplateSheet(page, schedule.name);
@@ -323,7 +332,7 @@ test("refuses a session that overlaps another and removing a session with future
   await test.step("A session that starts when another ends overlaps it", async () => {
     await sheet.getByRole("button", { name: "Add another session" }).click();
     await fillSession(sheet, {
-      title: "Touching session",
+      title: touchingSession,
       start: "10:00",
       end: "11:00",
       slotMinutes: 15,
@@ -339,12 +348,12 @@ test("refuses a session that overlaps another and removing a session with future
     // The new session form stays open with its values.
     await expect(
       sheet.getByRole("textbox", { name: "Session Title *" }),
-    ).toHaveValue("Touching session");
+    ).toHaveValue(touchingSession);
     await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(
       sheet.getByRole("textbox", { name: "Session Title *" }),
     ).toHaveCount(0);
-    await expect(sheet.getByText("Touching session")).toHaveCount(0);
+    await expect(sheet.getByText(touchingSession)).toHaveCount(0);
   });
 
   await test.step("A session with a future booking stays", async () => {
@@ -360,6 +369,9 @@ test("refuses a session that overlaps another and removing a session with future
     );
     // The sheet stays open after a reload: its template is in the URL.
     await page.reload();
+    // The reload opens the calendar on the current month again, and the
+    // sheet shows only while its template's card is listed.
+    await showScheduleMonth(page, schedule.day);
     await expect(
       editTemplateSheet(page).getByText(sessionName, { exact: true }),
     ).toBeVisible();
@@ -377,31 +389,34 @@ test("deletes a template and keeps the practitioner's exceptions", async ({
     { resourceType: "practitioner", resourceId: practitioner.id },
     { reason, validFrom: facilityDay(1), startTime: "12:00", endTime: "13:00" },
   );
-  await page.goto(path);
-  await showScheduleMonth(page, schedule.day);
 
-  const sheet = await openEditTemplateSheet(page, schedule.name);
-  await sheet.getByRole("button", { name: "Delete", exact: true }).click();
-  const dialog = confirmRemovalDialog(page);
-  await expect(dialog.getByRole("alert")).toContainText(
-    "This will permanently remove the scheduled template and cannot be undone",
-  );
-  await dialog.getByRole("button", { name: /^Delete/ }).click();
+  await test.step("Delete removes the template after confirming", async () => {
+    await page.goto(path);
+    await showScheduleMonth(page, schedule.day);
+    const sheet = await openEditTemplateSheet(page, schedule.name);
+    await sheet.getByRole("button", { name: "Delete", exact: true }).click();
+    const dialog = confirmRemovalDialog(page);
+    await expect(dialog.getByRole("alert")).toContainText(
+      "This will permanently remove the scheduled template and cannot be undone",
+    );
+    await dialog.getByRole("button", { name: /^Delete/ }).click();
+    await expectToast(page, "Template has been deleted");
+    // The sheet belongs to the card, so it goes with the template.
+    await expect(sheet).toBeHidden();
+    await expect(templateCard(page, schedule.name)).toHaveCount(0);
+    await expect(
+      page.getByText("No schedule templates found for this month.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
 
-  await expectToast(page, "Template has been deleted");
-  // The sheet belongs to the card, so it goes with the template.
-  await expect(sheet).toBeHidden();
-  await expect(templateCard(page, schedule.name)).toHaveCount(0);
-  await expect(
-    page.getByText("No schedule templates found for this month.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  await showScheduleTab(page, "Exceptions");
-  await expect(exceptionCard(page, reason)).toContainText(
-    `12 PM - 1 PM on ${cardDate(facilityDay(1))}`,
-  );
+  await test.step("The practitioner's exception stays", async () => {
+    await showScheduleTab(page, "Exceptions");
+    await expect(exceptionCard(page, reason)).toContainText(
+      `12 PM - 1 PM on ${cardDate(facilityDay(1))}`,
+    );
+  });
 });
 
 test("refuses to delete a template with future bookings", async ({
@@ -410,23 +425,27 @@ test("refuses to delete a template with future bookings", async ({
 }) => {
   const { schedule, path } = await practitionerTemplate(request);
   await bookOn(request, schedule, facilityDay(2));
-  await page.goto(path);
-  await showScheduleMonth(page, schedule.day);
 
-  const sheet = await openEditTemplateSheet(page, schedule.name);
-  await sheet.getByRole("button", { name: "Delete", exact: true }).click();
-  await confirmRemovalDialog(page)
-    .getByRole("button", { name: /^Delete/ })
-    .click();
+  await test.step("Deleting the template is refused", async () => {
+    await page.goto(path);
+    await showScheduleMonth(page, schedule.day);
+    const sheet = await openEditTemplateSheet(page, schedule.name);
+    await sheet.getByRole("button", { name: "Delete", exact: true }).click();
+    await confirmRemovalDialog(page)
+      .getByRole("button", { name: /^Delete/ })
+      .click();
+    await expectToast(
+      page,
+      "Cannot delete schedule as there are future bookings associated with it",
+    );
+    await closeEditTemplateSheet(page);
+  });
 
-  await expectToast(
-    page,
-    "Cannot delete schedule as there are future bookings associated with it",
-  );
-  await closeEditTemplateSheet(page);
-  await page.reload();
-  await showScheduleMonth(page, schedule.day);
-  await expect(templateCard(page, schedule.name)).toBeVisible();
+  await test.step("After a reload the template is still listed", async () => {
+    await page.reload();
+    await showScheduleMonth(page, schedule.day);
+    await expect(templateCard(page, schedule.name)).toBeVisible();
+  });
 });
 
 test("a calendar day shows its sessions and exceptions, and links to its appointments", async ({
@@ -446,43 +465,48 @@ test("a calendar day shows its sessions and exceptions, and links to its appoint
     { resourceType: "practitioner", resourceId: practitioner.id },
     { reason, validFrom: day, startTime: "09:30", endTime: "10:00" },
   );
-  await page.goto(path);
 
-  const popup = await openCalendarDay(page, day);
-  await expect(
-    popup.getByRole("heading", { name: schedule.name, level: 3 }),
-  ).toBeVisible();
-  await expect(popup.getByRole("heading", { level: 4 })).toHaveText(
-    sessionName,
-  );
-  await expect(popup).toContainText("Appointment|9 AM - 10 AM");
-  await expect(popup).toContainText("4 slots 2 slots of 15 mins.");
-  await expect(popup).toContainText(`Exception: ${reason}`);
-  await expect(popup).toContainText("9:30 AM-10 AM");
-  await expect(
-    popup.getByRole("button", { name: "Add Exception", exact: true }),
-  ).toBeVisible();
+  const popup =
+    await test.step("The day shows its session and exception", async () => {
+      await page.goto(path);
+      const dayPopup = await openCalendarDay(page, day);
+      await expect(
+        dayPopup.getByRole("heading", { name: schedule.name, level: 3 }),
+      ).toBeVisible();
+      await expect(dayPopup.getByRole("heading", { level: 4 })).toHaveText(
+        sessionName,
+      );
+      await expect(dayPopup).toContainText("Appointment|9 AM - 10 AM");
+      await expect(dayPopup).toContainText("4 slots 2 slots of 15 mins.");
+      await expect(dayPopup).toContainText(`Exception: ${reason}`);
+      await expect(dayPopup).toContainText("9:30 AM-10 AM");
+      await expect(
+        dayPopup.getByRole("button", { name: "Add Exception", exact: true }),
+      ).toBeVisible();
+      return dayPopup;
+    });
 
-  await popup
-    .getByRole("link", { name: "View 2 scheduled appointments" })
-    .click();
-
-  await expect(page).toHaveURL(
-    (url) =>
-      url.pathname === `/facility/${schedule.facilityId}/appointments` &&
-      url.searchParams.get("practitioners") === practitioner.id &&
-      url.searchParams.get("date_from") === day &&
-      url.searchParams.get("date_to") === day,
-  );
-  for (const patientId of [first.patientId, second]) {
-    await expect(
-      page.getByRole("heading", {
-        name: (await readPatient(request, patientId)).name,
-        level: 3,
-      }),
-    ).toBeVisible();
-  }
-  expect(await slotAllocated(request, schedule, first.slot.id)).toBe(2);
+  await test.step("The appointments link lists the day's bookings", async () => {
+    await popup
+      .getByRole("link", { name: "View 2 scheduled appointments" })
+      .click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `/facility/${schedule.facilityId}/appointments` &&
+        url.searchParams.get("practitioners") === practitioner.id &&
+        url.searchParams.get("date_from") === day &&
+        url.searchParams.get("date_to") === day,
+    );
+    for (const patientId of [first.patientId, second]) {
+      await expect(
+        page.getByRole("heading", {
+          name: (await readPatient(request, patientId)).name,
+          level: 3,
+        }),
+      ).toBeVisible();
+    }
+    expect(await slotAllocated(request, schedule, first.slot.id)).toBe(2);
+  });
 });
 
 test("a past day offers no exception, and a day without sessions lists none", async ({
@@ -494,22 +518,26 @@ test("a past day offers no exception, and a day without sessions lists none", as
     day,
     until: day,
   });
-  await page.goto(path);
 
-  const past = await openCalendarDay(page, facilityDay(-1));
-  await expect(
-    past.getByRole("button", { name: "Add Exception", exact: true }),
-  ).toHaveCount(0);
-  await expect(past.getByRole("heading")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(past).toBeHidden();
+  await test.step("A past day offers no exception", async () => {
+    await page.goto(path);
+    const past = await openCalendarDay(page, facilityDay(-1));
+    await expect(
+      past.getByRole("button", { name: "Add Exception", exact: true }),
+    ).toHaveCount(0);
+    await expect(past.getByRole("heading")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(past).toBeHidden();
+  });
 
-  const empty = await openCalendarDay(page, facilityDay(3));
-  await expect(
-    empty.getByRole("button", { name: "Add Exception", exact: true }),
-  ).toBeVisible();
-  await expect(empty.getByRole("heading", { name: schedule.name })).toHaveCount(
-    0,
-  );
-  await expect(scheduleButton(page, "Create Template")).toBeVisible();
+  await test.step("A day without sessions lists none", async () => {
+    const empty = await openCalendarDay(page, facilityDay(3));
+    await expect(
+      empty.getByRole("button", { name: "Add Exception", exact: true }),
+    ).toBeVisible();
+    await expect(
+      empty.getByRole("heading", { name: schedule.name }),
+    ).toHaveCount(0);
+    await expect(scheduleButton(page, "Create Template")).toBeVisible();
+  });
 });

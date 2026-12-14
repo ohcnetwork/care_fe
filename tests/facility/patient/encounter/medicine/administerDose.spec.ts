@@ -217,18 +217,23 @@ test.describe("Administer a dose", () => {
       });
     }
 
-    await openChart(page);
-    const row = chartRow(page, MEDICINES.senna.display);
-    await expect(row.getByRole("button", { name: DOSE_TIME })).toHaveCount(3);
-    // Green for given, yellow for in progress, red for anything else.
-    for (const dose of doses) {
-      const button = row.getByRole("button", {
-        name: doseLabel(dose.at),
-        exact: true,
-      });
-      await expect(button).toHaveClass(dose.colour);
-      await expectInSlotColumn(page, button, SLOT_LABELS.afternoon);
-    }
+    await test.step("Open the administration chart", async () => {
+      await openChart(page);
+    });
+
+    await test.step("Each dose has its status colour in the afternoon slot", async () => {
+      const row = chartRow(page, MEDICINES.senna.display);
+      await expect(row.getByRole("button", { name: DOSE_TIME })).toHaveCount(3);
+      // Green for given, yellow for in progress, red for anything else.
+      for (const dose of doses) {
+        const button = row.getByRole("button", {
+          name: doseLabel(dose.at),
+          exact: true,
+        });
+        await expect(button).toHaveClass(dose.colour);
+        await expectInSlotColumn(page, button, SLOT_LABELS.afternoon);
+      }
+    });
   });
 
   test("a medicine prescribed twice administers the chosen entry and dose level", async ({
@@ -347,8 +352,14 @@ test.describe("Administer a dose", () => {
       page,
     }) => {
       await setEncounterStatus(encounterId, "completed");
-      await openChart(page);
-      await expectReadOnlyChart(page);
+
+      await test.step("Open the completed encounter's chart", async () => {
+        await openChart(page);
+      });
+
+      await test.step("The chart has no Administer or status menu", async () => {
+        await expectReadOnlyChart(page);
+      });
     });
   });
 });

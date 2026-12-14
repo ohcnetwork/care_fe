@@ -258,27 +258,35 @@ test.describe("Update or retire an observation definition", () => {
       page,
     }) => {
       const seeded = await createObservationDefinition(facilityId);
-      await page.goto(`${listPath(facilityId)}/${seeded.slug}/edit`);
-      await expect(
-        page.getByRole("heading", { name: "Edit Observation Definition" }),
-      ).toBeVisible();
-      await page
-        .getByRole("textbox", { name: "Title" })
-        .fill(`${seeded.title} ${faker.word.noun()}`);
-      const saved = page.waitForResponse(
-        (response) =>
-          response.url().includes(`/observation_definition/${seeded.slug}/`) &&
-          response.request().method() === "PUT",
-      );
-      await page.getByRole("button", { name: "Save", exact: true }).click();
-      expect((await saved).status()).toBe(403);
-      await expectToast(page, "Access Denied to Observation Definition");
-      await expect(page).toHaveURL(
-        `${listPath(facilityId)}/${seeded.slug}/edit`,
-      );
-      expect(
-        (await getObservationDefinition(facilityId, seeded.slug)).title,
-      ).toBe(seeded.title);
+
+      await test.step("Open the edit form and change the title", async () => {
+        await page.goto(`${listPath(facilityId)}/${seeded.slug}/edit`);
+        await expect(
+          page.getByRole("heading", { name: "Edit Observation Definition" }),
+        ).toBeVisible();
+        await page
+          .getByRole("textbox", { name: "Title" })
+          .fill(`${seeded.title} ${faker.word.noun()}`);
+      });
+
+      await test.step("Save is refused and the title is unchanged", async () => {
+        const saved = page.waitForResponse(
+          (response) =>
+            response
+              .url()
+              .includes(`/observation_definition/${seeded.slug}/`) &&
+            response.request().method() === "PUT",
+        );
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        expect((await saved).status()).toBe(403);
+        await expectToast(page, "Access Denied to Observation Definition");
+        await expect(page).toHaveURL(
+          `${listPath(facilityId)}/${seeded.slug}/edit`,
+        );
+        expect(
+          (await getObservationDefinition(facilityId, seeded.slug)).title,
+        ).toBe(seeded.title);
+      });
     });
   });
 });

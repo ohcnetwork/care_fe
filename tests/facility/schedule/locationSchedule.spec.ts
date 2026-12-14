@@ -147,27 +147,34 @@ test("creates a location's schedule template, and its booking shows on the locat
     resourceType: "location",
     resourceId: location.id,
   };
-  await page.goto(locationSchedulePath(facilityId, location.id));
-  await createTemplateOnPage(page, resource, day);
+
+  await test.step("Create a template on the location's schedule", async () => {
+    await page.goto(locationSchedulePath(facilityId, location.id));
+    await createTemplateOnPage(page, resource, day);
+  });
 
   const { appointment, patientName } = await bookFirstSlot(
     request,
     resource,
     day,
   );
-  await page.goto(
-    `/facility/${facilityId}/locations/${location.id}/appointments?date_from=${day}&date_to=${day}`,
-  );
-  // A location's page has no Practitioners filter.
-  await expect(
-    page.getByRole("combobox", { name: "Select Practitioners" }),
-  ).toHaveCount(0);
-  await page.getByRole("heading", { name: patientName, level: 3 }).click();
 
-  await expect(page).toHaveURL(
-    `/facility/${facilityId}/locations/${location.id}/appointments/${appointment.id}`,
-  );
-  await expect(getCardByTitle(page, /^Location$/)).toContainText(location.name);
+  await test.step("The booking opens from the location's appointments", async () => {
+    await page.goto(
+      `/facility/${facilityId}/locations/${location.id}/appointments?date_from=${day}&date_to=${day}`,
+    );
+    // A location's page has no Practitioners filter.
+    await expect(
+      page.getByRole("combobox", { name: "Select Practitioners" }),
+    ).toHaveCount(0);
+    await page.getByRole("heading", { name: patientName, level: 3 }).click();
+    await expect(page).toHaveURL(
+      `/facility/${facilityId}/locations/${location.id}/appointments/${appointment.id}`,
+    );
+    await expect(getCardByTitle(page, /^Location$/)).toContainText(
+      location.name,
+    );
+  });
 });
 
 test("creates a healthcare service's schedule template, and its booking shows on the service's appointments", async ({
@@ -183,23 +190,28 @@ test("creates a healthcare service's schedule template, and its booking shows on
     resourceType: "healthcare_service",
     resourceId: service.id,
   };
-  await page.goto(serviceSchedulePath(facilityId, service.id));
-  await createTemplateOnPage(page, resource, day);
+
+  await test.step("Create a template on the service's schedule", async () => {
+    await page.goto(serviceSchedulePath(facilityId, service.id));
+    await createTemplateOnPage(page, resource, day);
+  });
 
   const { appointment, patientName } = await bookFirstSlot(
     request,
     resource,
     day,
   );
-  await page.goto(
-    `/facility/${facilityId}/services/${service.id}/appointments?date_from=${day}&date_to=${day}`,
-  );
-  await page.getByRole("heading", { name: patientName, level: 3 }).click();
 
-  await expect(page).toHaveURL(
-    `/facility/${facilityId}/services/${service.id}/appointments/${appointment.id}`,
-  );
-  await expect(getCardByTitle(page, /^Healthcare Service$/)).toContainText(
-    service.name,
-  );
+  await test.step("The booking opens from the service's appointments", async () => {
+    await page.goto(
+      `/facility/${facilityId}/services/${service.id}/appointments?date_from=${day}&date_to=${day}`,
+    );
+    await page.getByRole("heading", { name: patientName, level: 3 }).click();
+    await expect(page).toHaveURL(
+      `/facility/${facilityId}/services/${service.id}/appointments/${appointment.id}`,
+    );
+    await expect(getCardByTitle(page, /^Healthcare Service$/)).toContainText(
+      service.name,
+    );
+  });
 });

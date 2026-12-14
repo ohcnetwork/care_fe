@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import { deviceUrl, pickCalendarDate } from "tests/helper/devices";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { createDevice } from "tests/helper/facilitySeed";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -50,7 +50,7 @@ async function addRecord(page: Page, note: string, date?: Date) {
   if (date) await pickCalendarDate(page, serviceDateTrigger(sheet), date);
   await notesField(sheet).fill(note);
   await sheet.getByRole("button", { name: "Save" }).click();
-  await expectToast(page, "Service record added successfully");
+  await expectAndDismissToast(page, "Service record added successfully");
   await expect(sheet).toBeHidden();
 }
 

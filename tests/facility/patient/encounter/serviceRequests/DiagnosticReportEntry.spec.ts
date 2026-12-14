@@ -229,7 +229,7 @@ test.describe("Enter diagnostic report results", () => {
 
     await test.step("The request opens from the lab's list", async () => {
       await page.goto(
-        `/facility/${facilityId}/locations/${locationId}/service_requests`,
+        `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
       );
       // Each row shows the patient's id under the name.
       await page

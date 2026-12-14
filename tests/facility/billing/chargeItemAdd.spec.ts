@@ -153,25 +153,32 @@ test.describe("Add charge items from the account", () => {
       account.id,
       "charge_items",
     );
-    await panel.getByRole("button", { name: "Add Charge Items" }).click();
     const sheet = page.getByRole("dialog", { name: "Add Charge Items" });
     const addItems = sheet.getByRole("button", { name: /^Add Items/ });
-    await expect(addItems).toBeDisabled();
 
-    await searchAndPickDefinition(page, sheet, definition.title);
-    await expect(addItems).toBeEnabled();
-    await chargeItemRow(sheet, definition.title)
-      .getByRole("button")
-      .last()
-      .click();
-    await expect(sheet.getByText("Selected items")).toBeHidden();
-    await expect(addItems).toBeDisabled();
+    await test.step("Add Items is disabled until a definition is picked", async () => {
+      await panel.getByRole("button", { name: "Add Charge Items" }).click();
+      await expect(addItems).toBeDisabled();
+      await searchAndPickDefinition(page, sheet, definition.title);
+      await expect(addItems).toBeEnabled();
+    });
 
-    await searchAndPickDefinition(page, sheet, definition.title);
-    await sheet.getByRole("button", { name: /^Cancel/ }).click();
-    await expect(sheet).toBeHidden();
-    await expect(panel.getByText("No charge items found")).toBeVisible();
-    expect(await listChargeItems(facilityId, account.id)).toHaveLength(0);
+    await test.step("Removing the only item disables Add Items again", async () => {
+      await chargeItemRow(sheet, definition.title)
+        .getByRole("button")
+        .last()
+        .click();
+      await expect(sheet.getByText("Selected items")).toBeHidden();
+      await expect(addItems).toBeDisabled();
+    });
+
+    await test.step("Cancel closes the sheet and adds nothing", async () => {
+      await searchAndPickDefinition(page, sheet, definition.title);
+      await sheet.getByRole("button", { name: /^Cancel/ }).click();
+      await expect(sheet).toBeHidden();
+      await expect(panel.getByText("No charge items found")).toBeVisible();
+      expect(await listChargeItems(facilityId, account.id)).toHaveLength(0);
+    });
   });
 
   for (const closed of [
@@ -195,22 +202,25 @@ test.describe("Add charge items from the account", () => {
         account.id,
         "charge_items",
       );
-      // The toolbar has loaded once Print Charge Items shows.
-      await expect(
-        panel.getByRole("link", { name: /Print Charge Items/ }),
-      ).toBeVisible();
-      await expect(
-        panel.getByRole("button", { name: "Quick Add", exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        panel.getByRole("button", { name: /Add Charge Items/ }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: /Advance\/Receipt/ }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("link", { name: /Create Invoice/ }),
-      ).toHaveCount(0);
+
+      await test.step("Neither the tab nor the header offers to add or bill", async () => {
+        // The toolbar has loaded once Print Charge Items shows.
+        await expect(
+          panel.getByRole("link", { name: /Print Charge Items/ }),
+        ).toBeVisible();
+        await expect(
+          panel.getByRole("button", { name: "Quick Add", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("button", { name: /Add Charge Items/ }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: /Advance\/Receipt/ }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("link", { name: /Create Invoice/ }),
+        ).toHaveCount(0);
+      });
     });
   }
 });

@@ -97,26 +97,30 @@ test.describe("Facility value set visibility", () => {
       test(`${role} gets no Create ValueSet and no Customize`, async ({
         page,
       }) => {
-        await page.goto(valuesetsPath(facilityId));
-        await expect(
-          page.getByRole("heading", { name: "ValueSets", level: 1 }),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("tab", { name: "This facility" }),
-        ).toHaveAttribute("aria-selected", "true");
-        await expect(
-          page.getByRole("link", { name: "Create ValueSet" }),
-        ).toHaveCount(0);
+        await test.step("The facility list offers no Create ValueSet", async () => {
+          await page.goto(valuesetsPath(facilityId));
+          await expect(
+            page.getByRole("heading", { name: "ValueSets", level: 1 }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("tab", { name: "This facility" }),
+          ).toHaveAttribute("aria-selected", "true");
+          await expect(
+            page.getByRole("link", { name: "Create ValueSet" }),
+          ).toHaveCount(0);
+        });
 
-        await page.getByRole("tab", { name: "Shared catalogue" }).click();
-        const row = await searchValueSets(page, "Nutrients");
-        await expect(row).toHaveCount(1);
-        await expect(
-          row.getByRole("button", { name: "Preview" }),
-        ).toBeVisible();
-        await expect(row.getByRole("link", { name: "Customize" })).toHaveCount(
-          0,
-        );
+        await test.step("The shared catalogue offers Preview but no Customize", async () => {
+          await page.getByRole("tab", { name: "Shared catalogue" }).click();
+          const row = await searchValueSets(page, "Nutrients");
+          await expect(row).toHaveCount(1);
+          await expect(
+            row.getByRole("button", { name: "Preview" }),
+          ).toBeVisible();
+          await expect(
+            row.getByRole("link", { name: "Customize" }),
+          ).toHaveCount(0);
+        });
       });
     });
   }

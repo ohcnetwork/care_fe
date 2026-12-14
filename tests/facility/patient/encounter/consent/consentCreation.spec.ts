@@ -69,7 +69,20 @@ test.describe("Consent Creation", () => {
   }) => {
     await openAddConsentSheet(page);
 
+    const created = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        /\/api\/v1\/patient\/[^/]+\/consent\/$/.test(
+          new URL(request.url()).pathname,
+        ),
+    );
     await clickSave(page);
+    // The form fills in the time it opened for Consent Given On and Consent
+    // Valid From, and leaves Consent Valid Until empty.
+    const saved = (await created).postDataJSON() as {
+      date: string;
+      period: { start: string };
+    };
     await expectToast(page, /consent created successfully/i);
 
     // Click See Details on the newest card
@@ -80,18 +93,16 @@ test.describe("Consent Creation", () => {
     await expect(
       page.getByRole("heading", { name: "Consent Details" }),
     ).toBeVisible();
-    // The form fills in the current date and time for Consent Given On and
-    // Consent Valid From, and leaves Consent Valid Until empty.
-    const today = format(new Date(), "MMMM d, yyyy");
     // Valid Period has two spaces after the comma; a RegExp does not
     // collapse whitespace as a string does.
-    const nowOnDetails = `${today} ,\\s+\\d{1,2}:\\d{2} [AP]M`;
+    const shownOn = (iso: string) =>
+      `${format(new Date(iso), "MMMM d, yyyy")} ,\\s+\\d{1,2}:\\d{2} [AP]M`;
     await expect(consentDetailValue(page, "Category")).toHaveText("Treatment");
     await expect(consentDetailValue(page, "Consent Given On")).toHaveText(
-      new RegExp(`^${nowOnDetails}$`),
+      new RegExp(`^${shownOn(saved.date)}$`),
     );
     await expect(consentDetailValue(page, "Valid Period")).toHaveText(
-      new RegExp(`^${nowOnDetails} - N/A$`),
+      new RegExp(`^${shownOn(saved.period.start)} - N/A$`),
     );
     await expect(consentDetailValue(page, "Decision")).toHaveText("Permitted");
     await expect(consentDetailValue(page, "Status")).toHaveText("Active");

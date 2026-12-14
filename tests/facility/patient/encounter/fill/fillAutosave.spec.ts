@@ -366,42 +366,49 @@ test.describe("Fill page local autosave", () => {
       }
     });
 
-    await page.goto(fillUrl);
-    const airEntry = questionBlock(page, "Is bilateral air entry present?");
-    await airEntry.getByRole("radio", { name: "no", exact: true }).click();
-    await questionBlock(page, "Select Modality")
-      .getByRole("radio", { name: "invasive", exact: true })
-      .click();
     const textInput = questionBlock(
       page,
       "Note on Bilateral Air Entry",
     ).getByRole("textbox");
-    await textInput.fill(note);
-    await expect(
-      page.getByRole("tab", { name: /Questionnaire/ }),
-    ).toContainText("Draft");
-
-    await page.reload();
-    const prompt = page.getByText(/unsaved entry from/i);
-    await expect(prompt).toBeVisible();
     const save = page.getByRole("button", { name: "Save Changes" });
-    await save.click();
-    await expectToast(
-      page,
-      "Resume or discard the recovered draft before saving.",
-    );
-    await expect(prompt).toBeVisible();
-    await expect(page).toHaveURL(fillUrl);
-    expect(submissions).toHaveLength(0);
-    expect(await listResponses(patientId)).toHaveLength(0);
 
-    await page.getByRole("button", { name: "Resume", exact: true }).click();
-    await expect(textInput).toHaveValue(note);
-    await save.click();
-    await expectToast(page, "Questionnaire submitted successfully");
-    await page.waitForURL(/\/updates$/);
-    expect(submissions).toHaveLength(1);
-    expect(await listResponses(patientId)).toHaveLength(1);
+    await test.step("Answer the form until it keeps a draft", async () => {
+      await page.goto(fillUrl);
+      const airEntry = questionBlock(page, "Is bilateral air entry present?");
+      await airEntry.getByRole("radio", { name: "no", exact: true }).click();
+      await questionBlock(page, "Select Modality")
+        .getByRole("radio", { name: "invasive", exact: true })
+        .click();
+      await textInput.fill(note);
+      await expect(
+        page.getByRole("tab", { name: /Questionnaire/ }),
+      ).toContainText("Draft");
+    });
+
+    await test.step("Save is blocked while the recovered draft is pending", async () => {
+      await page.reload();
+      const prompt = page.getByText(/unsaved entry from/i);
+      await expect(prompt).toBeVisible();
+      await save.click();
+      await expectToast(
+        page,
+        "Resume or discard the recovered draft before saving.",
+      );
+      await expect(prompt).toBeVisible();
+      await expect(page).toHaveURL(fillUrl);
+      expect(submissions).toHaveLength(0);
+      expect(await listResponses(patientId)).toHaveLength(0);
+    });
+
+    await test.step("Resume restores the answer and Save submits it", async () => {
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
+      await expect(textInput).toHaveValue(note);
+      await save.click();
+      await expectToast(page, "Questionnaire submitted successfully");
+      await page.waitForURL(/\/updates$/);
+      expect(submissions).toHaveLength(1);
+      expect(await listResponses(patientId)).toHaveLength(1);
+    });
   });
 
   test("leaving with unsaved changes asks before discarding them", async ({
@@ -411,37 +418,46 @@ test.describe("Fill page local autosave", () => {
       await createQuestionnaireEncounter(getFacilityId());
     const form = await createResponseForm();
     const updatesUrl = `/facility/${getFacilityId()}/patient/${patientId}/encounter/${encounterId}/updates`;
-    await page.goto(updatesUrl);
-    await page
-      .getByRole("region", { name: "Quick Actions" })
-      .getByRole("button", { name: "Forms" })
-      .click();
-    const forms = page.getByRole("dialog", { name: "Forms", exact: true });
-    await forms.getByPlaceholder("Search Forms").fill(form.title);
-    await forms.getByRole("option", { name: form.title }).click();
-    await expect(
-      page.getByRole("heading", { name: form.title, level: 2 }),
-    ).toBeVisible();
+
+    await test.step("Open the form from Forms", async () => {
+      await page.goto(updatesUrl);
+      await page
+        .getByRole("region", { name: "Quick Actions" })
+        .getByRole("button", { name: "Forms" })
+        .click();
+      const forms = page.getByRole("dialog", { name: "Forms", exact: true });
+      await forms.getByPlaceholder("Search Forms").fill(form.title);
+      await forms.getByRole("option", { name: form.title }).click();
+      await expect(
+        page.getByRole("heading", { name: form.title, level: 2 }),
+      ).toBeVisible();
+    });
+
     const fillUrl = page.url();
     const input = questionBlock(page, "Chief complaint").getByRole("textbox");
-    await input.fill("Typed but not saved");
 
-    // Browser back is an in-app navigation, so the router asks first.
-    const dismissed = page.waitForEvent("dialog");
-    await page.evaluate(() => window.history.back());
-    const leave = await dismissed;
-    expect(leave.type()).toBe("confirm");
-    expect(leave.message()).toBe(
-      "You have unsaved changes. Are you sure you want to leave?",
-    );
-    await leave.dismiss();
-    await expect(page).toHaveURL(fillUrl);
-    await expect(input).toHaveValue("Typed but not saved");
+    await test.step("Dismissing the leave prompt keeps the answer", async () => {
+      await input.fill("Typed but not saved");
 
-    const accepted = page.waitForEvent("dialog");
-    await page.evaluate(() => window.history.back());
-    await (await accepted).accept();
-    await expect(page).toHaveURL(updatesUrl);
-    expect(await listResponses(patientId)).toHaveLength(0);
+      // Browser back is an in-app navigation, so the router asks first.
+      const dismissed = page.waitForEvent("dialog");
+      await page.evaluate(() => window.history.back());
+      const leave = await dismissed;
+      expect(leave.type()).toBe("confirm");
+      expect(leave.message()).toBe(
+        "You have unsaved changes. Are you sure you want to leave?",
+      );
+      await leave.dismiss();
+      await expect(page).toHaveURL(fillUrl);
+      await expect(input).toHaveValue("Typed but not saved");
+    });
+
+    await test.step("Accepting the leave prompt leaves without saving", async () => {
+      const accepted = page.waitForEvent("dialog");
+      await page.evaluate(() => window.history.back());
+      await (await accepted).accept();
+      await expect(page).toHaveURL(updatesUrl);
+      expect(await listResponses(patientId)).toHaveLength(0);
+    });
   });
 });

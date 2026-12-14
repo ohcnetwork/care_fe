@@ -1,4 +1,5 @@
 import { expect, type Page, type Response } from "@playwright/test";
+import Decimal from "decimal.js";
 import { apiList, apiRequest } from "tests/helper/api";
 import {
   createPayment,
@@ -236,6 +237,10 @@ export async function billViaUi(
       facilityId,
       page.getByRole("button", { name: /^Issue Invoice/ }),
     );
+    // The page issues the invoice after creating it, then opens Collect Payment.
+    await expect(
+      page.getByRole("dialog", { name: "Collect Payment" }),
+    ).toBeVisible();
   }
   const dispenses = await listOrderDispenses(dispenseOrderId, locationId);
   const [invoiceId] = invoicesOf(dispenses).keys();
@@ -254,11 +259,10 @@ export async function payInvoiceInFull(
   opts: { balance?: boolean } = {},
 ): Promise<InvoiceRead> {
   const invoice = await getInvoice(facilityId, invoiceId);
-  const due =
-    Number(invoice.total_gross) -
-    Number(invoice.total_payments) +
-    Number(invoice.total_credit_notes);
-  if (due > 0) {
+  const due = new Decimal(invoice.total_gross)
+    .minus(invoice.total_payments)
+    .plus(invoice.total_credit_notes);
+  if (due.gt(0)) {
     await createPayment(facilityId, {
       accountId: invoice.account.id,
       amount: due.toFixed(2),
