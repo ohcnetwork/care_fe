@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -35,7 +36,6 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
-import { DetectedIssueFormRecords } from "@/components/DetectedIssue/DetectedIssueFormRecords";
 import { invalidateDetectedIssues } from "@/components/DetectedIssue/detectedIssueQueries";
 import {
   DetectedIssuePickedRecord,
@@ -297,16 +297,66 @@ export function DetectedIssueFormDialog({
               )}
             />
             {!issue && (
-              <DetectedIssueFormRecords
-                records={records}
-                disabled={isPending}
-                onLink={() => setPicking(true)}
-                onUnlink={(record) =>
-                  setRecords((current) =>
-                    current.filter((item) => item !== record),
-                  )
-                }
-              />
+              <section
+                aria-label={t("detected_issue_linked_records")}
+                className="space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-medium">
+                      {t("detected_issue_linked_records")}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {t("detected_issue_linked_records_hint")}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => setPicking(true)}
+                  >
+                    <Link2 aria-hidden="true" />
+                    {t("detected_issue_link_record")}
+                  </Button>
+                </div>
+                {records.length > 0 && (
+                  <ul className="divide-y divide-border rounded-md border border-border">
+                    {records.map((record) => (
+                      <li
+                        key={`${record.resource_type}:${record.resource_id}`}
+                        className="flex items-center gap-2 px-3 py-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium break-words">
+                            {record.title}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {t(`referral_resource_${record.resource_type}`)}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={isPending}
+                          aria-label={t("detected_issue_unlink_named_record", {
+                            name: record.title,
+                          })}
+                          onClick={() =>
+                            setRecords((current) =>
+                              current.filter((item) => item !== record),
+                            )
+                          }
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             )}
             <DialogFooter>
               <Button

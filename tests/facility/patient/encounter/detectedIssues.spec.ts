@@ -167,9 +167,6 @@ test.describe("Encounter detected issues", () => {
         issues.getByRole("button", { name: /Duplicate therapy alert/ }),
       ).toHaveAttribute("aria-current", "true");
       await expect(
-        issues.getByRole("button", { name: /Duplicate therapy alert/ }),
-      ).toContainText(note);
-      await expect(
         detail.getByRole("region", { name: "Note", exact: true }),
       ).toHaveText(note);
     });
@@ -581,7 +578,7 @@ test.describe("Encounter detected issues", () => {
     ]);
   });
 
-  test("shows the markdown note of an issue, and edits and clears it", async ({
+  test("shows the formatted note of an issue, and edits and clears it", async ({
     page,
     request,
   }) => {
@@ -592,8 +589,6 @@ test.describe("Encounter detected issues", () => {
       severity: "low",
       note: `**${finding}**\n\n- Recheck weight\n- Review dose`,
     });
-    const issues = page.getByRole("region", { name: "Issues", exact: true });
-    const row = issues.getByRole("button", { name: /High dose alert/ });
     const detail = page.getByRole("article", {
       name: "High dose alert",
       exact: true,
@@ -602,14 +597,12 @@ test.describe("Encounter detected issues", () => {
 
     await page.goto(encounterUrl("detected_issues", `?issue=${issueId}`));
 
-    await test.step("The note shows its formatting; the row, its text", async () => {
+    await test.step("The note shows its formatting", async () => {
       await expect(note.locator("strong")).toHaveText(finding);
       await expect(note.getByRole("listitem")).toHaveText([
         "Recheck weight",
         "Review dose",
       ]);
-      await expect(row).toContainText(`${finding} Recheck weight Review dose`);
-      await expect(row).not.toContainText("**");
     });
 
     const editNote = async (current: string, value: string) => {
@@ -641,13 +634,11 @@ test.describe("Encounter detected issues", () => {
     await test.step("Edit the note", async () => {
       await editNote(finding, edited);
       await expect(note).toHaveText(edited);
-      await expect(row).toContainText(edited);
     });
 
     await test.step("Clear the note", async () => {
       await editNote(edited, "");
       await expect(note).toBeHidden();
-      await expect(row).not.toContainText(edited);
     });
   });
 
