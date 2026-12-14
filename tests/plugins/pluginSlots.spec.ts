@@ -105,10 +105,7 @@ test.describe("Plugin slots", () => {
         exact: true,
       });
       await expect(search).toBeVisible();
-      await search.press("Shift+Enter");
-      await expect(
-        page.getByRole("heading", { name: "Register New Patient" }),
-      ).toBeVisible();
+      // The plugin has loaded and failed before the page is left
       await expect
         .poll(() =>
           consoleErrors.some((text) =>
@@ -118,6 +115,10 @@ test.describe("Plugin slots", () => {
           ),
         )
         .toBe(true);
+      await search.press("Shift+Enter");
+      await expect(
+        page.getByRole("heading", { name: "Register New Patient" }),
+      ).toBeVisible();
     });
 
     await test.step("The other slots of the plugin still work beside the broken app", async () => {

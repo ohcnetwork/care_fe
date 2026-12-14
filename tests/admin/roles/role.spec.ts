@@ -616,6 +616,7 @@ test.describe("Custom and system roles", () => {
       // Roles other specs add meanwhile can push the new one to a later page,
       // so page to it.
       let loaded: RolePage = { count, results };
+      const seen = [...results];
       for (let pageNumber = 1; ; pageNumber++) {
         if (loaded.results.some((role) => role.id === newest.id)) break;
         expect(loaded.count, "the new role is listed").toBeGreaterThan(
@@ -626,15 +627,17 @@ test.describe("Custom and system roles", () => {
           .getByRole("button", { name: `Go to page ${pageNumber + 1}` })
           .click();
         loaded = (await (await next).json()) as RolePage;
+        seen.push(...loaded.results);
       }
       // The new role comes before every system role (the oldest roles).
-      const names = loaded.results.map((role) => role.name);
-      const newestIndex = loaded.results.findIndex(
-        (role) => role.id === newest.id,
-      );
+      const listedBefore = seen
+        .slice(
+          0,
+          seen.findIndex((role) => role.id === newest.id),
+        )
+        .map((role) => role.name);
       for (const systemRole of ["Doctor", "Nurse", "Staff", "Admin"]) {
-        const index = names.indexOf(systemRole);
-        if (index >= 0) expect(index).toBeGreaterThan(newestIndex);
+        expect(listedBefore).not.toContain(systemRole);
       }
     } finally {
       await deleteRoles([newest.id]);

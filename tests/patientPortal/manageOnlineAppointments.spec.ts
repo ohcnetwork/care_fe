@@ -96,7 +96,7 @@ test.describe("Handle an appointment booked online", () => {
       month: "long",
       day: "numeric",
       year: "numeric",
-    }).format(new Date());
+    }).format(new Date(appointment.booked_on));
 
     await test.step("Booked by names the patient", async () => {
       await page.goto(

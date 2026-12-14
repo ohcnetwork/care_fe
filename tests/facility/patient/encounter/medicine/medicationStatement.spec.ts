@@ -42,8 +42,12 @@ function ddmmyyyy(date: Date) {
     .join("/");
 }
 
+// One reference day, so the dates a test seeds and the dates it expects agree
+// even when the run crosses midnight.
+const today = new Date();
+
 function daysAgo(days: number) {
-  const date = new Date();
+  const date = new Date(today);
   date.setDate(date.getDate() - days);
   date.setHours(9, 0, 0, 0);
   return date;

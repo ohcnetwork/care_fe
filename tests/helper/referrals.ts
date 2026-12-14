@@ -102,7 +102,15 @@ export async function createReferralForm(
     questions?: Record<string, unknown>[];
   },
 ): Promise<ReferralForm> {
-  const questionId = faker.string.uuid();
+  const formQuestions = questions ?? [
+    {
+      id: faker.string.uuid(),
+      link_id: "assessment",
+      text: label,
+      type: "string",
+      required: true,
+    },
+  ];
   const form = await postJson<{ id: string; title: string }>(
     request,
     "/api/v1/questionnaire/",
@@ -114,17 +122,11 @@ export async function createReferralForm(
       status: "active",
       subject_type: "referral",
       actions: [],
-      questions: questions ?? [
-        {
-          id: questionId,
-          link_id: "assessment",
-          text: label,
-          type: "string",
-          required: true,
-        },
-      ],
+      questions: formQuestions,
     },
   );
+  // The form's first question, so a response answers a question it has
+  const questionId = String(formQuestions[0].id);
   return { id: form.id, title: form.title, questionId, label };
 }
 
