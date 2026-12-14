@@ -30,7 +30,9 @@ env:
   REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   BACKEND_STARTUP_TIMEOUT: 120
   TEST_SHARDS: 8
-  TEST_WORKERS: 6
+  # The instrumented build (see the build step) runs slower. With 6 workers
+  # on a 4-vCPU runner, the encounter shards timed out.
+  TEST_WORKERS: 4
   # care backend ref to test against. `develop` uses the published
   # ghcr.io/ohcnetwork/care:latest image; any other branch, tag or commit is
   # built from source. Override per run with the `backend_ref` input.
