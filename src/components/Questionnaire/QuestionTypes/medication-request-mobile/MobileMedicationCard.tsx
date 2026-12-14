@@ -147,6 +147,14 @@ export function MobileMedicationCard({
   const authoredOn = medication.authored_on
     ? new Date(medication.authored_on)
     : undefined;
+  // With the year: a saved order can be from another one.
+  const authoredOnText =
+    authoredOn &&
+    new Intl.DateTimeFormat(i18n.language, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(authoredOn);
 
   const stepFields = (di: MedicationRequestDosageInstruction, step: number) => {
     const prefix = `dosage_instruction[${step}]`;
@@ -223,9 +231,12 @@ export function MobileMedicationCard({
                       key={instruction.code}
                       variant="pink"
                       size="sm"
-                      className="max-w-full min-w-0 shrink"
+                      className={cn(
+                        "max-w-full min-w-0 shrink",
+                        locked && "whitespace-normal",
+                      )}
                     >
-                      <span className="truncate">
+                      <span className={locked ? "wrap-break-word" : "truncate"}>
                         {instruction.display || instruction.code}
                       </span>
                     </Badge>
@@ -309,14 +320,7 @@ export function MobileMedicationCard({
   // In the order of the fields under it.
   const orderPreview = [
     medication.requester ? formatName(medication.requester) : "",
-    authoredOn
-      ? new Intl.DateTimeFormat(i18n.language, {
-          day: "numeric",
-          month: "short",
-          hour: "numeric",
-          minute: "2-digit",
-        }).format(authoredOn)
-      : "",
+    authoredOnText ?? "",
     intentLabel(medication.intent),
   ]
     .filter(Boolean)
@@ -666,14 +670,7 @@ export function MobileMedicationCard({
             <MobileSettingRow
               id={`${id}-authored-on`}
               label={t("authored_on")}
-              value={
-                authoredOn &&
-                new Intl.DateTimeFormat(i18n.language, {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                }).format(authoredOn)
-              }
+              value={authoredOnText}
               placeholder={t("pick_a_date")}
               readOnly={locked}
               onClick={onOpenAuthoredOn}

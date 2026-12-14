@@ -472,6 +472,22 @@ export function MedicationRequestQuestion({
     initializeResponse();
   }, [patientMedications, prescriptionId]);
 
+  // A restored draft comes in without row keys: give each medicine one, so
+  // rows, the options sheet and a step's Undo tell duplicates apart. As an
+  // initial value where the form takes one, so it doesn't count as an edit.
+  const missingRowKey = medications.some((medication) => !medication.row_key);
+  const assignRowKeys = useEffectEvent(() =>
+    initializeQuestionnaireResponseCB
+      ? initializeQuestionnaireResponseCB(questionnaireResponse.values)
+      : updateQuestionnaireResponseCB(
+          questionnaireResponse.values,
+          questionnaireResponse.question_id,
+        ),
+  );
+  useEffect(() => {
+    if (missingRowKey) assignRowKeys();
+  }, [missingRowKey]);
+
   const [medicationToDelete, setMedicationToDelete] = useState<number | null>(
     null,
   );

@@ -395,9 +395,18 @@ export function MedicationRequestDesktop({
         .map((i) => (i > step ? i - 1 : i)),
     });
     if (optionsTarget?.index === index) {
-      setOptionsSelection({ key: medicationKey(medication), step: 0 });
-      // Its old button may be the one removed: find step 0's after rendering.
-      pendingOptionsReturn.current = `${idPrefix(index)}-0`;
+      // The sheet stays on its line, which moves up when one above it goes;
+      // the line before it when it is the one removed.
+      const shown = optionsTarget.step;
+      const next =
+        step < shown
+          ? shown - 1
+          : step === shown
+            ? Math.max(0, step - 1)
+            : shown;
+      setOptionsSelection({ key: medicationKey(medication), step: next });
+      // Its button may have moved or gone: find it after rendering.
+      pendingOptionsReturn.current = `${idPrefix(index)}-${next}`;
     }
     focusDose(index, Math.max(0, step - 1));
   };
@@ -558,7 +567,7 @@ export function MedicationRequestDesktop({
             </TableHeader>
             {medications.map((medication, index) => (
               <DesktopMedicationRows
-                key={medication.id || index}
+                key={medication.row_key ?? medication.id ?? index}
                 medication={medication}
                 index={index}
                 idPrefix={idPrefix(index)}

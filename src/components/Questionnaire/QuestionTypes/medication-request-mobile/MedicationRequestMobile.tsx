@@ -254,12 +254,17 @@ export function MedicationRequestMobile({
 
   // The latest list and updater, for an Undo that runs after other edits:
   // an updater from an earlier render would write that render's list back.
+  // Null once this layout is gone: it no longer follows the list.
   const latest = useRef(medications);
-  const latestUpdate = useRef(onUpdate);
+  const latestUpdate = useRef<typeof onUpdate | null>(onUpdate);
+  const latestDisabled = useRef(disabled);
   useEffect(() => {
     latest.current = medications;
     latestUpdate.current = onUpdate;
+    latestDisabled.current = disabled;
   });
+  // The Undo toasts of removed steps, closed with this layout.
+  const stepToasts = useRef(new Set<string>());
 
   const { getError } = useFieldError(questionId, errors, index ?? undefined);
   const errorFor = (fieldKey: string) => {
@@ -330,13 +335,17 @@ export function MedicationRequestMobile({
   });
   // Crossing the md breakpoint swaps this layout for the other, and its adders
   // stop following the list: close the toast and drop its Add again.
-  useEffect(
-    () => () => {
+  // The same for a removed step's Undo.
+  useEffect(() => {
+    const undoToasts = stepToasts.current;
+    return () => {
       toast.dismiss(ALREADY_LISTED_TOAST);
       latestAdd.current = null;
-    },
-    [],
-  );
+      undoToasts.forEach((toastId) => toast.dismiss(toastId));
+      undoToasts.clear();
+      latestUpdate.current = null;
+    };
+  }, []);
 
   const openExisting = (at: number, addAgain: () => void) => {
     setSearchOpen(false);
@@ -401,8 +410,7 @@ export function MedicationRequestMobile({
   const removeStep = (step: number) => {
     if (!medication || index === null) return;
     if (medication.dosage_instruction.length <= 1) return;
-    // The row key tells this row from another of the same medicine; a row
-    // without one yet goes by what it is.
+    // The row key tells this row from another of the same medicine.
     const rowKey = medication.row_key;
     const key = medicationKey(medication);
     const removed = medication.dosage_instruction[step];
@@ -419,24 +427,29 @@ export function MedicationRequestMobile({
         .map((i) => (i > step ? i - 1 : i)),
     });
     setOpenStep(Math.max(0, step - 1));
+    // One toast a medicine: a later removal replaces it, so Undo always puts
+    // back the last step removed, where it was.
+    const toastId = `medication-step-removed-${rowKey ?? key}`;
+    stepToasts.current.add(toastId);
     toast(t("dosage_step_removed", { number: step + 1, name }), {
-      // One toast a medicine: a later removal replaces it, so Undo always
-      // puts back the last step removed, where it was.
-      id: `medication-step-removed-${rowKey ?? key}`,
+      id: toastId,
       // Long enough to fix another step first: Undo keeps those edits.
       duration: 10_000,
       action: {
         label: t("undo"),
         onClick: () => {
-          // Only into the same medicine, wherever the list has got to.
-          const now = latest.current.findIndex((entry) =>
-            rowKey ? entry.row_key === rowKey : medicationKey(entry) === key,
+          // Only into the same medicine, wherever the list has got to, and
+          // only while the form can still be edited.
+          const write = latestUpdate.current;
+          if (!rowKey || !write || latestDisabled.current) return;
+          const now = latest.current.findIndex(
+            (entry) => entry.row_key === rowKey,
           );
           const current = latest.current[now];
           if (!current || current.id) return;
           const steps = [...current.dosage_instruction];
           steps.splice(step, 0, removed);
-          latestUpdate.current(now, {
+          write(now, {
             dosage_instruction: numberDosageSteps(steps),
             unconfirmed_period_indexes: [
               ...(current.unconfirmed_period_indexes ?? []).map((i) =>
@@ -834,7 +847,7 @@ export function MedicationRequestMobile({
             className="bg-card flex flex-col overflow-hidden rounded-lg border"
           >
             {medications.map((entry, at) => (
-              <li key={entry.id || at}>
+              <li key={entry.row_key ?? entry.id ?? at}>
                 {at > 0 && <Separator />}
                 <MobileMedicationRow
                   id={rowId(at)}
