@@ -69,7 +69,7 @@ npm run playwright:test           # Tests run against clean DB, auto-restores on
 
 ## Code coverage
 
-CI builds the app with `COVERAGE=true`, which instruments `src/` with Istanbul (`vite-plugin-istanbul`). The fixtures in `tests/test.ts` collect `window.__coverage__` from every page: before each full page load, when a page or context closes, and when the test ends. Each Playwright worker writes its coverage to `.nyc_output/`. Each shard turns it into `coverage/lcov.info`, and the `report` job uploads the reports of all shards to Codecov in one upload, so Codecov comments on the PR once. `codecov.yml` configures Codecov.
+CI builds the app with `COVERAGE=true`, which instruments `src/` with Istanbul (`plugins/istanbulCoverage.ts`). The instrumented code keeps only the counters: the build writes the rest of each file's coverage data, with its source map, to `build/coverage-map.json`. The fixtures in `tests/test.ts` read the counters of every page: before each full page load, when a page or context closes, and when the test ends. Each Playwright worker adds them up, joins them to `build/coverage-map.json` and writes its coverage to `.nyc_output/`. Each shard turns it into `coverage/lcov.info`, and the `report` job uploads the reports of all shards to Codecov in one upload, so Codecov comments on the PR once. `codecov.yml` configures Codecov.
 
 To collect coverage locally:
 

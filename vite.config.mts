@@ -16,12 +16,12 @@ import DOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { marked } from "marked";
 import path from "path";
-import istanbul from "vite-plugin-istanbul";
 import { VitePWA } from "vite-plugin-pwa";
 import { autoRegisterComponents } from "./plugins/autoRegisterComponents.ts";
 import { careConsoleArt } from "./plugins/careConsoleArt.ts";
 import { dedupeSharedImports } from "./plugins/dedupeSharedImports.ts";
 import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson.ts";
+import { istanbulCoverage } from "./plugins/istanbulCoverage.ts";
 import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons.ts";
 import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
 import validateEnv from "./scripts/validate-env.ts";
@@ -479,13 +479,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         iconWhitelist: ["default"],
       }),
       typstCompilerWasm(),
-      coverage &&
-        istanbul({
-          include: "src/**",
-          extension: [".ts", ".tsx"],
-          forceBuildInstrument: true,
-          checkProd: false,
-        }),
+      coverage && istanbulCoverage(),
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src",
@@ -496,7 +490,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           type: "module",
         },
         injectManifest: {
-          // Instrumented for coverage, the main chunk is about 50 MB.
+          // Instrumented for coverage, the main chunk is about 18 MB.
           maximumFileSizeToCacheInBytes: coverage ? 100_000_000 : 8000000,
           // Replaced per deployment, so it must always come from the network.
           globIgnores: ["**/node_modules/**/*", "runtime-env.js"],

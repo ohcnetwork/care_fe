@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { test as base } from "@playwright/test";
 import { randomUUID } from "crypto";
 import fs from "fs";
-import libCoverage, { type CoverageMapData } from "istanbul-lib-coverage";
+import type { CoverageMapData, FileCoverageData } from "istanbul-lib-coverage";
 import path from "path";
 
 export * from "@playwright/test";
@@ -15,16 +15,37 @@ export * from "@playwright/test";
  * Every spec imports `test` and `expect` from this file instead of
  * `@playwright/test` (ESLint enforces it), so coverage is collected from every
  * page of every context, including the ones a spec opens itself.
+ *
+ * The pages send only their counters, about 1 MB. Each worker adds them up and
+ * joins them to the rest of each file's coverage data, which the build wrote
+ * to build/coverage-map.json (see plugins/istanbulCoverage.ts).
  */
+const COVERAGE_MAP = path.resolve(
+  import.meta.dirname,
+  "../build/coverage-map.json",
+);
 const COVERAGE_DIR = path.resolve(import.meta.dirname, "../.nyc_output");
 const COLLECT_BINDING = "__collectCoverage__";
 const EVALUATE_TIMEOUT = 10_000;
 
+type Counters = Pick<FileCoverageData, "s" | "f" | "b">;
+
 declare global {
   interface Window {
     __coverage__?: CoverageMapData;
-    [COLLECT_BINDING]?: (coverage: string) => Promise<void>;
+    [COLLECT_BINDING]?: (counters: string) => Promise<void>;
   }
+}
+
+// Runs in the page: the counters of each instrumented file, as JSON.
+function readCounters() {
+  const coverage = window.__coverage__;
+  if (!coverage) return null;
+  const counters: Record<string, Counters> = {};
+  for (const [file, { s, f, b }] of Object.entries(coverage)) {
+    counters[file] = { s, f, b };
+  }
+  return JSON.stringify(counters);
 }
 
 export const test = base.extend<
@@ -38,32 +59,41 @@ export const test = base.extend<
 >({
   _coverageCollector: [
     async ({ browser }, use) => {
-      const coverageMap = libCoverage.createCoverageMap({});
+      const totals = new Map<string, Counters>();
       const instrumented = new WeakMap<BrowserContext, Promise<void>>();
       const collected = new WeakSet<Page>();
 
-      const add = (coverage: string | null | undefined) => {
-        if (coverage) coverageMap.merge(JSON.parse(coverage));
+      const add = (json: string | null | undefined) => {
+        if (!json) return;
+        const counters: Record<string, Counters> = JSON.parse(json);
+        for (const [file, { s, f, b }] of Object.entries(counters)) {
+          const total = totals.get(file);
+          if (!total) {
+            totals.set(file, { s, f, b });
+            continue;
+          }
+          for (const id in s) total.s[id] += s[id];
+          for (const id in f) total.f[id] += f[id];
+          for (const id in b) {
+            b[id].forEach((hits, i) => (total.b[id][i] += hits));
+          }
+        }
       };
 
-      // Reads the coverage of a page once, before it closes. A page stuck on a
+      // Reads the counters of a page once, before it closes. A page stuck on a
       // dialog or a crashed page gives up after EVALUATE_TIMEOUT.
       const collectPage = async (page: Page) => {
         if (page.isClosed() || collected.has(page)) return;
         collected.add(page);
         let timer: NodeJS.Timeout | undefined;
-        const coverage = await Promise.race([
-          page
-            .evaluate(() =>
-              window.__coverage__ ? JSON.stringify(window.__coverage__) : null,
-            )
-            .catch(() => null),
+        const counters = await Promise.race([
+          page.evaluate(readCounters).catch(() => null),
           new Promise<null>((resolve) => {
             timer = setTimeout(() => resolve(null), EVALUATE_TIMEOUT);
           }),
         ]);
         clearTimeout(timer);
-        add(coverage);
+        add(counters);
       };
 
       const collectContext = (context: BrowserContext) =>
@@ -91,19 +121,16 @@ export const test = base.extend<
         };
 
         // A full page load (page.goto, reload) replaces window.__coverage__,
-        // so each page sends its coverage before it unloads.
+        // so each page sends its counters before it unloads.
         const ready = context
           .exposeFunction(COLLECT_BINDING, add)
           .then(() =>
-            context.addInitScript((binding) => {
-              window.addEventListener("beforeunload", () => {
-                if (window.__coverage__) {
-                  void window[binding as typeof COLLECT_BINDING]?.(
-                    JSON.stringify(window.__coverage__),
-                  );
-                }
-              });
-            }, COLLECT_BINDING),
+            context.addInitScript({
+              content: `addEventListener("beforeunload", () => {
+                const counters = (${readCounters})();
+                if (counters) void window.${COLLECT_BINDING}?.(counters);
+              });`,
+            }),
           )
           .then(() => undefined);
         instrumented.set(context, ready);
@@ -117,11 +144,20 @@ export const test = base.extend<
 
       browser.off("context", instrument);
 
-      if (coverageMap.files().length > 0) {
+      if (totals.size > 0) {
+        const coverageMap: CoverageMapData = JSON.parse(
+          fs.readFileSync(COVERAGE_MAP, "utf8"),
+        );
+        const coverage: CoverageMapData = {};
+        for (const [file, counters] of totals) {
+          if (coverageMap[file]) {
+            coverage[file] = { ...coverageMap[file], ...counters };
+          }
+        }
         fs.mkdirSync(COVERAGE_DIR, { recursive: true });
         fs.writeFileSync(
           path.join(COVERAGE_DIR, `${randomUUID()}.json`),
-          JSON.stringify(coverageMap.toJSON()),
+          JSON.stringify(coverage),
         );
       }
     },
