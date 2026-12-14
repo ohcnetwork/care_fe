@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { format, startOfDay, subDays } from "date-fns";
+import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
 import {
   CLINICAL_VALUE_SETS,
   listConditions,
@@ -357,8 +358,14 @@ test.describe("Symptom Questionnaire", () => {
         verification_status: "differential",
         note: newNote,
       });
-      expect(new Date(saved.onset?.onset_datetime ?? "").getTime()).toBe(
-        new Date(seeded.onset?.onset_datetime ?? "").getTime(),
+      // The form saves the onset as a day, which the backend stores at
+      // midnight in the facility's time zone: compare the day there.
+      const onsetDay = (onset?: string) =>
+        new Date(onset ?? "").toLocaleDateString("en-CA", {
+          timeZone: FACILITY_TIME_ZONE,
+        });
+      expect(onsetDay(saved.onset?.onset_datetime)).toBe(
+        onsetDay(seeded.onset?.onset_datetime),
       );
     });
   });

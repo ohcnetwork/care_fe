@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, type Page, test } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
+import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
 import {
   createChargeItemDefinition,
   createResourceCategory,
@@ -16,6 +17,10 @@ import { expectToast, getCardByTitle } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 const facilityId = getFacilityId();
+
+// The backend stores a date-only expiry at midnight in the facility's time
+// zone; CI runs in UTC, where that shows as the day before.
+test.use({ timezoneId: FACILITY_TIME_ZONE });
 
 interface ProductRead {
   status: string;

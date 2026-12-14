@@ -7,7 +7,7 @@ import {
 } from "tests/facility/settings/chargeItemDefinition/chargeItemDefinition";
 import { createTagConfig } from "tests/helper/billing";
 import { archiveTagConfig } from "tests/helper/patientSeed";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -34,7 +34,8 @@ async function toggleTag(
   await tagButton(page, trigger).click();
   await page.getByPlaceholder("Search tags...").fill(display);
   await page.getByRole("menuitemcheckbox", { name: display }).first().click();
-  await expectToast(page, "Tags updated successfully");
+  // Dismissed, so the next toggle's toast is the only one
+  await expectAndDismissToast(page, "Tags updated successfully");
   await page.getByRole("menu").press("Escape");
   await expect(page.getByPlaceholder("Search tags...")).toBeHidden();
 }
