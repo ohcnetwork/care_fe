@@ -15,6 +15,8 @@
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out at the next settled shape once no <Loading /> holds it, so
  *      the animation is never cut off mid-transition.
+ *   5. If React hasn't committed 20s after the page's load event, clears the
+ *      service workers and caches and reloads once (see stuck-load recovery).
  */
 (function () {
   var ROWS = 8,
@@ -23,6 +25,8 @@
   var HOLD_MS = 650;
   var CELL_ANIM_MS = 300;
   var SAFETY_TIMEOUT_MS = 3000;
+  var RECOVERY_DELAY_MS = 20000;
+  var RECOVERY_KEY = "care-loading-recovered";
   var HEART_FILL = "#f43f5e"; // rose-500
   var LOGO_LIGHT = "#059669"; // emerald-600
   var LOGO_DARK = "#047857"; // emerald-700
@@ -421,6 +425,56 @@
   }
   cycle();
 
+  // ─── stuck-load recovery ──────────────────────────────────────────────────
+  // A stale service worker or cache can leave React never committing. Once
+  // every resource has loaded, wait for the commit; if it doesn't come, drop
+  // the service workers and caches and reload, once per tab session. Waiting
+  // for "load" keeps slow networks from triggering it mid-download.
+  function recoverStuckLoad() {
+    if (!mounted || pendingRemove) return;
+    try {
+      if (sessionStorage.getItem(RECOVERY_KEY)) return;
+      sessionStorage.setItem(RECOVERY_KEY, "1");
+    } catch (e) {
+      return;
+    }
+    var cleanup = [];
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      cleanup.push(
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(
+            regs.map(function (reg) {
+              return reg.unregister();
+            }),
+          );
+        }),
+      );
+    }
+    if (window.caches) {
+      cleanup.push(
+        caches.keys().then(function (keys) {
+          return Promise.all(
+            keys.map(function (key) {
+              return caches.delete(key);
+            }),
+          );
+        }),
+      );
+    }
+    Promise.all(cleanup)
+      .catch(function () {})
+      .then(function () {
+        location.reload();
+      });
+  }
+
+  function armRecovery() {
+    setTimeout(recoverStuckLoad, RECOVERY_DELAY_MS);
+  }
+
+  if (document.readyState === "complete") armRecovery();
+  else window.addEventListener("load", armRecovery);
+
   /**
    * Called once React has committed. The screen fades out at the next settled
    * shape, or immediately with `{ immediate: true }`.
@@ -428,6 +482,11 @@
   window.__removeLoadingScreen = function (options) {
     if (!mounted) return;
     pendingRemove = true;
+    try {
+      sessionStorage.removeItem(RECOVERY_KEY);
+    } catch (e) {
+      /* ignore */
+    }
     if (options && options.immediate) {
       holds = 0;
       doRemove();
