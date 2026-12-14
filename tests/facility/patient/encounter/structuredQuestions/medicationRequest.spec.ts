@@ -193,9 +193,12 @@ test.describe("Medication Request Questionnaire", () => {
     });
 
     await test.step("Set the route, site, method and intent", async () => {
-      await page
-        .getByRole("button", { name: `More options, ${medicationName}` })
-        .click();
+      const optionsButton = page.getByRole("button", {
+        name: `More options, ${medicationName}`,
+      });
+      // A new medicine has nothing in the sheet beyond its defaults.
+      await expect(optionsButton).not.toHaveAccessibleName(/Set:/);
+      await optionsButton.click();
       const sheet = page.getByRole("dialog", { name: medicationName });
 
       const route = faker.helpers.arrayElement(routeOptions);
@@ -228,6 +231,11 @@ test.describe("Medication Request Questionnaire", () => {
 
       await sheet.getByRole("button", { name: "Done" }).click();
       await expect(sheet).toBeHidden();
+
+      // The button now says what the sheet holds.
+      await expect(optionsButton).toHaveAccessibleName(
+        /Set: Route, Site, Method/,
+      );
     });
 
     await page

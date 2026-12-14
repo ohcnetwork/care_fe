@@ -3354,6 +3354,7 @@
   "more_files_count_other": "{{count}} more files",
   "more_info": "More Info",
   "more_options": "More options",
+  "more_options_set": "Set: {{fields}}",
   "mov_file_not_supported": "MOV file not supported in this browser",
   "mov_file_safari_only": "MOV files are only supported in Safari browser. Please use Safari to view this file or download it to play locally.",
   "move": "Move",

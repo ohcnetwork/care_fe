@@ -1,3 +1,4 @@
+import { isToday } from "date-fns";
 import {
   ArrowRight,
   CircleMinus,
@@ -20,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Indicator } from "@/components/ui/indicator";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -37,6 +39,8 @@ import {
   unconfirmedAfterDurationPick,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+
+import useAuthUser from "@/hooks/useAuthUser";
 
 import { Code } from "@/types/base/code/code";
 import {
@@ -119,6 +123,7 @@ export function DesktopMedicationRows({
   onRemove,
 }: DesktopMedicationRowsProps) {
   const { t } = useTranslation();
+  const currentUser = useAuthUser();
   const readOnly = !!medication.id;
   const locked = readOnly || !!disabled || inactive;
   const name = displayMedicationName(medication);
@@ -152,6 +157,30 @@ export function DesktopMedicationRows({
       ),
       ...medicationUpdates,
     });
+
+  /**
+   * The fields of the options sheet that hold more than a new medicine
+   * starts with, named for the line's options button. A new medicine starts
+   * as an order, written today, by the current user; a saved one keeps the
+   * date and requester it was written with, so only its intent counts.
+   */
+  const optionsSet = (step: number): string[] => {
+    const instruction = steps[step];
+    return [
+      instruction?.route && t("route"),
+      instruction?.site && t("site"),
+      instruction?.method && t("method"),
+      medication.intent && medication.intent !== "order" && t("intent"),
+      !readOnly &&
+        medication.authored_on &&
+        !isToday(new Date(medication.authored_on)) &&
+        t("authored_on"),
+      !readOnly &&
+        medication.requester &&
+        medication.requester.id !== currentUser.id &&
+        t("requester"),
+    ].filter((field): field is string => !!field);
+  };
 
   const instructionsOf = (step: number): Code[] =>
     steps[step]?.additional_instruction ?? [];
@@ -211,6 +240,11 @@ export function DesktopMedicationRows({
         // Of several dose lines, the one the options sheet shows is marked:
         // its own cells, as the name beside it spans the other lines too.
         const shown = multiple && optionsStep === step;
+        // What the options sheet holds for this line, if anything.
+        const setFields = optionsSet(step);
+        const setText =
+          setFields.length > 0 &&
+          t("more_options_set", { fields: setFields.join(", ") });
         // A tinted, dashed box round the shown line, dashed to tell it from
         // the medicine's solid outline. The row can't draw it: the name cell
         // spans every line. So each cell draws its part of the box behind its
@@ -416,19 +450,40 @@ export function DesktopMedicationRows({
                       variant="ghost"
                       size="icon"
                       data-options-step={`${idPrefix}-${step}`}
-                      aria-label={`${t("more_options")}, ${lineLabel(step)}`}
+                      aria-label={[t("more_options"), lineLabel(step), setText]
+                        .filter(Boolean)
+                        .join(", ")}
                       aria-haspopup="dialog"
                       aria-expanded={optionsStep === step}
                       // The line whose options the sheet shows.
-                      className="aria-expanded:ring-primary aria-expanded:ring-2"
+                      className="aria-expanded:ring-primary relative aria-expanded:ring-2"
                       onClick={(event) =>
                         onOpenOptions(step, event.currentTarget)
                       }
                     >
                       <ArrowRight aria-hidden="true" />
+                      {setText && (
+                        // A dot: the sheet holds something for this line.
+                        <Indicator
+                          variant="outlined"
+                          tone="primary"
+                          size="sm"
+                          data-options-set
+                          className="absolute end-1.5 top-1.5"
+                        />
+                      )}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>{t("more_options")}</TooltipContent>
+                  <TooltipContent>
+                    {setText ? (
+                      <div className="flex flex-col">
+                        <span>{t("more_options")}</span>
+                        <span className="opacity-80">{setText}</span>
+                      </div>
+                    ) : (
+                      t("more_options")
+                    )}
+                  </TooltipContent>
                 </Tooltip>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
