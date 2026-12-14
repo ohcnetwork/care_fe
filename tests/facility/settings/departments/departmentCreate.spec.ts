@@ -227,6 +227,53 @@ test.describe("Department/Team Creation", () => {
     ).toBeHidden();
   });
 
+  test("Find a department with the tree search", async ({ page }) => {
+    const departmentName = faker.word.words(2);
+    const description = faker.lorem.sentence();
+
+    await createOrganization(page, departmentName, "Department", description);
+
+    await page
+      .getByRole("searchbox", { name: "Search departments..." })
+      .fill(departmentName);
+    await page
+      .getByRole("list", { name: "Search departments..." })
+      .getByRole("button", { name: departmentName })
+      .click();
+
+    await expect(
+      page.getByRole("heading", { name: departmentName }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("searchbox", { name: "Search departments..." }),
+    ).toHaveValue("");
+  });
+
+  test("Tree search shows a message when nothing matches", async ({ page }) => {
+    await page
+      .getByRole("searchbox", { name: "Search departments..." })
+      .fill(faker.string.uuid());
+
+    await expect(page.getByText("No departments found")).toBeVisible();
+  });
+
+  test("Show empty states in a new department", async ({ page }) => {
+    const departmentName = faker.word.words(2);
+    const description = faker.lorem.sentence();
+
+    await createOrganization(page, departmentName, "Department", description);
+    await searchAndOpenDepartment(page, departmentName);
+
+    await page.getByRole("tab", { name: "Users" }).click();
+    await expect(page.getByText("No Users Found")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Service accounts" }).click();
+    await expect(page.getByText("No service accounts found")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Departments/Teams" }).click();
+    await expect(page.getByText("No Departments or Teams found")).toBeVisible();
+  });
+
   test("Verify cancel button discards department creation", async ({
     page,
   }) => {

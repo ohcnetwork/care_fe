@@ -11,7 +11,7 @@ import {
   createPortalFacility,
   createPortalPatient,
   findGovtOrganization,
-  signInAsPatient,
+  signInAsPortalPatient,
 } from "tests/helper/patientPortal";
 import { randomPatientPhone } from "tests/helper/scheduling";
 
@@ -50,7 +50,7 @@ test.describe("Nearby Facilities", () => {
     try {
       const phoneNumber = randomPatientPhone();
       await createPortalPatient({ phoneNumber, geoOrganizationId: ward.id });
-      await signInAsPatient(page, request, phoneNumber);
+      await signInAsPortalPatient(page, request, phoneNumber);
 
       await page.goto("/patient/home");
       await nearbyFacilities(page).click();
@@ -91,7 +91,7 @@ test.describe("Nearby Facilities", () => {
         phoneNumber,
         geoOrganizationId: corporation.id,
       });
-      await signInAsPatient(page, request, phoneNumber);
+      await signInAsPortalPatient(page, request, phoneNumber);
 
       await page.goto("/patient/home");
       await nearbyFacilities(page).click();
@@ -114,7 +114,7 @@ test.describe("Nearby Facilities", () => {
     const kerala = await findGovtOrganization("Kerala", 0);
     const phoneNumber = randomPatientPhone();
     await createPortalPatient({ phoneNumber, geoOrganizationId: kerala.id });
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
 
     await page.goto("/patient/home");
     await nearbyFacilities(page).click();
@@ -129,7 +129,7 @@ test.describe("Nearby Facilities", () => {
     page,
     request,
   }) => {
-    await signInAsPatient(page, request, randomPatientPhone());
+    await signInAsPortalPatient(page, request, randomPatientPhone());
 
     await page.goto("/patient/home");
     await expect(

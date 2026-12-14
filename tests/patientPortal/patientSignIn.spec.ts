@@ -10,7 +10,7 @@ import {
   otpField,
   phoneField,
   practitionerCard,
-  signInAsPatient,
+  signInAsPortalPatient,
   wrongOtp,
 } from "tests/helper/patientPortal";
 import { apiBaseUrl } from "tests/helper/questionnaireV2";
@@ -263,7 +263,7 @@ test.describe("Patient sign-in", () => {
       page,
       request,
     }) => {
-      await signInAsPatient(page, request, randomPatientPhone(), {
+      await signInAsPortalPatient(page, request, randomPatientPhone(), {
         minutesAgo: 15,
       });
 
@@ -296,7 +296,7 @@ test.describe("Patient sign-in", () => {
       page,
       request,
     }) => {
-      await signInAsPatient(page, request, randomPatientPhone(), {
+      await signInAsPortalPatient(page, request, randomPatientPhone(), {
         minutesAgo: 5,
       });
 

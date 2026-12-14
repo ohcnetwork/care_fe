@@ -13,6 +13,7 @@ import {
   paymentRadio,
   selectPaymentLocation,
 } from "tests/helper/payments";
+import { locationTrigger } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -133,25 +134,22 @@ test.describe("Payment Reconciliation", () => {
       facilityId,
     );
     await openAdvanceSheet(page);
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page.getByPlaceholder("Search locations...").fill(root.name);
-    await page.getByRole("option", { name: root.name, exact: true }).click();
+    const trigger = locationTrigger(page);
+    await trigger.click();
+    const search = page.getByRole("combobox", { name: /search locations/i });
+    await search.fill(root.name);
 
+    // The ward shows under its parent; beds are not offered as locations.
     await expect(
-      page.getByRole("option", { name: ward.name, exact: true }),
+      page.getByRole("radio", { name: ward.name, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("option", { name: rootBed.name, exact: true }),
+      page.getByRole("radio", { name: rootBed.name, exact: true }),
     ).toHaveCount(0);
-    await page.getByRole("option", { name: ward.name, exact: true }).click();
+    await page.getByRole("radio", { name: ward.name, exact: true }).click();
 
-    await expect(
-      page.getByRole("combobox").filter({ hasText: ward.name }),
-    ).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByPlaceholder("Search locations...")).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(trigger).toContainText(ward.name);
   });
 
   test("only enables recording a payment for a positive amount", async ({

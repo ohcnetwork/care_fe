@@ -23,7 +23,7 @@ import {
   portalAppointments,
   portalSlot,
   practitionerCard,
-  signInAsPatient,
+  signInAsPortalPatient,
   staffContext,
   successDate,
 } from "tests/helper/patientPortal";
@@ -301,7 +301,7 @@ test.describe("Book an appointment online", () => {
     const setup = await bookableFacility(request, { tokensPerSlot: 1 });
     const phoneNumber = randomPatientPhone();
     const patient = await createPortalPatient({ phoneNumber });
-    const { token } = await signInAsPatient(page, request, phoneNumber);
+    const { token } = await signInAsPortalPatient(page, request, phoneNumber);
 
     await openBooking(page, setup.facilityId);
     await pickBookingDay(page, setup.day);
@@ -343,7 +343,7 @@ test.describe("Book an appointment online", () => {
         facilityId: setup.facilityId,
       },
     );
-    await signInAsPatient(page, request, randomPatientPhone());
+    await signInAsPortalPatient(page, request, randomPatientPhone());
 
     await openBooking(page, setup.facilityId);
     await pickBookingDay(page, setup.day);
@@ -360,7 +360,7 @@ test.describe("Book an appointment online", () => {
   }) => {
     const setup = await bookableFacility(request);
     const phoneNumber = randomPatientPhone();
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
     const name = `Portal Newcomer ${faker.string.alpha(8)}`;
     const note = `First visit ${faker.lorem.words(2)}`;
 
@@ -432,7 +432,7 @@ test.describe("Book an appointment online", () => {
   test("validates the registration form", async ({ page, request }) => {
     const setup = await bookableFacility(request);
     const slot = await firstPublicSlot(request, setup);
-    await signInAsPatient(page, request, randomPatientPhone());
+    await signInAsPortalPatient(page, request, randomPatientPhone());
     const search = new URLSearchParams({ slotId: slot.id, reason: "Check-up" });
     const booking = `/facility/${setup.facilityId}/appointments/${setup.publicSchedule.resourceId}`;
     await page.goto(`${booking}/patient-registration?${search}`);

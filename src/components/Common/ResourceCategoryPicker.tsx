@@ -220,7 +220,7 @@ export function ResourceCategoryPicker({
     }
 
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center min-w-0 gap-1">
         <Folder className="flex-shrink-0 w-4 h-4 text-gray-500" />
         <span className="truncate">
           {pathParts.length === 0
@@ -243,7 +243,7 @@ export function ResourceCategoryPicker({
       role="combobox"
       aria-expanded={open}
       className={cn(
-        "px-3 shadow-xs border-strong-border [:active,[data-pressed]]:inset-shadow-none",
+        "min-w-0 px-3 shadow-xs border-strong-border [:active,[data-pressed]]:inset-shadow-none",
         "hover:bg-gray-50 hover:text-gray-900",
         disabled && "opacity-50 cursor-not-allowed",
         className,

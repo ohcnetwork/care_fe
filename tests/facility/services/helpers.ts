@@ -1,5 +1,9 @@
 import { expect, Page } from "@playwright/test";
-import { expectToast } from "tests/helper/ui";
+import {
+  expectToast,
+  locationTrigger,
+  selectFromLocationMultiSelect,
+} from "tests/helper/ui";
 
 export async function createHealthcareService(
   page: Page,
@@ -15,17 +19,9 @@ export async function createHealthcareService(
     .filter({ hasText: "Select Internal Type" })
     .click();
   await page.getByRole("option", { name: "Pharmacy" }).click();
-  await page
-    .getByRole("combobox")
-    .filter({ hasText: "Select locations" })
-    .click();
-  await page.getByPlaceholder("Search locations...").fill("Pharmacy");
-  // Other specs create locations whose names contain "Pharmacy": pick the
-  // fixture location by its exact name.
-  await page
-    .getByRole("button", { name: "Select Pharmacy", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
+  await selectFromLocationMultiSelect(page, locationTrigger(page), {
+    search: "Pharmacy",
+  });
   await page.getByRole("button", { name: "Create" }).click();
   await expectToast(page, "Healthcare service created successfully");
   await expect(page).toHaveURL(/\/settings\/healthcare_services$/);

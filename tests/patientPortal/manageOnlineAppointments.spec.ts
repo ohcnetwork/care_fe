@@ -30,7 +30,7 @@ import {
   pickBookingDay,
   portalAppointments,
   portalSlot,
-  signInAsPatient,
+  signInAsPortalPatient,
   staffContext,
   successDate,
   type PortalPatient,
@@ -152,7 +152,7 @@ test.describe("View your appointments", () => {
     await bookForPatient(request, later, 1, maya);
     await bookForPatient(request, first, 0, maya);
     await bookForPatient(request, first, 2, ravi);
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
 
     await page.goto("/patient/home");
     const switcher = page.getByRole("combobox", {
@@ -227,7 +227,7 @@ test.describe("View your appointments", () => {
     const patient = await createPortalPatient({ phoneNumber });
     await bookForPatient(request, passed, 0, patient);
     await bookForPatient(request, upcoming, 0, patient);
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
     // The page sorts by the browser's clock: look at it three days ahead.
     await page.clock.setFixedTime(new Date(`${facilityDay(3)}T12:00:00+05:30`));
 
@@ -258,7 +258,7 @@ test.describe("View your appointments", () => {
     await setAppointmentStatus(request, consulting.id, "in_consultation", {
       facilityId: setup.facilityId,
     });
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
     await page.goto("/patient/home");
     await expect(appointmentCards(page)).toHaveCount(3);
 
@@ -320,7 +320,7 @@ test.describe("Cancel an appointment online", () => {
     const phoneNumber = randomPatientPhone();
     const patient = await createPortalPatient({ phoneNumber });
     const appointment = await bookForPatient(request, setup, 0, patient);
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
     await page.goto("/patient/home");
 
     await test.step("The warning names the appointment, Cancel keeps it", async () => {
@@ -386,7 +386,7 @@ test.describe("Cancel an appointment online", () => {
     await setAppointmentStatus(request, appointment.id, "in_consultation", {
       facilityId: setup.facilityId,
     });
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
     await page.goto("/patient/home");
 
     const dialog = await openDetails(page, 0);
@@ -415,7 +415,7 @@ test.describe("Reschedule an appointment online", () => {
     const patient = await createPortalPatient({ phoneNumber });
     const note = `Follow-up ${faker.lorem.words(3)}`;
     const original = await bookForPatient(request, setup, 0, patient, note);
-    const { token } = await signInAsPatient(page, request, phoneNumber);
+    const { token } = await signInAsPortalPatient(page, request, phoneNumber);
     await page.goto("/patient/home");
 
     await test.step("Reschedule offers the other slots with the note", async () => {
@@ -506,7 +506,7 @@ test.describe("Reschedule an appointment online", () => {
     const phoneNumber = randomPatientPhone();
     const patient = await createPortalPatient({ phoneNumber });
     await bookForPatient(request, setup, 0, patient);
-    await signInAsPatient(page, request, phoneNumber);
+    await signInAsPortalPatient(page, request, phoneNumber);
     await page.goto("/patient/home");
 
     const dialog = await openDetails(page, 0);

@@ -124,15 +124,9 @@ export async function selectPaymentLocation(
   sheet: Locator,
   name = PAYMENT_LOCATION,
 ) {
-  await sheet
-    .getByRole("combobox")
-    .filter({ hasText: "Select Location" })
-    .click();
-  await page.getByPlaceholder("Search locations...").fill(name);
-  await page.getByRole("option", { name, exact: true }).click();
-  await expect(
-    sheet.getByRole("combobox").filter({ hasText: name }),
-  ).toBeVisible();
+  const trigger = locationTrigger(sheet);
+  await selectLocation(page, trigger, name);
+  await expect(trigger).toContainText(name);
 }
 
 /**
