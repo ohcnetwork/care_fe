@@ -15,8 +15,8 @@
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out at the next settled shape once no <Loading /> holds it, so
  *      the animation is never cut off mid-transition.
- *   5. If React hasn't committed after "load" and the network has been idle
- *      for 20s, clears the service workers and caches and reloads once.
+ *   5. If React hasn't committed after 20s, shows a Reload button that clears
+ *      the service workers and caches first.
  */
 (function () {
   var ROWS = 8,
@@ -25,8 +25,7 @@
   var HOLD_MS = 650;
   var CELL_ANIM_MS = 300;
   var SAFETY_TIMEOUT_MS = 3000;
-  var RECOVERY_DELAY_MS = 20000;
-  var RECOVERY_KEY = "care-loading-recovered";
+  var SLOW_LOAD_MS = 20000;
   var HEART_FILL = "#f43f5e"; // rose-500
   var LOGO_LIGHT = "#059669"; // emerald-600
   var LOGO_DARK = "#047857"; // emerald-700
@@ -425,31 +424,12 @@
   }
   cycle();
 
-  // ─── stuck-load recovery ──────────────────────────────────────────────────
-  // A stale service worker or cache can leave React never committing. After
-  // "load", if React still hasn't committed once the network has been idle for
-  // RECOVERY_DELAY_MS, drop the service workers and caches and reload, once
-  // per tab session. Idle rather than "load" alone because shared and lazy
-  // chunks are still fetched by dynamic imports after "load" on slow networks.
-  var lastNetworkActivity = Date.now();
-  if (window.PerformanceObserver) {
-    try {
-      new PerformanceObserver(function () {
-        lastNetworkActivity = Date.now();
-      }).observe({ type: "resource" });
-    } catch (e) {
-      /* unsupported: falls back to the time since "load" */
-    }
-  }
-
-  function recoverStuckLoad() {
-    if (!mounted || pendingRemove) return;
-    try {
-      if (sessionStorage.getItem(RECOVERY_KEY)) return;
-      sessionStorage.setItem(RECOVERY_KEY, "1");
-    } catch (e) {
-      return;
-    }
+  // ─── slow-load reload ─────────────────────────────────────────────────────
+  // A stale service worker or cache can leave React never committing. If it
+  // hasn't committed after SLOW_LOAD_MS, offer a reload that first drops the
+  // service workers and caches. A button rather than an automatic reload, as
+  // a slow network or backend can't be told apart from a stuck load.
+  function clearCachesAndReload() {
     var cleanup = [];
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
       cleanup.push(
@@ -476,27 +456,29 @@
     Promise.all(cleanup)
       .catch(function () {})
       .then(function () {
-        // React may have committed while the cleanup ran.
-        if (mounted && !pendingRemove) location.reload();
+        location.reload();
       });
   }
 
-  function watchForStuckLoad() {
+  setTimeout(function () {
     if (!mounted || pendingRemove) return;
-    if (Date.now() - lastNetworkActivity >= RECOVERY_DELAY_MS) {
-      recoverStuckLoad();
-      return;
-    }
-    setTimeout(watchForStuckLoad, 5000);
-  }
-
-  function armRecovery() {
-    lastNetworkActivity = Date.now();
-    watchForStuckLoad();
-  }
-
-  if (document.readyState === "complete") armRecovery();
-  else window.addEventListener("load", armRecovery);
+    var message = document.createElement("p");
+    message.setAttribute("role", "status");
+    message.style.cssText =
+      "margin:0;padding:0 16px;text-align:center;font-size:14px;line-height:20px;color:#374151";
+    message.textContent = "Care is taking longer than usual to load.";
+    var reload = document.createElement("button");
+    reload.type = "button";
+    reload.textContent = "Reload";
+    reload.style.cssText =
+      "min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:#059669;color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer";
+    reload.addEventListener("click", function () {
+      reload.disabled = true;
+      clearCachesAndReload();
+    });
+    container.appendChild(message);
+    container.appendChild(reload);
+  }, SLOW_LOAD_MS);
 
   /**
    * Called once React has committed. The screen fades out at the next settled
@@ -505,11 +487,6 @@
   window.__removeLoadingScreen = function (options) {
     if (!mounted) return;
     pendingRemove = true;
-    try {
-      sessionStorage.removeItem(RECOVERY_KEY);
-    } catch (e) {
-      /* ignore */
-    }
     if (options && options.immediate) {
       holds = 0;
       doRemove();
