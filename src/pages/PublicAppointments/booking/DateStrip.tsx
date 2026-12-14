@@ -5,7 +5,6 @@ import {
   isSameDay,
   max,
   startOfDay,
-  startOfToday,
 } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +20,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+
+import { getClinicTodayDate } from "@/pages/Appointments/schedulingTimeZone";
 
 import { freePlaces, usePublicSlotsForDays } from "./usePublicDaySlots";
 
@@ -46,7 +47,7 @@ export function DateStrip({
   autoPickFirstOpen,
 }: DateStripProps) {
   const { t } = useTranslation();
-  const today = startOfToday();
+  const today = getClinicTodayDate();
   const [windowStart, setWindowStart] = useState(() =>
     isBefore(startOfDay(selectedDate), addDays(today, DAYS_SHOWN))
       ? today

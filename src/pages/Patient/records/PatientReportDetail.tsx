@@ -1,5 +1,6 @@
-import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
+
+import { formatDateTime } from "@/Utils/utils";
 
 import { Badge } from "@/components/ui/badge";
 import { Markdown } from "@/components/ui/markdown";
@@ -59,7 +60,7 @@ export default function PatientReportDetail({
           <p className="text-sm text-muted-foreground">
             {[
               reportCategory(report, t),
-              dayjs(report.created_date).format("DD MMM YYYY, h:mm a"),
+              formatDateTime(report.created_date, "dd MMM yyyy, h:mm aaa"),
             ]
               .filter(Boolean)
               .join(" · ")}
