@@ -218,6 +218,31 @@ test.describe("Edit a charge item", () => {
   });
 });
 
+test.describe("Edit a charge item without a definition", () => {
+  test.fixme(
+    "opens Edit for a charge item that has no definition",
+    // Expected the Edit Charge Item dialog; actual "Couldn't Load the Page":
+    // EditInvoiceTable reads the tax components of a null
+    // charge_item_definition (src/components/Billing/Invoice/EditInvoiceTable.tsx:219-221).
+    async ({ page }) => {
+      const title = `E2E No definition ${faker.string.alphanumeric(8)}`;
+      const { patientId, account } = await seedPatientAccount(
+        facilityId,
+        "Charge Edit",
+      );
+      await createChargeItem(facilityId, {
+        patientId,
+        accountId: account.id,
+        title,
+        amount: "100",
+      });
+      await gotoAccountTab(page, facilityId, account.id, "charge_items");
+      const { row } = await openEditDialog(page, title);
+      await expect(row.getByRole("textbox")).toHaveValue("100.00");
+    },
+  );
+});
+
 test.describe("Edit a charge item without Can Update Charge Item", () => {
   test.use({ storageState: "tests/.auth/nurse.json" });
 

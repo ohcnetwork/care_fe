@@ -174,6 +174,34 @@ test.describe("Consent list", () => {
         await expect(cards.getByText(BLOOD_REPORT)).toBeVisible();
       });
     });
+
+    // fill() sets the whole value at once, so it hides what happens to a
+    // user who types. The first key resets the list to page 1 (updateQuery),
+    // the list query reloads and <Loading/> replaces the tab, so the search
+    // box unmounts and loses focus: the other keys go nowhere.
+    test.fixme(
+      'type "blood" key by key → the box keeps the text and filters',
+      // Expected: the box shows "blood" and one card. Actual: it shows "b"
+      // (src/pages/Encounters/tabs/consents.tsx:183-186 resets the page,
+      // and :188-190 renders <Loading/> in place of the box while the list
+      // reloads).
+      async ({ page }) => {
+        const search = page.getByPlaceholder("Search existing consent");
+
+        await test.step('Type "blood" one key at a time', async () => {
+          await search.click();
+          await search.pressSequentially("blood");
+        });
+
+        await test.step("The box keeps the text and only the match is listed", async () => {
+          await expect(search).toHaveValue("blood");
+          await expect(search).toBeFocused();
+          const cards = consentCards(page);
+          await expect(cards).toHaveCount(1);
+          await expect(cards.getByText(BLOOD_REPORT)).toBeVisible();
+        });
+      },
+    );
   });
 
   test("card shows Consent Given On with its time, and N/A for an unset Valid Period date", async ({

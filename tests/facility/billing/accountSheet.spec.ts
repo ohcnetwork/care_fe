@@ -278,3 +278,24 @@ test("refuses an encounter that is another account's primary encounter", async (
     encounterId,
   );
 });
+
+test.fixme("names the encounter class in the Primary Encounter choices", async ({
+  page,
+}) => {
+  // Expected "Ambulatory - In Progress (…)", the label the rest of the app
+  // shows; the choice reads "amb - In Progress (…)" because the sheet
+  // translates the raw class (src/pages/Facility/billing/account/AccountSheet.tsx:363).
+  const patientId = await createTestPatient("Account encounter class");
+  await createTestEncounter(facilityId, patientId);
+  const account = await createAccount(facilityId, patientId, {
+    name: accountName("Encounter class account"),
+  });
+  await openAccountPage(page, facilityId, account);
+  await accountEditButton(page).click();
+  await editSheet(page)
+    .getByRole("combobox", { name: "Primary Encounter" })
+    .click();
+  await expect(
+    page.getByRole("option", { name: /^Ambulatory - In Progress \(/ }),
+  ).toBeVisible();
+});

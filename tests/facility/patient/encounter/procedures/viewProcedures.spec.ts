@@ -260,6 +260,38 @@ test.describe("View a patient's procedures", () => {
       });
     });
 
+    test("Past Procedures names who recorded a procedure and opens the encounter that recorded it", async ({
+      page,
+    }) => {
+      test.fixme(
+        true,
+        "Expected Reported by: <user> and Go to Encounter to the recording encounter; the list API (care ProcedureReadSpec) returns no created_by or encounter, so no reporter shows and Go to Encounter opens /encounter/undefined/updates (src/components/Patient/procedures/ProcedureTable.tsx:179, :245)",
+      );
+      const [code] = await procedureCodes(1);
+      const note = faker.lorem.sentence();
+      await seedProcedures(patientId, encounterId, [{ code, note }]);
+      const admin = await apiRequest<{ first_name: string; last_name: string }>(
+        "/api/v1/users/getcurrentuser/",
+      );
+
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/history/procedures`,
+      );
+      await procedureRow(pastProcedures(page), code.display).info.click();
+      const menu = page.getByRole("menu");
+      await expect(menu.getByText("Reported by:")).toBeVisible();
+      await expect(
+        menu.getByText(`${admin.first_name} ${admin.last_name}`, {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await menu.getByRole("menuitem", { name: "Go to Encounter" }).click();
+      await expect(page).toHaveURL(updatesUrl(encounterId));
+      await expect(
+        procedureRow(procedurePanel(page), code.display).status,
+      ).toHaveText("Completed");
+    });
+
     test("Clinical History from the patient profile opens Past Procedures and returns with Back to Patient", async ({
       page,
     }) => {

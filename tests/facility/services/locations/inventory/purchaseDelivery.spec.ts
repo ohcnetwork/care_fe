@@ -24,6 +24,7 @@ import {
   detailValue,
   getLocationByName,
   inventoryItemId,
+  listDeliveryItems,
   locationPath,
   orderRow,
   pickProductKnowledge,
@@ -209,6 +210,102 @@ test.describe("Purchase deliveries", () => {
       await expect(productRow).toContainText("Active");
       await expect(productRow).toContainText("June 30th, 2031");
     });
+  });
+
+  // Expected: an emptied Item Price is refused with the row toast "Unit price
+  // is required at row 1" (doc add-product-instance step). Actual: clearing
+  // the field stores "" (DeliveryMonetaryInput.tsx:41), which fails the zod
+  // rule in AddSupplyDeliveryForm.tsx:121-130 before the row checks run
+  // (:692), so Care shows the generic "Please fix the errors in the
+  // highlighted fields…" with no field highlighted.
+  test.fixme("an emptied Item Price is refused with a row message", async ({
+    page,
+  }) => {
+    const pharmacy = await getPharmacyLocation(facilityId);
+    const stamp = faker.string.alphanumeric(8).toUpperCase();
+    const productKnowledge = await createProductKnowledge(
+      `E2E Price item ${stamp}`,
+    );
+    const category = await createResourceCategory(facilityId, {
+      title: `E2E Supply pricing ${stamp}`,
+      resourceType: "charge_item_definition",
+    });
+    const order = await createDeliveryOrder({ destination: pharmacy.id });
+    const form = pendingChanges(page);
+
+    await page.goto(purchaseDeliveryUrl(pharmacy.id, order.id));
+    await page.getByRole("button", { name: /^Add Item\b/ }).click();
+    await pickProductKnowledge(page, productKnowledge.name);
+    await form.getByPlaceholder("Batch #").fill(`NB-${stamp}`);
+    await page
+      .getByRole("option", { name: `Create batch: NB-${stamp}`, exact: true })
+      .click();
+    await form.locator('input[type="date"]').fill("2031-06-30");
+    await form
+      .getByRole("combobox")
+      .filter({ hasText: "Select a category" })
+      .click();
+    await page.getByPlaceholder("Search categories...").fill(category.title);
+    await page.getByRole("option").filter({ hasText: category.title }).click();
+    await form
+      .getByRole("spinbutton", { name: "Pack Qty", exact: true })
+      .fill("1");
+    await form
+      .getByRole("spinbutton", { name: "Item Price", exact: true })
+      .clear();
+    await form.getByRole("button", { name: /^Save Changes\b/ }).click();
+    await expectToast(page, "Unit price is required at row 1");
+    expect(await listDeliveryItems(order.id)).toHaveLength(0);
+  });
+
+  // Expected: Create without a Vendor/Distributor shows "Supplier is
+  // required" under the field (doc create-purchase-delivery). Actual: the
+  // field starts undefined (DeliveryOrderForm.tsx:111), so zod reports its
+  // generic "Required" instead of the schema's message (:42).
+  test.fixme("a purchase delivery needs a supplier", async ({ page }) => {
+    const pharmacy = await getPharmacyLocation(facilityId);
+    const deliveriesPath = `${locationPath(pharmacy.id)}/inventory/external/deliveries/incoming`;
+    await page.goto(`${deliveriesPath}/new`);
+    await page
+      .getByRole("textbox", { name: "Name" })
+      .fill(`E2E No supplier ${faker.string.alphanumeric(8)}`);
+    await page.getByRole("button", { name: /^Create\b/ }).click();
+    await expect(page.getByText("Supplier is required")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${deliveriesPath}/new$`));
+  });
+
+  // Expected: Create Delivery Order fills Vendor/Distributor with the
+  // purchase order's supplier (doc create-purchase-delivery). Actual: the
+  // field lists only the first page of suppliers (14, oldest first;
+  // DeliveryOrderRoutingField.tsx:40-47), so a newer supplier is saved but
+  // the field shows "Select Vendor/Distributor".
+  test.fixme("Create Delivery Order shows the order's supplier", async ({
+    page,
+  }) => {
+    const pharmacy = await getPharmacyLocation(facilityId);
+    // More suppliers than the field's first page, all older than the order's
+    for (let i = 0; i < 14; i++) await createSupplier();
+    const purchaseOrder = await createPurchaseOrder({
+      status: "pending",
+      items: [
+        {
+          productKnowledgeId: (await createProductKnowledge()).id,
+          quantity: 1,
+        },
+      ],
+    });
+    const supplier = await apiRequest<{ name: string }>(
+      "GET",
+      `/api/v1/organization/${purchaseOrder.supplierId}/`,
+    );
+    await page.goto(purchaseOrderUrl(pharmacy.id, purchaseOrder.id));
+    await page.getByRole("link", { name: /^Create Delivery Order/ }).click();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+      purchaseOrder.name,
+    );
+    await expect(
+      page.getByRole("combobox", { name: "Vendor/Distributor" }),
+    ).toContainText(supplier.name);
   });
 
   test("creates a draft delivery from a pending purchase order and edits its name and note", async ({

@@ -583,4 +583,68 @@ test.describe("Product knowledge lifecycle", () => {
       page.getByRole("button", { name: "Add Product Knowledge" }),
     ).toBeHidden();
   });
+
+  // Expected: the product type of a consumable reads "Consumable" (en.json
+  // key `consumable`), like "Medication" and "Nutritional Product". Actual:
+  // en.json has had no `consumable` key since 7a7297ad4, so `t(type)` shows
+  // the raw key "consumable" in the form (ProductKnowledgeForm.tsx:438), the
+  // category list (ProductKnowledgeListComponent.tsx:153) and the page
+  // (ProductKnowledgeView.tsx:195).
+  test.fixme("a consumable shows the product type Consumable", async ({
+    page,
+  }) => {
+    const { leaf } = await createProductKnowledgeCategories();
+    const productKnowledge = await seedProductKnowledge({
+      category: leaf.slug,
+      productType: "consumable",
+    });
+
+    await openCategory(page, leaf.slug);
+    await expect(listRow(page, productKnowledge.name)).toContainText(
+      "Consumable",
+    );
+    await page.goto(productKnowledgePath(productKnowledge.slug));
+    await expect(page.getByText("Consumable", { exact: true })).toBeVisible();
+    await page.goto(`${categoryPath(leaf.slug)}/new`);
+    await page.getByRole("combobox", { name: "Product Type" }).click();
+    await expect(page.getByRole("option")).toHaveText([
+      "Medication",
+      "Nutritional Product",
+      "Consumable",
+    ]);
+  });
+
+  // Expected: a product knowledge saved without a product definition (every
+  // consumable created with Remove Definition) opens in the edit form with
+  // Add Definition, and Update saves a change to another field. Actual: the
+  // form's field array for intended routes (ProductKnowledgeForm.tsx:261)
+  // turns the empty definition into { intended_routes: [] }, so the section
+  // opens (line 861) and Update stops at "Required" under Dosage Form until
+  // the user selects Remove Definition again.
+  test.fixme("editing a product knowledge without a definition saves without removing it again", async ({
+    page,
+  }) => {
+    const { leaf } = await createProductKnowledgeCategories();
+    const productKnowledge = await seedProductKnowledge({
+      category: leaf.slug,
+      productType: "consumable",
+    });
+    const newName = `E2E Renamed consumable ${faker.string.alphanumeric(8)}`;
+
+    await page.goto(`${productKnowledgePath(productKnowledge.slug)}/edit`);
+    await expect(
+      page.getByRole("textbox", { name: "Name *", exact: true }),
+    ).toHaveValue(productKnowledge.name);
+    await expect(
+      page.getByRole("button", { name: "Add Definition" }),
+    ).toBeVisible();
+    await page
+      .getByRole("textbox", { name: "Name *", exact: true })
+      .fill(newName);
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expectToast(page, "Product knowledge updated successfully");
+    await expect(
+      page.getByRole("heading", { name: newName, exact: true }),
+    ).toBeVisible();
+  });
 });

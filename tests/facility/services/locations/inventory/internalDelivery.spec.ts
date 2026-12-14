@@ -317,6 +317,25 @@ test.describe("Internal deliveries", () => {
     });
   });
 
+  // Expected: Save on a row with no product shows "Please select a product
+  // at row 1" (doc add-items-supply-delivery). Actual: the zod rule "Item is
+  // required" (AddSupplyDeliveryForm.tsx:116-120) fails first, so Care shows
+  // the generic "Please fix the errors in the highlighted fields…" and the
+  // row check at :653 never runs.
+  test.fixme("a row needs a product", async ({ page }) => {
+    const delivery = await createDeliveryOrder({
+      origin: pharmacy.id,
+      destination: lab.id,
+    });
+    await page.goto(internalDeliveryUrl(pharmacy.id, delivery.id, "dispatch"));
+    await page.getByRole("button", { name: /^Add Item\b/ }).click();
+    await page.keyboard.press("Escape");
+    await pendingChanges(page)
+      .getByRole("button", { name: /^Save Changes\b/ })
+      .click();
+    await expectToast(page, "Please select a product at row 1");
+  });
+
   test("edits the name and note but keeps the original destination", async ({
     page,
     request,

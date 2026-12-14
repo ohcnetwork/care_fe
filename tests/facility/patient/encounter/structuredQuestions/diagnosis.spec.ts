@@ -18,6 +18,7 @@ import {
   historyTab,
   panelItem,
   pickCode,
+  rowActions,
   rowSelect,
   updatesUrl,
   visibleText,
@@ -449,5 +450,42 @@ test.describe("Diagnosis", () => {
       expect(others).toEqual([]);
       expect(record.code.display).toBe(newer.display);
     });
+  });
+
+  test("locks only the diagnosis marked entered in error, also when the rows are sorted by onset", async ({
+    page,
+  }) => {
+    test.fixme(
+      true,
+      "App bug: expected the entered-in-error row locked and the other editable; actual: the entered-in-error row stays editable (and the other is locked). Rows render from `sortedDiagnoses` (onset order) but the lock reads `patientDiagnoses.results[index]` (server order) — src/components/Questionnaire/QuestionTypes/DiagnosisQuestion.tsx:376, :725, :748",
+    );
+    const older = await nthValueSetCoding(CLINICAL_VALUE_SETS.diagnosis, 0);
+    const newer = await nthValueSetCoding(CLINICAL_VALUE_SETS.diagnosis, 1);
+    const olderRow = formRow(page, older.display);
+    const newerRow = formRow(page, newer.display);
+    // Recorded in this order, the list API returns the newer record first,
+    // while the form sorts its rows by onset date, oldest first.
+    await seedDiagnosis(patientId, encounterId, {
+      code: older,
+      severity: "moderate",
+      onsetDateTime: startOfDay(subDays(new Date(), 5)).toISOString(),
+    });
+    await seedDiagnosis(patientId, encounterId, {
+      code: newer,
+      severity: "moderate",
+      verificationStatus: "entered_in_error",
+      onsetDateTime: startOfDay(new Date()).toISOString(),
+    });
+
+    await openForm(page);
+    await expect(rowSelect(newerRow, VERIFICATION)).toHaveText(
+      "Entered in Error",
+    );
+    for (const cell of [STATUS, SEVERITY, VERIFICATION]) {
+      await expect(rowSelect(newerRow, cell)).toBeDisabled();
+      await expect(rowSelect(olderRow, cell)).toBeEnabled();
+    }
+    await expect(rowActions(newerRow)).toBeDisabled();
+    await expect(rowActions(olderRow)).toBeEnabled();
   });
 });
