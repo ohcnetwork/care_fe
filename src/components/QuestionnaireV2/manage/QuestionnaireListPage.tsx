@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import Page from "@/components/Common/Page";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,192 +96,213 @@ export function QuestionnaireListPage({
   const questionnaires = response?.results ?? [];
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">
-          {t("questionnaire_other")}
-        </h1>
-        <p className="text-sm text-gray-500">
-          {t("manage_and_view_questionnaires")}
-        </p>
-      </div>
+    <Page title={t("questionnaire_other")} hideTitleOnPage>
+      <div className="container mx-auto">
+        <div className="space-y-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-700">
+              {t("questionnaire_other")}
+            </h1>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-gray-600 text-sm">
+                  {t("manage_and_view_questionnaires")}
+                </p>
+              </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <RadioGroup
-          value={qParams.status}
-          onValueChange={(status) => updateQuery({ status })}
-          aria-label={t("status")}
-          className="flex w-auto gap-0 rounded-md border border-gray-200 bg-gray-50 p-0.5"
-        >
-          {STATUS_TABS.map((tab) => (
-            <Label
-              key={tab.value}
-              className={cn(
-                "flex cursor-pointer items-center gap-1.5 rounded px-3 py-1.5 text-sm has-focus-visible:outline-2 has-focus-visible:outline-ring",
-                qParams.status === tab.value
-                  ? "border border-gray-200 bg-white font-medium text-gray-900 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700",
+              {canWriteQuestionnaire && (
+                <div className="flex w-full gap-2 sm:w-auto">
+                  <Button
+                    variant="outline"
+                    onClick={() => setImportOpen(true)}
+                    className="shrink-0 sm:flex-none"
+                  >
+                    <Upload className="size-4 shrink-0" />
+                    <span className="sm:hidden">{t("import")}</span>
+                    <span className="hidden sm:inline">
+                      {t("import_questionnaire")}
+                    </span>
+                  </Button>
+                  <ButtonHrefLink
+                    href={`${scope.basePath}/new`}
+                    className="flex-1 sm:flex-none"
+                  >
+                    <Plus className="mr-2 size-4 shrink-0" />
+                    {t("create_questionnaire")}
+                  </ButtonHrefLink>
+                </div>
               )}
-            >
-              <RadioGroupItem value={tab.value} className="sr-only" />
-              {tab.icon}
-              {t(tab.value)}
-            </Label>
-          ))}
-        </RadioGroup>
-
-        <div className="relative w-full md:w-[300px]">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            placeholder={t("search_questionnaires")}
-            value={qParams.search || ""}
-            onChange={(e) =>
-              updateQuery({ search: e.target.value || undefined })
-            }
-            className="w-full pl-9"
-          />
-        </div>
-
-        <FilterSelect
-          value={qParams.subject_type || ""}
-          onValueChange={(subject_type) => updateQuery({ subject_type })}
-          options={SUBJECT_TYPES_FOR_CONTEXT[scope.authContext]}
-          label={t("subject_type")}
-          onClear={() => updateQuery({ subject_type: undefined })}
-        />
-
-        {canWriteQuestionnaire && (
-          <div className="flex w-full flex-wrap gap-2 md:ml-auto md:w-auto">
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload className="size-4" />
-              {t("import_questionnaire")}
-            </Button>
-            <ButtonHrefLink href={`${scope.basePath}/new`}>
-              <Plus className="mr-2 size-4" />
-              {t("create_questionnaire")}
-            </ButtonHrefLink>
+            </div>
           </div>
-        )}
-      </div>
 
-      {isLoading || isPermissionLoading ? (
-        <TableSkeleton count={10} />
-      ) : questionnaires.length === 0 ? (
-        <EmptyState
-          icon={<ClipboardList className="size-6 text-primary" />}
-          title={t("no_questionnaires_found")}
-          description={t("adjust_questionnaire_filters")}
-          action={
-            canWriteQuestionnaire ? (
-              <ButtonHrefLink href={`${scope.basePath}/new`}>
-                <Plus className="mr-2 size-4" />
-                {t("create_questionnaire")}
-              </ButtonHrefLink>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="hidden md:block">
-          <Table className="table-fixed">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-2/6 bg-secondary">
-                  {t("title")}
-                </TableHead>
-                <TableHead className="w-1/6 bg-secondary">
-                  {t("subject_type")}
-                </TableHead>
-                <TableHead className="w-4/6 bg-secondary">
-                  {t("description")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {questionnaires.map((questionnaire) => (
-                <TableRow
-                  key={questionnaire.id}
-                  role="link"
-                  tabIndex={0}
-                  className="group cursor-pointer focus-visible:bg-gray-100/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary-500"
-                  onClick={() =>
-                    navigate({ href: `${scope.basePath}/${questionnaire.id}` })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      navigate({
-                        href: `${scope.basePath}/${questionnaire.id}`,
-                      });
-                    }
-                  }}
+          <div className="flex flex-wrap items-center gap-3">
+            <RadioGroup
+              value={qParams.status}
+              onValueChange={(status) => updateQuery({ status })}
+              aria-label={t("status")}
+              className="flex w-auto gap-0 rounded-md border border-gray-200 bg-gray-50 p-0.5"
+            >
+              {STATUS_TABS.map((tab) => (
+                <Label
+                  key={tab.value}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-1.5 rounded px-3 py-1.5 text-sm has-focus-visible:outline-2 has-focus-visible:outline-ring",
+                    qParams.status === tab.value
+                      ? "border border-gray-200 bg-white font-medium text-gray-900 shadow-sm"
+                      : "text-gray-500 hover:text-gray-700",
+                  )}
                 >
-                  <TableCell className="truncate font-medium">
-                    {questionnaire.title}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary" className="font-normal">
-                      {t(questionnaire.subject_type)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-gray-500">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="min-w-0 flex-1 truncate">
-                        {questionnaire.description}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="invisible shrink-0 group-hover:visible"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                  <RadioGroupItem value={tab.value} className="sr-only" />
+                  {tab.icon}
+                  {t(tab.value)}
+                </Label>
+              ))}
+            </RadioGroup>
+
+            <div className="relative w-full md:w-[300px]">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+              <Input
+                placeholder={t("search_questionnaires")}
+                value={qParams.search || ""}
+                onChange={(e) =>
+                  updateQuery({ search: e.target.value || undefined })
+                }
+                className="w-full pl-9"
+              />
+            </div>
+
+            <FilterSelect
+              value={qParams.subject_type || ""}
+              onValueChange={(subject_type) => updateQuery({ subject_type })}
+              options={SUBJECT_TYPES_FOR_CONTEXT[scope.authContext]}
+              label={t("subject_type")}
+              onClear={() => updateQuery({ subject_type: undefined })}
+              className="w-full md:w-auto"
+            />
+          </div>
+
+          {isLoading || isPermissionLoading ? (
+            <TableSkeleton count={10} />
+          ) : questionnaires.length === 0 ? (
+            <EmptyState
+              icon={<ClipboardList className="size-6 text-primary" />}
+              title={t("no_questionnaires_found")}
+              description={t("adjust_questionnaire_filters")}
+              action={
+                canWriteQuestionnaire ? (
+                  <ButtonHrefLink href={`${scope.basePath}/new`}>
+                    <Plus className="mr-2 size-4" />
+                    {t("create_questionnaire")}
+                  </ButtonHrefLink>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="hidden md:block">
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-2/6 bg-secondary">
+                      {t("title")}
+                    </TableHead>
+                    <TableHead className="w-1/6 bg-secondary">
+                      {t("subject_type")}
+                    </TableHead>
+                    <TableHead className="w-4/6 bg-secondary">
+                      {t("description")}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {questionnaires.map((questionnaire) => (
+                    <TableRow
+                      key={questionnaire.id}
+                      role="link"
+                      tabIndex={0}
+                      className="group cursor-pointer focus-visible:bg-gray-100/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary-500"
+                      onClick={() =>
+                        navigate({
+                          href: `${scope.basePath}/${questionnaire.id}`,
+                        })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
                           navigate({
                             href: `${scope.basePath}/${questionnaire.id}`,
                           });
-                        }}
-                      >
-                        <Eye className="mr-1 size-4" />
-                        {t("see_details")}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                        }
+                      }}
+                    >
+                      <TableCell className="truncate font-medium">
+                        {questionnaire.title}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="font-normal">
+                          {t(questionnaire.subject_type)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-gray-500">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0 flex-1 truncate">
+                            {questionnaire.description}
+                          </span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="invisible shrink-0 group-hover:visible"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate({
+                                href: `${scope.basePath}/${questionnaire.id}`,
+                              });
+                            }}
+                          >
+                            <Eye className="mr-1 size-4" />
+                            {t("see_details")}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          {/* Mobile cards */}
+          {!isLoading && !isPermissionLoading && questionnaires.length > 0 && (
+            <div className="grid gap-3 md:hidden">
+              {questionnaires.map((questionnaire) => (
+                <ButtonHrefLink
+                  key={questionnaire.id}
+                  variant="outline"
+                  className="h-auto block rounded-lg p-4 text-left whitespace-normal"
+                  href={`${scope.basePath}/${questionnaire.id}`}
+                >
+                  <p className="font-medium">{questionnaire.title}</p>
+                  <p className="mt-1 line-clamp-2 text-sm text-gray-500">
+                    {questionnaire.description}
+                  </p>
+                  <Badge variant="secondary" className="mt-2 font-normal">
+                    {t(questionnaire.subject_type)}
+                  </Badge>
+                </ButtonHrefLink>
               ))}
-            </TableBody>
-          </Table>
+            </div>
+          )}
+          {canWriteQuestionnaire && importOpen && (
+            <ImportQuestionnaireDialog
+              scope={scope}
+              open
+              onOpenChange={setImportOpen}
+            />
+          )}
+          <div className="flex justify-center">
+            <Pagination totalCount={response?.count || 0} />
+          </div>
         </div>
-      )}
-      {/* Mobile cards */}
-      {!isLoading && !isPermissionLoading && questionnaires.length > 0 && (
-        <div className="grid gap-3 md:hidden">
-          {questionnaires.map((questionnaire) => (
-            <ButtonHrefLink
-              key={questionnaire.id}
-              variant="outline"
-              className="h-auto block rounded-lg p-4 text-left whitespace-normal"
-              href={`${scope.basePath}/${questionnaire.id}`}
-            >
-              <p className="font-medium">{questionnaire.title}</p>
-              <p className="mt-1 line-clamp-2 text-sm text-gray-500">
-                {questionnaire.description}
-              </p>
-              <Badge variant="secondary" className="mt-2 font-normal">
-                {t(questionnaire.subject_type)}
-              </Badge>
-            </ButtonHrefLink>
-          ))}
-        </div>
-      )}
-      {canWriteQuestionnaire && importOpen && (
-        <ImportQuestionnaireDialog
-          scope={scope}
-          open
-          onOpenChange={setImportOpen}
-        />
-      )}
-      <div className="flex justify-center">
-        <Pagination totalCount={response?.count || 0} />
       </div>
-    </div>
+    </Page>
   );
 }
