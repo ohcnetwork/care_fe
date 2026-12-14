@@ -117,8 +117,10 @@ const LISTS: {
   { type: "check", label: "checkList", icon: ListChecks },
 ];
 
-/** 44px touch targets on a phone. */
-const MOBILE_CONTROL = "size-11 min-w-11 p-0";
+/** 44px touch targets on a phone; 36px wide when the toolbar is too narrow
+ *  for the full row, so the controls still fit on one line. */
+const MOBILE_CONTROL =
+  "size-11 min-w-11 p-0 @max-[18rem]:w-9 @max-[18rem]:min-w-9";
 
 /** Keeps the editor's selection when a toolbar button is pressed. */
 const keepSelection = (event: React.MouseEvent) => event.preventDefault();
@@ -345,7 +347,7 @@ export function RichTextEditorToolbar() {
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
               "gap-0.5 px-2",
-              mobile && "h-11 px-2.5",
+              mobile && "h-11 px-2.5 @max-[18rem]:gap-0 @max-[18rem]:px-1",
               active && "bg-muted text-foreground",
             )}
           />
@@ -475,10 +477,12 @@ export function RichTextEditorToolbar() {
       </ToolbarPrimitive.Root>
 
       {/* Below md: one row of 44px controls. Text style with list type, and
-          formatting, are menus whose glyph shows what is on at the caret. */}
+          formatting, are menus whose glyph shows what is on at the caret.
+          In a toolbar narrower than the full row (a phone-width card), the
+          controls narrow and the separator goes, so the row does not wrap. */}
       <ToolbarPrimitive.Root
         aria-label={toolbarLabel}
-        className="flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-border bg-soft-background px-2 py-1.5 md:hidden"
+        className="@container flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-border bg-soft-background px-2 py-1.5 md:hidden"
       >
         {choiceMenu({
           text: `${textStyleText}, ${blockLabel}`,
@@ -493,7 +497,10 @@ export function RichTextEditorToolbar() {
           mobile: true,
           groups: [markChoices],
         })}
-        {separator}
+        <Separator
+          orientation="vertical"
+          className="mx-1 @max-[18rem]:hidden"
+        />
         {iconButton(t("undo"), Undo2, undo, {
           disabled: !canUndo,
           mobile: true,
