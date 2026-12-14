@@ -34,11 +34,6 @@ export const TEMPLATE_STATUS_LABELS: Record<ReportTemplateStatus, string> = {
   active: "Active",
   retired: "Retired",
 };
-export const REPORT_CONTEXT_LABELS: Record<ReportTemplateType, string> = {
-  discharge_summary: "Encounter Report",
-  patient_summary: "Patient Report",
-  account_report: "Account Report",
-};
 
 /**
  * A small template body that prints `marker` and one field of the record:

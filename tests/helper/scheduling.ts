@@ -24,8 +24,6 @@ import { retryOnCreateLock } from "tests/helper/createLock";
 import { createTestPatient } from "tests/helper/patient";
 import { ApiError } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
-
-import { setFacilityPublic } from "./facilitySeed";
 import { adminApiHeaders, apiBaseUrl } from "./questionnaireV2";
 
 /**
@@ -598,20 +596,6 @@ export async function createAppointmentTagConfig(
   );
 }
 
-/**
- * Lists a facility publicly so the patient portal offers it, and returns
- * whether it was public before. The fixture facility is shared by every
- * worker: set it public and leave it so (do not flip it back while other
- * specs may book on it); a test about private facilities should create its
- * own with `createFacility` from `tests/helper/facilitySeed.ts`.
- */
-export async function makeFacilityPublic(
-  request: APIRequestContext,
-  facilityId = getFacilityId(),
-): Promise<boolean> {
-  return setFacilityPublic(request, facilityId, true);
-}
-
 /** A random Indian mobile number in E.164, for a patient-portal sign-in. */
 export function randomPatientPhone(): string {
   return `+91${faker.helpers.fromRegExp(/[6-9][0-9]{9}/)}`;
@@ -653,26 +637,4 @@ export async function signInAsPatientApi(
     { token: access, phone: phoneNumber },
   );
   return { phoneNumber, token: access };
-}
-
-/**
- * Signs in as a patient through the Patient sign-in tab of `/login`: phone
- * number, Send code, then the test OTP. Ends on the patient home page.
- */
-export async function signInAsPatientUi(
-  page: Page,
-  phoneNumber = randomPatientPhone(),
-): Promise<string> {
-  await page.goto("/login?mode=patient");
-  await page.getByRole("textbox", { name: "Phone Number" }).fill(phoneNumber);
-  await page.getByRole("button", { name: "Send code", exact: true }).click();
-  await expect(page.getByText("Enter the code", { exact: true })).toBeVisible();
-  await page
-    .getByRole("textbox", { name: `${PATIENT_TEST_OTP.length}-digit code` })
-    .fill(PATIENT_TEST_OTP);
-  await page
-    .getByRole("button", { name: "Verify & sign in", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/patient\/home/);
-  return phoneNumber;
 }

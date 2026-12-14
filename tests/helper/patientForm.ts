@@ -204,14 +204,6 @@ const isPatientCreate = (response: Response) =>
   response.request().method() === "POST" &&
   new URL(response.url()).pathname === "/api/v1/patient/";
 
-/** Waits for the patient create request; returns the new patient's id. */
-export function waitForPatientCreate(page: Page): Promise<string> {
-  return page.waitForResponse(isPatientCreate).then(async (response) => {
-    expect(response.status(), "patient create response").toBe(200);
-    return ((await response.json()) as { id: string }).id;
-  });
-}
-
 /** Care's answer to a registration that meets another patient's. */
 const PATIENT_CREATE_LOCKED =
   "Patient creation failed, try again after a while";

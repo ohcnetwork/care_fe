@@ -62,10 +62,3 @@ export async function freshTotp(
   }
   return totp(secret);
 }
-
-/** Returns the `secret` parameter of an `otpauth://totp/…` URI. */
-export function totpSecretFromUri(uri: string): string {
-  const secret = new URL(uri).searchParams.get("secret");
-  if (!secret) throw new Error(`No secret in ${uri}`);
-  return secret;
-}

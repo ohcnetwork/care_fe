@@ -19,11 +19,7 @@ import { adminApiHeaders, apiBaseUrl } from "./questionnaireV2";
  * `tests/helper/locations.ts` (re-exported here).
  */
 
-export {
-  assignLocationToEncounter,
-  createLocation,
-  createLocationHierarchy,
-} from "./locations";
+export { createLocation } from "./locations";
 
 async function json<T>(response: APIResponse): Promise<T> {
   expect(
@@ -113,56 +109,6 @@ export async function governmentOrganizationIdByName(
   const match = results.find((organization) => organization.name === name);
   expect(match, `No government organization named ${name}`).toBeTruthy();
   return match!.id;
-}
-
-/**
- * Sets whether a facility is listed publicly (the patient portal, the public
- * facility directory) and returns the previous value, so a test can put it
- * back. The update keeps every other facility field as it is.
- */
-export async function setFacilityPublic(
-  request: APIRequestContext,
-  facilityId: string,
-  isPublic: boolean,
-): Promise<boolean> {
-  const headers = adminApiHeaders();
-  const facility = await json<{
-    name: string;
-    description: string;
-    facility_type: string;
-    address: string;
-    pincode: number;
-    phone_number: string;
-    latitude?: string | null;
-    longitude?: string | null;
-    middleware_address?: string | null;
-    features: number[];
-    is_public: boolean;
-    geo_organization: { id: string };
-    print_templates?: unknown[];
-  }>(await request.get(`${facilityUrl(facilityId)}/`, { headers }));
-  if (facility.is_public === isPublic) return isPublic;
-  await json(
-    await request.put(`${facilityUrl(facilityId)}/`, {
-      headers,
-      data: {
-        name: facility.name,
-        description: facility.description ?? "",
-        facility_type: facility.facility_type,
-        address: facility.address,
-        pincode: facility.pincode,
-        phone_number: facility.phone_number,
-        latitude: facility.latitude ?? undefined,
-        longitude: facility.longitude ?? undefined,
-        middleware_address: facility.middleware_address ?? undefined,
-        features: facility.features ?? [],
-        geo_organization: facility.geo_organization.id,
-        print_templates: facility.print_templates ?? [],
-        is_public: isPublic,
-      },
-    }),
-  );
-  return facility.is_public;
 }
 
 export interface SeededDepartment {
