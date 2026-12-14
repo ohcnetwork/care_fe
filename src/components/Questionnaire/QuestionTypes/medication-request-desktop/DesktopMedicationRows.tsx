@@ -211,10 +211,21 @@ export function DesktopMedicationRows({
         // Of several dose lines, the one the options sheet shows is marked:
         // its own cells, as the name beside it spans the other lines too.
         const shown = multiple && optionsStep === step;
-        const shownCell =
+        // A tinted, dashed box round the shown line, dashed to tell it from
+        // the medicine's solid outline. The row can't draw it: the name cell
+        // spans every line. So each cell draws its part of the box behind its
+        // content: the tint, its top and bottom, the first cell its start and
+        // the last its end. The box stays inside the medicine's outline, so
+        // the tint doesn't cover it. Stacked, the line's own box draws it.
+        const shownOutline =
           shown &&
-          "bg-primary-100 @max-4xl:bg-transparent dark:bg-primary-900 dark:@max-4xl:bg-transparent";
-        const lineCell = cn(cellClassName, shownCell);
+          "relative isolate before:pointer-events-none before:absolute before:inset-y-1 before:-z-10 before:border-y before:border-dashed before:border-primary before:bg-primary-100 dark:before:bg-primary-900 @max-4xl:before:hidden";
+        const outlineStart =
+          shown && "before:start-1 before:end-0 before:border-s";
+        const outlineMiddle = shown && "before:inset-x-0";
+        const outlineEnd =
+          shown && "before:start-0 before:end-1 before:border-e";
+        const lineCell = cn(cellClassName, shownOutline);
         return (
           <TableRow
             key={step}
@@ -222,8 +233,10 @@ export function DesktopMedicationRows({
             className={cn(
               "border-b-0 hover:bg-transparent @max-4xl:relative @max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:p-3",
               step > 0 && "border-t border-dashed",
-              // Stacked, the line is a box of its own.
-              shown && "@max-4xl:bg-primary-100 dark:@max-4xl:bg-primary-900",
+              // Stacked, the line is a box of its own: the same tinted, dashed
+              // box, drawn behind its content.
+              shown &&
+                "@max-4xl:isolate @max-4xl:before:pointer-events-none @max-4xl:before:absolute @max-4xl:before:inset-1 @max-4xl:before:-z-10 @max-4xl:before:rounded-md @max-4xl:before:border @max-4xl:before:border-dashed @max-4xl:before:border-primary @max-4xl:before:bg-primary-100 dark:@max-4xl:before:bg-primary-900",
             )}
           >
             {step === 0 && (
@@ -287,7 +300,10 @@ export function DesktopMedicationRows({
                 {t("dosage_step_number", { number: step + 1 })}
               </TableCell>
             )}
-            <TableCell data-col="dose" className={cn(lineCell, columnBorder)}>
+            <TableCell
+              data-col="dose"
+              className={cn(lineCell, columnBorder, outlineStart)}
+            >
               <StackedLabel>{t("dose")}</StackedLabel>
               <div className="flex items-start gap-1">
                 <div className="min-w-0 flex-1">
@@ -321,7 +337,7 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="frequency"
-              className={cn(lineCell, columnBorder)}
+              className={cn(lineCell, columnBorder, outlineMiddle)}
             >
               <StackedLabel>{t("frequency")}</StackedLabel>
               <DosageFrequencyInput
@@ -338,7 +354,7 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="duration"
-              className={cn(lineCell, columnBorder)}
+              className={cn(lineCell, columnBorder, outlineMiddle)}
             >
               <StackedLabel>{t("duration")}</StackedLabel>
               <DurationInput
@@ -370,7 +386,7 @@ export function DesktopMedicationRows({
             </TableCell>
             <TableCell
               data-col="instructions"
-              className={cn(lineCell, columnBorder)}
+              className={cn(lineCell, columnBorder, outlineMiddle)}
             >
               <StackedLabel>{t("instructions")}</StackedLabel>
               <DesktopInstructionsCell
@@ -388,7 +404,8 @@ export function DesktopMedicationRows({
               data-col="actions"
               className={cn(
                 "text-end align-top @max-4xl:absolute @max-4xl:end-2 @max-4xl:top-2 @max-4xl:p-0",
-                shownCell,
+                shownOutline,
+                outlineEnd,
               )}
             >
               <div className="flex justify-end gap-1">
