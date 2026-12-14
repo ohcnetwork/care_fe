@@ -557,16 +557,9 @@ test.describe("Diagnostic report review", () => {
       await expect(approve).toBeDisabled();
       await conclusion.press("Enter");
       await expect(conclusion.getByRole("listitem")).toHaveCount(0);
-      const more = fixture.review.getByRole("button", {
-        name: "More formatting options",
-        exact: true,
-      });
-      await more.click();
-      await page
-        .getByRole("dialog", { name: "More formatting options", exact: true })
+      await fixture.review
         .getByRole("button", { name: "Check list", exact: true })
         .click();
-      await more.press("Escape");
       await expect(conclusion.getByRole("checkbox")).toHaveCount(1);
       await expect(approve).toBeDisabled();
       await conclusion.press("Enter");
@@ -759,7 +752,7 @@ test.describe("Diagnostic report review", () => {
     await expect(entryConclusion).toHaveText("Saved by another reviewer");
   });
 
-  test("keeps mobile formatting on one row and preserves the draft through more options", async ({
+  test("keeps mobile formatting on one row and preserves the draft through its menus", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -782,12 +775,14 @@ test.describe("Diagnostic report review", () => {
     await conclusion.click();
     await conclusion.pressSequentially("Draft assessment");
     const toolbar = fixture.review.getByRole("toolbar");
-    const more = toolbar.getByRole("button", {
-      name: "More formatting options",
+    // Text style with lists, formatting, undo, redo and clear.
+    const textStyle = toolbar.getByRole("button", { name: /^Text style/ });
+    const formatting = toolbar.getByRole("button", {
+      name: "Formatting",
       exact: true,
     });
-    await expect(more).toBeVisible();
-    await expect(toolbar.locator("button:visible")).toHaveCount(6);
+    await expect(textStyle).toBeVisible();
+    await expect(toolbar.locator("button:visible")).toHaveCount(5);
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       const geometry = await toolbar.evaluate((element) => {
@@ -819,26 +814,17 @@ test.describe("Diagnostic report review", () => {
     await page.setViewportSize({ width: 390, height: 844 });
 
     await conclusion.press("ControlOrMeta+a");
-    await more.click();
-    const moreOptions = page.getByRole("dialog", {
-      name: "More formatting options",
-      exact: true,
-    });
     await expect(
-      moreOptions.getByRole("button", { name: /^Undo / }),
+      toolbar.getByRole("button", { name: "Undo", exact: true }),
     ).toBeEnabled();
-    await moreOptions
-      .getByRole("button", { name: "Highlight", exact: true })
-      .click();
-    await more.press("Escape");
-    await expect(moreOptions).toBeHidden();
-    const blockType = toolbar.getByRole("combobox", {
-      name: "Select block type",
-      exact: true,
-    });
-    await blockType.press("Space");
+    await formatting.click();
     await page
-      .getByRole("option", { name: "Heading 2", exact: true })
+      .getByRole("menuitemcheckbox", { name: "Highlight", exact: true })
+      .click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await textStyle.press("Enter");
+    await page
+      .getByRole("menuitemcheckbox", { name: "Heading 2", exact: true })
       .press("Enter");
     await expect(
       conclusion.getByRole("heading", { name: "Draft assessment", level: 2 }),
@@ -853,14 +839,13 @@ test.describe("Diagnostic report review", () => {
     await conclusion.press("ArrowRight");
     await conclusion.press("Enter");
     await conclusion.pressSequentially("Follow-up finding");
-    await toolbar
-      .getByRole("button", { name: "Bulleted list", exact: true })
+    await textStyle.click();
+    await page
+      .getByRole("menuitemcheckbox", { name: "Bulleted list", exact: true })
       .click();
-    await more.click();
     await expect(
-      moreOptions.getByRole("button", { name: /^Undo / }),
+      toolbar.getByRole("button", { name: "Undo", exact: true }),
     ).toBeEnabled();
-    await more.press("Escape");
     await expect(conclusion.getByRole("listitem")).toHaveText([
       "Follow-up finding",
     ]);

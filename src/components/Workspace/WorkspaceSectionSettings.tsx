@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useCareAppEncounterWidgets } from "@/hooks/useCareAppEncounterWidgets";
-import type { Code } from "@/types/base/code/code";
 import { EncounterStatus } from "@/types/emr/encounter/encounter";
 import type {
   EncounterWorkspaceWidget,
@@ -35,9 +34,10 @@ import type {
 import { getWidgetRequirements } from "@/types/workspace/widgetAvailability";
 import { getCoreWidgetConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
-import { ObservationChartPicker } from "./ObservationChartPicker";
+import { ConfigMoreOptions } from "./ConfigItemCard";
+import { ObservationChartsEditor } from "./ObservationChartsEditor";
 import { ResponsesFormPicker } from "./ResponsesFormPicker";
-import { VitalsCodePicker } from "./VitalsCodePicker";
+import { VitalsRowsEditor } from "./VitalsRowsEditor";
 import {
   CORE_WIDGET_CATALOG,
   workspaceWidgetLabel,
@@ -51,7 +51,10 @@ import {
 import { WorkspaceSchemaFields } from "./WorkspaceSchemaFields";
 import { widgetConfigConsistencyIssues } from "./workspaceValidation";
 import { WorkspaceWidgetAvailability } from "./WorkspaceWidgetAvailability";
-import { prepareWidgetConfigSchema } from "./workspaceWidgetSchema";
+import {
+  prepareWidgetConfigSchema,
+  WIDGET_CUSTOM_FIELDS,
+} from "./workspaceWidgetSchema";
 import {
   widgetConfigErrorMessage,
   widgetConfigIssueLabel,
@@ -98,8 +101,9 @@ export function WorkspaceSectionSettings({
     [plugin?.configSchema, t, widget.type],
   );
   const preparedSchema = useMemo(
-    () => (schema ? prepareWidgetConfigSchema(schema, t) : undefined),
-    [schema, t],
+    () =>
+      schema ? prepareWidgetConfigSchema(schema, t, widget.type) : undefined,
+    [schema, t, widget.type],
   );
   const [advancedOpen, setAdvancedOpen] = useState(!preparedSchema);
   const [configDraft, setConfigDraft] = useState<{
@@ -111,7 +115,7 @@ export function WorkspaceSectionSettings({
     (item) => item.type === widget.type,
   );
   const Icon = catalogItem?.icon ?? Puzzle;
-  const name = workspaceWidgetLabel(widget.type, t);
+  const name = workspaceWidgetLabel(widget.type, pluginWidgets, t);
   const requirements = getWidgetRequirements(widget.type, plugin);
   const configText =
     configDraft &&
@@ -151,13 +155,10 @@ export function WorkspaceSectionSettings({
   const statuses = widget.visible_when?.["encounter.status"];
   const selectedStatuses = new Set(statuses);
   // These options get purpose-built pickers instead of the generic schema form.
-  const customFields: Partial<Record<string, readonly string[]>> = {
-    questionnaire_responses: ["questionnaire", "questionnaire_slug", "role"],
-    vitals: ["codes"],
-    observation_chart: ["plot", "groups"],
-  };
   const customFieldNames = new Set(
-    Object.hasOwn(customFields, widget.type) ? customFields[widget.type] : [],
+    Object.hasOwn(WIDGET_CUSTOM_FIELDS, widget.type)
+      ? WIDGET_CUSTOM_FIELDS[widget.type]
+      : [],
   );
   // History pages already list every encounter.
   const surfaceHiddenField =
@@ -169,16 +170,20 @@ export function WorkspaceSectionSettings({
       (field) =>
         !customFieldNames.has(field.name) && field.name !== surfaceHiddenField,
     ) ?? [];
+  // Options that most sections keep as they are sit under More options,
+  // after what the section shows.
+  const moreFieldNames: Partial<Record<string, readonly string[]>> = {
+    observation_chart: ["height", "columns"],
+  };
+  const isMoreField = (name: string) =>
+    !!(
+      Object.hasOwn(moreFieldNames, widget.type) &&
+      moreFieldNames[widget.type]?.includes(name)
+    );
+  const mainFields = fields.filter((field) => !isMoreField(field.name));
+  const moreFields = fields.filter((field) => isMoreField(field.name));
   const hasSettings = fields.length > 0 || customFieldNames.size > 0;
   const activeConfig = editedConfig ?? config;
-  const selectedCodes = Array.isArray(activeConfig.codes)
-    ? (activeConfig.codes as Code[])
-    : [];
-  const chartGroups = Array.isArray(activeConfig.groups)
-    ? (activeConfig.groups as unknown[]).filter(
-        (group): group is string => typeof group === "string",
-      )
-    : undefined;
   // Validity changes only through these handlers, so the parent hears about
   // it as part of the same event instead of a follow-up effect.
   const isAcceptable = (nextConfig: Record<string, unknown> | undefined) =>
@@ -225,7 +230,9 @@ export function WorkspaceSectionSettings({
               <SheetDescription>
                 {catalogItem
                   ? t(catalogItem.descriptionKey)
-                  : t("workspace_widget_plugin_description")}
+                  : plugin?.description
+                    ? widgetSchemaText(plugin.description, t)
+                    : t("workspace_widget_plugin_description")}
               </SheetDescription>
             </div>
           </div>
@@ -297,44 +304,27 @@ export function WorkspaceSectionSettings({
                       }}
                     />
                   )}
-                  {fields.length > 0 && (
+                  {mainFields.length > 0 && (
                     <WorkspaceSchemaFields
                       config={editedConfig ?? config}
-                      fields={fields}
+                      fields={mainFields}
                       issues={issues}
                       disabled={disabled || jsonError}
                       onChange={updateConfig}
                     />
                   )}
                   {widget.type === "observation_chart" && (
-                    <ObservationChartPicker
-                      plot={
-                        typeof activeConfig.plot === "string"
-                          ? activeConfig.plot
-                          : undefined
-                      }
-                      groups={chartGroups}
+                    <ObservationChartsEditor
+                      config={activeConfig}
                       disabled={disabled || jsonError}
-                      onChange={({ plot, groups }) => {
-                        const nextConfig = { ...activeConfig };
-                        if (plot) nextConfig.plot = plot;
-                        else delete nextConfig.plot;
-                        if (groups?.length) nextConfig.groups = groups;
-                        else delete nextConfig.groups;
-                        updateConfig(nextConfig);
-                      }}
+                      onChange={updateConfig}
                     />
                   )}
                   {widget.type === "vitals" && (
-                    <VitalsCodePicker
-                      value={selectedCodes}
+                    <VitalsRowsEditor
+                      config={activeConfig}
                       disabled={disabled || jsonError}
-                      onChange={(codes) => {
-                        const nextConfig = { ...activeConfig };
-                        if (codes.length) nextConfig.codes = codes;
-                        else delete nextConfig.codes;
-                        updateConfig(nextConfig);
-                      }}
+                      onChange={updateConfig}
                     />
                   )}
                   {widget.type === "questionnaire_responses" && (
@@ -357,6 +347,17 @@ export function WorkspaceSectionSettings({
                         {t("author_role_filter_hint")}
                       </p>
                     </div>
+                  )}
+                  {moreFields.length > 0 && (
+                    <ConfigMoreOptions>
+                      <WorkspaceSchemaFields
+                        config={editedConfig ?? config}
+                        fields={moreFields}
+                        issues={issues}
+                        disabled={disabled || jsonError}
+                        onChange={updateConfig}
+                      />
+                    </ConfigMoreOptions>
                   )}
                   {!!issues.length && (
                     <Alert variant="destructive" className="p-3">
