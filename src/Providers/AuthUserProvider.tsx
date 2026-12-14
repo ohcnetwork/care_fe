@@ -348,15 +348,22 @@ export default function AuthUserProvider({ children }: Props) {
   // Handles signout from current tab, if signed out from another tab.
   useEffect(() => {
     const listener = (event: StorageEvent) => {
-      if (
+      const tokenRemoved =
         !event.newValue &&
-        event.key &&
+        !!event.key &&
         [
           LocalStorageKeys.accessToken,
           LocalStorageKeys.refreshToken,
           LocalStorageKeys.patientTokenKey,
-        ].includes(event.key)
-      ) {
+        ].includes(event.key);
+      // localStorage.clear() elsewhere (e.g. the loading screen's reset)
+      // fires one event with no key. Only a signed-in tab has a session to end.
+      const storageCleared =
+        event.key === null &&
+        event.storageArea === localStorage &&
+        (!!accessToken || !!patientToken);
+
+      if (tokenRemoved || storageCleared) {
         // A token key disappearing elsewhere is not proof of intent: the
         // token-refresh error branch removes the same keys on one transient
         // failure. The tab that ACTUALLY ran the deliberate sign-out already
@@ -370,7 +377,7 @@ export default function AuthUserProvider({ children }: Props) {
     return () => {
       removeEventListener("storage", listener);
     };
-  }, [endSessionKeepingDrafts]);
+  }, [endSessionKeepingDrafts, accessToken, patientToken]);
 
   const contextValue = useMemo(
     () => ({
