@@ -15,6 +15,7 @@ import {
 } from "@/types/emr/patient/patient";
 import { FacilityRead } from "@/types/facility/facility";
 import { PlugConfigMeta } from "@/types/plugConfig";
+import { PublicAppointment } from "@/types/scheduling/schedule";
 import { UserRead, UserReadMinimal } from "@/types/user/user";
 import type { JSONSchema2020 } from "@/Utils/schema/types";
 import { ComponentType, LazyExoticComponent, ReactNode } from "react";
@@ -171,6 +172,13 @@ export type UserProfileSectionsComponentType = React.FC<{
 
 /** Mounted once on every page, inside the router. For app-wide listeners or UI. */
 export type GlobalMountComponentType = React.FC;
+export type PatientPortalHomeSectionsComponentType = React.FC<{
+  patient: PublicPatientRead;
+}>;
+
+export type PatientPortalAppointmentActionsComponentType = React.FC<{
+  appointment: PublicAppointment;
+}>;
 
 export type SupportedPluginComponents = {
   GlobalMount: GlobalMountComponentType;
@@ -193,6 +201,8 @@ export type SupportedPluginComponents = {
   PatientHomeQuickActions: PatientHomeActionsComponentType;
   DeliveryOrderActions: DeliveryOrderActionsComponentType;
   UserProfileSections: UserProfileSectionsComponentType;
+  PatientPortalHomeSections: PatientPortalHomeSectionsComponentType;
+  PatientPortalAppointmentActions: PatientPortalAppointmentActionsComponentType;
   SupplyDeliveryFormActions: SupplyDeliveryFormActionsComponentType;
 };
 
