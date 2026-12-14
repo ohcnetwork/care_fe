@@ -92,12 +92,11 @@ const ALLERGY_INITIAL_VALUE: Partial<AllergyIntoleranceRequest> = {
 
 type AllergyCategory = "food" | "medication" | "environment" | "biologic";
 
-const ALLERGY_CATEGORIES: Record<AllergyCategory, string> = {
-  food: "Food",
-  medication: "Medication",
-  environment: "Environment",
-  biologic: "Biologic",
-};
+function AllergyCategoryIcon({ category }: { category: AllergyCategory }) {
+  const { t } = useTranslation();
+  const { icon: Icon, label } = CATEGORY_ICONS[category];
+  return <Icon className="size-4" aria-label={t(label)} />;
+}
 
 function CategorySelect({
   category,
@@ -127,22 +126,18 @@ function CategorySelect({
         >
           {category && (
             <div className="flex items-center gap-2">
-              {CATEGORY_ICONS[category]}
-              <span className="block lg:hidden">
-                {ALLERGY_CATEGORIES[category]}
-              </span>
+              <AllergyCategoryIcon category={category} />
+              <span className="block lg:hidden">{t(category)}</span>
             </div>
           )}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {(
-          Object.entries(ALLERGY_CATEGORIES) as [AllergyCategory, string][]
-        ).map(([value, label]) => (
+        {(Object.keys(CATEGORY_ICONS) as AllergyCategory[]).map((value) => (
           <SelectItem key={value} value={value}>
             <div className="flex items-center gap-2">
-              {CATEGORY_ICONS[value]}
-              <span>{label}</span>
+              <AllergyCategoryIcon category={value} />
+              <span>{t(value)}</span>
             </div>
           </SelectItem>
         ))}

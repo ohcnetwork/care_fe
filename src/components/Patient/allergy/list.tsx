@@ -4,8 +4,8 @@ import {
   CookingPotIcon,
   HeartPulseIcon,
   LeafIcon,
+  type LucideIcon,
 } from "lucide-react";
-import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -50,13 +50,15 @@ interface GroupedAllergies {
   };
 }
 
-export const CATEGORY_ICONS: Record<AllergyCategory, ReactNode> = {
-  food: <CookingPotIcon className="size-4" aria-label="Food allergy" />,
-  medication: <BeakerIcon className="size-4" aria-label="Medication allergy" />,
-  environment: (
-    <LeafIcon className="size-4" aria-label="Environmental allergy" />
-  ),
-  biologic: <HeartPulseIcon className="size-4" aria-label="Biologic allergy" />,
+/** Icon and i18n key of its accessible label, for each allergy category. */
+export const CATEGORY_ICONS: Record<
+  AllergyCategory,
+  { icon: LucideIcon; label: string }
+> = {
+  food: { icon: CookingPotIcon, label: "food_allergy" },
+  medication: { icon: BeakerIcon, label: "medication_allergy" },
+  environment: { icon: LeafIcon, label: "environmental_allergy" },
+  biologic: { icon: HeartPulseIcon, label: "biologic_allergy" },
 };
 
 export function AllergyList({

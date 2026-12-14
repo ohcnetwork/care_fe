@@ -270,7 +270,7 @@ export default function CreateScheduleExceptionSheet({
                     name="start_time"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel aria-required>From</FormLabel>
+                        <FormLabel aria-required>{t("from_time")}</FormLabel>
                         <FormControl>
                           <Input
                             type="time"
@@ -289,7 +289,7 @@ export default function CreateScheduleExceptionSheet({
                     name="end_time"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel aria-required>To</FormLabel>
+                        <FormLabel aria-required>{t("to_time")}</FormLabel>
                         <FormControl>
                           <Input
                             type="time"
