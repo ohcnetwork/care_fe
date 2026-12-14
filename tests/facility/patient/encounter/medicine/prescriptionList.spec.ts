@@ -195,10 +195,11 @@ test.describe("Prescriptions of an encounter", () => {
     await loadedPrescriptionCards(page, 1);
     const panel = prescriptionsPanel(page);
 
-    // The search reads every medicine of the encounter.
+    // The search reads every order of the encounter; only the Active list
+    // asks for medications_only.
     let failing = true;
     await page.route("**/medication/request/?*", async (route) => {
-      if (failing && route.request().url().includes("medications_only")) {
+      if (failing && !route.request().url().includes("medications_only")) {
         await route.fulfill({ status: 500, json: { detail: "Server error" } });
       } else {
         await route.fallback();
@@ -326,10 +327,10 @@ test.describe("Prescriptions of an encounter", () => {
     });
 
     await test.step("Search narrows the list", async () => {
-      await panel.getByPlaceholder("Search", { exact: true }).fill("zinc");
+      await panel.getByPlaceholder("Search Medications").fill("zinc");
       await expect(row(RX_MEDICINES.zinc)).toBeVisible();
       await expect(row(RX_MEDICINES.senna)).toHaveCount(0);
-      await panel.getByPlaceholder("Search", { exact: true }).fill("zzqx");
+      await panel.getByPlaceholder("Search Medications").fill("zzqx");
       await expect(
         panel.getByText("No matches found", { exact: true }),
       ).toBeVisible();

@@ -63,8 +63,10 @@ test.describe("Share a facility value set with departments", () => {
         .click();
       expect((await saved).ok()).toBe(true);
       // Dismissing the toast would close the list (an outside click), so
-      // only check that it shows.
+      // only check that it shows, then wait it out: the next tick's toast is
+      // then the only one.
       await expectToast(page, "Organizations updated");
+      await expect(page.locator("li[data-sonner-toast]")).toHaveCount(0);
     };
 
     await test.step("The edit page shows the empty Departments with access field", async () => {

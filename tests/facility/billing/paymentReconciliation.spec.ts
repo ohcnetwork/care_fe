@@ -256,9 +256,7 @@ test.describe("Payment Reconciliation", () => {
     await pay("300", "500");
 
     const second = await openAdvanceSheet(page);
-    await expect(
-      second.getByRole("combobox").filter({ hasText: PAYMENT_LOCATION }),
-    ).toBeVisible();
+    await expect(locationTrigger(second)).toContainText(PAYMENT_LOCATION);
     await pay("45", "45");
 
     await expect(

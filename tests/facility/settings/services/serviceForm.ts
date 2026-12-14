@@ -29,9 +29,16 @@ export const servicePaths = (facilityId: string) => {
 /** The location picker trigger. It reads "Select locations" at all times. */
 const locationsTrigger = (page: Page) => locationTrigger(page);
 
-/** The cards of the selected locations, listed below the picker. */
+/**
+ * The cards of the selected locations, listed below the picker. The managing
+ * department picker lists its own Selected cards, so stay in this field.
+ */
 export const selectedLocationCards = (page: Page) =>
-  page.getByRole("list", { name: "Selected" }).getByRole("listitem");
+  page
+    .locator('[data-slot="tree-select"]')
+    .filter({ has: locationsTrigger(page) })
+    .getByRole("list", { name: "Selected" })
+    .getByRole("listitem");
 
 /** A location the open picker offers, found by its name. */
 export const locationOption = (page: Page, name: string) =>
