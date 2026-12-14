@@ -15,8 +15,9 @@
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out at the next settled shape once no <Loading /> holds it, so
  *      the animation is never cut off mid-transition.
- *   5. If React hasn't committed after 20s, shows a Reload button that clears
- *      the service workers and caches first.
+ *   5. If React hasn't committed after 20s, greys the animation and shows a
+ *      Reset button that clears the service workers, caches and saved data
+ *      before reloading, with any startup error.
  */
 (function () {
   var ROWS = 8,
@@ -161,6 +162,21 @@
   // ─── build DOM ────────────────────────────────────────────────────────────
   var NS = "http://www.w3.org/2000/svg";
 
+  // Matches the default variant of src/components/ui/button.tsx, whose CSS
+  // isn't loaded yet: h-12 px-4.5 below md, h-10 px-3.5 from md.
+  function buttonStyle() {
+    var wide = window.matchMedia && matchMedia("(min-width: 768px)").matches;
+    return (
+      "display:inline-flex;align-items:center;justify-content:center;" +
+      (wide ? "height:40px;padding:0 14px;" : "height:48px;padding:0 18px;") +
+      "border:1px solid rgba(0,44,34,0.9);border-radius:10px;background:#006045;color:#ecfdf5;" +
+      "font:inherit;font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.35px;" +
+      "text-shadow:0 1px 1px rgba(0,44,34,0.75);" +
+      "box-shadow:inset 0 1px 0 rgba(164,244,207,0.3),0 4px 6px -1px rgba(0,96,69,0.5),0 2px 4px -2px rgba(0,96,69,0.5);" +
+      "cursor:pointer;-webkit-tap-highlight-color:transparent"
+    );
+  }
+
   var container = document.getElementById("app-loading");
   if (!container) return;
 
@@ -182,7 +198,7 @@
     retry.type = "button";
     retry.textContent = "Try again";
     retry.style.cssText =
-      "min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:#059669;color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer";
+      buttonStyle();
     retry.addEventListener("click", function () {
       location.reload();
     });
@@ -425,11 +441,25 @@
   cycle();
 
   // ─── slow-load reload ─────────────────────────────────────────────────────
-  // A stale service worker or cache can leave React never committing. If it
-  // hasn't committed after SLOW_LOAD_MS, offer a reload that first drops the
-  // service workers and caches. A button rather than an automatic reload, as
-  // a slow network or backend can't be told apart from a stuck load.
-  function clearCachesAndReload() {
+  // A stale service worker, cache or saved data can leave React never
+  // committing. If it hasn't committed after SLOW_LOAD_MS, offer a reset that
+  // drops the service workers, caches and the site's saved data (signing the
+  // user out), as clearing website data in the browser does. A button rather
+  // than an automatic reset, as a slow network or backend can't be told apart
+  // from a stuck load. Startup errors are shown for reporting.
+  var startupError = null;
+  function recordStartupError(error) {
+    if (startupError || !mounted || pendingRemove) return;
+    startupError = String((error && (error.message || error)) || "Unknown error");
+  }
+  window.addEventListener("error", function (event) {
+    recordStartupError(event.error || event.message);
+  });
+  window.addEventListener("unhandledrejection", function (event) {
+    recordStartupError(event.reason);
+  });
+
+  function resetAndReload() {
     var cleanup = [];
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
       cleanup.push(
@@ -456,28 +486,49 @@
     Promise.all(cleanup)
       .catch(function () {})
       .then(function () {
+        try {
+          localStorage.clear();
+          sessionStorage.clear();
+        } catch (e) {
+          /* storage unavailable */
+        }
         location.reload();
       });
   }
 
+  function addText(text, css) {
+    var p = document.createElement("p");
+    p.style.cssText =
+      "margin:0;padding:0 16px;max-width:360px;text-align:center;" + css;
+    p.textContent = text;
+    container.appendChild(p);
+    return p;
+  }
+
   setTimeout(function () {
     if (!mounted || pendingRemove) return;
-    var message = document.createElement("p");
-    message.setAttribute("role", "status");
-    message.style.cssText =
-      "margin:0;padding:0 16px;text-align:center;font-size:14px;line-height:20px;color:#374151";
-    message.textContent = "Care is taking longer than usual to load.";
-    var reload = document.createElement("button");
-    reload.type = "button";
-    reload.textContent = "Reload";
-    reload.style.cssText =
-      "min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:#059669;color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer";
-    reload.addEventListener("click", function () {
-      reload.disabled = true;
-      clearCachesAndReload();
+    svg.style.transition = "filter 300ms ease";
+    svg.style.filter = "grayscale(1) opacity(0.6)";
+    addText(
+      "Care is taking longer than usual to load. Resetting clears what this site saved on this device, including unsaved drafts, and you'll need to sign in again.",
+      "font-size:14px;line-height:20px;color:#374151",
+    ).setAttribute("role", "status");
+    if (startupError) {
+      addText(
+        "Error: " + startupError,
+        "font-size:12px;line-height:16px;color:#6b7280;word-break:break-word",
+      );
+    }
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Reset and reload";
+    button.style.cssText =
+      buttonStyle();
+    button.addEventListener("click", function () {
+      button.disabled = true;
+      resetAndReload();
     });
-    container.appendChild(message);
-    container.appendChild(reload);
+    container.appendChild(button);
   }, SLOW_LOAD_MS);
 
   /**
