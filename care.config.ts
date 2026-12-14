@@ -239,6 +239,11 @@ const careConfig = {
   plotsConfigUrl:
     env.REACT_OBSERVATION_PLOTS_CONFIG_URL || "/config/plots.json",
 
+  /** The server that answers the help chat. The chat is off without a URL. */
+  helpChat: {
+    url: env.REACT_HELP_CHAT_URL?.replace(/\/+$/, ""),
+  },
+
   defaultCountry: {
     code: (env.REACT_DEFAULT_COUNTRY || "IN") as CountryCode,
     name: env.REACT_DEFAULT_COUNTRY_NAME || "India",

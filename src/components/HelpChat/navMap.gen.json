@@ -1,0 +1,827 @@
+{
+  "/": {
+    "page": ["/facility/$facilityId/overview"],
+    "menu": []
+  },
+  "/facility/$facilityId/appointments": {
+    "page": ["/facility/$facilityId/appointments/print"],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/account": {
+    "page": ["/facility/$facilityId/billing/account/$accountId"],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/account/$accountId": {
+    "page": [
+      "/facility/$facilityId/billing/account/$accountId/invoices/create",
+      "/facility/$facilityId/patient/$patientId/{-$tab}"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/account/$accountId/invoices/create": {
+    "page": ["/facility/$facilityId/billing/account/$accountId"],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/invoices": {
+    "page": [
+      "/facility/$facilityId/billing/invoice/$invoiceId/print",
+      "/facility/$facilityId/billing/invoices/$invoiceId"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/invoices/$invoiceId": {
+    "page": [
+      "/facility/$facilityId/billing/account/$accountId",
+      "/facility/$facilityId/billing/invoice/$invoiceId/print",
+      "/facility/$facilityId/patients/home"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/payments": {
+    "page": ["/facility/$facilityId/billing/payments/$paymentReconciliationId"],
+    "menu": []
+  },
+  "/facility/$facilityId/billing/payments/$paymentReconciliationId": {
+    "page": [
+      "/facility/$facilityId/billing/account/$accountId",
+      "/facility/$facilityId/billing/invoice/$invoiceId/print",
+      "/facility/$facilityId/billing/invoices/$invoiceId",
+      "/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/locations/$locationId/appointments": {
+    "page": ["/facility/$facilityId/locations/$locationId/appointments/print"],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/appointments/print": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/beds": {
+    "page": [
+      "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
+      "/facility/$facilityId/patients/home"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/new"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/edit",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/print",
+      "/facility/$facilityId/settings/product/$id"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/edit": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/print": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/new": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/new"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/new",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/edit",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/print"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/edit": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/print": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/new": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/new": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/new",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id/print"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id/print": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/new": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/internal/receive": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/new"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/inventory/summary": {
+    "page": ["/facility/$facilityId/settings/product/$id"],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/medication_dispense": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+    ],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId": {
+    "page": ["/facility/$facilityId/billing/invoice/$invoiceId/print"],
+    "menu": []
+  },
+  "/facility/$facilityId/locations/$locationId/medication_requests": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/medication_return": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/overview": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/locations/$locationId/queues": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/responses": {
+    "page": ["/facility/$facilityId/locations/$locationId/overview"],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/schedule",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/schedule": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/service_requests"
+    ]
+  },
+  "/facility/$facilityId/locations/$locationId/service_requests": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/beds",
+      "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+      "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+      "/facility/$facilityId/locations/$locationId/inventory/summary",
+      "/facility/$facilityId/locations/$locationId/medication_dispense",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/medication_return",
+      "/facility/$facilityId/locations/$locationId/overview",
+      "/facility/$facilityId/locations/$locationId/queues",
+      "/facility/$facilityId/locations/$locationId/responses",
+      "/facility/$facilityId/locations/$locationId/schedule"
+    ]
+  },
+  "/facility/$facilityId/overview": {
+    "page": [
+      "/facility/$facilityId/appointments",
+      "/facility/$facilityId/encounters/patients/all",
+      "/facility/$facilityId/services"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab": {
+    "page": [
+      "/facility/$facilityId/billing/account/$accountId",
+      "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
+      "/facility/$facilityId/patient/$patientId/history/$tab"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/patient/$patientId/{-$tab}": {
+    "page": [
+      "/facility/$facilityId/billing/account/$accountId",
+      "/facility/$facilityId/patients/home"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/patients": {
+    "page": ["/facility/$facilityId/patient/create"],
+    "menu": []
+  },
+  "/facility/$facilityId/services": {
+    "page": ["/facility/$facilityId/services/$serviceId/locations"],
+    "menu": []
+  },
+  "/facility/$facilityId/services/$serviceId/appointments": {
+    "page": ["/facility/$facilityId/services/$serviceId/appointments/print"],
+    "menu": [
+      "/facility/$facilityId/services/$serviceId/locations",
+      "/facility/$facilityId/services/$serviceId/queues",
+      "/facility/$facilityId/services/$serviceId/schedule"
+    ]
+  },
+  "/facility/$facilityId/services/$serviceId/appointments/print": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/services/$serviceId/appointments",
+      "/facility/$facilityId/services/$serviceId/locations",
+      "/facility/$facilityId/services/$serviceId/queues",
+      "/facility/$facilityId/services/$serviceId/schedule"
+    ]
+  },
+  "/facility/$facilityId/services/$serviceId/locations": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/appointments",
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/locations/$locationId/service_requests",
+      "/facility/$facilityId/services/$serviceId/appointments",
+      "/facility/$facilityId/services/$serviceId/queues",
+      "/facility/$facilityId/services/$serviceId/schedule"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/services/$serviceId/queues": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/services/$serviceId/appointments",
+      "/facility/$facilityId/services/$serviceId/locations",
+      "/facility/$facilityId/services/$serviceId/schedule"
+    ]
+  },
+  "/facility/$facilityId/services/$serviceId/schedule": {
+    "page": [],
+    "menu": [
+      "/facility/$facilityId/services/$serviceId/appointments",
+      "/facility/$facilityId/services/$serviceId/locations",
+      "/facility/$facilityId/services/$serviceId/queues"
+    ]
+  },
+  "/facility/$facilityId/settings/charge_item_definitions/$slug": {
+    "page": [
+      "/facility/$facilityId/settings/charge_item_definitions/$slug/edit"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/departments/$id/$tab": {
+    "page": ["/facility/$facilityId/settings/departments"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/devices": {
+    "page": [
+      "/facility/$facilityId/settings/devices/$id",
+      "/facility/$facilityId/settings/devices/create"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/devices/$id": {
+    "page": [
+      "/facility/$facilityId/settings/departments/$id/$tab",
+      "/facility/$facilityId/settings/devices/$id/responses",
+      "/facility/$facilityId/settings/locations/$id"
+    ],
+    "menu": ["/facility/$facilityId/settings/devices/$id/edit"]
+  },
+  "/facility/$facilityId/settings/devices/$id/responses": {
+    "page": ["/facility/$facilityId/settings/devices/$id"],
+    "menu": ["/facility/$facilityId/settings/devices/$id/edit"]
+  },
+  "/facility/$facilityId/settings/general": {
+    "page": ["/facility/$facilityId/settings/responses"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/healthcare_services": {
+    "page": [
+      "/facility/$facilityId/settings/healthcare_services/$id",
+      "/facility/$facilityId/settings/healthcare_services/new"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/healthcare_services/$id": {
+    "page": [
+      "/facility/$facilityId/locations/$locationId/medication_requests",
+      "/facility/$facilityId/settings/healthcare_services/$id/edit"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/locations": {
+    "page": ["/facility/$facilityId/settings/locations/$id"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/locations/$id": {
+    "page": ["/facility/$facilityId/settings/locations"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/observation_definitions": {
+    "page": [
+      "/facility/$facilityId/settings/observation_definitions/$observationSlug",
+      "/facility/$facilityId/settings/observation_definitions/$observationSlug/edit",
+      "/facility/$facilityId/settings/observation_definitions/new"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/observation_definitions/$observationSlug": {
+    "page": [
+      "/facility/$facilityId/settings/observation_definitions/$observationSlug/edit"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/product": {
+    "page": [
+      "/facility/$facilityId/settings/product/$id",
+      "/facility/$facilityId/settings/product/$id/edit"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/product/$id": {
+    "page": [
+      "/facility/$facilityId/settings/charge_item_definitions/$slug",
+      "/facility/$facilityId/settings/product/$id/edit",
+      "/facility/$facilityId/settings/product_knowledge/$slug"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/product_knowledge/$slug": {
+    "page": ["/facility/$facilityId/settings/product_knowledge/$slug/edit"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/product_knowledge/$slug/edit": {
+    "page": ["/facility/$facilityId/settings/product_knowledge/$slug"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/responses": {
+    "page": ["/facility/$facilityId/settings/general"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/specimen_definitions": {
+    "page": [
+      "/facility/$facilityId/settings/specimen_definitions/$specimenSlug",
+      "/facility/$facilityId/settings/specimen_definitions/$specimenSlug/edit",
+      "/facility/$facilityId/settings/specimen_definitions/new"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/specimen_definitions/$specimenSlug": {
+    "page": [
+      "/facility/$facilityId/settings/specimen_definitions/$specimenSlug/edit"
+    ],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/valuesets": {
+    "page": ["/facility/$facilityId/settings/valuesets/$id/edit"],
+    "menu": []
+  },
+  "/facility/$facilityId/settings/workspaces": {
+    "page": ["/facility/$facilityId/settings/workspaces/create"],
+    "menu": []
+  },
+  "/facility/$facilityId/template": {
+    "page": [
+      "/facility/$facilityId/template/builder",
+      "/facility/$facilityId/template/builder/$slug"
+    ],
+    "menu": []
+  }
+}

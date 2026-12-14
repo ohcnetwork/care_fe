@@ -1,0 +1,1307 @@
+[
+  {
+    "path": "/admin/actions",
+    "address": "admin/actions",
+    "does": "View and manage your system's Actions, and click New action configuration to create automated workflows that run when specific events, like booking an appointment, occur."
+  },
+  {
+    "path": "/admin/actions/$id",
+    "address": "admin/actions/$id",
+    "does": "Create, edit, or delete automated rules on the New action configuration page, configure triggers and actions, and click Save to apply changes or Delete to remove them."
+  },
+  {
+    "path": "/admin/actions/new",
+    "address": "admin/actions/new",
+    "does": "Creates a New action configuration by entering details, setting up automated Actions that run when records are created, and clicking Save."
+  },
+  {
+    "path": "/admin/apps",
+    "address": "admin/apps",
+    "does": "Manages hospital applications on the Apps page. Staff can browse, search, and filter installed or store apps, add custom ones using Add custom app, and install updates with Update all."
+  },
+  {
+    "path": "/admin/apps/$appId",
+    "address": "admin/apps/$appId",
+    "does": "Views details of an app in the Apps catalog to Install it, Update it to the latest version, or Manage its settings."
+  },
+  {
+    "path": "/admin/immunization-policies",
+    "address": "admin/immunization-policies",
+    "does": "View and search Immunization policies, see their vaccines, recommendations, and scope, or click New policy to create a new one."
+  },
+  {
+    "path": "/admin/immunization-policies/$id",
+    "address": "admin/immunization-policies/$id",
+    "does": "Creates or edits immunization policies by entering the Policy name, Description, and Recommendation template, and clicking Save policy."
+  },
+  {
+    "path": "/admin/immunization-policies/new",
+    "address": "admin/immunization-policies/new",
+    "does": "Creates a New immunization policy by entering the Policy name, Description, and defining vaccines and schedules in the Recommendation template, then clicks Save policy."
+  },
+  {
+    "path": "/admin/organizations/govt",
+    "address": "admin/organizations/govt",
+    "does": "Manage Governance organizations. Search and select an organization from the sidebar to view its details, navigate parent-child hierarchies, or add and edit organizations."
+  },
+  {
+    "path": "/admin/organizations/govt/$id",
+    "address": "admin/organizations/govt/$id",
+    "does": "View and manage details of a government organization under Governance, navigate its hierarchy using the Organizations breadcrumbs, and search or select other organizations from the sidebar."
+  },
+  {
+    "path": "/admin/organizations/product_supplier",
+    "address": "admin/organizations/product_supplier",
+    "does": "Search and manage your product suppliers and vendor organizations, view the Suppliers directory, and add or edit supplier details."
+  },
+  {
+    "path": "/admin/organizations/product_supplier/$id",
+    "address": "admin/organizations/product_supplier/$id",
+    "does": "Redirects automatically to the product suppliers page to view and manage the list of registered product suppliers."
+  },
+  {
+    "path": "/admin/organizations/role",
+    "address": "admin/organizations/role",
+    "does": "Manage roles by searching and selecting from the list of Responsibilities, creating new roles with the New Responsibility button, and updating their details and governance links using the Edit button."
+  },
+  {
+    "path": "/admin/organizations/role/$id",
+    "address": "admin/organizations/role/$id",
+    "does": "Manage roles by searching the \"Responsibilities\" list, clicking \"New Responsibility\" to create a role, or selecting an existing responsibility to \"Edit\" its details and governance links."
+  },
+  {
+    "path": "/admin/patient_identifier_config",
+    "address": "admin/patient_identifier_config",
+    "does": "View and manage Patient Identifier Config settings by searching with Search configs, filtering by Status, and clicking Add patient identifier config or Edit to update identifier rules."
+  },
+  {
+    "path": "/admin/patient_identifier_config/$id",
+    "address": "admin/patient_identifier_config/$id",
+    "does": "Configures a patient identifier type by setting its Identifier Details, Retrieval Options, Validation & Uniqueness rules, and Serial Number Mode for patient registration."
+  },
+  {
+    "path": "/admin/patient_identifier_config/$id/edit",
+    "address": "admin/patient_identifier_config/$id/edit",
+    "does": "Edits a patient identifier configuration by updating its Identifier Details, Retrieval Options, Validation & Uniqueness settings, and Serial Number Mode to control how patient IDs are generated, validated, and searched."
+  },
+  {
+    "path": "/admin/patient_identifier_config/new",
+    "address": "admin/patient_identifier_config/new",
+    "does": "Creates a new patient identifier type by entering Identifier Details, setting Retrieval Options, defining Validation & Uniqueness rules, and choosing a Serial Number Mode."
+  },
+  {
+    "path": "/admin/questionnaires",
+    "address": "admin/questionnaires",
+    "does": "Manage and view Questionnaires by searching, filtering by status or subject type, using Create Questionnaire or Import Questionnaire to add new ones, and clicking See Details to view their information."
+  },
+  {
+    "path": "/admin/questionnaires/$id",
+    "address": "admin/questionnaires/$id",
+    "does": "View and manage a questionnaire. Switch between Questions and Versions tabs, edit basic details, reorder questions, use Edit Questions, Preview questionnaire, Clone Questionnaire, or Download JSON, and click Save Questionnaire to save changes."
+  },
+  {
+    "path": "/admin/questionnaires/$id/edit",
+    "address": "admin/questionnaires/$id/edit",
+    "does": "Edits a questionnaire by clicking questions on the Form canvas, configuring Form settings, importing questions, and saving or discarding changes."
+  },
+  {
+    "path": "/admin/questionnaires/$id/versions/$revisionId",
+    "address": "admin/questionnaires/$id/versions/$revisionId",
+    "does": "Views a read-only Past revision of a questionnaire, sees the Current version details, and clicks Back to return to the questionnaire's version history."
+  },
+  {
+    "path": "/admin/questionnaires/new",
+    "address": "admin/questionnaires/new",
+    "does": "Creates a new form under Create Questionnaire by entering basic details, setting the Status and Subject Type, and clicking Save Questionnaire to begin adding questions."
+  },
+  {
+    "path": "/admin/rbac/permissions",
+    "address": "admin/rbac/permissions",
+    "does": "Manage and view roles by comparing each Permission across different staff roles in a grid to see what actions they are allowed to perform."
+  },
+  {
+    "path": "/admin/rbac/roles",
+    "address": "admin/rbac/roles",
+    "does": "Manage Roles and Permissions for hospital staff by using Search Roles, creating new roles with Add Role, or copying and modifying existing ones using Clone and Edit."
+  },
+  {
+    "path": "/admin/tag_config",
+    "address": "admin/tag_config",
+    "does": "Manage tag configurations by searching with Search tag configs, filtering by Status, Category, or Resource, and creating new ones using the Add tag config button."
+  },
+  {
+    "path": "/admin/tag_config/$id",
+    "address": "admin/tag_config/$id",
+    "does": "Views Tag Config Details, updates the configuration using Edit tag, and manages sub-tags under Child tags by clicking Add child tag or archiving them."
+  },
+  {
+    "path": "/admin/valuesets",
+    "address": "admin/valuesets",
+    "does": "Manage and view ValueSets by searching with \"Search ValueSets\", filtering by status, or clicking \"Create ValueSet\" to add a new one."
+  },
+  {
+    "path": "/admin/valuesets/$id/edit",
+    "address": "admin/valuesets/$id/edit",
+    "does": "Edits and updates an existing ValueSet's details and codes, and saves the changes."
+  },
+  {
+    "path": "/admin/valuesets/create",
+    "address": "admin/valuesets/create",
+    "does": "Creates a new ValueSet by filling out and submitting the form to define custom lists, codes, or medical concepts for use across the hospital."
+  },
+  {
+    "path": "/admin/workspaces",
+    "address": "admin/workspaces",
+    "does": "Browse and manage Workspaces by filtering by Status or using Search workspaces, click Edit to modify an existing workspace, or click Create workspace to set up a new one."
+  },
+  {
+    "path": "/admin/workspaces/$id/edit",
+    "address": "admin/workspaces/$id/edit",
+    "does": "Edits an existing workspace configuration, with options to go Back to the list or Try Again if the workspace fails to load."
+  },
+  {
+    "path": "/admin/workspaces/create",
+    "address": "admin/workspaces/create",
+    "does": "Creates a new workspace by filling out and submitting the form in the Workspaces section."
+  },
+  {
+    "path": "/facility/$facilityId/appointments",
+    "address": "appointments",
+    "does": "View and manage patient appointments using the Board or List view. Filter appointments by Practitioner, Filter by Tags, or Date, toggle Auto Refresh, and Print the list."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/$appointmentId/success",
+    "address": "appointments/$appointmentId/success",
+    "does": "Views the confirmation of a successfully booked appointment, showing the Patient Name, Practitioner, Token No., and Booking reference. They can Add to calendar, Share the ticket, or go Back to home."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/$staffId/book-appointment",
+    "address": "appointments/$staffId/book-appointment",
+    "does": "Books or reschedules an appointment by choosing a date and time, selecting who the appointment is for, adding an optional note, and clicking Book Appointment or Reschedule Appointment."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/$staffId/otp/$page",
+    "address": "appointments/$staffId/otp/$page",
+    "does": "Sign in a patient to book an appointment. Enter the Phone Number and click Send code, then enter the OTP and click Verify & sign in to complete Patient sign-in."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/$staffId/patient-registration",
+    "address": "appointments/$staffId/patient-registration",
+    "does": "Registers a new patient by entering their Patient Name, Sex, Date of Birth/Age, Current Address, and PIN Code, as part of booking an appointment, and clicks Register Patient."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/$staffId/patient-select",
+    "address": "appointments/$staffId/patient-select",
+    "does": "Selects a patient or redirects to the Book Appointment page to choose a time slot and enter patient details for booking an appointment with a staff member."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/$staffId/reschedule/$appointmentId",
+    "address": "appointments/$staffId/reschedule/$appointmentId",
+    "does": "Selects a new date and time slot to reschedule an existing patient appointment, reviews the details, adds an optional note for the doctor, and confirms the change using the Reschedule Appointment button."
+  },
+  {
+    "path": "/facility/$facilityId/appointments/print",
+    "address": "appointments/print",
+    "does": "Views and prints the Appointments list, showing details like Patient, Practitioner, and Token No., with an option to Sort by Token No."
+  },
+  {
+    "path": "/facility/$facilityId/bed-availability",
+    "address": "bed-availability",
+    "does": "Monitors real-time bed status on the Bed Availability Dashboard, uses Filters to search Wards/Units by availability status, clicks Refresh for live updates, and views detailed Bed Layouts."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account",
+    "address": "billing/account",
+    "does": "View and manage patient Accounts, filter by status or period, click Create Account to set up a new account, or select Go to account to view detailed balances and billing."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId",
+    "address": "billing/account/$accountId",
+    "does": "View a patient's billing account details, manage invoices, charge items, payments, and reports, and perform actions like Create Invoice, add an Advance/Receipt, Record Credit Note, Transfer Payment, or Settle & Close the account."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId/$tab",
+    "address": "billing/account/$accountId/$tab",
+    "does": "Manage a patient's billing account by viewing \"Invoices\", \"Charge Items\", \"Payments\", \"Reports\", and \"Bed Charge Items\", and performing actions like \"Create Invoice\", \"Advance/Receipt\", or \"Settle & Close\"."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId/$tab/payment/$paymentType",
+    "address": "billing/account/$accountId/$tab/payment/$paymentType",
+    "does": "View a patient's billing account to record an Advance/Receipt or Record Credit Note, manage Invoices, Charge Items, and Payments, or Settle & Close the account."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId/charge_items/print",
+    "address": "billing/account/$accountId/charge_items/print",
+    "does": "Previews and prints Charge Items for a billing account. Staff can filter by category, toggle a Summary view, customize layout options like Hide Header, and include cancelled items."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId/invoices/create",
+    "address": "billing/account/$accountId/invoices/create",
+    "does": "Creates a draft invoice for a patient's account by selecting billable items, adding new ones with Quick Add or Add Charge Items, and clicking Create Invoice."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId/report/$reportId",
+    "address": "billing/account/$accountId/report/$reportId",
+    "does": "View billing account reports, click Regenerate to update them, Print or Download the files, and browse previous versions in the Report History."
+  },
+  {
+    "path": "/facility/$facilityId/billing/account/$accountId/report/template/$templateSlug",
+    "address": "billing/account/$accountId/report/template/$templateSlug",
+    "does": "View, Print, and Download billing account reports generated from templates, create new versions using Regenerate or Generate Report, and browse previous versions in the Report History."
+  },
+  {
+    "path": "/facility/$facilityId/billing/invoice/$invoiceId/print",
+    "address": "billing/invoice/$invoiceId/print",
+    "does": "View and print a patient's Invoice, showing charge items, medication details, and status watermarks like Draft, Cancelled, or Entered in Error."
+  },
+  {
+    "path": "/facility/$facilityId/billing/invoices",
+    "address": "billing/invoices",
+    "does": "Manage facility invoices on the Invoice Management page by viewing the list of Invoices or clicking Scan Invoice QR to scan an invoice QR code with your camera."
+  },
+  {
+    "path": "/facility/$facilityId/billing/invoices/$invoiceId",
+    "address": "billing/invoices/$invoiceId",
+    "does": "Views invoice details and manages billing by clicking Issue Invoice, Mark as balanced, Record Payment, or Record Credit Note, and reviews the Invoice Summary, patient account, and Balance Due."
+  },
+  {
+    "path": "/facility/$facilityId/billing/invoices/$invoiceId/pay",
+    "address": "billing/invoices/$invoiceId/pay",
+    "does": "View invoice details and record payments or credit notes. Staff can check the Invoice Summary, Record Payment, Record Credit Note, Issue Invoice, or Mark as balanced."
+  },
+  {
+    "path": "/facility/$facilityId/billing/invoices/$invoiceIds/print",
+    "address": "billing/invoices/$invoiceIds/print",
+    "does": "View and print a preview of selected Invoices, showing patient details, charge items, and status watermarks like Cancelled or Entered in Error."
+  },
+  {
+    "path": "/facility/$facilityId/billing/payments",
+    "address": "billing/payments",
+    "does": "View and manage Payment Reconciliations, track account payments, and click Create payment to record new transactions."
+  },
+  {
+    "path": "/facility/$facilityId/billing/payments/$paymentReconciliationId",
+    "address": "billing/payments/$paymentReconciliationId",
+    "does": "Views details of a payment or refund, including Patient Information and Related Invoice, and performs actions like Print Receipt, View Invoice, or Mark as Cancelled."
+  },
+  {
+    "path": "/facility/$facilityId/billing/payments/$paymentReconciliationId/print",
+    "address": "billing/payments/$paymentReconciliationId/print",
+    "does": "View and print a payment receipt or refund receipt for a patient, showing payment details, invoice breakdown, totals, payment method, and status watermarks like Cancelled or Entered in Error."
+  },
+  {
+    "path": "/facility/$facilityId/encounters",
+    "address": "encounters",
+    "does": "View and manage patient encounters. Switch between \"Cards\" and \"List\" views, filter by \"Date\" or \"Tags\", search for patients, or browse \"Locations\" to manage beds."
+  },
+  {
+    "path": "/facility/$facilityId/encounters/$tab",
+    "address": "encounters/$tab",
+    "does": "View and manage patient encounters using 'Cards' or 'List' views, filter by 'Date' or 'Tags', and track bed occupancy across different 'Locations' on the bed board."
+  },
+  {
+    "path": "/facility/$facilityId/encounters/locations/$locationId",
+    "address": "encounters/locations/$locationId",
+    "does": "Displays the bed board for a selected facility location. Staff can view bed occupancy, browse the 'Locations' tree, and use 'Change location' to switch wards or rooms to track patient placement."
+  },
+  {
+    "path": "/facility/$facilityId/encounters/patients",
+    "address": "encounters/patients",
+    "does": "View and search patient encounters using Cards or List layouts. Filter visits by Date, Tags, status, or department, and switch to the Locations tab to see bed assignments."
+  },
+  {
+    "path": "/facility/$facilityId/encounters/patients/$encounterClass",
+    "address": "encounters/patients/$encounterClass",
+    "does": "View and search patient encounters using filters like Date and Tags, and switch between Cards and List views to track patient visits."
+  },
+  {
+    "path": "/facility/$facilityId/encounters/patients/all",
+    "address": "encounters/patients/all",
+    "does": "View and search patient encounters. Filter results by Date, Tags, status, or department, search for a Scanned Patient, and switch the display between Cards and List views."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId",
+    "address": "locations/$locationId",
+    "does": "View a facility location's overview, manage its inventory, and handle medication requests, medication dispense, or medication return."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/appointments",
+    "address": "locations/$locationId/appointments",
+    "does": "View and manage location Appointments in Board or List views, filter by Practitioner, Filter by Tags, date, or patient, toggle Auto Refresh, and Print the list."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/appointments/$appointmentId",
+    "address": "locations/$locationId/appointments/$appointmentId",
+    "does": "Views Appointment Details, generates patient tokens using Generate Token, views patient and encounter details with View Patient and View Encounter, and performs quick actions like Start Consultation."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/appointments/print",
+    "address": "locations/$locationId/appointments/print",
+    "does": "Views and prints a list of Appointments for a location, with options to Sort by Token No. and see details like patient, appointment time, token number, and status."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/beds",
+    "address": "locations/$locationId/beds",
+    "does": "View and manage beds in a specific location, use \"Search beds or patients\" to find occupants, filter by bed status, and navigate to \"More areas\" within the facility."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/forms",
+    "address": "locations/$locationId/forms",
+    "does": "Access the forms section for a location, which automatically redirects you to view and manage the location's responses."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+    "address": "locations/$locationId/inventory/external/deliveries/$tab",
+    "does": "Manage external delivery orders under Inward Purchase Entries. Search by supplier, view created or completed deliveries, and click Create Delivery to record a new external delivery."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id",
+    "address": "locations/$locationId/inventory/external/deliveries/$tab/$id",
+    "does": "View Delivery Order Details, Print or Edit Order, update status using Mark as Approved or Mark as Completed, and manage individual supply deliveries."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/edit",
+    "address": "locations/$locationId/inventory/external/deliveries/$tab/$id/edit",
+    "does": "Edits an external delivery order on the Edit Delivery page by updating its Name, Supplier, Destination, and other details, then saving the changes."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/print",
+    "address": "locations/$locationId/inventory/external/deliveries/$tab/$id/print",
+    "does": "Views and prints a Delivery Order, displaying details like Deliver To, Origin, Supplier, Status, and a table of Supply Deliveries with Product, Quantity, and Condition."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/new",
+    "address": "locations/$locationId/inventory/external/deliveries/$tab/new",
+    "does": "Fill out the Create Delivery or Edit Delivery form by entering the Name, Supplier, and Destination to record and track external inventory shipments."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+    "address": "locations/$locationId/inventory/external/orders/$tab",
+    "does": "View and manage external Purchase Orders. Search by supplier, filter by Priority, switch between status tabs, and click Create Order to start a new purchase order."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id",
+    "address": "locations/$locationId/inventory/external/orders/$tab/$id",
+    "does": "View \"Request Order Details\" to manage external supply requests, where you can \"Print\", \"Edit\", \"Create Delivery Order\", add \"Tags\", or change status using \"Mark as Draft\" or \"Mark as Completed\"."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/edit",
+    "address": "locations/$locationId/inventory/external/orders/$tab/$id/edit",
+    "does": "Edits an external supply order on the Edit Order page by updating its Name, Intent, Note, Reason, Category, and Priority, and saves the changes."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/print",
+    "address": "locations/$locationId/inventory/external/orders/$tab/$id/print",
+    "does": "Views and prints a Request Order preview as part of managing external inventory, showing delivery details, supplier, status, and a table of Requested Items."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/new",
+    "address": "locations/$locationId/inventory/external/orders/$tab/new",
+    "does": "Fills out the Create Order or Edit Order form to request external supplies, specifying the Name, Vendor/Distributor, Intent, Note, Order Tags, Reason, Category, and Priority."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/$id",
+    "address": "locations/$locationId/inventory/internal/$type/deliveries/$id",
+    "does": "View Delivery Order Details to manage internal stock deliveries, where you can Print, Edit Order, Mark as Approved, or Mark as Completed to update inventory."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/$id/edit",
+    "address": "locations/$locationId/inventory/internal/$type/deliveries/$id/edit",
+    "does": "Edits an existing internal delivery order on the Edit Delivery page by updating its Name, Origin, Destination, and other details."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/$id/print",
+    "address": "locations/$locationId/inventory/internal/$type/deliveries/$id/print",
+    "does": "Views and prints a Delivery Order, showing details like origin, destination, status, and a table of Supply Deliveries with product names, quantities, conditions, lot/batch numbers, and expiry dates."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/new",
+    "address": "locations/$locationId/inventory/internal/$type/deliveries/new",
+    "does": "Creates or edits internal delivery orders by entering details like Name, Origin, and Destination, and clicking Create Delivery or Edit Delivery."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id",
+    "address": "locations/$locationId/inventory/internal/$type/orders/$id",
+    "does": "Views Request Order Details, prints or edits the order, manages its status, assigns Tags, and clicks Create Delivery Order to dispatch requested items."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id/edit",
+    "address": "locations/$locationId/inventory/internal/$type/orders/$id/edit",
+    "does": "Edits an internal inventory request order on the Edit Order page by updating its Name, Intent, Note, Reason, Category, and Priority."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id/print",
+    "address": "locations/$locationId/inventory/internal/$type/orders/$id/print",
+    "does": "Views and prints a Request Order, showing delivery details, origin, supplier, status, and a table of Requested Items with their product names and quantities."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/new",
+    "address": "locations/$locationId/inventory/internal/$type/orders/new",
+    "does": "Creates or edits internal request orders by specifying the Name, Deliver From location, Intent, Reason, Category, and Priority, and clicking Create Order or Edit Order."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+    "address": "locations/$locationId/inventory/internal/dispatch",
+    "does": "Manages internal stock dispatching by tracking 'Requests to Dispatch' and 'Outgoing Deliveries', filtering by 'Date', and clicking 'Create Delivery' to start new shipments."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch/$tab",
+    "address": "locations/$locationId/inventory/internal/dispatch/$tab",
+    "does": "View and manage items To Dispatch. Switch between Requests to Dispatch and Outgoing Deliveries, filter orders, and click Create Delivery to start a new internal inventory transfer."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+    "address": "locations/$locationId/inventory/internal/receive",
+    "does": "Track items to receive from other stores. Click 'Raise Stock Request' to order inventory, and view pending or completed items under the 'Requests Raised' and 'Incoming Deliveries' tabs."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/internal/receive/$tab",
+    "address": "locations/$locationId/inventory/internal/receive/$tab",
+    "does": "Track items To Receive under Requests Raised and Incoming Deliveries, filter them by Date, and click Raise Stock Request to order inventory from other internal stores."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/inventory/summary",
+    "address": "locations/$locationId/inventory/summary",
+    "does": "Views and manages the location's Inventory using Search Product Knowledge, Filters, and Sort By to track product details like Net Content, Status, Expiration Date, Batch, and Base Price."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_dispense",
+    "address": "locations/$locationId/medication_dispense",
+    "does": "Track and manage Dispense Orders for a location. Staff can filter orders, click View Order to see details, create new dispenses, or select completed orders to Return Medicines."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId",
+    "address": "locations/$locationId/medication_dispense/order/$dispenseOrderId",
+    "does": "Manage a medication dispense order under Dispense Medicines to Mark as In Progress, Search items, Preview Rx, view the patient's Account, Print invoices, or return to the Prescription Queue."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/completed",
+    "address": "locations/$locationId/medication_dispense/order/$dispenseOrderId/completed",
+    "does": "Confirms a 'Dispense Completed!' status and lets pharmacy staff 'Print Invoices', return to the 'Prescription Queue', 'Go to Dispenses', or manage 'Medicine Returns' as the final step of dispensing medication."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print",
+    "address": "locations/$locationId/medication_dispense/order/$dispenseOrderId/print",
+    "does": "Views and prints a Dispense Order, showing patient details, location, and a table of Medication Dispenses with medicine, dosage, frequency, quantity, and batch details."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_requests",
+    "address": "locations/$locationId/medication_requests",
+    "does": "Manages the Prescription Queue by filtering patient prescriptions, selecting them to preview, print, or click \"Bill Selected Rx\", and viewing individual prescription details with \"View Rx\"."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/dispense/$encounterId",
+    "address": "locations/$locationId/medication_requests/patient/$patientId/bill/dispense/$encounterId",
+    "does": "Bills medications for a patient by selecting unbilled prescriptions to prepare their invoice before payment collection."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds",
+    "address": "locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds",
+    "does": "Bills medications for a patient based on their prescriptions. Staff can select items, resolve missing billing accounts using \"Create Account\", and click \"Bill Medications\" to prepare the invoice."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds",
+    "address": "locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds",
+    "does": "View a patient's Prescription Preview, search medications, filter by Dispense Status, print them using Print Prescription or Print All Prescriptions, and click Start Billing to begin medication billing."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print",
+    "address": "locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print",
+    "does": "Views and prints computer-generated Prescriptions for a patient, showing Medicine Instructions, dosage, frequency, duration, and patient details."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_return",
+    "address": "locations/$locationId/medication_return",
+    "does": "View and track patient medication returns, filter the list by status or patient, click View to see details, or create a new Medication Return."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId",
+    "address": "locations/$locationId/medication_return/order/$deliveryOrderId",
+    "does": "Manage a Medication Return order. Staff can Mark as Approved draft orders, select items to Receive & Update Stock, and Mark as Completed or Mark as entered in error."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId/print",
+    "address": "locations/$locationId/medication_return/order/$deliveryOrderId/print",
+    "does": "Views and prints a Medication Return receipt, showing patient details, return destination, and a table of Items Returned with their batch, quantity, condition, and return date."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/overview",
+    "address": "locations/$locationId/overview",
+    "does": "View a location's Overview and details, click Submit forms or Responses, and use Quick links to access Beds, Pharmacy, Inventory, and Scheduling."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/questionnaire",
+    "address": "locations/$locationId/questionnaire",
+    "does": "Select and fill out questionnaires for a specific location. Click \"Add Forms\" under \"Select a questionnaire to fill\" to search, select, and complete a form."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/questionnaire/$questionnaireId",
+    "address": "locations/$locationId/questionnaire/$questionnaireId",
+    "does": "Selects and fills out a questionnaire for a location by clicking Add Forms to choose a form, then enters and submits the required information."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/queues",
+    "address": "locations/$locationId/queues",
+    "does": "Manages Token Queues and Service Points for a location. Users can filter by date, click Create Queue, Open a queue board, Set as Primary, and add or configure service points."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/queues/$queueId",
+    "address": "locations/$locationId/queues/$queueId",
+    "does": "Accesses the ongoing queue for a specific location to view and manage active patient waiting lists."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/queues/$queueId/completed",
+    "address": "locations/$locationId/queues/$queueId/completed",
+    "does": "View completed tokens in a location's queue under the Finished tab, toggle Auto Refresh, and access Settings to manage service points or edit the queue name."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/queues/$queueId/ongoing",
+    "address": "locations/$locationId/queues/$queueId/ongoing",
+    "does": "View and manage active tokens in a location's queue under the Ongoing tab, switch to Finished, toggle Auto Refresh, and use Settings to Manage service points or Edit queue name."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/responses",
+    "address": "locations/$locationId/responses",
+    "does": "Views and filters questionnaire Responses for a specific location. Staff can browse All submissions, click a response to view its details, copy response links, and Refresh the list to see the newest submissions."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/schedule",
+    "address": "locations/$locationId/schedule",
+    "does": "View and manage the availability calendar for a location. Switch between the Schedule and Exceptions tabs to configure time slots, view booked appointments, or use Add Exception to block off specific dates."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/service_requests",
+    "address": "locations/$locationId/service_requests",
+    "does": "Views and manages Service Requests for a location. Staff can use Filters, click Scan the QR code to scan specimen IDs, or click See Details to view individual request information."
+  },
+  {
+    "path": "/facility/$facilityId/locations/$locationId/service_requests/$serviceRequestId",
+    "address": "locations/$locationId/service_requests/$serviceRequestId",
+    "does": "Track and update a patient's service request by viewing the Request, managing Specimen collection, entering test Results, and performing a final Review to complete the order."
+  },
+  {
+    "path": "/facility/$facilityId/medication_dispense/redirect/$medicationDispenseId",
+    "address": "medication_dispense/redirect/$medicationDispenseId",
+    "does": "Redirects you to the medication dispense order page to process a prescription, or displays a Page Load Error with a Return to Care button if the page fails to load."
+  },
+  {
+    "path": "/facility/$facilityId/overview",
+    "address": "overview",
+    "does": "Opens the facility Overview to access Quick links for Appointments, Encounters, and Services, or view and manage custom Pinned Links."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/appointments/$appointmentId",
+    "address": "patient/$patientId/appointments/$appointmentId",
+    "does": "View Appointment Details to manage a patient's booking, click Generate Token to issue a token, and use Quick Actions like Start Consultation or View Encounter."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/appointments/$appointmentId/print",
+    "address": "patient/$patientId/appointments/$appointmentId/print",
+    "does": "Views and prints the Appointment Details, including patient info, Token No., charges, payment details, and notes."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/consultation",
+    "address": "patient/$patientId/consultation",
+    "does": "Selects and fills out clinical forms for a patient's consultation by clicking \"Add Forms\" to \"Select a questionnaire to fill\" and entering the patient's medical details."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId",
+    "address": "patient/$patientId/diagnostic_reports/$diagnosticReportId",
+    "does": "Views a patient's diagnostic report, including Uploaded files and Test Results, prints the report using the Print button, and accesses the View Observation History from the Test Results actions menu."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print",
+    "address": "patient/$patientId/diagnostic_reports/$diagnosticReportIds/print",
+    "does": "View and print a patient's Diagnostic Report and its attachments, using the print preview to check report details and file uploads before printing."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab",
+    "address": "patient/$patientId/encounter/$encounterId/$tab",
+    "does": "View a patient's clinical Encounter details, browse tabs like Overview, Medications, and Observations, and perform tasks using Encounter Actions or Mark as Completed."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/consents/$consentId",
+    "address": "patient/$patientId/encounter/$encounterId/consents/$consentId",
+    "does": "View Consent Details such as category, validity, and decision, and upload, View, or Download files under Supporting Documents."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/prescriptions/print",
+    "address": "patient/$patientId/encounter/$encounterId/prescriptions/print",
+    "does": "Views and prints the prescriptions and medications recorded for a patient's specific encounter."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire",
+    "address": "patient/$patientId/encounter/$encounterId/questionnaire",
+    "does": "Selects and adds clinical forms for a patient encounter by clicking Add Forms under Select a questionnaire to fill to document visit details."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
+    "address": "patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
+    "does": "Fills out clinical forms for a patient encounter, where staff can \"Select a questionnaire to fill\" using \"Add Forms\" or go \"Back\" to the previous page."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId/responses/print",
+    "address": "patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId/responses/print",
+    "does": "Views and prints the Questionnaire Response Logs for a patient's encounter, showing patient details, consultant, location, and all recorded questionnaire responses."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire_response/$questionnaireResponseId",
+    "address": "patient/$patientId/encounter/$encounterId/questionnaire_response/$questionnaireResponseId",
+    "does": "Views a submitted questionnaire response for a patient's encounter to review the recorded answers and form details."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire_response/$questionnaireResponseId/print",
+    "address": "patient/$patientId/encounter/$encounterId/questionnaire_response/$questionnaireResponseId/print",
+    "does": "Views and prints a patient's Questionnaire Response Logs, displaying patient details, encounter information, and the completed questionnaire questions and answers."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/report/$reportId",
+    "address": "patient/$patientId/encounter/$encounterId/report/$reportId",
+    "does": "Views patient encounter reports, generates new versions using \"Generate Report\" or \"Regenerate\", browses \"Report History\", and saves or prints them using \"Download\" and \"Print\"."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/report/template/$templateSlug",
+    "address": "patient/$patientId/encounter/$encounterId/report/template/$templateSlug",
+    "does": "View patient encounter reports. Staff can click \"Generate Report\" or \"Regenerate\" to create documents, browse the \"Report History\" sidebar, and \"Print\" or \"Download\" the selected report."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/encounter/$encounterId/type/$productType/administrations/print",
+    "address": "patient/$patientId/encounter/$encounterId/type/$productType/administrations/print",
+    "does": "Views and prints a patient's Drug Chart or Intake Chart for an encounter. Staff can toggle Show discontinued medications or nutritional products and change the Time slots per day."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/history/$tab",
+    "address": "patient/$patientId/history/$tab",
+    "does": "View a patient's clinical history, switch between different history tabs and workspaces, and return using \"Back to Patient\", \"Back to Encounter\", or \"Close\"."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/history/questionnaire/$questionnaireId/responses/print",
+    "address": "patient/$patientId/history/questionnaire/$questionnaireId/responses/print",
+    "does": "Views and prints a preview of the Questionnaire Response Logs for a patient, showing patient details, encounter information, and their recorded questionnaire answers."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/history/questionnaire_response/$questionnaireResponseId/print",
+    "address": "patient/$patientId/history/questionnaire_response/$questionnaireResponseId/print",
+    "does": "Views and prints the Questionnaire Response Logs for a patient, showing patient details, encounter information, and their answers to the questionnaire."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/prescription/$prescriptionId/print",
+    "address": "patient/$patientId/prescription/$prescriptionId/print",
+    "does": "Views and prints a patient's computer-generated Prescriptions, showing details such as Patient information, Encounter Date, and a table of Medicine with Dosage, Frequency, Duration, and Instructions."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/questionnaire",
+    "address": "patient/$patientId/questionnaire",
+    "does": "Selects and opens a questionnaire for a patient. Click \"Add Forms\" under \"Select a questionnaire to fill\" to search for, select, and begin filling out a clinical form."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/questionnaire/$questionnaireId",
+    "address": "patient/$patientId/questionnaire/$questionnaireId",
+    "does": "Fills out clinical questionnaires for a patient. Staff can Select a questionnaire to fill, click Add Forms to choose templates, resume saved drafts, or go Back to the previous page."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/questionnaire/$questionnaireId/responses/print",
+    "address": "patient/$patientId/questionnaire/$questionnaireId/responses/print",
+    "does": "Generates and displays a print preview of the Questionnaire Response Logs for a patient, including their demographic details, encounter information, and submitted questionnaire answers."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/questionnaire_response/$questionnaireResponseId/print",
+    "address": "patient/$patientId/questionnaire_response/$questionnaireResponseId/print",
+    "does": "View and print a patient's Questionnaire Response Logs, which display patient details, encounter information, and the recorded answers to the questionnaire."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/report/$reportId",
+    "address": "patient/$patientId/report/$reportId",
+    "does": "View a patient's report, browse previous versions in the Report History, and use Regenerate, Print, or Download to update, print, or save the document."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/report/template/$templateSlug",
+    "address": "patient/$patientId/report/template/$templateSlug",
+    "does": "View patient reports generated from templates. Staff can generate new versions using Regenerate, browse previous versions in the Report History, and Print or Download the selected report."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/service_request/$serviceRequestId/diagnostic_reports/print",
+    "address": "patient/$patientId/service_request/$serviceRequestId/diagnostic_reports/print",
+    "does": "View and print multiple Diagnostic Reports and their attached files for a patient's service request."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/update",
+    "address": "patient/$patientId/update",
+    "does": "Updates a patient's record by modifying their information under \"Patient Basics\" and \"Additional Details\" on the \"Update Patient Details\" page, then saves the changes by clicking \"Update\"."
+  },
+  {
+    "path": "/facility/$facilityId/patient/$patientId/{-$tab}",
+    "address": "patient/$patientId/{-$tab}",
+    "does": "View Patient Details and navigate tabs like demography, appointments, and encounters. Staff can Edit patient info, click Schedule Appointment, Create Encounter, or go to Patient Home."
+  },
+  {
+    "path": "/facility/$facilityId/patient/create",
+    "address": "patient/create",
+    "does": "Registers a new patient or updates their details by entering Patient Basics and Additional Details, then clicking Register Patient or Update."
+  },
+  {
+    "path": "/facility/$facilityId/patients",
+    "address": "patients",
+    "does": "Searches for patients using \"Search patients\". They can \"Schedule Appointment\", \"Create Encounter\", or open \"Patient Home\" for a patient, or click \"Add New Patient\" to register them."
+  },
+  {
+    "path": "/facility/$facilityId/patients/admission",
+    "address": "patients/admission",
+    "does": "Admits a verified patient to the facility using the AdmissionForm after viewing their details, or clicks Back to return to the patient home page."
+  },
+  {
+    "path": "/facility/$facilityId/patients/home",
+    "address": "patients/home",
+    "does": "View patient details and manage their care by using buttons to Create Encounter, Admission, Schedule Appointment, Generate Token, View Accounts, or Dispense Medicine."
+  },
+  {
+    "path": "/facility/$facilityId/practitioner/$practitionerId/queues/$queueId",
+    "address": "practitioner/$practitionerId/queues/$queueId",
+    "does": "Opens the practitioner's queue page to automatically view and manage the list of ongoing patient visits."
+  },
+  {
+    "path": "/facility/$facilityId/practitioner/$practitionerId/queues/$queueId/completed",
+    "address": "practitioner/$practitionerId/queues/$queueId/completed",
+    "does": "Views completed patient tokens in a practitioner's queue under the Finished tab, toggles Auto Refresh, and uses Settings to Edit queue name or Manage service points."
+  },
+  {
+    "path": "/facility/$facilityId/practitioner/$practitionerId/queues/$queueId/ongoing",
+    "address": "practitioner/$practitionerId/queues/$queueId/ongoing",
+    "does": "View and manage active patients in a practitioner's queue under the Ongoing tab, toggle Auto Refresh, and use Settings to Edit queue name or Manage service points."
+  },
+  {
+    "path": "/facility/$facilityId/queue/$queueId/token/$tokenId",
+    "address": "queue/$queueId/token/$tokenId",
+    "does": "Redirects automatically to the correct patient registration, appointment, or encounter page based on the selected queue token."
+  },
+  {
+    "path": "/facility/$facilityId/queues",
+    "address": "queues",
+    "does": "Manages Token Queues and Service Points for practitioners. Staff can select a date and practitioner, click Create Queue, Open queue board, Edit queue name, Set as Primary, and manage service points."
+  },
+  {
+    "path": "/facility/$facilityId/referrals",
+    "address": "referrals",
+    "does": "Review incoming Referrals addressed to the facility or a selected department, filter them by Status or assignment, and select a Referral to view its details."
+  },
+  {
+    "path": "/facility/$facilityId/resource",
+    "address": "resource",
+    "does": "Views and manages Resource requests for the facility, filters them by incoming, outgoing, active, or completed status, searches by title, and clicks View Details to see request information."
+  },
+  {
+    "path": "/facility/$facilityId/resource/$id",
+    "address": "resource/$id",
+    "does": "Views \"Request Details\" of a resource request, including patient and facility info, and clicks \"Request Letter\" to print the request or \"Update Status\" to change its progress."
+  },
+  {
+    "path": "/facility/$facilityId/resource/$id/print",
+    "address": "resource/$id/print",
+    "does": "Views and prints a Request Letter for a resource request, showing details like the Reference No, Category, Reason for Request, Current Status, and signatures."
+  },
+  {
+    "path": "/facility/$facilityId/resource/$id/update",
+    "address": "resource/$id/update",
+    "does": "Edits an existing request on the Update Resource Request page, modifying the Facility for Care Support, Status, Category, Request Title, Reason for Request, and contact details, or clicks Fill My Details."
+  },
+  {
+    "path": "/facility/$facilityId/resource/new",
+    "address": "resource/new",
+    "does": "Creates a new request or updates an existing one by entering the Facility for Care Support, Status, Category, Request Title, Reason for Request, and contact details, or clicks Fill My Details to auto-fill."
+  },
+  {
+    "path": "/facility/$facilityId/service_requests/$serviceRequestId",
+    "address": "service_requests/$serviceRequestId",
+    "does": "View and manage a patient's service request by tracking Specimen collection, entering diagnostic Results, performing a Review of reports, and marking the Request as complete."
+  },
+  {
+    "path": "/facility/$facilityId/services",
+    "address": "services",
+    "does": "Browse and search the facility's healthcare Services. Use \"Search healthcare services...\" to find specific offerings and click \"View Details\" to see more information about each service."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId",
+    "address": "services/$serviceId",
+    "does": "Sees a Page Not Found error message when a service page does not exist, and clicks Return to Care to go back to the main application."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/appointments",
+    "address": "services/$serviceId/appointments",
+    "does": "View and manage service Appointments in Board or List views. Filter schedules by Practitioner, Filter by Tags, date, or patient, toggle Auto Refresh, and Print the list."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/appointments/$appointmentId",
+    "address": "services/$serviceId/appointments/$appointmentId",
+    "does": "View Appointment Details, click Generate Token, access View Patient or View Encounter, and use Quick Actions like Start Consultation to manage a patient's scheduled visit."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/appointments/print",
+    "address": "services/$serviceId/appointments/print",
+    "does": "Generates and previews a printable list of Appointments for a service, allowing staff to view patient details, times, and token numbers, with an option to Sort by Token No."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/locations",
+    "address": "services/$serviceId/locations",
+    "does": "View details of a healthcare service, access its Schedule, Appointments, or Queues, and select from Available Locations to view inventory, prescriptions, requests, or appointments."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/queues",
+    "address": "services/$serviceId/queues",
+    "does": "Manage Token Queues and Service Points for a healthcare service by using Create Queue, setting a queue as Primary, editing queue names, or clicking Open to access the queue board."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/queues/$queueId",
+    "address": "services/$serviceId/queues/$queueId",
+    "does": "Opens the ongoing queue for a specific service to view and manage active patient visits and tasks."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/queues/$queueId/completed",
+    "address": "services/$serviceId/queues/$queueId/completed",
+    "does": "Views completed tokens in the Finished tab of a service queue, toggles Auto Refresh, and uses Settings to Manage service points or Edit queue name."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/queues/$queueId/ongoing",
+    "address": "services/$serviceId/queues/$queueId/ongoing",
+    "does": "View and manage active patient tokens in a service queue. Toggle Auto Refresh, switch between Ongoing and Finished tabs, and open Settings to Edit queue name or Manage service points."
+  },
+  {
+    "path": "/facility/$facilityId/services/$serviceId/schedule",
+    "address": "services/$serviceId/schedule",
+    "does": "Manages the availability of a healthcare service by viewing and configuring its Schedule templates, adding Exceptions, and tracking booked appointment slots on an interactive calendar."
+  },
+  {
+    "path": "/facility/$facilityId/settings",
+    "address": "settings",
+    "does": "View error messages like Page Not Found or Couldn't Load the Page when a page fails to load, and click Return to Care to return to the main application."
+  },
+  {
+    "path": "/facility/$facilityId/settings/activity_definitions",
+    "address": "settings/activity_definitions",
+    "does": "Manage the facility's Activity Definitions and Categories. Staff can search, use Add Category to organize items, Set Monetary Components, and use Add Activity Definition to create, Edit, or view specific activities."
+  },
+  {
+    "path": "/facility/$facilityId/settings/activity_definitions/$activityDefinitionSlug",
+    "address": "settings/activity_definitions/$activityDefinitionSlug",
+    "does": "View the details of an activity definition, including its Overview, Technical Details, and requirements, and click Edit to modify it or Delete to remove it."
+  },
+  {
+    "path": "/facility/$facilityId/settings/activity_definitions/$activityDefinitionSlug/edit",
+    "address": "settings/activity_definitions/$activityDefinitionSlug/edit",
+    "does": "Edits an activity definition by updating its \"Title\", \"Slug\", \"Description\", \"Usage\", and \"Status\" under \"Basic Information\"."
+  },
+  {
+    "path": "/facility/$facilityId/settings/activity_definitions/categories/$categorySlug",
+    "address": "settings/activity_definitions/categories/$categorySlug",
+    "does": "Manage activity definitions and subcategories. Search and filter items, click Add Activity Definition or Add Category, and use the menu to Edit or Set Monetary Components."
+  },
+  {
+    "path": "/facility/$facilityId/settings/activity_definitions/categories/$categorySlug/new",
+    "address": "settings/activity_definitions/categories/$categorySlug/new",
+    "does": "Creates a new activity definition by entering basic details like Title, Slug, Description, Usage, and Status, and clicking the Create Activity Definition button."
+  },
+  {
+    "path": "/facility/$facilityId/settings/activity_definitions/new",
+    "address": "settings/activity_definitions/new",
+    "does": "Fills in details like Title, Slug, Description, Usage, and Status to Create Activity Definition under facility settings."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing",
+    "address": "settings/billing",
+    "does": "Redirects to the discount codes settings page to manage and configure discount codes for the facility's billing."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/discount_codes",
+    "address": "settings/billing/discount_codes",
+    "does": "Manage billing Discount Codes by searching, creating, editing, or deleting facility codes, and viewing instance-level codes with their Name and Code details."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/discount_components",
+    "address": "settings/billing/discount_components",
+    "does": "Search, create, edit, and delete \"Discount Monetary Components\" to manage billing discount codes and values for the facility."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/discount_configuration",
+    "address": "settings/billing/discount_configuration",
+    "does": "Configure how discounts are applied to invoices by clicking Edit to set the Maximum Applicable Discounts and the Applicability Order, then clicking Save to update the settings."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/informational_codes",
+    "address": "settings/billing/informational_codes",
+    "does": "View and search the facility's Informational Codes list by Name or Code using the Search informational codes field."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/settings",
+    "address": "settings/billing/settings",
+    "does": "Configures the format for generating invoice numbers by clicking Edit, entering an Invoice Number Expression using supported variables, and clicking Save."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/tax_codes",
+    "address": "settings/billing/tax_codes",
+    "does": "View and search the facility's billing tax codes. Use the Search tax codes... bar to find specific Tax Codes by Name or Code."
+  },
+  {
+    "path": "/facility/$facilityId/settings/billing/tax_components",
+    "address": "settings/billing/tax_components",
+    "does": "View the facility's Tax Components in a list showing each component's Name, Code, and Value, and use the \"Search tax components...\" box to filter the list."
+  },
+  {
+    "path": "/facility/$facilityId/settings/charge_item_definitions",
+    "address": "settings/charge_item_definitions",
+    "does": "Manage billing rates by searching and organizing categories, using \"Add Category\" or \"Set Monetary Components\", and creating specific \"Charge Item Definitions\" with the \"Add Definition\" button."
+  },
+  {
+    "path": "/facility/$facilityId/settings/charge_item_definitions/$slug",
+    "address": "settings/charge_item_definitions/$slug",
+    "does": "View the Details, Price Components, and conditions of a charge item definition, and click Edit to modify or Delete to remove it."
+  },
+  {
+    "path": "/facility/$facilityId/settings/charge_item_definitions/$slug/edit",
+    "address": "settings/charge_item_definitions/$slug/edit",
+    "does": "Modifies pricing components for services or items by editing and saving details on the Update Charge Item Definition page."
+  },
+  {
+    "path": "/facility/$facilityId/settings/charge_item_definitions/categories/$slug",
+    "address": "settings/charge_item_definitions/categories/$slug",
+    "does": "Manage Charge Item Definitions and subcategories. Staff can search definitions, filter by status, use 'Add Category' or 'Add Definition' to create new entries, and 'Set Monetary Components' or 'Edit' existing categories."
+  },
+  {
+    "path": "/facility/$facilityId/settings/charge_item_definitions/categories/$slug/new",
+    "address": "settings/charge_item_definitions/categories/$slug/new",
+    "does": "Create a new pricing component for services or items using the Create Charge Item Definition form to set up billing rates in facility settings."
+  },
+  {
+    "path": "/facility/$facilityId/settings/departments",
+    "address": "settings/departments",
+    "does": "View and manage the facility's hierarchy of Departments/Teams. Select a department to view its details, manage its associated Users, or configure Service accounts."
+  },
+  {
+    "path": "/facility/$facilityId/settings/departments/$id/$tab",
+    "address": "settings/departments/$id/$tab",
+    "does": "Select a department from the \"Departments/Teams\" tree to view its details, and switch tabs to manage its associated \"Users\", sub-\"Departments/Teams\", or \"Service accounts\"."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices",
+    "address": "settings/devices",
+    "does": "View and manage facility hardware on the Devices page. Use Search devices... and Filter by Type to locate equipment, or click Add Device to register a new device."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices/$id",
+    "address": "settings/devices/$id",
+    "does": "View details of a Device, including its Location, Encounter, and Managing Organization. Staff can Edit device details, Associate or Change its location and organization, View History, or Delete the device."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices/$id/edit",
+    "address": "settings/devices/$id/edit",
+    "does": "Edits and updates a facility device's details on the Update Device page, or goes Back if the device is not found."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices/$id/questionnaire",
+    "address": "settings/devices/$id/questionnaire",
+    "does": "Select and fill out questionnaires for a device by clicking Add Forms under Select a questionnaire to fill."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices/$id/questionnaire/$questionnaireId",
+    "address": "settings/devices/$id/questionnaire/$questionnaireId",
+    "does": "Fills out a questionnaire for a specific device. Staff can click \"Add Forms\" to \"Select a questionnaire to fill\", complete the form, or click \"Back\" to return."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices/$id/responses",
+    "address": "settings/devices/$id/responses",
+    "does": "View a specific Device's responses, edit its details, or delete the device from the facility."
+  },
+  {
+    "path": "/facility/$facilityId/settings/devices/create",
+    "address": "settings/devices/create",
+    "does": "Registers a new device by entering its Registered Name, Status, Availability Status, manufacturer details, and contact points, then clicks Save to complete the Add Device process."
+  },
+  {
+    "path": "/facility/$facilityId/settings/general",
+    "address": "settings/general",
+    "does": "Manage the General settings of a facility and update its cover image using the Edit Cover Photo option."
+  },
+  {
+    "path": "/facility/$facilityId/settings/healthcare_services",
+    "address": "settings/healthcare_services",
+    "does": "Manage your facility's Healthcare Services. Use the search bar to Search healthcare services, or click Add Healthcare Service to create a new service."
+  },
+  {
+    "path": "/facility/$facilityId/settings/healthcare_services/$id",
+    "address": "settings/healthcare_services/$id",
+    "does": "View Healthcare Service Details, including basic information, locations, and managing organization, and use Edit or Delete to manage the service, or click Back to List."
+  },
+  {
+    "path": "/facility/$facilityId/settings/healthcare_services/$id/edit",
+    "address": "settings/healthcare_services/$id/edit",
+    "does": "Edits an existing healthcare service's details, including Name, Internal Type, Locations, and Managing Organization, and clicks Save to update the service or Cancel to discard changes."
+  },
+  {
+    "path": "/facility/$facilityId/settings/healthcare_services/new",
+    "address": "settings/healthcare_services/new",
+    "does": "Creates a new healthcare service by entering its Name, Internal Type, Locations, and Managing Organization, and clicking the Create button."
+  },
+  {
+    "path": "/facility/$facilityId/settings/immunization-policies",
+    "address": "settings/immunization-policies",
+    "does": "View and search \"Immunization policies\" to see their vaccines, recommendations, and scope, or click \"New policy\" to create a new immunization policy for the facility."
+  },
+  {
+    "path": "/facility/$facilityId/settings/immunization-policies/$id",
+    "address": "settings/immunization-policies/$id",
+    "does": "Creates or edits an immunization policy by entering the Policy name, Description, and defining vaccines and schedules in the Recommendation template, then saves the configuration using Save policy."
+  },
+  {
+    "path": "/facility/$facilityId/settings/immunization-policies/new",
+    "address": "settings/immunization-policies/new",
+    "does": "Creates a New immunization policy by entering the Policy name, Description, and setting up vaccines and schedules in the Recommendation template, then clicking Save policy."
+  },
+  {
+    "path": "/facility/$facilityId/settings/locations",
+    "address": "settings/locations",
+    "does": "Browse and manage the hierarchical list of Locations in your facility, search for specific areas, and view sub-locations to organize hospital departments and wards."
+  },
+  {
+    "path": "/facility/$facilityId/settings/locations/$id",
+    "address": "settings/locations/$id",
+    "does": "Browse and manage facility Locations using a tree layout, search for specific areas, and select a location to view its details or sub-locations."
+  },
+  {
+    "path": "/facility/$facilityId/settings/observation_definitions",
+    "address": "settings/observation_definitions",
+    "does": "View and manage clinical observation templates under Observation Definitions, search and filter them by Status or Category, and click Add Definition to create new ones."
+  },
+  {
+    "path": "/facility/$facilityId/settings/observation_definitions/$observationSlug",
+    "address": "settings/observation_definitions/$observationSlug",
+    "does": "View the details of an observation definition, including its Overview, Technical Details, and Components, and choose to Edit or Delete the definition."
+  },
+  {
+    "path": "/facility/$facilityId/settings/observation_definitions/$observationSlug/edit",
+    "address": "settings/observation_definitions/$observationSlug/edit",
+    "does": "Edits an observation definition by updating its Title, Slug, Description, Status, Category, and Data Type, and managing its root or component-level observation interpretations."
+  },
+  {
+    "path": "/facility/$facilityId/settings/observation_definitions/new",
+    "address": "settings/observation_definitions/new",
+    "does": "Create a new observation definition by entering its Title, Slug, Description, Status, Category, and Data Type, and clicking the Create Observation Definition button."
+  },
+  {
+    "path": "/facility/$facilityId/settings/patient_identifier_config",
+    "address": "settings/patient_identifier_config",
+    "does": "Manages Patient Identifier Config settings by searching, filtering by Status, and using Add patient identifier config or Edit to set up how patient identification systems are structured."
+  },
+  {
+    "path": "/facility/$facilityId/settings/patient_identifier_config/$id",
+    "address": "settings/patient_identifier_config/$id",
+    "does": "Configures a patient identifier type by setting its Identifier Details, Retrieval Options, Validation & Uniqueness rules, and Serial Number Mode to control how patient identification numbers are generated, validated, and searched."
+  },
+  {
+    "path": "/facility/$facilityId/settings/patient_identifier_config/$id/edit",
+    "address": "settings/patient_identifier_config/$id/edit",
+    "does": "Edits a patient identifier configuration by updating its Identifier Details, Retrieval Options, Validation & Uniqueness rules, and Serial Number Mode settings."
+  },
+  {
+    "path": "/facility/$facilityId/settings/patient_identifier_config/new",
+    "address": "settings/patient_identifier_config/new",
+    "does": "Configures a new patient identifier type by entering Identifier Details, setting Retrieval Options, defining Validation & Uniqueness rules, and choosing a Serial Number Mode."
+  },
+  {
+    "path": "/facility/$facilityId/settings/print-templates",
+    "address": "settings/print-templates",
+    "does": "Manage Print Templates for the facility by choosing to Customize or Edit the Default Template and specific Document Templates, configuring layouts, branding, and page settings."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product",
+    "address": "settings/product",
+    "does": "Manage your product inventory by using Search Product Knowledge and Status filters to view, edit, or check details like Lot Number, Expires, and Base Price."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product/$id",
+    "address": "settings/product/$id",
+    "does": "Views Product Details such as Status and Purchase Price, clicks Edit to update them, and clicks View Details to see Product Knowledge or Charge Item Definition information."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product/$id/edit",
+    "address": "settings/product/$id/edit",
+    "does": "Updates an existing product's details. Staff can modify the Status, Lot Number, Expiration Date, Standard Pack Size, Purchase Price, and select or \"Create New\" Charge Item Definition for billing."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product_knowledge",
+    "address": "settings/product_knowledge",
+    "does": "Browse and manage the hospital's Product Knowledge database. Staff can Add Category, Set Monetary Components, or Add Product Knowledge to organize, search, and Edit medical products, items, and their details."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product_knowledge/$slug",
+    "address": "settings/product_knowledge/$slug",
+    "does": "View a product's details, including its Overview, Names, Storage Guidelines, and Product Definition, and manage the entry using the Edit or Delete buttons."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product_knowledge/$slug/edit",
+    "address": "settings/product_knowledge/$slug/edit",
+    "does": "Edits product details under Edit Product Knowledge, updating Basic Information such as Name, Slug, Product Type, Category, Code, Base Unit, Status, and HSN Code."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product_knowledge/categories/$categorySlug",
+    "address": "settings/product_knowledge/categories/$categorySlug",
+    "does": "Manage Product Knowledge categories and items under facility settings. Staff can search and filter products, \"Add Category\", \"Add Product Knowledge\", \"Edit\" categories, and \"Set Monetary Components\"."
+  },
+  {
+    "path": "/facility/$facilityId/settings/product_knowledge/categories/$categorySlug/new",
+    "address": "settings/product_knowledge/categories/$categorySlug/new",
+    "does": "Creates a new product knowledge entry by entering Basic Information like Name, Slug, Product Type, Category, Code, Base Unit, and Status to add items to the inventory setup."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaire",
+    "address": "settings/questionnaire",
+    "does": "Selects and fills out questionnaires for the facility by clicking \"Add Forms\" under \"Select a questionnaire to fill\" to choose and complete the required forms."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaire/$questionnaireId",
+    "address": "settings/questionnaire/$questionnaireId",
+    "does": "Selects and fills out facility questionnaires by using \"Add Forms\" to \"Select a questionnaire to fill\" and entering the required information."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaires",
+    "address": "settings/questionnaires",
+    "does": "Manage and view facility questionnaires. Search questionnaires, filter them by Status or Subject Type, click See Details to view a questionnaire, or use Create Questionnaire and Import Questionnaire to add new ones."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaires/$id",
+    "address": "settings/questionnaires/$id",
+    "does": "View and manage a questionnaire. Staff can edit details, reorder Questions, view Versions, and click Save Questionnaire, Edit Questions, Preview questionnaire, Clone Questionnaire, or Download JSON."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaires/$id/edit",
+    "address": "settings/questionnaires/$id/edit",
+    "does": "Edits questionnaires using the Form canvas, where they can Click any question to edit it, import questions, configure form settings, and save or discard changes."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaires/$id/versions/$revisionId",
+    "address": "settings/questionnaires/$id/versions/$revisionId",
+    "does": "Views a read-only Past revision of a questionnaire, sees the Current version and who last edited it, and clicks Back to return to the version history."
+  },
+  {
+    "path": "/facility/$facilityId/settings/questionnaires/new",
+    "address": "settings/questionnaires/new",
+    "does": "Creates a new form by entering details under Create Questionnaire, choosing its Status and Subject Type, and clicking Save Questionnaire to initialize the form before adding questions."
+  },
+  {
+    "path": "/facility/$facilityId/settings/referrals",
+    "address": "settings/referrals",
+    "does": "Configures Referral availability settings by clicking Add referral availability to set up destinations, or using Search referral availability to find, Edit, and Delete existing referral configurations and assigned teams."
+  },
+  {
+    "path": "/facility/$facilityId/settings/responses",
+    "address": "settings/responses",
+    "does": "View and filter questionnaire Responses submitted for the facility, refresh the list, and click Submit forms to fill out and submit new questionnaires."
+  },
+  {
+    "path": "/facility/$facilityId/settings/specimen_definitions",
+    "address": "settings/specimen_definitions",
+    "does": "Manage and view Specimen Definitions for the facility. Search definitions, filter by Status, click 'Add Definition' to create new ones, or use Actions to view or edit them."
+  },
+  {
+    "path": "/facility/$facilityId/settings/specimen_definitions/$specimenSlug",
+    "address": "settings/specimen_definitions/$specimenSlug",
+    "does": "View the details of a specimen definition, including collection, container, and testing requirements, and click Edit to modify or Delete to retire the definition."
+  },
+  {
+    "path": "/facility/$facilityId/settings/specimen_definitions/$specimenSlug/edit",
+    "address": "settings/specimen_definitions/$specimenSlug/edit",
+    "does": "Updates a specimen definition by editing its Basic Information, Status, Description, and Specimen Details like Type Collected and Expected Quantity."
+  },
+  {
+    "path": "/facility/$facilityId/settings/specimen_definitions/create",
+    "address": "settings/specimen_definitions/create",
+    "does": "Creates or updates specimen definitions by filling out Basic Information like Title, Slug, Status, and Description, and Specimen Details including Type Collected, Collection, and Expected Quantity."
+  },
+  {
+    "path": "/facility/$facilityId/settings/specimen_definitions/new",
+    "address": "settings/specimen_definitions/new",
+    "does": "Create a new specimen definition by entering its Title, Slug, Status, and Description, and specifying specimen details like Type Collected, Collection, and Expected Quantity."
+  },
+  {
+    "path": "/facility/$facilityId/settings/tag_config",
+    "address": "settings/tag_config",
+    "does": "Manage tag configurations by using Search tag configs, filtering by Status, Category, or Resource, and clicking Add tag config to create new configurations."
+  },
+  {
+    "path": "/facility/$facilityId/settings/tag_config/$tagId",
+    "address": "settings/tag_config/$tagId",
+    "does": "Views Tag details, edits the configuration using Edit tag, and manages sub-tags by clicking Add child tag or archiving them."
+  },
+  {
+    "path": "/facility/$facilityId/settings/token_category",
+    "address": "settings/token_category",
+    "does": "Views and manages Token Categories for scheduling, searches them using Search Token Categories, and adds or edits categories to group tokens with shorthand prefixes."
+  },
+  {
+    "path": "/facility/$facilityId/settings/valuesets",
+    "address": "settings/valuesets",
+    "does": "Lists, filters, and searches ValueSets for This facility or the Shared catalogue. Allows authorized staff to Create ValueSet and manage existing definitions."
+  },
+  {
+    "path": "/facility/$facilityId/settings/valuesets/$id/edit",
+    "address": "settings/valuesets/$id/edit",
+    "does": "Edits and updates an existing ValueSet, modifies its rules, and manages department access controls for the facility."
+  },
+  {
+    "path": "/facility/$facilityId/settings/valuesets/create",
+    "address": "settings/valuesets/create",
+    "does": "Create a new ValueSet by filling out the ValueSetForm to define custom codes and values for your facility's settings."
+  },
+  {
+    "path": "/facility/$facilityId/settings/workspaces",
+    "address": "settings/workspaces",
+    "does": "Manages Workspaces for the facility. Staff can Search workspaces, filter them by Status, click Create workspace to set up a new one, or click Edit to update an existing workspace."
+  },
+  {
+    "path": "/facility/$facilityId/settings/workspaces/$id/edit",
+    "address": "settings/workspaces/$id/edit",
+    "does": "Edits an existing workspace's details and configuration. If the workspace fails to load, you can click Try Again or go Back to the workspaces list."
+  },
+  {
+    "path": "/facility/$facilityId/settings/workspaces/create",
+    "address": "settings/workspaces/create",
+    "does": "Creates a new workspace for the facility by filling out the form, or uses the Back or Try Again buttons if a loading error occurs."
+  },
+  {
+    "path": "/facility/$facilityId/template",
+    "address": "template",
+    "does": "Browse and manage the facility's Templates. Staff can view existing templates, search or filter the list, and click Create Template to design a new template."
+  },
+  {
+    "path": "/facility/$facilityId/template/builder",
+    "address": "template/builder",
+    "does": "Builds report templates by entering a Template Name, Status, and Report Type, selecting a context to insert fields, and using Preview Template and Save Template."
+  },
+  {
+    "path": "/facility/$facilityId/template/builder/$slug",
+    "address": "template/builder/$slug",
+    "does": "Builds report templates in the Template Builder by entering the Template Name, Slug, Status, Default Format, and Report Type, inserting Fields from a context, and using Preview Template and Save Template."
+  },
+  {
+    "path": "/user",
+    "address": "user",
+    "does": "Accesses the Users page to view, search, and manage hospital staff accounts and profiles."
+  },
+  {
+    "path": "/user/$tab",
+    "address": "user/$tab",
+    "does": "Manage user accounts and settings under Manage User. Navigate tabs like PROFILE, DEPARTMENTS, AVAILABILITY, THEME, SECURITY, and PREFERENCES to view or edit personal details, security credentials, and system options."
+  },
+  {
+    "path": "/facility/$facilityId/users",
+    "address": "users",
+    "does": "View and manage facility staff in Users Management. Search by username, switch between Card and List views, and click See Details to view a specific user's profile."
+  },
+  {
+    "path": "/users/$username",
+    "address": "users/$username",
+    "does": "Manage User profiles by viewing and updating their details, security settings, preferences, theme, and availability."
+  },
+  {
+    "path": "/users/$username/$tab",
+    "address": "users/$username/$tab",
+    "does": "View and manage user profiles, departments, availability, security, and preferences, and edit user details under Manage User."
+  }
+]

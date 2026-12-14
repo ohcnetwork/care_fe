@@ -1,0 +1,324 @@
+{
+  "routes": [
+    "/",
+    "/facility/$facilityId/appointments",
+    "/facility/$facilityId/billing/account",
+    "/facility/$facilityId/billing/invoices",
+    "/facility/$facilityId/billing/payments",
+    "/facility/$facilityId/encounters/$tab",
+    "/facility/$facilityId/encounters/patients/all",
+    "/facility/$facilityId/locations/$locationId/appointments",
+    "/facility/$facilityId/locations/$locationId/beds",
+    "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab",
+    "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab",
+    "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch",
+    "/facility/$facilityId/locations/$locationId/inventory/internal/receive",
+    "/facility/$facilityId/locations/$locationId/inventory/summary",
+    "/facility/$facilityId/locations/$locationId/medication_dispense",
+    "/facility/$facilityId/locations/$locationId/medication_requests",
+    "/facility/$facilityId/locations/$locationId/medication_return",
+    "/facility/$facilityId/locations/$locationId/overview",
+    "/facility/$facilityId/locations/$locationId/queues",
+    "/facility/$facilityId/locations/$locationId/responses",
+    "/facility/$facilityId/locations/$locationId/schedule",
+    "/facility/$facilityId/locations/$locationId/service_requests",
+    "/facility/$facilityId/overview",
+    "/facility/$facilityId/patients",
+    "/facility/$facilityId/queues",
+    "/facility/$facilityId/resource",
+    "/facility/$facilityId/services",
+    "/facility/$facilityId/services/$serviceId/appointments",
+    "/facility/$facilityId/services/$serviceId/locations",
+    "/facility/$facilityId/services/$serviceId/queues",
+    "/facility/$facilityId/services/$serviceId/schedule",
+    "/facility/$facilityId/settings",
+    "/facility/$facilityId/settings/activity_definitions",
+    "/facility/$facilityId/settings/billing/discount_codes",
+    "/facility/$facilityId/settings/billing/discount_components",
+    "/facility/$facilityId/settings/billing/discount_configuration",
+    "/facility/$facilityId/settings/billing/informational_codes",
+    "/facility/$facilityId/settings/billing/settings",
+    "/facility/$facilityId/settings/billing/tax_codes",
+    "/facility/$facilityId/settings/billing/tax_components",
+    "/facility/$facilityId/settings/charge_item_definitions",
+    "/facility/$facilityId/settings/departments",
+    "/facility/$facilityId/settings/devices",
+    "/facility/$facilityId/settings/devices/$id/edit",
+    "/facility/$facilityId/settings/general",
+    "/facility/$facilityId/settings/healthcare_services",
+    "/facility/$facilityId/settings/locations",
+    "/facility/$facilityId/settings/observation_definitions",
+    "/facility/$facilityId/settings/patient_identifier_config",
+    "/facility/$facilityId/settings/product",
+    "/facility/$facilityId/settings/product_knowledge",
+    "/facility/$facilityId/settings/questionnaires",
+    "/facility/$facilityId/settings/responses",
+    "/facility/$facilityId/settings/specimen_definitions",
+    "/facility/$facilityId/settings/tag_config",
+    "/facility/$facilityId/settings/token_category",
+    "/facility/$facilityId/settings/valuesets",
+    "/facility/$facilityId/settings/workspaces",
+    "/facility/$facilityId/template",
+    "/facility/$facilityId/users"
+  ],
+  "menus": [
+    [],
+    [0, 2, 3, 4, 5, 6, 22, 23, 24, 25, 26, 44, 59],
+    [0, 1, 2, 3, 4, 5, 6, 22, 23, 24, 25, 26, 44, 59],
+    [0, 1, 3, 4, 5, 6, 22, 23, 24, 25, 26, 44, 59],
+    [0, 1, 2, 4, 5, 6, 22, 23, 24, 25, 26, 44, 59],
+    [0, 1, 2, 3, 5, 6, 22, 23, 24, 25, 26, 44, 59],
+    [0, 1, 2, 3, 4, 6, 22, 23, 24, 25, 26, 44, 59],
+    [0, 1, 2, 3, 4, 5, 22, 23, 24, 25, 26, 44, 59],
+    [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21],
+    [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    [0, 2, 3, 4, 5, 23, 24, 25, 44, 59],
+    [0, 1, 2, 3, 4, 5, 6, 22, 24, 25, 26, 44, 59],
+    [0, 1, 2, 3, 4, 5, 6, 22, 23, 25, 26, 44, 59],
+    [0, 1, 2, 3, 4, 5, 6, 22, 23, 24, 26, 44, 59],
+    [0, 1, 2, 3, 4, 5, 6, 22, 23, 24, 25, 44, 59],
+    [28, 29, 30],
+    [27, 28, 29, 30],
+    [27, 28, 30],
+    [27, 28, 29],
+    [
+      22, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+      48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 45, 46, 47, 48, 49,
+      50, 51, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 51, 52, 54, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 51, 52, 53, 55, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 51, 52, 53, 54, 56, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 51, 52, 53, 54, 55, 57, 58
+    ],
+    [
+      22, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48,
+      49, 50, 51, 52, 53, 54, 55, 56, 58
+    ],
+    [
+      22, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57
+    ],
+    [
+      22, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49,
+      50, 51, 52, 53, 54, 55, 56, 57, 58
+    ],
+    [0, 1, 2, 3, 4, 5, 6, 22, 23, 24, 25, 26, 44]
+  ],
+  "of": {
+    "/": 0,
+    "/facility/$facilityId/appointments": 1,
+    "/facility/$facilityId/appointments/print": 2,
+    "/facility/$facilityId/billing/account": 3,
+    "/facility/$facilityId/billing/account/$accountId": 2,
+    "/facility/$facilityId/billing/account/$accountId/invoices/create": 2,
+    "/facility/$facilityId/billing/invoice/$invoiceId/print": 2,
+    "/facility/$facilityId/billing/invoices": 4,
+    "/facility/$facilityId/billing/invoices/$invoiceId": 2,
+    "/facility/$facilityId/billing/payments": 5,
+    "/facility/$facilityId/billing/payments/$paymentReconciliationId": 2,
+    "/facility/$facilityId/billing/payments/$paymentReconciliationId/print": 2,
+    "/facility/$facilityId/encounters/$tab": 6,
+    "/facility/$facilityId/encounters/patients/all": 7,
+    "/facility/$facilityId/locations/$locationId/appointments": 8,
+    "/facility/$facilityId/locations/$locationId/appointments/print": 9,
+    "/facility/$facilityId/locations/$locationId/beds": 10,
+    "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab": 11,
+    "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/edit": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/$id/print": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/deliveries/$tab/new": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab": 12,
+    "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/edit": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/$id/print": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/external/orders/$tab/new": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/internal/$type/deliveries/new": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id/print": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/new": 9,
+    "/facility/$facilityId/locations/$locationId/inventory/internal/dispatch": 13,
+    "/facility/$facilityId/locations/$locationId/inventory/internal/receive": 14,
+    "/facility/$facilityId/locations/$locationId/inventory/summary": 15,
+    "/facility/$facilityId/locations/$locationId/medication_dispense": 16,
+    "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId": 0,
+    "/facility/$facilityId/locations/$locationId/medication_requests": 17,
+    "/facility/$facilityId/locations/$locationId/medication_return": 18,
+    "/facility/$facilityId/locations/$locationId/overview": 0,
+    "/facility/$facilityId/locations/$locationId/queues": 19,
+    "/facility/$facilityId/locations/$locationId/responses": 20,
+    "/facility/$facilityId/locations/$locationId/schedule": 21,
+    "/facility/$facilityId/locations/$locationId/service_requests": 22,
+    "/facility/$facilityId/overview": 23,
+    "/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab": 0,
+    "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId": 0,
+    "/facility/$facilityId/patient/$patientId/history/$tab": 0,
+    "/facility/$facilityId/patient/$patientId/{-$tab}": 2,
+    "/facility/$facilityId/patient/create": 2,
+    "/facility/$facilityId/patients": 24,
+    "/facility/$facilityId/patients/home": 2,
+    "/facility/$facilityId/queues": 25,
+    "/facility/$facilityId/resource": 26,
+    "/facility/$facilityId/services": 27,
+    "/facility/$facilityId/services/$serviceId/appointments": 28,
+    "/facility/$facilityId/services/$serviceId/appointments/print": 29,
+    "/facility/$facilityId/services/$serviceId/locations": 0,
+    "/facility/$facilityId/services/$serviceId/queues": 30,
+    "/facility/$facilityId/services/$serviceId/schedule": 31,
+    "/facility/$facilityId/settings/activity_definitions": 32,
+    "/facility/$facilityId/settings/billing/discount_codes": 33,
+    "/facility/$facilityId/settings/billing/discount_components": 34,
+    "/facility/$facilityId/settings/billing/discount_configuration": 35,
+    "/facility/$facilityId/settings/billing/informational_codes": 36,
+    "/facility/$facilityId/settings/billing/settings": 37,
+    "/facility/$facilityId/settings/billing/tax_codes": 38,
+    "/facility/$facilityId/settings/billing/tax_components": 39,
+    "/facility/$facilityId/settings/charge_item_definitions": 40,
+    "/facility/$facilityId/settings/charge_item_definitions/$slug": 41,
+    "/facility/$facilityId/settings/charge_item_definitions/$slug/edit": 41,
+    "/facility/$facilityId/settings/departments": 42,
+    "/facility/$facilityId/settings/departments/$id/$tab": 42,
+    "/facility/$facilityId/settings/devices": 43,
+    "/facility/$facilityId/settings/devices/$id": 44,
+    "/facility/$facilityId/settings/devices/$id/edit": 41,
+    "/facility/$facilityId/settings/devices/$id/responses": 44,
+    "/facility/$facilityId/settings/devices/create": 41,
+    "/facility/$facilityId/settings/general": 45,
+    "/facility/$facilityId/settings/healthcare_services": 46,
+    "/facility/$facilityId/settings/healthcare_services/$id": 41,
+    "/facility/$facilityId/settings/healthcare_services/$id/edit": 41,
+    "/facility/$facilityId/settings/healthcare_services/new": 41,
+    "/facility/$facilityId/settings/locations": 47,
+    "/facility/$facilityId/settings/locations/$id": 47,
+    "/facility/$facilityId/settings/observation_definitions": 48,
+    "/facility/$facilityId/settings/observation_definitions/$observationSlug": 41,
+    "/facility/$facilityId/settings/observation_definitions/$observationSlug/edit": 41,
+    "/facility/$facilityId/settings/observation_definitions/new": 41,
+    "/facility/$facilityId/settings/patient_identifier_config": 49,
+    "/facility/$facilityId/settings/product": 50,
+    "/facility/$facilityId/settings/product/$id": 41,
+    "/facility/$facilityId/settings/product/$id/edit": 41,
+    "/facility/$facilityId/settings/product_knowledge": 51,
+    "/facility/$facilityId/settings/product_knowledge/$slug": 41,
+    "/facility/$facilityId/settings/product_knowledge/$slug/edit": 41,
+    "/facility/$facilityId/settings/questionnaires": 52,
+    "/facility/$facilityId/settings/responses": 45,
+    "/facility/$facilityId/settings/specimen_definitions": 53,
+    "/facility/$facilityId/settings/specimen_definitions/$specimenSlug": 41,
+    "/facility/$facilityId/settings/specimen_definitions/$specimenSlug/edit": 41,
+    "/facility/$facilityId/settings/specimen_definitions/new": 41,
+    "/facility/$facilityId/settings/tag_config": 54,
+    "/facility/$facilityId/settings/token_category": 55,
+    "/facility/$facilityId/settings/valuesets": 56,
+    "/facility/$facilityId/settings/valuesets/$id/edit": 41,
+    "/facility/$facilityId/settings/workspaces": 57,
+    "/facility/$facilityId/settings/workspaces/create": 41,
+    "/facility/$facilityId/template": 58,
+    "/facility/$facilityId/template/builder": 59,
+    "/facility/$facilityId/template/builder/$slug": 59,
+    "/facility/$facilityId/users": 60
+  }
+}

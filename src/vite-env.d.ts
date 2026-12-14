@@ -30,6 +30,7 @@ interface ImportMetaEnv {
   readonly REACT_ENABLED_DEV_TOOLS?: string;
   readonly REACT_DEFAULT_PAYMENT_TERMS?: string;
   readonly REACT_OBSERVATION_PLOTS_CONFIG_URL?: string;
+  readonly REACT_HELP_CHAT_URL?: string;
   readonly REACT_APP_RESEND_OTP_TIMEOUT?: string;
   readonly REACT_APP_MAX_IMAGE_UPLOAD_SIZE_MB?: string;
   readonly REACT_APP_MAX_FILE_UPLOAD_SIZE_MB?: string;

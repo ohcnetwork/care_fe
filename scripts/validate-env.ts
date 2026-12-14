@@ -188,6 +188,7 @@ export const envSchema = z
     REACT_OPEN_SCHEDULE_AFTER_PATIENT_REGISTRATION:
       booleanAsStringSchema.optional(),
     REACT_OBSERVATION_PLOTS_CONFIG_URL: z.url().optional(),
+    REACT_HELP_CHAT_URL: z.url().optional(),
     REACT_DEFAULT_COUNTRY: z.string().optional(),
     REACT_DEFAULT_COUNTRY_NAME: z.string().optional(),
     REACT_CDN_URLS: z

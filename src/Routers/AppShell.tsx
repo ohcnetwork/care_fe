@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import careConfig from "@careConfig";
 
 import { SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, SidebarFor } from "@/components/ui/sidebar/app-sidebar";
@@ -14,6 +15,7 @@ import { useRefreshStickyAfterScrollLock } from "@/hooks/useRefreshStickyAfterSc
 import useSidebarState from "@/hooks/useSidebarState";
 
 import { ShortcutCommandDialog } from "@/components/Facility/ShortcutCommandDialog";
+import { HelpChat } from "@/components/HelpChat/HelpChat";
 import { PermissionProvider } from "@/context/PermissionContext";
 import { useShortcuts } from "@/context/ShortcutContext";
 import { useLayoutFlags } from "@/lib/router/layoutFlags";
@@ -61,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             open={commandDialogOpen}
             onOpenChange={setCommandDialogOpen}
           />
+          {careConfig.helpChat.url && <HelpChat />}
           <BrowserWarning />
           {workspace === "location" ? (
             <LocationPageHeader />
