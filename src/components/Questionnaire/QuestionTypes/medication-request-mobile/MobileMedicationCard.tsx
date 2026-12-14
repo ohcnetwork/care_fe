@@ -631,7 +631,12 @@ export function MobileMedicationCard({
             className="flex flex-col gap-4 pb-2"
           >
             <Field>
-              <FieldLabel>{t("requester")}</FieldLabel>
+              <FieldLabel
+                id={`${id}-requester-label`}
+                htmlFor={`${id}-requester`}
+              >
+                {t("requester")}
+              </FieldLabel>
               <div className="flex min-w-0 gap-1">
                 <div className="min-w-0 flex-1">
                   <UserSelector
@@ -640,6 +645,8 @@ export function MobileMedicationCard({
                     placeholder={t("select_requester")}
                     facilityId={facilityId}
                     disabled={locked}
+                    id={`${id}-requester`}
+                    aria-labelledby={`${id}-requester-label`}
                   />
                 </div>
                 {showCopyRequester && medication.requester && (

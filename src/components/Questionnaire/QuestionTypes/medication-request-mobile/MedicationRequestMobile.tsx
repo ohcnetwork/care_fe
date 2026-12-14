@@ -55,6 +55,9 @@ import { MobileValueSetPicker } from "./MobileValueSetPicker";
 
 type AdministrationView = "menu" | "route" | "site" | "method";
 
+/** The "Already in the list" toast, one at a time. */
+const ALREADY_LISTED_TOAST = "medication-already-in-list";
+
 type DrawerState =
   | {
       kind: Exclude<MobileField, "duration" | "administration">;
@@ -306,21 +309,40 @@ export function MedicationRequestMobile({
     openDrawer({ kind: "dose", step: 0, guided: true });
   };
 
-  const addProduct = (product: ProductKnowledgeBase) =>
+  // Checked again on adding: Add again runs from a toast, which can outlast
+  // the form being enabled.
+  const addProduct = (product: ProductKnowledgeBase) => {
+    if (disabled || !canAdd) return;
     added(onAddProduct(product), product.name);
-  const addCode = (code: Code) => added(onAddCode(code), code.display);
+  };
+  const addCode = (code: Code) => {
+    if (disabled || !canAdd) return;
+    added(onAddCode(code), code.display);
+  };
   // For an Add again that runs after other edits: an adder from an earlier
   // render would write that render's list back.
-  const latestAdd = useRef({ addProduct, addCode });
+  const latestAdd = useRef<{
+    addProduct: typeof addProduct;
+    addCode: typeof addCode;
+  } | null>({ addProduct, addCode });
   useEffect(() => {
     latestAdd.current = { addProduct, addCode };
   });
+  // Crossing the md breakpoint swaps this layout for the other, and its adders
+  // stop following the list: close the toast and drop its Add again.
+  useEffect(
+    () => () => {
+      toast.dismiss(ALREADY_LISTED_TOAST);
+      latestAdd.current = null;
+    },
+    [],
+  );
 
   const openExisting = (at: number, addAgain: () => void) => {
     setSearchOpen(false);
     openCard(at);
     toast.info(t("medication_already_in_list"), {
-      id: "medication-already-in-list",
+      id: ALREADY_LISTED_TOAST,
       action: { label: t("add_again"), onClick: addAgain },
     });
   };
@@ -329,7 +351,7 @@ export function MedicationRequestMobile({
     const existing = productIndex(product);
     if (existing >= 0) {
       return openExisting(existing, () =>
-        latestAdd.current.addProduct(product),
+        latestAdd.current?.addProduct(product),
       );
     }
     addProduct(product);
@@ -338,7 +360,7 @@ export function MedicationRequestMobile({
   const pickCode = (code: Code) => {
     const existing = codeIndex(code);
     if (existing >= 0) {
-      return openExisting(existing, () => latestAdd.current.addCode(code));
+      return openExisting(existing, () => latestAdd.current?.addCode(code));
     }
     addCode(code);
   };
@@ -847,7 +869,10 @@ export function MedicationRequestMobile({
         <div className="bg-card flex flex-col gap-6 rounded-lg border px-2 py-1.5">
           {medications.length > 1 && (
             <Field>
-              <FieldLabel id={`${baseId}-requester-label`}>
+              <FieldLabel
+                id={`${baseId}-requester-label`}
+                htmlFor={`${baseId}-requester`}
+              >
                 {t("requester_for_all_entries")}
               </FieldLabel>
               <UserSelector
@@ -856,6 +881,7 @@ export function MedicationRequestMobile({
                 placeholder={t("select_requester")}
                 facilityId={facilityId}
                 disabled={disabled}
+                id={`${baseId}-requester`}
                 aria-labelledby={`${baseId}-requester-label`}
               />
             </Field>

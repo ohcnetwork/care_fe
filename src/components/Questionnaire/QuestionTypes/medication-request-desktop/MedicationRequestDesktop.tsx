@@ -51,6 +51,9 @@ import { DesktopMedicationPicker } from "./DesktopMedicationPicker";
 import { DesktopMedicationRows } from "./DesktopMedicationRows";
 import { DesktopOptionsSheet, OptionsTarget } from "./DesktopOptionsSheet";
 
+/** The "Already in the list" toast, one at a time. */
+const ALREADY_LISTED_TOAST = "medication-already-in-list";
+
 /** How long "Already in the list" stays on a medicine picked again. */
 const DUPLICATE_NOTICE_MS = 3500;
 
@@ -305,19 +308,38 @@ export function MedicationRequestDesktop({
     pendingFocus.current = doseId(index, step);
   };
 
-  const addProduct = (product: ProductKnowledgeBase) =>
+  // Checked again on adding: Add again runs from a toast, which can outlast
+  // the form being enabled.
+  const addProduct = (product: ProductKnowledgeBase) => {
+    if (disabled || !canAdd) return;
     focusDose(onAddProduct(product), 0);
-  const addCode = (code: Code) => focusDose(onAddCode(code), 0);
+  };
+  const addCode = (code: Code) => {
+    if (disabled || !canAdd) return;
+    focusDose(onAddCode(code), 0);
+  };
   // For an Add again that runs after other edits: an adder from an earlier
   // render would write that render's list back.
-  const latestAdd = useRef({ addProduct, addCode });
+  const latestAdd = useRef<{
+    addProduct: typeof addProduct;
+    addCode: typeof addCode;
+  } | null>({ addProduct, addCode });
   useEffect(() => {
     latestAdd.current = { addProduct, addCode };
   });
+  // Crossing the md breakpoint swaps this layout for the other, and its adders
+  // stop following the list: close the toast and drop its Add again.
+  useEffect(
+    () => () => {
+      toast.dismiss(ALREADY_LISTED_TOAST);
+      latestAdd.current = null;
+    },
+    [],
+  );
 
   const showExisting = (index: number, addAgain: () => void) => {
     toast.info(t("medication_already_in_list"), {
-      id: "medication-already-in-list",
+      id: ALREADY_LISTED_TOAST,
       action: { label: t("add_again"), onClick: addAgain },
     });
     clearTimeout(duplicateTimer.current);
@@ -333,7 +355,7 @@ export function MedicationRequestDesktop({
     const existing = productIndex(product);
     if (existing >= 0) {
       return showExisting(existing, () =>
-        latestAdd.current.addProduct(product),
+        latestAdd.current?.addProduct(product),
       );
     }
     addProduct(product);
@@ -342,7 +364,7 @@ export function MedicationRequestDesktop({
   const pickCode = (code: Code) => {
     const existing = codeIndex(code);
     if (existing >= 0) {
-      return showExisting(existing, () => latestAdd.current.addCode(code));
+      return showExisting(existing, () => latestAdd.current?.addCode(code));
     }
     addCode(code);
   };
