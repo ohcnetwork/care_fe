@@ -27,6 +27,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Markdown } from "@/components/ui/markdown";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -50,6 +51,7 @@ import {
   isOpenDetectedIssue,
 } from "@/types/emr/detectedIssue/detectedIssue";
 import detectedIssueApi from "@/types/emr/detectedIssue/detectedIssueApi";
+import { hasMarkdownContent } from "@/Utils/markdown";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { HTTPError } from "@/Utils/request/types";
@@ -180,6 +182,7 @@ export function DetectedIssueDetail({
 
   const title = t(`detected_issue_category__${issue.category}`);
   const isOpen = isOpenDetectedIssue(issue.status);
+  const note = issue.note && hasMarkdownContent(issue.note) ? issue.note : "";
   // The server stamps both dates on creation, a few microseconds apart.
   const edited =
     !!issue.updated_by &&
@@ -219,6 +222,18 @@ export function DetectedIssueDetail({
             </p>
           )}
         </div>
+        {note && (
+          <section
+            aria-label={t("note")}
+            className="rounded-md border border-border bg-muted/40 px-3 py-2"
+          >
+            <Markdown
+              richText
+              content={note}
+              className="prose-sm wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0"
+            />
+          </section>
+        )}
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2">
             {issue.status === "draft" && (
