@@ -55,6 +55,31 @@ applyTo: "src/components/**/*.{ts,tsx}"
 - Healthcare terminology: Use consistent medical term translations
 - Date formatting: Use `date-fns` with locale support for medical timestamps
 
+## Form Labels
+
+A field's visible label must give the field its name, and a click on the label must focus or open the field. A click on the label is a bigger target than the field, and some users rely on it.
+
+- **Every field gets `htmlFor`.** Give the field an `id` from `useId()`, and point `<FieldLabel htmlFor>` (or `<Label htmlFor>`) at it. This applies to inputs and textareas, and also to fields that open a list or a calendar: `SelectTrigger`, `ValueSetSelect`, `UserSelector`, `DatePickerSingle` and the other pickers. A click on a `<label for>` clicks a button, so it opens the picker.
+- **Keep `htmlFor` when you add `aria-labelledby`.** A picker that should read as its label and then its value ("Route, Oral") gets `aria-labelledby` pointing at the label's `id`. That sets the name only. Give the label both `id` and `htmlFor`:
+
+  ```tsx
+  <FieldLabel id={`${id}-route-label`} htmlFor={`${id}-route`}>
+    {t("route")}
+  </FieldLabel>
+  <ValueSetSelect
+    id={`${id}-route`}
+    aria-labelledby={`${id}-route-label ${id}-route`}
+    …
+  />
+  ```
+
+- **A picker must pass `id` to its button.** If a picker has no `id` prop, add one and set it on the trigger button (see `UserSelector`). The label of a `react-hook-form` field (`FormItem`, `FormLabel`, `FormControl`) works the same way: `FormControl` passes an `id` to its child, so the child must set it on the button.
+- **Use `useId()` for ids.** A fixed id such as `"route"` repeats when a form appears twice on a page.
+- **Use a real label element.** Do not use a `<span>`, `<p>` or `FieldTitle` as a field's label. Do not set `aria-label` on a field that has a visible label.
+- **Name groups with a legend.** A radio group, a set of checkboxes or a field made of several inputs takes `FieldSet` with `FieldLegend`, or `role="group"` with `aria-labelledby`. Each input in the group still needs its own label.
+- **Fields of several parts.** If buttons sit next to a field (for example, previous and next arrows), point the label at the main field, and give each button its own `aria-label`.
+- **Check it.** Click each label in the browser. In Playwright tests, find fields with `getByLabel(...)`. That fails when the label is not connected to its field.
+
 ## Accessibility for Healthcare
 
 - ARIA labels: Critical for medical data (patient names, vital signs, medication alerts)
