@@ -13,7 +13,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { LocationTreeLayout } from "@/components/Location/LocationTreeLayout";
+import { TreeLayout } from "@/components/Common/TreeLayout";
 import { LocationTreeSearch } from "@/components/Location/LocationTreeSearch";
 import { LocationTreeSkeleton } from "@/components/Location/LocationTreeSkeleton";
 import { navigate } from "@/lib/router/navigate";
@@ -139,7 +139,13 @@ export default function BedBoardPage({
 
   return (
     <>
-      <LocationTreeLayout
+      <TreeLayout
+        treeHeader={
+          <>
+            <MapPin className="size-4" aria-hidden="true" />
+            {t("locations")}
+          </>
+        }
         tree={hasTree ? treePanel : undefined}
         className="mt-2 mb-4 md:mt-4 md:mb-0 md:h-[calc(100svh-6.5rem)] md:overflow-clip md:rounded-lg md:border md:border-border md:bg-card md:shadow-xs"
       >
@@ -185,7 +191,7 @@ export default function BedBoardPage({
             />
           </div>
         )}
-      </LocationTreeLayout>
+      </TreeLayout>
       <Drawer open={treeOpen} onOpenChange={setTreeOpen} direction="bottom">
         <DrawerContent aria-describedby={undefined} height="fixed">
           <DrawerHeader showCloseButton className="border-b shadow-2xs">

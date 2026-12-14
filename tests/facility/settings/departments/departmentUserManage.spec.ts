@@ -11,7 +11,9 @@ test.describe("Department User Management", () => {
 
   let facilityId: string;
 
-  const testUsers = ["care-volunteer"];
+  // A fixture user in no department or team, so linking it to one is never
+  // blocked by an existing membership.
+  const testUsers = ["care-role-member"];
 
   const testRoles = ["Doctor", "Staff", "Facility Admin"];
 

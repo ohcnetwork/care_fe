@@ -49,8 +49,8 @@ import { ObservationChartWidget } from "@/pages/Encounters/widgets/ObservationCh
 import { OutstandingOrdersWidget } from "@/pages/Encounters/widgets/OutstandingOrdersWidget";
 import {
   getWidgetAvailability,
-  getWidgetRequirements,
   patientHistoryAccess,
+  widgetInstanceRequirements,
   type WorkspaceWidgetContext,
 } from "@/types/workspace/widgetAvailability";
 
@@ -126,7 +126,10 @@ function WorkspaceWidgetContent({
     );
   }
 
-  const requirements = getWidgetRequirements(type, pluginWidget);
+  const requirements = widgetInstanceRequirements(
+    { type, config },
+    pluginWidget,
+  );
   const noClinicalAccess = (
     <EmptyState
       icon={<ShieldAlert className="size-8 text-placeholder-foreground" />}
@@ -150,11 +153,11 @@ function WorkspaceWidgetContent({
 
   const frame = (content: ReactNode) => (
     <section
-      aria-label={title ?? workspaceWidgetLabel(type, t)}
+      aria-label={title ?? workspaceWidgetLabel(type, widgets, t)}
       className="min-w-0 rounded-xl border border-border bg-background"
     >
       <h2 className="flex min-h-11 items-center border-b border-border px-3 py-1 text-sm font-bold tracking-wide text-soft-foreground uppercase [overflow-wrap:anywhere]">
-        {title ?? workspaceWidgetLabel(type, t)}
+        {title ?? workspaceWidgetLabel(type, widgets, t)}
       </h2>
       <div className="min-w-0 overflow-auto p-3">{content}</div>
     </section>
@@ -239,24 +242,29 @@ function WorkspaceWidgetContent({
       return (
         <ObservationChartWidget {...scope} title={title} config={config} />
       );
-    case "questionnaire_responses":
+    case "questionnaire_responses": {
+      // Sections that include other encounters read like history pages.
+      const allEncounters =
+        !selectedEncounter || requirements.encounter === "none";
       return (
         <EncounterResponsesWidget
           {...scope}
+          encounterId={allEncounters ? undefined : selectedEncounterId}
           canRead={
-            selectedEncounter ? canReadClinicalData : historyGrants.responses
+            allEncounters ? historyGrants.responses : canReadClinicalData
           }
           facilityId={
             selectedEncounter && facilityId
               ? selectedEncounter.facility.id
               : facilityId
           }
-          readOnly={readOnly}
+          readOnly={readOnly || allEncounters}
           title={title}
           showEmpty={showEmpty}
           config={config}
         />
       );
+    }
     case "allergies":
       return (
         <AllergyList

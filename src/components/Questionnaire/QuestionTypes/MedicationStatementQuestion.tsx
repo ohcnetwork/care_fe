@@ -405,7 +405,7 @@ export function MedicationStatementQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -473,13 +473,13 @@ export function MedicationStatementQuestion({
                 },
                 {
                   key: "created_by",
-                  label: t("prescribed_by"),
+                  label: t("logged_by"),
                   render: (created_by) => (
                     <div className="flex items-center gap-2">
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}

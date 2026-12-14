@@ -82,7 +82,7 @@ export function ResourceResponseRow({
       </TableCell>
       <TableCell className="hidden lg:table-cell">
         <div className="flex items-center gap-2.5">
-          <Avatar name={author} className="size-7 shrink-0 rounded-full" />
+          <Avatar name={author} className="size-7 shrink-0" />
           <span className="max-w-40 truncate text-neutral-700" title={author}>
             {author}
           </span>
