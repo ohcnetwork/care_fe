@@ -1,75 +1,76 @@
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { useAppSidebar } from "@/components/ui/sidebar/app-sidebar-provider";
-
-import { Avatar } from "@/components/Common/Avatar";
+import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
+import { PatientSwitcherDrawer } from "@/pages/Patient/components/PatientSwitcherDrawer";
+
 interface PatientSwitcherProps {
   className?: string;
+  compact?: boolean;
 }
 
-export function PatientSwitcher({ className }: PatientSwitcherProps) {
+function shortName(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return parts.length < 2
+    ? (parts[0] ?? "")
+    : `${parts[0]} ${parts[parts.length - 1][0]}.`;
+}
+
+export function PatientSwitcher({ className, compact }: PatientSwitcherProps) {
   const { t } = useTranslation();
   const { handleMenuOpenChange } = useAppSidebar();
+  const [isOpen, setIsOpen] = useState(false);
 
   const patientUserContext = usePatientContext();
+  const selected = patientUserContext?.selectedPatient;
 
-  if (!patientUserContext || !patientUserContext.selectedPatient) {
+  if (!patientUserContext || !selected) {
     return null;
   }
 
+  const setOpen = (open: boolean) => {
+    setIsOpen(open);
+    handleMenuOpenChange(open);
+  };
+
   return (
     <div className={cn("flex min-w-0", className)}>
-      <Select
-        onOpenChange={handleMenuOpenChange}
-        disabled={patientUserContext.patients?.length === 0}
-        value={
-          patientUserContext.selectedPatient
-            ? patientUserContext.selectedPatient.id
-            : "Book "
-        }
-        onValueChange={(value) => {
-          const patient = patientUserContext.patients?.find(
-            (patient) => patient.id === value,
-          );
-          if (patient) {
-            patientUserContext.setSelectedPatient(patient);
-          }
-        }}
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn(
+          "max-w-full gap-2 pl-1 font-normal shadow-sm [&_[data-slot=avatar]]:size-6 [&_[data-slot=avatar]_*]:text-[10px]",
+          compact &&
+            // Button corners come from --radius, so a round chip sets it; the
+            // avatar inside sets it back.
+            "h-auto min-h-11 [--radius:9999px] border-gray-200 bg-gray-50 py-1.5 pr-3 pl-1.5 shadow-none hover:border-gray-300 [&_[data-slot=avatar]]:[--radius:0.625rem] [&>svg]:size-3.5",
+        )}
+        aria-label={`${t("switch_patient")}: ${selected.name}`}
+        aria-expanded={isOpen}
+        disabled={!patientUserContext.patients?.length}
+        onClick={() => setOpen(true)}
       >
-        <SelectTrigger
-          size="sm"
-          className="max-w-full gap-2 font-normal shadow-sm"
-          aria-label={patientUserContext.selectedPatient.name}
-        >
-          <SelectValue placeholder={t("select_patient")}>
-            <span className="truncate">
-              {patientUserContext.selectedPatient.name}
-            </span>
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {patientUserContext.patients?.map((patient) => (
-            <SelectItem key={patient.id} value={patient.id}>
-              <div className="flex flex-row items-center gap-2">
-                <Avatar name={patient.name} className="size-5" />
-                {patient.name}
-              </div>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <SidebarUserAvatar name={selected.name} />
+        <span className={cn("truncate", compact ? "font-bold" : "font-medium")}>
+          {compact ? shortName(selected.name) : selected.name}
+        </span>
+        <ChevronDown aria-hidden="true" className="text-muted-foreground" />
+      </Button>
+      <PatientSwitcherDrawer
+        open={isOpen}
+        onOpenChange={setOpen}
+        patients={patientUserContext.patients ?? []}
+        selectedId={selected.id}
+        onSelect={patientUserContext.setSelectedPatient}
+      />
     </div>
   );
 }
