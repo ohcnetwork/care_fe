@@ -111,11 +111,11 @@ export function QuestionnaireListPage({
               </div>
 
               {canWriteQuestionnaire && (
-                <div className="flex w-full gap-2 sm:w-auto">
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
                   <Button
                     variant="outline"
                     onClick={() => setImportOpen(true)}
-                    className="shrink-0 sm:flex-none"
+                    className="flex-1 sm:flex-none"
                   >
                     <Upload className="size-4 shrink-0" />
                     <span className="sm:hidden">{t("import")}</span>
