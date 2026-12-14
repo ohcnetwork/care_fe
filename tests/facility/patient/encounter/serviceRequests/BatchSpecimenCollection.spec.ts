@@ -14,7 +14,7 @@ interface SpecimenRow {
   accession_identifier: string;
 }
 
-test("collects the tubes of two requests in one batch and catches a reused ID", async ({
+test("collects the tubes of two requests in one batch under one shared ID", async ({
   page,
 }) => {
   const facilityId = getFacilityId();
@@ -45,35 +45,50 @@ test("collects the tubes of two requests in one batch and catches a reused ID", 
     await expect(ids).toHaveCount(2);
   });
 
-  const scanned = [
-    faker.string.alphanumeric(10).toUpperCase(),
-    faker.string.alphanumeric(10).toUpperCase(),
-  ];
+  const scanned = faker.string.alphanumeric(10).toUpperCase();
 
   await test.step("A scan's Enter moves on to the next tube", async () => {
-    await ids.nth(0).fill(scanned[0]);
+    await ids.nth(0).fill(scanned);
     await ids.nth(0).press("Enter");
     await expect(ids.nth(1)).toBeFocused();
   });
 
-  await test.step("The same ID on a second tube is refused", async () => {
-    await ids.nth(1).fill(scanned[0]);
+  await test.step("The same ID on a second tube is accepted", async () => {
+    await ids.nth(1).fill(scanned);
     await ids.nth(1).press("Enter");
-    await expect(sheet.getByText(/^Already used for /)).toBeVisible();
-    await expect(ids.nth(1)).toBeFocused();
-
-    await ids.nth(1).fill(scanned[1]);
-    await ids.nth(1).press("Enter");
-    await expect(sheet.getByText(/^Already used for /)).toBeHidden();
+    // The last tube's Enter leaves the field only when its ID is valid.
+    await expect(ids.nth(1)).not.toBeFocused();
+    await expect(ids.nth(1)).not.toHaveAttribute("aria-invalid", "true");
   });
 
-  await test.step("Saving collects both tubes with their IDs", async () => {
-    const quantities = sheet.getByRole("spinbutton", { name: "Quantity" });
+  const quantities = sheet.getByRole("spinbutton", { name: "Quantity" });
+
+  await test.step("Shift+Enter in a scan field checks the tubes", async () => {
+    await quantities.nth(0).fill("");
+    await ids.nth(0).press("Shift+Enter");
+    await expect(quantities.nth(0)).toHaveAttribute("aria-invalid", "true");
+  });
+
+  await test.step("Scanning the submit label collects both tubes with the shared ID", async () => {
     for (const quantity of await quantities.all()) {
       if (!(await quantity.inputValue())) await quantity.fill("2");
     }
+    // As after the last tube's scan, no field has focus. A scanner's keys
+    // arrive milliseconds apart; sent in one go, a slow runner can't split them.
     const collected = expectToast(page, /2 specimens collected/i);
-    await sheet.getByRole("button", { name: "Mark as collected" }).click();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      for (const key of [..."CARE-SUBMIT", "Enter"]) {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            shiftKey: /^[A-Z]$/.test(key),
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    });
     await collected;
 
     const api = `${apiBaseUrl()}/api/v1/facility/${facilityId}/service_request/`;
@@ -96,6 +111,6 @@ test("collects the tubes of two requests in one batch and catches a reused ID", 
           .map(({ accession_identifier }) => accession_identifier),
       );
     }
-    expect(saved.sort()).toEqual([...scanned].sort());
+    expect(saved).toEqual([scanned, scanned]);
   });
 });

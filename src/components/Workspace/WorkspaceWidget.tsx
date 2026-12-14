@@ -153,11 +153,11 @@ function WorkspaceWidgetContent({
 
   const frame = (content: ReactNode) => (
     <section
-      aria-label={title ?? workspaceWidgetLabel(type, t)}
+      aria-label={title ?? workspaceWidgetLabel(type, widgets, t)}
       className="min-w-0 rounded-xl border border-border bg-background"
     >
       <h2 className="flex min-h-11 items-center border-b border-border px-3 py-1 text-sm font-bold tracking-wide text-soft-foreground uppercase [overflow-wrap:anywhere]">
-        {title ?? workspaceWidgetLabel(type, t)}
+        {title ?? workspaceWidgetLabel(type, widgets, t)}
       </h2>
       <div className="min-w-0 overflow-auto p-3">{content}</div>
     </section>
