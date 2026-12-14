@@ -31,7 +31,6 @@ function parseLinks(links: PluginNavLink[]) {
       }
       return [];
     }
-    // The schema drops `icon`, and an env link's JSON can't hold an element.
     const icon = isValidElement(link?.icon) ? link.icon : undefined;
     return [{ ...parsed.data, icon }];
   });
@@ -70,8 +69,6 @@ export function CustomNavLinks({ scope }: CustomNavLinksProps) {
             <SidebarMenuButton asChild tooltip={name} isActive={isActive}>
               <NavLink
                 href={link.url}
-                // NavLink's aria-label replaces the link's content, so the
-                // new-tab hint must be part of the label.
                 ariaLabel={
                   openInNewTab ? `${name} (${t("opens_in_new_tab")})` : name
                 }
