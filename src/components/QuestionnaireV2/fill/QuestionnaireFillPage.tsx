@@ -64,6 +64,7 @@ export function QuestionnaireFillPage({
       prescription,
       toDischarge,
       return_page: requestedReturnPage,
+      return_to: returnTo,
       edit_response: editResponseParam,
     },
   ] = useQueryParams(questionnaireFillSearch);
@@ -128,12 +129,13 @@ export function QuestionnaireFillPage({
   const returnPage =
     encounterPageKeySchema.safeParse(requestedReturnPage).data ?? "updates";
   const exitTarget =
-    subject.type === "encounter"
+    returnTo ??
+    (subject.type === "encounter"
       ? appendReferralNativeContext(
           `${defaultExitTarget.slice(0, defaultExitTarget.lastIndexOf("/") + 1)}${returnPage}`,
           window.location.search,
         )
-      : defaultExitTarget;
+      : defaultExitTarget);
 
   if (!questionnaireId) {
     return (
