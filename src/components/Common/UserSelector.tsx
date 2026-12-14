@@ -58,6 +58,8 @@ interface Props {
   isServiceAccount?: boolean;
   trigger?: React.ReactNode;
   onClear?: () => void;
+  /** The default trigger's id, so a `<label htmlFor>` opens the picker. */
+  id?: string;
   /** The visible label's id: the trigger reads as the label, then its value. */
   "aria-labelledby"?: string;
 }
@@ -177,6 +179,7 @@ export default function UserSelector({
   isServiceAccount = false,
   trigger,
   onClear,
+  id,
   "aria-labelledby": labelledBy,
 }: Props) {
   const { t } = useTranslation();
@@ -225,6 +228,7 @@ export default function UserSelector({
     trigger || (
       // A field like the Selects and inputs beside it.
       <button
+        id={id}
         type="button"
         role="combobox"
         className={cn(

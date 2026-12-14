@@ -1,4 +1,9 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+} from "lucide-react";
 import { RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetBody,
@@ -117,6 +123,15 @@ export function DesktopOptionsSheet({
     if (medications[next]) onTargetChange({ index: next, step: 0 });
   };
 
+  /** Moves to the previous or next dose line of the same medicine. */
+  const goStep = (offset: number) => {
+    if (!target || !medication) return;
+    const next = step + offset;
+    if (medication.dosage_instruction[next]) {
+      onTargetChange({ index: target.index, step: next });
+    }
+  };
+
   return (
     <Sheet
       modal={false}
@@ -200,35 +215,99 @@ export function DesktopOptionsSheet({
                         })
                       }
                     >
-                      <SelectTrigger
-                        id={`${id}-step`}
-                        className="w-full overflow-hidden py-0 pl-0"
-                      >
-                        <SelectValue className="self-stretch">
-                          {(value: string) => (
-                            <>
-                              <span className="bg-soft-background flex shrink-0 items-center self-stretch border-e px-3 font-medium">
-                                {t("dosage_step_number", {
+                      {/* The trigger spans the whole field and draws it, so a click on the
+    dose number or on the summary opens the list, and the list lines up
+    with the field. The arrows sit above it; the text lets clicks
+    through. */}
+                      <div className="relative flex h-12 w-full min-w-0 items-stretch p-px md:h-10">
+                        <SelectTrigger
+                          id={`${id}-step`}
+                          className="absolute inset-0 h-auto w-full justify-end"
+                        >
+                          <SelectValue className="sr-only">
+                            {(value: string) =>
+                              [
+                                t("dosage_step_number", {
                                   number: Number(value) + 1,
-                                })}
-                              </span>
-                              <span className="truncate ps-1.5">
-                                {stepSummary(
+                                }),
+                                stepSummary(
                                   medication.dosage_instruction[Number(value)],
-                                ) || (
-                                  <span className="text-muted-foreground">
-                                    {t("no_dose")}
-                                  </span>
-                                )}
+                                ) || t("no_dose"),
+                              ].join(": ")
+                            }
+                          </SelectValue>
+                        </SelectTrigger>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="relative h-auto shrink-0 rounded-e-none"
+                              aria-label={t("previous_dose")}
+                              disabled={step <= 0}
+                              onClick={() => goStep(-1)}
+                            >
+                              <ChevronLeft aria-hidden="true" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("previous_dose")}</TooltipContent>
+                        </Tooltip>
+                        <Separator
+                          orientation="vertical"
+                          className="bg-input pointer-events-none relative"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="bg-soft-background pointer-events-none relative flex shrink-0 items-center gap-1 px-3 text-sm font-medium tabular-nums"
+                        >
+                          {t("dosage_step_number", { number: step + 1 })}
+                          <span className="text-muted-foreground font-normal">
+                            / {medication.dosage_instruction.length}
+                          </span>
+                        </span>
+                        <Separator
+                          orientation="vertical"
+                          className="bg-input pointer-events-none relative"
+                        />
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="relative h-auto shrink-0 rounded-none"
+                              aria-label={t("next_dose")}
+                              disabled={
+                                step >= medication.dosage_instruction.length - 1
+                              }
+                              onClick={() => goStep(1)}
+                            >
+                              <ChevronRight aria-hidden="true" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("next_dose")}</TooltipContent>
+                        </Tooltip>
+                        <Separator
+                          orientation="vertical"
+                          className="bg-input pointer-events-none relative"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none relative flex min-w-0 flex-1 items-center ps-2.5 pe-9 text-sm"
+                        >
+                          <span className="truncate">
+                            {stepSummary(instruction) || (
+                              <span className="text-muted-foreground">
+                                {t("no_dose")}
                               </span>
-                            </>
-                          )}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
+                            )}
+                          </span>
+                        </span>
+                      </div>
+                      <SelectContent className="w-(--anchor-width) max-w-(--anchor-width)">
                         {medication.dosage_instruction.map((entry, at) => (
-                          // One line, as the field shows it: the dose's
-                          // number, then what it is.
+                          // One line: the dose's number, then what it is.
                           <SelectItem key={at} value={String(at)}>
                             <span className="shrink-0">
                               {t("dosage_step_number_label", {
@@ -246,7 +325,10 @@ export function DesktopOptionsSheet({
                 )}
                 {ADMINISTRATION.map(({ field, system, search }) => (
                   <Field key={field}>
-                    <FieldLabel id={`${id}-${field}-label`}>
+                    <FieldLabel
+                      id={`${id}-${field}-label`}
+                      htmlFor={`${id}-${field}`}
+                    >
                       {t(field)}
                     </FieldLabel>
                     <ValueSetSelect
@@ -286,7 +368,10 @@ export function DesktopOptionsSheet({
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel id={`${id}-authored-on-label`}>
+                  <FieldLabel
+                    id={`${id}-authored-on-label`}
+                    htmlFor={`${id}-authored-on`}
+                  >
                     {t("authored_on")}
                   </FieldLabel>
                   <DatePickerSingle
@@ -311,12 +396,16 @@ export function DesktopOptionsSheet({
                     presets={authoredOnPresets(t, i18n.language)}
                     inputCopy={authoredOnInputCopy(t)}
                     futureErrorText={t("authored_on_cant_be_future")}
+                    id={`${id}-authored-on`}
                     aria-labelledby={`${id}-authored-on-label`}
                     className="w-full min-w-0"
                   />
                 </Field>
                 <Field>
-                  <FieldLabel id={`${id}-requester-label`}>
+                  <FieldLabel
+                    id={`${id}-requester-label`}
+                    htmlFor={`${id}-requester`}
+                  >
                     {t("requester")}
                   </FieldLabel>
                   <UserSelector
@@ -327,6 +416,7 @@ export function DesktopOptionsSheet({
                     placeholder={t("select_requester")}
                     facilityId={facilityId}
                     disabled={locked}
+                    id={`${id}-requester`}
                     aria-labelledby={`${id}-requester-label`}
                   />
                 </Field>
