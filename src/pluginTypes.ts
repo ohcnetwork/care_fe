@@ -251,6 +251,15 @@ interface PluginEncounterOnlyWidgetDefinition {
   component: PluginEncounterWidgetComponent;
   /** Object schema used by the workspace configuration editor. */
   configSchema: JSONSchema2020;
+  /**
+   * Name shown in the workspace editor and on the section header. Plain
+   * English or an `"<app name>:<key>"` translation key, passed through `t()`
+   * with itself as the fallback, like `configSchema` labels. Plain text must
+   * leave out `:`, the namespace separator. Defaults to the widget type.
+   */
+  title?: string;
+  /** One-line summary shown in the workspace editor. Translated like `title`. */
+  description?: string;
   supportsPatientHistory?: false;
   /** The host hides this widget before mounting it in a closed encounter. */
   requiresActiveEncounter?: boolean;
@@ -260,6 +269,15 @@ interface PluginPatientHistoryWidgetDefinition {
   component: PluginPatientWidgetComponent;
   /** Object schema used by the workspace configuration editor. */
   configSchema: JSONSchema2020;
+  /**
+   * Name shown in the workspace editor and on the section header. Plain
+   * English or an `"<app name>:<key>"` translation key, passed through `t()`
+   * with itself as the fallback, like `configSchema` labels. Plain text must
+   * leave out `:`, the namespace separator. Defaults to the widget type.
+   */
+  title?: string;
+  /** One-line summary shown in the workspace editor. Translated like `title`. */
+  description?: string;
   /**
    * The widget can be added to patient history pages. It receives the
    * selected encounter when there is one and must show patient-wide data

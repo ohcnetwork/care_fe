@@ -132,13 +132,15 @@ export default function DeviceServiceHistory({
         ) : isError && !serviceHistory ? (
           serviceHistoryError
         ) : serviceHistory?.results?.length === 0 ? (
-          <EmptyState
-            icon={<Wrench className="size-6 text-neutral-500" />}
-            className="min-h-40 rounded-none border-0 bg-white py-8 shadow-none [&>div]:bg-neutral-100 [&>h3]:text-base [&>h3]:text-neutral-950"
-            title={t("service_records_none")}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={<Wrench />}
+              title={t("service_records_none")}
+              description={t("service_records_none_description")}
+            />
+          </div>
         ) : (
-          <div>
+          <div className="[&>[data-slot=table-container]]:rounded-none [&>[data-slot=table-container]]:border-0">
             <Table aria-label={t("service_history")}>
               <TableHeader className="bg-neutral-50">
                 <TableRow className="border-neutral-200 hover:bg-transparent">

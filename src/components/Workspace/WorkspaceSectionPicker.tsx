@@ -20,8 +20,12 @@ import {
   type WidgetCapabilities,
 } from "@/types/workspace/widgetAvailability";
 
-import { CORE_WIDGET_CATALOG } from "./workspaceEditorCatalog";
+import {
+  CORE_WIDGET_CATALOG,
+  workspaceWidgetLabel,
+} from "./workspaceEditorCatalog";
 import { WorkspaceWidgetAvailability } from "./WorkspaceWidgetAvailability";
+import { widgetSchemaText } from "./workspaceWidgetSchemaI18n";
 
 interface WorkspaceSectionPickerProps {
   surface: WorkspaceSurface;
@@ -54,8 +58,10 @@ export function WorkspaceSectionPicker({
     })),
     ...[...plugins.entries()].map(([type, plugin]) => ({
       type,
-      label: type,
-      description: t("workspace_builder_plugin_widget_hint"),
+      label: workspaceWidgetLabel(type, plugins, t),
+      description: plugin.description
+        ? widgetSchemaText(plugin.description, t)
+        : t("workspace_builder_plugin_widget_hint"),
       icon: Blocks,
       group: "plugins" as const,
       capabilities: plugin as WidgetCapabilities,

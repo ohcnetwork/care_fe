@@ -1,4 +1,4 @@
-import { MapPin, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -6,20 +6,23 @@ import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 
-interface LocationTreeLayoutProps {
+interface TreeLayoutProps {
   /** Fills the panel under its header. Leave out for no panel. */
   tree?: ReactNode;
+  /** The panel header: an icon and a title. */
+  treeHeader: ReactNode;
   className?: string;
   /** Gets the button that opens and closes the panel. */
   children: (sidebarToggle: ReactNode) => ReactNode;
 }
 
-/** A location tree panel beside a page, on a wide screen. */
-export function LocationTreeLayout({
+/** A tree panel beside a page, on a wide screen. */
+export function TreeLayout({
   tree,
+  treeHeader,
   className,
   children,
-}: LocationTreeLayoutProps) {
+}: TreeLayoutProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(true);
 
@@ -52,8 +55,7 @@ export function LocationTreeLayout({
         >
           <div className="flex h-full w-64 flex-col">
             <h2 className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4 text-sm font-semibold">
-              <MapPin className="size-4" aria-hidden="true" />
-              {t("locations")}
+              {treeHeader}
             </h2>
             {tree}
           </div>
