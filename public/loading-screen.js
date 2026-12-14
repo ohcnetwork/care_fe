@@ -15,9 +15,11 @@
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out at the next settled shape once no <Loading /> holds it, so
  *      the animation is never cut off mid-transition.
- *   5. If React hasn't committed after 20s, greys the animation and shows a
- *      Reset button that clears the service workers, caches and saved data
- *      before reloading, with any startup error.
+ *   5. If React hasn't committed after 20s, shows a Reset button that clears
+ *      the service workers, caches and saved data before reloading, with any
+ *      startup error.
+ *   The animation is grey until React mounts (its <Loading /> holds the screen
+ *   or the app commits), then turns coloured.
  */
 (function () {
   var ROWS = 8,
@@ -220,7 +222,12 @@
   var svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 " + COLS + " " + ROWS);
   svg.setAttribute("aria-hidden", "true");
-  svg.style.cssText = "display:block;width:64px;height:51.2px";
+  // Grey until React mounts, so a stall before React is visible at a glance.
+  svg.style.cssText =
+    "display:block;width:64px;height:51.2px;filter:grayscale(1);transition:filter 300ms ease";
+  function markReactMounted() {
+    svg.style.filter = "none";
+  }
 
   // beatG owns the heartbeat — all paths composite as one layer
   var beatG = document.createElementNS(NS, "g");
@@ -507,8 +514,6 @@
 
   setTimeout(function () {
     if (!mounted || pendingRemove) return;
-    svg.style.transition = "filter 300ms ease";
-    svg.style.filter = "grayscale(1) opacity(0.6)";
     addText(
       "Care is taking longer than usual to load. Resetting clears what this site saved on this device, including unsaved drafts, and you'll need to sign in again.",
       "font-size:14px;line-height:20px;color:#374151",
@@ -537,6 +542,7 @@
    */
   window.__removeLoadingScreen = function (options) {
     if (!mounted) return;
+    markReactMounted();
     pendingRemove = true;
     if (options && options.immediate) {
       holds = 0;
@@ -555,6 +561,7 @@
    */
   window.__holdLoadingScreen = function () {
     if (!mounted) return function () {};
+    markReactMounted();
     holds++;
     var released = false;
     return function () {

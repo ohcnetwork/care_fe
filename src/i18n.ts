@@ -47,13 +47,25 @@ const namespaceToUrl = (namespace: string) => {
   return undefined;
 };
 
-const fetchOptions = { cache: "no-store" as RequestCache };
+// useTranslation suspends the whole app until every namespace has loaded, so
+// a plugin host that never answers would keep CARE on the loading screen.
+const REQUEST_TIMEOUT_MS = 8000;
+
+const timeoutSignal = () => {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  return controller.signal;
+};
+
+const fetchTranslations = (url: string) =>
+  fetch(url, { cache: "no-store", signal: timeoutSignal() });
 
 export async function initI18n() {
   // Fetch plugin configurations from API
   try {
     const response = await callApi(plugConfigApi.list, {
       silent: true,
+      signal: timeoutSignal(),
     });
     pluginConfigs = mergePlugConfigs(response.configs || []);
   } catch (error) {
@@ -82,7 +94,7 @@ export async function initI18n() {
           const remoteUrl = `${careConfig.i18nUrl}/${language}.json`;
           const localUrl = `/locale/${language}.json`;
           Promise.all([
-            fetch(remoteUrl, fetchOptions)
+            fetchTranslations(remoteUrl)
               .then((response) => {
                 if (!response.ok) {
                   throw new Error(`HTTP error! status: ${response.status}`);
@@ -96,7 +108,7 @@ export async function initI18n() {
                 );
                 return {};
               }),
-            fetch(localUrl, fetchOptions)
+            fetchTranslations(localUrl)
               .then((response) => {
                 if (!response.ok) {
                   throw new Error(`HTTP error! status: ${response.status}`);
@@ -132,7 +144,7 @@ export async function initI18n() {
           return;
         }
 
-        fetch(`${baseUrl}/locale/${language}.json`, fetchOptions)
+        fetchTranslations(`${baseUrl}/locale/${language}.json`)
           .then((response) => {
             if (!response.ok) {
               throw new Error(`HTTP error! status: ${response.status}`);
