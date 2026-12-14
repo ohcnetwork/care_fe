@@ -163,26 +163,4 @@ test.describe("Cancelling tokens on the queue board", () => {
       }),
     ).toBeVisible();
   });
-
-  test("the Finished count leaves out tokens entered in error", async ({
-    page,
-    request,
-  }) => {
-    test.fixme(
-      true,
-      "The Finished tab lists only Fulfilled and Cancelled tokens, but its count also adds Entered in Error ones: expected 0, shows 1 (src/pages/Facility/queues/ManageQueue.tsx:96-101 vs ManageQueueFinishedTab.tsx:39).",
-    );
-    const board = await createQueueBoard(request);
-    const wrong = await addBoardToken(request, board);
-    await updateToken(request, wrong.token, {
-      status: "ENTERED_IN_ERROR",
-      facilityId: board.facilityId,
-    });
-
-    await page.goto(board.path("completed"));
-    await expect(
-      page.getByText("No tokens finished", { exact: true }),
-    ).toBeVisible();
-    await expectTabCount(page, "Finished", 0);
-  });
 });

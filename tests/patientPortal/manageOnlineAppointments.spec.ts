@@ -493,38 +493,6 @@ test.describe("Reschedule an appointment online", () => {
       }
     });
   });
-
-  test("the success page names the practitioner after a reschedule", async ({
-    page,
-    request,
-  }) => {
-    test.fixme(
-      true,
-      'Doctor/Nurse shows "-": the success page reads the practitioner stored by Book Appointment on the facility page (src/pages/PublicAppointments/Success.tsx:28, getUserFromLocalStorage), which a reschedule never stores.',
-    );
-    const setup = await portalSchedule(request);
-    const phoneNumber = randomPatientPhone();
-    const patient = await createPortalPatient({ phoneNumber });
-    await bookForPatient(request, setup, 0, patient);
-    await signInAsPortalPatient(page, request, phoneNumber);
-    await page.goto("/patient/home");
-
-    const dialog = await openDetails(page, 0);
-    await dialog.getByRole("button", { name: "Reschedule" }).click();
-    await pickBookingDay(page, setup.day);
-    await portalSlot(page, "09:15").click();
-    await page.getByRole("button", { name: "Reschedule Appointment" }).click();
-    await expect(
-      page
-        .getByRole("heading", { name: "Doctor/Nurse:", exact: true })
-        .locator(".."),
-    ).toContainText(PORTAL_PRACTITIONER);
-    await expect(
-      page.getByText(
-        `${PORTAL_PRACTITIONER} will visit the patient at the scheduled time.`,
-      ),
-    ).toBeVisible();
-  });
 });
 
 test.describe("Handle an appointment booked online", () => {

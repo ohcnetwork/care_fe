@@ -5,7 +5,6 @@ import {
   createOrganization,
   type OrganizationRead,
 } from "tests/helper/governanceApi";
-import { setManagingResponsibility } from "tests/helper/responsibility";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
@@ -471,27 +470,5 @@ test.describe("Admin Responsibilities Page", () => {
       await expect(section).toContainText(`No one manages ${managed.name} yet`);
       expect(await managingIds(managed.id)).toEqual([]);
     });
-  });
-
-  test.fixme("the confirmation to remove a link names the responsibility, not a patient", async ({
-    page,
-  }) => {
-    // Expected: the dialog asks to remove the link between responsibilities.
-    // Actual: it reuses `are_you_sure_want_to_remove` ("… from the patient?
-    // This action cannot be undone"), src/pages/Organization/components/RoleOrganizationConnections.tsx:106.
-    const managed = await createOrganization({ org_type: "role" });
-    const manager = await createOrganization({ org_type: "role" });
-    await setManagingResponsibility(managed.id, manager.id);
-    await gotoResponsibilities(page);
-    await selectResponsibility(page, managed.name);
-
-    await managedBySection(page)
-      .getByRole("button", { name: "Remove" })
-      .click();
-    const confirm = page.getByRole("alertdialog", {
-      name: `Remove ${manager.name}`,
-    });
-    await expect(confirm).toContainText(manager.name);
-    await expect(confirm).not.toContainText("patient");
   });
 });

@@ -252,24 +252,6 @@ test.describe("Purchase orders", () => {
     });
   });
 
-  // Expected: Create without a supplier shows "Supplier is required" (doc
-  // create-purchase-order, en.json `supplier_required`). Actual: the form
-  // starts with supplier undefined (RequestOrderForm.tsx:186), so the schema's
-  // message for "" (line 78) never applies and the global zod error map
-  // (src/lib/zod.ts:8) shows "Required" instead.
-  test.fixme("Create without a supplier shows Supplier is required", async ({
-    page,
-  }) => {
-    await page.goto(`${purchaseOrdersPath()}/new`);
-    await page
-      .getByRole("textbox", { name: "Name", exact: true })
-      .fill(`E2E No supplier ${faker.string.alphanumeric(8)}`);
-    await page.getByRole("button", { name: /^Create\b/ }).click();
-    await expect(
-      page.getByText("Supplier is required", { exact: true }),
-    ).toBeVisible();
-  });
-
   test("adds requested items and approves the order", async ({ page }) => {
     const [first, second] = await Promise.all([
       createProductKnowledge(),

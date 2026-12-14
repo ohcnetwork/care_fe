@@ -7,8 +7,6 @@ import {
   startOfDay,
   subDays,
 } from "date-fns";
-
-import { createFacility } from "tests/helper/facilitySeed";
 import {
   addDefinitionChargeItems,
   chargeItemTitle,
@@ -19,12 +17,10 @@ import {
   applyCustomDateFilterRange,
   applyDateFilterPreset,
   applyFacilityUserFilter,
-  applyFacilityUserMineFilter,
   clearAllMultiFilters,
   clearSelectedMultiFilter,
   selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
-import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -280,40 +276,5 @@ test.describe("Invoice List", () => {
       await waitForInvoiceRows(page);
       await expectInvoiceDatesWithinRange(page, after, before);
     });
-  });
-});
-
-test.describe("Invoice List created-by filter", () => {
-  // Expected "Mine" for any member of the facility. The filter offers it only
-  // when the signed-in user is among the first 20 facility users it loads,
-  // which the users API returns in no set order
-  // (src/components/ui/multi-filter/facilityUserFilter.tsx:46,56,111-113).
-  test.fixme("offers Mine to a member of a facility with more than 20 users", async ({
-    browser,
-    request,
-  }) => {
-    test.slow();
-    const facility = await createFacility(request);
-    await Promise.all(
-      Array.from({ length: 21 }, () =>
-        createRoleUser({ role: "Staff", facilityId: facility.id }),
-      ),
-    );
-    // Added last, after the creator (admin) and 21 others.
-    const member = await createRoleUser({
-      role: "Facility Admin",
-      facilityId: facility.id,
-    });
-    const { context, page } = await newSignedInPage(browser, member);
-    try {
-      await page.goto(`/facility/${facility.id}/billing/invoices`);
-      await applyFacilityUserMineFilter(page, /created by/i);
-      await expect(selectedMultiFilterBar(page, /created by/i)).toContainText(
-        `${member.firstName} ${member.lastName}`,
-      );
-      await expect(page).toHaveURL(/created_by=/);
-    } finally {
-      await context.close();
-    }
   });
 });

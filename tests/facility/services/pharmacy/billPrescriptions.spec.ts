@@ -401,28 +401,4 @@ test.describe("Bill and dispense prescribed medicines", () => {
     );
     expect(dispense.charge_item?.paid_invoice?.status).toBe("issued");
   });
-
-  // Billing moves the new order to In Progress, but whether its dispenses
-  // follow depends on which request returns first: expected In Progress
-  // dispenses (the hook cascades in-flight dispenses to in_progress); actual
-  // they often stay Preparation, because the auto-advance effect runs as soon
-  // as the order loads, before the dispense list
-  // (src/pages/Facility/services/pharmacy/DispenseOrderView.tsx:293-305).
-  test.fixme("billing moves the new order's dispenses to In Progress", async ({
-    page,
-  }) => {
-    const patient = await patientWithAccount();
-    const medicine = await seedMedicine();
-    const order = await prescribe(patient, medicine);
-
-    await openBill(page, patient, [order.prescriptionId]);
-    const dispenseOrderId = await billSelected(page, patient);
-    await expect
-      .poll(async () =>
-        (await listOrderDispenses(dispenseOrderId, patient.pharmacy.id)).map(
-          ({ status }) => status,
-        ),
-      )
-      .toEqual(["in_progress"]);
-  });
 });

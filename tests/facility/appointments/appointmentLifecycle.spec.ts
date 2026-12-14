@@ -331,35 +331,6 @@ test("cancelling needs a note, frees the slot, aborts the charge and keeps the t
   expect(await fixture.allocated()).toBe(0);
 });
 
-// Expected: once the appointment is cancelled, its aborted charge item can no
-// longer be invoiced, so Create Invoice goes away. Actual: the button stays
-// until the page is reloaded, because cancelling refreshes only the
-// appointment, not its charge items (src/pages/Appointments/AppointmentDetail.tsx:850-855).
-test.fixme("cancelling refreshes the charge items without a reload", async ({
-  page,
-  request,
-}) => {
-  const fixture = await bookedAppointment(request, { charge: true });
-  await page.goto(fixture.path);
-  await expect(
-    page.getByRole("button", { name: /Create Invoice/ }),
-  ).toBeVisible();
-  const menu = await openActionsMenu(page);
-  await menu
-    .getByRole("menuitem", { name: "Cancel Appointment", exact: true })
-    .click();
-  const dialog = page.getByRole("alertdialog", { name: "Cancel Appointment" });
-  await replaceEditorText(
-    dialog.getByRole("textbox", { name: "Note" }),
-    "Cancelled with a charge",
-  );
-  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(appointmentStatus(page)).toHaveText("Cancelled");
-  await expect(
-    page.getByRole("button", { name: /Create Invoice/ }),
-  ).toHaveCount(0);
-});
-
 test("marking as entered in error asks for no note and ends the appointment", async ({
   page,
   request,

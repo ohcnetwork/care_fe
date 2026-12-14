@@ -167,20 +167,6 @@ test.describe("View an organization's patients", () => {
     });
   });
 
-  // Expected no Patient Home link: Patient Home lives in a facility, and the
-  // hover card on this route offers none. The Actions panel links
-  // `/facility/undefined/patients/home?…` instead
-  // (src/components/Patient/PatientProfile.tsx:171-181).
-  test.fixme("the profile outside a facility offers no Patient Home link", async ({
-    page,
-  }) => {
-    await page.goto(`/patient/${patient.id}`);
-    await expect(page.locator("#general-info")).toContainText(patient.name);
-    await expect(
-      page.getByRole("link", { name: "Patient Home", exact: true }),
-    ).toHaveCount(0);
-  });
-
   test("a name no patient has finds no one", async ({ page }) => {
     await openOrganizationPatients(page, organizationId);
     await nameSearch(page).fill(

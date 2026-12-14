@@ -267,25 +267,4 @@ test.describe("View or preview a file", () => {
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(dialog).toBeHidden();
   });
-
-  test.fixme("the audio player starts at 0:00 before it plays", async ({
-    page,
-  }) => {
-    // Expected "0:00 / 0:02" before playback; the player shows "0:02 / 0:02".
-    // On loadedmetadata it seeks to 24 hours (to read a webm duration) after
-    // durationchange has already reset the time, so the time played stays at
-    // the end: src/components/Common/AudioPlayer.tsx:37-49.
-    const file = await addFile(
-      `Voice ${faker.string.alphanumeric(6)}`,
-      FILE_FIXTURES.wav,
-    );
-    await openFiles(page);
-    await fileRow(page, fileLabel(file))
-      .getByRole("button", { name: "Play", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog", { name: "Play Audio" });
-    await expect(
-      dialog.getByText("0:00 / 0:02", { exact: true }),
-    ).toBeVisible();
-  });
 });

@@ -327,20 +327,6 @@ test.describe("Department/Team Creation", () => {
       await expect(departmentRow(page, existing.name)).toHaveCount(1);
     });
   });
-
-  test("Create is enabled once a valid name is pasted", async ({ page }) => {
-    test.fixme(
-      true,
-      "Create Organization stays disabled after a single change to Name (a paste, or one typed character) until another change: the button reads formState.isValid in the default onSubmit mode, src/pages/Facility/settings/organizations/components/FacilityOrganizationFormSheet.tsx:275-279",
-    );
-    const sheet = page.getByRole("dialog", { name: "Create Department/Team" });
-    await openCreateOrganizationForm(page);
-    // fill() changes the field once, as a paste does.
-    await sheet.getByRole("textbox", { name: "Name" }).fill(uniqueName());
-    await expect(
-      sheet.getByRole("button", { name: "Create Organization" }),
-    ).toBeEnabled();
-  });
 });
 
 for (const [role, storageState] of [

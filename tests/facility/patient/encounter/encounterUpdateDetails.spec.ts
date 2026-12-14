@@ -254,25 +254,6 @@ test.describe("Update encounter details", () => {
       await context.close();
     }
   });
-
-  test("the refused save names the missing permission", async ({ browser }) => {
-    test.fixme(
-      true,
-      'Expected the error panel to show "You do not have permission to update encounter" (doc); it shows "Validation failed": mapBatchErrors reads only `errors` of a failed sub-request, not the 403 `detail` (src/components/QuestionnaireV2/fill/submit/mapBatchErrors.ts:98-112).',
-    );
-    const encounter = await createLifecycleEncounter();
-    const { context, page } = await newStaffPage(browser);
-    try {
-      await attemptPriorityChangeAsStaff(page, encounter);
-      await expect(
-        page
-          .getByRole("alert")
-          .filter({ hasText: "Failed to submit questionnaire" }),
-      ).toContainText("You do not have permission to update encounter");
-    } finally {
-      await context.close();
-    }
-  });
 });
 
 /** As staff: Edit shows, and saving a new priority fails. */

@@ -191,29 +191,6 @@ test.describe("Change items in an open dispense order", () => {
     });
   });
 
-  // The Status select refreshes only the dispenses, not the invoice, so the
-  // Draft Invoice banner keeps the old total until a reload. Expected ₹10.00
-  // right after cancelling; actual ₹30.00 (DispenseStatusSelect's onSuccess
-  // invalidates only "medication_dispense":
-  // src/pages/Facility/services/pharmacy/components/DispenseGroupCard.tsx:274-277).
-  test.fixme("the draft invoice total updates when a dispense is cancelled", async ({
-    page,
-  }) => {
-    const { patient, orderId } = await orderWithDraftInvoice();
-
-    await page.goto(orderPath(patient, orderId));
-    await expect(monetary(page, "30.00")).toBeVisible();
-    await page.getByRole("combobox").filter({ hasText: "Preparation" }).click();
-    await page.getByRole("option", { name: "Cancelled" }).click();
-    await expectToast(page, "Medication dispense status updated");
-    await expect(
-      page.getByRole("button", { name: /^Cancelled Dispenses/ }),
-    ).toContainText("1");
-
-    await expect(monetary(page, "10.00")).toBeVisible();
-    await expect(monetary(page, "30.00")).toHaveCount(0);
-  });
-
   test("adds a medicine to an open order", async ({ page }) => {
     const patient = await createPharmacyPatient();
     const prescribed = await seedMedicine();

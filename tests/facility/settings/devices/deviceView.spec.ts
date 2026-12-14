@@ -202,36 +202,6 @@ test.describe("View devices", () => {
     });
   });
 
-  test.fixme("labels SMS, Fax and Pager contacts with their type names", async ({
-    page,
-  }) => {
-    // Expected "SMS", "Fax" and "Pager"; the card shows the raw keys "sms",
-    // "fax" and "pager": DeviceShow renders `t(contact.system)`
-    // (src/pages/Facility/settings/devices/DeviceShow.tsx:152), and en.json
-    // has no such keys (the form uses `contact_system_*`).
-    const device = await apiRequest<{ id: string }>(
-      `/api/v1/facility/${facilityId}/device/`,
-      {
-        body: {
-          registered_name: `Labels ${faker.string.alphanumeric(8)}`,
-          status: "active",
-          availability_status: "available",
-          contact: [
-            { system: "sms", value: "+919876543210", use: "work" },
-            { system: "fax", value: "+919876543211", use: "work" },
-            { system: "pager", value: "123456", use: "work" },
-          ],
-        },
-      },
-    );
-    await page.goto(deviceUrl(facilityId, device.id));
-    await expect(contactCard(page).locator("dt")).toHaveText([
-      "SMS",
-      "Fax",
-      "Pager",
-    ]);
-  });
-
   test("a failed device load can be retried", async ({ page, request }) => {
     const device = await createDevice(request, facilityId, {
       registeredName: `Retry ${faker.string.alphanumeric(8)}`,

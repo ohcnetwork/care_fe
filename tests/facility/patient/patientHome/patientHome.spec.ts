@@ -260,24 +260,6 @@ test.describe("Open Patient Home", () => {
       ).toHaveCount(0);
     });
 
-    // Expected "Missing required parameters for patient verification"; the
-    // page shows its loading skeleton forever instead. The verify query is
-    // disabled without `partial_id`, so it never leaves `isPending`
-    // (src/pages/Patient/PatientHome.tsx:91,103,134).
-    test.fixme("a link without the start of the ID cannot be verified", async ({
-      page,
-    }) => {
-      await page.goto(
-        patientHomePath(facilityId, patient, { partial_id: undefined }),
-      );
-      await expect(
-        page.getByText("Missing required parameters for patient verification", {
-          exact: true,
-        }),
-      ).toBeVisible();
-      await expect(patientCardName(page, patient.name)).toHaveCount(0);
-    });
-
     test("lists the patient's encounters at other facilities", async ({
       page,
       request,

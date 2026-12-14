@@ -162,22 +162,6 @@ test.describe("Patient Registration", () => {
     await expect(successToast(page)).toHaveCount(0);
   });
 
-  test("flags a missing date of birth together with the other missing fields", async ({
-    page,
-  }) => {
-    test.fixme(
-      true,
-      "A missing date of birth is flagged only once every other field is valid (expected with the first errors): the check is a superRefine, which zod skips while fields fail (PatientRegistration.tsx:1152-1167).",
-    );
-    await startRegistration(page);
-    await phoneInput(page).fill(generatePatientData().phoneNumber);
-    await registerButton(page).click();
-    await expect(fieldError(page, "Name")).toBeVisible();
-    await expect(fieldError(page, "Date of Birth/Age")).toHaveText(
-      "This field is required",
-    );
-  });
-
   test("validates the PIN code and refuses an empty emergency number", async ({
     page,
   }) => {

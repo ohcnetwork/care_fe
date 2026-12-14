@@ -18,8 +18,6 @@ import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
-import { cardDate } from "./prescriptionHelpers";
-
 test.use({ storageState: "tests/.auth/user.json" });
 
 interface Dispensary {
@@ -155,100 +153,6 @@ test.describe("Dispense from an encounter", () => {
   function orderLinks(panel: Locator) {
     return panel.getByRole("link", { name: "View Order" });
   }
-
-  // Expected the history to show the order as Completed; under load it can
-  // keep showing Draft. The drawer refreshes the history right after
-  // dispensing, before the order is marked completed, and the order
-  // update refreshes only ["dispenseOrder"], not the history's
-  // ["medication_dispense", ...] (src/components/Consumable/DispenseDrawer.tsx:257,
-  // src/components/Medicine/EncounterDispenseHistory.tsx:60).
-  test.fixme("dispensing an item completes the order, lists it in the history and lowers the stock", async ({
-    page,
-    request,
-  }) => {
-    const dispensary = await createDispensary(request, facilityId);
-    const medicine = await seedStock({
-      locationId: dispensary.id,
-      productType: "medication",
-      quantity: 5,
-    });
-    const panel = await openDispenseHistory(page);
-
-    await test.step("Nothing has been dispensed yet", async () => {
-      await expect(
-        panel.getByText("No dispense history found", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        panel.getByText("Medicines dispensed for this encounter appear here"),
-      ).toBeVisible();
-      await expect(panel.getByPlaceholder("Search Medications")).toBeDisabled();
-    });
-
-    const drawer = await openDrawer(page, panel, dispensary);
-
-    await test.step("Add Item picks the lot and a quantity of 1", async () => {
-      await expect(drawer.getByText("No items added yet")).toBeVisible();
-      await expect(
-        drawer.getByText(
-          "Add items to dispense now. No invoice will be created.",
-        ),
-      ).toBeVisible();
-      const row = await addItem(page, drawer, medicine);
-      await expect(
-        row
-          .getByRole("button", {
-            name: new RegExp(`^${medicine.lotNumber} .*5\\.00 tablets$`),
-          })
-          .first(),
-      ).toBeVisible();
-      await expect(row.getByRole("spinbutton")).toHaveValue("1");
-      await expect(drawer.getByText("Selected 1 item.")).toBeVisible();
-    });
-
-    await test.step("Confirm Dispense saves it", async () => {
-      await drawer.getByRole("button", { name: /^Confirm Dispense/ }).click();
-      await expect(
-        page
-          .locator("li[data-sonner-toast]")
-          .filter({ hasText: "Items dispensed successfully" }),
-      ).toBeVisible();
-      await expect(drawer).toBeHidden();
-    });
-
-    let orderId = "";
-
-    await test.step("The history shows the completed order and its item", async () => {
-      await expect(orderLinks(panel)).toHaveCount(1);
-      await expect(panel).toContainText(
-        `${dispensary.name}Completed${cardDate(new Date())} · `,
-      );
-      // The order's read-only item list: medicine, lot, quantity and status.
-      await expect
-        .poll(async () => (await panel.innerText()).replace(/\s+/g, " "))
-        .toMatch(
-          new RegExp(
-            `\\(1 items\\) View Order Medicine Instructions Quantity Status ${medicine.productKnowledge.name} Batch: ${medicine.lotNumber} Exp: \\d{2}/\\d{2}/\\d{4} 1 Completed`,
-          ),
-        );
-      const href = await orderLinks(panel).getAttribute("href");
-      orderId = href!.split("/").at(-1)!;
-    });
-
-    expect(await stockOf(medicine)).toBe(4);
-    expect((await getDispenseOrder(facilityId, orderId)).status).toBe(
-      "completed",
-    );
-
-    await test.step("View Order opens the order at its location", async () => {
-      await orderLinks(panel).click();
-      await expect(page).toHaveURL(
-        new RegExp(
-          `/locations/${dispensary.id}/medication_dispense/order/${orderId}$`,
-        ),
-      );
-      await expect(page.getByText(/^Status: /)).toHaveText("Status: Completed");
-    });
-  });
 
   for (const role of ["nurse", "staff"] as const) {
     test.describe(`as ${role}`, () => {

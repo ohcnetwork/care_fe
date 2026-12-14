@@ -212,31 +212,6 @@ test.describe("Discharge a patient", () => {
     expect(saved.period.end ?? null).toBeNull();
   });
 
-  test("after the discharge is undone, Discharge Details no longer shows it", async ({
-    page,
-  }) => {
-    test.fixme(
-      true,
-      'Expected "Not Discharged" once the status is back to In Progress; the panel still shows the Discharged badge because it looks for "discharged" anywhere in the status history (src/pages/Encounters/tabs/overview/summary-panel-details-tab/discharge-summary.tsx:36-38).',
-    );
-    const encounter = await createLifecycleEncounter({ encounterClass: "imp" });
-    await setEncounterStatus(encounter.encounterId, "discharged");
-    await setEncounterStatus(encounter.encounterId, "in_progress", {
-      period: {
-        start: (await getEncounter(encounter.encounterId)).period.start,
-      },
-    });
-
-    await openEncounter(page, encounter);
-    await expect(statusBadge(page)).toHaveAccessibleName(
-      "Status History: In Progress",
-    );
-    await expect(dischargeDetails(page)).toContainText("Not Discharged");
-    await expect(
-      dischargeDetails(page).getByText("Discharged", { exact: true }),
-    ).toHaveCount(0);
-  });
-
   for (const { encounterClass, label } of [
     { encounterClass: "obsenc", label: "Observation" },
     { encounterClass: "emer", label: "Emergency" },

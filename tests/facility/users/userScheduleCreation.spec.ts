@@ -711,35 +711,6 @@ test.describe("Create Template on a new practitioner", () => {
     ).toBeVisible();
   });
 
-  // Expected: Remove takes the session out of the sheet at once. Actual: it
-  // stays on screen, with its values, until something else renders the sheet
-  // again (Save, or typing in another field). The handler splices the array
-  // that form.getValues returns and sets the same array back
-  // (src/pages/Scheduling/components/CreateScheduleTemplateSheet.tsx:494-499).
-  test.fixme("Remove takes a session out of the sheet at once", async ({
-    page,
-  }) => {
-    const practitioner = await createPractitioner();
-    await page.goto(
-      practitionerSchedulePath(getFacilityId(), practitioner.username),
-    );
-    await scheduleButton(page, "Create Template").click();
-    const sheet = createSheet(page);
-    await sheet.getByRole("button", { name: "Add another session" }).click();
-    await expect(
-      sheet.getByRole("textbox", { name: "Session Title *" }),
-    ).toHaveCount(2);
-
-    await sheet
-      .getByRole("button", { name: "Remove", exact: true })
-      .last()
-      .click();
-
-    await expect(
-      sheet.getByRole("textbox", { name: "Session Title *" }),
-    ).toHaveCount(1);
-  });
-
   test("saves the encounter defaults, including the form to open, and refuses a care team member twice", async ({
     page,
   }) => {

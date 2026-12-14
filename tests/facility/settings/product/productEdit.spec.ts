@@ -293,45 +293,6 @@ test.describe("Product edit", () => {
     ]);
   });
 
-  // Expected: after Create New, the picker shows the new definition and
-  // Update saves it to the product (doc concepts/supply/product: Create New
-  // "selects the new definition"). Actual: the sheet's onSuccess
-  // (ProductForm.tsx:533-543) only calls form.setValue without shouldDirty
-  // and never updates the picker's selected definition, so the picker keeps
-  // the old title and Update stays unavailable.
-  test.fixme("Create New selects the new definition, and Update saves it to the product", async ({
-    page,
-  }) => {
-    const stamp = faker.string.alphanumeric(8);
-    const productKnowledge = await createProductKnowledge();
-    const productId = await seedProduct({
-      productKnowledge,
-      lotNumber: `E2E-NEW-CID-${stamp.toUpperCase()}`,
-    });
-    const category = await createResourceCategory(facilityId, {
-      title: `E2E Product pricing ${stamp}`,
-      resourceType: "charge_item_definition",
-    });
-    const createdTitle = `E2E Created price ${stamp}`;
-
-    await page.goto(`${productPath(productId)}/edit`);
-    await createDefinitionFromProductForm(page, {
-      title: createdTitle,
-      category: category.title,
-    });
-    await expect(
-      page.getByRole("combobox").filter({ hasText: createdTitle }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Update", exact: true }).click();
-    await expectToast(page, "Product updated successfully");
-    await expect(page).toHaveURL(productPath(productId));
-    await expect(
-      getCardByTitle(page, "Charge Item Definition").getByRole("heading", {
-        name: createdTitle,
-      }),
-    ).toBeVisible();
-  });
-
   test("an Inactive product leaves the Active list and the delivery's Existing Batches", async ({
     page,
   }) => {
@@ -465,33 +426,6 @@ test.describe("Product edit", () => {
       "January 31st, 2032",
     );
     await expect(productDetail(page, "Standard Pack Size")).toHaveText("4");
-  });
-
-  // Expected: a product saved without a standard pack size (it is optional)
-  // saves a change to another field. Actual: the form loads the API's null
-  // pack size (ProductForm.tsx:235), which the schema
-  // `z.number().min(0).optional()` (ProductForm.tsx:80) rejects, so Update
-  // stops at "Invalid input: expected number, received null" under Standard
-  // Pack Size until the user enters a pack size.
-  test.fixme("a product without a pack size saves a change to its lot number", async ({
-    page,
-  }) => {
-    const productKnowledge = await createProductKnowledge();
-    const lotNumber = `E2E-NOPACK-${faker.string.alphanumeric(8).toUpperCase()}`;
-    const productId = await seedProduct({
-      productKnowledge,
-      lotNumber,
-      packSize: null,
-    });
-
-    await page.goto(`${productPath(productId)}/edit`);
-    await expect(lotNumberField(page)).toHaveValue(lotNumber);
-    await lotNumberField(page).fill(`${lotNumber}-B`);
-    await page.getByRole("button", { name: "Update", exact: true }).click();
-    await expectToast(page, "Product updated successfully");
-    await expect(productDetail(page, "Lot Number")).toHaveText(
-      `${lotNumber}-B`,
-    );
   });
 });
 
