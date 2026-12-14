@@ -343,11 +343,10 @@ export default function PaymentsData({
   });
 
   // The date column follows the sort: the payment's date, or when it was
-  // entered when sorted by that.
+  // entered when sorted by that. Its heading is "Date" either way.
   const ordering = qParams.ordering || "-payment_datetime";
   const byEntryDate = ordering.replace(/^-/, "") === "created_date";
   const newestFirst = ordering.startsWith("-");
-  const dateLabel = t(byEntryDate ? "entered_on" : "paid_on");
   const SortIcon = newestFirst ? ArrowDown : ArrowUp;
   const dateOf = (payment: PaymentReconciliationRead) =>
     byEntryDate ? payment.created_date : payment.payment_datetime;
@@ -375,17 +374,16 @@ export default function PaymentsData({
       ),
     );
 
+  // Only the exceptions (draft, cancelled, entered in error) carry a status:
+  // active is the norm, and a badge on every row would hide them. As the
+  // other status badges (referrals, detected issues): the status's color
+  // with a dot, and its name.
   const renderStatus = (payment: PaymentReconciliationRead) =>
-    payment.status === PaymentReconciliationStatus.active ? (
-      // Active is the usual case: kept quiet, so the others stand out.
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-        {t("active")}
-      </span>
-    ) : (
+    payment.status === PaymentReconciliationStatus.active ? null : (
       <Badge
-        size="sm"
         variant={PAYMENT_RECONCILIATION_STATUS_COLORS[payment.status]}
+        size="sm"
+        dot
         className="shrink-0"
       >
         {t(payment.status)}
@@ -432,12 +430,15 @@ export default function PaymentsData({
   const stopRowClick = (event: MouseEvent) => event.stopPropagation();
   // The link's text, underlined; it and its arrow follow the link's hover.
   const linkText =
-    "min-w-0 truncate underline decoration-strong-border underline-offset-4 group-hover/link:text-primary group-hover/link:decoration-current";
-  // Shown on hover or keyboard focus, its space kept so the text doesn't move.
+    "min-w-0 underline decoration-strong-border underline-offset-4 group-hover/link:text-primary group-hover/link:decoration-current";
+  // Shown on hover or keyboard focus, after the link: in the cell's spare
+  // room, or, on a link as wide as its cell, over the padding between the
+  // cells, which the link's 8px end margin (pe-2) widens enough for it.
+  // Nothing moves when it shows.
   const linkArrow = (
     <ArrowUpRight
       aria-hidden="true"
-      className="size-3.5 shrink-0 text-primary opacity-0 transition-opacity group-hover/link:opacity-100 group-focus-visible/link:opacity-100"
+      className="absolute start-full ms-1 size-3.5 shrink-0 text-primary opacity-0 transition-opacity group-hover/link:opacity-100 group-focus-visible/link:opacity-100"
     />
   );
 
@@ -460,16 +461,19 @@ export default function PaymentsData({
 
   // A muted header, as in the medication request table. No lines between
   // the columns: each row reads as one, and opens the payment, all across.
-  // Each column is a share of the table, so they keep their proportions at
-  // every width and on both pages; the account (or the type, without it)
-  // takes what is left. Under 56rem the padding tightens and the type gives
-  // the invoice number room.
+  // Every cell is two lines at most: the invoice link has its cell to itself,
+  // and the payment ID sits under the date and time, away from it. Below
+  // 64rem the type, invoice, date and amount are as wide as their content, a
+  // step wider as the table grows (48rem, 56rem); from 64rem they take a share
+  // of the table, so the extra room goes to every column, not only the
+  // account (or the type, without it), which takes the rest. The rows' 12px
+  // padding keeps the links' and the copy button's 40px hit areas inside them.
   const cellPadding = "px-2 @4xl:px-3";
   const headCell = cn(
     "bg-muted-background h-auto py-2 whitespace-normal align-top",
     cellPadding,
   );
-  const bodyCell = cn("align-top", cellPadding);
+  const bodyCell = cn("py-3 align-top", cellPadding);
 
   const desktopTable = (
     <div className="@container">
@@ -500,7 +504,10 @@ export default function PaymentsData({
               </TableHead>
             )}
             <TableHead
-              className={cn(headCell, !hideAccountColumn && "w-1/6 @4xl:w-1/5")}
+              className={cn(
+                headCell,
+                !hideAccountColumn && "w-36 @4xl:w-52 @5xl:w-1/5",
+              )}
             >
               {headerLabel(
                 `${t("type")} · ${t("status")}`,
@@ -509,11 +516,11 @@ export default function PaymentsData({
                   : t("method"),
               )}
             </TableHead>
-            <TableHead className={cn(headCell, "w-1/5 @4xl:w-1/6")}>
+            <TableHead className={cn(headCell, "w-36 @4xl:w-40 @5xl:w-1/6")}>
               {headerLabel(t("invoice"))}
             </TableHead>
             <TableHead
-              className={cn(headCell, "w-1/6 @4xl:w-1/5")}
+              className={cn(headCell, "w-32 @3xl:w-44 @5xl:w-1/6")}
               aria-sort={newestFirst ? "descending" : "ascending"}
             >
               <div className="flex flex-col">
@@ -521,10 +528,10 @@ export default function PaymentsData({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="-mx-1 flex items-start gap-1.5 self-start rounded-sm px-1 font-semibold outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`${dateLabel}, ${t("sort_by")}: ${t(SORT_OPTIONS[ordering as keyof typeof SORT_OPTIONS] ?? "")}`}
+                      className="-mx-1 flex items-start gap-1.5 self-start rounded-sm px-1 font-semibold outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                      aria-label={`${t("date")}, ${t("sort_by")}: ${t(SORT_OPTIONS[ordering as keyof typeof SORT_OPTIONS] ?? "")}`}
                     >
-                      {dateLabel}
+                      {t("date")}
                       <SortIcon
                         aria-hidden="true"
                         className="mt-0.5 size-3.5 shrink-0 text-primary"
@@ -555,11 +562,11 @@ export default function PaymentsData({
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <span className="text-sm font-normal text-muted-foreground">
-                  {t("time")} · {t("payment_id")}
+                  {t("payment_id")}
                 </span>
               </div>
             </TableHead>
-            <TableHead className={cn(headCell, "w-1/6 text-right @4xl:w-1/7")}>
+            <TableHead className={cn(headCell, "w-28 text-right @4xl:w-32")}>
               {headerLabel(t("amount"))}
             </TableHead>
             <TableHead className="bg-muted-background h-auto w-14 py-2 align-top">
@@ -593,7 +600,7 @@ export default function PaymentsData({
                 )}
                 {!hideAccountColumn && (
                   <TableCell className={bodyCell}>
-                    <div className="flex min-w-0 flex-col">
+                    <div className="flex min-w-0 flex-col pe-2">
                       <Link
                         to="/facility/$facilityId/billing/account/$accountId"
                         params={{ facilityId, accountId: payment.account?.id }}
@@ -601,7 +608,13 @@ export default function PaymentsData({
                         onClick={stopRowClick}
                         className="group/link hit-area-y-2 flex max-w-full items-center gap-1 self-start rounded-sm text-base font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
-                        <span className={linkText}>
+                        {/* Wraps to a second line rather than hide the name. */}
+                        <span
+                          className={cn(
+                            linkText,
+                            "line-clamp-2 whitespace-normal wrap-break-word",
+                          )}
+                        >
                           {payment.account?.name}
                         </span>
                         {linkArrow}
@@ -614,7 +627,7 @@ export default function PaymentsData({
                 )}
                 <TableCell className={bodyCell}>
                   <div className="flex min-w-0 flex-col">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                       <span className="truncate" title={typeLabel(payment)}>
                         {typeLabel(payment)}
                       </span>
@@ -629,61 +642,70 @@ export default function PaymentsData({
                   </div>
                 </TableCell>
                 <TableCell className={bodyCell}>
-                  {payment.target_invoice ? (
-                    <Link
-                      to="/facility/$facilityId/billing/invoices/$invoiceId"
-                      params={{
-                        facilityId,
-                        invoiceId: payment.target_invoice.id,
-                      }}
-                      title={payment.target_invoice.number || t("view_invoice")}
-                      onClick={stopRowClick}
-                      className="group/link hit-area-y-2 inline-flex max-w-full items-center gap-1 rounded-sm align-top text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <span className={linkText}>
-                        {payment.target_invoice.number || t("view_invoice")}
-                      </span>
-                      {linkArrow}
-                    </Link>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
+                  <div className="flex min-w-0 pe-2">
+                    {payment.target_invoice ? (
+                      <Link
+                        to="/facility/$facilityId/billing/invoices/$invoiceId"
+                        params={{
+                          facilityId,
+                          invoiceId: payment.target_invoice.id,
+                        }}
+                        title={
+                          payment.target_invoice.number || t("view_invoice")
+                        }
+                        onClick={stopRowClick}
+                        className="group/link hit-area-y-2 inline-flex max-w-full items-center gap-1 rounded-sm align-top text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <span className={cn(linkText, "truncate")}>
+                          {payment.target_invoice.number || t("view_invoice")}
+                        </span>
+                        {linkArrow}
+                      </Link>
+                    ) : (
+                      <span className="text-base text-muted-foreground">—</span>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell className={bodyCell}>
                   <div className="flex min-w-0 flex-col">
-                    <span>{formatDate(date)}</span>
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-                      {time && <span className="shrink-0">{time} ·</span>}
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          {/* 24px to hit, laid out at the line's height. */}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            className="group/copy -my-0.5 h-6 min-w-0 gap-1 px-1.5 font-mono text-sm font-normal text-muted-foreground"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              copyPaymentId(payment.id);
-                            }}
-                          >
-                            {payment.id.slice(0, 8)}
-                            <span className="sr-only">
-                              {t("copy_payment_id")}
-                            </span>
-                            <Copy
-                              aria-hidden="true"
-                              // On the button's own hover or focus; always on a
-                              // touch screen, which has no hover.
-                              className="size-3.5 opacity-0 transition-opacity group-hover/copy:opacity-100 group-focus-visible/copy:opacity-100 pointer-coarse:opacity-100"
-                            />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent className="font-mono">
-                          {payment.id}
-                        </TooltipContent>
-                      </Tooltip>
+                    {/* The time beside the date; under it only when the
+                        column is too narrow for both. */}
+                    <div className="flex flex-wrap gap-x-2">
+                      <span>{formatDate(date)}</span>
+                      {time && (
+                        <span className="text-muted-foreground">{time}</span>
+                      )}
                     </div>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* 24px tall, laid out at the line's height and in line
+                            with the date; 40px to hit, as the links. */}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          className="group/copy hit-area-y-2 -my-0.5 -ms-1.5 h-6 min-w-0 gap-1 self-start px-1.5 font-mono text-sm font-normal text-muted-foreground"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            copyPaymentId(payment.id);
+                          }}
+                        >
+                          {payment.id.slice(0, 8)}
+                          <span className="sr-only">
+                            {t("copy_payment_id")}
+                          </span>
+                          <Copy
+                            aria-hidden="true"
+                            // On the button's own hover or focus; always on a
+                            // touch screen, which has no hover.
+                            className="size-3.5 opacity-0 transition-opacity group-hover/copy:opacity-100 group-focus-visible/copy:opacity-100 pointer-coarse:opacity-100"
+                          />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="font-mono">
+                        {payment.id}
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                 </TableCell>
                 {/* Centred in the row, with "Not counted" under it as one block. */}
