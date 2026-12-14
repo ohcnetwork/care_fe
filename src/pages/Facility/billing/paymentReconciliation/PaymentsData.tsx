@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
+  ArrowUpRight,
   ChevronRight,
   Copy,
 } from "lucide-react";
@@ -377,7 +378,7 @@ export default function PaymentsData({
   const renderStatus = (payment: PaymentReconciliationRead) =>
     payment.status === PaymentReconciliationStatus.active ? (
       // Active is the usual case: kept quiet, so the others stand out.
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-gray-500">
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
         {t("active")}
       </span>
@@ -429,13 +430,23 @@ export default function PaymentsData({
     date ? format(new Date(date), "h:mm a") : undefined;
 
   const stopRowClick = (event: MouseEvent) => event.stopPropagation();
-  const textLink =
-    "underline decoration-gray-300 underline-offset-4 hover:text-primary hover:decoration-current";
+  // The link's text, underlined; it and its arrow follow the link's hover.
+  const linkText =
+    "min-w-0 truncate underline decoration-strong-border underline-offset-4 group-hover/link:text-primary group-hover/link:decoration-current";
+  // Shown on hover or keyboard focus, its space kept so the text doesn't move.
+  const linkArrow = (
+    <ArrowUpRight
+      aria-hidden="true"
+      className="size-3.5 shrink-0 text-primary opacity-0 transition-opacity group-hover/link:opacity-100 group-focus-visible/link:opacity-100"
+    />
+  );
 
   const headerLabel = (main: string, sub?: string) => (
     <div className="flex flex-col">
       <span className="font-semibold">{main}</span>
-      {sub && <span className="text-xs font-normal text-gray-500">{sub}</span>}
+      {sub && (
+        <span className="text-sm font-normal text-muted-foreground">{sub}</span>
+      )}
     </div>
   );
 
@@ -447,260 +458,292 @@ export default function PaymentsData({
       .filter(Boolean)
       .join(" · ");
 
+  // A muted header, as in the medication request table. No lines between
+  // the columns: each row reads as one, and opens the payment, all across.
+  // Each column is a share of the table, so they keep their proportions at
+  // every width and on both pages; the account (or the type, without it)
+  // takes what is left. Under 56rem the padding tightens and the type gives
+  // the invoice number room.
+  const cellPadding = "px-2 @4xl:px-3";
+  const headCell = cn(
+    "bg-muted-background h-auto py-2 whitespace-normal align-top",
+    cellPadding,
+  );
+  const bodyCell = cn("align-top", cellPadding);
+
   const desktopTable = (
-    <Table className="table-fixed">
-      <TableHeader>
-        <TableRow>
-          {showSelection && (
-            <TableHead className="h-auto w-10 py-2 align-top">
-              <Checkbox
-                checked={
-                  allMovableSelected
-                    ? true
-                    : selectedItems.size > 0
-                      ? "indeterminate"
-                      : false
-                }
-                disabled={!movablePayments.length}
-                onCheckedChange={(checked: CheckedState) =>
-                  handleSelectAll(checked === true)
-                }
-                aria-label={t("select_all")}
-              />
-            </TableHead>
-          )}
-          {!hideAccountColumn && (
-            <TableHead className="h-auto py-2 whitespace-normal align-top">
-              {headerLabel(t("patient_account"), t("issuer_type"))}
-            </TableHead>
-          )}
-          <TableHead className="h-auto py-2 whitespace-normal align-top">
-            {headerLabel(
-              `${t("type")} · ${t("status")}`,
-              hideAccountColumn
-                ? `${t("method")} · ${t("issuer_type")}`
-                : t("method"),
+    <div className="@container">
+      <Table className="bg-background table-fixed" aria-label={t("payments")}>
+        <TableHeader>
+          <TableRow>
+            {showSelection && (
+              <TableHead className={cn(headCell, "w-10")}>
+                <Checkbox
+                  checked={
+                    allMovableSelected
+                      ? true
+                      : selectedItems.size > 0
+                        ? "indeterminate"
+                        : false
+                  }
+                  disabled={!movablePayments.length}
+                  onCheckedChange={(checked: CheckedState) =>
+                    handleSelectAll(checked === true)
+                  }
+                  aria-label={t("select_all")}
+                />
+              </TableHead>
             )}
-          </TableHead>
-          <TableHead className="h-auto w-28 py-2 whitespace-normal align-top">
-            {headerLabel(t("invoice"))}
-          </TableHead>
-          <TableHead
-            className="h-auto w-40 py-2 whitespace-normal align-top"
-            aria-sort={newestFirst ? "descending" : "ascending"}
-          >
-            <div className="flex flex-col">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="-mx-1 flex items-start gap-1.5 self-start rounded-sm px-1 font-semibold outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={`${dateLabel}, ${t("sort_by")}: ${t(SORT_OPTIONS[ordering as keyof typeof SORT_OPTIONS] ?? "")}`}
-                  >
-                    {dateLabel}
-                    <SortIcon
-                      aria-hidden="true"
-                      className="mt-0.5 size-3.5 shrink-0 text-primary"
-                    />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuRadioGroup
-                    value={qParams.ordering || ""}
-                    onValueChange={(value) =>
-                      updateQuery({ ordering: value as string })
-                    }
-                  >
-                    {SORT_GROUPS.map(({ label, options }, index) => (
-                      <Fragment key={label}>
-                        {index > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuGroup>
-                          <DropdownMenuLabel>{t(label)}</DropdownMenuLabel>
-                          {options.map((value) => (
-                            <DropdownMenuRadioItem key={value} value={value}>
-                              {t(SORT_OPTIONS[value])}
-                            </DropdownMenuRadioItem>
-                          ))}
-                        </DropdownMenuGroup>
-                      </Fragment>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <span className="text-xs font-normal text-gray-500">
-                {t("time")} · {t("payment_id")}
-              </span>
-            </div>
-          </TableHead>
-          <TableHead className="h-auto w-32 py-2 text-right whitespace-normal align-top">
-            {headerLabel(t("amount"))}
-          </TableHead>
-          <TableHead className="h-auto w-12 py-2 align-top">
-            <span className="sr-only">{t("view")}</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {payments.map((payment) => {
-          const notCounted = isNotCounted(payment);
-          const date = dateOf(payment);
-          const time = formatTime(date);
-          return (
-            <TableRow
-              key={payment.id}
-              // The chevron is the link to the payment for the keyboard and
-              // screen readers; the row is a larger target for the pointer.
-              onClick={() => {
-                if (window.getSelection()?.toString()) return;
-                openPayment(payment);
-              }}
-              className={cn(
-                "cursor-pointer hover:bg-gray-50",
-                selectedItems.has(payment.id) && "bg-primary/5",
-              )}
+            {!hideAccountColumn && (
+              <TableHead className={headCell}>
+                {headerLabel(t("account"), t("issuer_type"))}
+              </TableHead>
+            )}
+            <TableHead
+              className={cn(headCell, !hideAccountColumn && "w-1/6 @4xl:w-1/5")}
             >
-              {showSelection && (
-                <TableCell className="align-top" onClick={stopRowClick}>
-                  {renderCheckbox(payment)}
-                </TableCell>
+              {headerLabel(
+                `${t("type")} · ${t("status")}`,
+                hideAccountColumn
+                  ? `${t("method")} · ${t("issuer_type")}`
+                  : t("method"),
               )}
-              {!hideAccountColumn && (
-                <TableCell className="align-top">
-                  <div className="flex min-w-0 flex-col">
-                    <Link
-                      to="/facility/$facilityId/billing/account/$accountId"
-                      params={{ facilityId, accountId: payment.account?.id }}
-                      title={payment.account?.name}
-                      onClick={stopRowClick}
-                      className={cn("truncate font-medium", textLink)}
+            </TableHead>
+            <TableHead className={cn(headCell, "w-1/5 @4xl:w-1/6")}>
+              {headerLabel(t("invoice"))}
+            </TableHead>
+            <TableHead
+              className={cn(headCell, "w-1/6 @4xl:w-1/5")}
+              aria-sort={newestFirst ? "descending" : "ascending"}
+            >
+              <div className="flex flex-col">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="-mx-1 flex items-start gap-1.5 self-start rounded-sm px-1 font-semibold outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`${dateLabel}, ${t("sort_by")}: ${t(SORT_OPTIONS[ordering as keyof typeof SORT_OPTIONS] ?? "")}`}
                     >
-                      {payment.account?.name}
-                    </Link>
-                    <span className="truncate text-xs text-gray-500">
-                      {t(payment.issuer_type)}
+                      {dateLabel}
+                      <SortIcon
+                        aria-hidden="true"
+                        className="mt-0.5 size-3.5 shrink-0 text-primary"
+                      />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuRadioGroup
+                      value={qParams.ordering || ""}
+                      onValueChange={(value) =>
+                        updateQuery({ ordering: value as string })
+                      }
+                    >
+                      {SORT_GROUPS.map(({ label, options }, index) => (
+                        <Fragment key={label}>
+                          {index > 0 && <DropdownMenuSeparator />}
+                          <DropdownMenuGroup>
+                            <DropdownMenuLabel>{t(label)}</DropdownMenuLabel>
+                            {options.map((value) => (
+                              <DropdownMenuRadioItem key={value} value={value}>
+                                {t(SORT_OPTIONS[value])}
+                              </DropdownMenuRadioItem>
+                            ))}
+                          </DropdownMenuGroup>
+                        </Fragment>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <span className="text-sm font-normal text-muted-foreground">
+                  {t("time")} · {t("payment_id")}
+                </span>
+              </div>
+            </TableHead>
+            <TableHead className={cn(headCell, "w-1/6 text-right @4xl:w-1/7")}>
+              {headerLabel(t("amount"))}
+            </TableHead>
+            <TableHead className="bg-muted-background h-auto w-14 py-2 align-top">
+              <span className="sr-only">{t("view")}</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {payments.map((payment) => {
+            const notCounted = isNotCounted(payment);
+            const date = dateOf(payment);
+            const time = formatTime(date);
+            return (
+              <TableRow
+                key={payment.id}
+                // The chevron is the link to the payment for the keyboard and
+                // screen readers; the row is a larger target for the pointer.
+                onClick={() => {
+                  if (window.getSelection()?.toString()) return;
+                  openPayment(payment);
+                }}
+                className={cn(
+                  "hover:bg-soft-background cursor-pointer",
+                  selectedItems.has(payment.id) && "bg-primary/5",
+                )}
+              >
+                {showSelection && (
+                  <TableCell className={bodyCell} onClick={stopRowClick}>
+                    {renderCheckbox(payment)}
+                  </TableCell>
+                )}
+                {!hideAccountColumn && (
+                  <TableCell className={bodyCell}>
+                    <div className="flex min-w-0 flex-col">
+                      <Link
+                        to="/facility/$facilityId/billing/account/$accountId"
+                        params={{ facilityId, accountId: payment.account?.id }}
+                        title={payment.account?.name}
+                        onClick={stopRowClick}
+                        className="group/link hit-area-y-2 flex max-w-full items-center gap-1 self-start rounded-sm text-base font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <span className={linkText}>
+                          {payment.account?.name}
+                        </span>
+                        {linkArrow}
+                      </Link>
+                      <span className="truncate text-sm text-muted-foreground">
+                        {t(payment.issuer_type)}
+                      </span>
+                    </div>
+                  </TableCell>
+                )}
+                <TableCell className={bodyCell}>
+                  <div className="flex min-w-0 flex-col">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="truncate" title={typeLabel(payment)}>
+                        {typeLabel(payment)}
+                      </span>
+                      {renderStatus(payment)}
+                    </div>
+                    <span
+                      className="truncate text-sm text-muted-foreground"
+                      title={typeSub(payment)}
+                    >
+                      {typeSub(payment)}
                     </span>
                   </div>
                 </TableCell>
-              )}
-              <TableCell className="align-top">
-                <div className="flex min-w-0 flex-col">
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="truncate" title={typeLabel(payment)}>
-                      {typeLabel(payment)}
-                    </span>
-                    {renderStatus(payment)}
-                  </div>
-                  <span
-                    className="truncate text-xs text-gray-500"
-                    title={typeSub(payment)}
-                  >
-                    {typeSub(payment)}
-                  </span>
-                </div>
-              </TableCell>
-              <TableCell className="align-top">
-                {payment.target_invoice ? (
-                  <Link
-                    to="/facility/$facilityId/billing/invoices/$invoiceId"
-                    params={{
-                      facilityId,
-                      invoiceId: payment.target_invoice.id,
-                    }}
-                    title={payment.target_invoice.number || t("view_invoice")}
-                    onClick={stopRowClick}
-                    className={cn("block truncate", textLink)}
-                  >
-                    {payment.target_invoice.number || t("view_invoice")}
-                  </Link>
-                ) : (
-                  <span className="text-gray-500">—</span>
-                )}
-              </TableCell>
-              <TableCell className="align-top">
-                <div className="flex min-w-0 flex-col">
-                  <span>{formatDate(date)}</span>
-                  <div className="flex min-w-0 items-center gap-1 text-xs text-gray-500">
-                    {time && <span className="shrink-0">{time} ·</span>}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        {/* 24px to hit, laid out at the line's height. */}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          className="-my-1 h-6 min-w-0 gap-1 px-1.5 font-mono text-xs font-normal text-gray-500"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            copyPaymentId(payment.id);
-                          }}
-                        >
-                          {payment.id.slice(0, 8)}
-                          <span className="sr-only">
-                            {t("copy_payment_id")}
-                          </span>
-                          <Copy
-                            aria-hidden="true"
-                            className="size-3 opacity-60"
-                          />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent className="font-mono">
-                        {payment.id}
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell className="align-top text-right">
-                <div className="flex flex-col items-end">
-                  <span
-                    className={cn(
-                      "tabular-nums",
-                      notCounted
-                        ? "font-medium text-gray-500 line-through"
-                        : "font-semibold",
-                    )}
-                  >
-                    {renderAmount(payment)}
-                  </span>
-                  {notCounted && (
-                    <span className="text-xs text-gray-500">
-                      {t("not_counted")}
-                    </span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="text-right">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <ButtonLink
-                      variant="ghost"
-                      size="icon-sm"
-                      to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                <TableCell className={bodyCell}>
+                  {payment.target_invoice ? (
+                    <Link
+                      to="/facility/$facilityId/billing/invoices/$invoiceId"
                       params={{
                         facilityId,
-                        paymentReconciliationId: payment.id,
+                        invoiceId: payment.target_invoice.id,
                       }}
-                      aria-label={t("view")}
+                      title={payment.target_invoice.number || t("view_invoice")}
                       onClick={stopRowClick}
+                      className="group/link hit-area-y-2 inline-flex max-w-full items-center gap-1 rounded-sm align-top text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
-                      <ChevronRight aria-hidden="true" />
-                    </ButtonLink>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("view")}</TooltipContent>
-                </Tooltip>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                      <span className={linkText}>
+                        {payment.target_invoice.number || t("view_invoice")}
+                      </span>
+                      {linkArrow}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell className={bodyCell}>
+                  <div className="flex min-w-0 flex-col">
+                    <span>{formatDate(date)}</span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+                      {time && <span className="shrink-0">{time} ·</span>}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          {/* 24px to hit, laid out at the line's height. */}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="group/copy -my-0.5 h-6 min-w-0 gap-1 px-1.5 font-mono text-sm font-normal text-muted-foreground"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              copyPaymentId(payment.id);
+                            }}
+                          >
+                            {payment.id.slice(0, 8)}
+                            <span className="sr-only">
+                              {t("copy_payment_id")}
+                            </span>
+                            <Copy
+                              aria-hidden="true"
+                              // On the button's own hover or focus; always on a
+                              // touch screen, which has no hover.
+                              className="size-3.5 opacity-0 transition-opacity group-hover/copy:opacity-100 group-focus-visible/copy:opacity-100 pointer-coarse:opacity-100"
+                            />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent className="font-mono">
+                          {payment.id}
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </div>
+                </TableCell>
+                {/* Centred in the row, with "Not counted" under it as one block. */}
+                <TableCell className={cn(bodyCell, "text-right align-middle")}>
+                  <div className="flex flex-col items-end">
+                    <span
+                      className={cn(
+                        "tabular-nums text-base",
+                        notCounted
+                          ? "font-medium text-muted-foreground line-through"
+                          : "font-semibold",
+                      )}
+                    >
+                      {renderAmount(payment)}
+                    </span>
+                    {notCounted && (
+                      <span className="text-sm text-muted-foreground">
+                        {t("not_counted")}
+                      </span>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className="text-right">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <ButtonLink
+                        variant="ghost"
+                        size="icon"
+                        to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+                        params={{
+                          facilityId,
+                          paymentReconciliationId: payment.id,
+                        }}
+                        // Each row's link says which payment it opens.
+                        aria-label={t("view_payment_id", {
+                          id: payment.id.slice(0, 8),
+                        })}
+                        onClick={stopRowClick}
+                      >
+                        <ChevronRight aria-hidden="true" />
+                      </ButtonLink>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("view")}</TooltipContent>
+                  </Tooltip>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 
   // On a phone each payment is one row that opens it; the account and the
   // invoice are a tap away on the payment's page.
   const mobileList = (
-    <ul className="flex flex-col divide-y rounded-md border bg-card">
+    <ul
+      aria-label={t("payments")}
+      className="flex flex-col divide-y rounded-md border bg-card"
+    >
       {payments.map((payment) => {
         const notCounted = isNotCounted(payment);
         const date = dateOf(payment);
@@ -749,22 +792,30 @@ export default function PaymentsData({
                       className={cn(
                         "shrink-0 tabular-nums",
                         notCounted
-                          ? "font-medium text-gray-500 line-through"
+                          ? "font-medium text-muted-foreground line-through"
                           : "font-semibold",
                       )}
                     >
                       {renderAmount(payment)}
                     </span>
+                    {notCounted && (
+                      // The strike-through alone isn't read out.
+                      <span className="sr-only">{t("not_counted")}</span>
+                    )}
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="truncate text-gray-700">{details}</span>
+                    <span className="truncate text-muted-foreground">
+                      {details}
+                    </span>
                     {renderStatus(payment)}
                   </div>
-                  <span className="truncate text-xs text-gray-500">{meta}</span>
+                  <span className="truncate text-sm text-muted-foreground">
+                    {meta}
+                  </span>
                 </ItemContent>
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-gray-400"
+                  className="size-4 shrink-0 text-muted-foreground"
                 />
               </Link>
             </Item>
