@@ -13,7 +13,6 @@ import query from "@/Utils/request/query";
 import { dateQueryString, getMonthStartAndEnd } from "@/Utils/utils";
 import {
   AvailabilityHeatmapResponse,
-  PublicAppointment,
   SchedulableResourceType,
   TokenSlot,
 } from "@/types/scheduling/schedule";
@@ -160,13 +159,6 @@ const getInfiniteAvailabilityHeatmap = ({
   }
 
   return result;
-};
-
-export const formatAppointmentSlotTime = (appointment: PublicAppointment) => {
-  if (!appointment.token_slot?.start_datetime) {
-    return "";
-  }
-  return format(appointment.token_slot.start_datetime, "dd MMM, yyyy, hh:mm a");
 };
 
 export const formatSlotTimeRange = (slot: {

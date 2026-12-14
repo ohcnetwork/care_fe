@@ -20,6 +20,7 @@ import istanbul from "vite-plugin-istanbul";
 import { VitePWA } from "vite-plugin-pwa";
 import { autoRegisterComponents } from "./plugins/autoRegisterComponents.ts";
 import { careConsoleArt } from "./plugins/careConsoleArt.ts";
+import { dedupeSharedImports } from "./plugins/dedupeSharedImports.ts";
 import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson.ts";
 import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons.ts";
 import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
@@ -409,6 +410,17 @@ function getDescriptionHtml(description: string) {
   return JSON.stringify(sanitizedHtml);
 }
 
+const federationShared = [
+  "react",
+  "react-dom",
+  "react-i18next",
+  "@tanstack/react-query",
+  // One router instance: plugins read the host router's context.
+  "@tanstack/react-router",
+  "sonner",
+  "decimal.js",
+];
+
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, process.cwd(), "");
 
@@ -459,17 +471,9 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         remotes: {
           dummy: "",
         },
-        shared: [
-          "react",
-          "react-dom",
-          "react-i18next",
-          "@tanstack/react-query",
-          // One router instance: plugins read the host router's context.
-          "@tanstack/react-router",
-          "sonner",
-          "decimal.js",
-        ],
+        shared: federationShared,
       }),
+      dedupeSharedImports(federationShared),
       react(),
       treeShakeCareIcons({
         iconWhitelist: ["default"],
