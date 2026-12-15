@@ -120,7 +120,7 @@ test.describe("Specimen Definitions Edit", () => {
       .fill(retentionTime.toString());
     // Pick the unit to commit the quantity and close the suggestions.
     await page
-      .getByRole("option", { name: `${retentionTime} hours`, exact: true })
+      .getByRole("option", { name: `${retentionTime} hour`, exact: true })
       .click();
 
     const requirement = faker.lorem.sentence();

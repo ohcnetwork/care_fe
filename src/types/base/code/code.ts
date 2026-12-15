@@ -41,7 +41,10 @@ export type ValueSetSystem =
   | "system-observation"
   | "system-body-site-observation"
   | "system-collection-method"
-  | "system-ucum-units";
+  | "system-ucum-units"
+  | "system-dosage-units"
+  | "system-specimen-quantity-units"
+  | "system-time-units";
 
 /**
  * Helper function to check if a Code object is valid and has all required properties

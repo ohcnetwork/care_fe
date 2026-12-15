@@ -10,12 +10,10 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 import { InputGroupAddon, InputGroupText } from "@/components/ui/input-group";
+import { useValueSetCodes } from "@/hooks/useValueSetCodes";
 import { cn } from "@/lib/utils";
-import { Code } from "@/types/base/code/code";
-import {
-  DOSAGE_UNITS_CODES,
-  DosageQuantity,
-} from "@/types/emr/medicationRequest/medicationRequest";
+import { ValueSetSystem } from "@/types/base/code/code";
+import { DosageQuantity } from "@/types/emr/medicationRequest/medicationRequest";
 import { QuantitySpec } from "@/types/emr/specimenDefinition/specimenDefinition";
 
 interface Props extends Pick<
@@ -27,7 +25,10 @@ interface Props extends Pick<
   disabled?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
-  units?: readonly Code[];
+  /** The valueset of the units on offer, listed in the valueset's order. */
+  unitValueSet?: ValueSetSystem;
+  /** The unit a typed number takes until one is picked; the first unit if unset. */
+  defaultUnitCode?: string;
   className?: string;
 }
 
@@ -37,7 +38,8 @@ export function ComboboxQuantityInput({
   disabled,
   placeholder,
   autoFocus,
-  units = DOSAGE_UNITS_CODES,
+  unitValueSet = "system-dosage-units",
+  defaultUnitCode,
   className,
   ...inputProps
 }: Props) {
@@ -46,6 +48,14 @@ export function ComboboxQuantityInput({
   const [inputValue, setInputValue] = React.useState(quantity?.value || "");
   const [selectedUnit, setSelectedUnit] = React.useState(quantity?.unit);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const { codes, isLoading } = useValueSetCodes(unitValueSet);
+  // A saved unit stays on offer even when the valueset no longer lists it.
+  const units =
+    selectedUnit && !codes.some(({ code }) => code === selectedUnit.code)
+      ? [selectedUnit, ...codes]
+      : codes;
+  const defaultUnit =
+    codes.find(({ code }) => code === defaultUnitCode) ?? codes[0];
   const showDropdown = /^\d*\.?\d*$/.test(inputValue) && inputValue !== ".";
 
   const handleInputChange = (value: string) => {
@@ -53,8 +63,11 @@ export function ComboboxQuantityInput({
     const nextValue = value === "." ? "0." : value;
     setInputValue(nextValue);
     setOpen(true);
-    if (nextValue === "") onChange(null);
-    else onChange({ value: nextValue, unit: selectedUnit || units[0] });
+    const unit = selectedUnit ?? defaultUnit;
+    // Until the units load there is no unit to give the number: it is kept
+    // in the input and saved once a unit is picked.
+    if (nextValue === "" || !unit) onChange(null);
+    else onChange({ value: nextValue, unit });
   };
 
   React.useEffect(() => {
@@ -107,7 +120,9 @@ export function ComboboxQuantityInput({
           )}
         </ComboboxInput>
         <ComboboxContent>
-          <ComboboxEmpty>{t("no_results_found")}</ComboboxEmpty>
+          <ComboboxEmpty>
+            {isLoading ? t("loading") : t("no_results_found")}
+          </ComboboxEmpty>
           <ComboboxList>
             {(code: string) => (
               <ComboboxItem key={code} value={code}>

@@ -40,8 +40,6 @@ import { slugValueSchema } from "@/types/base/slug/schema";
 import {
   ContainerSpec,
   Preference,
-  RETENTION_TIME_UNITS,
-  SPECIMEN_DEFINITION_UNITS_CODES,
   SpecimenDefinitionCreate,
   SpecimenDefinitionRead,
   SpecimenDefinitionStatus,
@@ -610,7 +608,7 @@ function SpecimenDefinitionFormContent({
                               }
                               onChange={field.onChange}
                               placeholder={t("quantity")}
-                              units={SPECIMEN_DEFINITION_UNITS_CODES}
+                              unitValueSet="system-specimen-quantity-units"
                             />
                           </FormControl>
                           <FormMessage />
@@ -802,7 +800,8 @@ function SpecimenDefinitionFormContent({
                                 }
                                 onChange={field.onChange}
                                 placeholder={t("enter_retention_time")}
-                                units={RETENTION_TIME_UNITS}
+                                unitValueSet="system-time-units"
+                                defaultUnitCode="h"
                               />
                             </FormControl>
                           </FormItem>
@@ -895,7 +894,7 @@ function SpecimenDefinitionFormContent({
                                   }
                                   onChange={field.onChange}
                                   placeholder={t("enter_capacity")}
-                                  units={SPECIMEN_DEFINITION_UNITS_CODES}
+                                  unitValueSet="system-specimen-quantity-units"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -948,7 +947,7 @@ function SpecimenDefinitionFormContent({
                                         );
                                       }}
                                       placeholder={t("enter_minimum_volume")}
-                                      units={SPECIMEN_DEFINITION_UNITS_CODES}
+                                      unitValueSet="system-specimen-quantity-units"
                                     />
                                   </FormControl>
                                   <FormMessage />
