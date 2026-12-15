@@ -15,6 +15,11 @@
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out at the next settled shape once no <Loading /> holds it, so
  *      the animation is never cut off mid-transition.
+ *   5. If React hasn't committed after 20s, shows a Reset button that clears
+ *      the service workers, caches and saved data before reloading, with any
+ *      startup error.
+ *   The animation is grey until React mounts (its <Loading /> holds the screen
+ *   or the app commits), then turns coloured.
  */
 (function () {
   var ROWS = 8,
@@ -23,6 +28,7 @@
   var HOLD_MS = 650;
   var CELL_ANIM_MS = 300;
   var SAFETY_TIMEOUT_MS = 3000;
+  var SLOW_LOAD_MS = 20000;
   var HEART_FILL = "#f43f5e"; // rose-500
   var LOGO_LIGHT = "#059669"; // emerald-600
   var LOGO_DARK = "#047857"; // emerald-700
@@ -158,6 +164,21 @@
   // ─── build DOM ────────────────────────────────────────────────────────────
   var NS = "http://www.w3.org/2000/svg";
 
+  // Matches the default variant of src/components/ui/button.tsx, whose CSS
+  // isn't loaded yet: h-12 px-4.5 below md, h-10 px-3.5 from md.
+  function buttonStyle() {
+    var wide = window.matchMedia && matchMedia("(min-width: 768px)").matches;
+    return (
+      "display:inline-flex;align-items:center;justify-content:center;" +
+      (wide ? "height:40px;padding:0 14px;" : "height:48px;padding:0 18px;") +
+      "border:1px solid rgba(0,44,34,0.9);border-radius:10px;background:#006045;color:#ecfdf5;" +
+      "font:inherit;font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.35px;" +
+      "text-shadow:0 1px 1px rgba(0,44,34,0.75);" +
+      "box-shadow:inset 0 1px 0 rgba(164,244,207,0.3),0 4px 6px -1px rgba(0,96,69,0.5),0 2px 4px -2px rgba(0,96,69,0.5);" +
+      "cursor:pointer;-webkit-tap-highlight-color:transparent"
+    );
+  }
+
   var container = document.getElementById("app-loading");
   if (!container) return;
 
@@ -179,7 +200,7 @@
     retry.type = "button";
     retry.textContent = "Try again";
     retry.style.cssText =
-      "min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:#059669;color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer";
+      buttonStyle();
     retry.addEventListener("click", function () {
       location.reload();
     });
@@ -201,7 +222,12 @@
   var svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 " + COLS + " " + ROWS);
   svg.setAttribute("aria-hidden", "true");
-  svg.style.cssText = "display:block;width:64px;height:51.2px";
+  // Grey until React mounts, so a stall before React is visible at a glance.
+  svg.style.cssText =
+    "display:block;width:64px;height:51.2px;filter:grayscale(1);transition:filter 300ms ease";
+  function markReactMounted() {
+    svg.style.filter = "none";
+  }
 
   // beatG owns the heartbeat — all paths composite as one layer
   var beatG = document.createElementNS(NS, "g");
@@ -421,12 +447,102 @@
   }
   cycle();
 
+  // ─── slow-load reload ─────────────────────────────────────────────────────
+  // A stale service worker, cache or saved data can leave React never
+  // committing. If it hasn't committed after SLOW_LOAD_MS, offer a reset that
+  // drops the service workers, caches and the site's saved data (signing the
+  // user out), as clearing website data in the browser does. A button rather
+  // than an automatic reset, as a slow network or backend can't be told apart
+  // from a stuck load. Startup errors are shown for reporting.
+  var startupError = null;
+  function recordStartupError(error) {
+    if (startupError || !mounted || pendingRemove) return;
+    startupError = String((error && (error.message || error)) || "Unknown error");
+  }
+  window.addEventListener("error", function (event) {
+    recordStartupError(event.error || event.message);
+  });
+  window.addEventListener("unhandledrejection", function (event) {
+    recordStartupError(event.reason);
+  });
+
+  function resetAndReload() {
+    var cleanup = [];
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      cleanup.push(
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(
+            regs.map(function (reg) {
+              return reg.unregister();
+            }),
+          );
+        }),
+      );
+    }
+    if (window.caches) {
+      cleanup.push(
+        caches.keys().then(function (keys) {
+          return Promise.all(
+            keys.map(function (key) {
+              return caches.delete(key);
+            }),
+          );
+        }),
+      );
+    }
+    Promise.all(cleanup)
+      .catch(function () {})
+      .then(function () {
+        try {
+          localStorage.clear();
+          sessionStorage.clear();
+        } catch (e) {
+          /* storage unavailable */
+        }
+        location.reload();
+      });
+  }
+
+  function addText(text, css) {
+    var p = document.createElement("p");
+    p.style.cssText =
+      "margin:0;padding:0 16px;max-width:360px;text-align:center;" + css;
+    p.textContent = text;
+    container.appendChild(p);
+    return p;
+  }
+
+  setTimeout(function () {
+    if (!mounted || pendingRemove) return;
+    addText(
+      "Care is taking longer than usual to load. Resetting clears what this site saved on this device, including unsaved drafts, and you'll need to sign in again.",
+      "font-size:14px;line-height:20px;color:#374151",
+    ).setAttribute("role", "status");
+    if (startupError) {
+      addText(
+        "Error: " + startupError,
+        "font-size:12px;line-height:16px;color:#6b7280;word-break:break-word",
+      );
+    }
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Reset and reload";
+    button.style.cssText =
+      buttonStyle();
+    button.addEventListener("click", function () {
+      button.disabled = true;
+      resetAndReload();
+    });
+    container.appendChild(button);
+  }, SLOW_LOAD_MS);
+
   /**
    * Called once React has committed. The screen fades out at the next settled
    * shape, or immediately with `{ immediate: true }`.
    */
   window.__removeLoadingScreen = function (options) {
     if (!mounted) return;
+    markReactMounted();
     pendingRemove = true;
     if (options && options.immediate) {
       holds = 0;
@@ -445,6 +561,7 @@
    */
   window.__holdLoadingScreen = function () {
     if (!mounted) return function () {};
+    markReactMounted();
     holds++;
     var released = false;
     return function () {
