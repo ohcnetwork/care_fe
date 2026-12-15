@@ -49,13 +49,15 @@ export function ComboboxQuantityInput({
   const [selectedUnit, setSelectedUnit] = React.useState(quantity?.unit);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const { codes, isLoading } = useValueSetCodes(unitValueSet);
-  // A saved unit stays on offer even when the valueset no longer lists it.
-  const units =
-    selectedUnit && !codes.some(({ code }) => code === selectedUnit.code)
-      ? [selectedUnit, ...codes]
-      : codes;
   const defaultUnit =
     codes.find(({ code }) => code === defaultUnitCode) ?? codes[0];
+  const currentUnit = selectedUnit ?? defaultUnit;
+  // The first option is highlighted, so Enter picks it: list the unit the
+  // number has first, so that Enter keeps it. A saved unit stays on offer
+  // even when the valueset no longer lists it.
+  const units = currentUnit
+    ? [currentUnit, ...codes.filter(({ code }) => code !== currentUnit.code)]
+    : codes;
   const showDropdown = /^\d*\.?\d*$/.test(inputValue) && inputValue !== ".";
 
   const handleInputChange = (value: string) => {
@@ -63,11 +65,10 @@ export function ComboboxQuantityInput({
     const nextValue = value === "." ? "0." : value;
     setInputValue(nextValue);
     setOpen(true);
-    const unit = selectedUnit ?? defaultUnit;
     // Until the units load there is no unit to give the number: it is kept
     // in the input and saved once a unit is picked.
-    if (nextValue === "" || !unit) onChange(null);
-    else onChange({ value: nextValue, unit });
+    if (nextValue === "" || !currentUnit) onChange(null);
+    else onChange({ value: nextValue, unit: currentUnit });
   };
 
   React.useEffect(() => {

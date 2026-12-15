@@ -34,7 +34,8 @@ export function useValueSetCodes(slug: string) {
 
 function orderedCodes({ valueset, results }: ExpandSlugResponse): Code[] {
   const rank = new Map<string, number>();
-  for (const { system, concept } of valueset.compose.include) {
+  // Ordering is best effort: an expansion without a compose keeps its order.
+  for (const { system, concept } of valueset?.compose?.include ?? []) {
     for (const { code } of concept ?? []) {
       const key = `${system}|${code}`;
       if (!rank.has(key)) rank.set(key, rank.size);

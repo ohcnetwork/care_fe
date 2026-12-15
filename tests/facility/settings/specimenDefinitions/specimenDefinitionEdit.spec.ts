@@ -187,7 +187,9 @@ test.describe("Specimen Definitions Edit", () => {
     ).toBeVisible();
     await expect(page.getByText(requirement)).toBeVisible();
     await expect(
-      page.getByText(new RegExp(`${retentionTime.toFixed(2)}\\s+(hours|days)`)),
+      page.getByText(
+        new RegExp(`${retentionTime.toFixed(2)}\\s+(hours?|days?)`),
+      ),
     ).toBeVisible();
     await expect(page.getByText(containerDescription)).toBeVisible();
     await expect(page.getByText(preparationDescription)).toBeVisible();
