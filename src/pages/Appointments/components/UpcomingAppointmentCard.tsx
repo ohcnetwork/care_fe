@@ -65,10 +65,10 @@ export const UpcomingAppointmentCard = ({
       <AppointmentRow appointment={appointment} patientId={patientId} />
       {totalCount > 1 && onViewAllAppointments && (
         <Button
-          variant="link"
+          variant="tertiary"
           type="button"
           onClick={onViewAllAppointments}
-          className="h-auto p-0 text-sm font-medium text-gray-700 hover:text-gray-900 underline"
+          className="h-auto p-0 text-sm font-medium text-gray-700 hover:text-gray-900"
         >
           {t("view_all_appointments", { count: totalCount })}
         </Button>

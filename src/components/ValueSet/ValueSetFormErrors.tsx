@@ -61,9 +61,9 @@ export function ValueSetFormErrors({
               {issues.map((issue) => (
                 <li key={issue.name}>
                   <Button
-                    variant="link"
+                    variant="tertiary"
                     type="button"
-                    className="h-auto p-0 whitespace-normal text-left cursor-pointer text-left underline underline-offset-2"
+                    className="h-auto p-0 whitespace-normal text-left cursor-pointer text-left"
                     onClick={() => onFocusIssue(issue)}
                   >
                     {issueLabel(issue)}: {issue.message}
