@@ -81,6 +81,7 @@ const PatientProfileContent = (props: PatientProfileProps) => {
   const { getPatientTabs } = getTabs(
     patientData?.permissions ?? [],
     hasPermission,
+    facilityId,
   );
 
   const { canWriteAppointment } = getPermissions(

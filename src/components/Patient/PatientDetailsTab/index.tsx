@@ -81,6 +81,7 @@ export const BASE_PATIENT_TABS: Tab[] = [
 export function getTabs(
   permissions: string[],
   hasPermission: HasPermissionFn,
+  facilityId?: string,
 ): Tabs {
   const {
     canViewAppointments,
@@ -91,10 +92,13 @@ export function getTabs(
     canViewPatients,
     canReadReferral,
     canCreateReferral,
+    canReadAccount,
   } = getPermissions(hasPermission, permissions);
 
   const getTabVisibility = (tab: Tab) => {
     switch (tab.route) {
+      case "accounts":
+        return { ...tab, visible: !!facilityId && canReadAccount };
       case "referrals":
         return { ...tab, visible: canReadReferral || canCreateReferral };
       case "appointments":
