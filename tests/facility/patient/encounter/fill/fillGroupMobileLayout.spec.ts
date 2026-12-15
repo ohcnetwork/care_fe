@@ -105,9 +105,20 @@ test.describe("Group layout on phones", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const { box } = await openVitalsGroup(page);
 
-    const respiratory = await box("respiratory-rate");
-    const pulse = await box("pulse-rate");
-    expect(Math.abs(respiratory.y - pulse.y)).toBeLessThanOrEqual(2);
-    expect(pulse.x).toBeGreaterThan(respiratory.x);
+    await test.step("sub-questions sit side by side", async () => {
+      // Blood Pressure fills the first cell, so Respiratory rate is beside it
+      // and Pulse rate starts the next row.
+      const bloodPressure = await box("blood-pressure");
+      const respiratory = await box("respiratory-rate");
+      expect(Math.abs(bloodPressure.y - respiratory.y)).toBeLessThanOrEqual(2);
+      expect(respiratory.x).toBeGreaterThan(bloodPressure.x);
+    });
+
+    await test.step("a nested group keeps its columns too", async () => {
+      const systolic = await box("systolic");
+      const diastolic = await box("diastolic");
+      expect(Math.abs(systolic.y - diastolic.y)).toBeLessThanOrEqual(2);
+      expect(diastolic.x).toBeGreaterThan(systolic.x);
+    });
   });
 });

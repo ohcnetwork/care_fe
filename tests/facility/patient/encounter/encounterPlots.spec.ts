@@ -471,9 +471,11 @@ test.describe("Encounter Plots Tab", () => {
   });
 
   test("draws the fluid balance of the nutrition plot", async ({ page }) => {
+    // One time for every entry keeps them in one day's period, so the
+    // balance is complete even when the suite runs just after midnight.
     await stubObservationList(page, [
       reading(loinc("8975-5", "IV"), "500", 1),
-      reading(loinc("9000-1", "Oral"), "250", 2),
+      reading(loinc("9000-1", "Oral"), "250", 1),
       reading(loinc("9187-6", "Urine"), "400", 1),
     ]);
     await page.goto(`${plotsUrl}?plot=nutrition&window=24h`);
