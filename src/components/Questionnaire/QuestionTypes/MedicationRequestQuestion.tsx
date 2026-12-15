@@ -473,16 +473,16 @@ export function MedicationRequestQuestion({
   }, [patientMedications, prescriptionId]);
 
   // A restored draft comes in without row keys: give each medicine one, so
-  // rows, the options sheet and a step's Undo tell duplicates apart. As an
-  // initial value where the form takes one, so it doesn't count as an edit.
+  // rows, the options sheet and a step's Undo tell duplicates apart. Only
+  // keyless medicines change, as a plain update: the initial-value path would
+  // merge these values as a server prefill, doubling new medicines and
+  // overwriting the draft's baseline.
   const missingRowKey = medications.some((medication) => !medication.row_key);
   const assignRowKeys = useEffectEvent(() =>
-    initializeQuestionnaireResponseCB
-      ? initializeQuestionnaireResponseCB(questionnaireResponse.values)
-      : updateQuestionnaireResponseCB(
-          questionnaireResponse.values,
-          questionnaireResponse.question_id,
-        ),
+    updateQuestionnaireResponseCB(
+      questionnaireResponse.values,
+      questionnaireResponse.question_id,
+    ),
   );
   useEffect(() => {
     if (missingRowKey) assignRowKeys();
