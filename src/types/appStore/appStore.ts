@@ -36,6 +36,16 @@ export interface AppStorePlugin {
   organisation: AppStoreOrganisation;
   tags: AppStoreTag[];
   repository: string;
+  /** The branch of `repository` that the store indexes, e.g. `care-3.1`. */
+  branch?: string;
+  /** The CARE release the app is built for, e.g. `3.1`. */
+  care_version?: string;
+  /** The indexed commit of `branch`. */
+  commit?: string;
+  /** When the store approved the listing (ISO 8601). */
+  approved_at?: string;
+  /** When the store last indexed the listing (ISO 8601). */
+  updated_at?: string;
   /** Only present on the single-app detail endpoint. */
   readme?: string;
 }

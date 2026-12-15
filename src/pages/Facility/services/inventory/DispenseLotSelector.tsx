@@ -70,7 +70,7 @@ export const DispenseLotSelector = ({
         status: "active",
         limit: 100,
         net_content_gt: 0,
-        ordering: "product__expiration_date",
+        ordering: "product__expiration_date,created_date",
         product_expiration_date_after:
           getExpirationDateThresholdForDispensing().toISOString(),
       },

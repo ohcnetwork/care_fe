@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Spinner } from "@/components/ui/spinner";
 
 import query from "@/Utils/request/query";
+import { LocationRead } from "@/types/location/location";
+import locationApi from "@/types/location/locationApi";
+import { getLocationPath } from "@/types/location/utils";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 import questionnaireApi from "@/types/questionnaire/questionnaireApi";
@@ -17,6 +20,7 @@ import {
 } from "./filterMenuSearch";
 import {
   FilterValues,
+  LocationFilterConfig,
   OrganizationFilterConfig,
   QuestionnaireFilterConfig,
   QuestionnaireFilterValue,
@@ -28,6 +32,8 @@ const PAGE_SIZE = 30;
 interface Choice {
   id: string;
   label: string;
+  /** Shown under the label. */
+  description?: string;
 }
 
 interface PickerProps<Config, Value> {
@@ -84,7 +90,14 @@ function RemoteChoiceList({
             checked={choice.id === selectedId}
             onChoose={() => onChoose(choice.id)}
           >
-            <span className="min-w-0 break-words">{choice.label}</span>
+            <span className="min-w-0 break-words">
+              {choice.label}
+              {choice.description && (
+                <span className="block text-xs text-muted-foreground">
+                  {choice.description}
+                </span>
+              )}
+            </span>
           </FilterChoiceItem>
         ))}
         {isLoading ? (
@@ -148,6 +161,66 @@ export function RenderQuestionnaireFilter({
           onFilterChange(filter.key, [
             { id: questionnaire.id, title: questionnaire.title },
           ]);
+      }}
+      handleBack={handleBack}
+      handleClose={handleClose}
+    />
+  );
+}
+
+export function RenderLocationFilter({
+  filter,
+  selected,
+  onFilterChange,
+  handleBack,
+  handleClose,
+  facilityId,
+}: PickerProps<LocationFilterConfig, LocationRead> & {
+  facilityId?: string;
+}) {
+  const { t } = useTranslation();
+  const { search } = useFilterMenuSearch();
+
+  // Name matches at any depth; the parent path is shown under each name.
+  const { data, isLoading } = useQuery({
+    queryKey: ["locations", facilityId, "filter", search],
+    queryFn: query.debounced(locationApi.list, {
+      pathParams: { facility_id: facilityId ?? "" },
+      queryParams: {
+        mode: "kind",
+        name: search || undefined,
+        limit: PAGE_SIZE,
+      },
+      debounceInterval: search ? SEARCH_DEBOUNCE_MS : 0,
+    }),
+    enabled: !!facilityId,
+  });
+  const locations = data?.results ?? [];
+
+  if (!facilityId) {
+    return (
+      <div className="p-4 text-center text-sm text-muted-foreground">
+        {t("facility_required_for_location_filter")}
+      </div>
+    );
+  }
+
+  return (
+    <RemoteChoiceList
+      label={t(filter.label)}
+      icon={filter.icon}
+      searchPlaceholder={t("search_locations")}
+      emptyMessage={t("no_locations_found")}
+      choices={locations.map((location) => ({
+        id: location.id,
+        label: location.name,
+        description: getLocationPath(location, " → ", true),
+      }))}
+      selectedId={selected[0]?.id}
+      isLoading={isLoading}
+      onChoose={(id) => {
+        const location = locations.find((l) => l.id === id);
+        if (location) onFilterChange(filter.key, [location]);
       }}
       handleBack={handleBack}
       handleClose={handleClose}
