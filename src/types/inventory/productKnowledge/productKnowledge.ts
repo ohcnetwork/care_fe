@@ -3,6 +3,8 @@ import { Duration } from "@/types/base/duration/duration";
 import { ResourceCategoryRead } from "@/types/base/resourceCategory/resourceCategory";
 import { SlugConfig } from "@/types/base/slug/slugConfig";
 import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
+import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
+import { TFunction } from "i18next";
 
 export enum ProductKnowledgeType {
   medication = "medication",
@@ -107,4 +109,15 @@ export interface ProductKnowledgeUpdate extends Omit<
   slug_value: string;
   facility: string;
   category: string;
+}
+
+/**
+ * The name of a stability duration's unit. UCUM's time units have translated
+ * names; a unit of another terminology is shown by its own name.
+ */
+export function durationUnitName(t: TFunction, unit?: Code | null): string {
+  if (!unit) return "";
+  return unit.system === TERMINOLOGY_SYSTEMS.UCUM
+    ? t(`unit_${unit.code}`, { defaultValue: unit.display })
+    : unit.display;
 }

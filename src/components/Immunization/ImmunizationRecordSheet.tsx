@@ -47,6 +47,7 @@ import UserSelector from "@/components/Common/UserSelector";
 import { LocationSearch } from "@/components/Location/LocationSearch";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import { useValueSetCodes } from "@/hooks/useValueSetCodes";
 
 import mutate from "@/Utils/request/mutate";
 import { Code } from "@/types/base/code/code";
@@ -67,7 +68,8 @@ import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
 import { codingsLabel, doseLabel } from "./immunizationUtils";
 
 const NO_RECOMMENDATION = "none";
-const DEFAULT_DOSE_UNIT: Code = {
+/** Vaccines are dosed in mL, or its namesake in the dosage units' terminology. */
+const PREFERRED_DOSE_UNIT: Code = {
   system: TERMINOLOGY_SYSTEMS.UCUM,
   code: "mL",
   display: "milliliter",
@@ -222,6 +224,11 @@ function ImmunizationRecordForm({
   const user = useAuthUser();
   const isEdit = !!record;
   const schema = useMemo(() => recordSchema(t), [t]);
+  const { defaultCode: defaultDoseUnit } = useValueSetCodes(
+    "system-dosage-units",
+    PREFERRED_DOSE_UNIT,
+  );
+
   const form = useForm<RecordFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -235,7 +242,8 @@ function ImmunizationRecordForm({
       recommendation: recommendation?.id ?? NO_RECOMMENDATION,
       complete_recommendation: true,
       dose_value: record?.dose_quantity?.value ?? "",
-      dose_unit: record?.dose_quantity?.unit ?? DEFAULT_DOSE_UNIT,
+      // Unset until a unit is picked: the default comes from the valueset.
+      dose_unit: record?.dose_quantity?.unit ?? null,
       route: record?.route ?? null,
       site: record?.site ?? null,
       location: defaultLocation ?? null,
@@ -322,7 +330,13 @@ function ImmunizationRecordForm({
   const onSubmit = (values: RecordFormValues) => {
     const administered = values.status !== "not_done";
     const dose = values.dose_value.trim();
-    const unit = values.dose_unit;
+    const unit = values.dose_unit ?? defaultDoseUnit;
+    // Without its units (say, they failed to load), a dose needs a unit
+    // picked: it is not saved without one.
+    if (administered && dose && !unit) {
+      form.setError("dose_unit", { message: t("field_required") });
+      return;
+    }
     const body: ImmunizationWrite = {
       status: values.status,
       code: values.code!,
@@ -611,11 +625,12 @@ function ImmunizationRecordForm({
                         <FormControl>
                           <ValueSetCodeSelect
                             valueSet="system-dosage-units"
-                            value={field.value}
+                            value={field.value ?? defaultDoseUnit}
                             onChange={field.onChange}
                             className="w-full"
                           />
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />

@@ -29,6 +29,11 @@ const vaccine = {
   code: "08",
   display: "Hepatitis B vaccine",
 };
+const milliliter = {
+  system: "http://unitsofmeasure.org",
+  code: "mL",
+  display: "milliliter",
+};
 const disease = {
   system: "http://snomed.info/sct",
   code: "66071002",
@@ -112,10 +117,12 @@ async function routeTerminology(page: Page) {
       const path = new URL(request.url()).pathname;
       if (path === "/api/v1/valueset/expand_slug/") {
         const { slug } = request.postDataJSON() as { slug: string };
+        // The dose unit picker gets a unit; every other picker, the vaccine.
+        const code = slug === "system-dosage-units" ? milliliter : vaccine;
         await route.fulfill({
           json: {
             valueset: { id: faker.string.uuid(), slug },
-            results: [{ ...vaccine, designation: [] }],
+            results: [{ ...code, designation: [] }],
           },
         });
       } else if (request.method() === "GET") {

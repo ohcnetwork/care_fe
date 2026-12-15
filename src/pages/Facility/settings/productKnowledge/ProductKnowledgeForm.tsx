@@ -33,6 +33,7 @@ import { ResourceCategoryPicker } from "@/components/Common/ResourceCategoryPick
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 import { ValueSetCodeSelect } from "@/components/Common/ValueSetCodeSelect";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import { useValueSetCodes } from "@/hooks/useValueSetCodes";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
@@ -43,6 +44,7 @@ import { Code, CodeSchema } from "@/types/base/code/code";
 import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
 import { slugValueSchema } from "@/types/base/slug/schema";
 import {
+  durationUnitName,
   ProductKnowledgeBase,
   ProductKnowledgeCreate,
   ProductKnowledgeStatus,
@@ -51,7 +53,14 @@ import {
   ProductNameTypes,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
+import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
 import { generateSlugValue } from "@/Utils/slug";
+
+const PREFERRED_STABILITY_UNIT: Code = {
+  system: TERMINOLOGY_SYSTEMS.UCUM,
+  code: "d",
+  display: "day",
+};
 
 const createFormSchema = (t: TFunction) => {
   return z.object({
@@ -189,12 +198,10 @@ function ProductKnowledgeFormContent({
   const queryClient = useQueryClient();
   const isEditMode = Boolean(slug);
 
-  // Create default storage guidelines and units
-  const defaultUnitCode: Code = {
-    code: "d",
-    display: "Day",
-    system: "http://unitsofmeasure.org",
-  };
+  // A new storage guideline's stability is in days, or the time units'
+  // namesake of days; in UCUM days until the units load.
+  const { defaultCode: defaultStabilityUnit = PREFERRED_STABILITY_UNIT } =
+    useValueSetCodes("system-time-units", PREFERRED_STABILITY_UNIT);
 
   const formSchema = createFormSchema(t);
 
@@ -692,7 +699,7 @@ function ProductKnowledgeFormContent({
                         note: "",
                         stability_duration: {
                           value: undefined,
-                          unit: defaultUnitCode,
+                          unit: defaultStabilityUnit,
                         },
                       });
                     }}
@@ -775,12 +782,14 @@ function ProductKnowledgeFormContent({
                                       )}
                                       formatLabel={(unit) => (
                                         <span>
-                                          {t(`unit_${unit.code}`, {
-                                            defaultValue: unit.display,
-                                          })}
-                                          <span className="text-sm ml-1 text-gray-500">
-                                            ({unit.code})
-                                          </span>
+                                          {durationUnitName(t, unit)}
+                                          {/* Only UCUM's codes are readable. */}
+                                          {unit.system ===
+                                            TERMINOLOGY_SYSTEMS.UCUM && (
+                                            <span className="text-sm ml-1 text-gray-500">
+                                              ({unit.code})
+                                            </span>
+                                          )}
                                         </span>
                                       )}
                                     />

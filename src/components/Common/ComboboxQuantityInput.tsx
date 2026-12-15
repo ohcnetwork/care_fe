@@ -10,9 +10,17 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 import { InputGroupAddon, InputGroupText } from "@/components/ui/input-group";
-import { useValueSetCodes } from "@/hooks/useValueSetCodes";
+import {
+  useValueSetCodes,
+  useValueSetCodeSearch,
+} from "@/hooks/useValueSetCodes";
 import { cn } from "@/lib/utils";
-import { ValueSetSystem } from "@/types/base/code/code";
+import {
+  Code,
+  codeKey,
+  isSameCode,
+  ValueSetSystem,
+} from "@/types/base/code/code";
 import { DosageQuantity } from "@/types/emr/medicationRequest/medicationRequest";
 import { QuantitySpec } from "@/types/emr/specimenDefinition/specimenDefinition";
 
@@ -27,9 +35,22 @@ interface Props extends Pick<
   autoFocus?: boolean;
   /** The valueset of the units on offer, listed in the valueset's order. */
   unitValueSet?: ValueSetSystem;
-  /** The unit a typed number takes until one is picked; the first unit if unset. */
-  defaultUnitCode?: string;
+  /**
+   * The unit a typed number takes until one is picked. In a valueset of
+   * another terminology, its unit of the same name; else its first unit.
+   * A valueset too long to list has no default: a unit has to be picked.
+   */
+  defaultUnit?: Code;
   className?: string;
+}
+
+const NUMBER = /^\d*\.?\d*$/;
+// A number and the start of a unit's name, such as "2 tab".
+const NUMBER_AND_UNIT = /^(\d*\.?\d*)([^\d.].*)?$/;
+
+/** The number at the start of an input that may go on with a unit's name. */
+function amountOf(input: string) {
+  return NUMBER_AND_UNIT.exec(input)?.[1] ?? "";
 }
 
 export function ComboboxQuantityInput({
@@ -39,7 +60,7 @@ export function ComboboxQuantityInput({
   placeholder,
   autoFocus,
   unitValueSet = "system-dosage-units",
-  defaultUnitCode,
+  defaultUnit: preferredUnit,
   className,
   ...inputProps
 }: Props) {
@@ -48,27 +69,50 @@ export function ComboboxQuantityInput({
   const [inputValue, setInputValue] = React.useState(quantity?.value || "");
   const [selectedUnit, setSelectedUnit] = React.useState(quantity?.unit);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const { codes, isLoading } = useValueSetCodes(unitValueSet);
-  const defaultUnit =
-    codes.find(({ code }) => code === defaultUnitCode) ?? codes[0];
+  const {
+    codes,
+    isLoading,
+    isComplete,
+    defaultCode: defaultUnit,
+  } = useValueSetCodes(unitValueSet, preferredUnit);
+  // A valueset too long to list, such as a whole hierarchy of units, is
+  // searched: the text after the number is the search ("2 tab"). A short
+  // one takes numbers only and lists all its units.
+  const searchesUnits = !isComplete;
+  const amount = searchesUnits ? amountOf(inputValue) : inputValue;
+  const unitSearch = searchesUnits
+    ? inputValue.slice(amount.length).trim()
+    : "";
+  const { codes: foundUnits, isSearching } = useValueSetCodeSearch(
+    unitValueSet,
+    unitSearch,
+    searchesUnits,
+  );
   const currentUnit = selectedUnit ?? defaultUnit;
   // The first option is highlighted, so Enter picks it: list the unit the
   // number has first, so that Enter keeps it. A saved unit stays on offer
   // even when the valueset no longer lists it.
-  const units = currentUnit
-    ? [currentUnit, ...codes.filter(({ code }) => code !== currentUnit.code)]
-    : codes;
-  const showDropdown = /^\d*\.?\d*$/.test(inputValue) && inputValue !== ".";
+  const units = unitSearch
+    ? foundUnits
+    : currentUnit
+      ? [currentUnit, ...codes.filter((unit) => !isSameCode(unit, currentUnit))]
+      : codes;
+  const inputPattern = searchesUnits ? NUMBER_AND_UNIT : NUMBER;
+  const showDropdown = inputPattern.test(inputValue) && inputValue !== ".";
 
   const handleInputChange = (value: string) => {
-    if (disabled || (value !== "" && !/^\d*\.?\d*$/.test(value))) return;
+    if (disabled || !inputPattern.test(value)) return;
     const nextValue = value === "." ? "0." : value;
+    const nextAmount = searchesUnits ? amountOf(nextValue) : nextValue;
     setInputValue(nextValue);
     setOpen(true);
     // Until the units load there is no unit to give the number: it is kept
     // in the input and saved once a unit is picked.
-    if (nextValue === "" || !currentUnit) onChange(null);
-    else onChange({ value: nextValue, unit: currentUnit });
+    if (nextAmount === "" || nextAmount === "." || !currentUnit) {
+      onChange(null);
+      return;
+    }
+    onChange({ value: nextAmount, unit: currentUnit });
   };
 
   React.useEffect(() => {
@@ -79,11 +123,15 @@ export function ComboboxQuantityInput({
   return (
     <div className={cn("w-full", className)}>
       <Combobox<string>
-        items={units.map((unit) => unit.code)}
-        value={selectedUnit?.code ?? null}
+        items={units.map(codeKey)}
+        value={selectedUnit ? codeKey(selectedUnit) : null}
         inputValue={inputValue}
         open={open && showDropdown}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          // A search that picked nothing leaves the number alone.
+          if (!next && unitSearch) setInputValue(amount);
+        }}
         disabled={disabled}
         filter={null}
         autoHighlight
@@ -94,20 +142,21 @@ export function ComboboxQuantityInput({
           )
             handleInputChange(value);
         }}
-        onValueChange={(code) => {
-          const unit = units.find((unit) => unit.code === code);
+        onValueChange={(key) => {
+          const unit = units.find((unit) => codeKey(unit) === key);
           if (!unit) return;
           setSelectedUnit(unit);
+          setInputValue(amount);
           setOpen(false);
           inputRef.current?.focus();
-          if (inputValue.trim() !== "") onChange({ value: inputValue, unit });
+          if (amount.trim() !== "") onChange({ value: amount, unit });
         }}
       >
         <ComboboxInput
           {...inputProps}
           ref={inputRef}
-          inputMode="decimal"
-          pattern="\d*\.?\d*"
+          inputMode={searchesUnits ? "text" : "decimal"}
+          pattern={searchesUnits ? undefined : "\\d*\\.?\\d*"}
           placeholder={placeholder || t("enter_a_number")}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -122,12 +171,12 @@ export function ComboboxQuantityInput({
         </ComboboxInput>
         <ComboboxContent>
           <ComboboxEmpty>
-            {isLoading ? t("loading") : t("no_results_found")}
+            {isLoading || isSearching ? t("loading") : t("no_results_found")}
           </ComboboxEmpty>
           <ComboboxList>
-            {(code: string) => (
-              <ComboboxItem key={code} value={code}>
-                {inputValue} {units.find((unit) => unit.code === code)?.display}
+            {(key: string) => (
+              <ComboboxItem key={key} value={key}>
+                {amount} {units.find((unit) => codeKey(unit) === key)?.display}
               </ComboboxItem>
             )}
           </ComboboxList>

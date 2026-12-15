@@ -29,6 +29,7 @@ import { navigate } from "@/lib/router/navigate";
 import { ProductKnowledgeTags } from "@/pages/Facility/settings/productKnowledge/ProductKnowledgeTags";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
+  durationUnitName,
   PRODUCT_KNOWLEDGE_STATUS_COLORS,
   ProductKnowledgeStatus,
   ProductName,
@@ -265,9 +266,10 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                           </p>
                           <p className="font-medium">
                             {guideline.stability_duration.value}{" "}
-                            {t(
-                              `unit_${guideline.stability_duration.unit?.code}`,
-                            ) || ""}
+                            {durationUnitName(
+                              t,
+                              guideline.stability_duration.unit,
+                            )}
                           </p>
                         </div>
                       </div>
