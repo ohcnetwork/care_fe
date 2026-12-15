@@ -214,8 +214,10 @@ export function SpecimenDefinitionsList({
                             {t(definition.status)}
                           </Badge>
                         </TableCell>
-                        <TableCell className="whitespace-pre-wrap wrap-anywhere">
-                          {definition.description}
+                        <TableCell>
+                          <div className="line-clamp-2 wrap-anywhere">
+                            {definition.description}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-2">

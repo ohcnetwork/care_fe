@@ -122,7 +122,7 @@ function ActivityDefinitionTableRow({
               {definition.title}
             </div>
             {definition.description && (
-              <div className="text-sm text-gray-500 wrap-anywhere">
+              <div className="text-sm text-gray-500 line-clamp-2 wrap-anywhere">
                 {definition.description}
               </div>
             )}
