@@ -4,7 +4,11 @@ import {
   recordRequestUrls,
   waitForListRequest,
 } from "tests/facility/services/helpers";
-import { selectedMultiFilterBar } from "tests/helper/multiFilter";
+import {
+  applyOptionFilter,
+  expectSelectedMultiFilter,
+  selectedMultiFilterBar,
+} from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -49,17 +53,12 @@ test.describe("Inventory list search params", () => {
         PRODUCTS,
         (params) => params.get("status") === "active",
       );
-      await page.getByRole("button", { name: "Filters", exact: true }).click();
-      await page.getByRole("option", { name: "Status", exact: true }).click();
-      await page.getByRole("option", { name: "Active", exact: true }).click();
-      await page.keyboard.press("Escape");
+      await applyOptionFilter(page, /^status$/i, /^active$/i);
       await request;
 
       await expect(page).toHaveURL(/[?&]status=active(&|$)/);
       await expect(page).toHaveURL(/[?&]page=1(&|$)/);
-      await expect(selectedMultiFilterBar(page, /status/i)).toContainText(
-        /active/i,
-      );
+      await expectSelectedMultiFilter(page, /status/i, /active/i);
     });
 
     await test.step("Sort by net content", async () => {
@@ -93,9 +92,7 @@ test.describe("Inventory list search params", () => {
     await page.goto(`${summaryUrl}?status=active&ordering=-net_content`);
     await request;
 
-    await expect(selectedMultiFilterBar(page, /status/i)).toContainText(
-      /active/i,
-    );
+    await expectSelectedMultiFilter(page, /status/i, /active/i);
     await expect(sortSelect(page, "Highest Net Content First")).toBeVisible();
   });
 

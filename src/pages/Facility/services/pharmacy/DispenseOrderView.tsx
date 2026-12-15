@@ -518,12 +518,12 @@ export function DispenseOrderView({
             className="w-64"
           />
           <MultiFilter
+            compact
             selectedFilters={selectedFilters}
             onFilterChange={handleFilterChange}
             onOperationChange={handleOperationChange}
             onClearAll={handleClearAll}
             onClearFilter={handleClearFilter}
-            className="flex flex-row-reverse flex-wrap sm:items-center"
             facilityId={facilityId}
           />
         </div>

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyOptionFilter,
+  expectSelectedMultiFilter,
   selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getAccountId } from "tests/support/accountId";
@@ -28,6 +29,8 @@ const paymentListRequest = (
 
 const statusFilterBar = (page: Page) =>
   selectedMultiFilterBar(page, /payment status/i);
+const expectStatusFilter = (page: Page, value: string | RegExp) =>
+  expectSelectedMultiFilter(page, /payment status/i, value);
 
 test.describe("Payment list search params", () => {
   let facilityId: string;
@@ -53,7 +56,7 @@ test.describe("Payment list search params", () => {
     await request;
 
     await expect(page).toHaveURL(/[?&]status=cancelled(&|$)/);
-    await expect(statusFilterBar(page)).toContainText(/cancelled/i);
+    await expectStatusFilter(page, /cancelled/i);
   });
 
   test("restores the payment status filter from a bookmarked URL", async ({
@@ -66,7 +69,7 @@ test.describe("Payment list search params", () => {
     await page.goto(listUrl({ status: "cancelled" }));
     await request;
 
-    await expect(statusFilterBar(page)).toContainText(/cancelled/i);
+    await expectStatusFilter(page, /cancelled/i);
     await expect(page).toHaveURL(/[?&]status=cancelled(&|$)/);
   });
 

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyOptionFilter,
+  expectSelectedMultiFilter,
   selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getAccountId } from "tests/support/accountId";
@@ -19,6 +20,8 @@ const invoiceRows = (page: Page) =>
 
 const statusFilterBar = (page: Page) =>
   selectedMultiFilterBar(page, /invoice status/i);
+const expectStatusFilter = (page: Page, value: string | RegExp) =>
+  expectSelectedMultiFilter(page, /invoice status/i, value);
 
 async function waitForInvoiceRows(page: Page) {
   await expect(invoiceRows(page).first()).toBeVisible();
@@ -83,14 +86,14 @@ test.describe("Invoice List search params", () => {
     await expect(page).toHaveURL(/[?&]status=issued(&|$)/);
     // A new filter goes back to the first page.
     await expect(page).toHaveURL(/[?&]page=1(&|$)/);
-    await expect(statusFilterBar(page)).toContainText(/issued/i);
+    await expectStatusFilter(page, /issued/i);
     await expectAllRowsWithStatus(page, "Issued");
   });
 
   test("restores the status filter from a bookmarked URL", async ({ page }) => {
     await page.goto(listUrl({ status: "issued" }));
 
-    await expect(statusFilterBar(page)).toContainText(/issued/i);
+    await expectStatusFilter(page, /issued/i);
     await expectAllRowsWithStatus(page, "Issued");
     await expect(page).toHaveURL(/[?&]status=issued(&|$)/);
   });
@@ -190,7 +193,7 @@ test.describe("Account page search params", () => {
     await expect(page).toHaveURL(
       new RegExp(`/account/${accountId}/invoices\\?.*status=draft`),
     );
-    await expect(statusFilterBar(page)).toContainText(/draft/i);
+    await expectStatusFilter(page, /draft/i);
   });
 
   test("keeps a charge item status when the user searches charge items", async ({
