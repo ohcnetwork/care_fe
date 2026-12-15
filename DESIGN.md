@@ -185,7 +185,12 @@ colors:
   cyan:
     "900": "oklch(39.8% 0.07 227.392)"
   yellow:
+    "100": "oklch(97.3% 0.071 103.193)"
     "500": "oklch(79.5% 0.184 86.047)"
+    "900": "oklch(42.1% 0.095 57.708)"
+  blue:
+    "100": "oklch(93.2% 0.032 255.585)"
+    "900": "oklch(37.9% 0.146 265.522)"
 ```
 
 Colour comes from one brand hue on a field of neutral greys.
@@ -323,7 +328,7 @@ typography:
     fontWeight: 600
     lineHeight: 1.25rem
     letterSpacing: 0.025em
-  # CardTitle, DialogTitle (text-base font-semibold)
+  # CardTitle (text-base font-semibold)
   text-base-semibold:
     fontFamily: Figtree Variable
     fontSize: 1rem
@@ -423,6 +428,7 @@ wrap them.
 spacing:
   base: 0.25rem
   "1": 0.25rem
+  "1.5": 0.375rem
   "2": 0.5rem
   "3": 0.75rem
   "4": 1rem
@@ -673,8 +679,11 @@ decelerating curve.
   their clinical form ("120/80 mmHg", "500 mg").
 - **Every string goes through i18next** (`public/locale/en.json`; other
   languages through Crowdin). Never build a sentence from fragments. Use
-  interpolation and plurals (`{{count}} payments selected`), and expect
-  every string to be 40% longer in translation.
+  interpolation and plurals: keys `payments_selected_one` and
+  `payments_selected_other` holding `{{count}}`, called as
+  `t("payments_selected", { count })`. The repo's ESLint warns about any
+  key missing from `en.json`, so add each one. Expect every string to be
+  40% longer in translation.
 
 ## Components
 
@@ -796,23 +805,43 @@ components:
   # TableRow hovers on bg-muted/50 by itself
   table-row-hover:
     backgroundColor: "{colors.muted}"
-  # Badge: rounded-sm border font-medium; md is text-xs px-2
+  # Badge: rounded-sm border font-medium; sm is h-5 px-2, md h-6 px-2.
+  # Each entry is named after the `variant` value you pass. The status
+  # maps use these; the other named hues (indigo, purple, sky…) follow
+  # the same 100 / 900 pattern.
   badge-primary:
     backgroundColor: "{colors.primary-100}"
     textColor: "{colors.primary-900}"
     typography: "{typography.text-xs-medium}"
     rounded: "{rounded.sm}"
-  badge-success:
-    backgroundColor: "{colors.green.100}"
-    textColor: "{colors.green.900}"
+  # `neutral` in CareUI; care_fe's copy also accepts `secondary`, the same
+  # grey, which the existing status maps use.
+  badge-neutral:
+    backgroundColor: "{colors.muted-background}"
+    textColor: "{colors.accent-foreground}"
     typography: "{typography.text-xs-medium}"
     rounded: "{rounded.sm}"
-  badge-warning:
+  badge-blue:
+    backgroundColor: "{colors.blue.100}"
+    textColor: "{colors.blue.900}"
+    typography: "{typography.text-xs-medium}"
+    rounded: "{rounded.sm}"
+  badge-yellow:
+    backgroundColor: "{colors.yellow.100}"
+    textColor: "{colors.yellow.900}"
+    typography: "{typography.text-xs-medium}"
+    rounded: "{rounded.sm}"
+  badge-orange:
     backgroundColor: "{colors.orange.100}"
     textColor: "{colors.orange.900}"
     typography: "{typography.text-xs-medium}"
     rounded: "{rounded.sm}"
-  badge-info:
+  badge-green:
+    backgroundColor: "{colors.green.100}"
+    textColor: "{colors.green.900}"
+    typography: "{typography.text-xs-medium}"
+    rounded: "{rounded.sm}"
+  badge-indigo:
     backgroundColor: "{colors.indigo.100}"
     textColor: "{colors.indigo.900}"
     typography: "{typography.text-xs-medium}"
@@ -820,11 +849,6 @@ components:
   badge-destructive:
     backgroundColor: "{colors.red.100}"
     textColor: "{colors.red.900}"
-    typography: "{typography.text-xs-medium}"
-    rounded: "{rounded.sm}"
-  badge-neutral:
-    backgroundColor: "{colors.muted-background}"
-    textColor: "{colors.accent-foreground}"
     typography: "{typography.text-xs-medium}"
     rounded: "{rounded.sm}"
   # Tooltip: bg-foreground text-background rounded-md px-3 py-1.5 text-xs
@@ -869,7 +893,7 @@ components:
     width: 28rem
   dialog-frame:
     rounded: "{rounded.xl}"
-    padding: "{spacing.1}"
+    padding: "{spacing.1.5}"
   dialog-title:
     typography: "{typography.text-lg-semibold-tight}"
   dialog-description:
@@ -975,30 +999,60 @@ AlertDialog), which is what existing code uses: follow it. A menu
 trigger takes no Tooltip: its `aria-label` names it, and the menu shows
 its labels as soon as it opens.
 
+- **Handlers.** A menu item takes `onClick` (the Radix-style `onSelect`
+  still works). `Select`, `RadioGroup` and `DropdownMenuRadioGroup` take
+  `onValueChange={(value) => …}`. Dialogs, drawers and menus take `open`
+  and `onOpenChange={(open) => …}`.
+- **A menu item that navigates** wraps the link:
+  `<DropdownMenuItem asChild><Link to params>…</Link></DropdownMenuItem>`.
+- **Opening a confirm or a dialog from a menu item or a drawer row:** keep
+  the record in state at the list level (`const [toCancel, setToCancel] =
+useState<Order>()`), and render one controlled `AlertDialog` or `Dialog`
+  outside the rows with `open={Boolean(toCancel)}`. Don't nest a dialog
+  inside a menu item.
+
 **Imports.** Code imports with the `@/` alias (`@/` is `src/`). Paths in
 this document that start with `@src` are design.md references to the
 source files, not import paths. Everything in `@/components/ui/<name>` is
 a named export; the few default exports are marked below.
 
-| What                  | Import                                                                                                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primitives            | `{ Button }`, `{ Badge }`, `{ Skeleton }`, `{ Spinner }`, `{ EmptyState }`… from `@/components/ui/<file>`                                                                                                           |
-| Table                 | `{ Table, TableHeader, TableBody, TableRow, TableHead, TableCell }` from `@/components/ui/table` (`@/components/Common/Table` re-exports the same)                                                                  |
-| List rows             | `{ Item, ItemContent, ItemTitle, ItemDescription, ItemActions }` from `@/components/ui/item`                                                                                                                        |
-| Menus                 | `{ DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem }` from `@/components/ui/dropdown-menu`                               |
-| Confirm               | `{ AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction }` from `@/components/ui/alert-dialog` |
-| Tooltip               | `{ Tooltip, TooltipTrigger, TooltipContent }` from `@/components/ui/tooltip`                                                                                                                                        |
-| Search field          | `{ InputGroup, InputGroupAddon, InputGroupInput }` from `@/components/ui/input-group`                                                                                                                               |
-| Page                  | `Page` (default) from `@/components/Common/Page`                                                                                                                                                                    |
-| URL filters and pages | `useFilters` (default) from `@/hooks/useFilters`                                                                                                                                                                    |
-| Requests              | `query` (default) from `@/Utils/request/query`; `mutate` (default) from `@/Utils/request/mutate`                                                                                                                    |
-| Strings               | `{ useTranslation }` from `react-i18next`; `{ toast }` from `sonner`                                                                                                                                                |
-| Dates                 | `{ formatDateTime }` from `@/Utils/utils`                                                                                                                                                                           |
+| What                  | Import                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primitives            | `{ Button }`, `{ Badge }`, `{ Skeleton }`, `{ Spinner }`, `{ EmptyState }`… from `@/components/ui/<file>`                                                                                                                                                                                                                                                                        |
+| Table                 | `{ Table, TableHeader, TableBody, TableRow, TableHead, TableCell }` from `@/components/ui/table` (`@/components/Common/Table` re-exports the same)                                                                                                                                                                                                                               |
+| List rows             | `{ Item, ItemContent, ItemTitle, ItemDescription, ItemActions }` from `@/components/ui/item`                                                                                                                                                                                                                                                                                     |
+| Menus                 | `{ DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem }` from `@/components/ui/dropdown-menu`                                                                                                                                                                                            |
+| Confirm               | `{ AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction }` from `@/components/ui/alert-dialog`                                                                                                                                                              |
+| Tooltip               | `{ Tooltip, TooltipTrigger, TooltipContent }` from `@/components/ui/tooltip`                                                                                                                                                                                                                                                                                                     |
+| Search field          | `{ InputGroup, InputGroupAddon, InputGroupInput }` from `@/components/ui/input-group`                                                                                                                                                                                                                                                                                            |
+| Page                  | `Page` (default) from `@/components/Common/Page`                                                                                                                                                                                                                                                                                                                                 |
+| URL filters and pages | `useFilters` (default) from `@/hooks/useFilters`                                                                                                                                                                                                                                                                                                                                 |
+| Requests              | `query` (default) from `@/Utils/request/query`; `mutate` (default) from `@/Utils/request/mutate`                                                                                                                                                                                                                                                                                 |
+| Strings               | `{ useTranslation }` from `react-i18next`; `{ toast }` from `sonner`                                                                                                                                                                                                                                                                                                             |
+| Dates                 | `{ formatDateTime }` from `@/Utils/utils`                                                                                                                                                                                                                                                                                                                                        |
+| Dialog                | `{ Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose }` from `@/components/ui/dialog`                                                                                                                                                                                                                                |
+| Drawer                | `{ Drawer, DrawerTrigger, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerBody, DrawerFooter, DrawerClose }` from `@/components/ui/drawer`                                                                                                                                                                                                                    |
+| Forms                 | `{ Form, FormField, FormItem, FormLabel, FormControl, FormMessage }` from `@/components/ui/form`; `{ Input }`, `{ Textarea }`, `{ Select, SelectTrigger, SelectValue, SelectContent, SelectItem }` from `@/components/ui/<file>`                                                                                                                                                 |
+| Page alerts           | `{ Alert, AlertTitle, AlertDescription }` from `@/components/ui/alert`                                                                                                                                                                                                                                                                                                           |
+| Filters               | `MultiFilter` (default) from `@/components/ui/multi-filter/MultiFilter`; `useMultiFilterState` (default) from `@/components/ui/multi-filter/utils/useMultiFilterState`; `{ createFilterConfig }` from `@/components/ui/multi-filter/utils/Utils`; ready-made configs (`dateFilter`, `createdByFilter`, `paymentStatusFilter`…) from `@/components/ui/multi-filter/filterConfigs` |
+| Skeletons             | `{ TableSkeleton, CardListSkeleton }` from `@/components/Common/SkeletonLoading`                                                                                                                                                                                                                                                                                                 |
+| Clinical flags        | `{ PlotFlagChip }` from `@/components/Plots/PlotFlagChip`; `type ReadingFlag` from `@/components/Plots/referenceRange`                                                                                                                                                                                                                                                           |
+| Search schemas        | `{ paginationSearch, searchString, searchEnum, searchDate }` from `@/lib/router/search/fields`; `searchEnum` takes a string array or a TS enum                                                                                                                                                                                                                                   |
+| Class names           | `{ cn }` from `@/lib/utils`                                                                                                                                                                                                                                                                                                                                                      |
 
 **Routing.** Navigation is always a real link, to a route that exists:
 TypeScript checks `to` and `params` against `src/routeTree.gen.ts`, so a
 made-up path fails `tsc`. Don't invent routes; find the page's route in
-`src/routes/`.
+`src/routes/`. A new page needs a route file there: see "Routing" in
+`AGENTS.md` for the file naming and `validateSearch`.
+
+**API routes** are objects in `src/types/<domain>/<domain>Api.ts`
+(`path`, `method`, `TRes: Type<…>()`, and `TBody` when it takes one), next
+to the domain's types and `*_STATUS_COLORS` maps. Look for the existing
+route before adding one. Call it through `query(route, { pathParams,
+queryParams })` in `useQuery`, or `mutate(route, { pathParams })` in
+`useMutation`: `mutate` returns a function that takes the request body
+(pass `undefined` when there is none).
 
 | Need                              | Use                                                                                                           |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -1064,9 +1118,11 @@ important the action is:
   dense desktop tables and toolbars; `lg` and `xl` for a single prominent
   action. Icon-only buttons use `icon` (48/40px), or `icon-sm` (`size-9`)
   and `icon-xs` (`size-8`) in dense desktop rows. They always have an
-  `aria-label`, and (except menu triggers) a Tooltip with the same text
-  for pointer users. Tooltips don't show on touch, so on phones an icon
-  must be self-evident (⋮, ×, chevron) or the button gets a visible label.
+  `aria-label` naming the action and, in a row, the record ("View order for
+  Asha Rao", "More actions for Asha Rao"). The self-evident icons (⋮, ×,
+  the row chevron) need nothing more. Any other icon-only button also gets
+  a Tooltip with the same text, for pointer users. Tooltips don't show on
+  touch, so on phones such a button gets a visible label instead.
 - **Hover and pressed fills come from the variant.** Don't add `hover:`
   classes to a Button. The greys differ a little by variant (`ghost`
   hovers on `muted-background`, `outline` and `tertiary` on `muted`); that's
@@ -1112,8 +1168,12 @@ vertical rules; one horizontal line per row.
   A menu's items render in a portal, but React still bubbles their clicks
   up through the component tree to the row, so a menu item would also
   open the record. Do the same on any cell with a link or a checkbox.
-- **Secondary actions** go in one `ghost` ⋮ DropdownMenu
-  (`EllipsisVertical`), in the same last cell, before the chevron.
+- **The actions cell**, in order: the row's main action if it has one (an
+  `outline` `sm` button with a label, such as "Add result"), then one
+  `ghost` ⋮ DropdownMenu (`EllipsisVertical`) for the secondary actions,
+  then the chevron. Show only the actions the row's status allows; when
+  none apply, leave the ⋮ out rather than showing an empty menu. On phones
+  the main action is the first row of the Drawer.
 - **Cells** hold at most two lines: the value, then a muted detail
   (`text-sm text-muted-foreground`). Text starts at the start edge.
   Numeric values (amounts, quantities, readings), and their header,
@@ -1151,39 +1211,53 @@ acting at once.
 carries a dot, a word and a colour. Use `size="sm"` in table and list rows
 and `md` elsewhere; never `xs` for anything a user must read.
 
-- **Which variant: use the domain's map.** Every record type has a
-  `*_STATUS_COLORS` map in `src/types/…` (for example
-  `DIAGNOSTIC_REPORT_STATUS_COLORS`, `ENCOUNTER_STATUS_COLORS`). Use it;
-  don't choose colours per screen. A new map follows the existing ones:
-  - draft, registered, unknown, not done, ended → `secondary`
+- **Which variant: use the domain's map, exactly.** Every record type has
+  a `*_STATUS_COLORS` map in `src/types/…` (`SERVICE_REQUEST_STATUS_COLORS`,
+  `ENCOUNTER_STATUS_COLORS`…), and some have a `*_PRIORITY_COLORS` map.
+  Pass the map's value as `variant`; never pick or remap colours per
+  screen. The variant names are the ones in Components → `badge-*`:
+  `primary`, `neutral` (the existing maps write it `secondary`; same grey),
+  `destructive`, and the named hues. `success`, `warning` and `info` are
+  not for statuses. A new map follows the existing ones:
+  - draft, registered, unknown, not done, ended → `neutral`
   - planned, preliminary, preparation → `blue`
   - active → `primary`
-  - in progress, partial, on hold → `yellow` / `orange`
+  - in progress, partial, on hold → `yellow`
+  - modified, needs review → `orange`
   - completed, final → `green`
-  - cancelled, stopped, declined, entered in error → `destructive`
-- **When to badge.** If status varies and drives the work (encounters,
-  dispenses, service requests), badge every row. If almost every row has
-  the same status (active payments, final results), show that status as
-  plain `text-muted-foreground` text and badge only the others. Never leave
-  a status cell empty.
+  - cancelled, revoked, stopped, entered in error → `destructive`
+- **When to badge: decide per screen, not per record type.** If one status
+  is what this screen is for, so that nearly every row has it (a queue of
+  active orders, final results, posted payments), show that status as
+  plain `text-muted-foreground` text and badge every other status. Anywhere
+  else, badge every row. Never leave a status cell empty.
+- **Priority** takes its map's variant without `dot`, so it doesn't read as
+  a status. The same rule applies: if most rows are routine, routine is
+  plain text and only the others get a badge.
 
 **Clinical flags** → `@src/components/Plots/PlotFlagChip.tsx`. An abnormal
-or critical observation value always carries a flag: the value, then a chip
-with a glyph and a word ("High", "Critically low"). Use
-`<PlotFlagChip flag={…} />` for observations: its one prop is the
-observation's `ReadingFlag`, and it renders nothing for normal values.
-Anywhere else, build the flag by hand: `inline-flex items-center gap-1
-rounded-sm px-1.5 text-xs`, then `bg-plot-abnormal-surface
-text-plot-abnormal-text font-medium` or `bg-plot-critical-surface
-text-plot-critical-text font-semibold`, holding a glyph and a word. These are real utilities,
-registered in `index.css`. Never flag with colour alone or with an arrow
-alone.
+or critical value always carries a flag: the value, then a chip with a
+glyph and a word ("High", "Critically low"). Use `<PlotFlagChip flag={…} />`
+everywhere, not only for observations: its one prop is a `ReadingFlag`,
+`{ severity: "normal" | "abnormal" | "critical", direction?: "high" |
+"low" }`, which you can build from any comparison with a reference range.
+It renders nothing for a normal value. It draws the glyph (▲ high, ▼ low,
+◆ direction unknown, doubled for critical) and the word, on the
+`plot-abnormal-*` or `plot-critical-*` surface. Never flag with colour
+alone or with an arrow alone.
 
 **Menus and pickers** → `@src/components/ui/dropdown-menu.tsx`. Every list
 popup (action menus, sort, column pickers, select-like choices) uses the
 CareUI DropdownMenu style: rounded panel, 4px inset, rounded items, group
 labels. Don't mix it with flush, edge-to-edge Select lists in the same
-product area. A destructive item is `<DropdownMenuItem variant="destructive">`.
+product area. A destructive item is `<DropdownMenuItem variant="destructive">`,
+last in the menu.
+
+**Sort** is a toolbar DropdownMenu: an `outline` trigger with an
+`ArrowUpDown` icon (`data-icon="inline-start"`) and the current sort as
+its label, holding a `DropdownMenuRadioGroup` of the options. The value is
+the API's `ordering` (`-created_date` for newest first), kept in the URL
+through `useFilters`.
 
 **Overlays.** A _Dialog_ asks one question or holds one short form. A
 _Sheet_ (side panel) holds a longer task beside its context, such as moving
@@ -1193,16 +1267,31 @@ step and names the thing being destroyed.
 
 **Feedback.**
 
-- **Toasts** (`toast` from `sonner`) report the result of an action the
-  user just took: `toast.success(t("…"))`, `toast.error(t("…"))`.
-- **Alerts** report a condition of the page.
-- **Loading the first time:** a `Skeleton` the shape of what's coming, a
-  list skeleton for a list and a table skeleton for a table.
+- **Errors toast by themselves.** Every query and mutation error goes
+  through one global handler (`src/Utils/request/errorHandler.ts`): it
+  shows a toast, shows server validation errors, and handles an expired
+  session. Never call `toast.error` in `onError`, or the user sees it
+  twice. Pass `silent: true` to `query` or `mutate` only when the page
+  shows that error itself. Validate in zod first, so server validation
+  errors stay rare.
+- **Toasts for success** (`toast.success(t("…"))` from `sonner`) report the
+  result of an action the user just took. After a mutation: toast,
+  invalidate the list's query key, then close the dialog.
+- **A list that fails to load** shows `<Alert variant="destructive">` in
+  place of the content, with a "Try again" button (`outline` `sm`) that
+  calls `refetch`. Never fall through to the empty state.
+- **Loading the first time:** `TableSkeleton` and `CardListSkeleton`
+  (`count` rows), each inside the same `@3xl` switch as the table and the
+  list. Use `Skeleton` for anything else, in the shape of what's coming.
 - **Loading the next page, sort or filter:** keep the current data. Use
-  TanStack Query's `placeholderData`, and while `isPlaceholderData` is
-  true, wrap the content in `aria-busy` and `inert`, with
-  `transition-opacity opacity-50 delay-300`. The delay keeps a fast load
-  from flickering.
+  TanStack Query's `placeholderData: keepPreviousData`, and while
+  `isPlaceholderData` is true, set `aria-busy` and `inert` on the content
+  wrapper, classed `transition-opacity aria-busy:opacity-50
+aria-busy:delay-300`. The delay is only on the way out, so a fast load
+  doesn't flicker and new data appears at once.
+- **`query.debounced`** delays every request by 500ms, page and sort
+  included. The repo's list pages use it throughout for their search
+  field; keep to that.
 
 **Empty states** → `@src/components/ui/empty-state.tsx`.
 `<EmptyState icon title description action />`. The icon is a lucide icon
@@ -1213,21 +1302,72 @@ caused the emptiness, the action is "Clear filters" (`tertiary`), not
 
 ### Worked example: a list page
 
-A whole list page in this system, which passes `tsc` and the repo's ESLint
-as written. It shows a URL-backed search, a first-load skeleton, a dimmed
-reload, an empty state, the table/list switch by container width, status
-badges from the domain map, the row link and the pagination. Swap the API,
-the route and the columns; keep the shape. Page-level strings need keys in
-`public/locale/en.json`.
+A whole list page in this system, built on the repo's real service-request
+API, maps and route. It passes `tsc` and the repo's ESLint as written (its
+only warnings are the new translation keys, which a real page adds to
+`en.json`). It shows:
+
+- a URL-backed search, one `MultiFilter` and a sort menu, in a wrapping
+  toolbar;
+- the error alert, the first-load skeletons, the dimmed reload and both
+  empty states;
+- the table and the list, switched by container width;
+- status and priority badges from the domain's maps;
+- the row link, the actions cell with its ⋮ menu, and a single `stopPropagation`;
+- the phone Drawer, and a controlled async confirm opened from either;
+- the pagination.
+
+Swap the API, the route and the columns; keep the shape.
 
 ```tsx
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileText, Search } from "lucide-react";
+import {
+  ArrowUpDown,
+  ChevronRight,
+  CircleDashed,
+  EllipsisVertical,
+  ExternalLink,
+  FlaskConical,
+  Search,
+  XCircle,
+} from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
+import { toast } from "sonner";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   InputGroup,
@@ -1235,7 +1375,10 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Item, ItemContent, ItemTitle } from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
+import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
+import { createFilterConfig } from "@/components/ui/multi-filter/utils/Utils";
+import useMultiFilterState from "@/components/ui/multi-filter/utils/useMultiFilterState";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
   TableBody,
@@ -1247,41 +1390,81 @@ import {
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import Page from "@/components/Common/Page";
+import {
+  CardListSkeleton,
+  TableSkeleton,
+} from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
 
-import { navigate } from "@/lib/router/navigate";
-import { paginationSearch, searchString } from "@/lib/router/search/fields";
-import { DIAGNOSTIC_REPORT_STATUS_COLORS } from "@/types/emr/diagnosticReport/diagnosticReport";
-import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
+import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
+import { navigate } from "@/lib/router/navigate";
+import { searchEnum } from "@/lib/router/search/fields";
+import { serviceRequestListSearch } from "@/lib/router/search/services";
+import {
+  SERVICE_REQUEST_PRIORITY_COLORS,
+  SERVICE_REQUEST_STATUS_COLORS,
+  ServiceRequestReadSpec,
+  Status,
+} from "@/types/emr/serviceRequest/serviceRequest";
+import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 
-// In the real page this lives in src/lib/router/search/, and the route
-// passes the same schema to validateSearch.
-const reportListSearch = z.object({
-  ...paginationSearch,
-  search: searchString(),
+// In a real page the schema lives in src/lib/router/search/ and the route
+// passes it to validateSearch. Here the existing one gains a sort key.
+const SORTS = ["-created_date", "created_date"] as const;
+const ordersSearch = serviceRequestListSearch.extend({
+  ordering: searchEnum(SORTS),
 });
 
-export function ReportList({
-  facilityId,
-  patientId,
-}: {
-  facilityId: string;
-  patientId: string;
-}) {
-  const { t } = useTranslation();
-  const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
-    schema: reportListSearch,
-  });
+const DETAIL =
+  "/facility/$facilityId/service_requests/$serviceRequestId" as const;
 
-  const { data, isLoading, isPlaceholderData } = useQuery({
-    queryKey: ["diagnosticReports", patientId, qParams],
-    queryFn: query.debounced(diagnosticReportApi.listDiagnosticReports, {
-      pathParams: { patient_external_id: patientId },
+export function OrderList({ facilityId }: { facilityId: string }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+    schema: ordersSearch,
+  });
+  const [toCancel, setToCancel] = useState<ServiceRequestReadSpec>();
+  const [inDrawer, setInDrawer] = useState<ServiceRequestReadSpec>();
+
+  // Filters: one MultiFilter. A status filter is a "command" config whose
+  // options come from the record's status enum.
+  const filters = [
+    createFilterConfig(
+      "status",
+      t("status"),
+      "command",
+      Object.values(Status).map((value) => ({ value, label: t(value) })),
+      {
+        mode: "single",
+        getOperations: () => [{ label: "is" }],
+        icon: <CircleDashed className="size-4" />,
+      },
+    ),
+  ];
+  const {
+    selectedFilters,
+    handleFilterChange,
+    handleOperationChange,
+    handleClearAll,
+    handleClearFilter,
+  } = useMultiFilterState(filters, updateQuery, {
+    ...qParams,
+    status: qParams.status ? [qParams.status] : undefined,
+  });
+  const filtered = Boolean(qParams.search || qParams.status);
+
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
+    queryKey: ["serviceRequests", facilityId, qParams],
+    queryFn: query.debounced(serviceRequestApi.listServiceRequest, {
+      pathParams: { facilityId },
       queryParams: {
-        search: qParams.search,
+        patient_name: qParams.search,
+        status: qParams.status,
+        ordering: qParams.ordering ?? "-created_date",
         limit: resultsPerPage,
         offset: ((qParams.page ?? 1) - 1) * resultsPerPage,
       },
@@ -1289,39 +1472,133 @@ export function ReportList({
     placeholderData: keepPreviousData,
   });
 
-  const to =
-    "/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId" as const;
+  // Errors toast globally: only report success here.
+  const { mutate: cancelOrder, isPending: cancelling } = useMutation({
+    mutationFn: (order: ServiceRequestReadSpec) =>
+      mutate(serviceRequestApi.cancelServiceRequest, {
+        pathParams: { facilityId, serviceRequestId: order.id },
+      })(undefined),
+    onSuccess: () => {
+      toast.success(t("order_cancelled"));
+      setToCancel(undefined);
+      queryClient.invalidateQueries({ queryKey: ["serviceRequests"] });
+    },
+  });
+
+  const nameOf = (order: ServiceRequestReadSpec) =>
+    order.encounter.patient.name;
+  const paramsOf = (order: ServiceRequestReadSpec) => ({
+    facilityId,
+    serviceRequestId: order.id,
+  });
+  const canCancel = (order: ServiceRequestReadSpec) =>
+    order.status === Status.draft || order.status === Status.active;
+
+  const statusBadge = (order: ServiceRequestReadSpec) => (
+    <Badge size="sm" dot variant={SERVICE_REQUEST_STATUS_COLORS[order.status]}>
+      {t(order.status)}
+    </Badge>
+  );
+  const priorityBadge = (order: ServiceRequestReadSpec) => (
+    <Badge size="sm" variant={SERVICE_REQUEST_PRIORITY_COLORS[order.priority]}>
+      {t(order.priority)}
+    </Badge>
+  );
 
   return (
-    <Page title={t("reports")}>
-      <div className="flex flex-wrap gap-2">
-        <InputGroup className="w-full sm:max-w-80">
+    <Page title={t("service_requests")}>
+      {/* Toolbar: search, filters, sort. Wraps; no viewport queries. */}
+      <div className="flex flex-wrap items-start gap-2">
+        <InputGroup className="w-full max-w-80">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label={t("search")}
-            placeholder={t("search")}
+            aria-label={t("search_by_patient_name")}
+            placeholder={t("search_by_patient_name")}
             value={qParams.search ?? ""}
             onChange={(e) =>
               updateQuery({ search: e.target.value || undefined })
             }
           />
         </InputGroup>
+        <MultiFilter
+          selectedFilters={selectedFilters}
+          onFilterChange={handleFilterChange}
+          onOperationChange={handleOperationChange}
+          onClearAll={handleClearAll}
+          onClearFilter={handleClearFilter}
+          facilityId={facilityId}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline">
+              <ArrowUpDown data-icon="inline-start" />
+              {t(`sort_${qParams.ordering ?? "-created_date"}`)}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={qParams.ordering ?? "-created_date"}
+              onValueChange={(value) =>
+                updateQuery({ ordering: value as string })
+              }
+            >
+              {SORTS.map((value) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  {t(`sort_${value}`)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div
-        className="@container my-4 transition-opacity delay-300 aria-busy:opacity-50"
+        className="@container my-4 transition-opacity aria-busy:opacity-50 aria-busy:delay-300"
         aria-busy={isPlaceholderData}
         inert={isPlaceholderData}
       >
-        {isLoading ? (
-          <Skeleton className="h-64" />
+        {isError ? (
+          <Alert variant="destructive">
+            <XCircle />
+            <AlertTitle>{t("could_not_load_orders")}</AlertTitle>
+            <AlertDescription>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                {t("try_again")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : isLoading ? (
+          <>
+            <div className="hidden @3xl:block">
+              <TableSkeleton count={8} />
+            </div>
+            <div className="@3xl:hidden">
+              <CardListSkeleton count={6} />
+            </div>
+          </>
         ) : !data?.results.length ? (
           <EmptyState
-            icon={<FileText className="size-6 text-primary" />}
-            title={t("no_reports_found")}
-            description={t("no_reports_found_description")}
+            icon={<FlaskConical className="size-6 text-primary" />}
+            title={t(filtered ? "no_matching_orders" : "no_orders_yet")}
+            description={t(
+              filtered
+                ? "no_matching_orders_description"
+                : "no_orders_yet_description",
+            )}
+            action={
+              filtered ? (
+                <Button
+                  variant="tertiary"
+                  onClick={() =>
+                    updateQuery({ search: undefined, status: undefined })
+                  }
+                >
+                  {t("clear_filters")}
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <>
@@ -1329,106 +1606,117 @@ export function ReportList({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("report")}</TableHead>
+                    <TableHead>{t("patient")}</TableHead>
+                    <TableHead>{t("priority")}</TableHead>
                     <TableHead>{t("status")}</TableHead>
-                    <TableHead>{t("created_on")}</TableHead>
+                    <TableHead>{t("ordered_on")}</TableHead>
                     <TableHead>
                       <span className="sr-only">{t("actions")}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.results.map((report) => {
-                    const params = {
-                      facilityId,
-                      patientId,
-                      diagnosticReportId: report.id,
-                    };
-                    return (
-                      <TableRow
-                        key={report.id}
-                        className="cursor-pointer"
-                        onClick={() => {
-                          if (window.getSelection()?.toString()) return;
-                          navigate({ to, params });
-                        }}
+                  {data.results.map((order) => (
+                    <TableRow
+                      key={order.id}
+                      className="cursor-pointer"
+                      onClick={() => {
+                        if (window.getSelection()?.toString()) return;
+                        navigate({ to: DETAIL, params: paramsOf(order) });
+                      }}
+                    >
+                      <TableCell>
+                        <div className="text-base font-medium">
+                          {nameOf(order)}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          {order.title}
+                        </div>
+                      </TableCell>
+                      <TableCell>{priorityBadge(order)}</TableCell>
+                      <TableCell>{statusBadge(order)}</TableCell>
+                      <TableCell>
+                        {formatDateTime(
+                          order.created_date,
+                          "D MMM YYYY, h:mm A",
+                        )}
+                      </TableCell>
+                      {/* One stopPropagation for the whole cell: menu items
+                          render in a portal but still bubble to the row. */}
+                      <TableCell
+                        className="text-end"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <TableCell className="font-medium">
-                          {report.code?.display ?? report.category.display}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            size="sm"
-                            dot
-                            variant={
-                              DIAGNOSTIC_REPORT_STATUS_COLORS[report.status]
-                            }
-                          >
-                            {t(report.status)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {formatDateTime(
-                            report.created_date,
-                            "D MMM YYYY, h:mm A",
+                        <div className="flex justify-end gap-1">
+                          {canCancel(order) && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("more_actions_for", {
+                                    name: nameOf(order),
+                                  })}
+                                >
+                                  <EllipsisVertical />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onClick={() => setToCancel(order)}
+                                >
+                                  <XCircle />
+                                  {t("cancel_order")}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           )}
-                        </TableCell>
-                        <TableCell
-                          className="text-end"
-                          onClick={(e) => e.stopPropagation()}
-                        >
                           <ButtonLink
                             variant="ghost"
                             size="icon-sm"
-                            to={to}
-                            params={params}
-                            aria-label={t("view")}
+                            to={DETAIL}
+                            params={paramsOf(order)}
+                            aria-label={t("view_order_of", {
+                              name: nameOf(order),
+                            })}
                           >
                             <ChevronRight />
                           </ButtonLink>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </div>
 
             <div className="divide-y rounded-md border @3xl:hidden">
-              {data.results.map((report) => (
-                <Item
-                  key={report.id}
-                  asChild
-                  size="sm"
-                  className="min-h-11 rounded-none border-0"
-                >
-                  <Link
-                    to={to}
-                    params={{
-                      facilityId,
-                      patientId,
-                      diagnosticReportId: report.id,
-                    }}
+              {data.results.map((order) => (
+                <div key={order.id} className="flex items-center">
+                  <Item asChild size="sm" className="min-h-11 rounded-none">
+                    <Link to={DETAIL} params={paramsOf(order)}>
+                      <ItemContent>
+                        <ItemTitle className="text-base">
+                          {nameOf(order)}
+                        </ItemTitle>
+                        <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                          {order.title}
+                          {statusBadge(order)}
+                        </div>
+                      </ItemContent>
+                    </Link>
+                  </Item>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={t("more_actions_for", { name: nameOf(order) })}
+                    onClick={() => setInDrawer(order)}
                   >
-                    <ItemContent>
-                      <ItemTitle className="text-base">
-                        {report.code?.display ?? report.category.display}
-                      </ItemTitle>
-                      <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-                        {formatDateTime(report.created_date, "ddd, D MMM")}
-                        <Badge
-                          size="sm"
-                          dot
-                          variant={
-                            DIAGNOSTIC_REPORT_STATUS_COLORS[report.status]
-                          }
-                        >
-                          {t(report.status)}
-                        </Badge>
-                      </div>
-                    </ItemContent>
-                  </Link>
-                </Item>
+                    <EllipsisVertical />
+                  </Button>
+                </div>
               ))}
             </div>
           </>
@@ -1436,6 +1724,80 @@ export function ReportList({
       </div>
 
       <Pagination totalCount={data?.count ?? 0} />
+
+      {/* Phone: the row's ⋮ opens its actions in a Drawer. */}
+      <Drawer
+        open={Boolean(inDrawer)}
+        onOpenChange={(open) => !open && setInDrawer(undefined)}
+      >
+        <DrawerContent>
+          {inDrawer && (
+            <>
+              <DrawerHeader>
+                <DrawerTitle>{nameOf(inDrawer)}</DrawerTitle>
+              </DrawerHeader>
+              <DrawerBody>
+                <div className="divide-y">
+                  <Link
+                    to={DETAIL}
+                    params={paramsOf(inDrawer)}
+                    className="flex min-h-14 w-full items-center gap-3 px-4 text-start text-base hover:bg-muted"
+                  >
+                    <ExternalLink className="size-5 text-muted-foreground" />
+                    {t("open_order")}
+                  </Link>
+                  {canCancel(inDrawer) && (
+                    <button
+                      type="button"
+                      className="flex min-h-14 w-full items-center gap-3 px-4 text-start text-base text-destructive hover:bg-muted"
+                      onClick={() => {
+                        setToCancel(inDrawer);
+                        setInDrawer(undefined);
+                      }}
+                    >
+                      <XCircle className="size-5" />
+                      {t("cancel_order")}
+                    </button>
+                  )}
+                </div>
+              </DrawerBody>
+            </>
+          )}
+        </DrawerContent>
+      </Drawer>
+
+      {/* The confirm is controlled, so a menu item or a drawer row can open
+          it. Its confirm is a plain Button: AlertDialogAction would close
+          the dialog before the request finishes. */}
+      <AlertDialog
+        open={Boolean(toCancel)}
+        onOpenChange={(open) => !open && !cancelling && setToCancel(undefined)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("cancel_order_title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("cancel_order_description", {
+                name: toCancel && nameOf(toCancel),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling}>
+              {t("keep_order")}
+            </AlertDialogCancel>
+            <Button
+              variant="destructive-solid"
+              disabled={cancelling}
+              focusableWhenDisabled
+              onClick={() => toCancel && cancelOrder(toCancel)}
+            >
+              {cancelling && <Spinner data-icon="inline-start" />}
+              {t("cancel_order")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }
