@@ -84,6 +84,7 @@ import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 
 import { multiply, toNumber } from "@/Utils/decimal";
 import query from "@/Utils/request/query";
+import { PaginatedResponse } from "@/Utils/request/types";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import UserSelector from "@/components/Common/UserSelector";
@@ -104,6 +105,7 @@ import {
   getPaymentTypeLabelKey,
   PAYMENT_RECONCILIATION_METHOD_MAP,
   PAYMENT_RECONCILIATION_STATUS_COLORS,
+  PaymentReconciliationBase,
   PaymentReconciliationRead,
   PaymentReconciliationStatus,
 } from "@/types/billing/paymentReconciliation/paymentReconciliation";
@@ -215,8 +217,20 @@ export default function PaymentsData({
     }
   }, [qParams.created_by]);
 
-  const { data: response, isLoading } = useQuery({
+  const {
+    data: response,
+    isLoading,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: ["payments", accountId, qParams],
+    // A new page, sort or filter keeps the current list (dimmed, below) and
+    // its pagination until it arrives, rather than drop to a skeleton: on a
+    // slow connection that is seconds of a blank list and a jumping page.
+    // Never another account's payments.
+    placeholderData: (
+      previous: PaginatedResponse<PaymentReconciliationBase> | undefined,
+      previousQuery,
+    ) => (previousQuery?.queryKey[1] === accountId ? previous : undefined),
     queryFn: query(paymentReconciliationApi.listPaymentReconciliation, {
       pathParams: { facilityId },
       queryParams: {
@@ -254,6 +268,10 @@ export default function PaymentsData({
     movablePayments.every((payment) => selectedItems.has(payment.id));
 
   const selectedPayments = payments.filter((p) => selectedItems.has(p.id));
+  // On a phone a disabled checkbox can't say why (its tooltip needs a
+  // hover), so the list offers selection only when a payment on the page can
+  // be moved.
+  const showMobileSelection = showSelection && movablePayments.length > 0;
 
   useEffect(() => {
     if (!payments.length) {
@@ -826,7 +844,7 @@ export default function PaymentsData({
           selectedItems.has(payment.id) && "bg-primary/5",
         )}
       >
-        {showSelection && (
+        {showMobileSelection && (
           <div className="flex shrink-0 items-center ps-3">
             {renderCheckbox(payment)}
           </div>
@@ -842,7 +860,10 @@ export default function PaymentsData({
           >
             <ItemContent className="min-w-0 gap-1">
               <div className="flex items-baseline justify-between gap-3 text-base">
-                <span className="truncate font-semibold">
+                {/* Two lines, as in the table: account names share their
+                    start ("Visit account · …"), so one line can hide whose
+                    it is. */}
+                <span className="line-clamp-2 min-w-0 font-semibold wrap-break-word">
                   {hideAccountColumn
                     ? typeLabel(payment)
                     : payment.account?.name}
@@ -862,9 +883,11 @@ export default function PaymentsData({
                   <span className="sr-only">{t("not_counted")}</span>
                 )}
               </div>
-              <div className="flex items-center justify-between gap-3 text-muted-foreground">
-                <span className="truncate">{details}</span>
-                <span className="flex shrink-0 items-center gap-2">
+              {/* A status that doesn't fit beside the invoice and method goes
+                  under them, still at the end, rather than squeeze them. */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                <span className="min-w-0 truncate">{details}</span>
+                <span className="ms-auto flex shrink-0 items-center gap-2">
                   {renderStatus(payment)}
                   {formatTime(dateOf(payment))}
                 </span>
@@ -872,9 +895,11 @@ export default function PaymentsData({
             </ItemContent>
           </Link>
         </Item>
+        {/* CareUI's icon button: 48px on a phone, 40px from md, as every
+            other button. */}
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className="me-1 shrink-0"
           aria-label={[t("more_options"), amountText, payment.account?.name]
             .filter(Boolean)
@@ -891,39 +916,46 @@ export default function PaymentsData({
   };
 
   // The ⋯ drawer: the payment's other details, and where to go from it.
+  // The actions are one group, a line between each, so every row reads as
+  // its own target.
   const detailsItem =
-    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start outline-none hover:bg-muted focus-visible:bg-muted active:bg-soft-background";
+    "flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-start outline-none hover:bg-muted focus-visible:bg-muted active:bg-soft-background";
   const detailsText = (title: string, sub?: ReactNode) => (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="text-base">{title}</span>
-      {sub && <span className="truncate text-muted-foreground">{sub}</span>}
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="text-base font-medium">{title}</span>
+      {sub && (
+        <span className="truncate text-sm text-muted-foreground">{sub}</span>
+      )}
     </span>
   );
+  const detailsIcon = "size-4 shrink-0 text-muted-foreground";
   const detailsChevron = (
-    <ChevronRight
-      aria-hidden="true"
-      className="size-4 shrink-0 text-muted-foreground"
-    />
+    <ChevronRight aria-hidden="true" className={detailsIcon} />
   );
   const closeDetails = () => setDetailsOpen(false);
   const renderDetails = (payment: PaymentReconciliationRead) => {
     const date = dateOf(payment);
     return (
       <>
-        <DrawerHeader className="px-4 pt-2 pb-3 md:p-4">
-          <DrawerTitle className="text-lg">
+        {/* The amount first and largest, whose it is under it, then the
+            rest in a quieter line; the ID is in the copy row below. */}
+        <DrawerHeader className="gap-1 px-4 pt-2 pb-4 md:p-4">
+          <DrawerTitle className="flex flex-col gap-0.5">
             <span
               className={cn(
-                "tabular-nums",
-                isNotCounted(payment) &&
-                  "font-medium text-muted-foreground line-through",
+                "text-2xl tabular-nums",
+                isNotCounted(payment)
+                  ? "font-medium text-muted-foreground line-through"
+                  : "font-semibold",
               )}
             >
               {renderAmount(payment)}
             </span>
-            {` · ${payment.account?.name ?? typeLabel(payment)}`}
+            <span className="line-clamp-2 text-base font-medium wrap-break-word">
+              {payment.account?.name ?? typeLabel(payment)}
+            </span>
           </DrawerTitle>
-          <DrawerDescription className="text-balance">
+          <DrawerDescription>
             {[
               typeLabel(payment),
               date && format(new Date(date), "d MMM, h:mm a"),
@@ -931,14 +963,12 @@ export default function PaymentsData({
             ]
               .filter(Boolean)
               .join(" · ")}
-            {` · ${t("id")} `}
-            <span className="font-mono">{payment.id.slice(0, 8)}</span>
           </DrawerDescription>
           {payment.status !== PaymentReconciliationStatus.active && (
-            <div className="mt-1.5">{renderStatus(payment)}</div>
+            <div className="mt-1">{renderStatus(payment)}</div>
           )}
         </DrawerHeader>
-        <div className="flex flex-col pb-4">
+        <div className="mx-4 mb-4 flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
           <Link
             to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
             params={{ facilityId, paymentReconciliationId: payment.id }}
@@ -982,6 +1012,8 @@ export default function PaymentsData({
               t("copy_payment_id"),
               <span className="font-mono">{payment.id.slice(0, 8)}</span>,
             )}
+            {/* Where the links have their chevron: this row copies. */}
+            <Copy aria-hidden="true" className={detailsIcon} />
           </button>
         </div>
       </>
@@ -991,7 +1023,7 @@ export default function PaymentsData({
   // Each day is one frame: its date heads the payments made on it.
   const mobileList = (
     <div className="flex flex-col gap-4">
-      {showSelection && (
+      {showMobileSelection && (
         // Select all, as the table's header checkbox.
         <div className="flex min-h-11 items-center gap-3 rounded-md border bg-card ps-3">
           <Checkbox
@@ -1133,10 +1165,20 @@ export default function PaymentsData({
           title={t("no_payments")}
           description={t("no_payments_description")}
         />
-      ) : isMobile ? (
-        mobileList
       ) : (
-        desktopTable
+        // The list being replaced: dimmed (after a moment, so a quick load
+        // doesn't flicker) and out of reach, so no stale row is opened or
+        // selected.
+        <div
+          aria-busy={isPlaceholderData}
+          inert={isPlaceholderData}
+          className={cn(
+            "transition-opacity",
+            isPlaceholderData && "opacity-50 delay-300",
+          )}
+        >
+          {isMobile ? mobileList : desktopTable}
+        </div>
       )}
       {response && <Pagination totalCount={response.count} />}
 
