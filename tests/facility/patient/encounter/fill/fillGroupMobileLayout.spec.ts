@@ -110,15 +110,22 @@ test.describe("Group layout on phones", () => {
       // and Pulse rate starts the next row.
       const bloodPressure = await box("blood-pressure");
       const respiratory = await box("respiratory-rate");
+      const pulse = await box("pulse-rate");
       expect(Math.abs(bloodPressure.y - respiratory.y)).toBeLessThanOrEqual(2);
-      expect(respiratory.x).toBeGreaterThan(bloodPressure.x);
+      expect(respiratory.x).toBeGreaterThanOrEqual(
+        bloodPressure.x + bloodPressure.width,
+      );
+      expect(Math.abs(pulse.x - bloodPressure.x)).toBeLessThanOrEqual(2);
+      expect(pulse.y).toBeGreaterThanOrEqual(
+        bloodPressure.y + bloodPressure.height,
+      );
     });
 
     await test.step("a nested group keeps its columns too", async () => {
       const systolic = await box("systolic");
       const diastolic = await box("diastolic");
       expect(Math.abs(systolic.y - diastolic.y)).toBeLessThanOrEqual(2);
-      expect(diastolic.x).toBeGreaterThan(systolic.x);
+      expect(diastolic.x).toBeGreaterThanOrEqual(systolic.x + systolic.width);
     });
   });
 });
