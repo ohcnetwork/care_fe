@@ -17,6 +17,7 @@ import {
   ReactNode,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -182,6 +183,10 @@ export default function PaymentsData({
   const [detailsPayment, setDetailsPayment] =
     useState<PaymentReconciliationRead>();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // Counts the drawer's openings, so a copy that finishes late closes only
+  // the drawer it was started from, not one opened since (even the same
+  // payment's).
+  const detailsSession = useRef(0);
   const [createdBy, setCreatedBy] = useState<UserReadMinimal | undefined>(
     undefined,
   );
@@ -913,6 +918,7 @@ export default function PaymentsData({
             .filter(Boolean)
             .join(", ")}
           onClick={() => {
+            detailsSession.current += 1;
             setDetailsPayment(payment);
             setDetailsOpen(true);
           }}
@@ -1015,7 +1021,11 @@ export default function PaymentsData({
               type="button"
               className={detailsItem}
               onClick={async () => {
-                if (await copyPaymentId(payment.id)) closeDetails();
+                const session = detailsSession.current;
+                const copied = await copyPaymentId(payment.id);
+                if (copied && session === detailsSession.current) {
+                  closeDetails();
+                }
               }}
             >
               {detailsText(
