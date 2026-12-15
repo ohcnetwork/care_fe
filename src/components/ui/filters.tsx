@@ -69,6 +69,7 @@ import { FilterChoiceMark } from "@/components/ui/multi-filter/filterChoiceMark"
 import FilterFooter from "@/components/ui/multi-filter/filterFooter";
 import FilterHeader from "@/components/ui/multi-filter/filterHeader";
 import {
+  FilterDismissContext,
   FilterListHighlightContext,
   FilterMenuItem,
   FilterSurfaceContext,
@@ -1717,6 +1718,14 @@ export function Filters<T = unknown>({
   const summaryButtonRef = useRef<HTMLButtonElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const restoreTriggerFocus = useRef(false);
+  // What the hosted picker does when its popover or drawer is dismissed.
+  const dismissHandler = useRef<(() => void) | null>(null);
+  const registerDismiss = useCallback((handler: () => void) => {
+    dismissHandler.current = handler;
+    return () => {
+      if (dismissHandler.current === handler) dismissHandler.current = null;
+    };
+  }, []);
   const [addFilterOpen, setAddFilterOpen] = useState(false);
   const [menuSearchInput, setMenuSearchInputState] = useState("");
   const [activeMenu, setActiveMenu] = useState<string>("root");
@@ -1975,6 +1984,11 @@ export function Filters<T = unknown>({
   const finishClosingEditor = (open: boolean) => {
     if (!open && editorClosing) setEditingKey(null);
   };
+  // A press outside or a swipe lets the picker keep what it holds unsaved (a
+  // date range left without Apply); Escape discards it.
+  const dismissEditor = (reason: string) => {
+    if (editing && reason !== "escape-key") dismissHandler.current?.();
+  };
   // Back returns to the Active filters list when the editor was opened from
   // it and filters remain; otherwise to the field list.
   const leaveEditor = () => {
@@ -2047,15 +2061,17 @@ export function Filters<T = unknown>({
   const fieldEditor =
     editing &&
     (editing.customRenderer ? (
-      <FilterFieldEditor
-        key={editingKey}
-        render={editing.customRenderer}
-        {...editProps}
-        onBack={leaveEditor}
-        onClose={closeEditor}
-        field={editing}
-        operator={existing?.operator ?? editing.defaultOperator ?? "is"}
-      />
+      <FilterDismissContext.Provider value={registerDismiss}>
+        <FilterFieldEditor
+          key={editingKey}
+          render={editing.customRenderer}
+          {...editProps}
+          onBack={leaveEditor}
+          onClose={closeEditor}
+          field={editing}
+          operator={existing?.operator ?? editing.defaultOperator ?? "is"}
+        />
+      </FilterDismissContext.Provider>
     ) : (
       <>
         {pickerHeader}
@@ -2362,7 +2378,7 @@ export function Filters<T = unknown>({
               // opens, so editing swaps the content without a close and open.
               <Popover
                 open={summaryOpen || (editorOpen && editingFromSummary)}
-                onOpenChange={(open) => {
+                onOpenChange={(open, details) => {
                   if (open) {
                     // Reopened while its picker fades out: show the list.
                     if (editorClosing && editingFromSummary)
@@ -2370,8 +2386,10 @@ export function Filters<T = unknown>({
                     setSummaryOpen(true);
                     return;
                   }
-                  if (editing && editingFromSummary) closeEditor();
-                  else setSummaryOpen(false);
+                  if (editing && editingFromSummary) {
+                    dismissEditor(details.reason);
+                    closeEditor();
+                  } else setSummaryOpen(false);
                 }}
                 onOpenChangeComplete={finishClosingEditor}
               >
@@ -2432,7 +2450,10 @@ export function Filters<T = unknown>({
                       // Pressing Add filter over a picker returns to the
                       // field list; anything else closes.
                       if (details.reason === "trigger-press") openFieldMenu();
-                      else closeEditor();
+                      else {
+                        dismissEditor(details.reason);
+                        closeEditor();
+                      }
                       return;
                     }
                     setAddFilterOpen(false);
@@ -2799,8 +2820,10 @@ export function Filters<T = unknown>({
       {inDrawer && (
         <Drawer
           open={drawerOpen}
-          onOpenChange={(open) => {
-            if (!open) setDrawerOpen(false);
+          onOpenChange={(open, details) => {
+            if (open) return;
+            dismissEditor(details.reason);
+            setDrawerOpen(false);
           }}
           onOpenChangeComplete={(open) => {
             if (open) return;

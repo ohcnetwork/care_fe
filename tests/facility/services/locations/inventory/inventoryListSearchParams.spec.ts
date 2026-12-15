@@ -6,8 +6,8 @@ import {
 } from "tests/facility/services/helpers";
 import {
   applyOptionFilter,
+  expectNoSelectedMultiFilters,
   expectSelectedMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -112,7 +112,7 @@ test.describe("Inventory list search params", () => {
     await request;
 
     await expect(heading(page)).toBeVisible();
-    await expect(selectedMultiFilterBar(page, /status/i)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
     await expect(page).not.toHaveURL(/bogus|page=abc/);
     expect(urls.join("\n")).not.toContain("bogus");
   });

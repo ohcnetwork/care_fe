@@ -14,6 +14,17 @@ function activeFiltersButton(page: Page) {
   return page.getByRole("button", { name: /^filters\b/i });
 }
 
+/**
+ * Checks that a compact toolbar has no filter selected: it shows no Filters
+ * button. Waits for the toolbar first, so one not yet on screen can't pass.
+ */
+export async function expectNoSelectedMultiFilters(page: Page) {
+  await expect(
+    page.getByRole("group", { name: "Filters", exact: true }),
+  ).toBeVisible();
+  await expect(activeFiltersButton(page)).toBeHidden();
+}
+
 /** Opens Active filters, waiting for the toolbar to show the selection. */
 async function openActiveFilters(page: Page) {
   const summary = activeFiltersButton(page);
@@ -50,9 +61,10 @@ export async function clearSelectedMultiFilter(page: Page, label: RegExp) {
   await page.keyboard.press("Escape");
   await openActiveFilters(page);
   const removeFilter = { name: "Remove filter", exact: true };
-  await selectedMultiFilterBar(page, label)
-    .getByRole("button", removeFilter)
-    .click();
+  const bar = selectedMultiFilterBar(page, label);
+  await bar.getByRole("button", removeFilter).click();
+  // Its row goes while Active filters is still open, if other filters remain.
+  await expect(bar).toBeHidden();
   // Active filters stays open while other filters remain: close it and wait
   // until it has gone, or its Add Filter button doubles the toolbar's.
   await page.keyboard.press("Escape");
@@ -101,7 +113,8 @@ export async function applyDateFilterPreset(
   await page.keyboard.press("Escape");
 }
 
-export async function applyCustomDateFilterRange(
+/** Fills a date filter's custom range (YYYY-MM-DD) without applying it. */
+export async function fillCustomDateFilterRange(
   page: Page,
   filterName: RegExp,
   after: string,
@@ -114,6 +127,15 @@ export async function applyCustomDateFilterRange(
   const localFormat = (date: string) => date.split("-").reverse().join("/");
   await dateInputs.first().fill(localFormat(after));
   await dateInputs.nth(1).fill(localFormat(before));
+}
+
+export async function applyCustomDateFilterRange(
+  page: Page,
+  filterName: RegExp,
+  after: string,
+  before: string,
+) {
+  await fillCustomDateFilterRange(page, filterName, after, before);
   await page.getByRole("button", { name: /^apply$/i }).click();
   await page.keyboard.press("Escape");
 }

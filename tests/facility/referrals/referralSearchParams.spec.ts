@@ -2,9 +2,9 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  expectNoSelectedMultiFilters,
   expectSelectedMultiFilter,
   openMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -34,8 +34,6 @@ async function selectReferralStatus(page: Page, status: string) {
   await page.keyboard.press("Escape");
 }
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /^Status$/);
 const expectStatusFilter = (page: Page, value: string | RegExp) =>
   expectSelectedMultiFilter(page, /^Status$/, value);
 
@@ -110,8 +108,7 @@ test.describe("Facility referrals search params", () => {
     expect(params.get("status")).toBeNull();
     expect(params.get("assigned_to_me")).toBeNull();
     expect(params.get("offset")).toBe("0");
-    await expect(statusFilterBar(page)).toBeHidden();
-    await expect(selectedMultiFilterBar(page, /^Assigned to me$/)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
   });
 });
 

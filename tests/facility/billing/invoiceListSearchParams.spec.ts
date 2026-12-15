@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyOptionFilter,
+  expectNoSelectedMultiFilters,
   expectSelectedMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -18,8 +18,6 @@ test.use({ storageState: "tests/.auth/user.json" });
 const invoiceRows = (page: Page) =>
   page.locator('[data-slot="table-body"] [data-slot="table-row"]');
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /invoice status/i);
 const expectStatusFilter = (page: Page, value: string | RegExp) =>
   expectSelectedMultiFilter(page, /invoice status/i, value);
 
@@ -134,7 +132,7 @@ test.describe("Invoice List search params", () => {
       // The router drops the invalid values when the page loads.
       await expect(page).not.toHaveURL(/status=|page=abc/);
       await waitForInvoiceRows(page);
-      await expect(statusFilterBar(page)).toBeHidden();
+      await expectNoSelectedMultiFilters(page);
     });
 
     await test.step("Keeps them out on the next filter change", async () => {
@@ -161,7 +159,7 @@ test.describe("Invoice List search params", () => {
     await page.goto(listUrl());
     await waitForInvoiceRows(page);
 
-    await expect(statusFilterBar(page)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
     await expect(page).not.toHaveURL(/status=/);
   });
 });

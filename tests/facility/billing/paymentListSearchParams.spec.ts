@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyOptionFilter,
+  expectNoSelectedMultiFilters,
   expectSelectedMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -27,8 +27,6 @@ const paymentListRequest = (
     );
   });
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /payment status/i);
 const expectStatusFilter = (page: Page, value: string | RegExp) =>
   expectSelectedMultiFilter(page, /payment status/i, value);
 
@@ -85,7 +83,7 @@ test.describe("Payment list search params", () => {
     expect(params.get("status")).toBeNull();
     expect(params.get("method")).toBeNull();
     expect(params.get("offset")).toBe("0");
-    await expect(statusFilterBar(page)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
     await expect(page).toHaveURL(/[?&]page=1(&|$)/);
     await expect(page).not.toHaveURL(/bogus|page=abc/);
   });

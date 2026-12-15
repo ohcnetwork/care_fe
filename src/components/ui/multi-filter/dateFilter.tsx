@@ -293,11 +293,9 @@ export function DateFilterButton({
       <CalendarDays />
       <span className={hasDate ? "sr-only" : undefined}>{t(filter.label)}</span>
       {hasDate && (
-        <SelectedDateBadge
-          filter={filter}
-          selected={selected}
-          interactive={false}
-        />
+        <span className="block min-w-0 truncate whitespace-nowrap">
+          {dateRangeSummary(selected, filter, t)}
+        </span>
       )}
     </Button>
   );
@@ -361,9 +359,7 @@ export function dateRangeLabel(
     selected.from && selected.to && isSameDay(selected.from, selected.to);
   const presentDate = isSameDate ? selected.from : selected.from || selected.to;
 
-  const preset = (filter.meta as DateFilterMeta)?.presetOptions?.find(
-    (option) => isSameDateRange(selected, option.getDateRange()),
-  );
+  const preset = findDatePreset(selected, filter);
   if (preset) return t(preset.label, { count: preset.count });
   if (selected.from && selected.to && !isSameDate) {
     const needsYear = selected.from.getFullYear() !== selected.to.getFullYear();
@@ -372,6 +368,34 @@ export function dateRangeLabel(
       .join(" - ");
   }
   return presentDate ? format(presentDate, "d MMM yyyy") : "";
+}
+
+const findDatePreset = (selected: FilterDateRange, filter: FilterConfig) =>
+  (filter.meta as DateFilterMeta)?.presetOptions?.find((option) =>
+    isSameDateRange(selected, option.getDateRange()),
+  );
+
+/**
+ * A date range where no operator shows beside it (the compact toolbar's
+ * summary, the date button): its label, or for a custom range with one end
+ * "On or after" or "On or before" the date, as the range picker words it,
+ * with the year only when it isn't this year, as a range's dates show it.
+ */
+export function dateRangeSummary(
+  selected: FilterDateRange,
+  filter: FilterConfig,
+  t: TFunction,
+): string {
+  const hasFrom = !!selected.from && isValid(selected.from);
+  const hasTo = !!selected.to && isValid(selected.to);
+  const date = hasFrom ? selected.from : hasTo ? selected.to : undefined;
+  if (!date || hasFrom === hasTo || findDatePreset(selected, filter)) {
+    return dateRangeLabel(selected, filter, t);
+  }
+  const thisYear = date.getFullYear() === new Date().getFullYear();
+  return t(hasFrom ? "date_range_on_or_after" : "date_range_on_or_before", {
+    date: format(date, thisYear ? "d MMM" : "d MMM yy"),
+  });
 }
 
 export const SelectedDateBadge = ({
