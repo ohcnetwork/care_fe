@@ -1334,6 +1334,7 @@
   "copy_last_source_earlier_encounter": "Submitted by {{name}} in an earlier encounter.",
   "copy_link": "Copy link",
   "copy_payment_id": "Copy payment ID",
+  "copy_payment_id_failed": "Couldn't copy the payment ID",
   "copy_requester_to_all": "Apply this requester to all medications",
   "copy_token_securely": "Copy and store this token securely. You won't be able to see it again.",
   "could_not_load_appointments": "Could not load your appointments.",

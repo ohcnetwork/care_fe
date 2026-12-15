@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Drawer,
+  DrawerBody,
   DrawerContent,
   DrawerDescription,
   DrawerHeader,
@@ -399,9 +400,16 @@ export default function PaymentsData({
       params: { facilityId, paymentReconciliationId: payment.id },
     });
 
-  const copyPaymentId = (id: string) => {
-    navigator.clipboard.writeText(id);
-    toast.success(t("copied_to_clipboard"));
+  /** Copies the ID, and says whether it was copied. */
+  const copyPaymentId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast.success(t("copied_to_clipboard"));
+      return true;
+    } catch {
+      toast.error(t("copy_payment_id_failed"));
+      return false;
+    }
   };
 
   /** Cancelled and entered-in-error payments don't count towards totals. */
@@ -968,54 +976,57 @@ export default function PaymentsData({
             <div className="mt-1">{renderStatus(payment)}</div>
           )}
         </DrawerHeader>
-        <div className="mx-4 mb-4 flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
-          <Link
-            to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
-            params={{ facilityId, paymentReconciliationId: payment.id }}
-            onClick={closeDetails}
-            className={detailsItem}
-          >
-            {detailsText(t("open_payment"))}
-            {detailsChevron}
-          </Link>
-          {!hideAccountColumn && payment.account && (
+        {/* Scrolls under the header when the drawer is short (a phone on its
+            side), so the lower actions stay in reach. */}
+        <DrawerBody className="pt-0">
+          <div className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
             <Link
-              to="/facility/$facilityId/billing/account/$accountId"
-              params={{ facilityId, accountId: payment.account.id }}
+              to="/facility/$facilityId/billing/payments/$paymentReconciliationId"
+              params={{ facilityId, paymentReconciliationId: payment.id }}
               onClick={closeDetails}
               className={detailsItem}
             >
-              {detailsText(t("open_account"), payment.account.name)}
+              {detailsText(t("open_payment"))}
               {detailsChevron}
             </Link>
-          )}
-          {payment.target_invoice && (
-            <Link
-              to="/facility/$facilityId/billing/invoices/$invoiceId"
-              params={{ facilityId, invoiceId: payment.target_invoice.id }}
-              onClick={closeDetails}
-              className={detailsItem}
-            >
-              {detailsText(t("open_invoice"), payment.target_invoice.number)}
-              {detailsChevron}
-            </Link>
-          )}
-          <button
-            type="button"
-            className={detailsItem}
-            onClick={() => {
-              copyPaymentId(payment.id);
-              closeDetails();
-            }}
-          >
-            {detailsText(
-              t("copy_payment_id"),
-              <span className="font-mono">{payment.id.slice(0, 8)}</span>,
+            {!hideAccountColumn && payment.account && (
+              <Link
+                to="/facility/$facilityId/billing/account/$accountId"
+                params={{ facilityId, accountId: payment.account.id }}
+                onClick={closeDetails}
+                className={detailsItem}
+              >
+                {detailsText(t("open_account"), payment.account.name)}
+                {detailsChevron}
+              </Link>
             )}
-            {/* Where the links have their chevron: this row copies. */}
-            <Copy aria-hidden="true" className={detailsIcon} />
-          </button>
-        </div>
+            {payment.target_invoice && (
+              <Link
+                to="/facility/$facilityId/billing/invoices/$invoiceId"
+                params={{ facilityId, invoiceId: payment.target_invoice.id }}
+                onClick={closeDetails}
+                className={detailsItem}
+              >
+                {detailsText(t("open_invoice"), payment.target_invoice.number)}
+                {detailsChevron}
+              </Link>
+            )}
+            <button
+              type="button"
+              className={detailsItem}
+              onClick={async () => {
+                if (await copyPaymentId(payment.id)) closeDetails();
+              }}
+            >
+              {detailsText(
+                t("copy_payment_id"),
+                <span className="font-mono">{payment.id.slice(0, 8)}</span>,
+              )}
+              {/* Where the links have their chevron: this row copies. */}
+              <Copy aria-hidden="true" className={detailsIcon} />
+            </button>
+          </div>
+        </DrawerBody>
       </>
     );
   };
@@ -1138,9 +1149,12 @@ export default function PaymentsData({
           <span className="text-sm font-medium">
             {selectedItems.size} {t("items_selected")}
           </span>
+          {/* Not while the next page loads: the selection is checked
+              against it when it arrives. */}
           <Button
             variant="outline"
             size="sm"
+            disabled={isPlaceholderData}
             onClick={() => setIsChangeAccountOpen(true)}
           >
             <ArrowRightLeft className="size-4 mr-2" />
@@ -1149,6 +1163,7 @@ export default function PaymentsData({
           <Button
             variant="ghost"
             size="sm"
+            disabled={isPlaceholderData}
             onClick={() => setSelectedItems(new Set())}
           >
             {t("clear_selection")}
