@@ -143,7 +143,7 @@ export function SpecimenDefinitionsList({
                 className="w-full pl-10"
               />
             </div>
-            <div className="flex flex-row gap-4 flex-wrap overflow-x-auto">
+            <div className="flex flex-row gap-4 flex-wrap">
               <FilterSelect
                 value={qParams.status || ""}
                 onValueChange={(value) => updateQuery({ status: value })}
