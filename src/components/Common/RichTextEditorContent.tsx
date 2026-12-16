@@ -26,6 +26,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ReportImageContext } from "@/components/Common/reportImageContext";
+import { reportImagePlugin } from "@/components/Common/ReportImagePlugin";
 import type { RichTextEditorProps } from "@/components/Common/RichTextEditor";
 import { RichTextEditorToolbar } from "@/components/Common/RichTextEditorToolbar";
 import { Textarea } from "@/components/ui/textarea";
@@ -198,6 +200,7 @@ export default function RichTextEditorContent({
   label,
   placeholder,
   disabled = false,
+  reportImages,
 }: RichTextEditorProps) {
   const { t } = useTranslation();
   const editor = useRef<MDXEditorMethods>(null);
@@ -277,44 +280,47 @@ export default function RichTextEditorContent({
       data-disabled={disabled || undefined}
       className="rounded-lg border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-primary-600 focus-within:ring-3 focus-within:ring-primary-100 data-disabled:cursor-not-allowed data-disabled:bg-muted motion-reduce:transition-none"
     >
-      <MDXEditor
-        ref={editor}
-        markdown={initialValue}
-        onChange={(markdown, initialMarkdownNormalize) => {
-          if (disabled || initialMarkdownNormalize) return;
-          lastValue.current = markdown;
-          onChange(markdown);
-        }}
-        onError={() => setHasParseError(true)}
-        readOnly={disabled}
-        suppressHtmlProcessing
-        translation={(key, defaultValue, interpolations) =>
-          key === "contentArea.editableMarkdown"
-            ? label
-            : t(`rich_text_editor.${key}`, {
-                defaultValue,
-                ...interpolations,
-              })
-        }
-        className="font-sans! [--font-body:var(--font-sans)]"
-        // Like Textarea: 16px text on a phone, so iOS does not zoom; 14px from
-        // md. It starts at about three lines and grows to 320px, then scrolls.
-        contentEditableClassName={cn(
-          "prose prose-base max-h-80 min-h-20 max-w-none overflow-y-auto px-3! py-2! text-foreground wrap-break-word focus:outline-none md:prose-sm prose-p:my-2 prose-li:my-0 prose-ul:my-2 prose-ol:my-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0",
-          placeholderClassName,
-        )}
-        toMarkdownOptions={{ bullet: "-" }}
-        plugins={[
-          headingsPlugin(),
-          listsPlugin(),
-          quotePlugin(),
-          linkPlugin(),
-          thematicBreakPlugin(),
-          markdownShortcutPlugin(),
-          careToolbarPlugin(),
-          notePlaceholderPlugin({ text: placeholder }),
-        ]}
-      />
+      <ReportImageContext.Provider value={reportImages ?? null}>
+        <MDXEditor
+          ref={editor}
+          markdown={initialValue}
+          onChange={(markdown, initialMarkdownNormalize) => {
+            if (disabled || initialMarkdownNormalize) return;
+            lastValue.current = markdown;
+            onChange(markdown);
+          }}
+          onError={() => setHasParseError(true)}
+          readOnly={disabled}
+          suppressHtmlProcessing
+          translation={(key, defaultValue, interpolations) =>
+            key === "contentArea.editableMarkdown"
+              ? label
+              : t(`rich_text_editor.${key}`, {
+                  defaultValue,
+                  ...interpolations,
+                })
+          }
+          className="font-sans! [--font-body:var(--font-sans)]"
+          // Like Textarea: 16px text on a phone, so iOS does not zoom; 14px from
+          // md. It starts at about three lines and grows to 320px, then scrolls.
+          contentEditableClassName={cn(
+            "prose prose-base max-h-80 min-h-20 max-w-none overflow-y-auto px-3! py-2! text-foreground wrap-break-word focus:outline-none md:prose-sm prose-p:my-2 prose-li:my-0 prose-ul:my-2 prose-ol:my-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+            placeholderClassName,
+          )}
+          toMarkdownOptions={{ bullet: "-" }}
+          plugins={[
+            ...(reportImages ? [reportImagePlugin()] : []),
+            headingsPlugin(),
+            listsPlugin(),
+            quotePlugin(),
+            linkPlugin(),
+            thematicBreakPlugin(),
+            markdownShortcutPlugin(),
+            careToolbarPlugin(),
+            notePlaceholderPlugin({ text: placeholder }),
+          ]}
+        />
+      </ReportImageContext.Provider>
     </div>
   );
 }

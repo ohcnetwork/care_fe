@@ -68,6 +68,9 @@ import { Separator } from "@/components/ui/separator";
 import { Toggle } from "@/components/ui/toggle";
 import { TooltipComponent } from "@/components/ui/tooltip";
 
+import { ReportImagePicker } from "@/components/Common/ReportImagePicker";
+import { useIncomingReportImage } from "@/components/Common/useIncomingReportImage";
+
 /** A paragraph, a quote, or a heading of a level. */
 type TextStyle =
   "paragraph" | "quote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
@@ -132,6 +135,7 @@ interface Choice {
 }
 
 export function RichTextEditorToolbar() {
+  useIncomingReportImage();
   const { t } = useTranslation();
   const [
     activeEditor,
@@ -466,6 +470,7 @@ export function RichTextEditorToolbar() {
             inTable,
           ),
         )}
+        <ReportImagePicker />
         <span className="flex-1" />
         <ToolbarPrimitive.Button
           render={<Button type="button" variant="ghost" size="sm" />}
@@ -506,6 +511,7 @@ export function RichTextEditorToolbar() {
             disabled: !canRedo,
             mobile: true,
           })}
+          <ReportImagePicker compact />
           {iconButton(
             t("rich_text_clear_formatting"),
             RemoveFormatting,
