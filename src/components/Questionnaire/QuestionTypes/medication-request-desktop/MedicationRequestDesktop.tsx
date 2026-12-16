@@ -4,6 +4,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -74,6 +75,9 @@ interface MedicationRequestDesktopProps {
   note?: ReactNode;
   /** Left of the requester row: what opens the prescription note. */
   noteToggle?: ReactNode;
+  /** A row the form added (from history or a template) to make active, with
+   *  its first dose focused. A new object asks again for the same row. */
+  focusRow?: { index: number } | null;
   /** Adds a medicine and returns its index. */
   onAddProduct: (product: ProductKnowledgeBase) => number;
   onAddCode: (code: Code) => number;
@@ -180,6 +184,7 @@ export function MedicationRequestDesktop({
   addPlaceholder,
   note,
   noteToggle,
+  focusRow,
   onAddProduct,
   onAddCode,
   onUpdate,
@@ -309,6 +314,10 @@ export function MedicationRequestDesktop({
     activate(index);
     pendingFocus.current = doseId(index, step);
   };
+  const focusAddedRow = useEffectEvent((index: number) => focusDose(index, 0));
+  useEffect(() => {
+    if (focusRow) focusAddedRow(focusRow.index);
+  }, [focusRow]);
 
   // Checked again on adding: Add again runs from a toast, which can outlast
   // the form being enabled.

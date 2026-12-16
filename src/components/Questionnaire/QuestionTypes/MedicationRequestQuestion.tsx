@@ -241,6 +241,16 @@ function findFirstCopiedPeriodIssue(
   );
 }
 
+/** Where to take the prescriber after copies are appended at `start`: the
+ *  first copy whose dates need them, else the latest one added. */
+function copiedRowToReview(
+  start: number,
+  copies: MedicationRequestCreate[],
+): number {
+  const issue = findFirstCopiedPeriodIssue(copies);
+  return start + (issue >= 0 ? issue : copies.length - 1);
+}
+
 export function validateMedicationRequestQuestion(
   values: MedicationRequestCreate[],
   questionId: string,
@@ -786,6 +796,16 @@ export function MedicationRequestQuestion({
     return newMedications.length - 1;
   };
 
+  // Copies from history or a template arrive here, not through the add
+  // picker: open that card on a phone, make the row active on a desktop.
+  const [focusRow, setFocusRow] = useState<{ index: number } | null>(null);
+  const showCopiedRow = (index: number) => {
+    setExpandedMedicationIndex(index);
+    // Only the desktop table reads it: kept off a phone, so a later switch
+    // to the table does not jump to a row added long before.
+    if (!isMobile) setFocusRow({ index });
+  };
+
   const handleAddHistoricalMedications = (
     selected: (MedicationRequestRead | MedicationStatementRead)[],
   ) => {
@@ -856,12 +876,7 @@ export function MedicationRequestQuestion({
       ],
       questionnaireResponse.question_id,
     );
-    // Open the first copy whose dates need the prescriber: on a phone,
-    // only the expanded card shows its fields.
-    setExpandedMedicationIndex(
-      medications.length +
-        Math.max(findFirstCopiedPeriodIssue(medicationRequests), 0),
-    );
+    showCopiedRow(copiedRowToReview(medications.length, medicationRequests));
   };
 
   const handleRemoveMedication = (index: number) => {
@@ -1008,14 +1023,8 @@ export function MedicationRequestQuestion({
         }),
       );
 
-      // Open the first one whose copied dates need the prescriber: on a
-      // phone, only the expanded card shows its fields.
-      setExpandedMedicationIndex(
-        medications.length +
-          Math.max(
-            findFirstCopiedPeriodIssue(medicationsWithProductKnowledge),
-            0,
-          ),
+      showCopiedRow(
+        copiedRowToReview(medications.length, medicationsWithProductKnowledge),
       );
     } catch (error) {
       toast.error(t("failed_to_apply_template"));
@@ -1421,6 +1430,7 @@ export function MedicationRequestQuestion({
           addPlaceholder={addMedicationPlaceholder}
           note={prescriptionNoteField}
           noteToggle={prescriptionNoteToggle}
+          focusRow={focusRow}
           onAddProduct={handleAddProductMedication}
           onAddCode={handleAddMedication}
           onUpdate={handleUpdateMedication}
