@@ -136,6 +136,9 @@ export default function PdfView({ url, onError, ref }: PdfViewProps) {
   return (
     <Document
       file={url}
+      // Report load errors through onLoadError instead of throwing them to
+      // the page's error boundary.
+      suspense={false}
       onLoadSuccess={(pdf) => setNumPages(pdf.numPages)}
       onLoadError={onError}
       onSourceError={onError}

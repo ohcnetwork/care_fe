@@ -260,6 +260,33 @@ test.describe("File viewer", () => {
     });
   });
 
+  test("shows a retry, not a broken page, when a PDF can't be loaded", async ({
+    page,
+  }) => {
+    const name = uniqueName("viewer-broken");
+
+    await test.step("Upload a PDF, then make storage fail", async () => {
+      await uploadPatientFile(page, FILE_FIXTURES.pdf, name);
+      // Signed storage reads carry an S3 signature; fail every one of them.
+      await page.route(/X-Amz-Signature/, (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ status: 500, body: "" })
+          : route.fallback(),
+      );
+      await openInViewer(page, name, "pdf");
+    });
+
+    await test.step("Verify the viewer offers a retry", async () => {
+      const viewer = fileViewer(page, `${name}.pdf`);
+      await expect(
+        viewer.getByRole("heading", { name: "Couldn't load this file" }),
+      ).toBeVisible({ timeout: 15000 });
+      await expect(
+        viewer.getByRole("button", { name: "Try Again" }),
+      ).toBeVisible();
+    });
+  });
+
   test("shows a PDF with its page count and zoom tools", async ({ page }) => {
     const name = uniqueName("viewer-pdf");
 
