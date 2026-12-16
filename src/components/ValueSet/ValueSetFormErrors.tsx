@@ -63,7 +63,7 @@ export function ValueSetFormErrors({
                   <Button
                     variant="tertiary"
                     type="button"
-                    className="h-auto p-0 whitespace-normal text-left cursor-pointer text-left"
+                    className="h-auto p-0 whitespace-normal text-left cursor-pointer text-red-700 dark:text-red-300"
                     onClick={() => onFocusIssue(issue)}
                   >
                     {issueLabel(issue)}: {issue.message}
