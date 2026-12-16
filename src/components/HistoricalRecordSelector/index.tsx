@@ -520,9 +520,9 @@ export function HistoricalRecordSelector<T extends BaseRecord>({
                 recordsData.count >
                   (state.currentOffset[activeType] || 0) + LIMIT ? (
                 <Button
-                  variant="ghost"
+                  variant="tertiary"
                   onClick={handleLoadMore}
-                  className="font-semibold underline justify-start"
+                  className="font-semibold justify-start"
                 >
                   {t("load_more")}
                 </Button>
@@ -539,8 +539,8 @@ export function HistoricalRecordSelector<T extends BaseRecord>({
           </div>
           <div className="flex gap-2">
             <Button
-              variant="ghost"
-              className="font-semibold underline"
+              variant="tertiary"
+              className="font-semibold"
               onClick={handleClose}
             >
               {t("cancel")}
