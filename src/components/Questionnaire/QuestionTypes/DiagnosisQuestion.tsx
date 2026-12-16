@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -87,6 +87,20 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
   };
 }
 
+/**
+ * Oldest onset first; one without an onset counts as now. Applied to the
+ * diagnoses as they load, never while they're edited, so a changed onset
+ * doesn't move its row: it takes its place once saved and loaded again.
+ */
+function sortByOnset(diagnoses: DiagnosisRequest[]): DiagnosisRequest[] {
+  const now = Date.now();
+  const time = (diagnosis: DiagnosisRequest) =>
+    diagnosis.onset?.onset_datetime
+      ? new Date(diagnosis.onset.onset_datetime).getTime()
+      : now;
+  return [...diagnoses].sort((a, b) => time(a) - time(b));
+}
+
 function checkForDuplicateDiagnosis(
   existingDiagnoses: DiagnosisRequest[],
   newDiagnosis: Pick<DiagnosisRequest, "code"> | Code,
@@ -119,20 +133,9 @@ export function DiagnosisQuestion({
     "encounter_diagnosis",
   );
 
-  // Sort diagnoses by date
-  const sortedDiagnoses = useMemo(() => {
-    const diagnoses =
-      (questionnaireResponse.values?.[0]?.value as DiagnosisRequest[]) || [];
-    return [...diagnoses].sort((a, b) => {
-      const dateA = a.onset?.onset_datetime
-        ? new Date(a.onset.onset_datetime)
-        : new Date();
-      const dateB = b.onset?.onset_datetime
-        ? new Date(b.onset.onset_datetime)
-        : new Date();
-      return dateA.getTime() - dateB.getTime();
-    });
-  }, [questionnaireResponse.values]);
+  // In the order they're held: sorted as they load, not as they're edited.
+  const diagnoses =
+    (questionnaireResponse.values?.[0]?.value as DiagnosisRequest[]) || [];
   const { data: patientDiagnoses } = useQuery({
     queryKey: ["diagnoses", patientId, encounterId],
     queryFn: query(diagnosisApi.listDiagnosis, {
@@ -157,7 +160,9 @@ export function DiagnosisQuestion({
         [
           {
             type: "diagnosis",
-            value: patientDiagnoses.results.map(convertToDiagnosisRequest),
+            value: sortByOnset(
+              patientDiagnoses.results.map(convertToDiagnosisRequest),
+            ),
           },
         ],
         questionnaireResponse.question_id,
@@ -170,7 +175,7 @@ export function DiagnosisQuestion({
   }, [patientDiagnoses]);
 
   const handleCodeSelect = (code: Code) => {
-    if (checkForDuplicateDiagnosis(sortedDiagnoses, code, t)) return false;
+    if (checkForDuplicateDiagnosis(diagnoses, code, t)) return false;
 
     const draft = {
       ...DIAGNOSIS_INITIAL_VALUE,
@@ -183,7 +188,7 @@ export function DiagnosisQuestion({
 
   const addNewDiagnosis = (code: Code, draft: Partial<DiagnosisRequest>) => {
     const newDiagnoses = [
-      ...sortedDiagnoses,
+      ...diagnoses,
       {
         ...draft,
         code,
@@ -203,10 +208,10 @@ export function DiagnosisQuestion({
   };
 
   const handleRemoveDiagnosis = (index: number) => {
-    const diagnosis = sortedDiagnoses[index];
+    const diagnosis = diagnoses[index];
     if (diagnosis.id) {
       // For existing records, update verification status to entered_in_error
-      const newDiagnoses = sortedDiagnoses.map((d, i) =>
+      const newDiagnoses = diagnoses.map((d, i) =>
         i === index
           ? {
               ...d,
@@ -226,7 +231,7 @@ export function DiagnosisQuestion({
       );
     } else {
       // For new records, remove them completely
-      const newDiagnoses = sortedDiagnoses.filter((_, i) => i !== index);
+      const newDiagnoses = diagnoses.filter((_, i) => i !== index);
       updateQuestionnaireResponseCB(
         [
           {
@@ -243,7 +248,7 @@ export function DiagnosisQuestion({
     index: number,
     updates: Partial<DiagnosisRequest>,
   ) => {
-    const newDiagnoses = sortedDiagnoses.map((diagnosis, i) =>
+    const newDiagnoses = diagnoses.map((diagnosis, i) =>
       i === index ? { ...diagnosis, ...updates, dirty: true } : diagnosis,
     );
     updateQuestionnaireResponseCB(
@@ -258,7 +263,7 @@ export function DiagnosisQuestion({
   };
 
   const addDiagnosisPlaceholder = t("add_diagnosis", {
-    count: sortedDiagnoses.length + 1,
+    count: diagnoses.length + 1,
   });
 
   const handleAddHistoricalDiagnoses = async (
@@ -270,7 +275,7 @@ export function DiagnosisQuestion({
     const nonDuplicateDiagnoses = selectedDiagnoses.filter((diagnosis) => {
       if (pickedCodes.has(diagnosis.code.code)) return false;
       pickedCodes.add(diagnosis.code.code);
-      return !checkForDuplicateDiagnosis(sortedDiagnoses, diagnosis, t);
+      return !checkForDuplicateDiagnosis(diagnoses, diagnosis, t);
     });
 
     if (nonDuplicateDiagnoses.length === 0) {
@@ -278,7 +283,7 @@ export function DiagnosisQuestion({
     }
 
     const newDiagnoses = [
-      ...sortedDiagnoses,
+      ...diagnoses,
       ...nonDuplicateDiagnoses.map(({ id: _id, ...diagnosis }) => ({
         ...diagnosis,
         severity: diagnosis.severity ?? "moderate",
@@ -417,7 +422,7 @@ export function DiagnosisQuestion({
   return (
     <ConditionQuestionLayout
       kind="diagnosis"
-      conditions={sortedDiagnoses}
+      conditions={diagnoses}
       saved={patientDiagnoses?.results}
       disabled={disabled}
       isPreview={isPreview}
