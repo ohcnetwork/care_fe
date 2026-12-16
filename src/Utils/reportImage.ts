@@ -82,12 +82,25 @@ export function referencedReportImages(markdown: string | Token[]): string[] {
   );
 }
 
+/** An uploaded, unarchived attachment of this diagnostic report. */
+export function activeReportFile(
+  file: Pick<
+    FileReadMinimal,
+    "file_type" | "associating_id" | "upload_completed" | "is_archived"
+  >,
+  reportId: string,
+) {
+  return (
+    file.file_type === "diagnostic_report" &&
+    file.associating_id === reportId &&
+    file.upload_completed &&
+    !file.is_archived
+  );
+}
+
 export function isReportImage(file: FileReadMinimal, reportId: string) {
   return (
-    file.associating_id === reportId &&
-    file.file_type === "diagnostic_report" &&
-    !file.is_archived &&
-    file.upload_completed &&
+    activeReportFile(file, reportId) &&
     /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
   );
 }

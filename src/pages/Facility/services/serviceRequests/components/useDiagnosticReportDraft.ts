@@ -16,7 +16,6 @@ import {
   getReportDefinitions,
   getReportObservations,
 } from "./diagnosticReportObservationUtils";
-
 import { useConclusionDraft } from "./ReportConclusionDrafts";
 
 export function useDiagnosticReportDraft(

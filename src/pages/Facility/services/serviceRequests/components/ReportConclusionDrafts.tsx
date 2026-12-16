@@ -12,14 +12,22 @@ interface Draft {
 }
 type Drafts = Record<string, Draft | undefined>;
 
-// Results and Review are two mounted views of the same report on one order.
-// Keep one transient value per report, including its inline figure references.
-const DraftContext = createContext<{
+interface DraftContextValue {
   drafts: Drafts;
   write: (id: string, value?: Draft) => void;
-} | null>(null);
+}
 
-export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
+interface ReportConclusionDraftsProps {
+  children: ReactNode;
+}
+
+// Results and Review are two mounted views of the same report on one order.
+// Keep one transient value per report, including its inline figure references.
+const DraftContext = createContext<DraftContextValue | null>(null);
+
+export function ReportConclusionDrafts({
+  children,
+}: ReportConclusionDraftsProps) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const value = useMemo(() => {
     function write(id: string, value?: Draft) {
