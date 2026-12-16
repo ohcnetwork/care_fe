@@ -117,15 +117,17 @@ class ReportImageNode extends DecoratorNode<ReactNode> {
   }
 }
 
+interface EditableReportImageProps {
+  editor: LexicalEditor;
+  nodeKey: NodeKey;
+  images: ReportImageItem[];
+}
+
 function EditableReportImage({
   editor,
   nodeKey,
   images,
-}: {
-  editor: LexicalEditor;
-  nodeKey: NodeKey;
-  images: ReportImageItem[];
-}) {
+}: EditableReportImageProps) {
   const readOnly = useCellValue(readOnly$);
   // Inserting or moving another node need not re-decorate this one.
   const canPair = useSyncExternalStore(

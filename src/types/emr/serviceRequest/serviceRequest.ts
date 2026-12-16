@@ -109,7 +109,7 @@ export interface ServiceRequestUpdateSpec extends BaseServiceRequestSpec {
 export interface ServiceRequestReadSpec extends BaseServiceRequestSpec {
   version?: number;
   locations: LocationRead[];
-  encounter: EncounterRead | null;
+  encounter: EncounterRead;
   activity_definition: ActivityDefinitionReadSpec;
   specimens: SpecimenRead[];
   observations?: ObservationRead[];

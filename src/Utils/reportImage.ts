@@ -1,3 +1,5 @@
+import type { Token } from "markdown-it";
+
 import type { FileReadMinimal } from "@/types/files/file";
 
 import { richTextMarkdown } from "./markdown";
@@ -33,40 +35,45 @@ export type ReportImageItem = { layout: ReportImageLayout; caption: string };
 
 // One standalone paragraph is one row. Two adjacent Markdown images form
 // equal columns. Keep each original size and alignment when split back into separate rows.
-export function reportImageBlocks(markdown: string) {
-  if (!markdown.includes("care-report-image:")) return [];
-  return richTextMarkdown
-    .parse(markdown, {})
-    .flatMap((token, index, tokens) => {
-      const children = token.children;
-      if (
-        token.type !== "inline" ||
-        token.level !== 1 ||
-        !token.map ||
-        tokens[index - 1]?.type !== "paragraph_open" ||
-        !children?.length ||
-        children.length > 2
-      )
-        return [];
-      const images: ReportImageItem[] = [];
-      for (const image of children) {
-        if (image.type !== "image") return [];
-        const layout = parseReportImage(String(image.attrGet("src") ?? ""));
-        if (!layout) return [];
-        images.push({
-          layout,
-          caption: richTextMarkdown.renderer.renderInlineAsText(
-            image.children ?? [],
-            richTextMarkdown.options,
-            {},
-          ),
-        });
-      }
-      return [{ images, start: token.map[0], end: token.map[1] }];
-    });
+export function reportImageBlocks(markdown: string | Token[]) {
+  if (typeof markdown === "string" && !markdown.includes("care-report-image:"))
+    return [];
+  const tokens =
+    typeof markdown === "string"
+      ? richTextMarkdown.parse(markdown, {})
+      : markdown;
+  return tokens.flatMap((token, index) => {
+    const children = token.children;
+    if (
+      token.type !== "inline" ||
+      token.level !== 1 ||
+      !token.map ||
+      tokens[index - 1]?.type !== "paragraph_open" ||
+      !children?.length ||
+      children.length > 2
+    )
+      return [];
+    const images: ReportImageItem[] = [];
+    for (const image of children) {
+      if (image.type !== "image") return [];
+      const layout = parseReportImage(String(image.attrGet("src") ?? ""));
+      if (!layout) return [];
+      images.push({
+        layout,
+        caption: richTextMarkdown.renderer.renderInlineAsText(
+          image.children ?? [],
+          richTextMarkdown.options,
+          {},
+        ),
+      });
+    }
+    return [
+      { images, start: token.map[0], end: token.map[1], tokenIndex: index },
+    ];
+  });
 }
 
-export function referencedReportImages(markdown: string): string[] {
+export function referencedReportImages(markdown: string | Token[]): string[] {
   return reportImageBlocks(markdown).flatMap(({ images }) =>
     images.map(({ layout }) => layout.fileId),
   );
@@ -89,7 +96,17 @@ export function inspectReportImages(
   reportId: string,
   files: FileReadMinimal[],
 ) {
-  const ids = referencedReportImages(text);
+  const tokens = richTextMarkdown.parse(text, {});
+  const ids = referencedReportImages(tokens);
+  // Compare all image destinations with the subset in supported rows. Text
+  // such as a caption or a code example can contain the scheme literally.
+  const references = tokens
+    .flatMap((token) => token.children ?? [])
+    .filter(
+      (child) =>
+        child.type === "image" &&
+        /^care-report-image:/i.test(String(child.attrGet("src") ?? "")),
+    );
   const uniqueIds = [...new Set(ids)];
   const available = new Set(
     files
@@ -97,7 +114,7 @@ export function inspectReportImages(
       .map((file) => file.id),
   );
   const missing =
-    ids.length !== (text.match(/care-report-image:/gi)?.length ?? 0) ||
+    ids.length !== references.length ||
     uniqueIds.some((id) => !available.has(id));
   return { ids: uniqueIds, missing };
 }

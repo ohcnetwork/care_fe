@@ -5,12 +5,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Check, FileText, LoaderCircle, NotebookPen, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReportDraftConflict } from "./ReportDraftConflict";
 
 import { ReportConclusion } from "@/components/Common/ReportImageFigure";
-import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { Button } from "@/components/ui/button";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
 import type { ReportPanelControls } from "@/pluginTypes";
@@ -26,7 +25,7 @@ import query from "@/Utils/request/query";
 import { DiagnosticReportForm } from "./DiagnosticReportForm";
 import type { DiagnosticReportFormProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
-import { ReportSectionPicker } from "./ReportSectionPicker";
+import { ReportTextEditor } from "./ReportSectionPicker";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -81,7 +80,7 @@ export function ReportWorkspace(props: Props) {
           </option>
           {diagnosticReports.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.code?.display ?? r.service_request?.title} · {r.status} ·{" "}
+              {r.code?.display ?? r.service_request?.title} · {t(r.status)} ·{" "}
               {r.id.slice(0, 8)}
             </option>
           ))}
@@ -238,10 +237,8 @@ function WorkspaceEditor(props: WorkspaceProps) {
           />
         ) : (
           <>
-            {!text.trim() && !conflict && (
-              <ReportSectionPicker onApply={edit} />
-            )}
-            <RichTextEditor
+            <ReportTextEditor
+              allowSections={!conflict}
               label={t("report_image.report")}
               value={text}
               onChange={edit}
@@ -286,14 +283,16 @@ function WorkspaceObservations({
 }) {
   const { t } = useTranslation();
   const { readOnly, resultsDirty, results, draft, resultSave, conflict } = form;
-  if (readOnly || (!observationDefinitions.length && !resultsDirty)) {
+  if (readOnly) {
     return results.length ? (
       <DiagnosticReportResultsTable observations={results} />
     ) : null;
   }
   return (
     <div className="space-y-1.5">
-      <h3 className="text-sm font-semibold">{t("observations")}</h3>
+      {draft.reportDefinitions.length > 0 && (
+        <h3 className="text-sm font-semibold">{t("observations")}</h3>
+      )}
       <DiagnosticReportObservations
         reportId={"workspace-" + reportId}
         facilityId={facilityId}
@@ -414,7 +413,7 @@ function WorkspaceHeader({
         <NotebookPen className="size-4 text-primary-700" />
         <h2 className="text-base font-semibold">{t("report_image.report")}</h2>
         <span className="rounded bg-muted px-2 py-0.5 text-xs capitalize">
-          {status}
+          {t(status)}
         </span>
       </div>
       <span
@@ -509,10 +508,25 @@ function useWorkspaceSave({
         queryKey: ["serviceRequest", facilityId, serviceRequestId],
       });
     },
-    onError: () =>
-      void client.invalidateQueries({
-        queryKey: ["diagnosticReport", reportId],
-      }),
+    onError: () => {
+      // Refetch even if the panel has closed. Only a successful refresh can
+      // confirm that an undo made during the failed write is already saved.
+      const queryKey = ["diagnosticReport", reportId];
+      void client
+        .invalidateQueries({ queryKey, exact: true, refetchType: "all" })
+        .then(() => {
+          const state = client.getQueryState<DiagnosticReportRead>(queryKey);
+          if (
+            state?.data &&
+            state.status === "success" &&
+            !state.isInvalidated &&
+            state.fetchStatus === "idle" &&
+            !client.isMutating({ mutationKey })
+          ) {
+            draft.clearMatchingText(reportId, state.data.conclusion ?? "");
+          }
+        });
+    },
   });
   const { mutate: submit, isPending, isError: saveFailed } = save;
   const canSave = !!report && enabled && !saving && !isPending;
@@ -528,11 +542,20 @@ function useWorkspaceSave({
       expected_modified_date: draft.base ?? report.modified_date,
     });
   };
-  useEffect(() => {
-    if (!canSave || !draft.editedInWorkspace || saveFailed) return;
-    const timer = window.setTimeout(saveDraft, 1700);
-    return () => window.clearTimeout(timer);
+  const autosave = canSave && draft.editedInWorkspace && !saveFailed;
+  const flushText = useEffectEvent(() => {
+    if (autosave) saveDraft();
   });
+  useEffect(() => {
+    if (!autosave) return;
+    const timer = window.setTimeout(() => flushText(), 1700);
+    return () => window.clearTimeout(timer);
+  }, [autosave, text]);
+  // Closing the panel or switching reports unmounts the keyed editor.
+  // Check the latest eligibility here so results always require Save Results.
+  useEffect(() => {
+    return () => flushText();
+  }, []);
 
   return { saveDraft, canSave, saving: saving || isPending, saveFailed };
 }

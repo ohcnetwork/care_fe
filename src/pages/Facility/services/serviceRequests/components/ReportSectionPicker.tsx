@@ -1,17 +1,45 @@
 import careConfig from "@careConfig";
 import { ListPlus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  RichTextEditor,
+  type RichTextEditorProps,
+} from "@/components/Common/RichTextEditor";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { reportSectionMarkdown } from "@/Utils/reportSections";
+
+interface ReportTextEditorProps extends RichTextEditorProps {
+  allowSections: boolean;
+}
+
+export function ReportTextEditor({
+  allowSections,
+  ...props
+}: ReportTextEditorProps) {
+  const focusAfterInsertRef = useRef(false);
+  return (
+    <>
+      {allowSections && !props.disabled && !props.value.trim() && (
+        <ReportSectionPicker
+          onApply={(markdown) => {
+            focusAfterInsertRef.current = true;
+            props.onChange(markdown);
+          }}
+        />
+      )}
+      <RichTextEditor {...props} focusAfterInsertRef={focusAfterInsertRef} />
+    </>
+  );
+}
 
 interface ReportSectionPickerProps {
   onApply: (markdown: string) => void;
 }
 
-export function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
+function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState("");

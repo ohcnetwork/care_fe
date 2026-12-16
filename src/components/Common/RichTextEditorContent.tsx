@@ -201,6 +201,7 @@ export default function RichTextEditorContent({
   placeholder,
   disabled = false,
   reportImages,
+  focusAfterInsertRef,
 }: RichTextEditorProps) {
   const { t } = useTranslation();
   const editor = useRef<MDXEditorMethods>(null);
@@ -254,7 +255,18 @@ export default function RichTextEditorContent({
       lastValue.current = value;
       editor.current?.setMarkdown(value);
     }
-  }, [value]);
+    if (focusAfterInsertRef?.current) {
+      // The sheet restores focus to its container on the frame after the
+      // button unmounts. Move the caret once that frame has finished.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          focusAfterInsertRef.current = false;
+          editor.current?.focus(undefined, { defaultSelection: "rootEnd" });
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [value, focusAfterInsertRef]);
 
   if (hasParseError) {
     return (

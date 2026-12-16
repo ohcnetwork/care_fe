@@ -1,6 +1,5 @@
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import type { ReportPanelControls } from "@/pluginTypes";
-import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -93,7 +92,7 @@ function OrderContent({
     });
 
   const hasResultsSection =
-    request?.encounter && activityDefinition
+    request && activityDefinition
       ? getDiagnosticReportCreationState({
           activityDefinition,
           specimens: request.specimens || [],
@@ -105,7 +104,7 @@ function OrderContent({
     useOrderSections({
       hasResultsSection,
       hasSpecimens: !!activityDefinition?.specimen_requirements?.length,
-      hasReview: !!request?.encounter && !!request.diagnostic_reports.length,
+      hasReview: !!request?.diagnostic_reports.length,
     });
 
   if (
@@ -155,9 +154,9 @@ function OrderContent({
   const collectedSpecimens = matchRequirements(request, specimenRequirements)
     .collected.length;
 
-  const patient = getServiceRequestPatient(request);
+  const { patient } = request.encounter;
   const renderReport =
-    patient && (hasResultsSection || diagnosticReports.length > 0)
+    hasResultsSection || diagnosticReports.length > 0
       ? (controls: ReportPanelControls) => (
           <ReportWorkspace
             controls={controls}
@@ -194,25 +193,17 @@ function OrderContent({
                 <ArrowLeft />
                 {t("back")}
               </BackButton>
-              {request.encounter ? (
-                <PatientHeader
-                  patient={request.encounter.patient}
-                  facilityId={facilityId}
-                  variant="encounter"
-                  className="w-full min-w-0 sm:w-auto sm:flex-1"
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {t("service_request_patient_unavailable")}
-                </p>
-              )}
-            </div>
-            {request.encounter && (
-              <ServiceRequestEncounter
-                encounter={request.encounter}
+              <PatientHeader
+                patient={patient}
                 facilityId={facilityId}
+                variant="encounter"
+                className="w-full min-w-0 sm:w-auto sm:flex-1"
               />
-            )}
+            </div>
+            <ServiceRequestEncounter
+              encounter={request.encounter}
+              facilityId={facilityId}
+            />
           </div>
 
           {mobileSections.length > 1 && (
@@ -254,7 +245,7 @@ function OrderContent({
                 locationId={locationId}
                 disableEdit={disableEdit}
               />
-              {renderReport && patient && (
+              {renderReport && (
                 <ReportWorkspaceSheet
                   patientName={patient.name}
                   title={request.title}
@@ -266,8 +257,8 @@ function OrderContent({
                 renderReport={renderReport}
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}
-                patientId={patient?.id}
-                readOnly={disableEdit || !request.encounter}
+                patientId={patient.id}
+                readOnly={disableEdit}
               />
             </div>
 
@@ -284,7 +275,7 @@ function OrderContent({
                 requirements={specimenRequirements}
                 facilityId={facilityId}
                 serviceRequestId={serviceRequestId}
-                disableEdit={disableEdit || !request.encounter}
+                disableEdit={disableEdit}
               />
             </div>
 

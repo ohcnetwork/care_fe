@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReportDraftConflict } from "./ReportDraftConflict";
 
-import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import FileUploadDialog from "@/components/Files/FileUploadDialog";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
@@ -19,7 +18,7 @@ import { DiagnosticReportAttachments } from "./DiagnosticReportAttachments";
 import { DiagnosticReportItemProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportHeader } from "./DiagnosticReportHeader";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
-import { ReportSectionPicker } from "./ReportSectionPicker";
+import { ReportTextEditor } from "./ReportSectionPicker";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -113,12 +112,8 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                     <h6 className="text-sm font-medium text-foreground">
                       {t("conclusion")}
                     </h6>
-                    {isPreliminary &&
-                      !isReadOnly &&
-                      !draft.conclusion.trim() && (
-                        <ReportSectionPicker onApply={draft.setConclusion} />
-                      )}
-                    <RichTextEditor
+                    <ReportTextEditor
+                      allowSections={isPreliminary}
                       label={t("conclusion")}
                       placeholder={t("enter_conclusion_of_diagnostic_report")}
                       reportImages={{

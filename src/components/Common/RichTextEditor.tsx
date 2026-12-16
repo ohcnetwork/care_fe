@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, type RefObject, Suspense } from "react";
 
 import type { ReportImages } from "@/components/Common/reportImageContext";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +14,8 @@ export interface RichTextEditorProps {
   placeholder?: string;
   disabled?: boolean;
   reportImages?: ReportImages;
+  /** Consume once after applying an externally inserted value, even if still loading. */
+  focusAfterInsertRef?: RefObject<boolean>;
 }
 
 export function RichTextEditor(props: RichTextEditorProps) {
@@ -31,7 +33,9 @@ export function RichTextEditor(props: RichTextEditorProps) {
         />
       }
     >
-      <RichTextEditorContent {...props} />
+      {/* MDXEditor registers nodes and visitors at mount. Reinitialize from
+          the latest value when report support arrives or the report changes. */}
+      <RichTextEditorContent key={props.reportImages?.reportId} {...props} />
     </Suspense>
   );
 }
