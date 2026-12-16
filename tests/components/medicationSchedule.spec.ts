@@ -131,6 +131,8 @@ type Schedule = {
   typed: (text: string) => string[];
   draftError: (low: string, high: string, unit: Unit) => string | undefined;
   template: (steps: Step[], id?: string) => Step[];
+  fromTemplate: (steps: Step[], meta?: Record<string, unknown>) => Step[];
+  templateMeta: (meta?: Record<string, unknown>) => Record<string, unknown>;
   dosage: (step: Step) => string;
   duration: (step: Step, ranges?: "length" | "order") => string;
   applyRequester: (
@@ -336,6 +338,35 @@ test.describe("a range of days is how long a step lasts", () => {
     expect(fromNew.timing.repeat.bounds_range).toEqual(
       range(5, 7).bounds_range,
     );
+  });
+
+  test("an older template's 5–7 day range fills the form as 7 days", async ({
+    page,
+  }) => {
+    // Written before ranges were days of the order: no marker in its meta.
+    const [step0] = await call(page, "fromTemplate", [step(range(5, 7))]);
+    expect(step0.timing.repeat.bounds_range).toBeUndefined();
+    expect(step0.timing.repeat.bounds_duration).toEqual({
+      value: "7",
+      unit: "d",
+    });
+    // So it's saved as 7 days from the order, not as days 5 to 7.
+    const [saved] = await call(page, "saved", AUTHORED, [step0]);
+    expect(saved.timing.repeat.bounds_period).toBeUndefined();
+    expect(saved.timing.repeat.bounds_duration).toEqual({
+      value: "7",
+      unit: "d",
+    });
+  });
+
+  test("a template written now keeps its Day 5–7, and says so", async ({
+    page,
+  }) => {
+    const meta = await call(page, "templateMeta", { source: "form" });
+    // Its own meta is kept, with the marker added.
+    expect(meta).toEqual({ source: "form", medication_ranges: "order" });
+    const [step0] = await call(page, "fromTemplate", [step(range(5, 7))], meta);
+    expect(step0.timing.repeat.bounds_range).toEqual(range(5, 7).bounds_range);
   });
 
   test("re-prescribing an old 5–7 day order runs it for 7 days", async ({

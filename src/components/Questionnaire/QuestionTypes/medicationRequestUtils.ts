@@ -9,10 +9,12 @@ import {
   hasPeriodEnded,
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
+  MedicationRequestTemplateSpec,
   sumManSlots,
   TimingBounds,
   timingBoundsToRepeat,
 } from "@/types/emr/medicationRequest/medicationRequest";
+import { QuestionnaireResponseTemplateReadSpec } from "@/types/questionnaire/questionnaireResponseTemplate";
 import { UserReadMinimal } from "@/types/user/user";
 
 import { isPositive } from "@/Utils/decimal";
@@ -257,6 +259,40 @@ export function savedRangeAsDuration(
       },
     },
   };
+}
+
+type TemplateData = QuestionnaireResponseTemplateReadSpec["template_data"];
+
+/**
+ * In a template's `meta`: its medicines' ranges are days of the order ("Day
+ * 4–6"), as this form writes them. A template without it was written when a
+ * range was how long a step lasts ("5–7 days"). The marker sits in `meta`
+ * because the server keeps only known fields on each medicine.
+ */
+const TEMPLATE_RANGES_KEY = "medication_ranges";
+
+/** A template's `meta`, marked as holding ranges of the order. */
+export function templateMetaForRanges(
+  meta?: Record<string, unknown>,
+): Record<string, unknown> {
+  return { ...meta, [TEMPLATE_RANGES_KEY]: "order" };
+}
+
+/**
+ * A template's medicines with their ranges as days of the order, as the form
+ * reads them. In a template from before, a range is how long the step lasts:
+ * it becomes a duration of its longest, as a copied saved order's does.
+ */
+export function templateMedications(
+  data?: TemplateData,
+): MedicationRequestTemplateSpec[] {
+  const medications = data?.medication_request ?? [];
+  if (data?.meta?.[TEMPLATE_RANGES_KEY] === "order") return medications;
+  return medications.map((medication) => ({
+    ...medication,
+    dosage_instruction:
+      medication.dosage_instruction?.map(savedRangeAsDuration),
+  }));
 }
 
 /**

@@ -70,13 +70,15 @@ const PAST: PastRecord[] = [
 /**
  * The desktop medication table with History beside it, wired as the
  * medication question wires them: copies are appended, then the latest one
- * is handed to the table as `focusRow`. `?nofocus` leaves that out, as
- * before the fix.
+ * is handed to the table as `focusRow`, cleared once the table takes it.
+ * `?nofocus` leaves the hand-off out. "Hide table" and "Show table" take
+ * the table away and back, as a phone width and back does.
  */
 function Fixture() {
   const handOff = !new URLSearchParams(location.search).has("nofocus");
   const [medications, setMedications] = useState([medicine("Cetirizine")]);
   const [focusRow, setFocusRow] = useState<{ index: number } | null>(null);
+  const [tableShown, setTableShown] = useState(true);
   const append = (entry: MedicationRequestCreate) => {
     setMedications((current) => [...current, entry]);
     return medications.length;
@@ -111,24 +113,30 @@ function Fixture() {
           }
         }}
       />
-      <MedicationRequestDesktop
-        medications={medications}
-        questionId="question"
-        canAdd
-        addPlaceholder="Add medication"
-        focusRow={focusRow}
-        onAddProduct={() => append(medicine("Product"))}
-        onAddCode={(code) => append(medicine(code.display ?? ""))}
-        onUpdate={(index, updates) =>
-          setMedications((current) =>
-            current.map((entry, i) =>
-              i === index ? { ...entry, ...updates } : entry,
-            ),
-          )
-        }
-        onRemove={() => {}}
-        onCopyRequesterToAll={() => {}}
-      />
+      <button type="button" onClick={() => setTableShown((shown) => !shown)}>
+        {tableShown ? "Hide table" : "Show table"}
+      </button>
+      {tableShown && (
+        <MedicationRequestDesktop
+          medications={medications}
+          questionId="question"
+          canAdd
+          addPlaceholder="Add medication"
+          focusRow={focusRow}
+          onFocusRowDone={() => setFocusRow(null)}
+          onAddProduct={() => append(medicine("Product"))}
+          onAddCode={(code) => append(medicine(code.display ?? ""))}
+          onUpdate={(index, updates) =>
+            setMedications((current) =>
+              current.map((entry, i) =>
+                i === index ? { ...entry, ...updates } : entry,
+              ),
+            )
+          }
+          onRemove={() => {}}
+          onCopyRequesterToAll={() => {}}
+        />
+      )}
     </main>
   );
 }

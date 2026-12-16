@@ -38,6 +38,8 @@ import {
   isDoseRangeReversed,
   newRowKey,
   savedRangeAsDuration,
+  templateMedications,
+  templateMetaForRanges,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import useAuthUser from "@/hooks/useAuthUser";
@@ -613,8 +615,10 @@ export function MedicationRequestQuestion({
       template: QuestionnaireResponseTemplateReadSpec;
       medication: MedicationRequestCreate;
     }) => {
-      const existingMedications =
-        params.template.template_data?.medication_request || [];
+      // As the form reads them: an older template's ranges become durations.
+      const existingMedications = templateMedications(
+        params.template.template_data,
+      );
       const medicationForTemplate = buildMedicationForTemplate(
         params.medication,
       );
@@ -629,6 +633,7 @@ export function MedicationRequestQuestion({
         template_data: {
           ...params.template.template_data,
           medication_request: [...existingMedications, medicationForTemplate],
+          meta: templateMetaForRanges(params.template.template_data?.meta),
         },
         users: [authUser.username],
         facility_organizations: selectedOrganizations || [],
@@ -676,6 +681,7 @@ export function MedicationRequestQuestion({
         template_data: {
           medication_request: [medicationForTemplate],
           service_request: [],
+          meta: templateMetaForRanges(),
         },
         users: [authUser.username],
         facility_organizations: selectedOrganizations || [],
@@ -808,11 +814,11 @@ export function MedicationRequestQuestion({
 
   // Copies from history or a template arrive here, not through the add
   // picker: open that card on a phone, make the row active on a desktop.
+  // The table clears the request once it has taken it, and a phone never
+  // makes one, so showing the table again doesn't jump to an old row.
   const [focusRow, setFocusRow] = useState<{ index: number } | null>(null);
   const showCopiedRow = (index: number) => {
     setExpandedMedicationIndex(index);
-    // Only the desktop table reads it: kept off a phone, so a later switch
-    // to the table does not jump to a row added long before.
     if (!isMobile) setFocusRow({ index });
   };
 
@@ -994,8 +1000,8 @@ export function MedicationRequestQuestion({
   const handleApplyTemplate = async (
     template: QuestionnaireResponseTemplateReadSpec,
   ) => {
-    const templateMedications = template.template_data?.medication_request;
-    if (!templateMedications?.length) {
+    const medicationsToAdd = templateMedications(template.template_data);
+    if (!medicationsToAdd.length) {
       toast.info(t("template_has_no_medications"));
       throw new Error("Template has no medications");
     }
@@ -1003,7 +1009,7 @@ export function MedicationRequestQuestion({
     try {
       // Fetch product knowledge for each medication using the stored slug
       const medicationsWithProductKnowledge = await Promise.all(
-        templateMedications.map((med) =>
+        medicationsToAdd.map((med) =>
           fetchProductAndBuildMedication(med, currentUser),
         ),
       );
@@ -1028,7 +1034,7 @@ export function MedicationRequestQuestion({
 
       toast.success(
         t("template_applied_medications", {
-          count: templateMedications.length,
+          count: medicationsToAdd.length,
           name: template.name,
         }),
       );
@@ -1441,6 +1447,7 @@ export function MedicationRequestQuestion({
           note={prescriptionNoteField}
           noteToggle={prescriptionNoteToggle}
           focusRow={focusRow}
+          onFocusRowDone={() => setFocusRow(null)}
           onAddProduct={handleAddProductMedication}
           onAddCode={handleAddMedication}
           onUpdate={handleUpdateMedication}

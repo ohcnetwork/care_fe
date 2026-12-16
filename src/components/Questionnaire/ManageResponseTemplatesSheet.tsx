@@ -87,6 +87,10 @@ import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizati
 
 import { t } from "i18next";
 import { buildMedicationForTemplate } from "./QuestionTypes/MedicationRequestQuestion";
+import {
+  templateMedications,
+  templateMetaForRanges,
+} from "./QuestionTypes/medicationRequestUtils";
 
 function MedicationName({
   medication,
@@ -427,7 +431,7 @@ function TemplateCard({
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
-  const medications = template.template_data?.medication_request ?? [];
+  const medications = templateMedications(template.template_data);
   const activityDefinitions = template.template_data?.activity_definition ?? [];
   const medicationCount = medications.length;
   const activityDefinitionCount = activityDefinitions.length;
@@ -736,7 +740,7 @@ export default function ManageResponseTemplatesSheet({
       );
       setSelectedOrganizations(orgIds.length > 0 ? orgIds : null);
       setEditableMedications(
-        templateDetails.template_data?.medication_request ?? [],
+        templateMedications(templateDetails.template_data),
       );
       setEditableActivityDefinitions(
         templateDetails.template_data?.activity_definition ?? [],
@@ -775,6 +779,8 @@ export default function ManageResponseTemplatesSheet({
           template_data: {
             medication_request: editableMedications,
             activity_definition: editableActivityDefinitions,
+            // The medicines were read as ranges of the order, and are saved so.
+            meta: templateMetaForRanges(templateDetails.template_data?.meta),
           },
           users: templateDetails.users.map((u) => u.username),
           facility_organizations: selectedOrganizations ?? [],
@@ -793,6 +799,7 @@ export default function ManageResponseTemplatesSheet({
         template_data: {
           medication_request: editableMedications,
           activity_definition: editableActivityDefinitions,
+          meta: templateMetaForRanges(),
         },
         users: [currentUser.username],
         facility_organizations: selectedOrganizations ?? [],

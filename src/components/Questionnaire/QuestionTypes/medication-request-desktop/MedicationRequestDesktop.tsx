@@ -78,6 +78,9 @@ interface MedicationRequestDesktopProps {
   /** A row the form added (from history or a template) to make active, with
    *  its first dose focused. A new object asks again for the same row. */
   focusRow?: { index: number } | null;
+  /** Called once `focusRow` is taken, so it isn't taken again when the
+   *  table is shown again (after the phone layout, say). */
+  onFocusRowDone?: () => void;
   /** Adds a medicine and returns its index. */
   onAddProduct: (product: ProductKnowledgeBase) => number;
   onAddCode: (code: Code) => number;
@@ -185,6 +188,7 @@ export function MedicationRequestDesktop({
   note,
   noteToggle,
   focusRow,
+  onFocusRowDone,
   onAddProduct,
   onAddCode,
   onUpdate,
@@ -314,7 +318,10 @@ export function MedicationRequestDesktop({
     activate(index);
     pendingFocus.current = doseId(index, step);
   };
-  const focusAddedRow = useEffectEvent((index: number) => focusDose(index, 0));
+  const focusAddedRow = useEffectEvent((index: number) => {
+    focusDose(index, 0);
+    onFocusRowDone?.();
+  });
   useEffect(() => {
     if (focusRow) focusAddedRow(focusRow.index);
   }, [focusRow]);

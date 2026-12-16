@@ -9,6 +9,8 @@ import {
   applyRequesterToNewRows,
   copySavedDosageSteps,
   sharedNewRowRequester,
+  templateMedications,
+  templateMetaForRanges,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import { medicationRequestDefinition } from "@/components/QuestionnaireV2/structured/definitions/medicationRequest";
@@ -100,6 +102,15 @@ const schedule = {
   /** Why the range editor won't set these, as its i18n key. */
   draftError: (low: string, high: string, unit: string) =>
     rangeDraftError(low, high, unit)?.key,
+  /** The steps a template's medicine fills the form with, its `meta` as
+   *  stored (none: a template from before ranges were days of the order). */
+  fromTemplate: (dosage_instruction: Steps, meta?: Record<string, unknown>) =>
+    templateMedications({
+      medication_request: [{ dosage_instruction } as never],
+      meta,
+    })[0].dosage_instruction as Steps,
+  /** The `meta` a template is saved with. */
+  templateMeta: (meta?: Record<string, unknown>) => templateMetaForRanges(meta),
   /** The steps "Add to template" stores, from a saved order (`id`) or not. */
   template: (dosage_instruction: Steps, id?: string) =>
     buildMedicationForTemplate({

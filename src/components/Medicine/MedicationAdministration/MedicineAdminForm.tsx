@@ -242,6 +242,9 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   const [dosageIndex, setDosageIndex] = useState(() =>
     findSelectedDosageIndex(medication, administrationRequest),
   );
+  // Whether the clinician chose the step or the amount. Until then, a new
+  // record's step is the one in effect when it's given, and follows its time.
+  const [doseChosen, setDoseChosen] = useState(false);
   // Amount actually administered, which can be less than the prescribed dose.
   // When left blank, the prescribed dose is recorded.
   const [amount, setAmount] = useState("");
@@ -260,6 +263,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   const handleDosageSelect = (index: number) => {
     const instruction = medication.dosage_instruction[index];
     if (!instruction) return;
+    setDoseChosen(true);
     setDosageIndex(index);
     setAmount("");
     onChange({
@@ -270,6 +274,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 
   const handleAmountChange = (value: string) => {
     if (!prescribedDose) return;
+    setDoseChosen(true);
     setAmount(value);
     onChange({
       ...administrationRequest,
@@ -281,6 +286,24 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         },
       },
     });
+  };
+
+  /**
+   * A new record with its time changed: backdated into an earlier step (or
+   * forward into a later one), it takes that step's dose, route, site and
+   * method, unless the clinician chose the step or amount.
+   */
+  const withStepAtTime = (
+    next: MedicationAdministrationRequest,
+  ): MedicationAdministrationRequest => {
+    if (next.id || doseChosen) return next;
+    const at = new Date(next.occurrence_period_start);
+    if (Number.isNaN(at.getTime())) return next;
+    const index = getCurrentDosageInstructionIndex(medication, at);
+    const instruction = medication.dosage_instruction[index];
+    if (index === dosageIndex || !instruction) return next;
+    setDosageIndex(index);
+    return { ...next, dosage: getDosageFromInstruction(instruction) };
   };
 
   const validateDateTime = (date: Date, isStartTime: boolean): string => {
@@ -349,17 +372,19 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
       date.setMinutes(existingDate.getMinutes());
     }
 
-    onChange({
-      ...administrationRequest,
-      ...(isStartTime
-        ? {
-            occurrence_period_start: date.toISOString(),
-            occurrence_period_end: date.toISOString(),
-          }
-        : {
-            occurrence_period_end: date.toISOString(),
-          }),
-    });
+    onChange(
+      withStepAtTime({
+        ...administrationRequest,
+        ...(isStartTime
+          ? {
+              occurrence_period_start: date.toISOString(),
+              occurrence_period_end: date.toISOString(),
+            }
+          : {
+              occurrence_period_end: date.toISOString(),
+            }),
+      }),
+    );
   };
 
   const formatTime = (date: string | undefined) => {
@@ -395,27 +420,31 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
     currentDate.setHours(hours);
     currentDate.setMinutes(minutes);
 
-    onChange({
-      ...administrationRequest,
-      ...(isStartTime
-        ? {
-            occurrence_period_start: currentDate.toISOString(),
-            occurrence_period_end: currentDate.toISOString(),
-          }
-        : {
-            occurrence_period_end: currentDate.toISOString(),
-          }),
-    });
+    onChange(
+      withStepAtTime({
+        ...administrationRequest,
+        ...(isStartTime
+          ? {
+              occurrence_period_start: currentDate.toISOString(),
+              occurrence_period_end: currentDate.toISOString(),
+            }
+          : {
+              occurrence_period_end: currentDate.toISOString(),
+            }),
+      }),
+    );
   };
 
   const handleAdministerNow = () => {
     const now = new Date().toISOString();
-    onChange({
-      ...administrationRequest,
-      status: "completed",
-      occurrence_period_start: now,
-      occurrence_period_end: now,
-    });
+    onChange(
+      withStepAtTime({
+        ...administrationRequest,
+        status: "completed",
+        occurrence_period_start: now,
+        occurrence_period_end: now,
+      }),
+    );
     setShowAdvanced(false);
   };
 

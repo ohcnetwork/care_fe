@@ -80,6 +80,21 @@ test("adding from history focuses the latest added row's dose", async ({
   await expect.poll(() => focusedId(page)).toMatch(/-med-2-0-dose$/);
 });
 
+test("showing the table again doesn't jump back to the added row", async ({
+  page,
+}) => {
+  await addFromHistory(page);
+  await expect.poll(() => focusedId(page)).toMatch(/-med-2-0-dose$/);
+  // As a phone width and back would: the table goes and comes again.
+  await page.getByRole("button", { name: "Hide table" }).click();
+  await expect(page.locator('[id$="-med-2-0-dose"]')).toHaveCount(0);
+  const show = page.getByRole("button", { name: "Show table" });
+  await show.click();
+  await expect(page.locator('[id$="-med-2-0-dose"]')).toBeVisible();
+  // The toggle keeps the focus: the old request isn't taken again.
+  await expect(page.getByRole("button", { name: "Hide table" })).toBeFocused();
+});
+
 test("without the hand-off the focus goes back to History", async ({
   page,
 }) => {
