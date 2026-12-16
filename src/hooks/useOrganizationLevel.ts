@@ -76,6 +76,14 @@ export function useOrganizationLevel({
   }, [availableOrgs?.results]);
 
   const handleChange = (value: string) => {
+    if (!value) {
+      onChange(
+        { organization: index > 0 ? selectedLevels[index - 1]?.id : undefined },
+        index,
+      );
+      setLevelSearch("");
+      return;
+    }
     const selectedOrg = availableOrgs?.results.find((org) => org.id === value);
     if (selectedOrg) {
       onChange({ organization: selectedOrg.id }, index);
