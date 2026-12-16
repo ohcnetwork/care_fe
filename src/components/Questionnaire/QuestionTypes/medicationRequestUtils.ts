@@ -13,6 +13,7 @@ import {
   TimingBounds,
   timingBoundsToRepeat,
 } from "@/types/emr/medicationRequest/medicationRequest";
+import { UserReadMinimal } from "@/types/user/user";
 
 import { isPositive } from "@/Utils/decimal";
 
@@ -199,6 +200,41 @@ export function nextDosageStep(
       ? { type: "ordered", dose_quantity: { value: "", unit } }
       : undefined,
   };
+}
+
+/**
+ * A medicine being prescribed now: not saved yet, and not marked entered in
+ * error. Only these take a requester: a saved order keeps the one it was
+ * written by (the server doesn't change it), and sending it again would only
+ * rewrite it, moving a stopped order's end to now.
+ */
+export function isNewMedicationRow(medication: MedicationRequestCreate) {
+  return !medication.id && medication.status !== "entered_in_error";
+}
+
+/** "Requester for all entries": the new rows get the requester; saved ones
+ *  are left as they are, and not sent again. */
+export function applyRequesterToNewRows(
+  medications: MedicationRequestCreate[],
+  requester: UserReadMinimal,
+): MedicationRequestCreate[] {
+  return medications.map((medication) =>
+    isNewMedicationRow(medication)
+      ? { ...medication, requester, dirty: true }
+      : medication,
+  );
+}
+
+/** The requester all new rows share, shown as "Requester for all entries";
+ *  none while they differ. */
+export function sharedNewRowRequester(
+  medications: MedicationRequestCreate[],
+): UserReadMinimal | undefined {
+  const rows = medications.filter(isNewMedicationRow);
+  const first = rows[0]?.requester;
+  return rows.every((row) => row.requester?.username === first?.username)
+    ? first
+    : undefined;
 }
 
 /**

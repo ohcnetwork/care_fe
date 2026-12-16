@@ -127,7 +127,30 @@ type Schedule = {
   errors: (steps: Step[]) => { field_key?: string; error: string }[];
   dosage: (step: Step) => string;
   duration: (step: Step, ranges?: "length" | "order") => string;
+  applyRequester: (
+    medications: Row[],
+    requester: User,
+  ) => Promise<{
+    rows: { id?: string; requester?: string; dirty: boolean }[];
+    shared?: string;
+    sent: { id?: string; requester?: string }[];
+  }>;
 };
+
+interface User {
+  id: string;
+  username: string;
+  first_name: string;
+  last_name: string;
+}
+interface Row {
+  id?: string;
+  status: string;
+  requester: User;
+  dirty?: boolean;
+  dosage_instruction: Step[];
+  medication: { code: string; display: string; system: string };
+}
 
 /** Calls the fixture's schedule code in the page. */
 function call<K extends keyof Schedule>(
@@ -349,5 +372,65 @@ test.describe("dose ranges", () => {
     expect(
       errors.find((e) => e.field_key === "dosage_instruction[0].dose")?.error,
     ).toBe("The maximum dose can't be smaller than the minimum.");
+  });
+});
+
+test.describe("requester for all entries", () => {
+  const user = (username: string): User => ({
+    id: `${username}-id`,
+    username,
+    first_name: username,
+    last_name: "",
+  });
+  const row = (requester: User, id?: string): Row => ({
+    id,
+    status: "active",
+    requester,
+    dirty: false,
+    dosage_instruction: [step(duration(5))],
+    medication: { code: "x", display: "Paracetamol", system: "s" },
+  });
+
+  test("sets the new medicines, and leaves a saved order alone", async ({
+    page,
+  }) => {
+    const author = user("author");
+    const result = await call(
+      page,
+      "applyRequester",
+      [
+        row(author, "saved-order"),
+        row(author),
+        { ...row(user("someone")), dirty: true },
+      ],
+      user("prescriber"),
+    );
+    expect(result.rows).toEqual([
+      { id: "saved-order", requester: "author", dirty: false },
+      { requester: "prescriber", dirty: true },
+      { requester: "prescriber", dirty: true },
+    ]);
+    expect(result.shared).toBe("prescriber");
+    // The saved order isn't sent again, so it isn't rewritten.
+    expect(result.sent).toEqual([
+      { requester: "prescriber-id" },
+      { requester: "prescriber-id" },
+    ]);
+  });
+
+  test("a medicine marked entered in error isn't set", async ({ page }) => {
+    const result = await call(
+      page,
+      "applyRequester",
+      [
+        row(user("author")),
+        { ...row(user("author")), status: "entered_in_error" },
+      ],
+      user("prescriber"),
+    );
+    expect(result.rows.map((r) => r.requester)).toEqual([
+      "prescriber",
+      "author",
+    ]);
   });
 });

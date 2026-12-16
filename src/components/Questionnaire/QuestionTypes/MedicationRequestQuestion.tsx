@@ -30,6 +30,7 @@ import { inferDoseUnit } from "@/components/Questionnaire/QuestionTypes/doseUnit
 import { MedicationRequestDesktop } from "@/components/Questionnaire/QuestionTypes/medication-request-desktop/MedicationRequestDesktop";
 import { MedicationRequestMobile } from "@/components/Questionnaire/QuestionTypes/medication-request-mobile/MedicationRequestMobile";
 import {
+  applyRequesterToNewRows,
   copySavedDosageSteps,
   getCopiedPeriodIssue,
   hasFrequency,
@@ -923,12 +924,12 @@ export function MedicationRequestQuestion({
     );
   };
 
+  // Only medicines being prescribed now: a saved order keeps its requester.
   const handleApplyRequesterToAll = (user: UserReadMinimal | undefined) => {
-    const newMedications = medications.map((medication) => ({
-      ...medication,
-      requester: user || currentUser,
-      dirty: true,
-    }));
+    const newMedications = applyRequesterToNewRows(
+      medications,
+      user || currentUser,
+    );
 
     updateQuestionnaireResponseCB(
       [{ type: "medication_request", value: newMedications }],

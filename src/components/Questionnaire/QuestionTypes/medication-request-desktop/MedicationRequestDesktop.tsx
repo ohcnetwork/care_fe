@@ -31,8 +31,10 @@ import {
 import { Avatar } from "@/components/Common/Avatar";
 import UserSelector from "@/components/Common/UserSelector";
 import {
+  isNewMedicationRow,
   nextDosageStep,
   numberDosageSteps,
+  sharedNewRowRequester,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 
@@ -429,12 +431,9 @@ export function MedicationRequestDesktop({
   };
 
   // ─── Requester for all ──────────────────────────────────────────────────
-  const sharedRequester = medications.every(
-    (medication) =>
-      medication.requester?.username === medications[0]?.requester?.username,
-  )
-    ? medications[0]?.requester
-    : undefined;
+  // Only medicines being prescribed now take it: saved orders keep theirs.
+  const hasNewRows = medications.some(isNewMedicationRow);
+  const sharedRequester = sharedNewRowRequester(medications);
 
   // ─── Row focus and keys ─────────────────────────────────────────────────
   const moveTo = (index: number, col: string, step?: string) => {
@@ -607,58 +606,62 @@ export function MedicationRequestDesktop({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     {noteToggle}
-                    <div
-                      role="group"
-                      aria-labelledby={requesterLabelId}
-                      className="ms-auto flex flex-wrap items-center gap-x-1 gap-y-2"
-                    >
-                      <span
-                        id={requesterLabelId}
-                        className="text-sm font-medium"
+                    {hasNewRows && (
+                      <div
+                        role="group"
+                        aria-labelledby={requesterLabelId}
+                        className="ms-auto flex flex-wrap items-center gap-x-1 gap-y-2"
                       >
-                        {t("requester_for_all_entries")}
-                      </span>
-                      {/* Just the person: a tertiary button that opens the list. */}
-                      <UserSelector
-                        selected={sharedRequester}
-                        onChange={onCopyRequesterToAll}
-                        placeholder={t("select_requester")}
-                        facilityId={facilityId}
-                        disabled={disabled}
-                        contentClassName="w-72"
-                        trigger={
-                          <Button
-                            type="button"
-                            variant="tertiary"
-                            size="sm"
-                            disabled={disabled}
-                            className="max-w-80 gap-2 px-2"
-                          >
-                            {sharedRequester ? (
-                              <>
-                                <Avatar
-                                  imageUrl={sharedRequester.profile_picture_url}
-                                  name={formatName(sharedRequester, true)}
-                                  className="size-6"
-                                />
-                                <span className="truncate font-medium">
-                                  {formatName(sharedRequester)}
+                        <span
+                          id={requesterLabelId}
+                          className="text-sm font-medium"
+                        >
+                          {t("requester_for_all_entries")}
+                        </span>
+                        {/* Just the person: a tertiary button that opens the list. */}
+                        <UserSelector
+                          selected={sharedRequester}
+                          onChange={onCopyRequesterToAll}
+                          placeholder={t("select_requester")}
+                          facilityId={facilityId}
+                          disabled={disabled}
+                          contentClassName="w-72"
+                          trigger={
+                            <Button
+                              type="button"
+                              variant="tertiary"
+                              size="sm"
+                              disabled={disabled}
+                              className="max-w-80 gap-2 px-2"
+                            >
+                              {sharedRequester ? (
+                                <>
+                                  <Avatar
+                                    imageUrl={
+                                      sharedRequester.profile_picture_url
+                                    }
+                                    name={formatName(sharedRequester, true)}
+                                    className="size-6"
+                                  />
+                                  <span className="truncate font-medium">
+                                    {formatName(sharedRequester)}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-placeholder-foreground">
+                                  {t("select_requester")}
                                 </span>
-                              </>
-                            ) : (
-                              <span className="text-placeholder-foreground">
-                                {t("select_requester")}
-                              </span>
-                            )}
-                            <ChevronDown
-                              aria-hidden="true"
-                              data-icon="inline-end"
-                              className="text-muted-foreground"
-                            />
-                          </Button>
-                        }
-                      />
-                    </div>
+                              )}
+                              <ChevronDown
+                                aria-hidden="true"
+                                data-icon="inline-end"
+                                className="text-muted-foreground"
+                              />
+                            </Button>
+                          }
+                        />
+                      </div>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>

@@ -35,8 +35,10 @@ import { UserReadMinimal } from "@/types/user/user";
 import {
   durationToDosageUpdates,
   getCopiedPeriodIssue,
+  isNewMedicationRow,
   nextDosageStep,
   numberDosageSteps,
+  sharedNewRowRequester,
   unconfirmedAfterDurationPick,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 import { MobileAddBar } from "./MobileAddBar";
@@ -826,12 +828,10 @@ export function MedicationRequestMobile({
     <div className="grid auto-cols-fr grid-flow-col gap-2">{startActions}</div>
   );
 
-  const sharedRequester = medications.every(
-    (entry) =>
-      entry.requester?.username === medications[0]?.requester?.username,
-  )
-    ? medications[0]?.requester
-    : undefined;
+  // "Requester for all entries" sets the medicines being prescribed now:
+  // saved orders keep theirs. Shown while there are two or more to set.
+  const newRowCount = medications.filter(isNewMedicationRow).length;
+  const sharedRequester = sharedNewRowRequester(medications);
 
   const inactive = (entry: MedicationRequestCreate) =>
     INACTIVE_MEDICATION_STATUSES.includes(
@@ -878,9 +878,9 @@ export function MedicationRequestMobile({
       {medications.length === 0 && addBar}
       {medications.length === 0 && startActionsRow}
 
-      {(note || medications.length > 1) && (
+      {(note || newRowCount > 1) && (
         <div className="bg-card flex flex-col gap-6 rounded-lg border px-2 py-1.5">
-          {medications.length > 1 && (
+          {newRowCount > 1 && (
             <Field>
               <FieldLabel
                 id={`${baseId}-requester-label`}
@@ -961,7 +961,9 @@ export function MedicationRequestMobile({
                 onAddToTemplate ? () => onAddToTemplate(medication) : undefined
               }
               facilityId={facilityId}
-              showCopyRequester={medications.length > 1}
+              showCopyRequester={
+                isNewMedicationRow(medication) && newRowCount > 1
+              }
               onCopyRequesterToAll={onCopyRequesterToAll}
               footer={
                 // Pinned under the card: add the next medicine, or finish.

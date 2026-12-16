@@ -2,7 +2,11 @@ import i18next from "i18next";
 
 import { formatDosage, formatDuration } from "@/components/Medicine/utils";
 import { validateMedicationRequestQuestion } from "@/components/Questionnaire/QuestionTypes/MedicationRequestQuestion";
-import { copySavedDosageSteps } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
+import {
+  applyRequesterToNewRows,
+  copySavedDosageSteps,
+  sharedNewRowRequester,
+} from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import { medicationRequestDefinition } from "@/components/QuestionnaireV2/structured/definitions/medicationRequest";
 
@@ -13,6 +17,8 @@ import {
   MedicationRequestDosageInstruction,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
+
+import { UserReadMinimal } from "@/types/user/user";
 
 import en from "../../../public/locale/en.json";
 
@@ -83,6 +89,36 @@ const schedule = {
     ).map(({ field_key, error }) => ({ field_key, error })),
   dosage: (instruction: MedicationRequestDosageInstruction) =>
     formatDosage(instruction),
+  /**
+   * "Requester for all entries" on these rows: the rows after, the requester
+   * shown for all, and the rows a save then sends (id and requester).
+   */
+  applyRequester: async (
+    medications: MedicationRequestCreate[],
+    requester: UserReadMinimal,
+  ) => {
+    const rows = applyRequesterToNewRows(medications, requester);
+    const requests = await medicationRequestDefinition.buildRequests(rows, {
+      patientId: "patient",
+      encounterId: "encounter",
+      questionId: "question",
+      path: [],
+    } as never);
+    const body = requests[0]?.body as
+      { datapoints: { id?: string; requester?: string }[] } | undefined;
+    return {
+      rows: rows.map(({ id, requester, dirty }) => ({
+        id,
+        requester: requester?.username,
+        dirty: !!dirty,
+      })),
+      shared: sharedNewRowRequester(rows)?.username,
+      sent: (body?.datapoints ?? []).map(({ id, requester }) => ({
+        id,
+        requester,
+      })),
+    };
+  },
   /** A step's duration label, saved ("length", the default) or new. */
   duration: (
     instruction: MedicationRequestDosageInstruction,
