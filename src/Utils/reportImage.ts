@@ -73,12 +73,6 @@ export function reportImageBlocks(markdown: string | Token[]) {
   });
 }
 
-export function referencedReportImages(markdown: string | Token[]): string[] {
-  return reportImageBlocks(markdown).flatMap(({ images }) =>
-    images.map(({ layout }) => layout.fileId),
-  );
-}
-
 export function isReportImage(file: FileReadMinimal, reportId: string) {
   return (
     file.associating_id === reportId &&
