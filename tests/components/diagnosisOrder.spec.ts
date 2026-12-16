@@ -82,6 +82,19 @@ test("changing a new diagnosis's onset leaves it where it is", async ({
   await expect(rows(page)).toHaveText([/Asthma/, /Migraine/]);
 });
 
+test("changing a new symptom's onset leaves it where it is", async ({
+  page,
+}) => {
+  await page.goto("/__diagnosis-order-test/index.html?symptom");
+  await expect(rows(page)).toHaveText([/Asthma/, /Migraine/]);
+
+  await setOnset(page, "Asthma", "8/12/2026");
+  await expect(
+    row(page, "Asthma").getByRole("button", { name: /^Onset/ }),
+  ).toHaveAccessibleName(/8 Dec 2026/);
+  await expect(rows(page)).toHaveText([/Asthma/, /Migraine/]);
+});
+
 test("saved diagnoses load in onset order", async ({ page }) => {
   await page.goto("/__diagnosis-order-test/index.html");
   // Served newest first; listed oldest onset first, as after a save.

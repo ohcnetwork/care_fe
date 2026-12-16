@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 
 import { DiagnosisQuestion } from "@/components/Questionnaire/QuestionTypes/DiagnosisQuestion";
+import { SymptomQuestion } from "@/components/Questionnaire/QuestionTypes/SymptomQuestion";
 
 import { setRouter } from "@/lib/router/routerRef";
 
@@ -81,18 +82,22 @@ const unsaved = (display: string, onset: string): DiagnosisRequest => ({
 /**
  * The diagnosis question, its saved diagnoses served from the query cache
  * newest onset first. With `draft`, it starts instead with two diagnoses
- * being added (Asthma since 1 Dec, then Migraine since 5 Dec).
+ * being added (Asthma since 1 Dec, then Migraine since 5 Dec); with
+ * `symptom`, the symptom question with those two being added.
  */
 function Fixture() {
-  const draft = new URLSearchParams(location.search).has("draft");
+  const params = new URLSearchParams(location.search);
+  const symptom = params.has("symptom");
+  const draft = symptom || params.has("draft");
+  const ConditionQuestion = symptom ? SymptomQuestion : DiagnosisQuestion;
   const [response, setResponse] = useState<QuestionnaireResponse>({
     question_id: "q1",
-    structured_type: "diagnosis",
+    structured_type: symptom ? "symptom" : "diagnosis",
     link_id: "1",
     values: draft
       ? [
           {
-            type: "diagnosis",
+            type: symptom ? "symptom" : "diagnosis",
             value: [
               unsaved("Asthma", "2026-12-01"),
               unsaved("Migraine", "2026-12-05"),
@@ -103,7 +108,7 @@ function Fixture() {
   });
   return (
     <main className="p-4">
-      <DiagnosisQuestion
+      <ConditionQuestion
         patientId="p1"
         encounterId="e1"
         questionnaireResponse={response}
