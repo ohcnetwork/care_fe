@@ -1,7 +1,3 @@
-import {
-  ReportImagePicker,
-  useIncomingReportImage,
-} from "@/components/Common/ReportImagePicker";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text";
 import { $setBlocksType } from "@lexical/selection";
@@ -71,6 +67,9 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Toggle } from "@/components/ui/toggle";
 import { TooltipComponent } from "@/components/ui/tooltip";
+
+import { ReportImagePicker } from "@/components/Common/ReportImagePicker";
+import { useIncomingReportImage } from "@/components/Common/useIncomingReportImage";
 
 /** A paragraph, a quote, or a heading of a level. */
 type TextStyle =

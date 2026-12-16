@@ -30,6 +30,7 @@ import {
 import { type ReactNode, useCallback, useSyncExternalStore } from "react";
 
 import { ReportImageFigure } from "@/components/Common/ReportImageFigure";
+
 import {
   parseReportImage,
   type ReportImageItem,
