@@ -18,6 +18,7 @@ import { DiagnosticReportAttachments } from "./DiagnosticReportAttachments";
 import { DiagnosticReportItemProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportHeader } from "./DiagnosticReportHeader";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
+import { ReportDraftConflict } from "./ReportDraftConflict";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -87,6 +88,7 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
               serviceRequestId={serviceRequestId}
             />
             <div className="space-y-2">
+              {fullReport && <ReportDraftConflict report={fullReport} />}
               {showEditor && (
                 <>
                   <PLUGIN_Component

@@ -22,6 +22,8 @@ import { FileReadMinimal } from "@/types/files/file";
 
 import { referencedReportImages } from "@/Utils/reportImage";
 
+import { ReportDraftConflict } from "./ReportDraftConflict";
+
 interface DiagnosticReportReviewContentProps {
   report: DiagnosticReportRead;
   observations: ObservationRead[];
@@ -60,6 +62,7 @@ export function DiagnosticReportReviewContent({
 
   return (
     <div className="space-y-3">
+      <ReportDraftConflict report={report} />
       {observations.length === 0 && (
         <EmptyState
           title={t("no_observations_entered")}

@@ -129,12 +129,14 @@ function getReviewText(
   report: DiagnosticReportRead,
   fullReport: DiagnosticReportRead | undefined,
   draft: ReturnType<typeof useConclusionDraft>["draft"],
+  resultDraft: ReturnType<typeof useConclusionDraft>["resultDraft"],
 ) {
   const conclusion =
     draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
   const unsavedResults =
-    draft?.source === "results" &&
-    draft.text !== (fullReport?.conclusion ?? "");
+    !!resultDraft?.observations ||
+    (draft?.source === "results" &&
+      draft.text !== (fullReport?.conclusion ?? ""));
 
   return { conclusion, unsavedResults };
 }
@@ -149,7 +151,10 @@ export function useDiagnosticReportReview({
 }: UseDiagnosticReportReviewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { draft, setConclusion } = useConclusionDraft(report.id, "review");
+  const { draft, resultDraft, setConclusion, saved } = useConclusionDraft(
+    report.id,
+    "review",
+  );
   const {
     data: fullReport,
     isPending: isLoadingReport,
@@ -180,7 +185,11 @@ export function useDiagnosticReportReview({
     onSuccess: (updatedReport: DiagnosticReportRead) => {
       toast.success(t("diagnostic_report_approved_successfully"));
       queryClient.setQueryData(["diagnosticReport", report.id], updatedReport);
-      setConclusion();
+      saved(
+        report.id,
+        updatedReport.conclusion ?? "",
+        updatedReport.modified_date,
+      );
       queryClient.invalidateQueries({
         queryKey: ["serviceRequest", facilityId, serviceRequestId],
       });
@@ -201,6 +210,7 @@ export function useDiagnosticReportReview({
     report,
     fullReport,
     draft,
+    resultDraft,
   );
   const {
     files,
@@ -224,12 +234,17 @@ export function useDiagnosticReportReview({
     !disableEdit &&
     !isUpdatingReport &&
     !unsavedResults &&
+    (!draft || draft.base === fullReport.modified_date) &&
     verified &&
     hasContent;
 
   const onApprove = () => {
     if (!fullReport || !canApprove || queryClient.isMutating({ mutationKey }))
       return;
+    if (draft && draft.base !== fullReport.modified_date) {
+      toast.error(t("report_draft_conflict"));
+      return;
+    }
 
     updateDiagnosticReport({
       id: fullReport.id,
@@ -238,6 +253,7 @@ export function useDiagnosticReportReview({
       code: fullReport.code,
       note: fullReport.note,
       conclusion,
+      expected_modified_date: fullReport.modified_date,
     });
   };
 
@@ -250,7 +266,14 @@ export function useDiagnosticReportReview({
     isFilesFetched,
     isUpdatingReport,
     conclusion,
-    onConclusionChange: setConclusion,
+    onConclusionChange: (text: string) => {
+      if (fullReport)
+        setConclusion(
+          text,
+          fullReport.modified_date,
+          fullReport.conclusion ?? "",
+        );
+    },
     unsavedResults,
     missingImages,
     retryFiles,

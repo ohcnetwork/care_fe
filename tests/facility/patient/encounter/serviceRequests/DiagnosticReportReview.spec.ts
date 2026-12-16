@@ -497,7 +497,7 @@ test.describe("Diagnostic report review", () => {
         name: "Approve Results",
         exact: true,
       });
-      await expect(approve).toBeEnabled();
+      await expect(approve).toBeDisabled();
       const catalogRequested = page.waitForRequest(catalogUrl);
       await entry.getByRole("button", { name: "Save Results" }).click();
       await catalogRequested;
@@ -869,6 +869,9 @@ test.describe("Diagnostic report review", () => {
     await conclusion.fill("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     report.conclusion = "Saved by another reviewer";
+    report.modified_date = new Date(
+      Date.parse(report.modified_date) + 1000,
+    ).toISOString();
     await fixture.review
       .getByRole("button", {
         name: `Collapse ${report.code.display}`,
@@ -886,6 +889,34 @@ test.describe("Diagnostic report review", () => {
     await expect(conclusion).toHaveText("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     expect(report.conclusion).toBe("Saved by another reviewer");
+    await fixture.review.getByText("View latest saved version").click();
+    await expect(
+      fixture.review.getByText("Saved by another reviewer", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await fixture.review
+      .getByRole("button", { name: "Use saved version", exact: true })
+      .click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Discard Changes/ })
+      .click();
+    await expect(conclusion).toHaveText("Saved by another reviewer");
+    await expect(entryConclusion).toHaveText("Saved by another reviewer");
+    await expect(
+      fixture.review.getByRole("button", { name: "Use saved version" }),
+    ).toHaveCount(0);
+    await expect(
+      fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      }),
+    ).toBeEnabled();
   });
 
   test("keeps mobile formatting within the card and preserves the draft through its menus", async ({
