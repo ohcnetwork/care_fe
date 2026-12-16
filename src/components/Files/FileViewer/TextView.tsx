@@ -100,9 +100,9 @@ export default function TextView({
   }
 
   const parsed = parseCsv(data.text, MAX_ROWS + 1);
-  // When the read stopped mid-file, its last row may be cut short.
+  // When the read stopped inside a row, that row is cut short: drop it.
   const rows =
-    data.cut && !parsed.truncated ? parsed.rows.slice(0, -1) : parsed.rows;
+    data.cut && parsed.partial ? parsed.rows.slice(0, -1) : parsed.rows;
   const truncated = parsed.truncated || data.cut;
   const [header = [], ...body] = rows;
   const allColumns = Math.max(header.length, ...body.map((r) => r.length));

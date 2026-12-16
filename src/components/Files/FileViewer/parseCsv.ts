@@ -1,6 +1,8 @@
 /**
  * Splits CSV text into rows of cells (RFC 4180: quoted fields, doubled quotes
- * and line breaks inside quotes). Stops after `maxRows` rows.
+ * and line breaks inside quotes). Stops after `maxRows` rows. `partial`
+ * says the text ended inside a row (no line break after it, or an open
+ * quote), as text cut off mid-file does.
  */
 export function parseCsv(text: string, maxRows: number) {
   const rows: string[][] = [];
@@ -31,15 +33,20 @@ export function parseCsv(text: string, maxRows: number) {
       row = [];
       cell = "";
       if (rows.length >= maxRows) {
-        return { rows, truncated: text.slice(i + 1).trim().length > 0 };
+        return {
+          rows,
+          truncated: text.slice(i + 1).trim().length > 0,
+          partial: false,
+        };
       }
     } else {
       cell += char;
     }
   }
-  if (cell || row.length) {
+  const partial = !!cell || row.length > 0 || inQuotes;
+  if (partial) {
     row.push(cell);
     rows.push(row);
   }
-  return { rows, truncated: false };
+  return { rows, truncated: false, partial };
 }

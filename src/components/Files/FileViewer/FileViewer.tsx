@@ -155,9 +155,19 @@ export function FileViewer<T extends ViewerFile>({
     }
   }
 
+  // Counts the panel's edit sessions: each move to another file and each
+  // panel change starts one. An edit that finishes after its session ended
+  // leaves the panel alone (as an archive form opened meanwhile).
+  const editSessionRef = useRef(0);
   useEffect(() => {
     currentIdRef.current = currentId;
-  }, [currentId]);
+    editSessionRef.current += 1;
+  }, [currentId, openedFor]);
+
+  const changeMode = (next: DetailsPanelMode) => {
+    editSessionRef.current += 1;
+    setMode(next);
+  };
 
   const index = files.findIndex((file) => file.id === currentId);
   const found = index >= 0 ? files[index] : null;
@@ -233,7 +243,7 @@ export function FileViewer<T extends ViewerFile>({
     const file = files[target];
     if (!file) return;
     setCurrentId(file.id);
-    setMode("details");
+    changeMode("details");
     setViewError(null);
   };
 
@@ -243,13 +253,13 @@ export function FileViewer<T extends ViewerFile>({
   };
 
   const openPanel = (next: DetailsPanelMode) => {
-    setMode(next);
+    changeMode(next);
     if (isMobile) setSheetOpen(true);
     else setDetails(true);
   };
 
   const closePanel = () => {
-    setMode("details");
+    changeMode("details");
     if (isMobile) setSheetOpen(false);
     else setDetails(false);
   };
@@ -294,18 +304,20 @@ export function FileViewer<T extends ViewerFile>({
   const rename =
     onRename && current
       ? async (name: string) => {
+          const session = editSessionRef.current;
           await onRename(current, name);
           setChanges((all) => ({
             ...all,
             [current.id]: { ...all[current.id], name },
           }));
-          if (currentIdRef.current === current.id) setMode("details");
+          if (editSessionRef.current === session) setMode("details");
         }
       : undefined;
 
   const archive =
     onArchive && current
       ? async (reason: string) => {
+          const session = editSessionRef.current;
           await onArchive(current, reason);
           setChanges((all) => ({
             ...all,
@@ -317,7 +329,7 @@ export function FileViewer<T extends ViewerFile>({
               archived_datetime: new Date().toISOString(),
             },
           }));
-          if (currentIdRef.current === current.id) setMode("details");
+          if (editSessionRef.current === session) setMode("details");
         }
       : undefined;
 
@@ -518,7 +530,7 @@ export function FileViewer<T extends ViewerFile>({
       file={current}
       kind={kind}
       mode={mode}
-      onModeChange={setMode}
+      onModeChange={changeMode}
       onRename={rename}
       onArchive={archive}
       onDownload={download}
@@ -539,7 +551,7 @@ export function FileViewer<T extends ViewerFile>({
         onEscapeKeyDown={(event) => {
           if (mode !== "details") {
             event.preventDefault();
-            setMode("details");
+            changeMode("details");
           } else if (sheetOpen) {
             event.preventDefault();
             setSheetOpen(false);
