@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { ReportConclusion } from "@/components/Common/ReportConclusion";
-import { RichTextEditor } from "@/components/Common/RichTextEditor";
 
 import type { ReportWorkspaceEditorProps } from "./diagnosticReportFormTypes";
 import { ReportDraftConflict } from "./ReportDraftConflict";
+import { ReportTextEditor } from "./ReportTextEditor";
 import { ReportWorkspaceActions } from "./ReportWorkspaceActions";
 import { ReportWorkspaceHeader } from "./ReportWorkspaceHeader";
 import { ReportWorkspaceObservations } from "./ReportWorkspaceObservations";
@@ -31,7 +31,8 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
   } = props;
   const reportId = summary.id;
   const form = useReportWorkspaceForm(props);
-  const { report, isError, refetch, readOnly, draft, files, text } = form;
+  const { report, isError, refetch, readOnly, draft, files, text, conflict } =
+    form;
   const actions = reportWorkspaceActions(form, !!controls.incoming);
   const save = useReportWorkspaceSave({
     report,
@@ -111,7 +112,8 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
           />
         ) : (
           <>
-            <RichTextEditor
+            <ReportTextEditor
+              allowSections={!conflict}
               label={t("report")}
               value={text}
               onChange={edit}

@@ -63,6 +63,7 @@ interface ImportMetaEnv {
   readonly REACT_DEFAULT_COUNTRY?: string;
   readonly REACT_DEFAULT_COUNTRY_NAME?: string;
   readonly REACT_MAPS_FALLBACK_URL_TEMPLATE?: string;
+  readonly REACT_REPORT_SECTION_TEMPLATES?: string;
   readonly REACT_CUSTOM_SHORTCUTS?: string;
 }
 

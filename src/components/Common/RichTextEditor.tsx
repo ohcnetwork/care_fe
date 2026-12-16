@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, type RefObject, Suspense } from "react";
 
 import { Textarea } from "@/components/ui/textarea";
 
@@ -15,6 +15,8 @@ export interface RichTextEditorProps {
   placeholder?: string;
   disabled?: boolean;
   reportImages?: ReportImages;
+  /** Consume once after applying an externally inserted value, even if still loading. */
+  focusAfterInsertRef?: RefObject<boolean>;
 }
 
 export function RichTextEditor(props: RichTextEditorProps) {

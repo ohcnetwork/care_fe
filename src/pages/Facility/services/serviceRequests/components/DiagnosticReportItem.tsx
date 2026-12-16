@@ -3,7 +3,6 @@ import { Check, NotepadText } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import FileUploadDialog from "@/components/Files/FileUploadDialog";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
@@ -19,6 +18,7 @@ import { DiagnosticReportItemProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportHeader } from "./DiagnosticReportHeader";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
 import { ReportDraftConflict } from "./ReportDraftConflict";
+import { ReportTextEditor } from "./ReportTextEditor";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -112,7 +112,8 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                     <h6 className="text-sm font-medium text-foreground">
                       {t("conclusion")}
                     </h6>
-                    <RichTextEditor
+                    <ReportTextEditor
+                      allowSections={isPreliminary}
                       label={t("conclusion")}
                       placeholder={t("enter_conclusion_of_diagnostic_report")}
                       reportImages={{

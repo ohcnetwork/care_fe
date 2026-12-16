@@ -1228,6 +1228,116 @@ test("opens the native report panel and saves a preliminary draft without an ext
   });
 });
 
+test("previews and edits report headings before inserting them in a blank draft", async ({
+  page,
+}) => {
+  const { fixture, report, open, lines, insert } =
+    await test.step("Preview the detailed report outline", async () => {
+      await page.route("**/runtime-env.js", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: "window.__CARE_RUNTIME_ENV__ = { REACT_REPORT_SECTION_TEMPLATES: undefined };",
+        }),
+      );
+      const report = createReport();
+      const fixture = await mockReviewPage(page, report);
+      await page.route("**/api/v1/files/?*", (route) =>
+        route.fulfill({ json: { count: 0, results: [] } }),
+      );
+      await page.goto(fixture.url);
+      const open = fixture.entry.getByRole("button", {
+        name: "Add sections",
+        exact: true,
+      });
+      await open.click();
+      await fixture.entry
+        .getByRole("button", { name: "Detailed report" })
+        .click();
+      const lines = fixture.entry.getByRole("textbox", {
+        name: "Section headings, one per line",
+      });
+      await expect(lines).toHaveValue(
+        "Clinical history\nTechnique\nFindings\nImpression",
+      );
+      const insert = fixture.entry.getByRole("button", {
+        name: "Insert headings",
+      });
+      return { fixture, report, open, lines, insert };
+    });
+
+  await test.step("Validate the headings and share them with the panel", async () => {
+    await lines.fill("Findings\nFindings");
+    await expect(insert).toBeDisabled();
+    await lines.fill("Findings\nPlan");
+    await insert.press("Enter");
+    const conclusion = fixture.entry.getByRole("textbox", {
+      name: "Conclusion",
+      exact: true,
+    });
+    await expect(conclusion).toBeFocused();
+    await expect(conclusion.getByRole("heading")).toHaveText([
+      "Findings",
+      "Plan",
+    ]);
+    await expect(open).toHaveCount(0);
+    await page.getByRole("button", { name: "Open report panel" }).click();
+    const panel = page.getByRole("dialog", {
+      name: report.encounter.patient.name,
+    });
+    await expect(
+      panel
+        .getByRole("textbox", { name: "Report", exact: true })
+        .getByRole("heading"),
+    ).toHaveText(["Findings", "Plan"]);
+    await expect(
+      panel.getByRole("button", { name: "Add sections" }),
+    ).toHaveCount(0);
+    expect(report.conclusion).toBe("");
+  });
+});
+
+test("returns keyboard focus to the report panel with manual headings only", async ({
+  page,
+}) => {
+  const panel =
+    await test.step("Open a blank panel without section presets", async () => {
+      await page.route("**/runtime-env.js", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: 'window.__CARE_RUNTIME_ENV__ = { REACT_REPORT_SECTION_TEMPLATES: "[]" };',
+        }),
+      );
+      const report = createReport();
+      const fixture = await mockReviewPage(page, report);
+      await page.route("**/api/v1/files/?*", (route) =>
+        route.fulfill({ json: { count: 0, results: [] } }),
+      );
+      await page.goto(fixture.url);
+      await page.getByRole("button", { name: "Open report panel" }).click();
+      const panel = page.getByRole("dialog", {
+        name: report.encounter.patient.name,
+      });
+      await panel.getByRole("button", { name: "Add sections" }).click();
+      await expect(
+        panel.getByRole("button", { name: "Detailed report" }),
+      ).toHaveCount(0);
+      return panel;
+    });
+
+  await test.step("Insert from the keyboard and keep typing in the same editor", async () => {
+    await panel
+      .getByRole("textbox", { name: "Section headings, one per line" })
+      .fill("Findings");
+    await panel.getByRole("button", { name: "Insert headings" }).press("Enter");
+    const editor = panel.getByRole("textbox", { name: "Report", exact: true });
+    await expect(editor).toBeFocused();
+    await expect(editor.getByRole("heading")).toHaveText("Findings");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Clinical note");
+    await expect(editor).toContainText("Clinical note");
+  });
+});
+
 test("requires a decodable attachment before approving an illustrated report", async ({
   page,
 }) => {
