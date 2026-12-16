@@ -345,7 +345,7 @@ export function RichTextEditorToolbar() {
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
               "gap-0.5 px-2",
-              mobile && "h-11 px-2.5",
+              mobile && "h-11 w-11 min-w-11 px-0 @xs:w-14",
               active && "bg-muted text-foreground",
             )}
           />
@@ -354,7 +354,10 @@ export function RichTextEditorToolbar() {
       >
         <Icon className={mobile ? "size-5" : "size-4"} aria-hidden="true" />
         <ChevronDown
-          className="size-3.5 text-muted-foreground"
+          className={cn(
+            "size-3.5 text-muted-foreground",
+            mobile && "size-3 @xs:size-3.5",
+          )}
           aria-hidden="true"
         />
       </ToolbarPrimitive.Button>
@@ -474,43 +477,45 @@ export function RichTextEditorToolbar() {
         </ToolbarPrimitive.Button>
       </ToolbarPrimitive.Root>
 
-      {/* Below md: one row of 44px controls. Text style with list type, and
-          formatting, are menus whose glyph shows what is on at the caret. */}
-      <ToolbarPrimitive.Root
-        aria-label={toolbarLabel}
-        className="flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-border bg-soft-background px-2 py-1.5 md:hidden"
-      >
-        {choiceMenu({
-          text: `${textStyleText}, ${blockLabel}`,
-          icon: activeList?.icon ?? TextStyleIcon,
-          mobile: true,
-          groups: inTable ? [styleChoices] : [styleChoices, listChoices],
-        })}
-        {choiceMenu({
-          text: t("rich_text_formatting"),
-          icon: activeMarks.length === 1 ? activeMarks[0].icon : Type,
-          active: activeMarks.length > 0,
-          mobile: true,
-          groups: [markChoices],
-        })}
-        {separator}
-        {iconButton(t("undo"), Undo2, undo, {
-          disabled: !canUndo,
-          mobile: true,
-        })}
-        {iconButton(t("redo"), Redo2, redo, {
-          disabled: !canRedo,
-          mobile: true,
-        })}
-        {iconButton(
-          t("rich_text_clear_formatting"),
-          RemoveFormatting,
-          clearFormatting,
-          {
+      {/* Below md: keep the controls in one 44px-high row. Text style with list type, and
+          formatting, are menus whose glyph shows what is on at the caret. The
+          spacing follows the editor's own width, which differs in a side panel. */}
+      <div className="@container md:hidden">
+        <ToolbarPrimitive.Root
+          aria-label={toolbarLabel}
+          className="flex items-center gap-px overflow-x-auto rounded-t-lg border-b border-border bg-soft-background px-px py-1.5 @xs:gap-0.5 @xs:px-1.5"
+        >
+          {choiceMenu({
+            text: `${textStyleText}, ${blockLabel}`,
+            icon: activeList?.icon ?? TextStyleIcon,
             mobile: true,
-          },
-        )}
-      </ToolbarPrimitive.Root>
+            groups: inTable ? [styleChoices] : [styleChoices, listChoices],
+          })}
+          {choiceMenu({
+            text: t("rich_text_formatting"),
+            icon: activeMarks.length === 1 ? activeMarks[0].icon : Type,
+            active: activeMarks.length > 0,
+            mobile: true,
+            groups: [markChoices],
+          })}
+          {iconButton(t("undo"), Undo2, undo, {
+            disabled: !canUndo,
+            mobile: true,
+          })}
+          {iconButton(t("redo"), Redo2, redo, {
+            disabled: !canRedo,
+            mobile: true,
+          })}
+          {iconButton(
+            t("rich_text_clear_formatting"),
+            RemoveFormatting,
+            clearFormatting,
+            {
+              mobile: true,
+            },
+          )}
+        </ToolbarPrimitive.Root>
+      </div>
     </>
   );
 }

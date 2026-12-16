@@ -100,7 +100,18 @@ export const get = (name) => {
             ),
         },
         extends: [],
-        components: {},
+        components: {
+          ServiceRequestActions: ({ serviceRequestId, patientId, readOnly }) =>
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                disabled: readOnly,
+                "data-patient": patientId,
+              },
+              "Order action " + serviceRequestId,
+            ),
+        },
       },
     };
   });
