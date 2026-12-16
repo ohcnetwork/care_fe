@@ -28,6 +28,8 @@ export function useDiagnosticReportDraft(
     setConclusion,
     saved,
     clearMatchingText,
+    startTextSave,
+    queueText,
     resultDraft,
     editResults,
   } = useConclusionDraft(reportId, source);
@@ -212,6 +214,8 @@ export function useDiagnosticReportDraft(
     },
     saved,
     clearMatchingText,
+    startTextSave,
+    queueText,
     addedDefinitions,
     definitionsById,
     reportDefinitions,
