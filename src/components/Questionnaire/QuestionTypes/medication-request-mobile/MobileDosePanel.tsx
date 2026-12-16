@@ -70,13 +70,13 @@ export function MobileDosePanel({
   const [mode, setMode] = useState<Mode>(
     doseAndRate?.dose_range ? "range" : "single",
   );
-  // A range is written once both ends have an amount and a unit.
+  // A range is written once both ends have an amount and a unit. As on
+  // desktop, the dose starts it as the minimum and the maximum is left to
+  // type: a maximum filled in too would write a range on just opening the tab.
   const [range, setRange] = useState<DraftRange>(
     () =>
       doseAndRate?.dose_range ??
-      (doseAndRate?.dose_quantity
-        ? { low: doseAndRate.dose_quantity, high: doseAndRate.dose_quantity }
-        : {}),
+      (doseAndRate?.dose_quantity ? { low: doseAndRate.dose_quantity } : {}),
   );
 
   const updateRange = (next: DraftRange) => {
@@ -111,7 +111,7 @@ export function MobileDosePanel({
 
   const setSingle = (value: DosageQuantity) => {
     // A single dose replaces the range draft, so Dose range starts from it.
-    setRange({ low: value, high: value });
+    setRange({ low: value });
     onChange({
       dose_and_rate: {
         type: "ordered",
@@ -149,8 +149,14 @@ export function MobileDosePanel({
   };
 
   const reversed = mode === "range" && isDoseRangeReversed(range);
+  // The range tab as it opened from the single dose, nothing typed: the
+  // single dose the form holds is what Done keeps, as on desktop.
+  const untouchedRange =
+    !range.high?.value &&
+    range.low?.value === single?.value &&
+    range.low?.unit?.code === single?.unit?.code;
   const valid =
-    mode === "range"
+    mode === "range" && !untouchedRange
       ? isCompleteRange(range) && hasValidDose(dosageInstruction) && !reversed
       : !doseAndRate?.dose_range && hasValidDose(dosageInstruction);
   const summary = valid ? summarizeDose(dosageInstruction) : "";
