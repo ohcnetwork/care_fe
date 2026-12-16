@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
 import { Command as CommandPrimitive } from "cmdk";
-import { Star, XIcon } from "lucide-react";
+import { Plus, Star, XIcon } from "lucide-react";
 import {
   useId,
   useLayoutEffect,
@@ -18,7 +18,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -44,7 +43,13 @@ import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVaria
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
+import {
+  buildOtherCode,
+  Code,
+  CodeConceptMinimal,
+  Designation,
+  normalizeOtherCodeDisplay,
+} from "@/types/base/code/code";
 
 import {
   isStarShortcut,
@@ -168,6 +173,11 @@ interface Props {
       "value" | "onValueChange" | "ref"
     >;
   };
+  /**
+   * Offer what the user typed as an option, saved under the "other" code with
+   * the typed text as its display, for terms the valueset does not have.
+   */
+  allowOther?: boolean;
 }
 
 interface ItemProps {
@@ -321,6 +331,7 @@ export default function ValueSetSearchContent({
   footerAction,
   active = true,
   split,
+  allowOther = false,
 }: Props) {
   const { t } = useTranslation();
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -428,6 +439,24 @@ export default function ValueSetSearchContent({
     if (canMutatePreferences) addRecentMutation.mutate(option);
   };
 
+  // The typed text is not offered while it names a listed concept, so a
+  // clinician who types a term in full still picks the coded one.
+  const otherText = allowOther ? normalizeOtherCodeDisplay(search) : "";
+  const otherTextLower = otherText.toLowerCase();
+  const otherTextIsListed = [
+    ...(chosen ? [chosen] : []),
+    ...favourites,
+    ...resultsWithRecents,
+  ].some(
+    (option) =>
+      option.display?.toLowerCase() === otherTextLower ||
+      getSynonyms(option).some((s) => s.toLowerCase() === otherTextLower),
+  );
+  const showOtherOption =
+    !!otherText && !searchQuery.isFetching && !otherTextIsListed;
+  // Not added to recents: every typed term shares the same code.
+  const handleSelectOther = () => onSelect(buildOtherCode(otherText));
+
   const itemProps = (option: CodeConceptMinimal) => ({
     option,
     showCode,
@@ -514,6 +543,31 @@ export default function ValueSetSearchContent({
       )
     ),
   ].filter(Boolean);
+  const otherOption = showOtherOption && (
+    // Pinned to the bottom of the list, so it stays in reach however many
+    // results come back.
+    <CommandGroup
+      key="other"
+      className={cn(groupClassName, "sticky bottom-0 z-10 bg-popover")}
+    >
+      <CommandItem
+        value={`other-code:${otherText}`}
+        onSelect={handleSelectOther}
+        className={cn(popoverListItem, "cursor-pointer items-start")}
+      >
+        <Plus className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-medium break-words">
+            {t("use_entered_value", { value: otherText })}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {t("use_entered_value_description")}
+          </span>
+        </span>
+      </CommandItem>
+    </CommandGroup>
+  );
+
   const showFooter = !isMobile && (canStar || !!enterHintKey);
 
   // While the picker is open the desktop list keeps its tallest height:
@@ -563,13 +617,14 @@ export default function ValueSetSearchContent({
             : cn("min-h-0", compactList ? "max-h-64" : "max-h-96"),
         )}
       >
-        {!searchQuery.isFetching && (
-          <CommandEmpty>
-            <p className="p-4 text-sm text-gray-500">{t("no_results_found")}</p>
-          </CommandEmpty>
+        {/* Not CommandEmpty: that stays hidden while the typed option is
+            listed. */}
+        {!searchQuery.isFetching && !groups.length && (
+          <p className="p-4 text-sm text-gray-500">{t("no_results_found")}</p>
         )}
         {/* Each group after the first starts with a border. */}
         {groups}
+        {otherOption}
       </CommandList>
 
       {(showFooter || footerAction) && (
