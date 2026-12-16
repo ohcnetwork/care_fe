@@ -142,6 +142,8 @@ export function MobileMedicationCard({
   const detailsId = `${id}-details`;
   const locked = readOnly || !!disabled;
   const steps = medication.dosage_instruction;
+  // A saved order's range is how long a step lasts; a new one's, its days.
+  const ranges = medication.id ? "length" : "order";
   const tapering = steps.length > 1;
   const name = displayMedicationName(medication);
   const authoredOn = medication.authored_on
@@ -207,7 +209,7 @@ export function MobileMedicationCard({
           <MobileSettingRow
             id={`${id}-duration-${step}`}
             label={t("duration")}
-            value={bounds ? formatTimingBounds(bounds) : undefined}
+            value={bounds ? formatTimingBounds(bounds, ranges) : undefined}
             placeholder={t("no_duration")}
             readOnly={locked}
             onClick={open("duration")}
@@ -293,7 +295,7 @@ export function MobileMedicationCard({
         key: "no_frequency",
         field: "frequency",
       },
-      formatDuration(di),
+      formatDuration(di, ranges),
     ];
     return parts
       .filter((part) => part !== "")

@@ -249,17 +249,15 @@ export interface MedicationActiveWindow {
  * The window of each dosage instruction, in the order of `dosage_instruction`.
  *
  * Steps are taken in `sequence` order (FHIR): a step starts when the steps
- * before it end, and steps that share a sequence run together. Steps without
- * one follow the list order. So "40 mg for 5 days, then 30 mg for 5 days" is
- * days 1–5, then days 6–10.
+ * before it end, and steps that share a sequence run together. So "40 mg for
+ * 5 days, then 30 mg for 5 days" is days 1–5, then days 6–10. When no step
+ * has a sequence, the steps run together from the start, as orders written
+ * before steps were numbered meant them.
  *
  * Start:
  * - `bounds_period.start` when present — the prescriber-set start is
  *   authoritative, whether it's in the past (documenting an ongoing course) or
  *   the future (scheduled to begin later).
- * - `bounds_range` is a range of days of the order ("Day 4–6": low 4, high
- *   6, day 1 being the day it was written), so it starts on day `low`. Weeks
- *   and months count the same way; hours count from when it was written.
  * - otherwise where the previous steps end. The first steps (or a step after
  *   an open-ended one) start at `authored_on` — duration/range bounds are
  *   relative durations with no explicit start, so the course is anchored to
@@ -268,12 +266,28 @@ export interface MedicationActiveWindow {
  *
  * End:
  * - `bounds_period` → its explicit end; `bounds_duration` → `start + duration`;
- *   `bounds_range` → the end of day (hour, week, month) `high`; no bound →
- *   open-ended.
+ *   `bounds_range` → `start + high`: as FHIR, a range is how long the step
+ *   lasts ("5–7 days"), so it runs until its longest end, and administration
+ *   isn't cut off early; no bound → open-ended.
  */
 export function getDosageInstructionWindows(
   request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
 ): MedicationActiveWindow[] {
+  return dosageStepWindows(request, "length");
+}
+
+/**
+ * What a `bounds_range` means: as stored, how long the step lasts
+ * ("length", FHIR); while a new order is being written, days (hours, weeks,
+ * months) of the order ("order", "Day 4–6"), which are saved as dates.
+ */
+export type RangeMeaning = "length" | "order";
+
+/** Each step's window, and where it would start with no bound of its own. */
+function dosageStepWindows(
+  request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
+  ranges: RangeMeaning,
+): (MedicationActiveWindow & { anchor: Date })[] {
   const authoredStart = new Date(request.authored_on);
   const orderDay = new Date(
     authoredStart.getFullYear(),
@@ -286,24 +300,27 @@ export function getDosageInstructionWindows(
       from.getTime() + convertToHours(d.value, d.unit).toNumber() * 3_600_000,
     );
 
-  // `d` after the start of a range's first unit. Hour 1 is the hour the order
-  // was written: hours are elapsed time. Day, week and month 1 start with its
-  // day, and count in calendar days, so each starts at local midnight even
-  // across a DST change (a day of 23 or 25 hours).
-  const rangeDate = (range: TimingRange, d: BoundsDuration) =>
+  // `d` after the start of a range of the order's first unit. Hour 1 is the
+  // hour the order was written: hours are elapsed time. Day, week and month 1
+  // start with its day, and count in calendar days, so each starts at local
+  // midnight even across a DST change (a day of 23 or 25 hours).
+  const orderRangeDate = (range: TimingRange, d: BoundsDuration) =>
     range.high.unit === "h"
       ? addDuration(authoredStart, d)
       : addDays(orderDay, convertToHours(d.value, d.unit).toNumber() / 24);
 
-  // Steps grouped by sequence, in order; without one, each its own step.
+  // Steps grouped by sequence, in order. Without any sequence, one group.
+  const numbered = instructions.some(
+    (instruction) => instruction.sequence != null,
+  );
   const order = instructions
     .map((instruction, index) => ({
       index,
-      sequence: instruction.sequence ?? index + 1,
+      sequence: numbered ? (instruction.sequence ?? index + 1) : 0,
     }))
     .sort((a, b) => a.sequence - b.sequence || a.index - b.index);
 
-  const windows: MedicationActiveWindow[] = [];
+  const windows: (MedicationActiveWindow & { anchor: Date })[] = [];
   let anchor = authoredStart;
   for (let at = 0; at < order.length;) {
     const sequence = order[at].sequence;
@@ -314,11 +331,12 @@ export function getDosageInstructionWindows(
     for (; at < order.length && order[at].sequence === sequence; at++) {
       const { index } = order[at];
       const bounds = getTimingBounds(instructions[index]?.timing?.repeat);
+      const orderRange = ranges === "order" && bounds?.type === "range";
       const start =
         bounds?.type === "period" && bounds.value.start
           ? periodBoundToLocalDate(bounds.value.start)
-          : bounds?.type === "range"
-            ? rangeDate(bounds.value, {
+          : orderRange
+            ? orderRangeDate(bounds.value, {
                 ...bounds.value.low,
                 value: String(Number(bounds.value.low.value) - 1),
               })
@@ -335,10 +353,12 @@ export function getDosageInstructionWindows(
           end = addDuration(start, bounds.value);
           break;
         case "range":
-          end = rangeDate(bounds.value, bounds.value.high);
+          end = orderRange
+            ? orderRangeDate(bounds.value, bounds.value.high)
+            : addDuration(start, bounds.value.high);
           break;
       }
-      windows[index] = { start, end };
+      windows[index] = { start, end, anchor };
       if (end === undefined) groupOpen = true;
       else if (!groupEnd || end > groupEnd) groupEnd = end;
     }
@@ -347,6 +367,47 @@ export function getDosageInstructionWindows(
     anchor = groupOpen || !groupEnd ? authoredStart : groupEnd;
   }
   return windows;
+}
+
+/**
+ * A new order's steps as they are saved. A range of the order ("Day 4–6",
+ * days of the order) would read back as how long the step lasts, so each is
+ * saved as what it means:
+ * - a range of days, weeks or months: its dates, whole days;
+ * - a range of hours that starts with the order or right after the steps
+ *   before it: how many hours it lasts, exact;
+ * - a range of hours after a gap ("Hour 7–9" after "Hour 1–3"): the days it
+ *   falls on, which never shortens when it may be given.
+ */
+export function toSavedDosageInstructions(
+  request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
+): MedicationRequestDosageInstruction[] {
+  const instructions = request.dosage_instruction ?? [];
+  if (!instructions.some((i) => i.timing?.repeat?.bounds_range)) {
+    return instructions;
+  }
+  const windows = dosageStepWindows(request, "order");
+  return instructions.map((instruction, index) => {
+    const range = instruction.timing?.repeat?.bounds_range;
+    const window = windows[index];
+    if (!range || !instruction.timing || !window?.end) return instruction;
+    const hours = (window.end.getTime() - window.start.getTime()) / 3_600_000;
+    const bounds: TimingBounds =
+      range.high.unit === "h" &&
+      window.start.getTime() === window.anchor.getTime()
+        ? { type: "duration", value: { value: String(hours), unit: "h" } }
+        : periodBounds(window.start, new Date(window.end.getTime() - 1));
+    return {
+      ...instruction,
+      timing: {
+        ...instruction.timing,
+        repeat: {
+          ...instruction.timing.repeat,
+          ...timingBoundsToRepeat(bounds),
+        },
+      },
+    };
+  });
 }
 
 /**
@@ -519,14 +580,26 @@ export function orderRange(
   };
 }
 
-/** Human-readable label for a scheduling bound, for read-only render sites. */
-export function formatTimingBounds(bounds: TimingBounds): string {
+/**
+ * Human-readable label for a scheduling bound. A range reads as it means
+ * (see {@link RangeMeaning}): in a new order being written, days of the order
+ * ("Day 4–6"); saved, how long the step lasts ("5–7 days").
+ */
+export function formatTimingBounds(
+  bounds: TimingBounds,
+  ranges: RangeMeaning = "order",
+): string {
   switch (bounds.type) {
     case "duration":
       return formatDurationLabel(bounds.value);
     case "range": {
       const { low, high } = bounds.value;
-      return `${rangeUnitTitle(high.unit)} ${low.value}–${high.value}`;
+      if (ranges === "order") {
+        return `${rangeUnitTitle(high.unit)} ${low.value}–${high.value}`;
+      }
+      return low.unit === high.unit
+        ? `${low.value}–${formatDurationLabel(high)}`
+        : `${formatDurationLabel(low)} – ${formatDurationLabel(high)}`;
     }
     case "period":
       return formatPeriodBounds(bounds.value);
@@ -765,6 +838,12 @@ export interface Timing {
 
 export interface MedicationRequestDosageInstruction {
   sequence?: number;
+  /**
+   * Form only, never saved: the start and end dose of an old taper ("40 →
+   * 10 mg", a dose range before ranges meant a dose each time) copied into a
+   * new order. Its dose is left to enter again; this says what it was.
+   */
+  legacy_taper_dose?: DoseRange;
   text?: string;
   additional_instruction?: Code[];
   patient_instruction?: string;

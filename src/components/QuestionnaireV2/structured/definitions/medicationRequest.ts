@@ -1,4 +1,5 @@
 import { validateMedicationRequestQuestion } from "@/components/Questionnaire/QuestionTypes/MedicationRequestQuestion";
+import { toSavedDosageInstructions } from "@/types/emr/medicationRequest/medicationRequest";
 import { PrescriptionStatus } from "@/types/emr/prescription/prescription";
 import { generateAlternateIdentifier } from "@/Utils/utils";
 
@@ -33,6 +34,14 @@ export const medicationRequestDefinition: StructuredTypeDefinition<"medication_r
             datapoints: dirtyMedications.map(
               ({ row_key: _, ...medication }) => ({
                 ...medication,
+                // A new order's "Day 4–6" ranges are saved as what they
+                // mean (dates); a saved one already is.
+                dosage_instruction: (medication.id
+                  ? medication.dosage_instruction
+                  : toSavedDosageInstructions(medication)
+                ).map(
+                  ({ legacy_taper_dose: _, ...instruction }) => instruction,
+                ),
                 ...(!medication.id && {
                   create_prescription: {
                     ...medication.create_prescription,

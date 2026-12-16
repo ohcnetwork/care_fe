@@ -104,7 +104,12 @@ export function DesktopOptionsSheet({
 
   /** A dose line's dose, frequency and duration: "1 tablet · 1-0-1 · 5 days". */
   const stepSummary = (entry: MedicationRequestDosageInstruction) =>
-    [summarizeDose(entry), formatFrequency(entry), formatDuration(entry)]
+    [
+      summarizeDose(entry),
+      formatFrequency(entry),
+      // A saved order's range is how long a step lasts.
+      formatDuration(entry, medication?.id ? "length" : "order"),
+    ]
       .filter(Boolean)
       .join(" · ");
 

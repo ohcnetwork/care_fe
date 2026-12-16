@@ -1,0 +1,94 @@
+import i18next from "i18next";
+
+import { formatDosage, formatDuration } from "@/components/Medicine/utils";
+import { validateMedicationRequestQuestion } from "@/components/Questionnaire/QuestionTypes/MedicationRequestQuestion";
+import { copySavedDosageSteps } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
+
+import { medicationRequestDefinition } from "@/components/QuestionnaireV2/structured/definitions/medicationRequest";
+
+import {
+  getDosageInstructionWindows,
+  getMedicationActiveWindow,
+  MedicationRequestCreate,
+  MedicationRequestDosageInstruction,
+  MedicationRequestRead,
+} from "@/types/emr/medicationRequest/medicationRequest";
+
+import en from "../../../public/locale/en.json";
+
+await i18next.init({
+  lng: "en-IN",
+  fallbackLng: "en",
+  resources: { en: { translation: en } },
+});
+
+type Steps = MedicationRequestDosageInstruction[];
+const iso = (date?: Date) => date?.toISOString();
+
+/**
+ * The schedule and dose code the MAR and the medication form read, for the
+ * spec to call with orders as they are saved (old and new).
+ */
+const schedule = {
+  /** Each step's window, as the MAR reads a saved order. */
+  windows: (authored_on: string, dosage_instruction: Steps) =>
+    getDosageInstructionWindows({ authored_on, dosage_instruction }).map(
+      (window) => ({ start: iso(window.start), end: iso(window.end) }),
+    ),
+  /** The whole order's window, as the MAR dims slots by it. */
+  activeWindow: (authored_on: string, dosage_instruction: Steps) => {
+    const window = getMedicationActiveWindow({
+      authored_on,
+      dosage_instruction,
+      status: "active",
+    } as Pick<
+      MedicationRequestRead,
+      "authored_on" | "modified_date" | "status" | "dosage_instruction"
+    >);
+    return { start: iso(window.start), end: iso(window.end) };
+  },
+  /** The steps a new order (no id) or a saved one sends when saved. */
+  saved: async (
+    authored_on: string,
+    dosage_instruction: Steps,
+    id?: string,
+  ) => {
+    const [request] = await medicationRequestDefinition.buildRequests(
+      [{ id, authored_on, dosage_instruction, dirty: true } as never],
+      {
+        patientId: "patient",
+        encounterId: "encounter",
+        questionId: "question",
+        path: [],
+      } as never,
+    );
+    const body = request.body as {
+      datapoints: { dosage_instruction: Steps }[];
+    };
+    return body.datapoints[0].dosage_instruction;
+  },
+  copied: (dosage_instruction: Steps) =>
+    copySavedDosageSteps(dosage_instruction),
+  /** The form's errors for a new order with these steps. */
+  errors: (dosage_instruction: Steps) =>
+    validateMedicationRequestQuestion(
+      [
+        {
+          status: "active",
+          medication: { code: "x", display: "Prednisolone", system: "s" },
+          dosage_instruction,
+        } as unknown as MedicationRequestCreate,
+      ],
+      "question",
+    ).map(({ field_key, error }) => ({ field_key, error })),
+  dosage: (instruction: MedicationRequestDosageInstruction) =>
+    formatDosage(instruction),
+  /** A step's duration label, saved ("length", the default) or new. */
+  duration: (
+    instruction: MedicationRequestDosageInstruction,
+    ranges?: "length" | "order",
+  ) => formatDuration(instruction, ranges),
+};
+
+Object.assign(window, { schedule });
+document.body.dataset.ready = "true";

@@ -211,7 +211,11 @@ function MedicationsPreview({
             .map((di) => ({
               di,
               dosage: formatDosage(di),
-              instructionText: [formatFrequency(di), formatDuration(di)]
+              // A template's range is days of the order, as it fills one.
+              instructionText: [
+                formatFrequency(di),
+                formatDuration(di, "order"),
+              ]
                 .filter(Boolean)
                 .join(" • "),
             }))

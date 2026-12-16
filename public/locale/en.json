@@ -3082,6 +3082,8 @@
   "layout_wide_end": "Wide end",
   "layout_wide_start": "Wide start",
   "left": "Left",
+  "legacy_dose_taper": "{{start}} → {{end}} (taper)",
+  "legacy_dose_taper_reenter": "Was a taper: {{start}} → {{end}}. Enter the dose again.",
   "less": "Less Than",
   "less_options": "Less options",
   "less_or_equals": "Less Than or Equal",

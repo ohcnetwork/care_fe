@@ -19,13 +19,18 @@ import {
 } from "@/components/Common/RichTextEditor";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
-import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
+import {
+  formatDoseQuantity,
+  formatDuration,
+  formatFrequency,
+} from "@/components/Medicine/utils";
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
 import { inferDoseUnit } from "@/components/Questionnaire/QuestionTypes/doseUnits";
 import { MedicationRequestDesktop } from "@/components/Questionnaire/QuestionTypes/medication-request-desktop/MedicationRequestDesktop";
 import { MedicationRequestMobile } from "@/components/Questionnaire/QuestionTypes/medication-request-mobile/MedicationRequestMobile";
 import {
+  copySavedDosageSteps,
   getCopiedPeriodIssue,
   hasFrequency,
   hasValidDose,
@@ -85,6 +90,9 @@ export function buildMedicationForTemplate(
 ): Record<string, unknown> {
   const medicationForTemplate: Record<string, unknown> = {
     ...medication,
+    dosage_instruction: medication.dosage_instruction.map(
+      ({ legacy_taper_dose: _, ...instruction }) => instruction,
+    ),
     requested_product: medication.requested_product_internal?.slug || undefined,
   };
 
@@ -282,12 +290,29 @@ export function validateMedicationRequestQuestion(
           index,
         );
 
+        // An old taper copied in has no dose yet: say what it was.
+        const taper = dosageInstruction.legacy_taper_dose;
+        const taperError =
+          taper &&
+          t("legacy_dose_taper_reenter", {
+            start: formatDoseQuantity(taper.low),
+            end: formatDoseQuantity(taper.high),
+          });
         const errorsForInstruction = fieldErrors.map((error) =>
           // Duration carries a specific "why it's invalid" message; the
           // required dose/frequency fields read as a plain required error.
           error.field_key?.endsWith(".duration")
             ? error
-            : { ...error, error: t("field_required") },
+            : taperError && error.field_key === `${keyPrefix}.dose`
+              ? {
+                  ...error,
+                  error: taperError,
+                  msg: t("medication_field_error", {
+                    medication: displayMedicationName(value),
+                    error: taperError,
+                  }),
+                }
+              : { ...error, error: t("field_required") },
         );
 
         // A range given the wrong way round ("4–1 tablets"). Orders already
@@ -778,14 +803,16 @@ export function MedicationRequestQuestion({
           ...request
         } = record as MedicationRequestRead;
         delete request.prescription;
+        const dosageInstruction = copySavedDosageSteps(
+          request.dosage_instruction,
+        );
 
         return {
           ...request,
+          dosage_instruction: dosageInstruction,
           status: "active",
           authored_on: new Date().toISOString(),
-          unconfirmed_period_indexes: getPeriodBoundIndexes(
-            request.dosage_instruction,
-          ),
+          unconfirmed_period_indexes: getPeriodBoundIndexes(dosageInstruction),
           dispense_status: undefined,
           requested_product: requested_product?.id,
           requested_product_internal: requested_product,

@@ -144,7 +144,11 @@ export function MobileMedicationRow({
           >
             {medication.dosage_instruction.map((di, step) => {
               const prefix = `dosage_instruction[${step}]`;
-              const duration = formatDuration(di);
+              // A saved order's range is how long a step lasts.
+              const duration = formatDuration(
+                di,
+                medication.id ? "length" : "order",
+              );
               const issue = getCopiedPeriodIssue(medication, step);
               // formatFrequency already names the reason for SOS.
               const extra = (di.additional_instruction ?? [])

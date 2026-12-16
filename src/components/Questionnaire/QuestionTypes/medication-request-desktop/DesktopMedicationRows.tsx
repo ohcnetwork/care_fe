@@ -406,6 +406,8 @@ export function DesktopMedicationRows({
                 // As-needed orders have no schedule, unless one already has a
                 // course (e.g. copied fixed dates): keep that editable.
                 disabled={locked || isDurationDisabled(instruction)}
+                // A saved order's range is how long the step lasts.
+                ranges={readOnly ? "length" : "order"}
                 hasError={!!durationError}
                 className={cn(
                   periodIssue && !durationError && "border-warning-500",

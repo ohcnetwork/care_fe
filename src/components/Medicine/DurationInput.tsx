@@ -55,6 +55,7 @@ import {
   periodBounds,
   RANGE_UNITS,
   rangeDraftError,
+  RangeMeaning,
   type RangeUnit,
   TimingBounds,
   validateTimingBounds,
@@ -70,6 +71,9 @@ interface DurationInputProps {
   /** The dose before's bound, in a taper: a day range or fixed dates there
    *  open this one on the same editor, starting where it ends. */
   previous?: TimingBounds;
+  /** What a range means: days of the order ("Day 4–6") while a new order
+   *  is written; "length" for a saved order's ("5–7 days"). */
+  ranges?: RangeMeaning;
 }
 
 /**
@@ -127,6 +131,7 @@ export function DurationInput({
   hasError = false,
   className,
   previous,
+  ranges = "order",
 }: DurationInputProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -153,7 +158,9 @@ export function DurationInput({
   const inputValue = typing
     ? search
     : value
-      ? editableTimingBoundsLabel(value)
+      ? value.type === "range"
+        ? formatTimingBounds(value, ranges)
+        : editableTimingBoundsLabel(value)
       : "";
 
   const suggestions = useMemo(() => {

@@ -1,9 +1,10 @@
-import { t } from "i18next";
-
-import { roundDosage } from "@/components/Medicine/utils";
+import {
+  formatDoseRange,
+  isDoseRangeReversed,
+  roundDosage,
+} from "@/components/Medicine/utils";
 import {
   buildTimingForTextDosage,
-  DosageQuantity,
   getTimingBounds,
   hasPeriodEnded,
   MedicationRequestCreate,
@@ -13,7 +14,10 @@ import {
   timingBoundsToRepeat,
 } from "@/types/emr/medicationRequest/medicationRequest";
 
-import { decimal, isPositive } from "@/Utils/decimal";
+import { isPositive } from "@/Utils/decimal";
+
+// Moved to Medicine/utils (formatDoseRange reads it); kept here for its callers.
+export { isDoseRangeReversed };
 
 /** Shared by the desktop grid and the mobile flow of the medication request form. */
 
@@ -28,23 +32,6 @@ export function newRowKey(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-}
-
-/** A dose range whose minimum is larger than its maximum (in one unit). */
-export function isDoseRangeReversed(range?: {
-  low?: Partial<DosageQuantity>;
-  high?: Partial<DosageQuantity>;
-}): boolean {
-  const { low, high } = range ?? {};
-  if (!low?.value || !high?.value) return false;
-  if (low.unit?.code && high.unit?.code && low.unit.code !== high.unit.code) {
-    return false;
-  }
-  try {
-    return decimal(low.value).greaterThan(decimal(high.value));
-  } catch {
-    return false;
-  }
 }
 
 /** A dose amount (or both ends of a dose range) is set and positive. */
@@ -179,21 +166,14 @@ export function unconfirmedAfterDurationPick(
     : medication.unconfirmed_period_indexes?.filter((i) => i !== dosageIdx);
 }
 
-/** "1 tablets" or "2 → 1 tablets"; empty when no amount is set. Safe on partial doses. */
+/** "1 tablets" or "1–2 tablets"; empty when no amount is set. Safe on partial doses. */
 export function summarizeDose(
   dosageInstruction?: MedicationRequestDosageInstruction,
 ): string {
   const doseAndRate = dosageInstruction?.dose_and_rate;
   const range = doseAndRate?.dose_range;
-  if (range) {
-    if (!range.low?.value || !range.high?.value) return "";
-    // How much to give each time, e.g. "1–2 tablets".
-    return t("dose_range_value", {
-      low: roundDosage(range.low.value),
-      high: roundDosage(range.high.value),
-      unit: range.high.unit?.display ?? "",
-    }).trim();
-  }
+  // How much to give each time, e.g. "1–2 tablets"; an old taper as one.
+  if (range) return formatDoseRange(range);
   const quantity = doseAndRate?.dose_quantity;
   if (!quantity?.value) return "";
   return `${roundDosage(quantity.value)} ${quantity.unit?.display ?? ""}`.trim();
@@ -229,4 +209,47 @@ export function numberDosageSteps(
   steps: MedicationRequestDosageInstruction[],
 ): MedicationRequestDosageInstruction[] {
   return steps.map((step, index) => ({ ...step, sequence: index + 1 }));
+}
+
+/**
+ * A saved order's steps, copied into a new order (re-prescribing), in what
+ * the form means by them:
+ * - a range of days ("5–7 days", how long the step lasts) runs for its
+ *   longest, as it was given: a duration of 7 days. In the form a range is
+ *   days of the order ("Day 5–7"), which would start it on day 5.
+ * - a dose range with a larger start than end is an old taper ("40 → 10
+ *   mg"), not a dose each time: its dose is left to enter again, and
+ *   `legacy_taper_dose` keeps what it was to say so.
+ */
+export function copySavedDosageSteps(
+  steps: MedicationRequestDosageInstruction[],
+): MedicationRequestDosageInstruction[] {
+  return steps.map((step) => {
+    let copy = step;
+    const range = step.timing?.repeat?.bounds_range;
+    if (range && step.timing) {
+      copy = {
+        ...copy,
+        timing: {
+          ...step.timing,
+          repeat: {
+            ...step.timing.repeat,
+            ...timingBoundsToRepeat({ type: "duration", value: range.high }),
+          },
+        },
+      };
+    }
+    const doseRange = step.dose_and_rate?.dose_range;
+    if (doseRange && isDoseRangeReversed(doseRange)) {
+      copy = {
+        ...copy,
+        legacy_taper_dose: doseRange,
+        dose_and_rate: {
+          type: "ordered",
+          dose_quantity: { value: "", unit: doseRange.high.unit },
+        },
+      };
+    }
+    return copy;
+  });
 }
