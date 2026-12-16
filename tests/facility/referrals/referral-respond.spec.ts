@@ -137,22 +137,31 @@ test.describe("Respond to a referral", () => {
         name: "Form",
         exact: true,
       });
-      await expect(picker).toContainText(firstForm.title);
+      // The page lists the forms in the order the API returns them, which
+      // need not be their creation order: pick the one not selected.
+      await expect(picker).toContainText("· Response");
+      const [current, other] = (await picker.textContent())?.includes(
+        secondForm.title,
+      )
+        ? [secondForm, firstForm]
+        : [firstForm, secondForm];
       await expect(
-        questionBlock(page, firstForm.label).getByRole("textbox"),
+        questionBlock(page, current.label).getByRole("textbox"),
       ).toBeVisible();
       await picker.click();
-      await expect(page.getByRole("option")).toHaveText([
-        `${firstForm.title} · Response`,
-        `${secondForm.title} · Response`,
-      ]);
+      await expect(page.getByRole("option")).toHaveCount(2);
+      for (const form of [firstForm, secondForm]) {
+        await expect(
+          page.getByRole("option", { name: `${form.title} · Response` }),
+        ).toBeVisible();
+      }
       await page
-        .getByRole("option", { name: `${secondForm.title} · Response` })
+        .getByRole("option", { name: `${other.title} · Response` })
         .click();
       await expect(
-        questionBlock(page, secondForm.label).getByRole("textbox"),
+        questionBlock(page, other.label).getByRole("textbox"),
       ).toBeVisible();
-      await expect(questionBlock(page, firstForm.label)).toHaveCount(0);
+      await expect(questionBlock(page, current.label)).toHaveCount(0);
     });
 
     await test.step("Without a response form the page says so and cannot save", async () => {

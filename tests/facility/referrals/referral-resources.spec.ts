@@ -1060,10 +1060,13 @@ test.describe("Referral shared records", () => {
       exact: true,
     });
     await dialog.getByRole("combobox", { name: "Form", exact: true }).click();
-    await expect(page.getByRole("option")).toHaveText([
-      `${intake.title} · Request`,
-      `${followUp.title} · Request`,
-    ]);
+    // In the order the API returns the forms, not their creation order
+    await expect(page.getByRole("option")).toHaveCount(2);
+    for (const form of [intake, followUp]) {
+      await expect(
+        page.getByRole("option", { name: `${form.title} · Request` }),
+      ).toBeVisible();
+    }
     await page
       .getByRole("option", { name: `${followUp.title} · Request`, exact: true })
       .click();

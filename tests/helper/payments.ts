@@ -141,7 +141,7 @@ const PAYMENT_COLUMNS: Record<string, RegExp> = {
 /**
  * Asserts that each field of a payment row shows in its column (e.g.
  * `{ Type: "Advance", Method: "Cash" }`). A payment without an invoice shows
- * "—" under Invoice.
+ * "—" under Invoice, and an Active payment shows no status badge.
  */
 export async function expectPaymentRowCells(
   table: Locator,
@@ -157,7 +157,13 @@ export async function expectPaymentRowCells(
       PAYMENT_COLUMNS[field].test(header),
     );
     expect(index, `column of "${field}" in ${headers.join(", ")}`).not.toBe(-1);
-    await expect(row.getByRole("cell").nth(index), field).toContainText(text!);
+    const cell = row.getByRole("cell").nth(index);
+    if (field === "Status" && text === "Active") {
+      // Only the other statuses show a badge.
+      await expect(cell.locator('[data-slot="badge"]'), field).toHaveCount(0);
+    } else {
+      await expect(cell, field).toContainText(text!);
+    }
   }
 }
 
