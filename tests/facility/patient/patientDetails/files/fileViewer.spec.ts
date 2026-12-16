@@ -291,6 +291,43 @@ test.describe("File viewer", () => {
     });
   });
 
+  test("won't print a PDF that fails to load when shown again", async ({
+    page,
+  }) => {
+    const name = uniqueName("viewer-reprint");
+
+    await test.step("Upload an image, then a PDF, and open the PDF", async () => {
+      // The list shows the newest first, so the image follows the PDF.
+      await uploadPatientFile(page, FILE_FIXTURES.png, uniqueName("viewer"));
+      await uploadPatientFile(page, FILE_FIXTURES.pdf, name);
+      const viewer = await openInViewer(page, name, "pdf");
+      await expect(
+        viewer.getByRole("button", { name: "Print", exact: true }),
+      ).toBeEnabled();
+    });
+
+    await test.step("Make storage fail, move on and come back", async () => {
+      await page.route(/X-Amz-Signature/, (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ status: 500, body: "" })
+          : route.fallback(),
+      );
+      await page.keyboard.press("ArrowRight");
+      await expect(fileViewer(page, `${name}.pdf`)).toBeHidden();
+      await page.keyboard.press("ArrowLeft");
+    });
+
+    await test.step("Verify Print is off for the PDF that failed", async () => {
+      const viewer = fileViewer(page, `${name}.pdf`);
+      await expect(
+        viewer.getByRole("heading", { name: "Couldn't load this file" }),
+      ).toBeVisible();
+      await expect(
+        viewer.getByRole("button", { name: "Print", exact: true }),
+      ).toBeDisabled();
+    });
+  });
+
   test("shows a PDF with its page count and zoom tools", async ({ page }) => {
     const name = uniqueName("viewer-pdf");
 

@@ -143,7 +143,8 @@ export function FileViewer<T extends ViewerFile>({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [viewError, setViewError] = useState<ViewError>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  // The URL pdf.js last parsed; printing needs the open file's to have parsed.
+  // The URL pdf.js parsed in the open view; printing needs it to be this
+  // view's URL. Cleared when the view changes, reloads or fails.
   const [parsedPdfUrl, setParsedPdfUrl] = useState<string | null>(null);
 
   // Opening the viewer (or asking for another file) starts at that file.
@@ -156,6 +157,7 @@ export function FileViewer<T extends ViewerFile>({
       setMode("details");
       setSheetOpen(false);
       setViewError(null);
+      setParsedPdfUrl(null);
     }
   }
 
@@ -249,6 +251,7 @@ export function FileViewer<T extends ViewerFile>({
     setCurrentId(file.id);
     changeMode("details");
     setViewError(null);
+    setParsedPdfUrl(null);
   };
 
   const setDetails = (value: boolean) => {
@@ -283,7 +286,8 @@ export function FileViewer<T extends ViewerFile>({
     }
   };
 
-  const canPrint = kind === "pdf" && !!url && parsedPdfUrl === url;
+  const canPrint =
+    kind === "pdf" && !!url && !urlFailed && parsedPdfUrl === url;
   const print = async () => {
     if (!canPrint || !url) return;
     try {
@@ -303,6 +307,7 @@ export function FileViewer<T extends ViewerFile>({
     // The user may have moved on (and back) meanwhile; leave that view be.
     if (isError || viewSessionRef.current !== session) return;
     setViewError(null);
+    setParsedPdfUrl(null);
     setReloadKey((key) => key + 1);
   };
 
@@ -389,7 +394,10 @@ export function FileViewer<T extends ViewerFile>({
   const stage = () => {
     if (!current) return null;
     const key = `${current.id}-${reloadKey}`;
-    const failed = () => setViewError("load");
+    const failed = () => {
+      setParsedPdfUrl(null);
+      setViewError("load");
+    };
 
     if (viewError === "unplayable") {
       return (
