@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
+import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import { Button } from "@/components/ui/button";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
 import type { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
@@ -31,10 +31,10 @@ export function ReportDraftConflict({
   );
   return (
     <div className="space-y-2 rounded-md border border-warning-300 bg-warning-50 p-3 text-sm">
-      <p role="alert">{t("report_image.conflict")}</p>
+      <p role="alert">{t("report_draft_conflict")}</p>
       <details>
         <summary className="cursor-pointer font-medium">
-          {t("report_image.latest")}
+          {t("report_draft_view_latest")}
         </summary>
         {results.length > 0 && (
           <DiagnosticReportResultsTable observations={results} />
@@ -43,7 +43,7 @@ export function ReportDraftConflict({
           <ReportConclusion reportId={report.id} content={report.conclusion} />
         )}
         {!results.length && !report.conclusion && (
-          <p>{t("report_image.empty_saved")}</p>
+          <p>{t("report_draft_saved_empty")}</p>
         )}
       </details>
       <Button
@@ -53,13 +53,13 @@ export function ReportDraftConflict({
         disabled={saving}
         onClick={() => setConfirm(true)}
       >
-        {t("report_image.use_saved")}
+        {t("report_draft_use_saved")}
       </Button>
       <ConfirmActionDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title={t("report_image.use_saved")}
-        description={t("report_image.discard_warning")}
+        title={t("report_draft_use_saved")}
+        description={t("report_draft_discard_warning")}
         confirmText={t("discard_changes")}
         disabled={saving}
         onConfirm={() => {

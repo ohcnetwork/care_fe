@@ -5,10 +5,9 @@ import { FileListTable } from "@/components/Files/FileListTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BACKEND_ALLOWED_EXTENSIONS } from "@/types/files/file";
+import { referencedReportImages } from "@/Utils/reportImage";
 
 import { DiagnosticReportAttachmentState } from "./useDiagnosticReportAttachments";
-
-import { referencedReportImages } from "@/Utils/reportImage";
 
 interface DiagnosticReportAttachmentsProps {
   reportId: string;

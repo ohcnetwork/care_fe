@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
+import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

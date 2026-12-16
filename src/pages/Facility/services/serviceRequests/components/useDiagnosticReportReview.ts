@@ -241,7 +241,7 @@ export function useDiagnosticReportReview({
     if (!fullReport || !canApprove || queryClient.isMutating({ mutationKey }))
       return;
     if (draft && draft.base !== fullReport.modified_date) {
-      toast.error(t("report_image.conflict"));
+      toast.error(t("report_draft_conflict"));
       return;
     }
 
