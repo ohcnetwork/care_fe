@@ -5412,6 +5412,7 @@
   "select_patient_to_dispense": "Select a patient to dispense medication",
   "select_performer": "Select performer",
   "select_practitioner": "Select Practitioner",
+  "select_practitioner_to_view_appointments": "Select a practitioner to view appointments.",
   "select_practitioners": "Select Practitioners",
   "select_preference": "Select Preference",
   "select_prescription": "Select prescription",
