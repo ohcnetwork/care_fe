@@ -74,6 +74,7 @@ import workspaceApi from "@/types/workspace/workspaceApi";
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { WorkspaceOrganizationsField } from "./WorkspaceOrganizationsField";
 import { WorkspaceStudio } from "./WorkspaceStudio";
+import { relinkResponseForms, UnlinkedFormsError } from "./relinkResponseForms";
 import { parseWorkspaceJson } from "./workspaceEditorUtils";
 import { workspaceWidgetIssues } from "./workspaceValidation";
 
@@ -238,11 +239,17 @@ export function WorkspaceForm({
   useNavigationBlocker(dirty, t("unsaved_changes_warning"));
 
   const save = useMutation({
-    mutationFn: (values: WorkspaceFormValues) => {
+    mutationFn: async (values: WorkspaceFormValues) => {
+      const { template, unlinked } = await relinkResponseForms(
+        parseWorkspaceJson(values.template),
+        scope.facilityId,
+      );
+      if (unlinked.length)
+        throw new UnlinkedFormsError(t("workspace_pick_forms_again"), unlinked);
       const body = {
         name: values.name,
         description: values.description,
-        template: parseWorkspaceJson(values.template),
+        template,
         status: values.status,
       };
       return existing
@@ -638,6 +645,7 @@ export function WorkspaceForm({
                   <WorkspaceStudio
                     value={field.value}
                     onChange={field.onChange}
+                    facilityId={scope.facilityId}
                     disabled={busy}
                     onValidityChange={handleEditorValidityChange}
                   />
@@ -646,10 +654,36 @@ export function WorkspaceForm({
               )}
             />
 
-            {save.isError && (
+            {save.error instanceof UnlinkedFormsError ? (
               <Alert variant="destructive">
-                <AlertDescription>{t("workspace_save_error")}</AlertDescription>
+                <AlertDescription className="space-y-1">
+                  <p>{save.error.message}</p>
+                  <ul className="list-disc space-y-0.5 pl-5">
+                    {save.error.sections.map((section, index) => (
+                      <li key={index}>
+                        {t(
+                          section.surface === "patient_history"
+                            ? "workspace_unlinked_history_section"
+                            : "workspace_unlinked_section",
+                          {
+                            tab: section.tab,
+                            section:
+                              section.section ?? t("questionnaire_responses"),
+                          },
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </AlertDescription>
               </Alert>
+            ) : (
+              save.isError && (
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    {t("workspace_save_error")}
+                  </AlertDescription>
+                </Alert>
+              )
             )}
           </form>
         </Form>

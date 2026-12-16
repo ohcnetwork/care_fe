@@ -69,7 +69,7 @@ export const ManageCareTeam = ({ title }: ManageCareTeamProps = {}) => {
                   key={member.member.id}
                   name={formatName(member.member, true)}
                   imageUrl={member.member.profile_picture_url}
-                  className="size-9 shrink-0 rounded-full border border-white shadow-sm"
+                  className="size-9 shrink-0 border border-white shadow-sm"
                 />{" "}
                 <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">

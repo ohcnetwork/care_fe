@@ -43,6 +43,8 @@ interface QuestionnaireSearchProps {
   onSelect?: (questionnaire: QuestionnaireRead) => void;
   subjectType?: string;
   facilityId?: string;
+  /** Lists only instance-level forms. */
+  instanceOnly?: boolean;
   excludeIds?: readonly string[];
 
   disabled?: boolean;
@@ -56,6 +58,7 @@ export function QuestionnaireSearch({
   onSelect = (selected) => navigate({ href: `questionnaire/${selected.id}` }),
   subjectType,
   facilityId,
+  instanceOnly = false,
   excludeIds = [],
 
   disabled,
@@ -75,7 +78,14 @@ export function QuestionnaireSearch({
     isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteList({
-    queryKey: ["questionnaires", "picker", search, subjectType, facilityId],
+    queryKey: [
+      "questionnaires",
+      "picker",
+      search,
+      subjectType,
+      facilityId,
+      instanceOnly,
+    ],
     ...query.infinite(questionnaireApi.list, {
       queryParams: {
         title: search,
@@ -85,6 +95,7 @@ export function QuestionnaireSearch({
         ...conditionalAttribute(!!facilityId, {
           facility_or_instance: facilityId,
         }),
+        ...conditionalAttribute(instanceOnly, { auth_context: "instance" }),
         status: "active",
       },
       pageSize: 30,

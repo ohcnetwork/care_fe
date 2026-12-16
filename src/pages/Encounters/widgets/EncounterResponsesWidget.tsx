@@ -9,7 +9,7 @@ import { responsesConfigSchema } from "@/types/workspace/widgetConfigSchemas";
 
 interface EncounterResponsesWidgetProps {
   patientId: string;
-  /** Omit on history pages to list responses from every encounter. */
+  /** Omit to list responses from every encounter. */
   encounterId?: string;
   facilityId?: string;
   canRead: boolean;
@@ -48,12 +48,19 @@ export function EncounterResponsesWidget({
     <QuestionnaireResponsesList
       patientId={patientId}
       encounterId={encounterId}
+      allEncounters={!encounterId}
       facilityId={facilityId}
       canAccess={canRead}
       readOnly={readOnly}
       title={title}
       showEmpty={showEmpty}
-      questionnaireSlug={parsedConfig.data.questionnaire_slug}
+      questionnaireId={parsedConfig.data.questionnaire}
+      // Sections saved before forms were picked by id match by slug.
+      questionnaireSlug={
+        parsedConfig.data.questionnaire
+          ? undefined
+          : parsedConfig.data.questionnaire_slug
+      }
       authorRoleId={parsedConfig.data.role}
       createdBy={
         parsedConfig.data.authored_by === "me" ? authUser.id : undefined

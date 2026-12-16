@@ -23,6 +23,8 @@ export interface RetrieveConfig {
   retrieve_with_dob: boolean;
   retrieve_with_year_of_birth: boolean;
   retrieve_with_otp: boolean;
+  /** The search matches each typed word anywhere in the value, e.g. a name. */
+  retrieve_partial_search?: boolean;
 }
 
 export interface PatientIdentifierConfigData {

@@ -190,6 +190,7 @@ export default function PatientIdentifierConfigList({
                           retrieve_with_dob: false,
                           retrieve_with_year_of_birth: false,
                           retrieve_with_otp: false,
+                          retrieve_partial_search: false,
                         },
                       },
                       status: PatientIdentifierConfigStatus.draft,

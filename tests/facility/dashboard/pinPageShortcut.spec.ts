@@ -60,7 +60,9 @@ test.describe("Pin Page Shortcut (Shift+B)", () => {
 
       const dialog = page.getByRole("dialog", { name: "Pin/Add to Overview" });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByText(pageUrl)).toBeVisible();
+      await expect(dialog.getByRole("textbox", { name: "URL" })).toHaveValue(
+        pageUrl,
+      );
 
       await dialog.getByRole("textbox", { name: "Title" }).fill(title);
 
