@@ -1,4 +1,5 @@
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -24,10 +25,10 @@ interface Props {
   organizationId?: string;
   value: CareTeamDraftMember[];
   onChange: (value: CareTeamDraftMember[]) => void;
-  /** Show "required" errors on incomplete rows (set after a failed save). */
   showErrors?: boolean;
   disabled?: boolean;
   title?: string;
+  titleVariant?: "legend" | "label";
   description?: string;
 }
 
@@ -39,9 +40,13 @@ export function ReferralDefaultCareTeam({
   showErrors,
   disabled,
   title,
+  titleVariant = "label",
   description,
 }: Props) {
   const { t } = useTranslation();
+  const errorIdPrefix = useId();
+  const memberErrorId = (index: number) => `${errorIdPrefix}-member-${index}`;
+  const roleErrorId = (index: number) => `${errorIdPrefix}-role-${index}`;
 
   function updateRow(index: number, row: CareTeamDraftMember) {
     onChange(value.map((current, i) => (i === index ? row : current)));
@@ -51,7 +56,7 @@ export function ReferralDefaultCareTeam({
     <FieldSet className="gap-3">
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-3">
-          <FieldLegend variant="label" className="mb-0">
+          <FieldLegend variant={titleVariant} className="mb-0">
             {title ?? t("referral_default_care_team")}
           </FieldLegend>
           <Button
@@ -77,11 +82,7 @@ export function ReferralDefaultCareTeam({
       ) : (
         <div role="list" className="space-y-4 sm:space-y-2">
           {value.map((row, index) => (
-            <div
-              key={row.member?.id ?? `new-${index}`}
-              role="listitem"
-              className="flex items-start gap-2"
-            >
+            <div key={index} role="listitem" className="flex items-start gap-2">
               <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
                 <div className="min-w-0 space-y-1">
                   <UserSelector
@@ -110,6 +111,11 @@ export function ReferralDefaultCareTeam({
                         className="w-full justify-between font-normal"
                         aria-label={t("select_member")}
                         aria-invalid={showErrors && !row.member}
+                        aria-describedby={
+                          showErrors && !row.member
+                            ? memberErrorId(index)
+                            : undefined
+                        }
                         disabled={disabled}
                       >
                         <span
@@ -127,7 +133,9 @@ export function ReferralDefaultCareTeam({
                     }
                   />
                   {showErrors && !row.member && (
-                    <FieldError>{t("please_select_member")}</FieldError>
+                    <FieldError id={memberErrorId(index)}>
+                      {t("please_select_member")}
+                    </FieldError>
                   )}
                 </div>
                 <div className="min-w-0 space-y-1">
@@ -135,6 +143,9 @@ export function ReferralDefaultCareTeam({
                     type="button"
                     aria-label={t("select_role")}
                     aria-invalid={showErrors && !row.role}
+                    aria-describedby={
+                      showErrors && !row.role ? roleErrorId(index) : undefined
+                    }
                     system="system-practitioner-role-code"
                     value={row.role ?? null}
                     onSelect={(role) => updateRow(index, { ...row, role })}
@@ -142,7 +153,9 @@ export function ReferralDefaultCareTeam({
                     disabled={disabled}
                   />
                   {showErrors && !row.role && (
-                    <FieldError>{t("please_select_role")}</FieldError>
+                    <FieldError id={roleErrorId(index)}>
+                      {t("please_select_role")}
+                    </FieldError>
                   )}
                 </div>
               </div>

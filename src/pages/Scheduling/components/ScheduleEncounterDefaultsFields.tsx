@@ -99,6 +99,7 @@ export function ScheduleEncounterDefaultsFields({
         showErrors={showCareTeamErrors}
         disabled={disabled}
         title={t("care_team")}
+        titleVariant="legend"
         description={t("schedule_default_care_team_help")}
       />
       <FieldSet className="gap-3">

@@ -81,7 +81,7 @@ export function ReferralQuestionnaireMappings({
         <div role="list" className="space-y-4 sm:space-y-2">
           {value.map((row, index) => (
             <QuestionnaireMappingRow
-              key={row.id ?? `new-${index}`}
+              key={index}
               facilityId={facilityId}
               row={row}
               takenIds={value.flatMap((other, i) =>
@@ -148,6 +148,8 @@ function QuestionnaireMappingRow({
   const formLabel = row.title ?? t("referral_search_active_forms");
   const isInactive = !!row.id && row.status !== "active";
   const inactiveHintId = useId();
+  const isMissing = !!showErrors && !row.id;
+  const missingErrorId = useId();
 
   return (
     <div role="listitem" className="flex items-start gap-2">
@@ -174,8 +176,16 @@ function QuestionnaireMappingRow({
         <div className="min-w-0 space-y-1">
           <Autocomplete
             aria-label={t("referral_search_active_forms")}
-            aria-invalid={showErrors && !row.id}
-            aria-describedby={isInactive ? inactiveHintId : undefined}
+            aria-invalid={isMissing}
+            // A row is inactive only once it has a form, so the hint and the
+            // missing-form error never show together.
+            aria-describedby={
+              isInactive
+                ? inactiveHintId
+                : isMissing
+                  ? missingErrorId
+                  : undefined
+            }
             className={isInactive ? "border-warning-400" : undefined}
             options={options}
             value={row.id ?? ""}
@@ -205,8 +215,10 @@ function QuestionnaireMappingRow({
               {t("referral_form_inactive_help")}
             </p>
           )}
-          {showErrors && !row.id && (
-            <FieldError>{t("please_select_form")}</FieldError>
+          {isMissing && (
+            <FieldError id={missingErrorId}>
+              {t("please_select_form")}
+            </FieldError>
           )}
           {isError && <FieldError>{t("referral_forms_load_error")}</FieldError>}
         </div>

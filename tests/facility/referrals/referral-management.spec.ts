@@ -70,6 +70,9 @@ test("coordinates a referral with persisted status, team, response, and conversa
       .getByRole("option")
       .filter({ has: page.getByText("admin", { exact: true }) })
       .click();
+    await expect(
+      newRow.getByRole("combobox", { name: "Select Member", exact: true }),
+    ).toBeFocused();
     await newRow
       .getByRole("combobox", { name: "Select Role", exact: true })
       .click();

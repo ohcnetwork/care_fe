@@ -456,6 +456,12 @@ test.describe("Referrals", () => {
       await expect(
         dialog.getByText(questionnaireTitle, { exact: true }),
       ).toBeVisible();
+      await expect(
+        dialog.getByRole("combobox", {
+          name: "Search active forms",
+          exact: true,
+        }),
+      ).toBeFocused();
       const createdAvailability = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
