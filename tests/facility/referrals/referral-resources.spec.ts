@@ -543,10 +543,8 @@ test.describe("Referral shared records", () => {
     await records
       .getByRole("button", { name: `View ${name}`, exact: true })
       .click();
-    const file = page.getByRole("dialog", {
-      name: "File Preview",
-      exact: true,
-    });
+    // The viewer is a dialog named after the file it shows.
+    const file = page.getByRole("dialog", { name: new RegExp(name) });
     await expect(file).toBeVisible();
     await expect(page).toHaveURL(referralUrl);
     await expect(

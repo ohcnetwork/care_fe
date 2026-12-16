@@ -86,7 +86,7 @@ function createFile(reportId: string) {
     file_type: "diagnostic_report",
     associating_id: reportId,
     mime_type: "application/pdf",
-    extension: "pdf",
+    extension: ".pdf",
     is_archived: false,
     upload_completed: true,
     created_date: new Date().toISOString(),
@@ -898,7 +898,12 @@ test.describe("Diagnostic report review", () => {
     await expect(
       fixture.review.locator("strong", { hasText: "Clinical interpretation" }),
     ).toBeVisible();
-    await expect(fixture.review.getByRole("listitem")).toHaveText([
+    // Attachments are list items too; keep to the report's own lists.
+    await expect(
+      fixture.review
+        .getByRole("listitem")
+        .filter({ hasNot: page.getByRole("button", { name: /^Open / }) }),
+    ).toHaveText([
       "First finding",
       "Second finding",
       "Follow up",

@@ -1,33 +1,16 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import dayjs from "dayjs";
 import {
-  Archive,
   Download,
-  EllipsisVertical,
-  Eye,
-  FileAudio,
-  FileImage,
-  FileText,
-  FileVideo,
   FolderOpen,
-  LucideIcon,
-  Pencil,
-  Play,
-  Presentation,
+  LayoutGrid,
+  List,
   SearchIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cn } from "@/lib/utils";
-
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -47,21 +30,13 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { TooltipComponent } from "@/components/ui/tooltip";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import Pagination from "@/components/Common/Pagination";
-import { ArchivedBadge } from "@/components/Files/ArchivedBadge";
-import ArchivedFileDialog from "@/components/Files/ArchivedFileDialog";
-import AudioPlayerDialog from "@/components/Files/AudioPlayerDialog";
+import { FileActionsMenu } from "@/components/Files/FileActionsMenu";
 import { ArchiveStatusFilter } from "@/components/Files/FileFilters";
+import { FileGridCard } from "@/components/Files/FileGridCard";
+import { FileListItem } from "@/components/Files/FileListItem";
 import FileUploadDialog from "@/components/Files/FileUploadDialog";
 import FileUploadDropdown from "@/components/Files/FileUploadDropdown";
 
@@ -73,13 +48,12 @@ import { fileListSearch } from "@/lib/router/search/patient";
 import { getPermissions } from "@/common/Permissions";
 
 import query from "@/Utils/request/query";
-import { formatDateTime, formatName } from "@/Utils/utils";
+import { formatDateTime } from "@/Utils/utils";
 import { usePermissions } from "@/context/PermissionContext";
 import { EncounterRead } from "@/types/emr/encounter/encounter";
 import { PatientRead } from "@/types/emr/patient/patient";
 import {
   BACKEND_ALLOWED_EXTENSIONS,
-  FILE_EXTENSIONS,
   FileReadMinimal,
   FileType,
 } from "@/types/files/file";
@@ -93,19 +67,22 @@ interface FilesTabProps {
   canEdit: boolean | undefined;
 }
 
-const FILE_TYPE_ICONS: Record<
-  keyof typeof FILE_EXTENSIONS | "UNKNOWN",
-  LucideIcon
-> = {
-  AUDIO: FileAudio,
-  IMAGE: FileImage,
-  PRESENTATION: Presentation,
-  VIDEO: FileVideo,
-  DOCUMENT: FileText,
-  UNKNOWN: FileText,
-};
-
 const PAGE_SIZE = 15;
+const VIEW_PREFERENCE_KEY = "care.files.view";
+
+type FilesView = "list" | "grid";
+
+/** Splits files (newest first) into runs uploaded on the same day. */
+function groupByDay(files: FileReadMinimal[]) {
+  const groups: { day: string; files: FileReadMinimal[] }[] = [];
+  for (const file of files) {
+    const day = dayjs(file.created_date).format("YYYY-MM-DD");
+    const last = groups[groups.length - 1];
+    if (last?.day === day) last.files.push(file);
+    else groups.push({ day, files: [file] });
+  }
+  return groups;
+}
 
 export const FilesPage = ({
   type,
@@ -116,12 +93,9 @@ export const FilesPage = ({
 }: FilesTabProps) => {
   const { t } = useTranslation();
   const [openUploadDialog, setOpenUploadDialog] = useState(false);
-  const [openArchivedFileDialog, setOpenArchivedFileDialog] = useState(false);
-  const [selectedArchivedFile, setSelectedArchivedFile] =
-    useState<FileReadMinimal | null>(null);
-  const [selectedAudioFile, setSelectedAudioFile] =
-    useState<FileReadMinimal | null>(null);
-  const [openAudioPlayerDialog, setOpenAudioPlayerDialog] = useState(false);
+  const [view, setView] = useState<FilesView>(() =>
+    localStorage.getItem(VIEW_PREFERENCE_KEY) === "grid" ? "grid" : "list",
+  );
   const { hasPermission } = usePermissions();
   const { qParams, updateQuery, updatePage } = useFilters({
     schema: fileListSearch,
@@ -159,17 +133,18 @@ export const FilesPage = ({
     placeholderData: keepPreviousData,
   });
 
+  // The viewer moves through the files in the order the list shows them.
+  const listedFiles =
+    files?.results.map((file) => ({
+      ...file,
+      associating_id: associatingId,
+    })) ?? [];
+
   const fileManager = useFileManager({
     type: type,
-    uploadedFiles:
-      files?.results
-        .filter((file) => !file.is_archived)
-        .slice()
-        .reverse()
-        .map((file) => ({
-          ...file,
-          associating_id: associatingId,
-        })) || [],
+    uploadedFiles: listedFiles,
+    title: t("files"),
+    canEdit: !!canEdit,
   });
 
   const fileUpload = useFileUpload({
@@ -201,27 +176,58 @@ export const FilesPage = ({
   const isFiltered = !!qParams.name || qParams.is_archived !== undefined;
   const totalCount = files?.count ?? 0;
 
+  const changeView = (next: FilesView) => {
+    setView(next);
+    localStorage.setItem(VIEW_PREFERENCE_KEY, next);
+  };
+
+  const dayLabel = (day: string) => {
+    if (dayjs(day).isSame(dayjs(), "day")) return t("today");
+    if (dayjs(day).isSame(dayjs().subtract(1, "day"), "day")) {
+      return t("yesterday");
+    }
+    return formatDateTime(day, "DD MMMM YYYY");
+  };
+
+  const actionsFor = (file: FileReadMinimal, withDownloadButton = false) => {
+    const editable = canEdit && !file.is_archived;
+    const download = () => fileManager.downloadFile(file, associatingId);
+    return (
+      <>
+        {withDownloadButton && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="hidden text-muted-foreground md:inline-flex"
+            aria-label={t("download_file_name", {
+              name: `${file.name}${file.extension}`,
+            })}
+            onClick={download}
+          >
+            <Download />
+          </Button>
+        )}
+        <FileActionsMenu
+          onDownload={download}
+          onRename={
+            editable
+              ? () => fileManager.editFile(file, associatingId)
+              : undefined
+          }
+          onArchive={
+            editable
+              ? () => fileManager.archiveFile(file, associatingId)
+              : undefined
+          }
+        />
+      </>
+    );
+  };
+
   return (
     <>
       {fileUpload.Dialogues}
       {fileManager.Dialogues}
-      <AudioPlayerDialog
-        open={openAudioPlayerDialog}
-        onOpenChange={(open) => {
-          setOpenAudioPlayerDialog(open);
-          if (!open) {
-            setSelectedAudioFile(null);
-          }
-        }}
-        file={selectedAudioFile || null}
-        type={type}
-        associatingId={associatingId}
-      />
-      <ArchivedFileDialog
-        open={openArchivedFileDialog}
-        onOpenChange={setOpenArchivedFileDialog}
-        file={selectedArchivedFile}
-      />
       <FileUploadDialog
         open={openUploadDialog}
         onOpenChange={setOpenUploadDialog}
@@ -249,6 +255,33 @@ export const FilesPage = ({
             value={qParams.is_archived}
             onChange={(is_archived) => updateQuery({ is_archived })}
           />
+          <ToggleGroup
+            value={[view]}
+            onValueChange={(values) => {
+              const next = values[0];
+              if (next === "list" || next === "grid") changeView(next);
+            }}
+            multiple={false}
+            aria-label={t("view")}
+            size="sm"
+            spacing={1}
+            className="rounded-lg bg-strong-background/60 p-0.5 ring-1 ring-border"
+          >
+            <ToggleGroupItem
+              value="list"
+              aria-label={t("list_view")}
+              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm data-pressed:bg-background"
+            >
+              <List />
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="grid"
+              aria-label={t("grid_view")}
+              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm data-pressed:bg-background"
+            >
+              <LayoutGrid />
+            </ToggleGroupItem>
+          </ToggleGroup>
           {canEdit && (
             <div className="ml-auto">
               <FileUploadDropdown fileUpload={fileUpload} />
@@ -256,15 +289,15 @@ export const FilesPage = ({
           )}
         </FrameHeader>
 
-        <FramePanel className="min-w-0 overflow-hidden p-0 **:data-[slot=table-container]:rounded-none **:data-[slot=table-container]:border-0">
+        <FramePanel className="min-w-0 p-1.5 md:p-2">
           {filesLoading ? (
             <div
-              className="space-y-2 p-3"
+              className="space-y-2 p-1.5"
               role="status"
               aria-label={t("loading")}
             >
               {Array.from({ length: 5 }, (_, index) => (
-                <Skeleton key={index} className="h-12 w-full" />
+                <Skeleton key={index} className="h-14 w-full" />
               ))}
             </div>
           ) : !files?.results.length ? (
@@ -284,166 +317,55 @@ export const FilesPage = ({
               </EmptyHeader>
             </Empty>
           ) : (
-            <Table className="table-fixed">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">{t("file_name")}</TableHead>
-                  <TableHead className="hidden w-[14%] px-4 md:table-cell">
-                    {t("file_type")}
-                  </TableHead>
-                  <TableHead className="hidden w-[20%] px-4 lg:table-cell">
-                    {t("shared_by")}
-                  </TableHead>
-                  <TableHead className="hidden w-[14%] px-4 md:table-cell">
-                    {t("date")}
-                  </TableHead>
-                  <TableHead className="w-14 pr-4 text-right md:w-40">
-                    <span className="sr-only">{t("actions")}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {files.results.map((file) => {
-                  const fileType = fileManager.getFileType(file);
-                  const Icon = FILE_TYPE_ICONS[fileType];
-                  const fileName = file.name ? file.name + file.extension : "";
-                  const uploadedBy = file.uploaded_by
-                    ? formatName(file.uploaded_by)
-                    : "";
-                  const isAudio = fileType === "AUDIO";
-                  const isPreviewable = fileManager.isPreviewable(file);
-                  const viewArchived = () => {
-                    setSelectedArchivedFile(file);
-                    setOpenArchivedFileDialog(true);
-                  };
-                  const play = () => {
-                    setSelectedAudioFile(file);
-                    setOpenAudioPlayerDialog(true);
-                  };
-                  const view = () => fileManager.viewFile(file, associatingId);
-                  // On mobile, tapping the row runs the row's main action
-                  // instead of showing inline buttons.
-                  const openFile = file.is_archived
-                    ? viewArchived
-                    : isAudio
-                      ? play
-                      : isPreviewable
-                        ? view
-                        : undefined;
-
-                  return (
-                    <TableRow
-                      key={file.id}
-                      className={cn(
-                        "hover:bg-muted/40",
-                        file.is_archived && "bg-muted/30",
-                      )}
-                    >
-                      <TableCell className="relative py-3 pl-4">
-                        {openFile && (
-                          <button
-                            type="button"
-                            onClick={openFile}
-                            aria-label={`${t("view")} ${fileName}`}
-                            className="absolute inset-0 active:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:hidden"
-                          />
-                        )}
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={cn(
-                              "hidden size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground md:flex",
-                              file.is_archived && "opacity-60",
-                            )}
-                          >
-                            <Icon className="size-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span
-                                className={cn(
-                                  "truncate font-medium",
-                                  file.is_archived
-                                    ? "text-muted-foreground"
-                                    : "text-foreground",
-                                )}
-                                title={fileName}
-                              >
-                                {fileName}
-                              </span>
-                              {file.is_archived && (
-                                <ArchivedBadge
-                                  className="hidden md:inline-flex"
-                                  reason={file.archive_reason}
-                                  archivedBy={file.archived_by}
-                                  archivedAt={file.archived_datetime}
-                                />
-                              )}
-                            </div>
-                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:hidden">
-                              {file.is_archived && (
-                                <ArchivedBadge
-                                  className="relative z-10"
-                                  reason={file.archive_reason}
-                                  archivedBy={file.archived_by}
-                                  archivedAt={file.archived_datetime}
-                                />
-                              )}
-                              <span className="truncate">
-                                {[
-                                  t(`file_type__${fileType.toLowerCase()}`),
-                                  formatDateTime(
-                                    file.created_date,
-                                    "DD MMM YYYY",
-                                  ),
-                                ].join(" · ")}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden px-4 text-muted-foreground md:table-cell">
-                        {t(`file_type__${fileType.toLowerCase()}`)}
-                      </TableCell>
-                      <TableCell className="hidden truncate px-4 text-muted-foreground lg:table-cell">
-                        {uploadedBy}
-                      </TableCell>
-                      <TableCell className="hidden px-4 text-muted-foreground md:table-cell">
-                        <TooltipComponent
-                          content={formatDateTime(
-                            file.created_date,
-                            "DD MMM YYYY, hh:mm A",
-                          )}
-                        >
-                          <span>
-                            {formatDateTime(file.created_date, "DD MMM YYYY")}
-                          </span>
-                        </TooltipComponent>
-                      </TableCell>
-                      <TableCell className="pr-4 text-right">
-                        <FileRowActions
+            <div className="flex flex-col gap-2">
+              {groupByDay(files.results).map((group) => (
+                <section
+                  key={group.day}
+                  aria-label={dayLabel(group.day)}
+                  className="flex flex-col"
+                >
+                  <h3 className="flex gap-1.5 px-2.5 pt-2 pb-1.5 text-xs font-semibold text-soft-foreground">
+                    {dayLabel(group.day)}
+                    <span className="font-medium text-placeholder-foreground">
+                      {group.files.length}
+                    </span>
+                  </h3>
+                  {view === "list" ? (
+                    <ul className="flex flex-col">
+                      {group.files.map((file) => (
+                        <FileListItem
+                          key={file.id}
                           file={file}
-                          canEdit={canEdit}
-                          isAudio={isAudio}
-                          isPreviewable={isPreviewable}
-                          onPlay={play}
-                          onView={view}
-                          onViewArchived={viewArchived}
-                          onDownload={() =>
-                            fileManager.downloadFile(file, associatingId)
+                          columns
+                          dateFormat="hh:mm A"
+                          onOpen={() =>
+                            fileManager.viewFile(file, associatingId)
                           }
-                          onRename={() =>
-                            fileManager.editFile(file, associatingId)
-                          }
-                          onArchive={() =>
-                            fileManager.archiveFile(file, associatingId)
-                          }
+                          actions={actionsFor(file, true)}
                         />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                      ))}
+                    </ul>
+                  ) : (
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3 px-1.5 pt-1 pb-2">
+                      {group.files.map((file) => (
+                        <FileGridCard
+                          key={file.id}
+                          file={file}
+                          urlQuery={fileManager.getUrlQuery({
+                            ...file,
+                            associating_id: associatingId,
+                          })}
+                          onOpen={() =>
+                            fileManager.viewFile(file, associatingId)
+                          }
+                          actions={actionsFor(file)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </div>
           )}
         </FramePanel>
 
@@ -471,103 +393,3 @@ export const FilesPage = ({
     </>
   );
 };
-
-interface FileRowActionsProps {
-  file: FileReadMinimal;
-  canEdit: boolean | undefined;
-  isAudio: boolean;
-  isPreviewable: boolean;
-  onPlay: () => void;
-  onView: () => void;
-  onViewArchived: () => void;
-  onDownload: () => void;
-  onRename: () => void;
-  onArchive: () => void;
-}
-
-function FileRowActions({
-  file,
-  canEdit,
-  isAudio,
-  isPreviewable,
-  onPlay,
-  onView,
-  onViewArchived,
-  onDownload,
-  onRename,
-  onArchive,
-}: FileRowActionsProps) {
-  const { t } = useTranslation();
-
-  if (file.is_archived) {
-    // Keep the View button in the same slot as on active rows: archived
-    // entries have no menu, so reserve the space the menu trigger takes.
-    return (
-      <div className="flex items-center justify-end gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          className="hidden md:inline-flex"
-          onClick={onViewArchived}
-        >
-          <Eye />
-          {t("view")}
-        </Button>
-        <span aria-hidden className="size-9 shrink-0" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center justify-end gap-1.5">
-      {isAudio && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="hidden md:inline-flex"
-          onClick={onPlay}
-        >
-          <Play />
-          {t("play")}
-        </Button>
-      )}
-      {isPreviewable && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="hidden md:inline-flex"
-          onClick={onView}
-        >
-          <Eye />
-          {t("view")}
-        </Button>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={t("more_actions")}>
-            <EllipsisVertical />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-40">
-          <DropdownMenuItem onSelect={onDownload}>
-            <Download />
-            {t("download")}
-          </DropdownMenuItem>
-          {canEdit && (
-            <>
-              <DropdownMenuItem onSelect={onRename}>
-                <Pencil />
-                {t("rename")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={onArchive}>
-                <Archive />
-                {t("archive")}
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
-}

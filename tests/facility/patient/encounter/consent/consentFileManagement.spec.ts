@@ -277,9 +277,10 @@ test.describe("Consent file management", () => {
     });
 
     await test.step("Verify the preview shows the loaded image", async () => {
-      const preview = page.getByRole("dialog", { name: "File Preview" });
+      // The viewer is a dialog named after the file it shows.
+      const preview = page.getByRole("dialog", { name: `${fileName}.png` });
       await expect(preview).toBeVisible();
-      const image = preview.locator("img");
+      const image = preview.getByRole("img", { name: fileName });
       await expect(image).toBeVisible();
       await expect(image).toHaveAttribute("src", /.+/);
       // Visibility and src don't prove the image decoded; a broken image
@@ -291,6 +292,22 @@ test.describe("Consent file management", () => {
           ),
         )
         .toBe(true);
+    });
+
+    await test.step("Verify the viewer offers no rename or archive", async () => {
+      const preview = page.getByRole("dialog", { name: `${fileName}.png` });
+      await expect(
+        preview.getByRole("complementary", { name: "Details" }),
+      ).toBeVisible();
+      await expect(
+        preview.getByRole("button", { name: "Rename File" }),
+      ).toHaveCount(0);
+      await expect(
+        preview.getByRole("button", { name: "Archive", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        preview.getByRole("button", { name: "More Actions" }),
+      ).toHaveCount(0);
     });
   });
 

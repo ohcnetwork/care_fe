@@ -131,18 +131,6 @@ export const FILE_EXTENSIONS = {
   DOCUMENT: ["pdf", "docx"],
 } as const;
 
-export const PREVIEWABLE_FILE_EXTENSIONS = [
-  "html",
-  "htm",
-  "pdf",
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "webp",
-  ...FILE_EXTENSIONS.VIDEO,
-] as const;
-
 export const getVideoMimeType = (extension: string): string => {
   const mimeTypes: Record<string, string> = {
     mp4: "video/mp4",
