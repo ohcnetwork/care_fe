@@ -136,12 +136,15 @@ test.describe("Facility general settings layout", () => {
     }
 
     for (const action of [
-      page.getByRole("button", { name: "Add cover photo" }),
       page.getByRole("link", { name: "Show on Map" }),
       page.getByRole("link", { name: "+91 98765 43210" }),
     ]) {
       await expect(action).toHaveCSS("text-decoration-line", "underline");
     }
+    // Add cover photo is a tertiary button, which is not underlined.
+    const addCover = page.getByRole("button", { name: "Add cover photo" });
+    await expect(addCover).toHaveAttribute("data-variant", "tertiary");
+    await expect(addCover).toHaveCSS("text-decoration-line", "none");
   });
 
   test("groups the cover, details, and forms and keeps existing actions", async ({
@@ -568,8 +571,7 @@ test.describe("Facility general settings layout", () => {
     const header = page.locator('[data-cy="facility-settings-header"]');
     const addCover = header.getByRole("button", { name: "Add cover photo" });
     await expect(addCover).toBeVisible();
-    await expect(addCover).toHaveAttribute("data-variant", "ghost");
-    await expect(addCover).toHaveCSS("text-decoration-line", "underline");
+    await expect(addCover).toHaveAttribute("data-variant", "tertiary");
     const configurations = header.getByRole("button", {
       name: "Configurations",
     });
