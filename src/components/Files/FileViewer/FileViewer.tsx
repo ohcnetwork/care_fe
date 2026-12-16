@@ -124,7 +124,9 @@ export function FileViewer<T extends ViewerFile>({
   const isMobile = useIsMobile();
   const viewRef = useRef<ViewHandle>(null);
   // The open file, for edits that finish after the user moved on.
-  const currentIdRef = useRef<string | null>(null);
+  // Counts the files shown: each move to a file and each opening starts a
+  // view session. A retry only reloads the view it started in.
+  const viewSessionRef = useRef(0);
 
   const [currentId, setCurrentId] = useState<string | null>(fileId ?? null);
   const [openedFor, setOpenedFor] = useState<string | null | undefined>();
@@ -141,6 +143,8 @@ export function FileViewer<T extends ViewerFile>({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [viewError, setViewError] = useState<ViewError>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // The URL pdf.js last parsed; printing needs the open file's to have parsed.
+  const [parsedPdfUrl, setParsedPdfUrl] = useState<string | null>(null);
 
   // Opening the viewer (or asking for another file) starts at that file.
   const openKey = open ? (fileId ?? null) : undefined;
@@ -160,7 +164,7 @@ export function FileViewer<T extends ViewerFile>({
   // leaves the panel alone (as an archive form opened meanwhile).
   const editSessionRef = useRef(0);
   useEffect(() => {
-    currentIdRef.current = currentId;
+    viewSessionRef.current += 1;
     editSessionRef.current += 1;
   }, [currentId, openedFor]);
 
@@ -279,8 +283,9 @@ export function FileViewer<T extends ViewerFile>({
     }
   };
 
+  const canPrint = kind === "pdf" && !!url && parsedPdfUrl === url;
   const print = async () => {
-    if (!url || kind !== "pdf") return;
+    if (!canPrint || !url) return;
     try {
       await printPdfFromUrl(url);
     } catch {
@@ -293,10 +298,10 @@ export function FileViewer<T extends ViewerFile>({
   };
 
   const retry = async () => {
-    const retriedId = currentId;
+    const session = viewSessionRef.current;
     const { isError } = await refetchUrl();
-    // The user may have moved to another file meanwhile; leave its view be.
-    if (isError || currentIdRef.current !== retriedId) return;
+    // The user may have moved on (and back) meanwhile; leave that view be.
+    if (isError || viewSessionRef.current !== session) return;
     setViewError(null);
     setReloadKey((key) => key + 1);
   };
@@ -369,7 +374,7 @@ export function FileViewer<T extends ViewerFile>({
         return true;
       },
       d: () => (download(), true),
-      p: () => kind === "pdf" && (print(), true),
+      p: () => canPrint && (print(), true),
       "?": () => (setShortcutsOpen(true), true),
     };
     if (actions[event.key]?.()) event.preventDefault();
@@ -485,7 +490,13 @@ export function FileViewer<T extends ViewerFile>({
       case "pdf":
         return (
           <Suspense fallback={null}>
-            <PdfView key={key} ref={viewRef} url={url} onError={failed} />
+            <PdfView
+              key={key}
+              ref={viewRef}
+              url={url}
+              onError={failed}
+              onLoad={setParsedPdfUrl}
+            />
           </Suspense>
         );
       case "audio":
@@ -641,7 +652,7 @@ export function FileViewer<T extends ViewerFile>({
               <ViewerIconButton
                 label={t("print")}
                 shortcut="P"
-                disabled={!url}
+                disabled={!canPrint}
                 onClick={print}
               >
                 <Printer />

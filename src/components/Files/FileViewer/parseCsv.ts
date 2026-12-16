@@ -35,7 +35,7 @@ export function parseCsv(text: string, maxRows: number) {
       if (rows.length >= maxRows) {
         return {
           rows,
-          truncated: text.slice(i + 1).trim().length > 0,
+          truncated: i + 1 < text.length,
           partial: false,
         };
       }

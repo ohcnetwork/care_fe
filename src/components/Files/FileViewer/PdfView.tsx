@@ -35,11 +35,13 @@ const THUMB_WIDTH = 84;
 interface PdfViewProps {
   url: string;
   onError: () => void;
+  /** Called with `url` once pdf.js has parsed it. */
+  onLoad?: (url: string) => void;
   ref?: Ref<ViewHandle>;
 }
 
 /** Shows every page of a PDF in one scroll, with a page rail on wide screens. */
-export default function PdfView({ url, onError, ref }: PdfViewProps) {
+export default function PdfView({ url, onError, onLoad, ref }: PdfViewProps) {
   const { t } = useTranslation();
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [rail, setRail] = useState<HTMLElement | null>(null);
@@ -139,7 +141,10 @@ export default function PdfView({ url, onError, ref }: PdfViewProps) {
       // Report load errors through onLoadError instead of throwing them to
       // the page's error boundary.
       suspense={false}
-      onLoadSuccess={(pdf) => setNumPages(pdf.numPages)}
+      onLoadSuccess={(pdf) => {
+        setNumPages(pdf.numPages);
+        onLoad?.(url);
+      }}
       onLoadError={onError}
       onSourceError={onError}
       loading={

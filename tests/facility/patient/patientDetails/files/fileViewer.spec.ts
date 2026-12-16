@@ -284,6 +284,10 @@ test.describe("File viewer", () => {
       await expect(
         viewer.getByRole("button", { name: "Try Again" }),
       ).toBeVisible();
+      // Only a PDF that pdf.js has parsed can be printed.
+      await expect(
+        viewer.getByRole("button", { name: "Print", exact: true }),
+      ).toBeDisabled();
     });
   });
 
@@ -306,6 +310,12 @@ test.describe("File viewer", () => {
       ).toHaveValue("1");
       await expect(
         tools.getByRole("button", { name: "Zoom In", exact: true }),
+      ).toBeEnabled();
+      await expect(
+        fileViewer(page, `${name}.pdf`).getByRole("button", {
+          name: "Print",
+          exact: true,
+        }),
       ).toBeEnabled();
     });
   });
