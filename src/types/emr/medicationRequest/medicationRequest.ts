@@ -20,49 +20,6 @@ export const MEDICATION_REQUEST_STATUS_COLORS = {
   entered_in_error: "destructive",
 } as const satisfies Record<MedicationRequestStatus, string>;
 
-export const DOSAGE_UNITS_CODES = [
-  {
-    code: "{tbl}",
-    display: "tablets",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "g",
-    display: "gram",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "mg",
-    display: "milligram",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "ug",
-    display: "microgram",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "mL",
-    display: "milliliter",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "[drp]",
-    display: "drop",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "[iU]",
-    display: "international unit",
-    system: "http://unitsofmeasure.org",
-  },
-  {
-    code: "{count}",
-    display: "count",
-    system: "http://unitsofmeasure.org",
-  },
-] as const;
-
 export const UCUM_TIME_UNITS = [
   // TODO: Are these smaller units required?
   // "ms",

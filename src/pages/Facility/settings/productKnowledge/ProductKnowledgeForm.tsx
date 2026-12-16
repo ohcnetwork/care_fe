@@ -31,7 +31,9 @@ import { Textarea } from "@/components/ui/textarea";
 import Page from "@/components/Common/Page";
 import { ResourceCategoryPicker } from "@/components/Common/ResourceCategoryPicker";
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
+import { ValueSetCodeSelect } from "@/components/Common/ValueSetCodeSelect";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import { useValueSetCodes } from "@/hooks/useValueSetCodes";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
@@ -41,18 +43,24 @@ import { navigate } from "@/lib/router/navigate";
 import { Code, CodeSchema } from "@/types/base/code/code";
 import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
 import { slugValueSchema } from "@/types/base/slug/schema";
-import { DOSAGE_UNITS_CODES } from "@/types/emr/medicationRequest/medicationRequest";
 import {
+  durationUnitName,
   ProductKnowledgeBase,
   ProductKnowledgeCreate,
   ProductKnowledgeStatus,
   ProductKnowledgeType,
   ProductKnowledgeUpdate,
   ProductNameTypes,
-  UCUM_TIME_UNITS_CODES,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
+import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
 import { generateSlugValue } from "@/Utils/slug";
+
+const PREFERRED_STABILITY_UNIT: Code = {
+  system: TERMINOLOGY_SYSTEMS.UCUM,
+  code: "d",
+  display: "day",
+};
 
 const createFormSchema = (t: TFunction) => {
   return z.object({
@@ -190,12 +198,10 @@ function ProductKnowledgeFormContent({
   const queryClient = useQueryClient();
   const isEditMode = Boolean(slug);
 
-  // Create default storage guidelines and units
-  const defaultUnitCode: Code = {
-    code: "d",
-    display: "Day",
-    system: "http://unitsofmeasure.org",
-  };
+  // A new storage guideline's stability is in days, or the time units'
+  // namesake of days; in UCUM days until the units load.
+  const { defaultCode: defaultStabilityUnit = PREFERRED_STABILITY_UNIT } =
+    useValueSetCodes("system-time-units", PREFERRED_STABILITY_UNIT);
 
   const formSchema = createFormSchema(t);
 
@@ -504,30 +510,14 @@ function ProductKnowledgeFormContent({
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
                         <FormLabel aria-required>{t("base_unit")}</FormLabel>
-                        <Select
-                          value={field.value?.code || ""}
-                          onValueChange={(value) => {
-                            const selectedUnit = DOSAGE_UNITS_CODES.find(
-                              (unit) => unit.code === value,
-                            );
-                            if (selectedUnit) field.onChange(selectedUnit);
-                          }}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue
-                                placeholder={t("select_base_unit")}
-                              />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {DOSAGE_UNITS_CODES.map((unit) => (
-                              <SelectItem key={unit.code} value={unit.code}>
-                                {unit.display}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <FormControl>
+                          <ValueSetCodeSelect
+                            valueSet="system-dosage-units"
+                            value={field.value}
+                            onChange={field.onChange}
+                            placeholder={t("select_base_unit")}
+                          />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -709,7 +699,7 @@ function ProductKnowledgeFormContent({
                         note: "",
                         stability_duration: {
                           value: undefined,
-                          unit: defaultUnitCode,
+                          unit: defaultStabilityUnit,
                         },
                       });
                     }}
@@ -781,46 +771,29 @@ function ProductKnowledgeFormContent({
                                   <FormLabel aria-required>
                                     {t("duration_unit")}
                                   </FormLabel>
-                                  <Select
-                                    value={field.value?.code}
-                                    onValueChange={(value) => {
-                                      const selectedUnit =
-                                        UCUM_TIME_UNITS_CODES.find(
-                                          (unit) => unit.code === value,
-                                        );
-                                      if (selectedUnit)
-                                        field.onChange({
-                                          code: selectedUnit.code,
-                                          display: selectedUnit.display,
-                                          system: selectedUnit.system,
-                                        });
-                                    }}
-                                  >
-                                    <FormControl>
-                                      <SelectTrigger ref={field.ref}>
-                                        <SelectValue
-                                          placeholder={t(
-                                            "duration_unit_placeholder",
-                                          )}
-                                        />
-                                      </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                      {UCUM_TIME_UNITS_CODES.map((duration) => (
-                                        <SelectItem
-                                          key={duration.code}
-                                          value={duration.code}
-                                        >
-                                          <span>
-                                            {t(`unit_${duration.code}`)}
+                                  <FormControl>
+                                    <ValueSetCodeSelect
+                                      ref={field.ref}
+                                      valueSet="system-time-units"
+                                      value={field.value}
+                                      onChange={field.onChange}
+                                      placeholder={t(
+                                        "duration_unit_placeholder",
+                                      )}
+                                      formatLabel={(unit) => (
+                                        <span>
+                                          {durationUnitName(t, unit)}
+                                          {/* Only UCUM's codes are readable. */}
+                                          {unit.system ===
+                                            TERMINOLOGY_SYSTEMS.UCUM && (
                                             <span className="text-sm ml-1 text-gray-500">
-                                              ({duration.code})
+                                              ({unit.code})
                                             </span>
-                                          </span>
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
+                                          )}
+                                        </span>
+                                      )}
+                                    />
+                                  </FormControl>
                                   <FormMessage />
                                 </FormItem>
                               )}

@@ -33,7 +33,10 @@ export const useInventoryItemsAutoSelect = ({
   onSelect,
   enabled = true,
 }: InventoryItemsAutoSelectOptions) => {
-  const quantity = computeMedicationDispenseQuantity(dosageInstructions);
+  const quantity = computeMedicationDispenseQuantity(
+    dosageInstructions,
+    productKnowledge?.base_unit,
+  );
 
   const canAutoSelectInventoryItems =
     !!productKnowledge && !!quantity && isGreaterThan(quantity, 0);

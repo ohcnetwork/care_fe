@@ -40,20 +40,26 @@ import { slugValueSchema } from "@/types/base/slug/schema";
 import {
   ContainerSpec,
   Preference,
-  RETENTION_TIME_UNITS,
-  SPECIMEN_DEFINITION_UNITS_CODES,
   SpecimenDefinitionCreate,
   SpecimenDefinitionRead,
   SpecimenDefinitionStatus,
   wholeSpecimenQuantity,
 } from "@/types/emr/specimenDefinition/specimenDefinition";
 import specimenDefinitionApi from "@/types/emr/specimenDefinition/specimenDefinitionApi";
+import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
 import { zodDecimal } from "@/Utils/decimal";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { generateSlugValue } from "@/Utils/slug";
 import { goBack } from "@/Utils/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+/** A typed retention time is in hours until another unit is picked. */
+const RETENTION_TIME_UNIT: Code = {
+  system: TERMINOLOGY_SYSTEMS.UCUM,
+  code: "h",
+  display: "hour",
+};
 
 const typeTestedSchema = z.object({
   is_derived: z.boolean(),
@@ -610,7 +616,7 @@ function SpecimenDefinitionFormContent({
                               }
                               onChange={field.onChange}
                               placeholder={t("quantity")}
-                              units={SPECIMEN_DEFINITION_UNITS_CODES}
+                              unitValueSet="system-specimen-quantity-units"
                             />
                           </FormControl>
                           <FormMessage />
@@ -802,7 +808,8 @@ function SpecimenDefinitionFormContent({
                                 }
                                 onChange={field.onChange}
                                 placeholder={t("enter_retention_time")}
-                                units={RETENTION_TIME_UNITS}
+                                unitValueSet="system-time-units"
+                                defaultUnit={RETENTION_TIME_UNIT}
                               />
                             </FormControl>
                           </FormItem>
@@ -895,7 +902,7 @@ function SpecimenDefinitionFormContent({
                                   }
                                   onChange={field.onChange}
                                   placeholder={t("enter_capacity")}
-                                  units={SPECIMEN_DEFINITION_UNITS_CODES}
+                                  unitValueSet="system-specimen-quantity-units"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -948,7 +955,7 @@ function SpecimenDefinitionFormContent({
                                         );
                                       }}
                                       placeholder={t("enter_minimum_volume")}
-                                      units={SPECIMEN_DEFINITION_UNITS_CODES}
+                                      unitValueSet="system-specimen-quantity-units"
                                     />
                                   </FormControl>
                                   <FormMessage />

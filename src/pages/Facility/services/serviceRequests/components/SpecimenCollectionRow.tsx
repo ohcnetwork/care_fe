@@ -15,20 +15,13 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
+import { ValueSetCodeSelect } from "@/components/Common/ValueSetCodeSelect";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import { useShortcutDisplay } from "@/context/ShortcutContext";
 
-import { SPECIMEN_DEFINITION_UNITS_CODES } from "@/types/emr/specimenDefinition/specimenDefinition";
 import dayjs from "@/Utils/dayjs";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
@@ -321,30 +314,15 @@ export function SpecimenCollectionRow({
                 disabled={disabled}
                 className="w-16 rounded-r-none bg-white focus-visible:z-10"
               />
-              <Select
-                value={entry.quantityUnit?.code}
-                onValueChange={(code) => {
-                  const unit = SPECIMEN_DEFINITION_UNITS_CODES.find(
-                    (option) => option.code === code,
-                  );
-                  if (unit) onChange({ quantityUnit: unit });
-                }}
+              <ValueSetCodeSelect
+                valueSet="system-specimen-quantity-units"
+                value={entry.quantityUnit}
+                onChange={(unit) => onChange({ quantityUnit: unit })}
                 disabled={disabled}
-              >
-                <SelectTrigger
-                  className="min-w-0 flex-1 rounded-l-none border-l-0 bg-white"
-                  aria-label={t("unit")}
-                >
-                  <SelectValue placeholder={t("unit")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {SPECIMEN_DEFINITION_UNITS_CODES.map((unit) => (
-                    <SelectItem key={unit.code} value={unit.code}>
-                      {unit.display}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={t("unit")}
+                aria-label={t("unit")}
+                className="min-w-0 flex-1 rounded-l-none border-l-0 bg-white"
+              />
             </div>
             {quantityError && (
               <p className="mt-1 text-sm text-destructive">{quantityError}</p>

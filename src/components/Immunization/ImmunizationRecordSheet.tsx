@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { ValueSetCodeSelect } from "@/components/Common/ValueSetCodeSelect";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,6 +47,7 @@ import UserSelector from "@/components/Common/UserSelector";
 import { LocationSearch } from "@/components/Location/LocationSearch";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import { useValueSetCodes } from "@/hooks/useValueSetCodes";
 
 import mutate from "@/Utils/request/mutate";
 import { Code } from "@/types/base/code/code";
@@ -59,16 +61,19 @@ import immunizationApi from "@/types/emr/immunization/immunizationApi";
 import { ImmunizationPolicyCoding } from "@/types/emr/immunizationPolicy/immunizationPolicy";
 import { ImmunizationRecommendationRead } from "@/types/emr/immunizationRecommendation/immunizationRecommendation";
 import immunizationRecommendationApi from "@/types/emr/immunizationRecommendation/immunizationRecommendationApi";
-import { DOSAGE_UNITS_CODES } from "@/types/emr/medicationRequest/medicationRequest";
 import { LocationRead } from "@/types/location/location";
 import { UserReadMinimal } from "@/types/user/user";
+import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
 
 import { codingsLabel, doseLabel } from "./immunizationUtils";
 
 const NO_RECOMMENDATION = "none";
-const DEFAULT_DOSE_UNIT = DOSAGE_UNITS_CODES.find(
-  (unit) => unit.code === "mL",
-)!;
+/** Vaccines are dosed in mL, or its namesake in the dosage units' terminology. */
+const PREFERRED_DOSE_UNIT: Code = {
+  system: TERMINOLOGY_SYSTEMS.UCUM,
+  code: "mL",
+  display: "milliliter",
+};
 
 function toCode(coding?: ImmunizationPolicyCoding | null): Code | null {
   if (!coding) return null;
@@ -98,7 +103,7 @@ function recordSchema(t: TFunction) {
       recommendation: z.string(),
       complete_recommendation: z.boolean(),
       dose_value: z.string(),
-      dose_unit: z.string(),
+      dose_unit: code.nullable(),
       route: code.nullable(),
       site: code.nullable(),
       location: z.custom<LocationRead>().nullable(),
@@ -219,6 +224,11 @@ function ImmunizationRecordForm({
   const user = useAuthUser();
   const isEdit = !!record;
   const schema = useMemo(() => recordSchema(t), [t]);
+  const { defaultCode: defaultDoseUnit } = useValueSetCodes(
+    "system-dosage-units",
+    PREFERRED_DOSE_UNIT,
+  );
+
   const form = useForm<RecordFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -232,7 +242,8 @@ function ImmunizationRecordForm({
       recommendation: recommendation?.id ?? NO_RECOMMENDATION,
       complete_recommendation: true,
       dose_value: record?.dose_quantity?.value ?? "",
-      dose_unit: record?.dose_quantity?.unit?.code ?? DEFAULT_DOSE_UNIT.code,
+      // Unset until a unit is picked: the default comes from the valueset.
+      dose_unit: record?.dose_quantity?.unit ?? null,
       route: record?.route ?? null,
       site: record?.site ?? null,
       location: defaultLocation ?? null,
@@ -319,9 +330,13 @@ function ImmunizationRecordForm({
   const onSubmit = (values: RecordFormValues) => {
     const administered = values.status !== "not_done";
     const dose = values.dose_value.trim();
-    const unit = DOSAGE_UNITS_CODES.find(
-      (option) => option.code === values.dose_unit,
-    );
+    const unit = values.dose_unit ?? defaultDoseUnit;
+    // Without its units (say, they failed to load), a dose needs a unit
+    // picked: it is not saved without one.
+    if (administered && dose && !unit) {
+      form.setError("dose_unit", { message: t("field_required") });
+      return;
+    }
     const body: ImmunizationWrite = {
       status: values.status,
       code: values.code!,
@@ -607,23 +622,15 @@ function ImmunizationRecordForm({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>{t("immunization_dose_unit")}</FormLabel>
-                        <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {DOSAGE_UNITS_CODES.map((unit) => (
-                              <SelectItem key={unit.code} value={unit.code}>
-                                {unit.display}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <FormControl>
+                          <ValueSetCodeSelect
+                            valueSet="system-dosage-units"
+                            value={field.value ?? defaultDoseUnit}
+                            onChange={field.onChange}
+                            className="w-full"
+                          />
+                        </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />

@@ -3,6 +3,8 @@ import { Duration } from "@/types/base/duration/duration";
 import { ResourceCategoryRead } from "@/types/base/resourceCategory/resourceCategory";
 import { SlugConfig } from "@/types/base/slug/slugConfig";
 import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
+import { TERMINOLOGY_SYSTEMS } from "@/types/valueSet/valueSet";
+import { TFunction } from "i18next";
 
 export enum ProductKnowledgeType {
   medication = "medication",
@@ -109,13 +111,13 @@ export interface ProductKnowledgeUpdate extends Omit<
   category: string;
 }
 
-export const UCUM_TIME_UNITS_CODES = [
-  // { code: "ms", display: "milliseconds", system: "http://unitsofmeasure.org" },
-  // { code: "s", display: "seconds", system: "http://unitsofmeasure.org" },
-  { code: "min", display: "minutes", system: "http://unitsofmeasure.org" },
-  { code: "h", display: "hours", system: "http://unitsofmeasure.org" },
-  { code: "d", display: "days", system: "http://unitsofmeasure.org" },
-  { code: "wk", display: "weeks", system: "http://unitsofmeasure.org" },
-  { code: "mo", display: "months", system: "http://unitsofmeasure.org" },
-  { code: "a", display: "years", system: "http://unitsofmeasure.org" },
-];
+/**
+ * The name of a stability duration's unit. UCUM's time units have translated
+ * names; a unit of another terminology is shown by its own name.
+ */
+export function durationUnitName(t: TFunction, unit?: Code | null): string {
+  if (!unit) return "";
+  return unit.system === TERMINOLOGY_SYSTEMS.UCUM
+    ? t(`unit_${unit.code}`, { defaultValue: unit.display })
+    : unit.display;
+}

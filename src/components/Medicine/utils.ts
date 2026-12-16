@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 
+import { Code, isSameCode } from "@/types/base/code/code";
 import {
   computeTotalDoseQuantity,
   DosageQuantity,
@@ -24,12 +25,21 @@ function roundDosage(value: string | number | Decimal): string {
 }
 
 /**
- * Unit codes that can be dispensed as whole, billable items. Any other unit
- * (e.g. mL, mg) cannot be resolved to a dispensable count from inventory —
+ * UCUM units that can be dispensed as whole, billable items. A dose in the
+ * product's base unit can be dispensed too, whatever terminology the dosage
+ * units come from: stock is counted in base units. Any other unit (e.g. mL of
+ * a product stocked in bottles) cannot be resolved to a dispensable count —
  * there is no way to know how many bottles/vials "520 mL" maps to — so such
  * doses are treated as unknown.
  */
 const DISPENSABLE_UNIT_CODES = ["{tbl}", "{count}"];
+
+function isDispensableUnit(unit?: Code, baseUnit?: Code | null) {
+  if (!unit?.code) return false;
+  return (
+    isSameCode(unit, baseUnit) || DISPENSABLE_UNIT_CODES.includes(unit.code)
+  );
+}
 
 // Helper function to format dosage in Rx style
 export function formatDosage(instruction?: MedicationRequestDosageInstruction) {
@@ -203,8 +213,8 @@ export function formatTotalUnits(
  * A single instruction is unknown when:
  *  - it is titrated / tapered (has a `dose_range`), or
  *  - it has no dose quantity value, or
- *  - its unit is not a dispensable whole-item unit (only `{tbl}` and
- *    `{count}` can be counted for dispensing).
+ *  - its unit is neither the product's base unit nor a whole-item unit
+ *    (`{tbl}` or `{count}`).
  *
  * If any instruction is unknown, the whole dispense quantity is unknown.
  * Otherwise the per-instruction totals (each accounting for its own course
@@ -212,6 +222,7 @@ export function formatTotalUnits(
  */
 export function computeMedicationDispenseQuantity(
   instructions: MedicationRequestDosageInstruction[] | undefined,
+  baseUnit?: Code | null,
 ): string | null {
   if (!instructions?.length) return null;
 
@@ -225,8 +236,9 @@ export function computeMedicationDispenseQuantity(
     if (!doseValue) return null;
 
     // Only whole, countable units can be dispensed.
-    const unitCode = doseAndRate?.dose_quantity?.unit?.code;
-    if (!unitCode || !DISPENSABLE_UNIT_CODES.includes(unitCode)) return null;
+    if (!isDispensableUnit(doseAndRate?.dose_quantity?.unit, baseUnit)) {
+      return null;
+    }
 
     // PRN / as-needed: dispense a single dose worth.
     if (instruction.as_needed_boolean) return decimal(doseValue);
