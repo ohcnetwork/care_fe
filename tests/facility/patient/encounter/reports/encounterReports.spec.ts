@@ -23,7 +23,11 @@ import {
   reportTemplateBody,
   updateReportTemplate,
 } from "tests/helper/reportTemplates";
-import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import {
+  apiRequest,
+  createRoleUser,
+  newSignedInPage,
+} from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -571,6 +575,34 @@ test.describe("Encounter reports", () => {
         archive_reason: reason,
       });
     });
+  });
+
+  test("the archive details name who archived the report", async ({
+    page,
+    request,
+  }) => {
+    test.fixme(
+      true,
+      "Expected 'Archived by Admin User' on the badge and in the dialog; the report API always returns archived_by: null (care: ReportUploadListSpec never serializes it), so src/components/Files/ArchivedBadge.tsx:41 and ArchivedFileDialog.tsx:70 leave it out",
+    );
+    const encounter = await seedEncounter(request);
+    const template = await createReportTemplate(encounter.facilityId);
+    const report = await generateReport(template, encounter.encounterId);
+    await apiRequest(`/api/v1/template_reports/${report.id}/archive/`, {
+      body: { archive_reason: "Duplicate" },
+    });
+
+    await openReportList(page, encounter);
+    const row = reportRow(page, report.name);
+    await row.getByRole("button", { name: "Archived" }).hover();
+    await expect(
+      page.locator('[data-slot="tooltip-content"][data-open]'),
+    ).toContainText("Archived by Admin User");
+
+    await row.getByRole("button", { name: "View", exact: true }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Archived report" }),
+    ).toContainText("Archived by: Admin User");
   });
 
   test("after the encounter is completed a nurse cannot regenerate or archive its report, a facility admin can", async ({

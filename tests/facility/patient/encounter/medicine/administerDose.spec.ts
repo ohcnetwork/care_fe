@@ -6,6 +6,7 @@ import {
   TABLET,
 } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 import {
@@ -236,6 +237,97 @@ test.describe("Administer a dose", () => {
     });
   });
 
+  test("Administer Medicine records doses of several medicines at once", async ({
+    browser,
+    baseURL,
+  }) => {
+    test.fixme(
+      true,
+      "The dose is saved 5h30 early when the browser's time zone is not the server's: the sheet's default time is a local time without an offset (createMedicationAdministrationRequest, src/components/Medicine/MedicationAdministration/utils.ts:79-80), which the backend reads in its own time zone; times edited in the form are sent with toISOString()",
+    );
+    const orders = await Promise.all(
+      [MEDICINES.senna, MEDICINES.zinc].map((medication) =>
+        prescribeViaApi({
+          patientId,
+          encounterId,
+          medication,
+          authoredOn: atTime(now, 10, 0, -1).toISOString(),
+          bounds: THREE_DAYS,
+        }),
+      ),
+    );
+    // An order on hold is listed on the chart but cannot be given.
+    await prescribeViaApi({
+      patientId,
+      encounterId,
+      medication: MEDICINES.doxepin,
+      status: "on_hold",
+      authoredOn: atTime(now, 10, 0, -1).toISOString(),
+      bounds: THREE_DAYS,
+    });
+
+    const context = await browser.newContext({
+      baseURL,
+      storageState: "tests/.auth/nurse.json",
+    });
+    try {
+      const page = await context.newPage();
+      await openChart(page);
+      const sheet = page.getByRole("dialog", { name: "Administer Medicines" });
+      const submit = sheet.getByRole("button", {
+        name: /^Administer Medicines \(\d+\)$/,
+      });
+
+      await test.step("The sheet lists the medicines that can be given", async () => {
+        await page.getByRole("button", { name: "Administer Medicine" }).click();
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByText(MEDICINES.senna.display)).toBeVisible();
+        await expect(sheet.getByText(MEDICINES.zinc.display)).toBeVisible();
+        await expect(sheet.getByText(MEDICINES.doxepin.display)).toHaveCount(0);
+        await expect(submit).toHaveText("Administer Medicines (0)");
+        await expect(submit).toBeDisabled();
+      });
+
+      await test.step("Both selected medicines are given in one save", async () => {
+        const boxes = sheet.getByRole("checkbox", {
+          name: "Select for Administration",
+        });
+        await expect(boxes).toHaveCount(2);
+        await boxes.nth(0).check();
+        await expect(submit).toHaveText("Administer Medicines (1)");
+        await boxes.nth(1).check();
+        await expect(submit).toHaveText("Administer Medicines (2)");
+
+        const saved = page.waitForResponse(
+          (response) =>
+            response.url().includes("/medication/administration/upsert/") &&
+            response.request().method() === "POST",
+        );
+        await submit.click();
+        expect((await saved).ok()).toBe(true);
+        await expectToast(page, "Medicine Administration saved");
+        await expect(sheet).toBeHidden();
+      });
+
+      await test.step("Each medicine shows its dose on the chart", async () => {
+        for (const medicine of [MEDICINES.senna, MEDICINES.zinc]) {
+          const dose = chartRow(page, medicine.display).getByRole("button", {
+            name: DOSE_TIME,
+          });
+          await expect(dose).toHaveCount(1);
+          await expectInSlotColumn(page, dose, SLOT_LABELS.afternoon);
+        }
+        const saved = await listAdministrationsViaApi(patientId, encounterId);
+        expect(saved.map((dose) => dose.request).sort()).toEqual(
+          orders.map((order) => order.id).sort(),
+        );
+        expect(saved.every((dose) => dose.status === "completed")).toBe(true);
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
   test("a medicine prescribed twice administers the chosen entry and dose level", async ({
     page,
   }) => {
@@ -360,6 +452,31 @@ test.describe("Administer a dose", () => {
       await test.step("The chart has no Administer or status menu", async () => {
         await expectReadOnlyChart(page);
       });
+    });
+
+    test("staff sees the doses but no Administer or status menu", async ({
+      browser,
+      baseURL,
+    }) => {
+      // Staff can read clinical data but not write it: the backend refuses a
+      // dose or a status change from Staff ("You do not have permission to
+      // update encounter"), yet the chart offers both.
+      test.fixme(
+        true,
+        "Staff is shown Administer, Administer Medicine and the status menu, which the backend then refuses; canWriteClinicalData checks no write permission (src/pages/Encounters/utils/EncounterProvider.tsx:164-188)",
+      );
+      const context = await browser.newContext({
+        baseURL,
+        storageState: "tests/.auth/staff.json",
+      });
+      try {
+        const staffPage = await context.newPage();
+        await installChartClock(staffPage, now);
+        await openAdministrationChart(staffPage, encounterUrl);
+        await expectReadOnlyChart(staffPage);
+      } finally {
+        await context.close();
+      }
     });
   });
 });

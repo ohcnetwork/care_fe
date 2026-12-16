@@ -147,4 +147,20 @@ test.describe("Edit the details of a draft invoice", () => {
     ).toHaveText("-");
     expect((await getInvoice(facilityId, invoice.id)).issue_date).toBeNull();
   });
+
+  test.fixme("explains that the issue date cannot be in the future", async ({
+    page,
+  }) => {
+    // Expected (doc + en.json `issue_date_cannot_be_in_future`): "Issue date
+    // cannot be in the future" under Issue Date. Actual: the field is flagged
+    // but no message shows. The refine message is `i18nT(...)` evaluated when
+    // the module loads, before i18n is initialised, so it is empty
+    // (src/components/Billing/Invoice/EditInvoiceDetailsDialog.tsx:36-41; the
+    // same pattern is in src/pages/Facility/billing/account/CreateInvoice.tsx:99-104).
+    const { dialog } = await saveFutureIssueDate(page);
+
+    await expect(
+      dialog.getByText("Issue date cannot be in the future"),
+    ).toBeVisible();
+  });
 });

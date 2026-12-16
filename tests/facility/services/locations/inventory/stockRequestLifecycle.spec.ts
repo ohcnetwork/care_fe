@@ -213,6 +213,23 @@ test.describe("Stock request lifecycle", () => {
     });
   });
 
+  // Expected: Create without Deliver From shows "Origin is required" (doc
+  // raise-supply-request). Actual: the field starts undefined
+  // (RequestOrderForm.tsx:184), so zod shows its generic "Required" instead
+  // of the schema's message (:80).
+  test.fixme("a stock request needs a location to deliver from", async ({
+    page,
+  }) => {
+    await page.goto(
+      `${locationPath(lab.id)}/inventory/internal/receive/orders/new`,
+    );
+    await page
+      .getByRole("textbox", { name: "Name" })
+      .fill(`E2E No origin ${faker.string.alphanumeric(8)}`);
+    await page.getByRole("button", { name: /^Create\b/ }).click();
+    await expect(page.getByText("Origin is required")).toBeVisible();
+  });
+
   test("edits a stock request at the receiving location only", async ({
     page,
   }) => {
@@ -491,5 +508,26 @@ test.describe("Stock request lifecycle", () => {
         await expect(orderRow(page, stockRequest.name)).toHaveCount(0);
       }
     });
+  });
+
+  // Expected: once Mark as Abandoned succeeds, the requested items show
+  // "Cancelled" (doc update-supply-request-status). Actual: the status
+  // update only refetches the order (RequestOrderShow.tsx:101-104), so the
+  // items keep showing "Active" until the page is reloaded.
+  test.fixme("abandoning shows the cancelled items without a reload", async ({
+    page,
+  }) => {
+    const productKnowledge = await createProductKnowledge();
+    const stockRequest = await createStockRequest({
+      origin: pharmacy.id,
+      destination: lab.id,
+      status: "pending",
+      items: [{ productKnowledgeId: productKnowledge.id, quantity: 5 }],
+    });
+    await page.goto(stockRequestUrl(lab.id, stockRequest.id, "receive"));
+    await expect(itemRows(page)).toContainText("Active");
+    await chooseStatus(page, "Mark as Abandoned");
+    await expectToast(page, "Order updated successfully");
+    await expect(itemRows(page)).toContainText("Cancelled");
   });
 });

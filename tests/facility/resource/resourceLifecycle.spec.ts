@@ -299,4 +299,25 @@ test.describe("Resource request lifecycle", () => {
       await expect(resourceCard(page, created.title)).toBeVisible();
     });
   });
+
+  test.fixme(
+    "the Update form shows the saved category",
+    // Expected the saved category ("Comfort Devices"); actual the placeholder
+    // "Choose the category": the form has no default category, so the Select
+    // mounts uncontrolled (value undefined) and ignores the later form.reset
+    // (src/components/Resource/ResourceForm.tsx:122-131, 396-418;
+    // src/components/ui/select.tsx:57).
+    async ({ page }) => {
+      const created = await createResourceRequest({
+        category: "comfort_devices",
+      });
+      await page.goto(paths.update(created.id));
+      await expect(
+        page.getByRole("textbox", { name: /^Request Title/ }),
+      ).toHaveValue(created.title);
+      await expect(
+        formField(page, /^Category/).getByRole("combobox"),
+      ).toHaveText("Comfort Devices");
+    },
+  );
 });

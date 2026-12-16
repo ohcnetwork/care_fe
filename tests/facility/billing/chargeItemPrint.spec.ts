@@ -158,6 +158,30 @@ test.describe("Print charge items", () => {
       ).toBeVisible();
     });
   });
+
+  test.fixme(
+    "a facility admin can print while an item is on a locked invoice",
+    // Expected the preview (Facility Admin holds can_manage_locked_invoice);
+    // actual "You do not have access to print the charge items": the app checks
+    // the slug "can_manage_locked_invoice_in_facility", which the facility's
+    // permissions never contain (src/common/Permissions.tsx:146-147).
+    async ({ browser }) => {
+      const { title, account, invoiceId } = await seedLockedInvoiceItem();
+      const context = await browser.newContext({
+        storageState: "tests/.auth/facilityAdmin.json",
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto(printUrl(account.id));
+        await expectPreviewReady(page);
+        await expect(page.getByText(NO_ACCESS)).toHaveCount(0);
+        expect(await readPrintedText(page)).toContain(title);
+      } finally {
+        await context.close();
+        await unlockInvoice(facilityId, invoiceId);
+      }
+    },
+  );
 });
 
 test.describe("Print charge items without Can Manage Locked Invoice", () => {

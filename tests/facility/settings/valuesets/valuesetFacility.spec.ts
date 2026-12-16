@@ -378,6 +378,37 @@ test.describe("Facility value set create form", () => {
       expect(writes).toHaveLength(0);
     });
   });
+
+  test("a slug another value set of this facility uses is refused with a clear message", async ({
+    page,
+  }) => {
+    test.fixme(
+      true,
+      'Expected a slug error and no new set; the backend answers 500 (IntegrityError on unique_valueset_slug_facility: ValueSetCreateSpec has no uniqueness check, care emr/resources/valueset/spec.py:66) and the editor shows "Something went wrong..!" (src/Utils/request/errorHandler.ts:66)',
+    );
+    const existing = uniqueValueSet("E2E Taken Slug");
+    await createFacilityValueSet({ facilityId, ...existing });
+    const { name } = uniqueValueSet("E2E Duplicate Slug");
+
+    await page.goto(createPath);
+    await page.getByRole("textbox", { name: "Name *" }).fill(name);
+    await page.getByRole("textbox", { name: "Slug *" }).fill(existing.slug);
+    const created = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/valueset/" &&
+        response.request().method() === "POST",
+    );
+    await saveButton(page).click();
+    expect((await created).status()).toBe(400);
+    await expectToast(page, /slug/i);
+    await expect(page.getByText("Something went wrong..!")).toHaveCount(0);
+    await expect(page).toHaveURL(createPath);
+    expect(
+      (await listFacilityValueSets(facilityId)).filter(
+        (valueset) => valueset.slug === existing.slug,
+      ),
+    ).toHaveLength(1);
+  });
 });
 
 const RETIRED_SHARED_VALUE_SET = {

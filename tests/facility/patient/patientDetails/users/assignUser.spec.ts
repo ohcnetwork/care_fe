@@ -189,6 +189,34 @@ test.describe("Assign users to a patient", () => {
     });
   });
 
+  test("the remove dialog names only the user of the card", async ({
+    page,
+  }) => {
+    test.fixme(
+      true,
+      "With two users assigned, one trash click opens a Remove User dialog for every assigned user (expected one, naming that card's user): PatientUsers.tsx:272-282 renders a dialog in each card with open={!!userToRemove} and the card's own user.",
+    );
+    const first = await createRoleUser({ role: "Staff" });
+    const second = await createRoleUser({ role: "Staff" });
+    await assignUserToPatient(patientId, first.id, "Nurse");
+    await assignUserToPatient(patientId, second.id, "Doctor");
+    await openUsersTab(page, facilityId, patientId);
+    await expect(userCard(page, second.username)).toBeVisible();
+
+    await removeButton(page, first.username).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog).toContainText(
+      `Are you sure you want to remove ${first.firstName} ${first.lastName} from the patient?`,
+    );
+    await dialog.getByRole("button", { name: "Remove" }).click();
+    await expectToast(page, "User removed successfully");
+    await expect(
+      page.getByRole("main").getByText(first.username, { exact: true }),
+    ).toHaveCount(0);
+    await expect(userCard(page, second.username)).toBeVisible();
+  });
+
   test("users without permission to update the patient cannot assign or remove users", async ({
     browser,
   }) => {

@@ -459,6 +459,24 @@ test.describe("Medication statements", () => {
         });
       });
     });
+
+    test("staff is not offered Record Statement", async ({
+      browser,
+      baseURL,
+    }) => {
+      // Staff can read clinical data but not write it. Saving the form as
+      // Staff fails with "Failed to submit questionnaire".
+      test.fixme(
+        true,
+        "Staff sees Record Statement, and saving the form then fails; canWriteClinicalData checks no write permission (src/pages/Encounters/utils/EncounterProvider.tsx:164-188, src/components/Medicine/EncounterMedicationStatements.tsx:92)",
+      );
+      await openAsStaff(browser, baseURL, async (panel) => {
+        await expect(statementRow(panel, MEDICINES.zinc.display)).toBeVisible();
+        await expect(
+          panel.getByRole("link", { name: "Record Statement" }),
+        ).toHaveCount(0);
+      });
+    });
   });
 
   test("changes a saved statement's status and note; its other fields are read-only", async ({

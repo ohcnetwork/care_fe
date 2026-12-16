@@ -390,6 +390,29 @@ test.describe("Medication Request Questionnaire", () => {
     await expect(getFieldErrorMessage(nameField)).toBeVisible();
   });
 
+  test("the template name error reads Name is required", async ({ page }) => {
+    test.fixme(
+      true,
+      'A whitespace template name shows zod\'s "Too small: expected string to have >=1 characters", not "Name is required": the schema calls t() at module load, before i18next is ready (src/components/Questionnaire/ManageResponseTemplatesSheet.tsx:559-560)',
+    );
+    await addMedicineToForm(page, { code: "", display: medicationName });
+    await page.getByRole("button", { name: /^Templates/ }).click();
+    await page.getByRole("button", { name: /^Save Current/ }).click();
+    const templateSheet = page.getByRole("dialog", {
+      name: "Save as Template",
+    });
+    const nameField = templateSheet.getByRole("textbox", {
+      name: "Template Name",
+    });
+    await nameField.fill("   ");
+    await templateSheet
+      .getByRole("button", { name: "Create Template" })
+      .click();
+    await expect(getFieldErrorMessage(nameField)).toHaveText(
+      "Name is required",
+    );
+  });
+
   test("SOS turns off the duration; the PRN reason and a dose range are saved", async ({
     page,
   }) => {

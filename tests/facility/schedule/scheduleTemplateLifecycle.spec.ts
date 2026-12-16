@@ -242,6 +242,31 @@ test("refuses a new period that leaves out a booked slot", async ({
   });
 });
 
+// Expected: renaming a template whose period is unchanged saves, even with a
+// booking on its last day. Actual: "Cannot modify schedule validity as it
+// would exclude some allocated slots. Old range has 1 allocated slots while
+// new range has 0 allocated slots." The sheet sends valid_to as a date
+// (src/pages/Scheduling/components/EditScheduleTemplateSheet.tsx:280-281),
+// which the backend reads as 00:00 of the last day, so the last day's
+// bookings fall outside the "new" range.
+test.fixme("renaming a template keeps a booking on its last day", async ({
+  page,
+  request,
+}) => {
+  const { schedule, path } = await practitionerTemplate(request);
+  await bookOn(request, schedule, facilityDay(3));
+  const newName = `Renamed OP ${faker.string.alphanumeric(8)}`;
+  await page.goto(path);
+  await showScheduleMonth(page, schedule.day);
+
+  const sheet = await openEditTemplateSheet(page, schedule.name);
+  await sheet.getByRole("textbox", { name: "Template Name *" }).fill(newName);
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expectToast(page, "Schedule template updated successfully");
+  await expect(templateCard(page, newName)).toBeVisible();
+});
+
 test("adds a session, then removes sessions until none is left", async ({
   page,
   request,
