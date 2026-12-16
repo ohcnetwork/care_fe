@@ -37,9 +37,9 @@ export default function PageTitle({
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-2 *:min-w-0">
               {!hideTitleOnPage && (
-                <h2 className="max-w-full text-2xl leading-tight wrap-anywhere">
+                <h1 className="max-w-full text-2xl leading-tight wrap-anywhere">
                   {title}
-                </h2>
+                </h1>
               )}
               {componentRight}
             </div>

@@ -37,7 +37,7 @@ const CASES: AdminFormCase[] = [
     formPath: "/admin/immunization-policies/new",
     openForm: (page) =>
       page.getByRole("link", { name: "New policy", exact: true }).click(),
-    backLink: "Immunization policies",
+    backLink: "Back",
   },
 ];
 
