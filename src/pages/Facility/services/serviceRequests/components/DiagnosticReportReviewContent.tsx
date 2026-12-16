@@ -1,7 +1,6 @@
 import { Check, CircleAlert, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReportDraftConflict } from "./ReportDraftConflict";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { FileListTable } from "@/components/Files/FileListTable";
@@ -22,6 +21,8 @@ import { ObservationRead } from "@/types/emr/observation/observation";
 import { FileReadMinimal } from "@/types/files/file";
 
 import { referencedReportImages } from "@/Utils/reportImage";
+
+import { ReportDraftConflict } from "./ReportDraftConflict";
 
 interface DiagnosticReportReviewContentProps {
   report: DiagnosticReportRead;
