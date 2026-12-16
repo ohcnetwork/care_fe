@@ -84,6 +84,8 @@ function useReviewEvidence(
     data: files,
     isSuccess: isFilesFetched,
     isFetching: isFetchingFiles,
+    isError: isFilesError,
+    refetch: refetchFiles,
   } = useQuery({
     queryKey: ["files", "diagnostic_report", reportId],
     queryFn: query.paginated(fileApi.list, {
@@ -117,6 +119,7 @@ function useReviewEvidence(
     hasContent,
     observations,
     verified: images.verified,
+    retryFiles: isFilesError && !isFetchingFiles ? refetchFiles : undefined,
     missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
   };
 }
@@ -215,6 +218,7 @@ export function useDiagnosticReportReview({
     hasContent,
     observations,
     missingImages,
+    retryFiles,
     verified,
   } = useReviewEvidence(
     report.id,
@@ -272,6 +276,7 @@ export function useDiagnosticReportReview({
     },
     unsavedResults,
     missingImages,
+    retryFiles,
     observations,
     hasContent,
     canApprove,

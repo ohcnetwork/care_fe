@@ -31,6 +31,7 @@ const DraftContext = createContext<{
   drafts: Drafts;
   results: ResultDrafts;
   editResults: (id: string, update: UpdateResults) => void;
+  clearMatchingText: (id: string, text: string) => void;
   saved: (id: string, text: string, modified: string) => void;
   write: (id: string, value?: Draft) => void;
 } | null>(null);
@@ -50,6 +51,13 @@ export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
         [id]: value && { ...value, base: current[id]?.base ?? value.base },
       }));
     }
+    function clearMatchingText(id: string, text: string) {
+      // A failed save may have been undone while the write was in flight.
+      // A confirmed match clears only that text, never results or newer edits.
+      setDrafts((current) =>
+        current[id]?.text === text ? { ...current, [id]: undefined } : current,
+      );
+    }
     function saved(id: string, text: string, modified: string) {
       // A text autosave can finish while the clinician starts entering results.
       setResults((current) => {
@@ -68,7 +76,7 @@ export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
         };
       });
     }
-    return { drafts, write, saved, results, editResults };
+    return { drafts, write, saved, clearMatchingText, results, editResults };
   }, [drafts, results]);
   return (
     <DraftContext.Provider value={value}>{children}</DraftContext.Provider>
@@ -85,6 +93,7 @@ export function useConclusionDraft(id: string, source: Draft["source"]) {
     resultDraft: context.results[id],
     editResults: (update: UpdateResults) => context.editResults(id, update),
     saved: context.saved,
+    clearMatchingText: context.clearMatchingText,
     discard: () => {
       context.write(id);
       context.editResults(id, () => undefined);

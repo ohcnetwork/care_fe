@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type APIResponse } from "@playwright/test";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
@@ -71,7 +72,8 @@ test("auto-selects the earliest purchased lot when lots share an expiry date", a
       );
       const reference = products.results.find(
         ({ product_knowledge, charge_item_definition }) =>
-          product_knowledge.name === "Paracetamol" && charge_item_definition,
+          SEEDED_MEDICINES.paracetamol.name.test(product_knowledge.name) &&
+          charge_item_definition,
       );
       expect(
         reference,

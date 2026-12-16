@@ -23,8 +23,14 @@ export function useDiagnosticReportDraft(
   observationDefinitions: ObservationDefinitionRead[],
   source: "results" | "workspace" = "results",
 ) {
-  const { draft, setConclusion, saved, resultDraft, editResults } =
-    useConclusionDraft(reportId, source);
+  const {
+    draft,
+    setConclusion,
+    saved,
+    clearMatchingText,
+    resultDraft,
+    editResults,
+  } = useConclusionDraft(reportId, source);
   const observationDraft = resultDraft?.observations;
   const addedDefinitions = resultDraft?.addedDefinitions ?? [];
   function setAddedDefinitions(
@@ -205,6 +211,7 @@ export function useDiagnosticReportDraft(
         );
     },
     saved,
+    clearMatchingText,
     addedDefinitions,
     definitionsById,
     reportDefinitions,

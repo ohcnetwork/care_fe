@@ -213,6 +213,25 @@ export async function fetchQuestionnaireViaApi(
 }
 
 /**
+ * How many questionnaires the list returns for `filters`, e.g. `{ title }`
+ * (contains, without case) or `{ slug }` (equals, without case).
+ */
+export async function countQuestionnairesViaApi(
+  filters: Record<string, string>,
+): Promise<number> {
+  const response = await fetch(
+    `${apiBaseUrl()}/api/v1/questionnaire/?${new URLSearchParams(filters)}`,
+    { headers: adminApiHeaders() },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Failed to list questionnaires: ${response.status} — ${await response.text()}`,
+    );
+  }
+  return ((await response.json()) as { count: number }).count;
+}
+
+/**
  * The badges next to the detail page's title: scope, status and version.
  * They show the saved record, not the form's unsaved values.
  */
