@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { ReportPanelControls } from "@/pluginTypes";
 
-interface Props {
+interface ReportWorkspaceSheetProps {
   patientName: string;
   title: string;
   renderReport: (controls: ReportPanelControls) => ReactNode;
@@ -22,7 +23,7 @@ export function ReportWorkspaceSheet({
   patientName,
   title,
   renderReport,
-}: Props) {
+}: ReportWorkspaceSheetProps) {
   const { t } = useTranslation();
   const [reportId, selectReport] = useState<string>();
   return (
@@ -30,16 +31,16 @@ export function ReportWorkspaceSheet({
       <SheetTrigger
         render={<Button type="button" variant="outline" size="sm" />}
       >
-        <PanelRightOpen aria-hidden="true" />
+        <PanelRightOpen data-icon="inline-start" />
         {t("report_panel_open")}
       </SheetTrigger>
       <SheetContent size="lg" className="overflow-hidden">
         <SheetHeader>
           <div className="min-w-0">
             <SheetTitle>{patientName}</SheetTitle>
-            <p className="wrap-break-word text-sm text-muted-foreground">
+            <SheetDescription className="wrap-break-word">
               {title}
-            </p>
+            </SheetDescription>
           </div>
         </SheetHeader>
         <div className="relative min-h-0 flex-1">

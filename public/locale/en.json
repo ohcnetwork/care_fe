@@ -1344,6 +1344,7 @@
   "could_not_load_page": "We are facing some difficulties showing the page you were looking for. Our Engineers have been notified and we'll make sure that this is resolved on the fly!",
   "could_not_load_patients": "Could not load the people on this number.",
   "could_not_load_records": "Could not load your records.",
+  "could_not_load_report": "Could not load the report.",
   "could_not_load_some_dates": "Could not load some dates.",
   "could_not_load_time_slots": "Could not load the available times.",
   "counselling": "Counselling",

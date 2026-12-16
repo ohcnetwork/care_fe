@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
+import { expect, Locator, Page, test } from "@playwright/test";
 import { openOverlayFromMenu } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -1279,6 +1279,19 @@ test("requires a decodable attachment before approving an illustrated report", a
   });
 });
 
+/** Choose a report from the panel's report picker by its visible label. */
+async function chooseReport(
+  page: Page,
+  panel: Locator,
+  report: ReturnType<typeof createReport>,
+) {
+  await panel.getByRole("combobox", { name: "Select a report" }).click();
+  await page
+    .getByRole("option")
+    .filter({ hasText: report.code.display })
+    .click();
+}
+
 async function openReportPanel(
   page: Page,
   report: ReturnType<typeof createReport>,
@@ -1335,7 +1348,6 @@ for (const { title, editOnReturn, expectedWrites } of [
       report,
       [second],
     );
-    const select = panel.getByRole("combobox", { name: "Select a report" });
     const firstRevision = report.modified_date;
     const nextRevision = new Date(
       Date.parse(firstRevision) + 1000,
@@ -1357,13 +1369,13 @@ for (const { title, editOnReturn, expectedWrites } of [
 
     try {
       await test.step("Leave the first report with a newer edit while its save is in flight", async () => {
-        await select.selectOption(report.id);
+        await chooseReport(page, panel, report);
         await expect(editor).toHaveText("Original");
         await editor.fill("First edit");
         await panel.getByRole("button", { name: "Save draft" }).click();
         await expect.poll(() => writes.length).toBe(1);
         await editor.fill("Latest edit");
-        await select.selectOption(second.id);
+        await chooseReport(page, panel, second);
         await expect(editor).toHaveText("");
         await expect.poll(canLeave).toBe(false);
         expect(writes).toHaveLength(1);
@@ -1371,12 +1383,12 @@ for (const { title, editOnReturn, expectedWrites } of [
 
       if (editOnReturn) {
         await test.step("Revise the queued text before the first save responds", async () => {
-          await select.selectOption(report.id);
+          await chooseReport(page, panel, report);
           await expect(editor).toHaveText("Latest edit");
           await editor.fill(editOnReturn);
           await expect(editor).toHaveText(editOnReturn);
           if (editOnReturn !== "First edit") {
-            await select.selectOption(second.id);
+            await chooseReport(page, panel, second);
             await expect(editor).toHaveText("");
           }
           expect(writes).toHaveLength(1);
@@ -1391,7 +1403,7 @@ for (const { title, editOnReturn, expectedWrites } of [
         await expect.poll(canLeave).toBe(true);
         if (editOnReturn !== "First edit") {
           await expect(editor).toHaveText("");
-          await select.selectOption(report.id);
+          await chooseReport(page, panel, report);
         }
         await expect(editor).toHaveText(expectedText);
         await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
@@ -1456,11 +1468,16 @@ for (const action of ["close", "switch"] as const) {
           action === "switch" ? [second] : [],
         );
         if (action === "switch") {
-          const select = workspace.panel.getByRole("combobox", {
-            name: "Select a report",
-          });
-          await expect(select).toContainText("Preliminary");
-          await select.selectOption(report.id);
+          await workspace.panel
+            .getByRole("combobox", { name: "Select a report" })
+            .click();
+          await expect(page.getByRole("option")).toHaveCount(2);
+          for (const option of await page.getByRole("option").all())
+            await expect(option).toContainText("Preliminary");
+          await page
+            .getByRole("option")
+            .filter({ hasText: report.code.display })
+            .click();
         }
         await expect(
           workspace.panel.getByText("Preliminary", { exact: true }),
@@ -1475,9 +1492,7 @@ for (const action of ["close", "switch"] as const) {
       const text = faker.lorem.sentence();
       await editor.fill(text);
       if (action === "switch") {
-        await panel
-          .getByRole("combobox", { name: "Select a report" })
-          .selectOption(second.id);
+        await chooseReport(page, panel, second);
         await expect(editor).toHaveText("");
       } else {
         await page.keyboard.press("Escape");
