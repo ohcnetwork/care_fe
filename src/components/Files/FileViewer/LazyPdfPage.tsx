@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useInView } from "react-intersection-observer";
 import { Page } from "react-pdf";
 
@@ -16,6 +17,7 @@ export function LazyPdfPage({
   thumbnail = false,
   className,
   onLoadSuccess,
+  onError,
 }: {
   pageNumber: number;
   width: number;
@@ -25,7 +27,10 @@ export function LazyPdfPage({
   thumbnail?: boolean;
   className?: string;
   onLoadSuccess?: (size: { width: number; height: number }) => void;
+  onError: () => void;
 }) {
+  // The page's own /Rotate, which the user's rotation adds to.
+  const [ownRotation, setOwnRotation] = useState(0);
   const { ref, inView } = useInView({
     root,
     rootMargin: thumbnail ? "400px 0px" : "1200px 0px",
@@ -46,16 +51,19 @@ export function LazyPdfPage({
         <Page
           pageNumber={pageNumber}
           width={width}
-          rotate={rotate}
+          rotate={rotate ? (ownRotation + rotate) % 360 : undefined}
           renderTextLayer={!thumbnail}
           renderAnnotationLayer={!thumbnail}
           loading={null}
-          onLoadSuccess={(page) =>
+          onLoadSuccess={(page) => {
+            setOwnRotation(page.rotate);
             onLoadSuccess?.({
               width: page.originalWidth,
               height: page.originalHeight,
-            })
-          }
+            });
+          }}
+          onLoadError={onError}
+          onRenderError={onError}
         />
       )}
     </div>

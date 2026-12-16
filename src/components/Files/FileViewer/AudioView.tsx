@@ -27,8 +27,10 @@ function useWaveform(url: string) {
     (async () => {
       try {
         const response = await fetch(url, { signal: controller.signal });
-        const size = Number(response.headers.get("content-length"));
-        if (!response.ok || size > MAX_WAVEFORM_BYTES) return;
+        const length = response.headers.get("content-length");
+        if (!response.ok || !length || Number(length) > MAX_WAVEFORM_BYTES) {
+          return;
+        }
         const context = new OfflineAudioContext(1, 1, 44100);
         const buffer = await context.decodeAudioData(
           await response.arrayBuffer(),

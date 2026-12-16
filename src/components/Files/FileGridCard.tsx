@@ -40,13 +40,13 @@ export function FileGridCard({
   const extension = normalizeExtension(file.extension);
   const { icon: Icon, className: tone } = FILE_KIND_STYLES[kind];
   const { ref, inView } = useInView({ triggerOnce: true, rootMargin: "200px" });
-  const [thumbnailFailed, setThumbnailFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string>();
   const { data: url } = useQuery({
     ...urlQuery,
     enabled: inView && kind === "image",
     staleTime: VIEWER_URL_STALE_TIME,
   });
-  const showThumbnail = kind === "image" && url && !thumbnailFailed;
+  const showThumbnail = kind === "image" && url && url !== failedUrl;
 
   return (
     <li
@@ -72,7 +72,7 @@ export function FileGridCard({
             alt=""
             loading="lazy"
             draggable={false}
-            onError={() => setThumbnailFailed(true)}
+            onError={() => setFailedUrl(url)}
             className="size-full object-cover"
           />
         ) : (

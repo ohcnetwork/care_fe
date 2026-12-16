@@ -1451,6 +1451,7 @@
   "criticality": "Criticality",
   "crop": "Crop",
   "cropping_indicator": "Cropping...",
+  "csv_preview_columns_cut": "Showing the first {{count}} columns.",
   "csv_preview_cut": "Showing the first {{count}} rows. Download the file to see all of it.",
   "csv_preview_note": "Read-only preview",
   "current": "Current",

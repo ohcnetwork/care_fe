@@ -15,11 +15,9 @@ export const FILE_FIXTURES = {
 export async function openPatientFilesTab(page: Page) {
   await page.goto(`/facility/${getFacilityId()}/patient/${getPatientId()}`);
   const filesTab = page.getByRole("tab", { name: "Files" });
-  await expect(filesTab).toBeVisible({ timeout: 10000 });
+  await expect(filesTab).toBeVisible();
   await filesTab.click();
-  await expect(page.getByRole("button", { name: "Add Files" })).toBeVisible({
-    timeout: 10000,
-  });
+  await expect(page.getByRole("button", { name: "Add Files" })).toBeVisible();
 }
 
 /** Uploads one file from the Files tab under `displayName`. */
@@ -29,25 +27,22 @@ export async function uploadPatientFile(
   displayName: string,
 ) {
   await page.getByRole("button", { name: "Add Files" }).click();
-  await expect(page.locator('input[type="file"]')).toBeAttached({
-    timeout: 5000,
-  });
+  await expect(page.locator('input[type="file"]')).toBeAttached();
   await page.locator('input[type="file"]').setInputFiles(filePath);
 
   const nameField = page.getByRole("textbox", { name: "File Name" }).first();
-  await expect(nameField).toBeVisible({ timeout: 5000 });
+  await expect(nameField).toBeVisible();
   await nameField.fill(displayName);
 
   const uploadPromise = page.waitForResponse(
     (response) =>
       response.url().includes("/api/v1/files/") &&
       response.request().method() === "POST",
-    { timeout: 15000 },
   );
   await page.getByRole("button", { name: "Upload" }).click();
   const response = await uploadPromise;
   expect(response.status()).toBe(200);
-  await expectToast(page, "File Uploaded Successfully", { timeout: 10000 });
+  await expectToast(page, "File Uploaded Successfully");
   await page.getByRole("button", { name: "Close toast" }).click();
   return response;
 }

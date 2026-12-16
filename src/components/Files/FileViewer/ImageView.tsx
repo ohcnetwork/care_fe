@@ -30,6 +30,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 
 import { ViewHandle } from "@/components/Files/FileViewer/types";
@@ -244,43 +245,36 @@ export default function ImageView({ url, alt, onError, ref }: ImageViewProps) {
             </div>
             <div className="flex flex-col gap-2">
               <div className="flex justify-between">
-                <Label htmlFor={brightnessId}>{t("brightness")}</Label>
+                <Label id={brightnessId}>{t("brightness")}</Label>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {adjust.brightness}%
                 </span>
               </div>
-              <input
-                id={brightnessId}
-                type="range"
+              <Slider
+                aria-labelledby={brightnessId}
                 min={40}
                 max={200}
-                value={adjust.brightness}
-                onChange={(e) =>
-                  setAdjust((a) => ({
-                    ...a,
-                    brightness: Number(e.target.value),
-                  }))
+                value={[adjust.brightness]}
+                onValueChange={([brightness]) =>
+                  setAdjust((a) => ({ ...a, brightness }))
                 }
-                className="w-full accent-primary"
               />
             </div>
             <div className="flex flex-col gap-2">
               <div className="flex justify-between">
-                <Label htmlFor={contrastId}>{t("contrast")}</Label>
+                <Label id={contrastId}>{t("contrast")}</Label>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {adjust.contrast}%
                 </span>
               </div>
-              <input
-                id={contrastId}
-                type="range"
+              <Slider
+                aria-labelledby={contrastId}
                 min={40}
                 max={250}
-                value={adjust.contrast}
-                onChange={(e) =>
-                  setAdjust((a) => ({ ...a, contrast: Number(e.target.value) }))
+                value={[adjust.contrast]}
+                onValueChange={([contrast]) =>
+                  setAdjust((a) => ({ ...a, contrast }))
                 }
-                className="w-full accent-primary"
               />
             </div>
             <div className="flex items-center justify-between">

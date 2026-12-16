@@ -38,8 +38,8 @@ export function ViewerStripTile({
     enabled: false,
     staleTime: VIEWER_URL_STALE_TIME,
   });
-  const [thumbnailFailed, setThumbnailFailed] = useState(false);
-  const thumbnail = kind === "image" && !thumbnailFailed ? url : undefined;
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const thumbnail = kind === "image" && url !== failedUrl ? url : undefined;
 
   useEffect(() => {
     if (current) {
@@ -66,7 +66,7 @@ export function ViewerStripTile({
         <img
           src={thumbnail}
           alt=""
-          onError={() => setThumbnailFailed(true)}
+          onError={() => setFailedUrl(thumbnail)}
           className="size-full object-cover"
           draggable={false}
         />

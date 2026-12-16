@@ -30,7 +30,9 @@ export function parseCsv(text: string, maxRows: number) {
       rows.push(row);
       row = [];
       cell = "";
-      if (rows.length >= maxRows) return { rows, truncated: true };
+      if (rows.length >= maxRows) {
+        return { rows, truncated: text.slice(i + 1).trim().length > 0 };
+      }
     } else {
       cell += char;
     }

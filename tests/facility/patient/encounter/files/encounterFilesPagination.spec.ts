@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Request } from "@playwright/test";
+import { fileListItem } from "tests/helper/files";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -89,9 +90,7 @@ test.describe("Encounter Files Pagination", () => {
     expect(firstPage.count).toBeGreaterThanOrEqual(FILES_TO_CREATE);
     expect(firstPage.results).toHaveLength(PAGE_SIZE);
     await expect(
-      page
-        .getByRole("row")
-        .filter({ hasText: fileLabel(firstPage.results[0]) }),
+      fileListItem(page, fileLabel(firstPage.results[0])),
     ).toBeVisible();
 
     // Page 2
@@ -121,9 +120,7 @@ test.describe("Encounter Files Pagination", () => {
       expect(firstPageIds.has(file.id)).toBe(false);
     }
     await expect(
-      page
-        .getByRole("row")
-        .filter({ hasText: fileLabel(secondPage.results[0]) }),
+      fileListItem(page, fileLabel(secondPage.results[0])),
     ).toBeVisible();
 
     // No list request can send a missing or non-numeric offset.

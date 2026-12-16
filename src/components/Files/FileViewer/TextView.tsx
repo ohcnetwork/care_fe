@@ -40,7 +40,10 @@ async function readStart(url: string, signal: AbortSignal) {
   }
 }
 const MAX_ROWS = 500;
-const NUMBER = /^-?[\d,]*\.?\d+%?$/;
+// No overlapping repeats, so long cells can't make it backtrack.
+const NUMBER = /^-?(?:\d[\d,]*(?:\.\d+)?|\.\d+)%?$/;
+// Wide files (thousands of columns) would mean millions of cells.
+const MAX_COLUMNS = 50;
 
 /** A read-only preview of a CSV (as a table) or plain-text file. */
 export default function TextView({
@@ -96,9 +99,14 @@ export default function TextView({
     );
   }
 
-  const { rows, truncated } = parseCsv(data.text, MAX_ROWS + 1);
+  const parsed = parseCsv(data.text, MAX_ROWS + 1);
+  // When the read stopped mid-file, its last row may be cut short.
+  const rows =
+    data.cut && !parsed.truncated ? parsed.rows.slice(0, -1) : parsed.rows;
+  const truncated = parsed.truncated || data.cut;
   const [header = [], ...body] = rows;
-  const columnCount = Math.max(header.length, ...body.map((r) => r.length));
+  const allColumns = Math.max(header.length, ...body.map((r) => r.length));
+  const columnCount = Math.min(allColumns, MAX_COLUMNS);
   const numeric = Array.from({ length: columnCount }, (_, column) => {
     const values = body.map((r) => r[column]?.trim()).filter(Boolean);
     return values.length > 0 && values.every((v) => NUMBER.test(v));
@@ -114,12 +122,16 @@ export default function TextView({
               {t("row_count", { count: body.length })}
             </span>
             {" · "}
-            {t("column_count", { count: columnCount })}
+            {t("column_count", { count: allColumns })}
           </span>
           <span className="text-xs">
-            {truncated || data.cut
-              ? t("csv_preview_cut", { count: MAX_ROWS })
-              : t("csv_preview_note")}
+            {[
+              truncated && t("csv_preview_cut", { count: MAX_ROWS }),
+              allColumns > MAX_COLUMNS &&
+                t("csv_preview_columns_cut", { count: MAX_COLUMNS }),
+            ]
+              .filter(Boolean)
+              .join(" ") || t("csv_preview_note")}
           </span>
         </div>
         <div data-viewer-scroll className="overflow-auto">

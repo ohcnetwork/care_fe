@@ -123,6 +123,8 @@ export function FileViewer<T extends ViewerFile>({
   const authUser = useAuthUser();
   const isMobile = useIsMobile();
   const viewRef = useRef<ViewHandle>(null);
+  // The open file, for edits that finish after the user moved on.
+  const currentIdRef = useRef<string | null>(null);
 
   const [currentId, setCurrentId] = useState<string | null>(fileId ?? null);
   const [openedFor, setOpenedFor] = useState<string | null | undefined>();
@@ -153,6 +155,10 @@ export function FileViewer<T extends ViewerFile>({
     }
   }
 
+  useEffect(() => {
+    currentIdRef.current = currentId;
+  }, [currentId]);
+
   const index = files.findIndex((file) => file.id === currentId);
   const found = index >= 0 ? files[index] : null;
   // A file archived from here may drop out of the list; keep showing it.
@@ -165,7 +171,9 @@ export function FileViewer<T extends ViewerFile>({
   const nextIndex = index >= 0 ? index + 1 : lastIndex;
   const hasPrev = prevIndex >= 0 && prevIndex < files.length;
   const hasNext = nextIndex >= 0 && nextIndex < files.length;
-  const multi = files.length > 1;
+  // A file archived from an "Active" list drops out of `files`; the one file
+  // left is still somewhere to go.
+  const multi = files.length > 1 || (index < 0 && files.length > 0);
 
   const kind = current
     ? getFileKind(current.extension, current.mime_type)
@@ -274,10 +282,11 @@ export function FileViewer<T extends ViewerFile>({
     if (url) window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  const retry = () => {
+  const retry = async () => {
+    const { isError } = await refetchUrl();
+    if (isError) return;
     setViewError(null);
     setReloadKey((key) => key + 1);
-    refetchUrl();
   };
 
   const rename =
@@ -288,7 +297,7 @@ export function FileViewer<T extends ViewerFile>({
             ...all,
             [current.id]: { ...all[current.id], name },
           }));
-          setMode("details");
+          if (currentIdRef.current === current.id) setMode("details");
         }
       : undefined;
 
@@ -306,7 +315,7 @@ export function FileViewer<T extends ViewerFile>({
               archived_datetime: new Date().toISOString(),
             },
           }));
-          setMode("details");
+          if (currentIdRef.current === current.id) setMode("details");
         }
       : undefined;
 

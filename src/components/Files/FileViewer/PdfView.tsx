@@ -175,6 +175,7 @@ export default function PdfView({ url, onError, ref }: PdfViewProps) {
                 width={THUMB_WIDTH}
                 height={thumbHeight}
                 rotate={rotation}
+                onError={onError}
                 root={rail}
                 thumbnail
                 className={cn(
@@ -218,6 +219,7 @@ export default function PdfView({ url, onError, ref }: PdfViewProps) {
                 width={pageWidth}
                 height={pageHeight}
                 rotate={rotation}
+                onError={onError}
                 root={scroller}
                 className="shadow-[0_1px_3px_rgba(0,0,0,0.12),0_10px_30px_-10px_rgba(0,0,0,0.2)]"
                 onLoadSuccess={

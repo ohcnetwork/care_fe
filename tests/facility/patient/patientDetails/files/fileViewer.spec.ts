@@ -280,7 +280,7 @@ test.describe("File viewer", () => {
       const viewer = fileViewer(page, `${name}.pdf`);
       await expect(
         viewer.getByRole("heading", { name: "Couldn't load this file" }),
-      ).toBeVisible({ timeout: 15000 });
+      ).toBeVisible();
       await expect(
         viewer.getByRole("button", { name: "Try Again" }),
       ).toBeVisible();
@@ -299,7 +299,7 @@ test.describe("File viewer", () => {
       const tools = fileViewer(page, `${name}.pdf`).getByRole("toolbar", {
         name: "Document tools",
       });
-      await expect(tools).toBeVisible({ timeout: 15000 });
+      await expect(tools).toBeVisible();
       await expect(tools.getByText("of 1")).toBeVisible();
       await expect(
         tools.getByRole("textbox", { name: "Page number" }),
