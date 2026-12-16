@@ -272,9 +272,9 @@ export function $insertReportImage(
 export const reportImagePlugin = realmPlugin({
   postInit(realm) {
     const editor = realm.getValue(rootEditor$);
-    if (!editor?.isEditable()) return;
-    // MDXEditor skips history during its initial import. A figure's controls
-    // can be used before text focus establishes an undo baseline.
+    if (!editor) return;
+    // MDXEditor skips history on import. Seed it even for read-only reports
+    // so the first figure edit after enabling can be undone before text focus.
     queueMicrotask(() => {
       if (realm.getValue(rootEditor$) !== editor) return;
       editor.update(() => $getRoot().markDirty(), {
