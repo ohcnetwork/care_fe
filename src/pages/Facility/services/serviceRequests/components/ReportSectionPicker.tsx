@@ -47,19 +47,19 @@ function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
   const markdown = reportSectionMarkdown(lines);
   const templates = careConfig.reportSectionTemplates ?? [
     {
-      title: t("report_sections.brief"),
+      title: t("report_sections_brief"),
       sections: [
-        t("report_sections.findings"),
-        t("report_sections.impression"),
+        t("report_sections_findings"),
+        t("report_sections_impression"),
       ],
     },
     {
-      title: t("report_sections.detailed"),
+      title: t("report_sections_detailed"),
       sections: [
-        t("report_sections.history"),
-        t("report_sections.technique"),
-        t("report_sections.findings"),
-        t("report_sections.impression"),
+        t("report_sections_history"),
+        t("report_sections_technique"),
+        t("report_sections_findings"),
+        t("report_sections_impression"),
       ],
     },
   ];
@@ -73,7 +73,7 @@ function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
         onClick={() => setOpen(!open)}
       >
         <ListPlus className="size-4" aria-hidden="true" />
-        {t("report_sections.add")}
+        {t("report_sections_add")}
       </Button>
       {open && (
         <div className="space-y-2 rounded-md border bg-muted/30 p-3">
@@ -92,7 +92,7 @@ function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
             ))}
           </div>
           <label className="block text-sm font-medium" htmlFor={inputId}>
-            {t("report_sections.label")}
+            {t("report_sections_label")}
           </label>
           <Textarea
             id={inputId}
@@ -104,7 +104,7 @@ function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
           />
           {!!lines.trim() && !markdown && (
             <p role="alert" className="text-sm text-destructive">
-              {t("report_sections.invalid")}
+              {t("report_sections_invalid")}
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-2">
@@ -124,7 +124,7 @@ function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
                 if (markdown) onApply(markdown);
               }}
             >
-              {t("report_sections.insert")}
+              {t("report_sections_insert")}
             </Button>
           </div>
         </div>

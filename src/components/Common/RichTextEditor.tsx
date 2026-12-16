@@ -1,7 +1,8 @@
 import { lazy, type RefObject, Suspense } from "react";
 
-import type { ReportImages } from "@/components/Common/reportImageContext";
 import { Textarea } from "@/components/ui/textarea";
+
+import type { ReportImages } from "@/components/Common/reportImageContext";
 
 const RichTextEditorContent = lazy(
   () => import("@/components/Common/RichTextEditorContent"),

@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import type { ObservationDefinitionRead } from "@/types/emr/observationDefinition/observationDefinition";
+
 import type { ObservationsByDefinition } from "./diagnosticReportFormTypes";
 
 interface ResultDraft {
@@ -26,30 +27,41 @@ interface Draft {
 }
 type Drafts = Record<string, Draft | undefined>;
 
-// Results, Review and the report workspace edit the same report on one order.
-// Keep one transient value per report, including its inline figure references.
-const DraftContext = createContext<{
+/** A text save in flight: the newest text queued behind it, then release. */
+interface PendingTextSave {
+  take: () => string | undefined;
+  finish: () => void;
+}
+
+interface DraftContextValue {
   drafts: Drafts;
   results: ResultDrafts;
   editResults: (id: string, update: UpdateResults) => void;
-  startTextSave: (id: string) => {
-    take: () => string | undefined;
-    finish: () => void;
-  };
+  startTextSave: (id: string) => PendingTextSave;
   queueText: (id: string, text?: string) => void;
   clearMatchingText: (id: string, text: string) => void;
   saved: (id: string, text: string, modified: string) => void;
   write: (id: string, value?: Draft) => void;
-} | null>(null);
+}
 
-export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
+interface ReportConclusionDraftsProps {
+  children: ReactNode;
+}
+
+// Results, Review and the report workspace edit the same report on one order.
+// Keep one transient value per report, including its inline figure references.
+const DraftContext = createContext<DraftContextValue | null>(null);
+
+export function ReportConclusionDrafts({
+  children,
+}: ReportConclusionDraftsProps) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [results, setResults] = useState<ResultDrafts>({});
   // A pending text save can outlive the panel that started it. All editors
   // on this order invalidate its queued snapshot when a newer edit replaces it.
   const textSaves = useRef(new Map<string, { queued?: string }>());
   const value = useMemo(() => {
-    function startTextSave(id: string) {
+    function startTextSave(id: string): PendingTextSave {
       const pending: { queued?: string } = {};
       textSaves.current.set(id, pending);
       return {

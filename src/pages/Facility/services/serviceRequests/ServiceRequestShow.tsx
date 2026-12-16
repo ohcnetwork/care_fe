@@ -1,15 +1,6 @@
-import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
-import type { ReportPanelControls } from "@/pluginTypes";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ReportConclusionDrafts,
-  useHasPendingReportEdits,
-} from "./components/ReportConclusionDrafts";
-import { ReportWorkspace } from "./components/ReportWorkspace";
-import { ReportWorkspaceSheet } from "./components/ReportWorkspaceSheet";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,27 +9,35 @@ import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
-import useBreakpoints from "@/hooks/useBreakpoints";
+import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import { cn } from "@/lib/utils";
+import type { ReportPanelControls } from "@/pluginTypes";
 import { Classification } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { EDITABLE_SERVICE_REQUEST_STATUSES } from "@/types/emr/serviceRequest/serviceRequest";
 import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
+import {
+  ReportConclusionDrafts,
+  useHasPendingReportEdits,
+} from "./components/ReportConclusionDrafts";
+import { ReportWorkspace } from "./components/ReportWorkspace";
+import { ReportWorkspaceSheet } from "./components/ReportWorkspaceSheet";
 import { ServiceRequestCompletion } from "./components/ServiceRequestCompletion";
 import { ServiceRequestEncounter } from "./components/ServiceRequestEncounter";
 import { ServiceRequestHeader } from "./components/ServiceRequestHeader";
 import {
   SECTION_HIGHLIGHT_CLASS,
-  SERVICE_REQUEST_REPORT_SECTION_IDS,
   ServiceRequestReportWorkflow,
 } from "./components/ServiceRequestReportWorkflow";
 import { ServiceRequestSpecimenWorkflow } from "./components/ServiceRequestSpecimenWorkflow";
 import { getDiagnosticReportCreationState } from "./components/diagnosticReportCreation";
 import { matchRequirements } from "./components/specimenCollection";
-
-const REQUEST_SECTION_ID = "service-request-section-request";
-const SPECIMEN_SECTION_ID = "service-request-section-specimen";
+import {
+  REQUEST_SECTION_ID,
+  SPECIMEN_SECTION_ID,
+  useOrderSections,
+} from "./useOrderSections";
 
 interface ServiceRequestShowProps {
   facilityId: string;
@@ -306,97 +305,4 @@ function OrderContent({
       )}
     </div>
   );
-}
-
-function useOrderSections({
-  hasResultsSection,
-  hasSpecimens,
-  hasReview,
-}: {
-  hasResultsSection: boolean;
-  hasSpecimens: boolean;
-  hasReview: boolean;
-}) {
-  const { t } = useTranslation();
-  const isMobile = useBreakpoints({ default: true, sm: false });
-  const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
-  // Set only by a tab click; scrolling never highlights, and it fades after a moment
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
-  const ignoreScrollUntil = useRef(0);
-  const mobileSections = useMemo(
-    () =>
-      [
-        { id: REQUEST_SECTION_ID, label: t("request"), show: true },
-        {
-          id: SPECIMEN_SECTION_ID,
-          label: t("specimen"),
-          show: hasSpecimens,
-        },
-        {
-          id: SERVICE_REQUEST_REPORT_SECTION_IDS.results,
-          label: t("results"),
-          show: hasResultsSection,
-        },
-        {
-          id: SERVICE_REQUEST_REPORT_SECTION_IDS.review,
-          label: t("review"),
-          show: hasReview,
-        },
-      ].filter((section) => section.show),
-    [hasResultsSection, hasSpecimens, hasReview, t],
-  );
-
-  useEffect(() => {
-    if (!isMobile || mobileSections.length <= 1) return;
-
-    const onScroll = (event: Event) => {
-      // Don't fight the smooth scroll started by a tab click
-      if (Date.now() < ignoreScrollUntil.current) return;
-      const scroller =
-        event.target instanceof Element
-          ? event.target
-          : document.scrollingElement;
-      const firstSection = document.getElementById(mobileSections[0].id);
-      // At the end of the page the last sections can't scroll up to the line
-      const atEnd =
-        !!scroller &&
-        !!firstSection &&
-        scroller.contains(firstSection) &&
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-      const line = window.innerHeight * (atEnd ? 1 : 0.4);
-      const focused = mobileSections
-        .filter(
-          ({ id }) =>
-            (document.getElementById(id)?.getBoundingClientRect().top ??
-              Infinity) <= line,
-        )
-        .at(-1);
-      setFocusedSectionId(focused?.id ?? mobileSections[0].id);
-    };
-    // Capture so scrolling inside any layout container is caught
-    document.addEventListener("scroll", onScroll, {
-      capture: true,
-      passive: true,
-    });
-    return () =>
-      document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [isMobile, mobileSections]);
-
-  useEffect(() => {
-    if (!activeSectionId) return;
-    const timeoutId = setTimeout(() => setActiveSectionId(null), 1200);
-    return () => clearTimeout(timeoutId);
-  }, [activeSectionId]);
-
-  const goToSection = (id: string) => {
-    ignoreScrollUntil.current = Date.now() + 800;
-    setFocusedSectionId(id);
-    setActiveSectionId(id);
-    document.getElementById(id)?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
-
-  return { mobileSections, focusedSectionId, activeSectionId, goToSection };
 }

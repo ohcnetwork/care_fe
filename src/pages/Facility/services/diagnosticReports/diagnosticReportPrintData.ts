@@ -6,7 +6,7 @@ import {
   type PrintPatientHeader,
   buildPatientHeader,
 } from "@/print/patientDetails";
-import type { prepareReportImages } from "@/print/reportImages";
+import type { PreparedReportImages } from "@/print/reportImages";
 import type { PrintRichText } from "@/print/richText";
 import {
   type Condition,
@@ -225,7 +225,7 @@ export function buildDiagnosticReportPrintContent({
   t,
 }: {
   diagnosticReports: DiagnosticReportRead[];
-  reportImages: Record<string, ReturnType<typeof prepareReportImages>>;
+  reportImages: Record<string, PreparedReportImages>;
   printedBy: string;
   t: TFunction;
 }): DiagnosticReportPrintContent {

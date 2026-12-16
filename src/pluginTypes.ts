@@ -1,3 +1,4 @@
+import type { ReportImageInsertion } from "@/components/Common/reportImageContext";
 import { FilesTabsProps } from "@/components/Files/FilesTab";
 import type { RegisteredGroupDefinition } from "@/components/QuestionnaireV2/groups/registry";
 import { NavigationLink } from "@/components/ui/sidebar/nav-main";
@@ -122,12 +123,7 @@ export interface ReportPanelControls {
   selectReport: (id: string) => void;
   sourceIds?: string[];
   openSource?: (id: string) => void;
-  incoming?: {
-    reportId: string;
-    id: string;
-    caption: string;
-    heading?: string;
-  };
+  incoming?: ReportImageInsertion;
   acknowledge?: () => void;
 }
 

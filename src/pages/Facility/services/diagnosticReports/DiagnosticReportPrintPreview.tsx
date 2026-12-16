@@ -16,11 +16,15 @@ import {
   renderReportAttachments,
 } from "@/pages/Facility/services/diagnosticReports/reportAttachments";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
-import { activeReportFile, prepareReportImages } from "@/print/reportImages";
-import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
+import { prepareReportImages } from "@/print/reportImages";
+import {
+  DiagnosticReportRead,
+  DiagnosticReportStatus,
+} from "@/types/emr/diagnosticReport/diagnosticReport";
 import { PrintTemplateType } from "@/types/facility/printTemplate";
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
+import { activeReportFile } from "@/Utils/reportImage";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 
@@ -175,7 +179,9 @@ export const DiagnosticReportPrintPreview = ({
       showBackButton={!embedded}
       suppressAutoPrint={
         embedded ||
-        diagnosticReports.some((report) => report.status !== "final")
+        diagnosticReports.some(
+          (report) => report.status !== DiagnosticReportStatus.final,
+        )
       }
       toolbar={
         hasAttachmentError && (
