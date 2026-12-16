@@ -23,8 +23,11 @@ const isEncounterFilesListRequest = (request: Request, encounterId: string) => {
 };
 
 // The Files table shows each file as its name followed by its extension.
-const fileLabel = (file: { name: string; extension: string }) =>
-  `${file.name}${file.extension}`;
+// The name as the list shows it: lower-case extension after one dot.
+const fileLabel = (file: { name: string; extension: string }) => {
+  const extension = file.extension.replace(/^\./, "").toLowerCase();
+  return extension ? `${file.name}.${extension}` : file.name;
+};
 
 test.describe("Encounter Files Pagination", () => {
   test("sends a numeric offset and paginates encounter files", async ({

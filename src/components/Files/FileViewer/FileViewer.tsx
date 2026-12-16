@@ -283,8 +283,10 @@ export function FileViewer<T extends ViewerFile>({
   };
 
   const retry = async () => {
+    const retriedId = currentId;
     const { isError } = await refetchUrl();
-    if (isError) return;
+    // The user may have moved to another file meanwhile; leave its view be.
+    if (isError || currentIdRef.current !== retriedId) return;
     setViewError(null);
     setReloadKey((key) => key + 1);
   };
