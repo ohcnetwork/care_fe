@@ -4,8 +4,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 
+import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import type { ReportImages } from "@/components/Common/reportImageContext";
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
 import { reportImageQuery } from "@/components/Common/reportImageQuery";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { FileCategory, FileType } from "@/types/files/file";

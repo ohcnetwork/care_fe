@@ -8,7 +8,7 @@ import { FileListTable } from "@/components/Files/FileListTable";
 import { Button } from "@/components/ui/button";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
+import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
@@ -99,7 +99,7 @@ export function DiagnosticReportReviewContent({
 
       {missingImages && (
         <div role="alert" className="space-y-2 text-sm text-destructive">
-          <p>{t("report_image.check_files")}</p>
+          <p>{t("report_attachments_unverified")}</p>
           {retryFiles && (
             <Button
               type="button"
@@ -113,7 +113,7 @@ export function DiagnosticReportReviewContent({
       )}
       {!isFinal && unsavedResults && (
         <p role="status" className="text-sm text-soft-foreground">
-          {t("report_image.save_first")}
+          {t("report_save_results_first")}
         </p>
       )}
       <div className="-mx-4 flex flex-col-reverse justify-between gap-3 border-t border-border bg-background/50 px-4 py-2 sm:-mx-5 sm:flex-row sm:items-center sm:px-5">
@@ -138,7 +138,7 @@ export function DiagnosticReportReviewContent({
               }}
             >
               <FileText className="size-4" />
-              {t("report_image.preview")}
+              {t("report_preview_saved")}
             </ButtonLink>
             <Button
               variant="primary"

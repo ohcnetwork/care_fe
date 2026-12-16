@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
+import { ReportConclusion } from "@/components/Common/ReportConclusion";
 
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { formatName } from "@/Utils/utils";

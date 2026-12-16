@@ -4,11 +4,11 @@ import type { FileReadMinimal } from "@/types/files/file";
 
 import { richTextMarkdown } from "./markdown";
 
-export type ReportImageLayout = {
+export interface ReportImageLayout {
   fileId: string;
   width: 25 | 50 | 75 | 100;
   align: "left" | "center" | "right";
-};
+}
 
 // Only a stable file identifier and layout belong in clinical text. File bytes
 // and temporary storage URLs are resolved by the authorized report view.
@@ -31,7 +31,10 @@ export function reportImageSrc({ fileId, width, align }: ReportImageLayout) {
   return "care-report-image:" + fileId + "/" + width + "/" + align;
 }
 
-export type ReportImageItem = { layout: ReportImageLayout; caption: string };
+export interface ReportImageItem {
+  layout: ReportImageLayout;
+  caption: string;
+}
 
 // One standalone paragraph is one row. Two adjacent Markdown images form
 // equal columns. Keep each original size and alignment when split back into separate rows.
