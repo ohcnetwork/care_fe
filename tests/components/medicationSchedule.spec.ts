@@ -124,7 +124,13 @@ type Schedule = {
   ) => { start: string; end?: string };
   saved: (authored: string, steps: Step[], id?: string) => Promise<Step[]>;
   copied: (steps: Step[]) => Step[];
-  errors: (steps: Step[]) => { field_key?: string; error: string }[];
+  errors: (
+    steps: Step[],
+    authored?: string,
+  ) => { field_key?: string; error: string }[];
+  typed: (text: string) => string[];
+  draftError: (low: string, high: string, unit: Unit) => string | undefined;
+  template: (steps: Step[], id?: string) => Step[];
   dosage: (step: Step) => string;
   duration: (step: Step, ranges?: "length" | "order") => string;
   applyRequester: (
@@ -228,22 +234,74 @@ test.describe("a range of days is how long a step lasts", () => {
     ]);
   });
 
-  test("an hour range after a gap is saved as the day it falls on", async ({
+  test("an hour range after a gap is an error, not widened to whole days", async ({
     page,
   }) => {
-    const saved = await call(page, "saved", AUTHORED, [
+    // 9 pm to midnight: saved as 10 Dec, it could be given from midnight.
+    const steps = [
       step(range(1, 3, "h"), { sequence: 1 }),
       step(range(7, 9, "h"), { sequence: 2 }),
+    ];
+    const errors = await call(page, "errors", steps, AUTHORED);
+    expect(errors.filter((e) => e.field_key?.endsWith(".duration"))).toEqual([
+      {
+        field_key: "dosage_instruction[1].duration",
+        error:
+          "An hour range must start with the order or right after the dose before. Use a duration or fixed dates instead.",
+      },
     ]);
-    expect(saved[0].timing.repeat.bounds_duration).toEqual({
-      value: "3",
-      unit: "h",
-    });
-    // 9 pm to midnight on 10 Dec: the whole of 10 Dec, never less.
-    expect(saved[1].timing.repeat.bounds_period).toEqual({
-      start: "2026-12-10T00:00:00.000Z",
-      end: "2026-12-10T23:59:59.999Z",
-    });
+    // Nothing saves it wider than written.
+    await expect(call(page, "saved", AUTHORED, steps)).rejects.toThrow(
+      /Dose 2 can't be saved/,
+    );
+  });
+
+  test("hour ranges that follow on have no error", async ({ page }) => {
+    const errors = await call(
+      page,
+      "errors",
+      [
+        step(range(1, 6, "h"), { sequence: 1 }),
+        step(range(7, 12, "h"), { sequence: 2 }),
+      ],
+      AUTHORED,
+    );
+    expect(errors.filter((e) => e.field_key?.endsWith(".duration"))).toEqual(
+      [],
+    );
+  });
+
+  test("a range past the last date there is is an error, not a crash", async ({
+    page,
+  }) => {
+    const errors = await call(
+      page,
+      "errors",
+      [step(range(1, 99999999))],
+      AUTHORED,
+    );
+    expect(errors.filter((e) => e.field_key?.endsWith(".duration"))).toEqual([
+      {
+        field_key: "dosage_instruction[0].duration",
+        error: "This range is too long. Enter a shorter one.",
+      },
+    ]);
+    // Neither typed nor in the range editor is it offered: as hours (about
+    // 11,000 years) it still ends on a date.
+    expect(await call(page, "typed", "1-99999999")).toEqual([
+      "Hour 1–99999999",
+    ]);
+    expect(await call(page, "draftError", "1", "99999999", "d")).toBe(
+      "range_too_long",
+    );
+    // 1–3 still is.
+    expect(await call(page, "typed", "1-3")).toEqual([
+      "Day 1–3",
+      "Hour 1–3",
+      "Week 1–3",
+      "Month 1–3",
+    ]);
+    expect(await call(page, "draftError", "1", "3", "d")).toBeUndefined();
   });
 
   test("a saved order is sent as it is", async ({ page }) => {
@@ -255,6 +313,27 @@ test.describe("a range of days is how long a step lasts", () => {
       "saved-order",
     );
     expect(saved[0].timing.repeat.bounds_range).toEqual(
+      range(5, 7).bounds_range,
+    );
+  });
+
+  test("a template from a saved 5–7 day order keeps its 7 days", async ({
+    page,
+  }) => {
+    const [fromSaved] = await call(
+      page,
+      "template",
+      [step(range(5, 7))],
+      "saved-order",
+    );
+    expect(fromSaved.timing.repeat.bounds_range).toBeUndefined();
+    expect(fromSaved.timing.repeat.bounds_duration).toEqual({
+      value: "7",
+      unit: "d",
+    });
+    // A new order's Day 5–7 stays days of the order.
+    const [fromNew] = await call(page, "template", [step(range(5, 7))]);
+    expect(fromNew.timing.repeat.bounds_range).toEqual(
       range(5, 7).bounds_range,
     );
   });

@@ -245,3 +245,14 @@ test("typing fast on the closed frequency field keeps every key", async ({
   await page.keyboard.press("Enter");
   await expect(trigger).toHaveText(/^1-0-1/);
 });
+
+test("left to its default, as the pharmacy's sheet, a range is how long", async ({
+  page,
+}) => {
+  await open(page, "saved", 1);
+  await expect(field(page, 1)).toHaveValue("1–3 days");
+  await field(page, 1).fill("2-4");
+  await expect(
+    popover(page).getByRole("option", { name: "2–4 days" }),
+  ).toBeVisible();
+});

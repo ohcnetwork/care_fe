@@ -37,6 +37,7 @@ import {
   hasValidDose,
   isDoseRangeReversed,
   newRowKey,
+  savedRangeAsDuration,
 } from "@/components/Questionnaire/QuestionTypes/medicationRequestUtils";
 
 import useAuthUser from "@/hooks/useAuthUser";
@@ -48,6 +49,7 @@ import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFac
 import { Code } from "@/types/base/code/code";
 import {
   displayMedicationName,
+  getOrderRangeErrors,
   getTimingBounds,
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
@@ -91,8 +93,11 @@ export function buildMedicationForTemplate(
 ): Record<string, unknown> {
   const medicationForTemplate: Record<string, unknown> = {
     ...medication,
+    // A saved order's range is how long a step lasts; a template's, applied,
+    // days of the new order. A new order's ranges are already days of it.
     dosage_instruction: medication.dosage_instruction.map(
-      ({ legacy_taper_dose: _, ...instruction }) => instruction,
+      ({ legacy_taper_dose: _, ...instruction }) =>
+        medication.id ? savedRangeAsDuration(instruction) : instruction,
     ),
     requested_product: medication.requested_product_internal?.slug || undefined,
   };
@@ -272,6 +277,9 @@ export function validateMedicationRequestQuestion(
       ];
     }
 
+    // A new order's ranges are saved as what they mean; some can't be.
+    const rangeErrors = value.id ? [] : getOrderRangeErrors(value);
+
     // Validate each dosage instruction
     const dosageErrors = value.dosage_instruction.flatMap(
       (dosageInstruction, dosageIdx) => {
@@ -348,7 +356,9 @@ export function validateMedicationRequestQuestion(
         }
 
         const durationKey = `${keyPrefix}.duration`;
-        const periodIssue = getCopiedPeriodIssue(value, dosageIdx);
+        const rangeError = rangeErrors[dosageIdx];
+        const periodIssue =
+          rangeError ?? getCopiedPeriodIssue(value, dosageIdx);
         if (
           periodIssue &&
           !errorsForInstruction.some((e) => e.field_key === durationKey)

@@ -71,8 +71,9 @@ interface DurationInputProps {
   /** The dose before's bound, in a taper: a day range or fixed dates there
    *  open this one on the same editor, starting where it ends. */
   previous?: TimingBounds;
-  /** What a range means: days of the order ("Day 4–6") while a new order
-   *  is written; "length" for a saved order's ("5–7 days"). */
+  /** What a range means: as saved, how long the step lasts ("5–7 days");
+   *  "order" while a new order is written, which saves it as days of the
+   *  order ("Day 4–6"). */
   ranges?: RangeMeaning;
 }
 
@@ -131,7 +132,7 @@ export function DurationInput({
   hasError = false,
   className,
   previous,
-  ranges = "order",
+  ranges = "length",
 }: DurationInputProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -190,7 +191,7 @@ export function DurationInput({
     ...typedBounds.map((bound) => ({
       kind: "bound" as const,
       bound,
-      label: formatTimingBounds(bound),
+      label: formatTimingBounds(bound, ranges),
     })),
     ...(customDuration
       ? [
@@ -613,7 +614,7 @@ export function DurationInput({
             {previous?.type === "range" && (
               <p className="text-xs text-muted-foreground">
                 {t("dose_before_runs", {
-                  duration: formatTimingBounds(previous),
+                  duration: formatTimingBounds(previous, ranges),
                 })}
               </p>
             )}
@@ -622,6 +623,7 @@ export function DurationInput({
                 ? t("set_duration_to", {
                     duration: formatTimingBounds(
                       orderRange(Number(rLow), Number(rHigh), rUnit),
+                      ranges,
                     ),
                   })
                 : t("set_range")}

@@ -369,15 +369,52 @@ function dosageStepWindows(
   return windows;
 }
 
+const isValidDate = (date?: Date) => !!date && !Number.isNaN(date.getTime());
+
+/**
+ * Why a new order's step can't be saved as its range of the order means, by
+ * step (null where it can), as an i18n key:
+ * - its days run past the last date there is ("Day 1–99999999");
+ * - hours that start after the order or the steps before it ("Hour 7–9"
+ *   after "Hour 1–3", "Hour 3–5" alone): saved, a period holds whole days
+ *   and a duration starts where the steps before end, so neither keeps the
+ *   hours it starts at.
+ */
+export function getOrderRangeErrors(
+  request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
+): (string | null)[] {
+  const instructions = request.dosage_instruction ?? [];
+  if (!instructions.some((i) => i.timing?.repeat?.bounds_range)) {
+    return instructions.map(() => null);
+  }
+  const windows = dosageStepWindows(request, "order");
+  return instructions.map((instruction, index) => {
+    const range = instruction.timing?.repeat?.bounds_range;
+    const window = windows[index];
+    if (!range || !window) return null;
+    if (!isValidDate(window.start) || !isValidDate(window.end)) {
+      return "range_too_long";
+    }
+    if (
+      range.high.unit === "h" &&
+      window.start.getTime() !== window.anchor.getTime()
+    ) {
+      return "hour_range_must_follow";
+    }
+    return null;
+  });
+}
+
 /**
  * A new order's steps as they are saved. A range of the order ("Day 4–6",
  * days of the order) would read back as how long the step lasts, so each is
  * saved as what it means:
  * - a range of days, weeks or months: its dates, whole days;
  * - a range of hours that starts with the order or right after the steps
- *   before it: how many hours it lasts, exact;
- * - a range of hours after a gap ("Hour 7–9" after "Hour 1–3"): the days it
- *   falls on, which never shortens when it may be given.
+ *   before it: how many hours it lasts, exact.
+ *
+ * Any other range is one {@link getOrderRangeErrors} rejects before saving:
+ * it throws rather than save a window wider or other than the one written.
  */
 export function toSavedDosageInstructions(
   request: Pick<MedicationRequestRead, "authored_on" | "dosage_instruction">,
@@ -387,14 +424,17 @@ export function toSavedDosageInstructions(
     return instructions;
   }
   const windows = dosageStepWindows(request, "order");
+  const errors = getOrderRangeErrors(request);
   return instructions.map((instruction, index) => {
     const range = instruction.timing?.repeat?.bounds_range;
     const window = windows[index];
     if (!range || !instruction.timing || !window?.end) return instruction;
+    if (errors[index]) {
+      throw new Error(`Dose ${index + 1} can't be saved: ${errors[index]}`);
+    }
     const hours = (window.end.getTime() - window.start.getTime()) / 3_600_000;
     const bounds: TimingBounds =
-      range.high.unit === "h" &&
-      window.start.getTime() === window.anchor.getTime()
+      range.high.unit === "h"
         ? { type: "duration", value: { value: String(hours), unit: "h" } }
         : periodBounds(window.start, new Date(window.end.getTime() - 1));
     return {
@@ -562,6 +602,12 @@ export function rangeDraftError(
       values: { unit: name, low: String(Number(low)) },
     };
   }
+  if (
+    high !== "" &&
+    !rangeEndsOnADate({ value: high, unit } as BoundsDuration)
+  ) {
+    return { field: "high", key: "range_too_long", values: {} };
+  }
   return undefined;
 }
 
@@ -672,7 +718,9 @@ function parseTypedRange(text: string): TimingBounds[] {
   const high = Number(highText);
   if (!Number.isSafeInteger(high) || low < 1 || high < low) return [];
   const units: RangeUnit[] = unit ? [unit] : ["d", "h", "wk", "mo"];
-  return units.map((u) => orderRange(low, high, u));
+  return units
+    .map((u) => orderRange(low, high, u))
+    .filter((bounds) => validateTimingBounds(bounds) === null);
 }
 
 interface TypedDate {
@@ -2094,7 +2142,19 @@ export function formatDurationLabel(duration?: BoundsDuration): string {
 
 /** i18n key describing why a {@link TimingBounds} is invalid. */
 export type TimingBoundsError =
-  "invalid_duration" | "invalid_day_range" | "invalid_period_dates";
+  | "invalid_duration"
+  | "invalid_day_range"
+  | "range_too_long"
+  | "invalid_period_dates";
+
+/**
+ * False for a range so long its end, counted from now, is past the last date
+ * there is ("Day 1–99999999"): it has no dates to show or save.
+ */
+function rangeEndsOnADate(high: BoundsDuration): boolean {
+  const hours = convertToHours(high.value, high.unit).toNumber();
+  return isValidDate(new Date(Date.now() + hours * 3_600_000));
+}
 
 /**
  * Validate the *contents* of a {@link TimingBounds} — not just its presence:
@@ -2123,7 +2183,8 @@ export function validateTimingBounds(
         low > 0 &&
         high > 0 &&
         low <= high;
-      return ok ? null : "invalid_day_range";
+      if (!ok) return "invalid_day_range";
+      return rangeEndsOnADate(bounds.value.high) ? null : "range_too_long";
     }
     case "period": {
       const { start, end } = bounds.value;

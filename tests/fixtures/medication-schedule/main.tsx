@@ -1,7 +1,10 @@
 import i18next from "i18next";
 
 import { formatDosage, formatDuration } from "@/components/Medicine/utils";
-import { validateMedicationRequestQuestion } from "@/components/Questionnaire/QuestionTypes/MedicationRequestQuestion";
+import {
+  buildMedicationForTemplate,
+  validateMedicationRequestQuestion,
+} from "@/components/Questionnaire/QuestionTypes/MedicationRequestQuestion";
 import {
   applyRequesterToNewRows,
   copySavedDosageSteps,
@@ -11,11 +14,14 @@ import {
 import { medicationRequestDefinition } from "@/components/QuestionnaireV2/structured/definitions/medicationRequest";
 
 import {
+  formatTimingBounds,
   getDosageInstructionWindows,
   getMedicationActiveWindow,
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
   MedicationRequestRead,
+  parseTypedBounds,
+  rangeDraftError,
 } from "@/types/emr/medicationRequest/medicationRequest";
 
 import { UserReadMinimal } from "@/types/user/user";
@@ -76,17 +82,31 @@ const schedule = {
   copied: (dosage_instruction: Steps) =>
     copySavedDosageSteps(dosage_instruction),
   /** The form's errors for a new order with these steps. */
-  errors: (dosage_instruction: Steps) =>
+  errors: (dosage_instruction: Steps, authored_on = new Date().toISOString()) =>
     validateMedicationRequestQuestion(
       [
         {
           status: "active",
           medication: { code: "x", display: "Prednisolone", system: "s" },
+          authored_on,
           dosage_instruction,
         } as unknown as MedicationRequestCreate,
       ],
       "question",
     ).map(({ field_key, error }) => ({ field_key, error })),
+  /** The ranges or dates the duration field offers for typed text. */
+  typed: (text: string) =>
+    parseTypedBounds(text).map((bounds) => formatTimingBounds(bounds)),
+  /** Why the range editor won't set these, as its i18n key. */
+  draftError: (low: string, high: string, unit: string) =>
+    rangeDraftError(low, high, unit)?.key,
+  /** The steps "Add to template" stores, from a saved order (`id`) or not. */
+  template: (dosage_instruction: Steps, id?: string) =>
+    buildMedicationForTemplate({
+      id,
+      authored_on: new Date().toISOString(),
+      dosage_instruction,
+    } as MedicationRequestCreate).dosage_instruction as Steps,
   dosage: (instruction: MedicationRequestDosageInstruction) =>
     formatDosage(instruction),
   /**

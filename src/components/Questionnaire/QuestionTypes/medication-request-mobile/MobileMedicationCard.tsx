@@ -145,6 +145,9 @@ export function MobileMedicationCard({
   // A saved order's range is how long a step lasts; a new one's, its days.
   const ranges = medication.id ? "length" : "order";
   const tapering = steps.length > 1;
+  // Without numbers (orders saved before steps were), the steps run together:
+  // no step comes "then".
+  const sequenced = steps.some((step) => step.sequence != null);
   const name = displayMedicationName(medication);
   const authoredOn = medication.authored_on
     ? new Date(medication.authored_on)
@@ -477,11 +480,11 @@ export function MobileMedicationCard({
                           sits on its middle and the chevron with it. */}
                         <ItemContent className="min-h-6 min-w-0 justify-center gap-0.5">
                           <ItemTitle className="line-clamp-none">
-                            {step === 0
-                              ? t("dosage_step_number", { number: 1 })
-                              : t("then_dosage_step_number", {
+                            {step > 0 && sequenced
+                              ? t("then_dosage_step_number", {
                                   number: step + 1,
-                                })}
+                                })
+                              : t("dosage_step_number", { number: step + 1 })}
                           </ItemTitle>
                           {!open && (
                             <ItemDescription className="line-clamp-none tabular-nums">

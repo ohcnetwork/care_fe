@@ -21,10 +21,13 @@ await i18next.init({
   resources: { en: { translation: en } },
 });
 
-/** Two doses of a taper. Dose 1 runs Day 1–3, or with `period` on fixed
- *  dates (12–16 Dec), or with `duration` for 5 days. */
+/** Two doses of a taper in a new order. Dose 1 runs Day 1–3, or with
+ *  `period` on fixed dates (12–16 Dec), or with `duration` for 5 days. With
+ *  `saved`, the field is left to its default, as the pharmacy's sheet does:
+ *  a range is how long the dose lasts. */
 function Fixture() {
   const params = new URLSearchParams(location.search);
+  const ranges = params.has("saved") ? undefined : "order";
   const first: TimingBounds = params.has("period")
     ? {
         type: "period",
@@ -57,6 +60,7 @@ function Fixture() {
           <DurationInput
             value={bounds}
             previous={doses[index - 1]}
+            ranges={ranges}
             onChange={(next) =>
               setDoses((current) =>
                 current.map((entry, i) => (i === index ? next : entry)),

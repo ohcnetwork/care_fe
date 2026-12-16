@@ -238,6 +238,28 @@ export function sharedNewRowRequester(
 }
 
 /**
+ * A saved step's range ("5–7 days", how long it lasts) as a duration of its
+ * longest, for a new order to start: there a range would read as days of the
+ * order ("Day 5–7").
+ */
+export function savedRangeAsDuration(
+  step: MedicationRequestDosageInstruction,
+): MedicationRequestDosageInstruction {
+  const range = step.timing?.repeat?.bounds_range;
+  if (!range || !step.timing) return step;
+  return {
+    ...step,
+    timing: {
+      ...step.timing,
+      repeat: {
+        ...step.timing.repeat,
+        ...timingBoundsToRepeat({ type: "duration", value: range.high }),
+      },
+    },
+  };
+}
+
+/**
  * Numbers the dose steps in the order they are given (FHIR `sequence`), so a
  * taper or titration keeps its order wherever the request is read.
  */
@@ -261,20 +283,7 @@ export function copySavedDosageSteps(
   steps: MedicationRequestDosageInstruction[],
 ): MedicationRequestDosageInstruction[] {
   return steps.map((step) => {
-    let copy = step;
-    const range = step.timing?.repeat?.bounds_range;
-    if (range && step.timing) {
-      copy = {
-        ...copy,
-        timing: {
-          ...step.timing,
-          repeat: {
-            ...step.timing.repeat,
-            ...timingBoundsToRepeat({ type: "duration", value: range.high }),
-          },
-        },
-      };
-    }
+    let copy = savedRangeAsDuration(step);
     const doseRange = step.dose_and_rate?.dose_range;
     if (doseRange && isDoseRangeReversed(doseRange)) {
       copy = {
