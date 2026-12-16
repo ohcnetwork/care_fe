@@ -12,7 +12,13 @@ export function useDiagnosticReportAttachments(
 ) {
   const queryClient = useQueryClient();
   // Query to fetch files for the diagnostic report
-  const { data: files } = useQuery({
+  const {
+    data: files,
+    isPending,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["files", "diagnostic_report", reportId],
     queryFn: query.paginated(fileApi.list, {
       queryParams: {
@@ -42,7 +48,14 @@ export function useDiagnosticReportAttachments(
 
   const openUploadDialog =
     !disableEdit && fileUpload.files.length > 0 && !fileUpload.previewing;
-  return { files, fileUpload, inputId, openUploadDialog };
+  return {
+    files,
+    filesLoading: isPending || isFetching,
+    retryFiles: isError && !isFetching ? refetch : undefined,
+    fileUpload,
+    inputId,
+    openUploadDialog,
+  };
 }
 
 export type DiagnosticReportAttachmentState = ReturnType<
