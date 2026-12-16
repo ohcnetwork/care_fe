@@ -101,7 +101,10 @@ export function StickyAddBar({ sticky, barRef, children }: StickyAddBarProps) {
       ref={ref}
       className={cn(
         sticky &&
-          "-mx-2 border-t border-border bg-soft-background/95 px-2 py-3 backdrop-blur md:-mx-3 md:px-3",
+          // Reaches the card's edges through its padding (--card-inset). With
+          // no card around it (a nested question) it stays in its column, so
+          // it never overflows.
+          "-mx-(--card-inset) border-t border-border bg-soft-background/95 px-(--card-inset) py-3 backdrop-blur",
         // Only the position changes: the same box, so nothing moves.
         sticky && !typingElsewhere && "sticky bottom-0 z-20",
       )}
