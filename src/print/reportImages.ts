@@ -1,5 +1,4 @@
-import { markdownToRichText } from "@/print/richText";
-import type { FileReadMinimal } from "@/types/files/file";
+import { markdownToRichText, type PrintRichText } from "@/print/richText";
 import { reportImageBlocks, reportImageSrc } from "@/Utils/reportImage";
 
 export interface ReportPage {
@@ -8,25 +7,21 @@ export interface ReportPage {
   isPdf: boolean;
 }
 
-export function activeReportFile(
-  file: Pick<
-    FileReadMinimal,
-    "file_type" | "associating_id" | "upload_completed" | "is_archived"
-  >,
-  reportId: string,
-) {
-  return (
-    file.file_type === "diagnostic_report" &&
-    file.associating_id === reportId &&
-    file.upload_completed &&
-    !file.is_archived
-  );
-}
-
 /** Resolve only raster attachments rendered for this particular report.
  * A Markdown source is an identifier, never a URL or a compiler file path.
  */
-export function prepareReportImages(markdown: string, pages: ReportPage[]) {
+export interface PreparedReportImages {
+  text: PrintRichText;
+  /** Rendered attachment pages the text does not place inline. */
+  attachments: string[];
+  /** A reference that could not be resolved; printing must stay blocked. */
+  missingImage: boolean;
+}
+
+export function prepareReportImages(
+  markdown: string,
+  pages: ReportPage[],
+): PreparedReportImages {
   const images = new Map(
     pages.filter((p) => !p.isPdf).map((p) => [p.fileId, p.path]),
   );

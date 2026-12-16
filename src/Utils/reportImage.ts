@@ -4,11 +4,11 @@ import type { FileReadMinimal } from "@/types/files/file";
 
 import { richTextMarkdown } from "./markdown";
 
-export type ReportImageLayout = {
+export interface ReportImageLayout {
   fileId: string;
   width: 25 | 50 | 75 | 100;
   align: "left" | "center" | "right";
-};
+}
 
 // Only a stable file identifier and layout belong in clinical text. File bytes
 // and temporary storage URLs are resolved by the authorized report view.
@@ -31,7 +31,10 @@ export function reportImageSrc({ fileId, width, align }: ReportImageLayout) {
   return "care-report-image:" + fileId + "/" + width + "/" + align;
 }
 
-export type ReportImageItem = { layout: ReportImageLayout; caption: string };
+export interface ReportImageItem {
+  layout: ReportImageLayout;
+  caption: string;
+}
 
 // One standalone paragraph is one row. Two adjacent Markdown images form
 // equal columns. Keep each original size and alignment when split back into separate rows.
@@ -79,12 +82,25 @@ export function referencedReportImages(markdown: string | Token[]): string[] {
   );
 }
 
+/** An uploaded, unarchived attachment of this diagnostic report. */
+export function activeReportFile(
+  file: Pick<
+    FileReadMinimal,
+    "file_type" | "associating_id" | "upload_completed" | "is_archived"
+  >,
+  reportId: string,
+) {
+  return (
+    file.file_type === "diagnostic_report" &&
+    file.associating_id === reportId &&
+    file.upload_completed &&
+    !file.is_archived
+  );
+}
+
 export function isReportImage(file: FileReadMinimal, reportId: string) {
   return (
-    file.associating_id === reportId &&
-    file.file_type === "diagnostic_report" &&
-    !file.is_archived &&
-    file.upload_completed &&
+    activeReportFile(file, reportId) &&
     /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
   );
 }

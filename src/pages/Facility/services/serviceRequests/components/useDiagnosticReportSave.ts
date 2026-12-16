@@ -194,7 +194,7 @@ export function useDiagnosticReportSave({
   async function handleSubmit() {
     if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
     if (draft.base && draft.base !== fullReport.modified_date) {
-      toast.error(t("report_image.conflict"));
+      toast.error(t("report_draft_conflict"));
       return;
     }
     try {
@@ -230,7 +230,7 @@ export function useDiagnosticReportSave({
       )
         return;
       if (currentReport.modified_date !== fullReport.modified_date) {
-        toast.error(t("report_image.conflict"));
+        toast.error(t("report_draft_conflict"));
         return;
       }
       saveReport(

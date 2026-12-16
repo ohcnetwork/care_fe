@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, NotepadText } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReportDraftConflict } from "./ReportDraftConflict";
 
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import FileUploadDialog from "@/components/Files/FileUploadDialog";
@@ -19,6 +18,7 @@ import { DiagnosticReportAttachments } from "./DiagnosticReportAttachments";
 import { DiagnosticReportItemProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportHeader } from "./DiagnosticReportHeader";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
+import { ReportDraftConflict } from "./ReportDraftConflict";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";

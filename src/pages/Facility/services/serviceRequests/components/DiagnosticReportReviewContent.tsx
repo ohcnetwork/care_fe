@@ -1,18 +1,17 @@
-import { Check, FileText, Printer } from "lucide-react";
+import { Check, CircleAlert, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReportDraftConflict } from "./ReportDraftConflict";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
-import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { FileListTable } from "@/components/Files/FileListTable";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
+import { DiagnosticReportReviewConclusion } from "@/pages/Facility/services/serviceRequests/components/DiagnosticReportReviewConclusion";
 import { DiagnosticReportTimestamps } from "@/pages/Facility/services/serviceRequests/components/DiagnosticReportTimestamps";
 import {
   DiagnosticReportRead,
@@ -22,6 +21,8 @@ import { ObservationRead } from "@/types/emr/observation/observation";
 import { FileReadMinimal } from "@/types/files/file";
 
 import { referencedReportImages } from "@/Utils/reportImage";
+
+import { ReportDraftConflict } from "./ReportDraftConflict";
 
 interface DiagnosticReportReviewContentProps {
   report: DiagnosticReportRead;
@@ -70,7 +71,7 @@ export function DiagnosticReportReviewContent({
       )}
       <DiagnosticReportResultsTable observations={observations} />
 
-      <ReviewConclusion
+      <DiagnosticReportReviewConclusion
         report={report}
         files={files}
         conclusion={displayedConclusion}
@@ -100,22 +101,26 @@ export function DiagnosticReportReviewContent({
       )}
 
       {missingImages && (
-        <div role="alert" className="space-y-2 text-sm text-destructive">
-          <p>{t("report_image.check_files")}</p>
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>{t("report_attachments_unverified")}</AlertTitle>
           {retryFiles && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => retryFiles()}
-            >
-              {t("try_again")}
-            </Button>
+            <AlertAction>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => retryFiles()}
+              >
+                {t("try_again")}
+              </Button>
+            </AlertAction>
           )}
-        </div>
+        </Alert>
       )}
       {!isFinal && unsavedResults && (
         <p role="status" className="text-sm text-soft-foreground">
-          {t("report_image.save_first")}
+          {t("report_save_results_first")}
         </p>
       )}
       <div className="-mx-4 flex flex-col-reverse justify-between gap-3 border-t border-border bg-background/50 px-4 py-2 sm:-mx-5 sm:flex-row sm:items-center sm:px-5">
@@ -140,7 +145,7 @@ export function DiagnosticReportReviewContent({
               }}
             >
               <FileText className="size-4" />
-              {t("report_image.preview")}
+              {t("report_preview_saved")}
             </ButtonLink>
             <Button
               variant="primary"
@@ -194,48 +199,6 @@ export function DiagnosticReportReviewContent({
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function ReviewConclusion({
-  report,
-  files,
-  conclusion: displayedConclusion,
-  onConclusionChange,
-  disableEdit,
-  unsavedResults,
-}: Pick<
-  DiagnosticReportReviewContentProps,
-  | "report"
-  | "files"
-  | "conclusion"
-  | "onConclusionChange"
-  | "disableEdit"
-  | "unsavedResults"
->) {
-  const { t } = useTranslation();
-  const isFinal = report.status === DiagnosticReportStatus.final;
-  if (isFinal && !displayedConclusion) return null;
-  return (
-    <div className="space-y-1.5 rounded-lg border border-border bg-background px-3 py-2.5">
-      <h6 className="text-sm font-medium text-foreground">{t("conclusion")}</h6>
-      {isFinal || unsavedResults ? (
-        <ReportConclusion
-          reportId={report.id}
-          content={displayedConclusion}
-          className="prose-sm wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0"
-        />
-      ) : (
-        <RichTextEditor
-          label={t("conclusion")}
-          placeholder={t("enter_conclusion_of_diagnostic_report")}
-          reportImages={{ reportId: report.id, files }}
-          value={displayedConclusion}
-          onChange={onConclusionChange}
-          disabled={disableEdit}
-        />
-      )}
     </div>
   );
 }

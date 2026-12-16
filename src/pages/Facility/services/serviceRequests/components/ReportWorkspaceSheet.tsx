@@ -31,7 +31,7 @@ export function ReportWorkspaceSheet({
         render={<Button type="button" variant="outline" size="sm" />}
       >
         <PanelRightOpen aria-hidden="true" />
-        {t("report_image.open_panel")}
+        {t("report_panel_open")}
       </SheetTrigger>
       <SheetContent size="lg" className="overflow-hidden">
         <SheetHeader>

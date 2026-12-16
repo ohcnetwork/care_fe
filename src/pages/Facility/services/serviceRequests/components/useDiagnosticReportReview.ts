@@ -1,6 +1,7 @@
 import {
   useIsMutating,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -23,7 +24,7 @@ import { hasMarkdownContent } from "@/Utils/markdown";
 import { inspectReportImages } from "@/Utils/reportImage";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
-import { useQueries } from "@tanstack/react-query";
+
 import { useConclusionDraft } from "./ReportConclusionDrafts";
 
 interface UseDiagnosticReportReviewProps {
@@ -242,7 +243,7 @@ export function useDiagnosticReportReview({
     if (!fullReport || !canApprove || queryClient.isMutating({ mutationKey }))
       return;
     if (draft && draft.base !== fullReport.modified_date) {
-      toast.error(t("report_image.conflict"));
+      toast.error(t("report_draft_conflict"));
       return;
     }
 

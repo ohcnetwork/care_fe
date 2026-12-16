@@ -8,52 +8,22 @@ import {
   type RangeSelection,
 } from "lexical";
 import { ImagePlus } from "lucide-react";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ReportImageContext } from "@/components/Common/reportImageContext";
-import { ReportPicture } from "@/components/Common/ReportImageFigure";
-import { $insertReportImage } from "@/components/Common/ReportImagePlugin";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { isReportImage } from "@/Utils/reportImage";
 
-// The small and wide toolbars coexist in the DOM, so insert exactly once.
-export function useIncomingReportImage() {
-  const [editor, readOnly] = useCellValues(activeEditor$, readOnly$);
-  const context = useContext(ReportImageContext);
-  const inserted = useRef<string | null>(null);
-  useEffect(() => {
-    const incoming = context?.incoming;
-    if (
-      readOnly ||
-      !editor?.isEditable() ||
-      !incoming ||
-      incoming.reportId !== context?.reportId ||
-      inserted.current === incoming.id ||
-      !context.files?.some(
-        (file) =>
-          file.id === incoming.id && isReportImage(file, incoming.reportId),
-      )
-    )
-      return;
-    inserted.current = incoming.id;
-    editor.update(
-      () =>
-        $insertReportImage(incoming.id, incoming.caption, {
-          heading: incoming.heading,
-        }),
-      {
-        discrete: true,
-      },
-    );
-    context.acknowledge?.();
-  }, [context, editor, readOnly]);
-}
+import { ReportImageContext } from "@/components/Common/reportImageContext";
+import { $insertReportImage } from "@/components/Common/ReportImagePlugin";
+import { ReportPicture } from "@/components/Common/ReportPicture";
+
+import { isReportImage } from "@/Utils/reportImage";
 
 interface ReportImagePickerProps {
   compact?: boolean;
@@ -105,28 +75,28 @@ export function ReportImagePicker({ compact = false }: ReportImagePickerProps) {
         className={
           compact ? "size-11 min-w-11 p-0" : "h-8 gap-1.5 px-2 text-sm"
         }
-        aria-label={t("report_image.insert")}
+        aria-label={t("report_image_insert")}
         onMouseDown={(event) => event.preventDefault()}
       >
         <ImagePlus className="size-4" />
-        {!compact && t("report_image.insert")}
+        {!compact && t("report_image_insert")}
         {!compact && files.length > 0 && (
-          <span className="rounded bg-primary-100 px-1.5 text-xs text-primary-900">
+          <Badge variant="primary" size="sm" counter>
             {files.length}
-          </span>
+          </Badge>
         )}
       </PopoverTrigger>
       <PopoverContent
         align="start"
         finalFocus={false}
-        className="w-[min(24rem,90vw)] p-3"
+        className="w-96 max-w-(--available-width) p-3"
       >
         <h4 className="mb-2 text-sm font-semibold">
-          {t("report_image.saved")}
+          {t("report_image_saved")}
         </h4>
         {!files.length ? (
           <p className="text-sm text-muted-foreground">
-            {t("report_image.empty")}
+            {t("report_image_empty")}
           </p>
         ) : (
           <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto">

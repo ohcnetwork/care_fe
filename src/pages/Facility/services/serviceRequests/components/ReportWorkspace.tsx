@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReportDraftConflict } from "./ReportDraftConflict";
 
-import { ReportConclusion } from "@/components/Common/ReportImageFigure";
+import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { Button } from "@/components/ui/button";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
@@ -61,7 +61,7 @@ export function ReportWorkspace(props: Props) {
     return (
       <div className="overflow-y-auto p-4">
         {disableEdit ? (
-          t("report_image.none")
+          t("report_panel_no_report")
         ) : (
           <DiagnosticReportForm {...props} />
         )}
@@ -72,12 +72,12 @@ export function ReportWorkspace(props: Props) {
       {(diagnosticReports.length > 1 || !selected) && (
         <select
           className="m-3 rounded border bg-background p-2 text-sm"
-          aria-label={t("report_image.select")}
+          aria-label={t("report_panel_select_report")}
           value={selected?.id ?? ""}
           onChange={(e) => selectReport(e.target.value)}
         >
           <option disabled value="">
-            {t("report_image.select")}
+            {t("report_panel_select_report")}
           </option>
           {diagnosticReports.map((r) => (
             <option key={r.id} value={r.id}>
@@ -211,7 +211,7 @@ function WorkspaceEditor(props: WorkspaceProps) {
   if (!report)
     return (
       <p className="p-4" role="status">
-        {t("report_image.loading")}
+        {t("report_panel_loading")}
       </p>
     );
   const sourceProps = {
@@ -248,7 +248,7 @@ function WorkspaceEditor(props: WorkspaceProps) {
         ) : (
           <>
             <RichTextEditor
-              label={t("report_image.report")}
+              label={t("report")}
               value={text}
               onChange={edit}
               placeholder={t("enter_conclusion_of_diagnostic_report")}
@@ -262,7 +262,7 @@ function WorkspaceEditor(props: WorkspaceProps) {
             />
             {files?.results.length === 0 && (
               <p className="text-xs text-muted-foreground">
-                {t("report_image.format_help")}
+                {t("report_panel_upload_images_hint")}
               </p>
             )}
           </>
@@ -312,7 +312,7 @@ function WorkspaceObservations({
       {resultsDirty && (
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            {t("report_image.save_results_help")}
+            {t("report_panel_save_results_hint")}
           </p>
           <Button
             type="button"
@@ -321,7 +321,7 @@ function WorkspaceObservations({
             disabled={resultSave.isReadOnly}
             onClick={() => draft.resetObservations()}
           >
-            {t("report_image.reset_results")}
+            {t("report_panel_reset_results")}
           </Button>
         </div>
       )}
@@ -374,7 +374,7 @@ function WorkspaceActions({
           role="alert"
           className="flex items-center gap-2 px-4 py-2 text-sm text-destructive"
         >
-          <p>{t("report_image.check_files")}</p>
+          <p>{t("report_attachments_unverified")}</p>
           <Button
             type="button"
             size="sm"
@@ -388,8 +388,8 @@ function WorkspaceActions({
       {!conflict && (showSaveError || missing) && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">
           {showSaveError
-            ? t("report_image.save_error")
-            : t("report_image.images_pending")}
+            ? t("report_panel_save_error")
+            : t("report_panel_images_pending")}
         </p>
       )}
       <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-3">
@@ -402,7 +402,7 @@ function WorkspaceActions({
           onClick={() => setPreview(true)}
         >
           <FileText className="size-4" />
-          {t("report_image.preview_panel")}
+          {t("preview")}
         </Button>
         {!readOnly && (
           <Button
@@ -412,7 +412,7 @@ function WorkspaceActions({
             disabled={resultsDirty ? !actions.canSaveResults : !canSave}
             onClick={resultsDirty ? resultSave.handleSubmit : saveDraft}
           >
-            {resultsDirty ? t("save_results") : t("report_image.save_panel")}
+            {resultsDirty ? t("save_results") : t("report_panel_save_draft")}
           </Button>
         )}
       </footer>
@@ -443,7 +443,7 @@ function WorkspaceHeader({
     <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
       <div className="flex items-center gap-2">
         <NotebookPen className="size-4 text-primary-700" />
-        <h2 className="text-base font-semibold">{t("report_image.report")}</h2>
+        <h2 className="text-base font-semibold">{t("report")}</h2>
         <span className="rounded bg-muted px-2 py-0.5 text-xs capitalize">
           {t(status)}
         </span>
@@ -453,18 +453,18 @@ function WorkspaceHeader({
         className="flex items-center gap-1 text-xs text-muted-foreground"
       >
         {readOnly ? (
-          t("report_image.read_only")
+          t("read_only")
         ) : saving ? (
           <>
             <LoaderCircle className="size-3 animate-spin" />
-            {t("report_image.saving_panel")}
+            {t("saving")}
           </>
         ) : dirty ? (
-          t("report_image.unsaved_panel")
+          t("report_panel_unsaved_changes")
         ) : (
           <>
             <Check className="size-4" />
-            {t("report_image.saved_panel")}
+            {t("saved")}
           </>
         )}
       </span>
@@ -485,18 +485,18 @@ function WorkspacePreview({
   return (
     <div
       role="region"
-      aria-label={t("report_image.preview_panel")}
+      aria-label={t("preview")}
       className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-soft-background"
     >
       <div className="flex shrink-0 items-center justify-between border-b bg-background px-5 py-2">
-        <h2 className="font-semibold">{t("report_image.preview_panel")}</h2>
+        <h2 className="font-semibold">{t("preview")}</h2>
         <Button type="button" variant="outline" size="sm" onClick={onBack}>
           <X className="size-4" />
-          {t("report_image.back")}
+          {t("report_panel_back")}
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-6">
-        <Suspense fallback={t("report_image.loading")}>
+        <Suspense fallback={t("report_panel_loading")}>
           <Preview
             patientId={patientId}
             diagnosticReportIds={[reportId]}
