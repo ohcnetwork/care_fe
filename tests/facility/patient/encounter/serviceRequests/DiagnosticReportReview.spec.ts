@@ -654,6 +654,109 @@ test.describe("Diagnostic report review", () => {
     }
   });
 
+  test("retries a failed attachment list before enabling approval", async ({
+    page,
+  }) => {
+    const report = createReport();
+    report.conclusion = "Saved conclusion";
+    const fixture = await mockReviewPage(page, report);
+    let failFiles = true;
+    await page.route("**/api/v1/files/?*", (route) =>
+      failFiles
+        ? route.fulfill({ status: 503, json: {} })
+        : route.fulfill({ json: { count: 0, results: [] } }),
+    );
+    const approve = fixture.review.getByRole("button", {
+      name: "Approve Results",
+      exact: true,
+    });
+    const retry = fixture.review.getByRole("button", {
+      name: "Try Again",
+      exact: true,
+    });
+
+    await test.step("Block approval when attachments cannot be checked", async () => {
+      await page.goto(fixture.url);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      await expect(retry).toBeVisible();
+      await expect(approve).toBeDisabled();
+    });
+
+    await test.step("Recover without leaving the review", async () => {
+      failFiles = false;
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      await expect(approve).toBeEnabled();
+    });
+  });
+
+  test("locks Results while approval is in progress", async ({ page }) => {
+    const report = createReport();
+    report.conclusion = "Saved conclusion";
+    const fixture = await mockReviewPage(page, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 0, results: [] } }),
+    );
+    let releaseApproval = () => {};
+    const approvalGate = new Promise<void>((resolve) => {
+      releaseApproval = resolve;
+    });
+    await page.route(fixture.reportUrl, async (route) => {
+      if (route.request().method() === "PUT") await approvalGate;
+      await route.fallback();
+    });
+    const conclusion = fixture.entry.getByRole("textbox", {
+      name: "Conclusion",
+      exact: true,
+    });
+
+    try {
+      await test.step("Approve a report while Results is also open", async () => {
+        await page.goto(fixture.url);
+        await expect(conclusion).toBeEditable();
+        await fixture.review
+          .getByRole("button", {
+            name: `Expand ${report.code.display}`,
+            exact: true,
+          })
+          .click();
+        await fixture.review
+          .getByRole("button", { name: "Approve Results", exact: true })
+          .click();
+        const pending = page.waitForRequest(
+          (request) =>
+            request.method() === "PUT" && request.url().includes(report.id),
+        );
+        await page
+          .getByRole("alertdialog", { name: "Confirm", exact: true })
+          .getByRole("button", { name: /^Approve(?:\s|$)/ })
+          .click();
+        await pending;
+      });
+
+      await test.step("Prevent new edits and saves until the server responds", async () => {
+        await expect(
+          fixture.entry.getByRole("button", {
+            name: "Save Results",
+            exact: true,
+          }),
+        ).toBeDisabled();
+        await expect(conclusion).not.toBeEditable();
+        await expect(conclusion).toHaveText(report.conclusion);
+      });
+    } finally {
+      releaseApproval();
+    }
+    await expect(
+      fixture.review.getByRole("link", { name: "Print Report" }),
+    ).toBeVisible();
+  });
+
   test("ignores archived and incomplete attachments when checking approval readiness", async ({
     page,
   }) => {
@@ -816,7 +919,7 @@ test.describe("Diagnostic report review", () => {
     ).toBeEnabled();
   });
 
-  test("keeps mobile formatting on one row and preserves the draft through its menus", async ({
+  test("keeps mobile formatting within the card and preserves the draft through its menus", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -847,8 +950,15 @@ test.describe("Diagnostic report review", () => {
     });
     await expect(textStyle).toBeVisible();
     await expect(toolbar.locator("button:visible")).toHaveCount(5);
-    for (const width of [390, 320]) {
+    // One row on a typical phone. On the narrowest phones the review card is
+    // too narrow for the 44px controls, so they may wrap to a second row, but
+    // every control stays visible and nothing overflows the toolbar or page.
+    for (const { width, oneRow } of [
+      { width: 390, oneRow: true },
+      { width: 320, oneRow: false },
+    ]) {
       await page.setViewportSize({ width, height: 844 });
+      await expect(toolbar.locator("button:visible")).toHaveCount(5);
       const geometry = await toolbar.evaluate((element) => {
         const controls = Array.from(element.querySelectorAll("button")).filter(
           (control) => control.checkVisibility(),
@@ -864,10 +974,12 @@ test.describe("Diagnostic report review", () => {
             document.documentElement.scrollWidth > window.innerWidth,
         };
       });
-      expect(
-        geometry.rowHeightDifference,
-        `Controls at ${width}px`,
-      ).toBeLessThanOrEqual(1);
+      if (oneRow) {
+        expect(
+          geometry.rowHeightDifference,
+          `Controls at ${width}px`,
+        ).toBeLessThanOrEqual(1);
+      }
       expect(geometry.hasHorizontalOverflow, `Toolbar at ${width}px`).toBe(
         false,
       );

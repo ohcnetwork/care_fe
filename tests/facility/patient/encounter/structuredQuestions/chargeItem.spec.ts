@@ -5,7 +5,13 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const MedicationsList = ["Ibuprofen", "Paracetamol", "Amoxicillin"];
+// Fixture charge item definitions under Medications. Matched exactly, since
+// "Amoxicillin" alone also matches the co-amoxiclav tablet.
+const MedicationsList = [
+  "Ibuprofen 400mg Tablet",
+  "Paracetamol 500mg Tablet",
+  "Amoxicillin 500mg Capsule",
+];
 
 test.describe("Charge Item Questionnaire", () => {
   let randomMedicationsList: string;
@@ -40,7 +46,7 @@ test.describe("Charge Item Questionnaire", () => {
       .filter({ hasText: "Select charge item definition" })
       .click();
     await page.getByText("Medications").click();
-    await page.getByText(randomMedicationsList).click();
+    await page.getByText(randomMedicationsList, { exact: true }).click();
 
     await page.getByRole("button", { name: "Save Changes" }).click();
     await expect(page.getByText("Questionnaire submitted")).toBeVisible();

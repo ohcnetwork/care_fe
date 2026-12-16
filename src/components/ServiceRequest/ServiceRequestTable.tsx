@@ -1,4 +1,3 @@
-import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -110,17 +109,13 @@ export default function ServiceRequestTable({
                     "font-medium",
                     onPatientClick && "group-hover:underline cursor-pointer",
                   )}
-                  onClick={() => {
-                    if (getServiceRequestPatient(request))
-                      onPatientClick?.(request);
-                  }}
+                  onClick={() => onPatientClick?.(request)}
                 >
                   <div className="font-semibold text-gray-900">
-                    {getServiceRequestPatient(request)?.name ??
-                      t("service_request_patient_unavailable")}
+                    {request.encounter.patient.name}
                   </div>
                   <div className="text-xs text-gray-500">
-                    {getServiceRequestPatient(request)?.id}
+                    {request.encounter.patient.id}
                   </div>
                 </TableCell>
               )}
@@ -162,15 +157,15 @@ export default function ServiceRequestTable({
                         queryKey: ["serviceRequests", facilityId],
                       });
                     }}
-                    patientId={getServiceRequestPatient(request)?.id}
+                    patientId={request.encounter.patient.id}
                   />
                 )}
               </TableCell>
               <TableCell>
                 <div className="text-xs text-gray-500">
-                  {request.encounter?.current_location && (
+                  {request.encounter.current_location && (
                     <LocationNode
-                      location={request.encounter?.current_location}
+                      location={request.encounter.current_location}
                       isLast={true}
                     />
                   )}

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import DOMPurify from "dompurify";
 import {
   AlignCenter,
   AlignLeft,
@@ -21,9 +22,9 @@ import {
 } from "@/components/Common/reportImageContext";
 import { reportImageQuery } from "@/components/Common/reportImageQuery";
 import { Button } from "@/components/ui/button";
-import { Markdown } from "@/components/ui/markdown";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { richTextMarkdown } from "@/Utils/markdown";
 import {
   isReportImage,
   reportImageBlocks,
@@ -42,16 +43,18 @@ function canLoadReportImage(context: ReportImages | null, fileId: string) {
   );
 }
 
+interface ReportPictureProps {
+  fileId: string;
+  caption: string;
+  thumbnail?: boolean;
+}
+
 /** Resolve a report's own file at display time. Never interpret Markdown as a fetch URL. */
 export function ReportPicture({
   fileId,
   caption,
   thumbnail = false,
-}: {
-  fileId: string;
-  caption: string;
-  thumbnail?: boolean;
-}) {
+}: ReportPictureProps) {
   const { t } = useTranslation();
   const context = useContext(ReportImageContext);
   const { reportId, sourceIds, openSource } = context ?? {};
@@ -124,13 +127,13 @@ export function ReportPicture({
   );
 }
 
-type FigureProps = {
+interface ReportImageFigureProps {
   images: ReportImageItem[];
   onChange?: (images: ReportImageItem[]) => void;
   onPair?: () => void;
   onSplit?: () => void;
   onMove?: (direction: "up" | "down") => void;
-};
+}
 
 const alignmentOptions = [
   ["left", AlignLeft],
@@ -149,7 +152,7 @@ export function ReportImageFigure({
   onPair,
   onSplit,
   onMove,
-}: FigureProps) {
+}: ReportImageFigureProps) {
   const { t } = useTranslation();
   const paired = images.length === 2;
   const { width, align } = images[0].layout;
@@ -357,44 +360,62 @@ export function ReportImageFigure({
   );
 }
 
+interface ReportConclusionProps {
+  sources?: Pick<ReportImages, "sourceIds" | "openSource">;
+  reportId: string;
+  content: string;
+  className?: string;
+}
+
+function renderConclusion(content: string, className?: string) {
+  // Resolve references across the entire document before separating figures.
+  const env = {};
+  const tokens = richTextMarkdown.parse(content, env);
+  const parts = [];
+  let at = 0;
+  function addText(end: number) {
+    if (at === end) return;
+    const html = richTextMarkdown.renderer.render(
+      tokens.slice(at, end),
+      richTextMarkdown.options,
+      env,
+    );
+    // Images may only be displayed by ReportPicture after checking the file.
+    parts.push(
+      <article
+        key={"text-" + at}
+        className={cn("prose max-w-none dark:prose-invert", className)}
+        dangerouslySetInnerHTML={{
+          __html: DOMPurify.sanitize(html, { FORBID_TAGS: ["img"] }),
+        }}
+      />,
+    );
+  }
+  for (const { images, tokenIndex } of reportImageBlocks(tokens)) {
+    // Replace the whole paragraph (open, inline, close) with its figure.
+    addText(tokenIndex - 1);
+    parts.push(<ReportImageFigure key={tokenIndex} images={images} />);
+    at = tokenIndex + 2;
+  }
+  addText(tokens.length);
+  return parts;
+}
+
 export function ReportConclusion({
   reportId,
   content,
   className,
   sources,
-}: {
-  sources?: Pick<ReportImages, "sourceIds" | "openSource">;
-  reportId: string;
-  content: string;
-  className?: string;
-}) {
+}: ReportConclusionProps) {
   const { sourceIds, openSource } = sources ?? {};
   const context = useMemo(
     () => ({ reportId, sourceIds, openSource }),
     [reportId, sourceIds, openSource],
   );
-  const lines = content.split(/\r\n?|\n/);
-  const parts = [];
-  let at = 0;
-  function addText(end: number) {
-    const text = lines.slice(at, end).join("\n");
-    if (text.trim())
-      parts.push(
-        <Markdown
-          richText
-          hideImages
-          key={"text-" + at}
-          content={text}
-          className={className}
-        />,
-      );
-  }
-  for (const { images, start, end } of reportImageBlocks(content)) {
-    addText(start);
-    parts.push(<ReportImageFigure key={start} images={images} />);
-    at = end;
-  }
-  addText(lines.length);
+  const parts = useMemo(
+    () => renderConclusion(content, className),
+    [content, className],
+  );
   return (
     <ReportImageContext.Provider value={context}>
       {parts}

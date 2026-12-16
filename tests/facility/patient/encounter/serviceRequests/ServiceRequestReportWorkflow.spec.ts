@@ -14,7 +14,6 @@ import { reportTypeCombobox } from "./serviceRequest";
 test.use({ storageState: "tests/.auth/user.json" });
 
 interface ReportWorkflowOptions {
-  hasEncounter?: boolean;
   orderStatus?: "active" | "completed";
   hasReportCode?: boolean;
   hasExistingReport?: boolean;
@@ -26,7 +25,6 @@ interface ReportWorkflowOptions {
 async function mockReportWorkflow(
   page: Page,
   {
-    hasEncounter = true,
     orderStatus = "active",
     hasReportCode = false,
     hasExistingReport = false,
@@ -147,7 +145,7 @@ async function mockReportWorkflow(
         intent: "order",
         priority: "routine",
         activity_definition: activity,
-        encounter: hasEncounter ? encounter : null,
+        encounter,
         diagnostic_reports: reports,
         specimens: specimenScenario ? specimens[specimenScenario] : [],
         locations: [],
@@ -210,48 +208,6 @@ test.describe("Service request report workflow", () => {
       });
     });
   }
-
-  test("keeps an order without an encounter readable without offering patient actions", async ({
-    page,
-  }) => {
-    const fixture =
-      await test.step("Open an order with no encounter on mobile", async () => {
-        await page.setViewportSize({ width: 390, height: 844 });
-        const fixture = await mockReportWorkflow(page, {
-          hasEncounter: false,
-          hasReportCode: true,
-          specimenScenario: "fractional-template",
-        });
-        await page.goto(fixture.url);
-        return fixture;
-      });
-
-    await test.step("Verify the order stays readable without report tabs or specimen creation", async () => {
-      await expect(
-        page.getByText(
-          "Reporting is unavailable here because patient details are missing.",
-        ),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", {
-          name: fixture.activity.title,
-          exact: true,
-        }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("tab", { name: /^(Results|Review)$/ }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: "Print All QR Codes" }),
-      ).toBeDisabled();
-      await expect(
-        page.locator("#service-request-section-results"),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: "Open report panel" }),
-      ).toHaveCount(0);
-    });
-  });
 
   test("does not copy a fractional template quantity into the draft", async ({
     page,

@@ -444,6 +444,78 @@ test("a disabled note can't be edited or formatted", async ({ page }) => {
   await expect(toolbar(page)).toHaveCount(0);
 });
 
+test.describe("report images", () => {
+  const image =
+    "![Frontal view](care-report-image:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/75/center)";
+  const attachment = (page: Page) =>
+    page.getByRole("button", { name: "Frontal view" });
+
+  test("preserves reference links across figures and suppresses external images", async ({
+    page,
+  }) => {
+    const markdown = [
+      "[Evidence][ref]",
+      image,
+      "After **review** ![external](https://example.com/image.png)",
+      "[ref]: https://example.com/evidence",
+    ].join("\n\n");
+    await page.goto(
+      `/__rich-text-test/index.html?preview&md=${encodeURIComponent(markdown)}`,
+    );
+    await expect(page.getByRole("link", { name: "Evidence" })).toHaveAttribute(
+      "href",
+      "https://example.com/evidence",
+    );
+    await expect(page.locator("img")).toHaveAttribute("alt", "Frontal view");
+    await expect(page.locator("strong")).toHaveText("review");
+  });
+
+  test("inserts an incoming image just once when editing becomes enabled", async ({
+    page,
+  }) => {
+    await open(page, "report&pending&disabled&md=Findings");
+    await expect(value(page)).toHaveText("Findings");
+    await page.getByRole("button", { name: "Enable editing" }).click();
+    await expect(value(page)).toContainText(image);
+    await page.getByRole("button", { name: "Disable editing" }).click();
+    await page.getByRole("button", { name: "Enable editing" }).click();
+    await expect(content(page)).toHaveAttribute("contenteditable", "true");
+    await expect(content(page).locator("[data-report-row]")).toHaveCount(1);
+  });
+
+  test("can enable image editing after mount without losing typed text", async ({
+    page,
+  }) => {
+    await open(page, "late");
+    await content(page).click();
+    await page.keyboard.type("New findings");
+    await expect(value(page)).toHaveText("New findings");
+    await page.getByRole("button", { name: "Enable report images" }).click();
+    await control(page, "Insert image").click();
+    await attachment(page).click();
+    await expect(value(page)).toHaveText(`New findings\n\n${image}`);
+  });
+
+  test("keyboard opening after cancellation inserts at the new caret", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      "report&md=" + encodeURIComponent("First\n\nSecond\n\nLast"),
+    );
+    const trigger = control(page, "Insert image");
+    await caretIn(page, "First");
+    await trigger.click();
+    await expect(attachment(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(attachment(page)).toBeHidden();
+    await caretIn(page, "Second");
+    await trigger.press("Enter");
+    await attachment(page).press("Enter");
+    await expect(value(page)).toHaveText(`First\n\nSecond\n\n${image}\n\nLast`);
+  });
+});
+
 test("the text style shows a glyph, and its list each glyph with its name", async ({
   page,
 }) => {

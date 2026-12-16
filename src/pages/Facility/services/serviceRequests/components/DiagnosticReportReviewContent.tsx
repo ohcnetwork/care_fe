@@ -35,6 +35,7 @@ interface DiagnosticReportReviewContentProps {
   canApprove: boolean;
   unsavedResults: boolean;
   missingImages: boolean;
+  retryFiles?: () => void;
   onApprove: () => void;
 }
 
@@ -50,6 +51,7 @@ export function DiagnosticReportReviewContent({
   canApprove,
   unsavedResults,
   missingImages,
+  retryFiles,
   onApprove,
 }: DiagnosticReportReviewContentProps) {
   const { t } = useTranslation();
@@ -98,9 +100,18 @@ export function DiagnosticReportReviewContent({
       )}
 
       {missingImages && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("report_image.check_files")}
-        </p>
+        <div role="alert" className="space-y-2 text-sm text-destructive">
+          <p>{t("report_image.check_files")}</p>
+          {retryFiles && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => retryFiles()}
+            >
+              {t("try_again")}
+            </Button>
+          )}
+        </div>
       )}
       {!isFinal && unsavedResults && (
         <p role="status" className="text-sm text-soft-foreground">

@@ -31,7 +31,9 @@ export function RichTextEditor(props: RichTextEditorProps) {
         />
       }
     >
-      <RichTextEditorContent {...props} />
+      {/* MDXEditor registers nodes and visitors at mount. Reinitialize from
+          the latest value when report support arrives or the report changes. */}
+      <RichTextEditorContent key={props.reportImages?.reportId} {...props} />
     </Suspense>
   );
 }
