@@ -200,6 +200,31 @@
   })
 }
 
+#let _rich-figure(node, max-height) = {
+  set align(center)
+  bounded-image(node.path, max-height: max-height)
+  if node.caption != "" {
+    block(above: px(4), text(size: text-size.xs, fill: gray(600), fit-words(node.caption)))
+  }
+}
+
+// Keep the entire row, including each caption, on one page. In a pair,
+// equal columns replace the single-image width and alignment.
+#let _rich-image(node) = layout(size => {
+  let max-height = calc.min(size.height * 0.72, 200mm)
+  if node.t == "image-row" {
+    block(width: 100%, breakable: false, grid(
+      columns: (1fr, 1fr),
+      column-gutter: px(12),
+      ..node.images.map(fig => _rich-figure(fig, max-height)),
+    ))
+  } else {
+    let side = (left: left, center: center, right: right).at(node.align)
+    let width = size.width * node.width / 100
+    align(side, block(width: width, breakable: false, _rich-figure(node, max-height)))
+  }
+})
+
 #let _rich-node(node) = if type(node) == str { node } else {
   let body = [#for child in node.at("c", default: ()) { _rich-node(child) }]
   let t = node.t
@@ -215,6 +240,7 @@
   else if t == "enum" { enum(start: node.start, ..node.c.map(_rich-node)) }
   else if t == "item" { body }
   else if t == "code" { raw(node.text, block: node.block) }
+  else if t == "image" or t == "image-row" { _rich-image(node) }
   else if t == "br" { linebreak() }
   else if t == "parbreak" { parbreak() }
   else if t == "hr" { line(length: 100%) }

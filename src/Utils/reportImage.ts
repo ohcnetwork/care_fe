@@ -76,12 +76,61 @@ export function reportImageBlocks(markdown: string | Token[]) {
   });
 }
 
+export function referencedReportImages(markdown: string | Token[]): string[] {
+  return reportImageBlocks(markdown).flatMap(({ images }) =>
+    images.map(({ layout }) => layout.fileId),
+  );
+}
+
+/** An uploaded, unarchived attachment of this diagnostic report. */
+export function activeReportFile(
+  file: Pick<
+    FileReadMinimal,
+    "file_type" | "associating_id" | "upload_completed" | "is_archived"
+  >,
+  reportId: string,
+) {
+  return (
+    file.file_type === "diagnostic_report" &&
+    file.associating_id === reportId &&
+    file.upload_completed &&
+    !file.is_archived
+  );
+}
+
 export function isReportImage(file: FileReadMinimal, reportId: string) {
   return (
-    file.associating_id === reportId &&
-    file.file_type === "diagnostic_report" &&
-    !file.is_archived &&
-    file.upload_completed &&
+    activeReportFile(file, reportId) &&
     /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
   );
+}
+
+// An image outside a supported Markdown paragraph is not displayable. Keep
+// malformed and missing references out of both approval and preview.
+export function inspectReportImages(
+  text: string,
+  reportId: string,
+  files: FileReadMinimal[],
+) {
+  const tokens = richTextMarkdown.parse(text, {});
+  const ids = referencedReportImages(tokens);
+  // Compare all image destinations with the subset in supported rows. Text
+  // such as a caption or a code example can contain the scheme literally.
+  const references = tokens
+    .flatMap((token) => token.children ?? [])
+    .filter(
+      (child) =>
+        child.type === "image" &&
+        /^care-report-image:/i.test(String(child.attrGet("src") ?? "")),
+    );
+  const uniqueIds = [...new Set(ids)];
+  const available = new Set(
+    files
+      .filter((file) => isReportImage(file, reportId))
+      .map((file) => file.id),
+  );
+  const missing =
+    ids.length !== references.length ||
+    uniqueIds.some((id) => !available.has(id));
+  return { ids: uniqueIds, missing };
 }

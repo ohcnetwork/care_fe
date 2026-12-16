@@ -8,6 +8,7 @@ import {
   type SavedReportSignal,
 } from "./DiagnosticReportForm";
 import { DiagnosticReportReview } from "./DiagnosticReportReview";
+import { ReportConclusionDrafts } from "./ReportConclusionDrafts";
 import { getDiagnosticReportCreationState } from "./diagnosticReportCreation";
 
 export const SERVICE_REQUEST_REPORT_SECTION_IDS = {
@@ -49,7 +50,7 @@ export function ServiceRequestReportWorkflow({
     serviceRequestStatus: request.status,
   });
   return (
-    <>
+    <ReportConclusionDrafts key={serviceRequestId}>
       {showResultsSection && (
         <div
           id={SERVICE_REQUEST_REPORT_SECTION_IDS.results}
@@ -94,6 +95,6 @@ export function ServiceRequestReportWorkflow({
           />
         </div>
       )}
-    </>
+    </ReportConclusionDrafts>
   );
 }

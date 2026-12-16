@@ -16,8 +16,10 @@ import {
   getReportDefinitions,
   getReportObservations,
 } from "./diagnosticReportObservationUtils";
+import { useConclusionDraft } from "./ReportConclusionDrafts";
 
 export function useDiagnosticReportDraft(
+  reportId: string,
   fullReport: DiagnosticReportRead | undefined,
   observationDefinitions: ObservationDefinitionRead[],
 ) {
@@ -26,9 +28,9 @@ export function useDiagnosticReportDraft(
   const [addedDefinitions, setAddedDefinitions] = useState<
     ObservationDefinitionRead[]
   >([]);
-  const [conclusionDraft, setConclusion] = useState<string | undefined>();
+  const { draft, setConclusion } = useConclusionDraft(reportId, "results");
   const observations = observationDraft ?? getReportObservations(fullReport);
-  const conclusion = conclusionDraft ?? fullReport?.conclusion ?? "";
+  const conclusion = draft?.text ?? fullReport?.conclusion ?? "";
   const definitionsById = getReportDefinitions(
     observationDefinitions,
     addedDefinitions,

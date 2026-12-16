@@ -17,6 +17,7 @@ export function useDiagnosticReportAttachments(
     queryFn: query.paginated(fileApi.list, {
       queryParams: {
         file_type: "diagnostic_report",
+        limit: 100,
         associating_id: reportId,
       },
     }),
