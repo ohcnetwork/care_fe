@@ -301,7 +301,11 @@ export default function TagConfigForm({
           expiry_offset: compactExpiryOffset(data.expiry_offset),
         }),
       },
-      ...(parentId && { parent: parentId }),
+      ...(isEditing
+        ? { parent: existingConfig?.parent?.id ?? null }
+        : parentId
+          ? { parent: parentId }
+          : {}),
       ...(facilityId && { facility: facilityId }),
       facility_organization: data.facility_organization,
       organization: data.organization,
@@ -529,7 +533,7 @@ export default function TagConfigForm({
                                 backgroundColor: field.value + "18",
                                 borderColor: field.value + "40",
                               }}
-                              className="min-w-0 capitalize break-words whitespace-normal"
+                              className="min-w-0 capitalize wrap-break-word whitespace-normal"
                             >
                               {form.watch("display") || t("preview")}
                             </Badge>
