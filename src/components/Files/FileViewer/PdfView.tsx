@@ -180,7 +180,6 @@ export default function PdfView({ url, onError, onLoad, ref }: PdfViewProps) {
                 width={THUMB_WIDTH}
                 height={thumbHeight}
                 rotate={rotation}
-                onError={onError}
                 root={rail}
                 thumbnail
                 className={cn(

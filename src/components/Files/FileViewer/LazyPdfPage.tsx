@@ -27,7 +27,8 @@ export function LazyPdfPage({
   thumbnail?: boolean;
   className?: string;
   onLoadSuccess?: (size: { width: number; height: number }) => void;
-  onError: () => void;
+  /** Left out for thumbnails: a broken thumbnail leaves the pages readable. */
+  onError?: () => void;
 }) {
   // The page's own /Rotate, which the user's rotation adds to.
   const [ownRotation, setOwnRotation] = useState(0);

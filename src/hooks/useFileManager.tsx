@@ -90,11 +90,12 @@ export default function useFileManager(
       return {
         queryKey: ["file-url", fileType, associating_id, file.id],
         queryFn: async () => {
-          // The viewer shows its own error, so no toast.
+          // The viewer shows its own error, so no toast; an expired session
+          // still goes to the session-expired page.
           const data = await query(fileApi.get, {
             queryParams: { file_type: fileType, associating_id },
             pathParams: { fileId: file.id },
-            silent: true,
+            silent: (res) => res.status !== 401,
           })({ signal: new AbortController().signal });
           return data.read_signed_url;
         },

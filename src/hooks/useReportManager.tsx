@@ -100,10 +100,11 @@ export default function useReportManager({
     (report: ReportReadList): ViewerUrlQuery => ({
       queryKey: ["report-url", report.id],
       queryFn: async () => {
-        // The viewer shows its own error, so no toast.
+        // The viewer shows its own error, so no toast; an expired session
+        // still goes to the session-expired page.
         const data = await query(reportApi.retrieveReport, {
           pathParams: { id: report.id },
-          silent: true,
+          silent: (res) => res.status !== 401,
         })({ signal: new AbortController().signal });
         return data.read_signed_url;
       },

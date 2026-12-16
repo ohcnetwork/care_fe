@@ -306,6 +306,17 @@ test.describe("File viewer", () => {
       ).toBeEnabled();
     });
 
+    await test.step("Pick the open PDF in the filmstrip again", async () => {
+      const viewer = fileViewer(page, `${name}.pdf`);
+      await viewer
+        .getByRole("button", { name: `${name}.pdf`, exact: true })
+        .click();
+      // The same view stays, so it can still be printed.
+      await expect(
+        viewer.getByRole("button", { name: "Print", exact: true }),
+      ).toBeEnabled();
+    });
+
     await test.step("Make storage fail, move on and come back", async () => {
       await page.route(/X-Amz-Signature/, (route) =>
         route.request().method() === "GET"

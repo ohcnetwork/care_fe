@@ -248,10 +248,11 @@ export function FileViewer<T extends ViewerFile>({
   const goTo = (target: number) => {
     const file = files[target];
     if (!file) return;
+    // Picking the open file again keeps its view (and what it parsed).
+    if (file.id !== currentId) setParsedPdfUrl(null);
     setCurrentId(file.id);
     changeMode("details");
     setViewError(null);
-    setParsedPdfUrl(null);
   };
 
   const setDetails = (value: boolean) => {
