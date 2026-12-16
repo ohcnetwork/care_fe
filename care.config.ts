@@ -342,8 +342,11 @@ const careConfig = {
    */
   customShortcuts: parseJson(env.REACT_CUSTOM_SHORTCUTS) ?? [],
 
-  // Optional JSON array, e.g. [{"title":"Procedure","sections":["Findings","Plan"]}].
-  // Omitting the setting uses the translated defaults. [] enables manual headings only.
+  /**
+   * Section heading presets offered while a diagnostic report's text is empty.
+   * A JSON array, e.g. [{"title":"Procedure","sections":["Findings","Plan"]}].
+   * Unset uses the translated defaults; [] allows manual headings only.
+   */
   reportSectionTemplates: reportTemplatesSchema.safeParse(
     parseJson(env.REACT_REPORT_SECTION_TEMPLATES),
   ).data,

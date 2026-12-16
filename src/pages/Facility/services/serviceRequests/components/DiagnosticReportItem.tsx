@@ -18,7 +18,7 @@ import { DiagnosticReportItemProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportHeader } from "./DiagnosticReportHeader";
 import { DiagnosticReportObservations } from "./DiagnosticReportObservations";
 import { ReportDraftConflict } from "./ReportDraftConflict";
-import { ReportTextEditor } from "./ReportSectionPicker";
+import { ReportTextEditor } from "./ReportTextEditor";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";

@@ -1,50 +1,31 @@
 import careConfig from "@careConfig";
 import { ListPlus } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  RichTextEditor,
-  type RichTextEditorProps,
-} from "@/components/Common/RichTextEditor";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
 import { reportSectionMarkdown } from "@/Utils/reportSections";
-
-interface ReportTextEditorProps extends RichTextEditorProps {
-  allowSections: boolean;
-}
-
-export function ReportTextEditor({
-  allowSections,
-  ...props
-}: ReportTextEditorProps) {
-  const focusAfterInsertRef = useRef(false);
-  return (
-    <>
-      {allowSections && !props.disabled && !props.value.trim() && (
-        <ReportSectionPicker
-          onApply={(markdown) => {
-            focusAfterInsertRef.current = true;
-            props.onChange(markdown);
-          }}
-        />
-      )}
-      <RichTextEditor {...props} focusAfterInsertRef={focusAfterInsertRef} />
-    </>
-  );
-}
 
 interface ReportSectionPickerProps {
   onApply: (markdown: string) => void;
 }
 
-function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
+export function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState("");
   const inputId = useId();
+  const errorId = useId();
   const markdown = reportSectionMarkdown(lines);
+  const invalid = !!lines.trim() && !markdown;
   const templates = careConfig.reportSectionTemplates ?? [
     {
       title: t("report_sections_brief"),
@@ -64,71 +45,62 @@ function ReportSectionPicker({ onApply }: ReportSectionPickerProps) {
     },
   ];
   return (
-    <div className="space-y-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <ListPlus className="size-4" aria-hidden="true" />
-        {t("report_sections_add")}
-      </Button>
-      {open && (
-        <div className="space-y-2 rounded-md border bg-muted/30 p-3">
-          <div className="flex flex-wrap gap-2">
-            {templates.map(({ title, sections }) => (
-              <Button
-                key={title}
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-auto whitespace-normal"
-                onClick={() => setLines(sections.join("\n"))}
-              >
-                {title}
-              </Button>
-            ))}
-          </div>
-          <label className="block text-sm font-medium" htmlFor={inputId}>
-            {t("report_sections_label")}
-          </label>
-          <Textarea
-            id={inputId}
-            value={lines}
-            rows={4}
-            className="max-h-56"
-            aria-invalid={!!lines.trim() && !markdown}
-            onChange={(event) => setLines(event.target.value)}
-          />
-          {!!lines.trim() && !markdown && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("report_sections_invalid")}
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="outline">
+          <ListPlus data-icon="inline-start" />
+          {t("report_sections_add")}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-2 rounded-md border bg-soft-background p-3">
+        <div className="flex flex-wrap gap-2">
+          {templates.map(({ title, sections }) => (
             <Button
+              key={title}
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              onClick={() => setOpen(false)}
+              className="h-auto min-h-9 whitespace-normal py-1.5 max-md:min-h-11"
+              onClick={() => setLines(sections.join("\n"))}
             >
-              {t("cancel")}
+              {title}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!markdown}
-              onClick={() => {
-                if (markdown) onApply(markdown);
-              }}
-            >
-              {t("report_sections_insert")}
-            </Button>
-          </div>
+          ))}
         </div>
-      )}
-    </div>
+        <Label htmlFor={inputId}>{t("report_sections_label")}</Label>
+        <Textarea
+          id={inputId}
+          value={lines}
+          rows={4}
+          className="max-h-56"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(event) => setLines(event.target.value)}
+        />
+        {invalid && (
+          <p id={errorId} role="alert" className="text-sm text-destructive">
+            {t("report_sections_invalid")}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="button"
+            disabled={!markdown}
+            onClick={() => {
+              if (markdown) onApply(markdown);
+            }}
+          >
+            {t("report_sections_insert")}
+          </Button>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

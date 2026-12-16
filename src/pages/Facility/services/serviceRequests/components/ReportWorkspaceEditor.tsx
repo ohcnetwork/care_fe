@@ -9,7 +9,7 @@ import { ReportConclusion } from "@/components/Common/ReportConclusion";
 
 import type { ReportWorkspaceEditorProps } from "./diagnosticReportFormTypes";
 import { ReportDraftConflict } from "./ReportDraftConflict";
-import { ReportTextEditor } from "./ReportSectionPicker";
+import { ReportTextEditor } from "./ReportTextEditor";
 import { ReportWorkspaceActions } from "./ReportWorkspaceActions";
 import { ReportWorkspaceHeader } from "./ReportWorkspaceHeader";
 import { ReportWorkspaceObservations } from "./ReportWorkspaceObservations";
