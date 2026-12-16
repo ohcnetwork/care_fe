@@ -5,14 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Check, FileText, LoaderCircle, NotebookPen, X } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReportDraftConflict } from "./ReportDraftConflict";
 
@@ -535,7 +528,6 @@ function useWorkspaceSave({
   const client = useQueryClient();
   const mutationKey = ["report-save", reportId];
   const saving = useIsMutating({ mutationKey }) > 0;
-  const queuedText = useRef<string | undefined>(undefined);
   const updateReport = mutate(diagnosticReportApi.updateDiagnosticReport, {
     pathParams: { patient_external_id: patientId, external_id: reportId },
   });
@@ -549,28 +541,34 @@ function useWorkspaceSave({
   const save = useMutation({
     mutationKey,
     mutationFn: async (payload: DiagnosticReportUpdate) => {
-      const saved = await updateReport(payload);
-      const next = queuedText.current;
-      queuedText.current = undefined;
-      if (
-        next === undefined ||
-        next === payload.conclusion ||
-        next === (saved.conclusion ?? "") ||
-        saved.status !== DiagnosticReportStatus.preliminary
-      )
-        return saved;
-
-      // Keep the same mutation lock across both PUTs. If the follow-up fails,
-      // the draft still has the last acknowledged revision for a manual retry.
-      acknowledge(saved);
-      return updateReport({
-        ...payload,
-        category: saved.category,
-        code: saved.code,
-        note: saved.note,
-        conclusion: next,
-        expected_modified_date: saved.modified_date,
-      });
+      const queue = draft.startTextSave();
+      try {
+        // Keep one mutation lock, even across repeated switches. Each PUT
+        // uses the revision returned by the preceding successful write.
+        let request = payload;
+        while (true) {
+          const saved = await updateReport(request);
+          const next = queue.take();
+          if (
+            next === undefined ||
+            next === request.conclusion ||
+            next === (saved.conclusion ?? "") ||
+            saved.status !== DiagnosticReportStatus.preliminary
+          )
+            return saved;
+          acknowledge(saved);
+          request = {
+            ...request,
+            category: saved.category,
+            code: saved.code,
+            note: saved.note,
+            conclusion: next,
+            expected_modified_date: saved.modified_date,
+          };
+        }
+      } finally {
+        queue.finish();
+      }
     },
     retry: false,
     onSuccess: acknowledge,
@@ -615,9 +613,13 @@ function useWorkspaceSave({
   };
   const autosave = canSave && draft.editedInWorkspace && !saveFailed;
   const flushText = useEffectEvent((leaving = false) => {
-    if (leaving && isPending && enabled && draft.editedInWorkspace) {
-      // This editor is leaving. Its own mutation can finish after unmount.
-      queuedText.current = text;
+    if (
+      leaving &&
+      (saving || isPending) &&
+      enabled &&
+      draft.editedInWorkspace
+    ) {
+      draft.queueText(text);
     } else if (autosave) saveDraft();
   });
   useEffect(() => {

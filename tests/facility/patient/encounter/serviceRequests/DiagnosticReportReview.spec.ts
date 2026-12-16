@@ -1413,77 +1413,114 @@ async function openReportPanel(
   return { fixture, panel, editor, canLeave, open };
 }
 
-test("saves newer panel text against the acknowledged revision after switching reports", async ({
-  page,
-}) => {
-  const report = createReport();
-  report.conclusion = "Original";
-  const second = {
-    ...createReport(),
-    encounter: report.encounter,
-    service_request: report.service_request,
-  };
-  const { editor, panel, fixture, canLeave } = await openReportPanel(
-    page,
-    report,
-    [second],
-  );
-  const select = panel.getByRole("combobox", { name: "Select a report" });
-  const firstRevision = report.modified_date;
-  const nextRevision = new Date(Date.parse(firstRevision) + 1000).toISOString();
-  let finish = () => {};
-  const pending = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const writes: { conclusion: string; expected_modified_date: string }[] = [];
-  await page.route(fixture.reportUrl, async (route) => {
-    if (route.request().method() !== "PUT") return route.fallback();
-    const payload = route.request().postDataJSON();
-    writes.push(payload);
-    if (writes.length === 1) await pending;
-    report.conclusion = payload.conclusion;
-    report.modified_date = nextRevision;
-    await route.fulfill({ json: report });
-  });
-
-  try {
-    await test.step("Leave the first report with a newer edit while its save is in flight", async () => {
-      await select.selectOption(report.id);
-      await expect(editor).toHaveText("Original");
-      await editor.fill("First edit");
-      await panel.getByRole("button", { name: "Save draft" }).click();
-      await expect.poll(() => writes.length).toBe(1);
-      await editor.fill("Latest edit");
-      await select.selectOption(second.id);
-      await expect(editor).toHaveText("");
-      await expect.poll(canLeave).toBe(false);
-      expect(writes).toHaveLength(1);
+for (const { title, editOnReturn, expectedWrites } of [
+  {
+    title:
+      "saves newer panel text against the acknowledged revision after switching reports",
+    editOnReturn: null,
+    expectedWrites: ["First edit", "Latest edit"],
+  },
+  {
+    title:
+      "drops queued panel text when returning to the in-flight edit after switching reports",
+    editOnReturn: "First edit",
+    expectedWrites: ["First edit"],
+  },
+  {
+    title: "queues only the newest panel text after switching reports twice",
+    editOnReturn: "Replacement edit",
+    expectedWrites: ["First edit", "Replacement edit"],
+  },
+]) {
+  test(title, async ({ page }) => {
+    const report = createReport();
+    report.conclusion = "Original";
+    const second = {
+      ...createReport(),
+      encounter: report.encounter,
+      service_request: report.service_request,
+    };
+    const { editor, panel, fixture, canLeave } = await openReportPanel(
+      page,
+      report,
+      [second],
+    );
+    const select = panel.getByRole("combobox", { name: "Select a report" });
+    const firstRevision = report.modified_date;
+    const nextRevision = new Date(
+      Date.parse(firstRevision) + 1000,
+    ).toISOString();
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const writes: { conclusion: string; expected_modified_date: string }[] = [];
+    await page.route(fixture.reportUrl, async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      const payload = route.request().postDataJSON();
+      writes.push(payload);
+      if (writes.length === 1) await pending;
+      report.conclusion = payload.conclusion;
+      report.modified_date = nextRevision;
+      await route.fulfill({ json: report });
     });
 
-    await test.step("Serialize the second write and clear only the acknowledged draft", async () => {
+    try {
+      await test.step("Leave the first report with a newer edit while its save is in flight", async () => {
+        await select.selectOption(report.id);
+        await expect(editor).toHaveText("Original");
+        await editor.fill("First edit");
+        await panel.getByRole("button", { name: "Save draft" }).click();
+        await expect.poll(() => writes.length).toBe(1);
+        await editor.fill("Latest edit");
+        await select.selectOption(second.id);
+        await expect(editor).toHaveText("");
+        await expect.poll(canLeave).toBe(false);
+        expect(writes).toHaveLength(1);
+      });
+
+      if (editOnReturn) {
+        await test.step("Revise the queued text before the first save responds", async () => {
+          await select.selectOption(report.id);
+          await expect(editor).toHaveText("Latest edit");
+          await editor.fill(editOnReturn);
+          await expect(editor).toHaveText(editOnReturn);
+          if (editOnReturn !== "First edit") {
+            await select.selectOption(second.id);
+            await expect(editor).toHaveText("");
+          }
+          expect(writes).toHaveLength(1);
+          await expect.poll(canLeave).toBe(false);
+        });
+      }
+
+      await test.step("Acknowledge only the latest draft and release the navigation guard", async () => {
+        const expectedText = editOnReturn ?? "Latest edit";
+        finish();
+        await expect.poll(() => report.conclusion).toBe(expectedText);
+        await expect.poll(canLeave).toBe(true);
+        if (editOnReturn !== "First edit") {
+          await expect(editor).toHaveText("");
+          await select.selectOption(report.id);
+        }
+        await expect(editor).toHaveText(expectedText);
+        await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+        expect(writes).toEqual(
+          expectedWrites.map((conclusion, index) =>
+            expect.objectContaining({
+              id: report.id,
+              conclusion,
+              expected_modified_date:
+                index === 0 ? firstRevision : nextRevision,
+            }),
+          ),
+        );
+      });
+    } finally {
       finish();
-      await expect.poll(() => report.conclusion).toBe("Latest edit");
-      await expect.poll(canLeave).toBe(true);
-      expect(writes).toEqual([
-        expect.objectContaining({
-          id: report.id,
-          conclusion: "First edit",
-          expected_modified_date: firstRevision,
-        }),
-        expect.objectContaining({
-          id: report.id,
-          conclusion: "Latest edit",
-          expected_modified_date: nextRevision,
-        }),
-      ]);
-      await expect(editor).toHaveText("");
-      await select.selectOption(report.id);
-      await expect(editor).toHaveText("Latest edit");
-    });
-  } finally {
-    finish();
-  }
-});
+    }
+  });
+}
 
 test("reverting report text removes the unsaved navigation warning", async ({
   page,

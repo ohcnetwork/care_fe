@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -31,6 +32,11 @@ const DraftContext = createContext<{
   drafts: Drafts;
   results: ResultDrafts;
   editResults: (id: string, update: UpdateResults) => void;
+  startTextSave: (id: string) => {
+    take: () => string | undefined;
+    finish: () => void;
+  };
+  queueText: (id: string, text?: string) => void;
   clearMatchingText: (id: string, text: string) => void;
   saved: (id: string, text: string, modified: string) => void;
   write: (id: string, value?: Draft) => void;
@@ -39,11 +45,34 @@ const DraftContext = createContext<{
 export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [results, setResults] = useState<ResultDrafts>({});
+  // A pending text save can outlive the panel that started it. All editors
+  // on this order invalidate its queued snapshot when a newer edit replaces it.
+  const textSaves = useRef(new Map<string, { queued?: string }>());
   const value = useMemo(() => {
+    function startTextSave(id: string) {
+      const pending: { queued?: string } = {};
+      textSaves.current.set(id, pending);
+      return {
+        take() {
+          const text = pending.queued;
+          pending.queued = undefined;
+          return text;
+        },
+        finish() {
+          textSaves.current.delete(id);
+        },
+      };
+    }
+    function queueText(id: string, text?: string) {
+      const pending = textSaves.current.get(id);
+      if (pending) pending.queued = text;
+    }
     function editResults(id: string, update: UpdateResults) {
+      queueText(id);
       setResults((previous) => ({ ...previous, [id]: update(previous[id]) }));
     }
     function write(id: string, value?: Draft) {
+      queueText(id);
       // A refetch or an edit in a different pane cannot advance the revision.
       // Only a successful write of our own can do that.
       setDrafts((current) => ({
@@ -76,7 +105,16 @@ export function ReportConclusionDrafts({ children }: { children: ReactNode }) {
         };
       });
     }
-    return { drafts, write, saved, clearMatchingText, results, editResults };
+    return {
+      drafts,
+      write,
+      saved,
+      clearMatchingText,
+      results,
+      editResults,
+      startTextSave,
+      queueText,
+    };
   }, [drafts, results]);
   return (
     <DraftContext.Provider value={value}>{children}</DraftContext.Provider>
@@ -93,6 +131,8 @@ export function useConclusionDraft(id: string, source: Draft["source"]) {
     resultDraft: context.results[id],
     editResults: (update: UpdateResults) => context.editResults(id, update),
     saved: context.saved,
+    startTextSave: () => context.startTextSave(id),
+    queueText: (text: string) => context.queueText(id, text),
     clearMatchingText: context.clearMatchingText,
     discard: () => {
       context.write(id);
