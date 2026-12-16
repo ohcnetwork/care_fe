@@ -470,6 +470,23 @@ test.describe("report images", () => {
     await expect(page.locator("strong")).toHaveText("review");
   });
 
+  test("undo restores a figure removed before text focus after enabling editing", async ({
+    page,
+  }) => {
+    await open(page, "report&disabled&md=" + encodeURIComponent(image));
+    const remove = page.getByRole("button", {
+      name: "Remove from text and keep attachment",
+    });
+    await expect(content(page).locator("img")).toHaveCount(1);
+    await expect(remove).toHaveCount(0);
+    await page.getByRole("button", { name: "Enable editing" }).click();
+    await remove.click();
+    await expect(value(page)).toHaveText("");
+    await control(page, "Undo").click();
+    await expect(value(page)).toHaveText(image);
+    await expect(content(page).locator("img")).toHaveCount(1);
+  });
+
   test("inserts an incoming image just once when editing becomes enabled", async ({
     page,
   }) => {
