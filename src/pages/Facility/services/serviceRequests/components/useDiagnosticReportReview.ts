@@ -1,6 +1,5 @@
-import { reportImageQuery } from "@/components/Common/reportImageQuery";
-import { inspectReportImages } from "@/Utils/reportImage";
 import {
+  useIsMutating,
   useMutation,
   useQueries,
   useQuery,
@@ -8,8 +7,8 @@ import {
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useConclusionDraft } from "./ReportConclusionDrafts";
 
+import { reportImageQuery } from "@/components/Common/reportImageQuery";
 import {
   DiagnosticReportRead,
   DiagnosticReportStatus,
@@ -22,8 +21,11 @@ import {
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
 import { hasMarkdownContent } from "@/Utils/markdown";
+import { inspectReportImages } from "@/Utils/reportImage";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+
+import { useConclusionDraft } from "./ReportConclusionDrafts";
 
 interface UseDiagnosticReportReviewProps {
   report: DiagnosticReportRead;
@@ -83,6 +85,8 @@ function useReviewEvidence(
     data: files,
     isSuccess: isFilesFetched,
     isFetching: isFetchingFiles,
+    isError: isFilesError,
+    refetch: refetchFiles,
   } = useQuery({
     queryKey: ["files", "diagnostic_report", reportId],
     queryFn: query.paginated(fileApi.list, {
@@ -116,6 +120,7 @@ function useReviewEvidence(
     hasContent,
     observations,
     verified: images.verified,
+    retryFiles: isFilesError && !isFetchingFiles ? refetchFiles : undefined,
     missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
   };
 }
@@ -162,32 +167,35 @@ export function useDiagnosticReportReview({
     enabled: isExpanded,
   });
 
-  const { mutate: updateDiagnosticReport, isPending: isUpdatingReport } =
-    useMutation({
-      mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
-        pathParams: {
-          patient_external_id: patientId,
-          external_id: report.id,
-        },
-      }),
-      onSuccess: (updatedReport) => {
-        toast.success(t("diagnostic_report_approved_successfully"));
-        queryClient.setQueryData(
-          ["diagnosticReport", report.id],
-          updatedReport,
-        );
-        setConclusion();
-        queryClient.invalidateQueries({
-          queryKey: ["serviceRequest", facilityId, serviceRequestId],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["diagnosticReport", report.id],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["files", "diagnostic_report", report.id],
-        });
+  const mutationKey = ["report-save", report.id];
+  const isUpdatingReport = useIsMutating({ mutationKey }) > 0;
+  const { mutate: updateDiagnosticReport } = useMutation({
+    mutationKey,
+    mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
+      pathParams: {
+        patient_external_id: patientId,
+        external_id: report.id,
       },
-    });
+    }),
+    onSuccess: (updatedReport: DiagnosticReportRead) => {
+      toast.success(t("diagnostic_report_approved_successfully"));
+      queryClient.setQueryData(["diagnosticReport", report.id], updatedReport);
+      setConclusion();
+      queryClient.invalidateQueries({
+        queryKey: ["serviceRequest", facilityId, serviceRequestId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["diagnosticReport", report.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["files", "diagnostic_report", report.id],
+      });
+    },
+    onError: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["diagnosticReport", report.id],
+      }),
+  });
 
   const { conclusion, unsavedResults } = getReviewText(
     report,
@@ -200,6 +208,7 @@ export function useDiagnosticReportReview({
     hasContent,
     observations,
     missingImages,
+    retryFiles,
     verified,
   } = useReviewEvidence(
     report.id,
@@ -219,7 +228,8 @@ export function useDiagnosticReportReview({
     hasContent;
 
   const onApprove = () => {
-    if (!fullReport || !canApprove) return;
+    if (!fullReport || !canApprove || queryClient.isMutating({ mutationKey }))
+      return;
 
     updateDiagnosticReport({
       id: fullReport.id,
@@ -243,6 +253,7 @@ export function useDiagnosticReportReview({
     onConclusionChange: setConclusion,
     unsavedResults,
     missingImages,
+    retryFiles,
     observations,
     hasContent,
     canApprove,

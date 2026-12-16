@@ -97,6 +97,7 @@ function DiagnosticReportReviewItem({
     canApprove,
     unsavedResults,
     missingImages,
+    retryFiles,
     onApprove,
   } = useDiagnosticReportReview({
     report,
@@ -149,6 +150,7 @@ function DiagnosticReportReviewItem({
                 canApprove={canApprove}
                 unsavedResults={unsavedResults}
                 missingImages={missingImages}
+                retryFiles={retryFiles}
                 onApprove={onApprove}
               />
             )}
