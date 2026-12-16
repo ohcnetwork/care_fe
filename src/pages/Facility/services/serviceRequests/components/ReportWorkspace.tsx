@@ -5,7 +5,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Check, FileText, LoaderCircle, NotebookPen, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ReportDraftConflict } from "./ReportDraftConflict";
 
@@ -17,6 +24,7 @@ import type { ReportPanelControls } from "@/pluginTypes";
 import {
   DiagnosticReportStatus,
   type DiagnosticReportRead,
+  type DiagnosticReportUpdate,
 } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import { ObservationStatus } from "@/types/emr/observation/observation";
@@ -131,7 +139,11 @@ function useWorkspaceForm({
     onReportSaved,
     onSaved: () => {},
   });
-  const { files } = useDiagnosticReportAttachments(reportId, true, readOnly);
+  const { files, filesLoading, retryFiles } = useDiagnosticReportAttachments(
+    reportId,
+    true,
+    readOnly,
+  );
   const text = readOnly ? (report?.conclusion ?? "") : draft.conclusion;
   const dirty = !!report && !readOnly && text !== (report.conclusion ?? "");
   // Present ordered results and any work already started in Results.
@@ -140,7 +152,10 @@ function useWorkspaceForm({
     (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
   );
   const missing =
-    !files || inspectReportImages(text, reportId, files.results).missing;
+    !!files &&
+    !filesLoading &&
+    !retryFiles &&
+    inspectReportImages(text, reportId, files.results).missing;
   // Autosave only edits made in this pane. A background refetch must never
   // rebase an outstanding edit on another writer's revision.
   const conflict =
@@ -155,6 +170,8 @@ function useWorkspaceForm({
     draft,
     resultSave,
     files,
+    filesLoading,
+    retryFiles,
     text,
     dirty,
     resultsDirty,
@@ -250,7 +267,7 @@ function WorkspaceEditor(props: WorkspaceProps) {
                 acknowledge: controls.acknowledge,
               }}
             />
-            {!files?.results.length && (
+            {files?.results.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 {t("report_image.format_help")}
               </p>
@@ -322,11 +339,12 @@ function WorkspaceObservations({
 // An incoming file must be inserted before a save or preview can proceed.
 function workspaceActions(form: WorkspaceForm, incoming: boolean) {
   const { dirty, resultsDirty, missing, conflict, resultSave } = form;
-  const blocked = missing || conflict || incoming;
+  const blocked =
+    form.filesLoading || !!form.retryFiles || missing || conflict || incoming;
   const hasChanges = dirty || resultsDirty;
   return {
     hasChanges,
-    canSaveText: !blocked && dirty && !resultsDirty,
+    canSaveText: !form.readOnly && !blocked && !resultsDirty,
     canSaveResults: !blocked && resultsDirty && !resultSave.isReadOnly,
     canPreview: !blocked && !hasChanges,
   };
@@ -350,8 +368,30 @@ function WorkspaceActions({
   const { saveDraft, canSave, saving, saveFailed } = save;
   const ready = actions.canPreview && !saving;
   const showSaveError = saveFailed && dirty;
+  const { filesLoading, retryFiles } = form;
   return (
     <>
+      {filesLoading && (
+        <p role="status" className="px-4 py-2 text-sm text-muted-foreground">
+          {t("loading")}
+        </p>
+      )}
+      {retryFiles && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 px-4 py-2 text-sm text-destructive"
+        >
+          <p>{t("report_image.check_files")}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => retryFiles()}
+          >
+            {t("try_again")}
+          </Button>
+        </div>
+      )}
       {!conflict && (showSaveError || missing) && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">
           {showSaveError
@@ -494,19 +534,45 @@ function useWorkspaceSave({
   const client = useQueryClient();
   const mutationKey = ["report-save", reportId];
   const saving = useIsMutating({ mutationKey }) > 0;
+  const queuedText = useRef<string | undefined>(undefined);
+  const updateReport = mutate(diagnosticReportApi.updateDiagnosticReport, {
+    pathParams: { patient_external_id: patientId, external_id: reportId },
+  });
+  function acknowledge(saved: DiagnosticReportRead) {
+    draft.saved(reportId, saved.conclusion ?? "", saved.modified_date);
+    client.setQueryData(["diagnosticReport", reportId], saved);
+    void client.invalidateQueries({
+      queryKey: ["serviceRequest", facilityId, serviceRequestId],
+    });
+  }
   const save = useMutation({
     mutationKey,
-    mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
-      pathParams: { patient_external_id: patientId, external_id: reportId },
-    }),
-    retry: false,
-    onSuccess: (saved: DiagnosticReportRead) => {
-      draft.saved(reportId, saved.conclusion ?? "", saved.modified_date);
-      client.setQueryData(["diagnosticReport", reportId], saved);
-      void client.invalidateQueries({
-        queryKey: ["serviceRequest", facilityId, serviceRequestId],
+    mutationFn: async (payload: DiagnosticReportUpdate) => {
+      const saved = await updateReport(payload);
+      const next = queuedText.current;
+      queuedText.current = undefined;
+      if (
+        next === undefined ||
+        next === payload.conclusion ||
+        next === (saved.conclusion ?? "") ||
+        saved.status !== DiagnosticReportStatus.preliminary
+      )
+        return saved;
+
+      // Keep the same mutation lock across both PUTs. If the follow-up fails,
+      // the draft still has the last acknowledged revision for a manual retry.
+      acknowledge(saved);
+      return updateReport({
+        ...payload,
+        category: saved.category,
+        code: saved.code,
+        note: saved.note,
+        conclusion: next,
+        expected_modified_date: saved.modified_date,
       });
     },
+    retry: false,
+    onSuccess: acknowledge,
     onError: () => {
       // Refetch even if the panel has closed. Only a successful refresh can
       // confirm that an undo made during the failed write is already saved.
@@ -528,7 +594,12 @@ function useWorkspaceSave({
     },
   });
   const { mutate: submit, isPending, isError: saveFailed } = save;
-  const canSave = !!report && enabled && !saving && !isPending;
+  const canSave =
+    !!report &&
+    enabled &&
+    text !== (report.conclusion ?? "") &&
+    !saving &&
+    !isPending;
   const saveDraft = () => {
     if (!canSave || client.isMutating({ mutationKey })) return;
     submit({
@@ -542,8 +613,11 @@ function useWorkspaceSave({
     });
   };
   const autosave = canSave && draft.editedInWorkspace && !saveFailed;
-  const flushText = useEffectEvent(() => {
-    if (autosave) saveDraft();
+  const flushText = useEffectEvent((leaving = false) => {
+    if (leaving && isPending && enabled && draft.editedInWorkspace) {
+      // This editor is leaving. Its own mutation can finish after unmount.
+      queuedText.current = text;
+    } else if (autosave) saveDraft();
   });
   useEffect(() => {
     if (!autosave) return;
@@ -553,7 +627,7 @@ function useWorkspaceSave({
   // Closing the panel or switching reports unmounts the keyed editor.
   // Check the latest eligibility here so results always require Save Results.
   useEffect(() => {
-    return () => flushText();
+    return () => flushText(true);
   }, []);
 
   return { saveDraft, canSave, saving: saving || isPending, saveFailed };

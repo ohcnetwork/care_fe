@@ -1303,6 +1303,78 @@ async function openReportPanel(
   return { fixture, panel, editor, canLeave, open };
 }
 
+test("saves newer panel text against the acknowledged revision after switching reports", async ({
+  page,
+}) => {
+  const report = createReport();
+  report.conclusion = "Original";
+  const second = {
+    ...createReport(),
+    encounter: report.encounter,
+    service_request: report.service_request,
+  };
+  const { editor, panel, fixture, canLeave } = await openReportPanel(
+    page,
+    report,
+    [second],
+  );
+  const select = panel.getByRole("combobox", { name: "Select a report" });
+  const firstRevision = report.modified_date;
+  const nextRevision = new Date(Date.parse(firstRevision) + 1000).toISOString();
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const writes: { conclusion: string; expected_modified_date: string }[] = [];
+  await page.route(fixture.reportUrl, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    const payload = route.request().postDataJSON();
+    writes.push(payload);
+    if (writes.length === 1) await pending;
+    report.conclusion = payload.conclusion;
+    report.modified_date = nextRevision;
+    await route.fulfill({ json: report });
+  });
+
+  try {
+    await test.step("Leave the first report with a newer edit while its save is in flight", async () => {
+      await select.selectOption(report.id);
+      await expect(editor).toHaveText("Original");
+      await editor.fill("First edit");
+      await panel.getByRole("button", { name: "Save draft" }).click();
+      await expect.poll(() => writes.length).toBe(1);
+      await editor.fill("Latest edit");
+      await select.selectOption(second.id);
+      await expect(editor).toHaveText("");
+      await expect.poll(canLeave).toBe(false);
+      expect(writes).toHaveLength(1);
+    });
+
+    await test.step("Serialize the second write and clear only the acknowledged draft", async () => {
+      finish();
+      await expect.poll(() => report.conclusion).toBe("Latest edit");
+      await expect.poll(canLeave).toBe(true);
+      expect(writes).toEqual([
+        expect.objectContaining({
+          id: report.id,
+          conclusion: "First edit",
+          expected_modified_date: firstRevision,
+        }),
+        expect.objectContaining({
+          id: report.id,
+          conclusion: "Latest edit",
+          expected_modified_date: nextRevision,
+        }),
+      ]);
+      await expect(editor).toHaveText("");
+      await select.selectOption(report.id);
+      await expect(editor).toHaveText("Latest edit");
+    });
+  } finally {
+    finish();
+  }
+});
+
 test("reverting report text removes the unsaved navigation warning", async ({
   page,
 }) => {
@@ -1502,4 +1574,58 @@ test("releases an undo during a failed save only after the server confirms the t
     finishWrite();
     finishRead();
   }
+});
+
+test("retries the panel attachment list", async ({ page }) => {
+  const report = createReport();
+  report.conclusion = "Saved conclusion";
+  const fixture = await mockReviewPage(page, report);
+  let failFiles = true;
+  let releaseFiles = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseFiles = resolve;
+  });
+  await page.route("**/api/v1/files/?*", async (route) => {
+    if (failFiles) return route.fulfill({ status: 503, json: {} });
+    await gate;
+    await route.fulfill({ json: { count: 0, results: [] } });
+  });
+  const panel = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  const preview = panel.getByRole("button", { name: "Preview", exact: true });
+  const save = panel.getByRole("button", { name: "Save draft", exact: true });
+  const editor = panel.getByRole("textbox", { name: "Report", exact: true });
+  const retry = panel.getByRole("button", { name: "Try Again", exact: true });
+  const text = faker.lorem.sentence();
+
+  await test.step("Allow editing but block preview and saving on a failed check", async () => {
+    await page.goto(fixture.url);
+    await page.getByRole("button", { name: "Open report panel" }).click();
+    await expect(retry).toBeVisible();
+    await expect(preview).toBeDisabled();
+    await editor.fill(text);
+    await expect(save).toBeDisabled();
+  });
+
+  try {
+    await test.step("Keep the draft while the attachment check retries", async () => {
+      failFiles = false;
+      await retry.click();
+      await expect(
+        panel.getByRole("status").filter({ hasText: "Loading..." }),
+      ).toBeVisible();
+      await expect(retry).toHaveCount(0);
+      await expect(save).toBeDisabled();
+      await expect(editor).toHaveText(text);
+    });
+  } finally {
+    releaseFiles();
+  }
+
+  await test.step("Save the retained text and restore preview without reopening", async () => {
+    await expect.poll(() => report.conclusion).toBe(text);
+    await expect(preview).toBeEnabled();
+    await expect(editor).toHaveText(text);
+  });
 });
