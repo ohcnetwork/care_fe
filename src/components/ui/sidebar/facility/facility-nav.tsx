@@ -27,6 +27,10 @@ function generateFacilityLinks(
     canCreateEncounter: boolean;
     canReadEncounter: boolean;
     canReadReferral: boolean;
+    canReadHealthcareService: boolean;
+    canReadAccount: boolean;
+    canReadInvoice: boolean;
+    canReadPaymentReconciliation: boolean;
   },
   pluginLinks: NavigationLink[],
   pluginBillingLinks: NavigationLink[],
@@ -90,6 +94,7 @@ function generateFacilityLinks(
       name: t("services"),
       url: `${baseUrl}/services`,
       icon: <FacilitySidebarIcon name="services" />,
+      visibility: permissions.canReadHealthcareService,
     },
     {
       id: "facility.referrals",
@@ -121,16 +126,19 @@ function generateFacilityLinks(
           id: "facility.billing.accounts",
           name: t("accounts"),
           url: `${baseUrl}/billing/account`,
+          visibility: permissions.canReadAccount,
         },
         {
           id: "facility.billing.invoices",
           name: t("invoices"),
           url: `${baseUrl}/billing/invoices`,
+          visibility: permissions.canReadInvoice,
         },
         {
           id: "facility.billing.payments",
           name: t("payments"),
           url: `${baseUrl}/billing/payments`,
+          visibility: permissions.canReadPaymentReconciliation,
         },
         ...pluginBillingLinks.map((l) => ({
           ...l,
@@ -177,6 +185,10 @@ export function FacilityNav({ selectedFacility }: FacilityNavProps) {
     canCreateEncounter,
     canReadEncounter,
     canReadReferral,
+    canReadHealthcareService,
+    canReadAccount,
+    canReadInvoice,
+    canReadPaymentReconciliation,
   } = getPermissions(hasPermission, facility?.permissions ?? []);
   const permissions = {
     canViewAppointments,
@@ -185,6 +197,10 @@ export function FacilityNav({ selectedFacility }: FacilityNavProps) {
     canCreateEncounter,
     canReadEncounter,
     canReadReferral,
+    canReadHealthcareService,
+    canReadAccount,
+    canReadInvoice,
+    canReadPaymentReconciliation,
   };
   return (
     <NavMain

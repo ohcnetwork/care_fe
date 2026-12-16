@@ -211,10 +211,12 @@ test.describe("Invoice List", () => {
     test("should show an empty state when no invoice falls in the selected range", async ({
       page,
     }) => {
+      // Invoices are never dated after today, so this range is empty whatever
+      // history the fixtures seed.
       await page.goto(
         listUrl({
-          created_date_after: getDateQueryParam(41),
-          created_date_before: getDateQueryParam(40),
+          created_date_after: getDateQueryParam(-40),
+          created_date_before: getDateQueryParam(-41),
         }),
       );
 

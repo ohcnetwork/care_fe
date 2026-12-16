@@ -13,15 +13,19 @@
   running-header: patient-running-header(c.patient, l.patient),
 )
 
-#let time-cell(times) = {
+#let time-cell(times, amounts) = {
   let content = if times.len() == 0 {
     text(fill: gray(200), "·")
   } else {
-    stack(spacing: px(2), ..times.map(time => text(size: px(8), weight: "semibold", time)).intersperse(line(length: 70%, stroke: px(0.5) + gray(300))))
+    stack(spacing: px(2), ..times.zip(amounts).map(((time, amount)) => stack(
+      spacing: px(1),
+      text(size: px(8), weight: "semibold", time),
+      ..if amount != "" { (text(size: px(7), fill: gray(600), hyphenate: true, amount),) },
+    )).intersperse(line(length: 70%, stroke: px(0.5) + gray(300))))
   }
   table.cell(
     inset: (y: px(2)),
-    box(width: 100%, height: if times.len() <= 2 { px(28) } else { auto }, align(center + horizon, content)),
+    grid(columns: (0pt, 1fr), align: center + horizon, box(height: px(28)), content),
   )
 }
 
@@ -59,7 +63,7 @@
           text(size: px(8), fill: gray(400), row.orders)
         }
       })),
-      ..row.times.map(time-cell),
+      ..row.times.zip(row.amounts).map(((times, amounts)) => time-cell(times, amounts)),
     )).flatten(),
   )
 })

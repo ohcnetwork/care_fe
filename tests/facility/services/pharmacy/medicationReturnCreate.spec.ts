@@ -1,9 +1,11 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
+import { createAccount } from "tests/helper/billing";
 import { getFieldErrorMessage } from "tests/helper/error";
+import { createTestPatient } from "tests/helper/patient";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -11,8 +13,15 @@ test.describe("Medication return create", () => {
   test("should reject whitespace-only input in required text fields", async ({
     page,
   }) => {
+    // The seeded patients' numbers are in a reserved UK range that phone
+    // search rejects, so search for a patient with a valid +91 number.
+    const patientId = await createTestPatient("Medication Return");
+    // Without an open account, the sheet stops on a warning dialog.
+    await createAccount(getFacilityId(), patientId, {
+      name: faker.finance.accountName(),
+    });
     const response = await page.request.get(
-      `${getApiUrl()}/api/v1/patient/${getPatientId()}/`,
+      `${getApiUrl()}/api/v1/patient/${patientId}/`,
       { headers: getApiHeaders() },
     );
     await expect(response).toBeOK();
