@@ -328,9 +328,12 @@ test.describe("View a patient's appointments and tokens", () => {
       });
 
       await test.step("There is no Appointments tab or Schedule Appointment", async () => {
-        await expect(
-          page.getByRole("tablist").first().getByRole("tab"),
-        ).toHaveText(["Encounters"]);
+        // Nor an Encounters tab: an Administrator cannot list encounters.
+        for (const tab of ["Appointments", "Encounters"]) {
+          await expect(
+            page.getByRole("tab", { name: tab, exact: true }),
+          ).toHaveCount(0);
+        }
         await expect(
           page.getByRole("button", { name: "S Schedule Appointment" }),
         ).toHaveCount(0);

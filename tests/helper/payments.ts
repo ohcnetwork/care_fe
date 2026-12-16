@@ -122,6 +122,45 @@ export async function gotoPaymentPage(
   await gotoWithFormsReady(page, url, ready);
 }
 
+/**
+ * The column of each payment field in the payments table, which stacks the
+ * fields: Account over Issuer Type, "Type · Status" over Method (and Issuer
+ * Type, when the table has no Account column), Date over Payment ID.
+ */
+const PAYMENT_COLUMNS: Record<string, RegExp> = {
+  Account: /^Account/,
+  "Issuer Type": /Issuer Type/,
+  Type: /^Type · Status/,
+  Status: /^Type · Status/,
+  Method: /^Type · Status/,
+  Invoice: /^Invoice/,
+  Date: /^Date/,
+  Amount: /^Amount/,
+};
+
+/**
+ * Asserts that each field of a payment row shows in its column (e.g.
+ * `{ Type: "Advance", Method: "Cash" }`). A payment without an invoice shows
+ * "—" under Invoice.
+ */
+export async function expectPaymentRowCells(
+  table: Locator,
+  row: Locator,
+  cells: Partial<Record<keyof typeof PAYMENT_COLUMNS, string | RegExp>>,
+) {
+  await expect(row).toBeVisible();
+  const headers = (await table.getByRole("columnheader").allTextContents()).map(
+    (header) => header.trim(),
+  );
+  for (const [field, text] of Object.entries(cells)) {
+    const index = headers.findIndex((header) =>
+      PAYMENT_COLUMNS[field].test(header),
+    );
+    expect(index, `column of "${field}" in ${headers.join(", ")}`).not.toBe(-1);
+    await expect(row.getByRole("cell").nth(index), field).toContainText(text!);
+  }
+}
+
 /** Picks the location in the open payment sheet. */
 export async function selectPaymentLocation(
   page: Page,

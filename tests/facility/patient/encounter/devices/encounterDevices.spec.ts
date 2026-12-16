@@ -208,9 +208,10 @@ test.describe("Encounter devices", () => {
       );
       await associate.click();
       await expectAndDismissToast(page, "Encounter already associated");
-      // The sheet stays open on the refusal; close it.
+      // The sheet stays open on the refusal; close it. The Associate button
+      // drops focus while it saves, so focus the sheet before Escape.
       await expect(sheet).toBeVisible();
-      await page.keyboard.press("Escape");
+      await sheet.press("Escape");
       await expect(sheet).toBeHidden();
       await expect(deviceRow(page, device.registered_name)).toHaveCount(1);
     });
@@ -402,7 +403,8 @@ test.describe("Encounter devices as Staff", () => {
         "You do not have permission to associate encounter to this device",
       );
       await expect(sheet).toBeVisible();
-      await page.keyboard.press("Escape");
+      // Focus the sheet: the Associate button dropped it while saving.
+      await sheet.press("Escape");
       await expect(sheet).toBeHidden();
 
       await page.reload();

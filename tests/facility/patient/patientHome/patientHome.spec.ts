@@ -199,9 +199,10 @@ test.describe("Open Patient Home", () => {
       await expect(createEncounterAction(page)).toHaveCount(0);
       await expect(admissionAction(page)).toHaveCount(0);
 
+      // Without can_list_encounter, the Encounters tab is not offered.
       await expect(
         page.getByRole("tab", { name: "Encounters", exact: true }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(encounterListTab(page, "Active")).toHaveCount(0);
       await expect(encounterListTab(page, "Completed")).toHaveCount(0);
       // The patient has an open encounter, but it is not listed.

@@ -1,13 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { getAccount, type SeededAccount } from "tests/helper/billing";
-import {
-  expectRowCells,
-  inr,
-  seedPatientAccount,
-} from "tests/helper/chargeItems";
+import { inr, seedPatientAccount } from "tests/helper/chargeItems";
 import { createLocationHierarchy } from "tests/helper/locations";
 import {
+  expectPaymentRowCells,
   gotoPaymentPage,
   PAYMENT_LOCATION,
   paymentRadio,
@@ -100,7 +97,7 @@ test.describe("Payment Reconciliation", () => {
       ).toContainText(inr(1234));
       await page.getByRole("tab", { name: "Payments" }).click();
       const panel = page.getByRole("tabpanel", { name: "Payments" });
-      await expectRowCells(
+      await expectPaymentRowCells(
         panel.getByRole("table"),
         panel.getByRole("row").filter({ hasText: inr(1234) }),
         {

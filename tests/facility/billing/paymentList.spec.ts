@@ -2,16 +2,16 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { subDays } from "date-fns";
 import { cancelPayment } from "tests/helper/billing";
-import {
-  expectRowCells,
-  inr,
-  seedPatientAccount,
-} from "tests/helper/chargeItems";
+import { inr, seedPatientAccount } from "tests/helper/chargeItems";
 import {
   applyOptionFilter,
   clearSelectedMultiFilter,
 } from "tests/helper/multiFilter";
-import { createPaymentRecord, seedIssuedInvoice } from "tests/helper/payments";
+import {
+  createPaymentRecord,
+  expectPaymentRowCells,
+  seedIssuedInvoice,
+} from "tests/helper/payments";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -86,7 +86,7 @@ test.describe("Find payments", () => {
     await test.step("Payment Type: adjustments are the transfers", async () => {
       await applyOptionFilter(page, /payment type/i, /^adjustment$/i);
       await expect(paymentRows(page)).toHaveCount(1);
-      await expectRowCells(table, paymentRows(page), {
+      await expectPaymentRowCells(table, paymentRows(page), {
         Type: "Incoming Transfer",
         Amount: inr(333),
       });
@@ -96,7 +96,7 @@ test.describe("Find payments", () => {
     await test.step("Payment Status", async () => {
       await applyOptionFilter(page, /payment status/i, /^cancelled$/i);
       await expect(paymentRows(page)).toHaveCount(1);
-      await expectRowCells(table, paymentRows(page), {
+      await expectPaymentRowCells(table, paymentRows(page), {
         Amount: inr(444),
         Status: "Cancelled",
       });
@@ -170,7 +170,7 @@ test.describe("Find payments", () => {
     const creditNote = paymentRows(page).filter({ hasText: inr(-50) });
 
     await test.step("The list shows the invoice payment and the negative credit note", async () => {
-      await expectRowCells(table, invoicePayment, {
+      await expectPaymentRowCells(table, invoicePayment, {
         Account: account.name,
         Invoice: invoice.number,
         Type: "Payment",
@@ -178,9 +178,9 @@ test.describe("Find payments", () => {
         Method: "Cash",
         Status: "Active",
       });
-      await expectRowCells(table, creditNote, {
+      await expectPaymentRowCells(table, creditNote, {
         Account: account.name,
-        Invoice: "",
+        Invoice: "—",
         Amount: inr(-50),
       });
     });

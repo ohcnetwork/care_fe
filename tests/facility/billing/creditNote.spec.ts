@@ -1,11 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createPayment, getAccount } from "tests/helper/billing";
+import { inr, seedPatientAccount } from "tests/helper/chargeItems";
 import {
-  expectRowCells,
-  inr,
-  seedPatientAccount,
-} from "tests/helper/chargeItems";
-import {
+  expectPaymentRowCells,
   gotoPaymentPage,
   paymentRadio,
   selectPaymentLocation,
@@ -87,7 +84,7 @@ test.describe("Record a credit note", () => {
       await expect(accountTotal(page, "Total Paid")).toContainText(inr(700));
       const table = panel.getByRole("table");
       const creditRow = panel.getByRole("row").filter({ hasText: inr(-300) });
-      await expectRowCells(table, creditRow, {
+      await expectPaymentRowCells(table, creditRow, {
         Type: "Advance",
         Method: "Cash",
         Amount: inr(-300),
