@@ -163,7 +163,7 @@ export default function AdminOrganizationView({ id, organizationType }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 md:pt-3">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-md">
           <CareIcon

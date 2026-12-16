@@ -68,31 +68,26 @@ export default function TagConfigList({ facilityId }: TagConfigListProps) {
   };
 
   return (
-    <Page title={t("tag_config")} hideTitleOnPage>
-      <div className="container mx-auto">
-        <div className="mb-4">
-          <h1 className="text-2xl font-bold text-gray-700">
-            {t("tag_config")}
-          </h1>
-          <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-gray-600 text-sm">
-                {t("manage_tag_config_description")}
-              </p>
-            </div>
-            <TagConfigForm
-              title={t("add_tag_config")}
-              facilityId={facilityId}
-              trigger={
-                <Button>
-                  <CareIcon icon="l-plus" className="mr-2" />
-                  {t("add_tag_config")}
-                </Button>
-              }
-            />
-          </div>
-
-          <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
+    <Page
+      title={t("tag_config")}
+      subtitle={t("manage_tag_config_description")}
+      options={
+        <TagConfigForm
+          title={t("add_tag_config")}
+          facilityId={facilityId}
+          trigger={
+            <Button>
+              <CareIcon icon="l-plus" className="mr-2" />
+              {t("add_tag_config")}
+            </Button>
+          }
+        />
+      }
+      className="space-y-4"
+    >
+      <div className="space-y-4">
+        <div>
+          <div className="flex flex-col items-start justify-between gap-4 md:flex-row">
             <div className="w-full md:w-auto">
               <div className="relative w-full md:w-auto">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">

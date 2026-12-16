@@ -222,56 +222,51 @@ export default function RolesIndex() {
   };
 
   return (
-    <Page title={t("roles")} hideTitleOnPage>
+    <Page
+      title={t("roles")}
+      subtitle={t("manage_roles_and_permissions")}
+      options={
+        <Sheet
+          open={selectedRole !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSelectedRole(null);
+            } else {
+              setSelectedRole({
+                id: "",
+                name: "",
+                description: "",
+                permissions: [],
+                is_system: false,
+                contexts: [...DEFAULT_ROLE_CONTEXTS],
+              });
+            }
+          }}
+        >
+          <SheetTrigger asChild>
+            <Button>
+              <CareIcon icon="l-plus" />
+              {t("add_role")}
+            </Button>
+          </SheetTrigger>
+          <SheetContent size="lg" className="overflow-hidden">
+            <SheetHeader>
+              <SheetTitle>
+                {isEditMode ? t("edit_role") : t("add_role")}
+              </SheetTitle>
+              <SheetDescription>
+                {isEditMode
+                  ? t("edit_role_description")
+                  : t("add_role_description")}
+              </SheetDescription>
+            </SheetHeader>
+            <RoleForm role={selectedRole} onSuccess={handleSheetClose} />
+          </SheetContent>
+        </Sheet>
+      }
+      className="space-y-4"
+    >
       <div className="space-y-4">
-        {/* Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{t("roles")}</h1>
-            <p className="text-sm text-gray-500">
-              {t("manage_roles_and_permissions")}
-            </p>
-          </div>
-
-          <Sheet
-            open={selectedRole !== null}
-            onOpenChange={(open) => {
-              if (!open) {
-                setSelectedRole(null);
-              } else {
-                setSelectedRole({
-                  id: "",
-                  name: "",
-                  description: "",
-                  permissions: [],
-                  is_system: false,
-                  contexts: [...DEFAULT_ROLE_CONTEXTS],
-                });
-              }
-            }}
-          >
-            <SheetTrigger asChild>
-              <Button>
-                <CareIcon icon="l-plus" />
-                {t("add_role")}
-              </Button>
-            </SheetTrigger>
-            <SheetContent size="lg" className="overflow-hidden">
-              <SheetHeader>
-                <SheetTitle>
-                  {isEditMode ? t("edit_role") : t("add_role")}
-                </SheetTitle>
-                <SheetDescription>
-                  {isEditMode
-                    ? t("edit_role_description")
-                    : t("add_role_description")}
-                </SheetDescription>
-              </SheetHeader>
-              <RoleForm role={selectedRole} onSuccess={handleSheetClose} />
-            </SheetContent>
-          </Sheet>
-        </div>
-
         {/* Search + Context Filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">

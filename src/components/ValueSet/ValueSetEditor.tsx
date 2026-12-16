@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import Page from "@/components/Common/Page";
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 
 import { navigate } from "@/lib/router/navigate";
@@ -154,33 +157,62 @@ export function ValueSetEditor({
     }
   };
 
-  return (
-    <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
-      {(id && isLoading) ||
-      (initialParentId && isLoadingParent) ||
-      isPermissionLoading ? (
-        <FormSkeleton rows={10} />
-      ) : (
-        <ValueSetForm
-          scope={scope}
-          initialData={existingValueset}
-          initialParent={initialParent}
-          onSubmit={handleSubmit}
-          onCancel={onCancel}
-          onStateChange={onStateChange}
-          isSubmitting={createMutation.isPending || updateMutation.isPending}
-          isReadOnly={!canWrite}
-          accessControl={
-            id && scope.authContext === "facility" ? (
-              <ValueSetOrganizationsField
-                facilityId={scope.facilityId}
-                valuesetId={id}
-                canWrite={canWrite}
-              />
-            ) : undefined
-          }
-        />
-      )}
-    </div>
+  const isFormLoading =
+    (id && isLoading) ||
+    (!!initialParentId && isLoadingParent) ||
+    isPermissionLoading;
+
+  if (isFormLoading) {
+    const skeleton = <FormSkeleton rows={10} />;
+    if (onCancel) {
+      return <div className="mx-auto max-w-5xl py-4">{skeleton}</div>;
+    }
+    return (
+      <Page
+        title={id ? t("edit_value_set") : t("create_valueset")}
+        back={
+          <ButtonHrefLink
+            variant="outline"
+            size="icon"
+            href={scope.basePath}
+            back
+            aria-label={t("valueset_back_to_list")}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </ButtonHrefLink>
+        }
+        className="space-y-6"
+      >
+        {skeleton}
+      </Page>
+    );
+  }
+
+  const editor = (
+    <ValueSetForm
+      scope={scope}
+      initialData={existingValueset}
+      initialParent={initialParent}
+      onSubmit={handleSubmit}
+      onCancel={onCancel}
+      onStateChange={onStateChange}
+      isSubmitting={createMutation.isPending || updateMutation.isPending}
+      isReadOnly={!canWrite}
+      accessControl={
+        id && scope.authContext === "facility" ? (
+          <ValueSetOrganizationsField
+            facilityId={scope.facilityId}
+            valuesetId={id}
+            canWrite={canWrite}
+          />
+        ) : undefined
+      }
+    />
+  );
+
+  return onCancel ? (
+    <div className="mx-auto max-w-5xl py-4">{editor}</div>
+  ) : (
+    editor
   );
 }

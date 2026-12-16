@@ -58,23 +58,18 @@ export function ActionConfigurationList() {
   );
 
   return (
-    <Page title={t("action_configurations")} hideTitleOnPage>
+    <Page
+      title={t("action_configurations")}
+      subtitle={t("action_configurations_description")}
+      options={
+        <ButtonLink to="/admin/actions/new">
+          <Plus className="size-4" />
+          {t("action_configuration_new")}
+        </ButtonLink>
+      }
+      className="space-y-4"
+    >
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">
-              {t("action_configurations")}
-            </h1>
-            <p className="max-w-2xl text-sm text-gray-500">
-              {t("action_configurations_description")}
-            </p>
-          </div>
-          <ButtonLink to="/admin/actions/new">
-            <Plus className="size-4" />
-            {t("action_configuration_new")}
-          </ButtonLink>
-        </div>
-
         {isLoading ? (
           <TableSkeleton count={5} />
         ) : configurations.length === 0 ? (

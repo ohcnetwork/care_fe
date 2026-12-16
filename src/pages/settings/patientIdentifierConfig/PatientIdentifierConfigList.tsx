@@ -155,86 +155,83 @@ export default function PatientIdentifierConfigList({
   };
 
   return (
-    <Page title={t("patient_identifier_config")} hideTitleOnPage>
-      <div className="container mx-auto">
-        <div className="mb-4">
-          <h1 className="text-2xl font-bold text-gray-700">
-            {t("patient_identifier_config")}
-          </h1>
-          <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-gray-600 text-sm">
-                {facilityId
-                  ? t("manage_patient_identifier_config")
-                  : t("manage_instance_patient_identifier_config")}
-              </p>
-            </div>
-            {canWrite && (
-              <Sheet
-                open={!!selectedConfig}
-                onOpenChange={(open) => {
-                  if (!open) {
-                    setSelectedConfig(null);
-                  } else {
-                    setSelectedConfig({
-                      config: {
-                        use: PatientIdentifierUse.usual,
-                        description: "",
-                        system: "",
-                        required: false,
-                        unique: false,
-                        regex: "",
-                        display: "",
-                        auto_maintained: false,
-                        retrieve_config: {
-                          retrieve_with_dob: false,
-                          retrieve_with_year_of_birth: false,
-                          retrieve_with_otp: false,
-                          retrieve_partial_search: false,
-                        },
-                      },
-                      status: PatientIdentifierConfigStatus.draft,
-                      facility: facilityId || undefined,
-                    });
+    <Page
+      title={t("patient_identifier_config")}
+      subtitle={
+        facilityId
+          ? t("manage_patient_identifier_config")
+          : t("manage_instance_patient_identifier_config")
+      }
+      options={
+        canWrite ? (
+          <Sheet
+            open={!!selectedConfig}
+            onOpenChange={(open) => {
+              if (!open) {
+                setSelectedConfig(null);
+              } else {
+                setSelectedConfig({
+                  config: {
+                    use: PatientIdentifierUse.usual,
+                    description: "",
+                    system: "",
+                    required: false,
+                    unique: false,
+                    regex: "",
+                    display: "",
+                    auto_maintained: false,
+                    retrieve_config: {
+                      retrieve_with_dob: false,
+                      retrieve_with_year_of_birth: false,
+                      retrieve_with_otp: false,
+                      retrieve_partial_search: false,
+                    },
+                  },
+                  status: PatientIdentifierConfigStatus.draft,
+                  facility: facilityId || undefined,
+                });
+              }
+            }}
+          >
+            <SheetTrigger asChild>
+              <Button onClick={handleAdd} className="w-full md:w-auto">
+                <CareIcon icon="l-plus" className="mr-2" />
+                {t("add_patient_identifier_config")}
+              </Button>
+            </SheetTrigger>
+            <SheetContent size="md" className="overflow-hidden">
+              <SheetHeader>
+                <SheetTitle>
+                  {selectedConfig && "id" in selectedConfig
+                    ? t("edit_patient_identifier_config")
+                    : t("add_patient_identifier_config")}
+                </SheetTitle>
+                <SheetDescription>
+                  {selectedConfig && "id" in selectedConfig
+                    ? t("manage_patient_identifier_config")
+                    : t("manage_instance_patient_identifier_config")}
+                </SheetDescription>
+              </SheetHeader>
+              <SheetBody>
+                <PatientIdentifierConfigForm
+                  facilityId={facilityId}
+                  configId={
+                    selectedConfig && "id" in selectedConfig
+                      ? selectedConfig.id
+                      : undefined
                   }
-                }}
-              >
-                <SheetTrigger asChild>
-                  <Button onClick={handleAdd} className="w-full md:w-auto">
-                    <CareIcon icon="l-plus" className="mr-2" />
-                    {t("add_patient_identifier_config")}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent size="md" className="overflow-hidden">
-                  <SheetHeader>
-                    <SheetTitle>
-                      {selectedConfig && "id" in selectedConfig
-                        ? t("edit_patient_identifier_config")
-                        : t("add_patient_identifier_config")}
-                    </SheetTitle>
-                    <SheetDescription>
-                      {selectedConfig && "id" in selectedConfig
-                        ? t("manage_patient_identifier_config")
-                        : t("manage_instance_patient_identifier_config")}
-                    </SheetDescription>
-                  </SheetHeader>
-                  <SheetBody>
-                    <PatientIdentifierConfigForm
-                      facilityId={facilityId}
-                      configId={
-                        selectedConfig && "id" in selectedConfig
-                          ? selectedConfig.id
-                          : undefined
-                      }
-                      onSuccess={handleSheetClose}
-                    />
-                  </SheetBody>
-                </SheetContent>
-              </Sheet>
-            )}
-          </div>
-
-          <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
+                  onSuccess={handleSheetClose}
+                />
+              </SheetBody>
+            </SheetContent>
+          </Sheet>
+        ) : undefined
+      }
+      className="space-y-4"
+    >
+      <div className="space-y-4">
+        <div>
+          <div className="flex flex-col items-start justify-between gap-4 md:flex-row">
             <div className="w-full md:w-auto">
               <div className="relative w-full md:w-auto">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">

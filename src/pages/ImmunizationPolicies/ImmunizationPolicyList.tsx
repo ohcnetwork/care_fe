@@ -3,7 +3,6 @@ import { ChevronRight, Plus, Search, Syringe } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import PageHeadTitle from "@/components/Common/PageHeadTitle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +31,7 @@ import {
 import immunizationPolicyApi from "@/types/emr/immunizationPolicy/immunizationPolicyApi";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import Page from "@/components/Common/Page";
 import { useImmunizationPolicyAccess } from "./useImmunizationPolicyAccess";
 import { fetchImmunizationPolicyCatalogue } from "./useImmunizationPolicyOwnership";
 
@@ -139,22 +139,15 @@ export default function ImmunizationPolicyList({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-1 py-4 sm:px-4">
-      <PageHeadTitle title={t("immunization_policies")} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-950">
-            {t("immunization_policies")}
-          </h1>
-          <p className="text-sm text-gray-500">
-            {t(
-              scope.facilityId
-                ? "immunization_policy_facility_list_description"
-                : "immunization_policy_instance_list_description",
-            )}
-          </p>
-        </div>
-        {canWrite && !isAccessLoading && (
+    <Page
+      title={t("immunization_policies")}
+      subtitle={t(
+        scope.facilityId
+          ? "immunization_policy_facility_list_description"
+          : "immunization_policy_instance_list_description",
+      )}
+      options={
+        canWrite && !isAccessLoading ? (
           <ButtonHrefLink
             size="sm"
             className="shrink-0"
@@ -163,9 +156,10 @@ export default function ImmunizationPolicyList({
             <Plus className="size-4" aria-hidden="true" />
             {t("immunization_policy_create_short")}
           </ButtonHrefLink>
-        )}
-      </div>
-
+        ) : undefined
+      }
+      className="space-y-4"
+    >
       {!isAccessLoading && !canRead ? (
         <Alert>
           <AlertDescription>
@@ -390,6 +384,6 @@ export default function ImmunizationPolicyList({
           {!loading && !isError && <Pagination totalCount={data?.count ?? 0} />}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

@@ -315,97 +315,75 @@ export function WorkspaceForm({
   const busy = save.isPending || remove.isPending || accessState.pending;
 
   return (
-    <Page title={title} hideTitleOnPage className="px-0 md:px-0">
-      <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-8">
-        <header className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-3 border-b border-gray-200 bg-white/95 px-1 py-4 backdrop-blur-sm sm:gap-4">
-          <ButtonHrefLink
-            variant="outline"
-            size="icon"
-            className="shrink-0 rounded-lg border-gray-200 shadow-none"
-            disabled={busy}
-            href={returnPath}
-            back
+    <Page
+      title={existing ? existing.name : title}
+      subtitle={t("workspace_editor_description")}
+      back={
+        <ButtonHrefLink
+          variant="outline"
+          size="icon"
+          className="shrink-0"
+          disabled={busy}
+          href={returnPath}
+          back
+          aria-label={t("back")}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+        </ButtonHrefLink>
+      }
+      componentRight={
+        existing?.status ? (
+          <Badge
+            variant={WORKSPACE_STATUS_COLORS[existing.status]}
+            className="shrink-0"
           >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span className="sr-only">{t("back")}</span>
-          </ButtonHrefLink>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="w-full min-w-0 text-lg font-semibold tracking-tight text-gray-950 sm:w-auto sm:text-xl">
-                {title}
-                {existing && (
-                  <>
-                    <span
-                      className="mx-2 hidden font-normal text-gray-300 sm:inline"
-                      aria-hidden="true"
-                    >
-                      /
-                    </span>
-                    <span className="block truncate text-sm font-medium text-gray-600 sm:inline sm:whitespace-normal sm:break-words sm:text-xl sm:font-semibold">
-                      {existing.name}
-                    </span>
-                  </>
-                )}
-              </h1>
-              {!existing && (
-                <Badge
-                  variant="secondary"
-                  className="shrink-0 border-gray-200 bg-gray-50 font-medium text-gray-600"
-                >
-                  {contextLabel[authContext]}
-                </Badge>
-              )}
-              {existing?.status && (
-                <Badge
-                  variant={WORKSPACE_STATUS_COLORS[existing.status]}
-                  className="shrink-0"
-                >
-                  {t(existing.status)}
-                </Badge>
-              )}
-            </div>
-            <p className="mt-1 hidden text-sm leading-5 text-gray-500 sm:block">
-              {t("workspace_editor_description")}
-            </p>
-          </div>
-          <div className="ml-auto flex w-full shrink-0 items-center justify-end gap-4 sm:w-auto">
-            <span
-              className="hidden items-center gap-1.5 text-xs text-gray-500 xl:flex"
-              role="status"
-            >
-              {form.formState.isDirty || !isEditorValid ? (
-                <span
-                  className="size-1.5 rounded-full bg-amber-500"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Check
-                  className="size-3.5 text-primary-700"
-                  aria-hidden="true"
-                />
-              )}
-              {t(
-                form.formState.isDirty || !isEditorValid
-                  ? "workspace_unsaved_changes"
-                  : "no_changes_to_save",
-              )}
-            </span>
-            <Button
-              type="submit"
-              form={formId}
-              disabled={
-                busy ||
-                !isEditorValid ||
-                (!!existing && !form.formState.isDirty)
-              }
-              className="h-10 w-full rounded-lg px-5 shadow-none sm:w-auto"
-            >
-              {save.isPending && <Spinner className="size-4 animate-spin" />}
-              {t(existing ? "save_changes" : "create_workspace")}
-            </Button>
-          </div>
-        </header>
-
+            {t(existing.status)}
+          </Badge>
+        ) : (
+          <Badge
+            variant="secondary"
+            className="shrink-0 border-gray-200 bg-gray-50 font-medium text-gray-600"
+          >
+            {contextLabel[authContext]}
+          </Badge>
+        )
+      }
+      options={
+        <div className="flex w-full shrink-0 items-center justify-end gap-4 sm:w-auto">
+          <span
+            className="hidden items-center gap-1.5 text-xs text-gray-500 xl:flex"
+            role="status"
+          >
+            {form.formState.isDirty || !isEditorValid ? (
+              <span
+                className="size-1.5 rounded-full bg-amber-500"
+                aria-hidden="true"
+              />
+            ) : (
+              <Check className="size-3.5 text-primary-700" aria-hidden="true" />
+            )}
+            {t(
+              form.formState.isDirty || !isEditorValid
+                ? "workspace_unsaved_changes"
+                : "no_changes_to_save",
+            )}
+          </span>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={
+              busy || !isEditorValid || (!!existing && !form.formState.isDirty)
+            }
+            className="h-10 w-full rounded-lg px-5 shadow-none sm:w-auto"
+          >
+            {save.isPending && <Spinner className="size-4 animate-spin" />}
+            {t(existing ? "save_changes" : "create_workspace")}
+          </Button>
+        </div>
+      }
+      className="space-y-6 pb-8"
+    >
+      <div className="space-y-6">
         <Form {...form}>
           <form
             id={formId}

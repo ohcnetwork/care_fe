@@ -26,9 +26,11 @@ import {
 import { Markdown } from "@/components/ui/markdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { CareUIPageTitle } from "@/components/ui/typography";
 
 import BackButton from "@/components/Common/BackButton";
 import { ButtonLink } from "@/components/Common/ButtonLink";
+import Page from "@/components/Common/Page";
 
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
@@ -163,9 +165,7 @@ export function AppDetail({ appId }: { appId: string }) {
           <AppIcon src={iconUrl} size="xl" />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">
-                {name}
-              </h1>
+              <CareUIPageTitle>{name}</CareUIPageTitle>
               {app && isNewApp(app) && <Badge>{t("new")}</Badge>}
               {installedApp && <AppSourceBadge app={installedApp} />}
             </div>
@@ -296,18 +296,20 @@ function PageShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 pt-2 pb-16">
-      <BackButton
-        variant="ghost"
-        size="sm"
-        fallback="/admin/apps"
-        className="-ml-2 text-muted-foreground"
-      >
-        <ArrowLeft />
-        {t("app_store_title")}
-      </BackButton>
-      {children}
-    </div>
+    <Page title={t("app_store_title")} hideTitleOnPage>
+      <div className="mx-auto w-full max-w-6xl space-y-4 pb-8">
+        <BackButton
+          variant="ghost"
+          size="sm"
+          fallback="/admin/apps"
+          className="-ml-2 text-muted-foreground"
+        >
+          <ArrowLeft />
+          {t("app_store_title")}
+        </BackButton>
+        {children}
+      </div>
+    </Page>
   );
 }
 

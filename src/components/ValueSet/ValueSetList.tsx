@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import Page from "@/components/Common/Page";
 import {
   CardGridSkeleton,
   TableSkeleton,
@@ -264,21 +265,11 @@ export function ValueSetList({ scope }: { scope: ValueSetScope }) {
   };
 
   return (
-    <div className="container mx-auto space-y-5 px-4 py-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-950">
-            {t("valuesets")}
-          </h1>
-          {!isFacility && (
-            <p className="mt-1 text-sm text-gray-600">
-              {t("manage_and_view_valuesets")}
-            </p>
-          )}
-        </div>
-
-        {/* The shared catalogue only offers customization, not instance creation. */}
-        {canWrite && (!isFacility || source === "facility") && (
+    <Page
+      title={t("valuesets")}
+      subtitle={!isFacility ? t("manage_and_view_valuesets") : undefined}
+      options={
+        canWrite && (!isFacility || source === "facility") ? (
           <ButtonHrefLink
             className="h-10 shrink-0 sm:h-9"
             href={`${scope.basePath}/create`}
@@ -286,9 +277,10 @@ export function ValueSetList({ scope }: { scope: ValueSetScope }) {
             <PlusIcon className="size-4" aria-hidden="true" />
             {t("create_valueset")}
           </ButtonHrefLink>
-        )}
-      </div>
-
+        ) : undefined
+      }
+      className="space-y-4"
+    >
       <div className="space-y-4">
         {isFacility ? (
           <div className="space-y-3 border-b border-gray-200 pb-4">
@@ -395,9 +387,10 @@ export function ValueSetList({ scope }: { scope: ValueSetScope }) {
           )}
         </div>
       </div>
+
       <RenderTable {...rowsProps} />
       <RenderCard {...rowsProps} />
       <Pagination totalCount={response?.count ?? 0} />
-    </div>
+    </Page>
   );
 }

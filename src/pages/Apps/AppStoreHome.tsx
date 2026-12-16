@@ -34,8 +34,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CareUIPageTitle } from "@/components/ui/typography";
 
+import Page from "@/components/Common/Page";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { appStoreSearch } from "@/lib/router/search/admin";
 import { cn } from "@/lib/utils";
@@ -290,12 +290,10 @@ export function AppStoreHome() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 pt-2 pb-16">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <CareUIPageTitle>{t("app_store_title")}</CareUIPageTitle>
-          <p className="text-muted-foreground">{t("app_store_tagline")}</p>
-        </div>
+    <Page
+      title={t("app_store_title")}
+      subtitle={t("app_store_tagline")}
+      options={
         <Button
           variant="outline"
           className="w-fit"
@@ -304,8 +302,9 @@ export function AppStoreHome() {
           <Plus />
           {t("app_store_add_custom")}
         </Button>
-      </header>
-
+      }
+      className="mx-auto w-full max-w-7xl space-y-4 pb-8"
+    >
       <div className="relative">
         <Search
           aria-hidden
@@ -595,7 +594,7 @@ export function AppStoreHome() {
         onOpenChange={setIsAddOpen}
         installedSlugs={installedSlugs}
       />
-    </div>
+    </Page>
   );
 }
 

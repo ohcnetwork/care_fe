@@ -49,11 +49,11 @@ export function PermissionsIndex() {
   );
 
   return (
-    <Page title={t("roles")}>
-      <p className="text-gray-600 px-3 mb-3 md:px-0">
-        {t("manage_and_view_roles")}
-      </p>
-
+    <Page
+      title={t("roles")}
+      subtitle={t("manage_and_view_roles")}
+      className="space-y-4"
+    >
       <div className="overflow-auto h-[calc(100vh-12rem)] md:h-[calc(100vh-9rem)]">
         <div className="relative w-full p-1">
           <table className="w-full caption-bottom text-sm rounded-lg shadow-md z-20">

@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 
+import Page from "@/components/Common/Page";
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 
 import { questionnaireKeys } from "@/components/QuestionnaireV2/queryKeys";
@@ -129,14 +130,18 @@ export function QuestionnaireCreatePage({
   };
 
   if (isPermissionLoading) {
-    return <FormSkeleton rows={10} />;
+    return (
+      <div className="py-4">
+        <FormSkeleton rows={10} />
+      </div>
+    );
   }
 
   // The whole page is a mutation surface — deep links without write access
   // get a denied state instead of a form whose submit can only 403.
   if (!canWrite) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 py-4">
         <Alert variant="destructive">
           <AlertTitle>{t("error")}</AlertTitle>
           <AlertDescription>{t("permission_denied")}</AlertDescription>
@@ -150,42 +155,51 @@ export function QuestionnaireCreatePage({
   }
 
   return (
-    <div className="space-y-4">
-      <Button
-        variant="outline"
-        size="xs"
-        onClick={() => goBack(scope.basePath)}
-      >
-        <ArrowLeft className="size-4" />
-        {t("back")}
-      </Button>
-
+    <Page
+      title={t("create_questionnaire")}
+      back={
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => goBack(scope.basePath)}
+          aria-label={t("back")}
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+      }
+      componentRight={
+        <Badge variant="outline" className="uppercase">
+          {t(scope.authContext)}
+        </Badge>
+      }
+      options={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => goBack(scope.basePath)}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="questionnaire-create-form"
+            disabled={isPending}
+          >
+            <Check className="mr-2 size-4" />
+            {t("save_form")}
+          </Button>
+        </>
+      }
+      className="space-y-4"
+    >
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-gray-900">
-                {t("create_questionnaire")}
-              </h1>
-              <Badge variant="outline" className="uppercase">
-                {t(scope.authContext)}
-              </Badge>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => goBack(scope.basePath)}
-              >
-                {t("cancel")}
-              </Button>
-              <Button type="submit" disabled={isPending}>
-                <Check className="mr-2 size-4" />
-                {t("save_form")}
-              </Button>
-            </div>
-          </div>
-
+        <form
+          id="questionnaire-create-form"
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-4"
+        >
           <div className="grid gap-4 md:grid-cols-[1fr_280px] md:gap-6">
             <div className="space-y-4">
               <BasicInformationCard form={form} canWrite />
@@ -256,6 +270,6 @@ export function QuestionnaireCreatePage({
           </div>
         </form>
       </Form>
-    </div>
+    </Page>
   );
 }

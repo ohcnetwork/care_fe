@@ -27,7 +27,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import {
   ImmunizationPolicyRead,
@@ -195,11 +194,54 @@ function ImmunizationPolicyEditor({
   const unknownScope = !!existing && ownership === "unknown";
 
   return (
-    <Page title={title} hideTitleOnPage>
+    <Page
+      title={title}
+      subtitle={t("immunization_policy_editor_hint")}
+      back={
+        <ButtonHrefLink
+          variant="outline"
+          size="icon"
+          href={scope.basePath}
+          back
+          aria-label={t("back")}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+        </ButtonHrefLink>
+      }
+      componentRight={
+        <Badge variant="outline" size="xs">
+          {t(`immunization_scope_${ownership}`)}
+        </Badge>
+      }
+      options={
+        canEdit ? (
+          <div className="flex shrink-0 items-center gap-3">
+            {isDirty && (
+              <span className="text-xs text-gray-500">
+                {t("immunization_unsaved")}
+              </span>
+            )}
+            <Button
+              type="submit"
+              form="immunization-policy-form"
+              disabled={isPending || (!!existing && !isDirty)}
+              className="ml-auto h-10 sm:ml-0"
+            >
+              {isPending && (
+                <Spinner className="size-4 animate-spin" aria-hidden="true" />
+              )}
+              {t("immunization_policy_save")}
+            </Button>
+          </div>
+        ) : undefined
+      }
+      className="space-y-6"
+    >
       <Form {...form}>
         <form
+          id="immunization-policy-form"
           noValidate
-          className="mx-auto max-w-6xl space-y-6 pb-8"
+          className="w-full space-y-6 pb-8"
           onSubmit={form.handleSubmit((values) => {
             if (!canEdit || isPending) return;
             if (existing) update.mutate(values);
@@ -207,54 +249,6 @@ function ImmunizationPolicyEditor({
               create.mutate({ ...values, facility: scope.facilityId ?? null });
           })}
         >
-          <header className="space-y-4 border-b border-gray-200 pb-5">
-            <HrefLink
-              href={scope.basePath}
-              back
-              className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900"
-            >
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
-              {t("immunization_policies")}
-            </HrefLink>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="break-words text-2xl font-semibold tracking-tight text-gray-950">
-                    {title}
-                  </h1>
-                  <Badge variant="outline" size="xs">
-                    {t(`immunization_scope_${ownership}`)}
-                  </Badge>
-                </div>
-                <p className="text-sm text-gray-500">
-                  {t("immunization_policy_editor_hint")}
-                </p>
-              </div>
-              {canEdit && (
-                <div className="flex shrink-0 items-center gap-3">
-                  {isDirty && (
-                    <span className="text-xs text-gray-500">
-                      {t("immunization_unsaved")}
-                    </span>
-                  )}
-                  <Button
-                    type="submit"
-                    disabled={isPending || (!!existing && !isDirty)}
-                    className="ml-auto h-10 sm:ml-0"
-                  >
-                    {isPending && (
-                      <Spinner
-                        className="size-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {t("immunization_policy_save")}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </header>
-
           {!canEdit && (
             <Alert>
               <AlertTitle>{t("read_only")}</AlertTitle>

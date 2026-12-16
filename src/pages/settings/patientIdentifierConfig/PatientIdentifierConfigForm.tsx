@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info, Loader } from "lucide-react";
+import { ArrowLeft, Info, Loader } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -31,6 +31,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+
+import BackButton from "@/components/Common/BackButton";
+import Page from "@/components/Common/Page";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
@@ -76,7 +79,7 @@ export default function PatientIdentifierConfigForm({
               return false;
             }
           },
-          { message: t("invalid_regex") },
+          { error: t("invalid_regex") },
         ),
         display: z.string().trim().min(1, t("field_required")),
         default_value: z.string().trim().optional().nullable(),
@@ -178,7 +181,7 @@ export default function PatientIdentifierConfigForm({
     }
   }
 
-  return (
+  const formContent = (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)}>
         {isLoading ? (
@@ -628,5 +631,30 @@ export default function PatientIdentifierConfigForm({
         )}
       </form>
     </Form>
+  );
+
+  if (onSuccess) {
+    return formContent;
+  }
+
+  const title = t(
+    configId
+      ? "edit_patient_identifier_config"
+      : "add_patient_identifier_config",
+  );
+
+  return (
+    <Page
+      title={title}
+      back={
+        <BackButton variant="outline" size="icon" aria-label={t("back")}>
+          <ArrowLeft className="size-4" />
+          <span className="sr-only">{t("back")}</span>
+        </BackButton>
+      }
+      className="space-y-4"
+    >
+      <div className="space-y-4">{formContent}</div>
+    </Page>
   );
 }
