@@ -141,8 +141,11 @@ export const PERMISSION_WRITE_SPECIMEN = "can_write_specimen";
 // Payment Reconciliation Permissions
 export const PERMISSION_WRITE_PAYMENT_RECONCILIATION =
   "can_write_payment_reconciliation";
+export const PERMISSION_READ_PAYMENT_RECONCILIATION =
+  "can_read_payment_reconciliation";
 
 // Invoice Permissions
+export const PERMISSION_READ_INVOICE = "can_read_invoice";
 export const PERMISSION_MANAGE_LOCKED_INVOICE =
   "can_manage_locked_invoice_in_facility";
 
@@ -351,7 +354,11 @@ export interface Permissions {
 
   /** Permission slug: "can_write_payment_reconciliation" */
   canWritePaymentReconciliation: boolean;
+  /** Permission slug: "can_read_payment_reconciliation" */
+  canReadPaymentReconciliation: boolean;
 
+  /** Permission slug: "can_read_invoice" */
+  canReadInvoice: boolean;
   /** Permission slug: "can_manage_locked_invoice_in_facility" */
   canManageLockedInvoice: boolean;
 }
@@ -639,8 +646,13 @@ export function getPermissions(
       PERMISSION_WRITE_PAYMENT_RECONCILIATION,
       permissions,
     ),
+    canReadPaymentReconciliation: hasPermission(
+      PERMISSION_READ_PAYMENT_RECONCILIATION,
+      permissions,
+    ),
 
     // Invoice
+    canReadInvoice: hasPermission(PERMISSION_READ_INVOICE, permissions),
     canManageLockedInvoice: hasPermission(
       PERMISSION_MANAGE_LOCKED_INVOICE,
       permissions,

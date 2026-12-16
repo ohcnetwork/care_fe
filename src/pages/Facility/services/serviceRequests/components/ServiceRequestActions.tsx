@@ -76,7 +76,7 @@ export function ServiceRequestActions({
   return (
     // Placed on the header's grid: on phones the report button takes its own row
     <div className="contents">
-      {hasFinalizedReport && request.encounter && (
+      {hasFinalizedReport && (
         <ButtonLink
           variant="primary"
           className="col-span-2 row-start-2 w-full sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:w-auto"

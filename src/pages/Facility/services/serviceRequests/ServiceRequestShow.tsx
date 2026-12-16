@@ -1,4 +1,3 @@
-import { getServiceRequestPatient } from "@/types/emr/serviceRequest/context";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -80,7 +79,7 @@ export default function ServiceRequestShow({
     });
 
   const hasResultsSection =
-    request?.encounter && activityDefinition
+    request && activityDefinition
       ? getDiagnosticReportCreationState({
           activityDefinition,
           specimens: request.specimens || [],
@@ -103,7 +102,7 @@ export default function ServiceRequestShow({
     {
       id: SERVICE_REQUEST_REPORT_SECTION_IDS.review,
       label: t("review"),
-      show: !!request?.encounter && !!request.diagnostic_reports.length,
+      show: !!request?.diagnostic_reports.length,
     },
   ].filter((section) => section.show);
 
@@ -222,25 +221,17 @@ export default function ServiceRequestShow({
                 <ArrowLeft />
                 {t("back")}
               </BackButton>
-              {request.encounter ? (
-                <PatientHeader
-                  patient={request.encounter.patient}
-                  facilityId={facilityId}
-                  variant="encounter"
-                  className="w-full min-w-0 sm:w-auto sm:flex-1"
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {t("service_request_patient_unavailable")}
-                </p>
-              )}
-            </div>
-            {request.encounter && (
-              <ServiceRequestEncounter
-                encounter={request.encounter}
+              <PatientHeader
+                patient={request.encounter.patient}
                 facilityId={facilityId}
+                variant="encounter"
+                className="w-full min-w-0 sm:w-auto sm:flex-1"
               />
-            )}
+            </div>
+            <ServiceRequestEncounter
+              encounter={request.encounter}
+              facilityId={facilityId}
+            />
           </div>
 
           {mobileSections.length > 1 && (
@@ -286,8 +277,8 @@ export default function ServiceRequestShow({
                 __name="ServiceRequestActions"
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}
-                patientId={getServiceRequestPatient(request)?.id}
-                readOnly={disableEdit || !request.encounter}
+                patientId={request.encounter.patient.id}
+                readOnly={disableEdit}
               />
             </div>
 
@@ -304,7 +295,7 @@ export default function ServiceRequestShow({
                 requirements={specimenRequirements}
                 facilityId={facilityId}
                 serviceRequestId={serviceRequestId}
-                disableEdit={disableEdit || !request.encounter}
+                disableEdit={disableEdit}
               />
             </div>
 

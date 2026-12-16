@@ -1,9 +1,9 @@
 import { Toolbar } from "@base-ui/react/toolbar";
-import { activeEditor$, readOnly$ } from "@mdxeditor/editor";
-import { useCellValue } from "@mdxeditor/gurx";
+import { activeEditor$, currentSelection$, readOnly$ } from "@mdxeditor/editor";
+import { useCellValues, useRealm } from "@mdxeditor/gurx";
 import {
-  $getSelection,
-  $isRangeSelection,
+  $createRangeSelectionFromDom,
+  $getNodeByKey,
   $setSelection,
   type RangeSelection,
 } from "lexical";
@@ -24,12 +24,13 @@ import { isReportImage } from "@/Utils/reportImage";
 
 // The small and wide toolbars coexist in the DOM, so insert exactly once.
 export function useIncomingReportImage() {
-  const editor = useCellValue(activeEditor$);
+  const [editor, readOnly] = useCellValues(activeEditor$, readOnly$);
   const context = useContext(ReportImageContext);
   const inserted = useRef<string | null>(null);
   useEffect(() => {
     const incoming = context?.incoming;
     if (
+      readOnly ||
       !editor?.isEditable() ||
       !incoming ||
       incoming.reportId !== context?.reportId ||
@@ -51,16 +52,42 @@ export function useIncomingReportImage() {
       },
     );
     context.acknowledge?.();
-  }, [context, editor]);
+  }, [context, editor, readOnly]);
 }
 
-export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
+interface ReportImagePickerProps {
+  compact?: boolean;
+}
+
+export function ReportImagePicker({ compact = false }: ReportImagePickerProps) {
   const { t } = useTranslation();
-  const editor = useCellValue(activeEditor$);
+  const [editor, readOnly] = useCellValues(activeEditor$, readOnly$);
+  const realm = useRealm();
   const context = useContext(ReportImageContext);
-  const readOnly = useCellValue(readOnly$);
   const [open, setOpen] = useState(false);
   const caret = useRef<RangeSelection | null>(null);
+  function captureCaret() {
+    // On rapid keyboard navigation, the DOM caret can move before Lexical
+    // receives selectionchange. After blur MDXEditor keeps the last text range.
+    const root = editor?.getRootElement();
+    const selection = root?.ownerDocument.getSelection();
+    if (
+      editor &&
+      root &&
+      selection &&
+      root.contains(selection.anchorNode) &&
+      root.contains(selection.focusNode)
+    ) {
+      return editor.read(() => $createRangeSelectionFromDom(selection, editor));
+    }
+    return realm.getValue(currentSelection$)?.clone() ?? null;
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    caret.current = nextOpen ? captureCaret() : null;
+    setOpen(nextOpen);
+  }
+
   if (!context?.files || readOnly) return null;
   const files = context.files.filter((file) =>
     isReportImage(file, context.reportId),
@@ -68,7 +95,7 @@ export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
   // Preserve the single-row editing controls on phones with no images.
   if (compact && !files.length) return null;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger
         render={
           <Toolbar.Button
@@ -79,15 +106,7 @@ export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
           compact ? "size-11 min-w-11 p-0" : "h-8 gap-1.5 px-2 text-sm"
         }
         aria-label={t("report_image.insert")}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          editor?.getEditorState().read(() => {
-            const selection = $getSelection();
-            caret.current = $isRangeSelection(selection)
-              ? selection.clone()
-              : null;
-          });
-        }}
+        onMouseDown={(event) => event.preventDefault()}
       >
         <ImagePlus className="size-4" />
         {!compact && t("report_image.insert")}
@@ -122,11 +141,16 @@ export function ReportImagePicker({ compact = false }: { compact?: boolean }) {
                 onClick={() => {
                   if (!editor || !editor.isEditable()) return;
                   const range = caret.current;
-                  caret.current = null;
-                  setOpen(false);
+                  handleOpenChange(false);
                   editor.update(
                     () => {
-                      if (range) $setSelection(range);
+                      if (
+                        range &&
+                        $getNodeByKey(range.anchor.key) &&
+                        $getNodeByKey(range.focus.key)
+                      ) {
+                        $setSelection(range);
+                      }
                       $insertReportImage(file.id, file.name);
                     },
                     {

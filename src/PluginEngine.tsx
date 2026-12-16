@@ -17,6 +17,7 @@ import ErrorBoundary from "@/components/Common/ErrorBoundary";
 import Loading from "@/components/Common/Loading";
 import { PluginErrorBoundary } from "@/components/Common/PluginErrorBoundary";
 import { registerQuestionGroup } from "@/components/QuestionnaireV2/groups/registry";
+import { setPluginTranslations } from "@/i18n";
 import { addOverride } from "@/lib/override";
 import { PlugConfig, PlugConfigMeta } from "@/types/plugConfig";
 import plugConfigApi from "@/types/plugConfig/plugConfigApi";
@@ -84,6 +85,10 @@ export default function PluginEngine({
     () => mergePlugConfigs(enabledPlugins?.configs ?? []),
     [enabledPlugins?.configs],
   );
+
+  useEffect(() => {
+    setPluginTranslations(resolvedPlugins);
+  }, [resolvedPlugins]);
 
   const pluginsQuery = useQueries({
     queries: resolvedPlugins.map((config) => ({
