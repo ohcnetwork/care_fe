@@ -1,6 +1,7 @@
 import { Spinner } from "@/components/ui/spinner";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -51,6 +52,7 @@ interface Props {
   availability?: ReferralAvailabilityRetrieve;
   onSaved: () => void;
   onCancel: () => void;
+  onDelete?: () => void;
 }
 
 export function ReferralAvailabilityForm({
@@ -58,6 +60,7 @@ export function ReferralAvailabilityForm({
   availability,
   onSaved,
   onCancel,
+  onDelete,
 }: Props) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -349,7 +352,19 @@ export function ReferralAvailabilityForm({
             />
           </FieldSet>
 
-          <div className="mt-6 flex justify-end gap-3 border-t pt-4">
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+            {availability && onDelete && (
+              <Button
+                type="button"
+                variant="destructive"
+                className="sm:mr-auto"
+                onClick={onDelete}
+                disabled={isPending}
+              >
+                <Trash2 className="size-4" />
+                {t("delete")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -358,11 +373,7 @@ export function ReferralAvailabilityForm({
             >
               {t("cancel")}
             </Button>
-            <Button
-              type="submit"
-              disabled={isPending}
-              className="flex-1 sm:flex-none"
-            >
+            <Button type="submit" disabled={isPending}>
               {isPending && <Spinner className="size-4 animate-spin" />}
               {t(availability ? "save" : "referral_create_availability")}
             </Button>
