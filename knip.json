@@ -26,7 +26,8 @@
     "tests/fixtures/date-range-picker/main.tsx",
     "tests/fixtures/date-picker-single/main.tsx",
     "tests/fixtures/diagnosis-order/main.tsx",
-    "tests/fixtures/rich-text-editor/main.tsx"
+    "tests/fixtures/rich-text-editor/main.tsx",
+    "tests/fixtures/payment-detail/main.tsx"
   ],
   "ignoreUnresolved": ["__federation__"],
   "ignoreDependencies": ["workbox-core", "workbox-precaching", "pdfjs-dist"]

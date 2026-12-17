@@ -304,12 +304,25 @@ test.describe("Account Transfer Payment", () => {
     await outgoingRow.getByRole("link", { name: /view/i }).click();
     await page.waitForURL(/\/billing\/payments\//);
 
-    // Verify payment detail page for outgoing transfer. Wait for text that
-    // only the detail page has: the previous page can stay on screen until
-    // the new route has loaded.
+    // Verify payment detail page for outgoing transfer. It reads "from account →
+    // to account": this account by name, the other by its ID, both linking to
+    // the account. Wait for the link first, which only the detail page has:
+    // the previous page can stay on screen until the new route has loaded.
+    const outgoingOther = page.getByRole("link", {
+      name: targetAccount.id,
+      exact: true,
+    });
+    await expect(outgoingOther).toBeVisible();
+    await expect(outgoingOther).toHaveAttribute(
+      "href",
+      new RegExp(`/billing/account/${targetAccount.id}$`),
+    );
     await expect(
-      page.getByText(`Transferred to account ${targetAccount.id}`),
-    ).toBeVisible();
+      page.getByRole("link", { name: sourceAccount.name, exact: true }),
+    ).toHaveAttribute(
+      "href",
+      new RegExp(`/billing/account/${sourceAccount.id}$`),
+    );
     await expect(page.getByText("Outgoing Transfer").first()).toBeVisible();
     await expect(page.getByText("Cash").first()).toBeVisible();
     await expect(page.getByText("Active")).toBeVisible();
@@ -328,12 +341,25 @@ test.describe("Account Transfer Payment", () => {
     await incomingRow.getByRole("link", { name: /view/i }).click();
     await page.waitForURL(/\/billing\/payments\//);
 
-    // Verify payment detail page for incoming transfer. Wait for text that
-    // only the detail page has: the previous page can stay on screen until
-    // the new route has loaded.
+    // Verify payment detail page for incoming transfer. It reads "from account →
+    // to account": this account by name, the other by its ID, both linking to
+    // the account. Wait for the link first, which only the detail page has:
+    // the previous page can stay on screen until the new route has loaded.
+    const incomingOther = page.getByRole("link", {
+      name: sourceAccount.id,
+      exact: true,
+    });
+    await expect(incomingOther).toBeVisible();
+    await expect(incomingOther).toHaveAttribute(
+      "href",
+      new RegExp(`/billing/account/${sourceAccount.id}$`),
+    );
     await expect(
-      page.getByText(`Transferred from account ${sourceAccount.id}`),
-    ).toBeVisible();
+      page.getByRole("link", { name: targetAccount.name, exact: true }),
+    ).toHaveAttribute(
+      "href",
+      new RegExp(`/billing/account/${targetAccount.id}$`),
+    );
     await expect(page.getByText("Incoming Transfer").first()).toBeVisible();
     await expect(page.getByText("Cash").first()).toBeVisible();
     await expect(page.getByText("Active")).toBeVisible();
