@@ -11,7 +11,12 @@ const careTeamDialog = (page: Page) =>
 
 const openCareTeamDialog = async (page: Page) => {
   await page.getByRole("tab", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "Manage Care Team" }).click();
+  // The page also renders an sr-only "Manage Care Team" button as its
+  // keyboard-shortcut target; click the one in the Actions tab.
+  await page
+    .getByRole("tabpanel", { name: "Actions", exact: true })
+    .getByRole("button", { name: "Manage Care Team" })
+    .click();
   await expect(careTeamDialog(page)).toBeVisible();
 };
 
