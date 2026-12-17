@@ -38,7 +38,7 @@ import {
 } from "@/types/scheduling/schedule";
 import mutate from "@/Utils/request/mutate";
 
-import { formatClinicDateTime } from "./appointmentUtils";
+import { formatDateTime } from "@/Utils/utils";
 import { AppointmentTicket } from "./components/AppointmentTicket";
 import { VisitRecords } from "./components/VisitRecords";
 import { RecordFallback, RecordPage } from "./records/RecordPage";
@@ -94,10 +94,10 @@ function CancelAppointmentDialog({
         <div className="mx-6 mb-6 flex items-center gap-3 rounded-xl border bg-muted/30 p-3">
           <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-lg border bg-card py-1.5 shadow-xs">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {formatClinicDateTime(start, "MMM")}
+              {formatDateTime(start, "MMM")}
             </span>
             <span className="text-lg font-bold leading-none tabular-nums">
-              {formatClinicDateTime(start, "dd")}
+              {formatDateTime(start, "dd")}
             </span>
           </div>
           <div className="min-w-0 text-sm">
@@ -105,7 +105,7 @@ function CancelAppointmentDialog({
               {formatScheduleResourceName(appointment)}
             </p>
             <p className="text-muted-foreground">
-              {formatClinicDateTime(start, "EEE, d MMM · hh:mm aaa")}
+              {formatDateTime(start, "EEE, d MMM · hh:mm aaa")}
             </p>
             <p className="truncate text-muted-foreground">
               {appointment.facility.name}
@@ -190,7 +190,7 @@ export default function PatientAppointment({
           </h1>
           <p className="text-sm text-muted-foreground">
             {[
-              formatClinicDateTime(start, "EEE, d MMM yyyy"),
+              formatDateTime(start, "EEE, d MMM yyyy"),
               appointment.facility?.name,
             ]
               .filter(Boolean)

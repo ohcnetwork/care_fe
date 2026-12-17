@@ -33,18 +33,6 @@ const parseJson = (value?: string) => {
   }
 };
 
-const DEFAULT_SCHEDULING_TIME_ZONE = "Asia/Kolkata";
-
-function schedulingTimeZoneFromEnv(value: string | undefined): string {
-  if (!value) return DEFAULT_SCHEDULING_TIME_ZONE;
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone: value });
-    return value;
-  } catch {
-    return DEFAULT_SCHEDULING_TIME_ZONE;
-  }
-}
-
 interface ILogo {
   light: string;
   dark: string;
@@ -152,11 +140,6 @@ const careConfig = {
     useAvailabilityStatsAPI: booleanFromString(
       env.REACT_APPOINTMENTS_USE_AVAILABILITY_STATS_API,
       true,
-    ),
-
-    /** IANA timezone for appointment filters and slot display until facility TZ exists on API. */
-    schedulingTimeZone: schedulingTimeZoneFromEnv(
-      env.REACT_APPOINTMENTS_SCHEDULING_TIMEZONE,
     ),
   },
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { areIntervalsOverlapping } from "date-fns";
+import { areIntervalsOverlapping, format } from "date-fns";
 import { CircleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,11 +22,6 @@ import { DenseTitle, Muted } from "@/components/ui/typography";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
 
 import {
-  formatSchedulingTimeRange,
-  getAppointmentsSchedulingTimeZone,
-  getClinicTodayYmd,
-} from "@/pages/Appointments/schedulingTimeZone";
-import {
   Appointment,
   APPOINTMENT_STATUS_COLORS,
   formatScheduleResourceName,
@@ -35,7 +30,7 @@ import {
 } from "@/types/scheduling/schedule";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
-import { formatDateTimeInZone } from "@/Utils/utils";
+import { dateQueryString } from "@/Utils/utils";
 
 const PAGE_SIZE = 5;
 
@@ -55,7 +50,7 @@ export function PatientUpcomingAppointments({
 }: PatientUpcomingAppointmentsProps) {
   const { t } = useTranslation();
   const headingId = useId();
-  const today = getClinicTodayYmd();
+  const today = dateQueryString(new Date());
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Fetches every upcoming appointment (the backend caps a patient at
@@ -158,14 +153,11 @@ function UpcomingAppointmentItem({
       <ItemContent className="min-w-0">
         {/* Inline text, so a narrow row wraps before the time range, not in it. */}
         <ItemTitle className="line-clamp-none block">
-          {formatDateTimeInZone(
-            start_datetime,
-            getAppointmentsSchedulingTimeZone(),
-            "EEE, dd MMM yyyy",
-          )}
+          {format(start_datetime, "EEE, dd MMM yyyy")}
           {" · "}
           <span className="whitespace-nowrap">
-            {formatSchedulingTimeRange(start_datetime, end_datetime, "hh:mm a")}
+            {format(start_datetime, "hh:mm a")} –{" "}
+            {format(end_datetime, "hh:mm a")}
           </span>
         </ItemTitle>
         <ItemDescription className="break-words">

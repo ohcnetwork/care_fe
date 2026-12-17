@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { differenceInMinutes } from "date-fns";
+import { differenceInMinutes, format } from "date-fns";
 import { CalendarDays, CalendarOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -26,18 +26,13 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { formatDateTimeInZone } from "@/Utils/utils";
+import { dateQueryString } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
-import {
-  formatSchedulingTimeRange,
-  getAppointmentsSchedulingTimeZone,
-  getClinicTodayYmd,
-} from "@/pages/Appointments/schedulingTimeZone";
 
 interface BookingsListProps {
   patientId: string;
@@ -51,8 +46,7 @@ export const BookingsList = ({
   appointmentQueryParams,
 }: BookingsListProps) => {
   const { t } = useTranslation();
-  const schedulingTimeZone = getAppointmentsSchedulingTimeZone();
-  const clinicToday = getClinicTodayYmd();
+  const today = new Date();
   const appointmentSearch = appointmentQueryParams?.referralId
     ? Object.fromEntries(
         Object.entries(appointmentQueryParams).filter(
@@ -75,8 +69,7 @@ export const BookingsList = ({
               facilityId={facilityId}
               appointmentSearch={appointmentSearch}
               statuses={UpcomingAppointmentStatuses}
-              schedulingTimeZone={schedulingTimeZone}
-              date_after={clinicToday}
+              date_after={today}
             />
           </TabsContent>
           <TabsContent value="past" className="space-y-4 ">
@@ -85,8 +78,7 @@ export const BookingsList = ({
               facilityId={facilityId}
               appointmentSearch={appointmentSearch}
               statuses={PastAppointmentStatuses}
-              schedulingTimeZone={schedulingTimeZone}
-              date_before={clinicToday}
+              date_before={today}
             />
           </TabsContent>
           <TabsContent value="cancelled" className="space-y-4 overflow-x-auto">
@@ -95,7 +87,6 @@ export const BookingsList = ({
               facilityId={facilityId}
               appointmentSearch={appointmentSearch}
               statuses={CancelledAppointmentStatuses}
-              schedulingTimeZone={schedulingTimeZone}
             />
           </TabsContent>
         </div>
@@ -109,13 +100,11 @@ const AppointmentCard = ({
   patientId,
   showFacilityInfo,
   appointmentSearch,
-  schedulingTimeZone,
 }: {
   appointment: Appointment;
   patientId: string;
   showFacilityInfo: boolean;
   appointmentSearch?: Record<string, string>;
-  schedulingTimeZone: string;
 }) => {
   const { t } = useTranslation();
 
@@ -125,11 +114,7 @@ const AppointmentCard = ({
         <div className="flex flex-row gap-6">
           <div className="flex flex-col">
             <span className="font-medium text-gray-950">
-              {formatDateTimeInZone(
-                appointment.token_slot.start_datetime,
-                schedulingTimeZone,
-                "EEE, dd MMM",
-              )}
+              {format(appointment.token_slot.start_datetime, "EEE, dd MMM")}
             </span>
             <span className="text-sm text-gray-600 font-medium">
               {appointment.token_slot.availability.name}
@@ -137,12 +122,8 @@ const AppointmentCard = ({
           </div>
           <div className="flex flex-col">
             <span className="font-medium text-gray-950">
-              {formatSchedulingTimeRange(
-                appointment.token_slot.start_datetime,
-                appointment.token_slot.end_datetime,
-                "hh:mm a",
-                schedulingTimeZone,
-              )}
+              {format(appointment.token_slot.start_datetime, "hh:mm a")} -{" "}
+              {format(appointment.token_slot.end_datetime, "hh:mm a")}
             </span>
             <span className="text-sm text-gray-600 font-medium">
               {t("duration")}:{" "}
@@ -197,13 +178,11 @@ const AppointmentTable = ({
   patientId,
   showFacilityInfo,
   appointmentSearch,
-  schedulingTimeZone,
 }: {
   appointments: Appointment[];
   patientId: string;
   showFacilityInfo: boolean;
   appointmentSearch?: Record<string, string>;
-  schedulingTimeZone: string;
 }) => {
   const { t } = useTranslation();
 
@@ -244,9 +223,8 @@ const AppointmentTable = ({
                   <CalendarDays size={16} className="mt-1" />
                   <div className="flex flex-col">
                     <span className="font-medium text-gray-950">
-                      {formatDateTimeInZone(
+                      {format(
                         appointment.token_slot.start_datetime,
-                        schedulingTimeZone,
                         "EEE, dd MMM",
                       )}
                     </span>
@@ -260,12 +238,8 @@ const AppointmentTable = ({
               <TableCell>
                 <div className="flex flex-col">
                   <span className="font-medium text-gray-950">
-                    {formatSchedulingTimeRange(
-                      appointment.token_slot.start_datetime,
-                      appointment.token_slot.end_datetime,
-                      "hh:mm a",
-                      schedulingTimeZone,
-                    )}
+                    {format(appointment.token_slot.start_datetime, "hh:mm a")} -{" "}
+                    {format(appointment.token_slot.end_datetime, "hh:mm a")}
                   </span>
                   <span className="text-sm text-gray-600 font-medium">
                     {t("duration")}:{" "}
@@ -329,7 +303,6 @@ export const BookingListContent = ({
   patientId,
   facilityId,
   statuses,
-  schedulingTimeZone,
   date_after,
   date_before,
   appointmentSearch,
@@ -337,9 +310,8 @@ export const BookingListContent = ({
   patientId: string;
   facilityId?: string;
   statuses?: readonly AppointmentStatus[];
-  schedulingTimeZone: string;
-  date_after?: string;
-  date_before?: string;
+  date_after?: Date;
+  date_before?: Date;
   appointmentSearch?: Record<string, string>;
 }) => {
   const { t } = useTranslation();
@@ -356,8 +328,8 @@ export const BookingListContent = ({
       pathParams: { patientId },
       queryParams: {
         facility: facilityId,
-        ...(date_after && { date_after }),
-        ...(date_before && { date_before }),
+        ...(date_after && { date_after: dateQueryString(date_after) }),
+        ...(date_before && { date_before: dateQueryString(date_before) }),
         status: statuses?.join(","),
       },
       pageSize: 15,
@@ -387,7 +359,6 @@ export const BookingListContent = ({
           patientId={patientId}
           showFacilityInfo={!facilityId}
           appointmentSearch={appointmentSearch}
-          schedulingTimeZone={schedulingTimeZone}
         />
       </div>
       <div className="sm:hidden space-y-4">
@@ -398,7 +369,6 @@ export const BookingListContent = ({
             patientId={patientId}
             showFacilityInfo={!facilityId}
             appointmentSearch={appointmentSearch}
-            schedulingTimeZone={schedulingTimeZone}
           />
         ))}
       </div>

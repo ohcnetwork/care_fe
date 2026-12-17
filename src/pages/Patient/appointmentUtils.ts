@@ -1,11 +1,7 @@
+import { format } from "date-fns";
 import { TFunction } from "i18next";
 import { toast } from "sonner";
 
-import { formatDateTimeInZone } from "@/Utils/utils";
-import {
-  getAppointmentsSchedulingTimeZone,
-  getSchedulingTimeZoneSuffix,
-} from "@/pages/Appointments/schedulingTimeZone";
 import {
   PublicAppointment,
   formatScheduleResourceName,
@@ -14,24 +10,9 @@ import {
 export const bookingReference = (appointment: PublicAppointment) =>
   appointment.id.replace(/-/g, "").slice(0, 8).toUpperCase();
 
-/** An appointment moment read at the clinic, not on the viewer's device. */
-export const formatClinicDateTime = (date: string, pattern: string) =>
-  formatDateTimeInZone(date, getAppointmentsSchedulingTimeZone(), pattern);
-
-/** Clinic-zone start – end, with the zone label when the viewer is elsewhere. */
-export function slotTimeRange(slot: {
-  start_datetime: string;
-  end_datetime: string;
-}) {
-  const suffix = getSchedulingTimeZoneSuffix(
-    getAppointmentsSchedulingTimeZone(),
-    new Date(slot.start_datetime),
-  );
-  return `${formatClinicDateTime(slot.start_datetime, "hh:mm a")} – ${formatClinicDateTime(slot.end_datetime, "hh:mm a")}${suffix}`;
-}
-
 export function appointmentTimeRange(appointment: PublicAppointment) {
-  return slotTimeRange(appointment.token_slot);
+  const { start_datetime, end_datetime } = appointment.token_slot;
+  return `${format(start_datetime, "hh:mm a")} – ${format(end_datetime, "hh:mm a")}`;
 }
 
 export function downloadCalendarFile(
@@ -70,7 +51,7 @@ export async function shareAppointment(
 ) {
   const text = [
     t("appointment_with", { name: formatScheduleResourceName(appointment) }),
-    `${formatClinicDateTime(appointment.token_slot.start_datetime, "EEE, d MMM")} · ${appointmentTimeRange(appointment)}`,
+    `${format(appointment.token_slot.start_datetime, "EEE, d MMM")} · ${appointmentTimeRange(appointment)}`,
     appointment.facility.name,
     `${t("booking_reference")}: ${bookingReference(appointment)}`,
   ].join("\n");

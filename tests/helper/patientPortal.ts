@@ -1,4 +1,3 @@
-import { tz } from "@date-fns/tz";
 import { faker } from "@faker-js/faker";
 import { APIRequestContext, Page, expect } from "@playwright/test";
 import { addDays, format } from "date-fns";
@@ -299,12 +298,7 @@ export async function submitBooking(page: Page, name: string) {
   throw new Error("The booking stayed locked");
 }
 
-/** The app's default scheduling time zone (care.config.ts). */
-const CLINIC_TIME_ZONE = "Asia/Kolkata";
-
-/** The label of a slot button: its start time at the clinic. */
+/** The label of a slot button: its start time. */
 export function slotLabel(slot: PublicSlot) {
-  return format(new Date(slot.start_datetime), "HH:mm", {
-    in: tz(CLINIC_TIME_ZONE),
-  });
+  return format(new Date(slot.start_datetime), "HH:mm");
 }

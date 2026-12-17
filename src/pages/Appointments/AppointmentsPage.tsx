@@ -78,7 +78,12 @@ import {
 import scheduleApis from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
 import { useView } from "@/Utils/useView";
-import { dateQueryString, goBack, parseLocalDate } from "@/Utils/utils";
+import {
+  dateQueryString,
+  formatDateTime,
+  goBack,
+  parseLocalDate,
+} from "@/Utils/utils";
 
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
@@ -88,7 +93,10 @@ import {
 } from "@/components/ui/multi-filter/filterConfigs";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
 import useMultiFilterState from "@/components/ui/multi-filter/utils/useMultiFilterState";
-import { FilterDateRange } from "@/components/ui/multi-filter/utils/Utils";
+import {
+  FilterDateRange,
+  shortDateRangeOptions,
+} from "@/components/ui/multi-filter/utils/Utils";
 import {
   Tooltip,
   TooltipContent,
@@ -99,17 +107,10 @@ import { useShortcutSubContext } from "@/context/ShortcutContext";
 import useAuthUser from "@/hooks/useAuthUser";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
-import { SchedulingTimeZoneCallout } from "@/pages/Appointments/components/SchedulingTimeZoneCallout";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import careConfig from "@careConfig";
 import { PractitionerSelector } from "./components/PractitionerSelector";
-import {
-  formatSchedulingDateTime,
-  getAppointmentsSchedulingTimeZone,
-  getClinicShortDateRangeOptions,
-  getClinicTodayYmd,
-} from "./schedulingTimeZone";
 
 import { Link } from "@tanstack/react-router";
 import { getAppointmentsPath } from "./utils";
@@ -166,13 +167,12 @@ interface Props {
 
 const getDefaultDateFilter = () => {
   const defaultDays = careConfig.appointments.defaultDateFilter;
-  const todayYmd = getClinicTodayYmd();
-  const today = parseLocalDate(todayYmd)!;
+  const today = new Date();
 
   if (defaultDays === 0) {
     return {
-      date_from: todayYmd,
-      date_to: todayYmd,
+      date_from: dateQueryString(today),
+      date_to: dateQueryString(today),
     };
   }
 
@@ -189,7 +189,6 @@ const getDefaultDateFilter = () => {
 export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const { t } = useTranslation();
   const authUser = useAuthUser();
-  const schedulingTimeZone = getAppointmentsSchedulingTimeZone();
 
   const practitionerFilterEnabled =
     resourceType === SchedulableResourceType.Practitioner && !resourceId;
@@ -278,12 +277,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
       "multi",
       t("tags", { count: 2 }),
     ),
-    dateFilter(
-      "date",
-      t("date"),
-      getClinicShortDateRangeOptions(schedulingTimeZone),
-      true,
-    ),
+    dateFilter("date", t("date"), shortDateRangeOptions, true),
   ];
 
   const onFilterUpdate = (query: Record<string, unknown>) => {
@@ -352,10 +346,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const isPrintDisabled =
     needsPractitioner ||
     !qParams.date_from ||
-    differenceInDays(
-      parseLocalDate(qParams.date_to ?? getClinicTodayYmd())!,
-      parseLocalDate(qParams.date_from)!,
-    ) >= 31;
+    differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31;
 
   return (
     <Page
@@ -378,117 +369,114 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
         </Tabs>
       }
     >
-      <div className="mt-4 flex flex-col gap-4 border-t border-gray-200 py-4">
-        <SchedulingTimeZoneCallout />
-        <div className="flex flex-col lg:flex-row gap-4 justify-between">
-          <div className="flex w-full min-w-0 flex-wrap items-start gap-4 lg:w-auto">
-            {practitionerFilterEnabled && (
-              <div className="mt-1 w-full sm:w-auto sm:min-w-60">
-                <Label className="mb-2 text-black">
-                  {t("practitioner", { count: 2 })}
-                </Label>
-                <PractitionerSelector
-                  facilityId={facilityId}
-                  selected={practitioners || []}
-                  onSelect={(users) => {
-                    updateQuery({
-                      practitioners: users.map((user) => user.id),
-                      slot: null,
-                    });
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Tags Filter */}
-            <div className="w-full min-w-0 sm:w-auto">
-              <Label className="mt-1 text-black">{t("filter_by_tags")}</Label>
-              <MultiFilter
-                selectedFilters={selectedFilters}
-                onFilterChange={handleFilterChange}
-                onOperationChange={handleOperationChange}
-                onClearAll={handleClearAll}
-                onClearFilter={handleClearFilter}
-                className="mt-2 w-full min-w-0 items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-                triggerButtonClassName="self-start sm:self-center h-9"
-                clearAllButtonClassName="self-center"
+      <div className="mt-4 py-4 flex flex-col lg:flex-row gap-4 justify-between border-t border-gray-200">
+        <div className="flex w-full min-w-0 flex-wrap items-start gap-4 lg:w-auto">
+          {practitionerFilterEnabled && (
+            <div className="mt-1 w-full sm:w-auto sm:min-w-60">
+              <Label className="mb-2 text-black">
+                {t("practitioner", { count: 2 })}
+              </Label>
+              <PractitionerSelector
                 facilityId={facilityId}
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 items-start sm:items-center">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-sm font-medium">{t("auto_refresh")}</Label>
-              <Switch
-                checked={shouldAutoRefresh}
-                onCheckedChange={(checked) =>
+                selected={practitioners || []}
+                onSelect={(users) => {
                   updateQuery({
-                    autoRefresh: checked ? "true" : "false",
-                  })
-                }
+                    practitioners: users.map((user) => user.id),
+                    slot: null,
+                  });
+                }}
               />
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="cursor-help hidden md:block">
-                      <InfoIcon className="size-4 text-gray-500" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t("auto_refresh_tooltip", {
-                      interval:
-                        careConfig.appointmentAndQueueRefreshInterval / 1000,
-                    })}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
             </div>
-            {activeTab === "list" && (
-              <Button
-                variant="outline"
-                disabled={isPrintDisabled}
-                render={
-                  isPrintDisabled ? undefined : resourceType ===
-                    SchedulableResourceType.Location ? (
-                    <Link
-                      to="/facility/$facilityId/locations/$locationId/appointments/print"
-                      params={{ facilityId, locationId: resourceId! }}
-                      search={qParams}
-                    />
-                  ) : resourceType ===
-                    SchedulableResourceType.HealthcareService ? (
-                    <Link
-                      to="/facility/$facilityId/services/$serviceId/appointments/print"
-                      params={{ facilityId, serviceId: resourceId! }}
-                      search={qParams}
-                    />
-                  ) : (
-                    <Link
-                      to="/facility/$facilityId/appointments/print"
-                      params={{ facilityId }}
-                      search={{
-                        ...qParams,
-                        practitioners: resourceIds.join(","),
-                      }}
-                    />
-                  )
-                }
-              >
-                <CareIcon icon="l-print" className="text-lg" />
-                {t("print")}
-                <ShortcutBadge actionId="print-button" />
-              </Button>
-            )}
-            <PatientIdentifierFilter
-              onSelect={(patientId, patientName) =>
-                updateQuery({ patient: patientId, patient_name: patientName })
-              }
-              className="w-full sm:w-96 sm:shrink-0"
-              patientId={qParams.patient}
-              patientName={qParams.patient_name}
+          )}
+
+          {/* Tags Filter */}
+          <div className="w-full min-w-0 sm:w-auto">
+            <Label className="mt-1 text-black">{t("filter_by_tags")}</Label>
+            <MultiFilter
+              selectedFilters={selectedFilters}
+              onFilterChange={handleFilterChange}
+              onOperationChange={handleOperationChange}
+              onClearAll={handleClearAll}
+              onClearFilter={handleClearFilter}
+              className="mt-2 w-full min-w-0 items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
+              triggerButtonClassName="self-start sm:self-center h-9"
+              clearAllButtonClassName="self-center"
+              facilityId={facilityId}
             />
           </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 items-start sm:items-center">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-sm font-medium">{t("auto_refresh")}</Label>
+            <Switch
+              checked={shouldAutoRefresh}
+              onCheckedChange={(checked) =>
+                updateQuery({
+                  autoRefresh: checked ? "true" : "false",
+                })
+              }
+            />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="cursor-help hidden md:block">
+                    <InfoIcon className="size-4 text-gray-500" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {t("auto_refresh_tooltip", {
+                    interval:
+                      careConfig.appointmentAndQueueRefreshInterval / 1000,
+                  })}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+          {activeTab === "list" && (
+            <Button
+              variant="outline"
+              disabled={isPrintDisabled}
+              render={
+                isPrintDisabled ? undefined : resourceType ===
+                  SchedulableResourceType.Location ? (
+                  <Link
+                    to="/facility/$facilityId/locations/$locationId/appointments/print"
+                    params={{ facilityId, locationId: resourceId! }}
+                    search={qParams}
+                  />
+                ) : resourceType ===
+                  SchedulableResourceType.HealthcareService ? (
+                  <Link
+                    to="/facility/$facilityId/services/$serviceId/appointments/print"
+                    params={{ facilityId, serviceId: resourceId! }}
+                    search={qParams}
+                  />
+                ) : (
+                  <Link
+                    to="/facility/$facilityId/appointments/print"
+                    params={{ facilityId }}
+                    search={{
+                      ...qParams,
+                      practitioners: resourceIds.join(","),
+                    }}
+                  />
+                )
+              }
+            >
+              <CareIcon icon="l-print" className="text-lg" />
+              {t("print")}
+              <ShortcutBadge actionId="print-button" />
+            </Button>
+          )}
+          <PatientIdentifierFilter
+            onSelect={(patientId, patientName) =>
+              updateQuery({ patient: patientId, patient_name: patientName })
+            }
+            className="w-full sm:w-96 sm:shrink-0"
+            patientId={qParams.patient}
+            patientName={qParams.patient_name}
+          />
         </div>
       </div>
 
@@ -784,7 +772,7 @@ function AppointmentCard({
             <PatientAge patient={patient} />, {t(`GENDER__${patient.gender}`)}
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            {formatSchedulingDateTime(
+            {formatDateTime(
               appointment.token_slot.start_datetime,
               "EEE, dd MMM yyyy, HH:mm",
             )}

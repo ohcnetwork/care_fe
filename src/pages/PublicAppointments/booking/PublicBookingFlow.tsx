@@ -1,6 +1,6 @@
 import { Radio } from "@base-ui/react/radio";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { parseISO } from "date-fns";
+import { format, parseISO, startOfToday } from "date-fns";
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,12 +37,6 @@ import { dateQueryString, formatName, goBack } from "@/Utils/utils";
 import { navigate } from "@/lib/router/navigate";
 import { PublicBookingSearch } from "@/lib/router/search/appointments";
 import { AppointmentSlotList } from "@/pages/Appointments/BookAppointment/AppointmentSlotPicker";
-import { SchedulingTimeZoneCallout } from "@/pages/Appointments/components/SchedulingTimeZoneCallout";
-import { getClinicTodayDate } from "@/pages/Appointments/schedulingTimeZone";
-import {
-  formatClinicDateTime,
-  slotTimeRange,
-} from "@/pages/Patient/appointmentUtils";
 import publicFacilityApi from "@/types/facility/publicFacilityApi";
 import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import { PublicAppointment } from "@/types/scheduling/schedule";
@@ -90,7 +84,7 @@ export function PublicBookingFlow({
   const [date, setDate] = useState(search.date);
   const [slotId, setSlotId] = useState(search.slotId);
   const [patientId, setPatientId] = useState(search.patientId);
-  const selectedDate = date ? parseISO(date) : getClinicTodayDate();
+  const selectedDate = date ? parseISO(date) : startOfToday();
 
   const { data: doctor } = useQuery({
     queryKey: ["user", facilityId, staffId],
@@ -268,7 +262,7 @@ export function PublicBookingFlow({
   };
 
   const slotLabel = selectedSlot
-    ? `${formatClinicDateTime(selectedSlot.start_datetime, "EEE, d MMM")} · ${formatClinicDateTime(
+    ? `${format(selectedSlot.start_datetime, "EEE, d MMM")} · ${format(
         selectedSlot.start_datetime,
         "hh:mm a",
       )}`
@@ -320,7 +314,6 @@ export function PublicBookingFlow({
                   ? t("choose_a_new_time")
                   : t("choose_a_date_and_time")}
               </h1>
-              <SchedulingTimeZoneCallout />
               <DateStrip
                 facilityId={facilityId}
                 staffId={staffId}
@@ -432,17 +425,18 @@ export function PublicBookingFlow({
                   onChange={changeTime}
                 >
                   {selectedSlot &&
-                    formatClinicDateTime(
-                      selectedSlot.start_datetime,
-                      "EEEE, d MMMM yyyy",
-                    )}
+                    format(selectedSlot.start_datetime, "EEEE, d MMMM yyyy")}
                 </SummaryRow>
                 <SummaryRow
                   icon={<Clock />}
                   label={t("time")}
                   onChange={changeTime}
                 >
-                  {selectedSlot && slotTimeRange(selectedSlot)}
+                  {selectedSlot &&
+                    `${format(selectedSlot.start_datetime, "hh:mm a")} – ${format(
+                      selectedSlot.end_datetime,
+                      "hh:mm a",
+                    )}`}
                 </SummaryRow>
                 <SummaryRow
                   icon={<UserRound />}

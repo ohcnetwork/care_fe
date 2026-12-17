@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isBefore, parseISO, startOfDay } from "date-fns";
+import { isBefore, isSameDay, parse, parseISO, startOfDay } from "date-fns";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -35,15 +35,8 @@ import { Time } from "@/Utils/types";
 import { dateQueryString } from "@/Utils/utils";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { scheduleHomeSearch } from "@/lib/router/search/scheduling";
-import {
-  getAppointmentsSchedulingTimeZone,
-  getClinicTodayDate,
-} from "@/pages/Appointments/schedulingTimeZone";
 import { ScheduleValidityField } from "@/pages/Scheduling/components/ScheduleValidityField";
-import {
-  isScheduleStartTimeInFutureInZone,
-  isScheduleTimeBefore,
-} from "@/pages/Scheduling/dateValidation";
+import { isScheduleTimeBefore } from "@/pages/Scheduling/dateValidation";
 import { SchedulableResourceType } from "@/types/scheduling/schedule";
 import scheduleApis from "@/types/scheduling/scheduleApi";
 
@@ -72,19 +65,18 @@ export default function CreateScheduleExceptionSheet({
   // Voluntarily masking the setQParams function to merge with other query params if any (since path is not unique within the user availability tab)
   const [qParams, _setQParams] = useQueryParams(scheduleHomeSearch);
   const setQParams = (p: QueryParams) => _setQParams(p, { overwrite: false });
-  const clinicToday = getClinicTodayDate();
 
   const formSchema = z
     .object({
       reason: z.string().trim().min(1, t("field_required")),
       valid_from: z
         .date({ error: t("field_required") })
-        .min(startOfDay(clinicToday), {
+        .min(startOfDay(new Date()), {
           message: t("schedule_exception_creation_for_past_validation_error"),
         }),
       valid_to: z
         .date({ error: t("field_required") })
-        .min(startOfDay(clinicToday), {
+        .min(startOfDay(new Date()), {
           message: t("schedule_exception_creation_for_past_validation_error"),
         }),
       start_time: z
@@ -111,12 +103,11 @@ export default function CreateScheduleExceptionSheet({
     .refine(
       (data) => {
         if (data.unavailable_all_day) return true;
-        return isScheduleStartTimeInFutureInZone(
-          data.valid_from,
-          data.start_time,
-          getAppointmentsSchedulingTimeZone(),
-          new Date(),
-        );
+        const now = new Date();
+        if (isSameDay(data.valid_from, now)) {
+          return isBefore(now, parse(data.start_time, "HH:mm", now));
+        }
+        return true;
       },
       {
         message: t("start_time_must_be_in_the_future"),

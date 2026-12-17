@@ -1,4 +1,4 @@
-import { isAfter } from "date-fns";
+import { format, isAfter } from "date-fns";
 import { Building2, CalendarPlus, Share2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +20,6 @@ import {
   appointmentTimeRange,
   bookingReference,
   downloadCalendarFile,
-  formatClinicDateTime,
   shareAppointment,
 } from "@/pages/Patient/appointmentUtils";
 
@@ -50,7 +49,7 @@ export function AppointmentTicket({ appointment, className }: Props) {
               {appointmentTimeRange(appointment)}
             </p>
             <p className="font-mono text-sm text-muted-foreground">
-              {formatClinicDateTime(start, "EEEE, d MMMM yyyy")}
+              {format(start, "EEEE, d MMMM yyyy")}
             </p>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Building2 aria-hidden="true" className="size-4 shrink-0" />

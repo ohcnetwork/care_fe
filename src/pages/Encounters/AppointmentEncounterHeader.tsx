@@ -24,10 +24,6 @@ import { PatientIDScanDialog } from "@/components/Scan/PatientIDScanDialog";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
-import {
-  getAppointmentsSchedulingTimeZone,
-  getClinicTodayYmd,
-} from "@/pages/Appointments/schedulingTimeZone";
 import { CallNextTokenAction } from "@/pages/Encounters/CallNextTokenAction";
 import {
   encounterRequiresDischarge,
@@ -37,9 +33,9 @@ import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterPr
 import patientApi from "@/types/emr/patient/patientApi";
 import scheduleApi from "@/types/scheduling/scheduleApi";
 import { renderTokenNumber } from "@/types/tokens/token/token";
-import { dateQueryStringInZone } from "@/Utils/date";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { dateQueryString } from "@/Utils/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -67,10 +63,7 @@ import { toast } from "sonner";
 const getQueueLink = (appointment: AppointmentRead): string => {
   const facilityId = appointment.facility.id;
   const resourceId = appointment.resource.id;
-  const date = dateQueryStringInZone(
-    appointment.token_slot.start_datetime,
-    getAppointmentsSchedulingTimeZone(),
-  );
+  const date = dateQueryString(new Date(appointment.token_slot.start_datetime));
   const dateParams = `date_from=${date}&date_to=${date}`;
 
   switch (appointment.resource_type) {
@@ -98,7 +91,7 @@ const PatientScanButton = ({
 
   const { mutate: checkPatientAppointments, isPending } = useMutation({
     mutationFn: async (patientId: string) => {
-      const today = getClinicTodayYmd();
+      const today = dateQueryString(new Date());
       const controller = new AbortController();
 
       const [appointments, patient] = await Promise.all([
