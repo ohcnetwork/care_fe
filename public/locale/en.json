@@ -2969,6 +2969,7 @@
   "invoice_number_expression_supported_variables": "Supported variables:",
   "invoice_only_medications_hint": "To have an invoice with only medications, cancel this invoice and create a new one.",
   "invoice_optional_details": "Issue Date, Payment Terms & Note",
+  "invoice_options": "Invoice options",
   "invoice_status": "Invoice Status",
   "invoice_status__balanced": "Balanced",
   "invoice_status__issued": "Issued",

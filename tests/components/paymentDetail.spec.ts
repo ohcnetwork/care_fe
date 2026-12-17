@@ -186,6 +186,15 @@ const moreActions = (page: Page) =>
   page.getByRole("button", { name: "More Actions" });
 const printReceipt = (page: Page) =>
   page.getByRole("link", { name: /^Print Receipt/ });
+const invoiceOptions = (page: Page) =>
+  page.getByRole("button", { name: "Invoice options" });
+// The receipt's own buttons; the ▾ menu's items are menu items.
+const receiptViewInvoice = (page: Page) =>
+  page.getByRole("link", { name: "View Invoice", exact: true });
+const receiptPrintInvoice = (page: Page) =>
+  page.getByRole("link", { name: "Print Invoice", exact: true });
+const paidBy = (page: Page) =>
+  page.getByRole("link", { name: /^Lakshmi Narayanan/ });
 
 for (const viewport of [PHONE, DESKTOP]) {
   test.describe(`at ${viewport.width}px`, () => {
@@ -231,17 +240,25 @@ test("Tab follows the visual order, with a focus ring on each stop", async ({
   await open(page, "balanced");
   const stops = [
     page.getByRole("link", { name: "Back to Payments" }),
-    page.getByRole("link", { name: /^View Invoice/ }),
-    printReceipt(page),
-    moreActions(page),
-    page.getByRole("link", { name: "INV-2026-00417" }),
+    // The payment ID's copy button, on the header's date line.
     page.getByRole("button", { name: "Copy payment ID" }),
-    page.getByRole("link", { name: /^View Account/ }),
+    printReceipt(page),
+    invoiceOptions(page),
+    moreActions(page),
+    receiptViewInvoice(page),
+    receiptPrintInvoice(page),
+    paidBy(page),
   ];
   for (const stop of stops) {
     await page.keyboard.press("Tab");
     await expect(stop).toBeFocused();
-    await expect(stop).not.toHaveCSS("outline-style", "none");
+    // Buttons draw the ring as an outline; the paid-by card as a box shadow.
+    expect(
+      await stop.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.outlineStyle !== "none" || style.boxShadow !== "none";
+      }),
+    ).toBe(true);
   }
 });
 
@@ -382,10 +399,16 @@ test("each link and shortcut opens its page", async ({ page }) => {
       "/facility/$facilityId/billing/payments",
     ],
     [
-      page.getByRole("link", { name: /^View Invoice/ }),
+      receiptViewInvoice(page),
       "v",
       invoicePath,
       "/facility/$facilityId/billing/invoices/$invoiceId",
+    ],
+    [
+      receiptPrintInvoice(page),
+      null,
+      `/facility/${FACILITY_ID}/billing/invoice/${ids.invoice}/print`,
+      "/facility/$facilityId/billing/invoice/$invoiceId/print",
     ],
     [
       printReceipt(page),
@@ -394,13 +417,7 @@ test("each link and shortcut opens its page", async ({ page }) => {
       "/facility/$facilityId/billing/payments/$paymentReconciliationId/print",
     ],
     [
-      page.getByRole("link", { name: "INV-2026-00417" }),
-      null,
-      invoicePath,
-      "/facility/$facilityId/billing/invoices/$invoiceId",
-    ],
-    [
-      page.getByRole("link", { name: /^View Account/ }),
+      paidBy(page),
       "a",
       accountPath,
       "/facility/$facilityId/billing/account/$accountId",
@@ -418,4 +435,48 @@ test("each link and shortcut opens its page", async ({ page }) => {
       expect(new URL(page.url()).pathname).toBe(target);
     }
   }
+});
+
+test("Print receipt's arrow opens the invoice's actions by keyboard", async ({
+  page,
+}) => {
+  await serve(page);
+  for (const [item, target, route] of [
+    [
+      /^View Invoice/,
+      `/facility/${FACILITY_ID}/billing/invoices/${ids.invoice}`,
+      "/facility/$facilityId/billing/invoices/$invoiceId",
+    ],
+    [
+      /^Print Invoice/,
+      `/facility/${FACILITY_ID}/billing/invoice/${ids.invoice}/print`,
+      "/facility/$facilityId/billing/invoice/$invoiceId/print",
+    ],
+  ] as const) {
+    await open(page, "balanced");
+    await invoiceOptions(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("menuitem", { name: /^View Invoice/ }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(invoiceOptions(page)).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: item }).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { level: 1, name: route, exact: true }),
+    ).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(target);
+  }
+});
+
+test("a payment without an invoice prints its receipt without an arrow", async ({
+  page,
+}) => {
+  await serve(page);
+  await open(page, "advance");
+  await expect(printReceipt(page)).toBeVisible();
+  await expect(invoiceOptions(page)).toHaveCount(0);
 });
