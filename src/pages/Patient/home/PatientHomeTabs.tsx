@@ -36,25 +36,24 @@ export default function PatientHomeTabs({
   const isTab = useBreakpoints({ default: true, lg: false });
 
   const tabs = [
-    { id: "encounters", label: t("encounters"), alwaysVisible: true },
+    { id: "encounters", label: t("encounters"), visible: canListEncounters },
     {
       id: "appointments",
       label: t("appointments"),
       visible: canWriteAppointment,
     },
     { id: "tokens", label: t("tokens"), visible: canListTokens && isTab },
-  ].filter((tab) => tab.alwaysVisible || tab.visible);
+  ].filter((tab) => tab.visible);
 
   useEffect(() => {
-    if (!isTab && activeTab === "tokens") {
-      const fallbackTab = tabs.find(
-        (tab) => tab.id !== "tokens" && (tab.alwaysVisible || tab.visible),
-      );
-      if (fallbackTab) {
-        onTabChange(fallbackTab.id);
-      }
+    if (tabs.length && !tabs.some((tab) => tab.id === activeTab)) {
+      onTabChange(tabs[0].id);
     }
-  }, [isTab, activeTab, tabs, onTabChange]);
+  }, [activeTab, tabs, onTabChange]);
+
+  if (!tabs.length) {
+    return null;
+  }
 
   return (
     <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
