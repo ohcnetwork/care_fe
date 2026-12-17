@@ -1,7 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { addDays, differenceInDays } from "date-fns";
 import { TFunction } from "i18next";
-import { Check as CheckIcon, FilterIcon, InfoIcon } from "lucide-react";
+import {
+  Check as CheckIcon,
+  CircleAlert,
+  FilterIcon,
+  InfoIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -12,6 +17,7 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagBadge from "@/components/Tags/TagBadge";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -229,8 +235,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const practitioners = schedulableUserResources?.filter((r) =>
     practitionerIds.includes(r.id),
   );
-  const resourceIds =
-    resourceId ?? practitioners?.map((p) => p.id).join(",") ?? "";
+  // The URL may name users without a schedule here (the default is the current
+  // user), and the API rejects those, so only query the schedulable ones.
+  const schedulablePractitionerIds = practitioners?.map((p) => p.id) ?? [];
+  const resourceIds = resourceId ?? schedulablePractitionerIds.join(",");
 
   // Enabled only if filtered by a practitioner and a single day
   const slotsFilterEnabled =
@@ -338,7 +346,8 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
   const isPrintDisabled =
     !qParams.date_from ||
-    differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31;
+    differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31 ||
+    (practitionerFilterEnabled && !schedulablePractitionerIds.length);
 
   return (
     <Page
@@ -448,7 +457,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                   <Link
                     to="/facility/$facilityId/appointments/print"
                     params={{ facilityId }}
-                    search={qParams}
+                    search={{
+                      ...qParams,
+                      practitioners: schedulablePractitionerIds.join(","),
+                    }}
                   />
                 )
               }
@@ -469,7 +481,25 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
         </div>
       </div>
 
-      {activeTab === "board" ? (
+      {practitionerFilterEnabled && schedulableUsersQuery.isError ? (
+        // Without the practitioner list, an empty result would read as
+        // "no appointments", so say the page failed to load instead.
+        <Alert variant="destructive">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>
+            {t("failed_to_load_practitioners")}
+          </AlertDescription>
+          <AlertAction>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void schedulableUsersQuery.refetch()}
+            >
+              {t("retry")}
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : activeTab === "board" ? (
         <ScrollArea
           className={cn(
             "transition-all duration-200",
@@ -485,7 +515,9 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                 statusGroup={statusGroup}
                 slot={slot?.id}
                 resourceType={resourceType}
-                resourceIds={resourceId ? [resourceId] : practitionerIds}
+                resourceIds={
+                  resourceId ? [resourceId] : schedulablePractitionerIds
+                }
                 date_from={qParams.date_from}
                 date_to={qParams.date_to}
                 canViewAppointments={canViewAppointments}
@@ -501,7 +533,6 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
       ) : (
         <AppointmentRow
           updateQuery={updateQuery}
-          practitioners={qParams.practitioners || null}
           slot={qParams.slot}
           page={qParams.page}
           date_from={qParams.date_from}
@@ -514,7 +545,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           tags_behavior={qParams.tags_behavior}
           patient={qParams.patient}
           resourceType={resourceType}
-          resourceIds={resourceId ? [resourceId] : practitionerIds}
+          resourceIds={resourceId ? [resourceId] : schedulablePractitionerIds}
           autoRefresh={shouldAutoRefresh}
         />
       )}
@@ -793,7 +824,6 @@ function AppointmentCard({
 
 function AppointmentRow(props: {
   page?: number;
-  practitioners: string | null;
   Pagination: ({
     totalCount,
     noMargin,
@@ -824,7 +854,7 @@ function AppointmentRow(props: {
       facilityId,
       props.status,
       props.page,
-      props.practitioners,
+      props.resourceIds.join(","),
       props.slot,
       props.date_from,
       props.date_to,
@@ -837,7 +867,6 @@ function AppointmentRow(props: {
       queryParams: {
         status: props.status ?? "booked",
         slot: props.slot,
-        user: props.practitioners ?? undefined,
         date_after: props.date_from,
         date_before: props.date_to,
         tags: props.tags,
