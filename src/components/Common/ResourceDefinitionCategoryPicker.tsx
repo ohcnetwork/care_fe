@@ -650,7 +650,9 @@ export function ResourceDefinitionCategoryPicker<T>({
             value={`${definition.title}-${definition.id}`}
             onSelect={() => handleDefinitionSelect(definition)}
             className={cn(
-              "min-w-0 flex-1 cursor-pointer p-3 transition-colors duration-150 hover:bg-gray-50 hover:text-gray-900",
+              // Hides CommandItem's own check, which this row never marks;
+              // the row shows its own Check for the picked definition.
+              "min-w-0 flex-1 cursor-pointer p-3 transition-colors duration-150 hover:bg-gray-50 hover:text-gray-900 [&>svg:last-child]:hidden",
               searchQuery && definition.category && "py-1",
             )}
           >
@@ -675,7 +677,7 @@ export function ResourceDefinitionCategoryPicker<T>({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               className="mr-2 shrink-0"
               aria-label={t(
                 favorite ? "remove_from_favorites" : "add_to_favorites",

@@ -123,7 +123,7 @@ export default function EncounterDetailsHeader({
                   variant="ghost"
                   type="button"
                   aria-label={`${t("encounter_dates")}: ${periodLabel}`}
-                  className="h-auto p-0 rounded-sm text-left underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
+                  className="h-auto p-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
                 >
                   {periodLabel}
                 </Button>
