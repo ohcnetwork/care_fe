@@ -296,8 +296,31 @@ function isTextField(element: Element) {
   return element instanceof HTMLElement && element.isContentEditable;
 }
 
+/**
+ * The caret's line in editable text (a rich-text editor), which is what the
+ * user types into: revealing the top of a long note instead would scroll away
+ * from it, and the editor would scroll back. Undefined for other fields.
+ */
+function caretBox(field: Element) {
+  if (!(field instanceof HTMLElement) || !field.isContentEditable) return;
+  const selection = field.ownerDocument.getSelection();
+  if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return;
+  const box = selection.getRangeAt(0).getBoundingClientRect();
+  if (box.height > 0) return box;
+  // A caret on an empty line has no box: use its line's.
+  const anchor = selection.anchorNode;
+  const line = anchor instanceof Element ? anchor : anchor?.parentElement;
+  return line && field.contains(line)
+    ? line.getBoundingClientRect()
+    : undefined;
+}
+
 // Room kept between a revealed field and the edge of its scroll area.
 const REVEAL_MARGIN = 12;
+// How long the page and the drawer stay still before a field is revealed.
+const REVEAL_SETTLE_MS = 120;
+// How long after the page resizes the drawer's own resizing still follows it.
+const KEYBOARD_RESIZE_MS = 1000;
 
 /**
  * Keeps the focused field in view when the browser resizes the page for the
@@ -312,11 +335,14 @@ function useRevealFocusedField(popup: HTMLElement | null, enabled: boolean) {
     const win = popup?.ownerDocument.defaultView;
     if (!popup || !enabled || !win) return;
     const viewport = win.visualViewport;
-    let frame = 0;
+    let timer = 0;
+    let pageResizedAt = -Infinity;
+    // Once, after the keyboard and the drawer have settled: Android opens the
+    // keyboard in steps and the drawer's height follows over a few frames,
+    // and scrolling at each would shake the field up and down.
     const reveal = () => {
-      cancelAnimationFrame(frame);
-      // After layout has followed the resize.
-      frame = requestAnimationFrame(() => {
+      win.clearTimeout(timer);
+      timer = win.setTimeout(() => {
         const field = popup.ownerDocument.activeElement;
         if (!field || !popup.contains(field) || !isTextField(field)) return;
         // A keyboard overlaying the page is the keyboard provider's.
@@ -339,7 +365,7 @@ function useRevealFocusedField(popup: HTMLElement | null, enabled: boolean) {
           area.bottom,
           viewport ? viewport.offsetTop + viewport.height : win.innerHeight,
         );
-        const box = field.getBoundingClientRect();
+        const box = caretBox(field) ?? field.getBoundingClientRect();
         if (box.bottom > bottom) {
           // A field taller than the room shows its top.
           scroller.scrollTop += Math.min(
@@ -349,14 +375,29 @@ function useRevealFocusedField(popup: HTMLElement | null, enabled: boolean) {
         } else if (box.top < top) {
           scroller.scrollTop -= top - box.top + REVEAL_MARGIN;
         }
-      });
+      }, REVEAL_SETTLE_MS);
     };
-    viewport?.addEventListener("resize", reveal);
-    win.addEventListener("resize", reveal);
+    const onPageResize = () => {
+      pageResizedAt = win.performance.now();
+      reveal();
+    };
+    viewport?.addEventListener("resize", onPageResize);
+    win.addEventListener("resize", onPageResize);
+    // The drawer settles to the smaller page after the resize (its height
+    // follows the viewport), moving the field again: wait for that too, or
+    // the field ends under the footer. Only then: a drawer resizing for its
+    // own content leaves the scroll where the user put it.
+    const observer = new ResizeObserver(() => {
+      if (win.performance.now() - pageResizedAt < KEYBOARD_RESIZE_MS) {
+        reveal();
+      }
+    });
+    observer.observe(popup);
     return () => {
-      cancelAnimationFrame(frame);
-      viewport?.removeEventListener("resize", reveal);
-      win.removeEventListener("resize", reveal);
+      win.clearTimeout(timer);
+      observer.disconnect();
+      viewport?.removeEventListener("resize", onPageResize);
+      win.removeEventListener("resize", onPageResize);
     };
   }, [popup, enabled]);
 }
