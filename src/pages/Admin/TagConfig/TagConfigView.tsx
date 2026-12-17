@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -42,6 +42,7 @@ export default function TagConfigView({
   const queryClient = useQueryClient();
   const [childTagToEdit, setChildTagToEdit] = useState<TagConfig | null>(null);
   const [isChildEditOpen, setIsChildEditOpen] = useState(false);
+  const activeChildEditIdRef = useRef<string | null>(null);
 
   // Fetch tag details
   const { data: tagConfig, isLoading } = useQuery({
@@ -116,15 +117,21 @@ export default function TagConfigView({
     });
   };
   const handleEditChild = (child: TagConfig) => {
+    activeChildEditIdRef.current = child.id ?? null;
     setChildTagToEdit(child);
     setIsChildEditOpen(true);
   };
 
-  const handleEditChildSuccess = () => {
+  const handleEditChildSuccess = (childId: string) => {
     queryClient.invalidateQueries({
       queryKey: ["tagConfig", "children", tagId, facilityId],
     });
-    setIsChildEditOpen(false);
+
+    if (activeChildEditIdRef.current === childId) {
+      activeChildEditIdRef.current = null;
+      setIsChildEditOpen(false);
+      setChildTagToEdit(null);
+    }
   };
 
   const handleViewChild = (configId: string) => {
@@ -348,6 +355,7 @@ export default function TagConfigView({
             </CardHeader>
             <CardContent>
               <TagConfigForm
+                key={childTagToEdit?.id ?? "no-child-selected"}
                 title={t("edit_tag_config")}
                 configId={childTagToEdit?.id}
                 facilityId={facilityId}
@@ -355,10 +363,11 @@ export default function TagConfigView({
                 onOpenChange={(open) => {
                   setIsChildEditOpen(open);
                   if (!open) {
+                    activeChildEditIdRef.current = null;
                     setChildTagToEdit(null);
                   }
                 }}
-                onSuccess={handleEditChildSuccess}
+                onSuccess={() => handleEditChildSuccess(childTagToEdit!.id!)}
                 trigger={<Button type="button" className="hidden" />}
               />
 

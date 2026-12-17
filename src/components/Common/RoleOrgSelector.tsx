@@ -40,6 +40,7 @@ import organizationApi from "@/types/organization/organizationApi";
 
 interface RoleOrgSelectorProps {
   value?: string[] | null;
+  disabled?: boolean;
   onChange: (value: string[] | null) => void;
   currentOrganizations?: Organization[];
   singleSelection?: boolean;
@@ -48,7 +49,12 @@ interface RoleOrgSelectorProps {
 
 export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
   const { t } = useTranslation();
-  const { onChange, currentOrganizations, singleSelection = false } = props;
+  const {
+    onChange,
+    currentOrganizations,
+    singleSelection = false,
+    disabled = false,
+  } = props;
 
   const [selectedOrganizations, setSelectedOrganizations] = useState<
     Organization[]
@@ -75,6 +81,8 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
   });
 
   const handleSelect = (org: Organization) => {
+    if (disabled) return;
+
     const isAlreadySelected = selectedOrganizations?.find(
       (o) => o.id === org.id,
     );
@@ -91,6 +99,8 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
 
   const handleConfirmSelection = useCallback(
     (org: Organization) => {
+      if (disabled) return;
+
       if (!selectedOrganizations.some((o) => o.id === org.id)) {
         const newSelection = [...selectedOrganizations, org];
         setSelectedOrganizations(newSelection);
@@ -100,10 +110,12 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
       setCurrentSelection(null);
       setOpen(false);
     },
-    [selectedOrganizations, onChange],
+    [selectedOrganizations, onChange, disabled],
   );
 
   const handleRemoveOrganization = (index: number) => {
+    if (disabled) return;
+
     const newSelection = selectedOrganizations.filter((_, i) => i !== index);
     setSelectedOrganizations(newSelection);
     setCurrentSelection(null);
@@ -131,6 +143,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
     if (
       availableOrgs.length === 1 &&
       !orgSearchQuery &&
+      !disabled &&
       selectedOrganizations.length === 0 &&
       !isLoadingAvailableOrganizations
     ) {
@@ -153,6 +166,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
     isLoadingAvailableOrganizations,
     currentOrganizations,
     props.optional,
+    disabled,
   ]);
 
   const renderOrganizationCommand = () => {
@@ -279,6 +293,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
                   size="sm"
                   className="size-8 p-0 text-gray-500 hover:text-gray-900"
                   type="button"
+                  disabled={disabled}
                   onClick={() => handleRemoveOrganization(index)}
                 >
                   <X className="size-4" />
@@ -296,6 +311,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
                         role="combobox"
                         aria-expanded={open}
                         className="w-full justify-between border-dashed"
+                        disabled={disabled}
                         onClick={() => setOpen(true)}
                         type="button" // Prevents unintended form submission
                       >
@@ -327,6 +343,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
                       variant="outline"
                       role="combobox"
                       aria-expanded={open}
+                      disabled={disabled}
                       className="w-full justify-between border-dashed"
                     >
                       <span className="truncate text-gray-500">
