@@ -121,7 +121,8 @@ export const test = base.extend<
         };
 
         // A full page load (page.goto, reload) replaces window.__coverage__,
-        // so each page sends its counters before it unloads.
+        // so each page sends its counters before it unloads. If the context
+        // closes first, these calls fail: coverage must not fail the test.
         const ready = context
           .exposeFunction(COLLECT_BINDING, add)
           .then(() =>
@@ -132,17 +133,28 @@ export const test = base.extend<
               });`,
             }),
           )
-          .then(() => undefined);
+          .then(
+            () => undefined,
+            () => undefined,
+          );
         instrumented.set(context, ready);
         return ready;
       };
 
-      browser.contexts().forEach(instrument);
-      browser.on("context", instrument);
+      // Set up the contexts a spec opens itself (browser.newPage() opens one
+      // with newContext() too) before the spec opens a page in them.
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await newContext(options);
+        await instrument(context);
+        return context;
+      };
 
       await use({ instrument, collect: collectContext });
 
-      browser.off("context", instrument);
+      // A context a spec opened and did not close stays open until the
+      // browser closes, after this teardown: read its pages now.
+      await Promise.all(browser.contexts().map(collectContext));
 
       if (totals.size > 0) {
         const coverageMap: CoverageMapData = JSON.parse(
