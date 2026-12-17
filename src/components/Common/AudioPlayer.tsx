@@ -151,13 +151,9 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
     </div>
   );
 
-  // Player must keep a stable identity: a component re-created on every render
-  // (timeupdate fires ~4x/s) remounts the whole slider subtree each time.
-  const playerRef = useRef(player);
-  playerRef.current = player;
-  const Player = useCallback(() => playerRef.current, []);
-
-  return { Player, isPlaying, isLoading, stopPlayback };
+  // Returned as an element, not a component: a component re-created on every
+  // render (timeupdate fires ~4x/s) would remount the slider each time.
+  return { player, isPlaying, isLoading, stopPlayback };
 }
 
 export default AudioPlayer;

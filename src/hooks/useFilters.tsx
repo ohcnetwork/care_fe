@@ -386,7 +386,7 @@ function FilterBadgesView({
 
     if (Array.isArray(paramKey)) {
       const active = paramKey.filter((key) => qParams[key]);
-      if (active) acc.concat(active);
+      acc.push(...active);
     } else {
       if (qParams[paramKey]) acc.push(paramKey);
     }
