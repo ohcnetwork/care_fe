@@ -328,7 +328,11 @@ export function MedicationDoseInput({
         open={open}
         onOpenChange={(next, details) => {
           if (next) {
-            openPopup();
+            // Typing opens it after the text is handled: a range typed or
+            // pasted into the closed field ("2-4") has set the popup up
+            // already, and openPopup would put it back to one amount.
+            if (details.reason === "input-change") setOpen(true);
+            else openPopup();
             return;
           }
           // Focus going to the range's inputs keeps the popup open.
