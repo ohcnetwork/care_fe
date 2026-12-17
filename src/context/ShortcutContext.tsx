@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import actionsJson from "@/config/keyboardShortcuts.json";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -9,6 +16,7 @@ import {
 import { FacilityAction } from "@/types/shortcuts";
 import {
   formatKeyboardShortcut,
+  registerShortcutFallback,
   shortcutActionHandler,
 } from "@/Utils/keyboardShortcutUtils";
 import { expandShortcutContext } from "@/Utils/shortcutUtils";
@@ -247,4 +255,30 @@ export function useShortcutSubContext(
   }, [options?.ignoreInputFields, shortcuts]);
 
   return shortcuts;
+}
+
+/**
+ * Runs `handler` for a shortcut action while the page shows no control for
+ * it, such as when the action's item sits in a closed menu. A control on
+ * screen (a button holding the action's `ShortcutBadge`) still wins, and
+ * nothing runs while a dialog or menu is open. Pass `undefined` while the
+ * action is unavailable.
+ *
+ * @example
+ * // "Mark as cancelled" lives in a ⋯ menu; C still opens its dialog.
+ * useShortcutFallback(
+ *   "mark-payment-cancelled",
+ *   canCancel ? () => setCancelOpen(true) : undefined,
+ * );
+ */
+export function useShortcutFallback(actionId: string, handler?: () => void) {
+  const handlerRef = useRef(handler);
+  useEffect(() => {
+    handlerRef.current = handler;
+  });
+  const enabled = handler !== undefined;
+  useEffect(() => {
+    if (!enabled) return;
+    return registerShortcutFallback(actionId, () => handlerRef.current?.());
+  }, [actionId, enabled]);
 }
