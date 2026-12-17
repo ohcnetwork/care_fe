@@ -228,7 +228,7 @@ export default function MedicationValueSetSelect({
                 wrapTextForSmallScreen
                   ? "h-auto whitespace-normal text-left"
                   : "truncate",
-                !value?.display && "text-gray-400",
+                !value?.display && "text-placeholder-foreground",
               )}
               disabled={disabled}
             >
@@ -272,7 +272,7 @@ export default function MedicationValueSetSelect({
           aria-expanded={open}
           className={cn(
             "w-full justify-between font-normal border-gray-300 shadow-xs",
-            !value?.display && "text-gray-500 hover:bg-white",
+            !value?.display && "text-placeholder-foreground hover:bg-white",
           )}
           disabled={disabled}
         >

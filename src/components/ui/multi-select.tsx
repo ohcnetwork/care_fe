@@ -114,7 +114,9 @@ export function MultiSelect({
       {...props}
     >
       {value.length === 0 ? (
-        <span className="truncate text-muted-foreground">{placeholder}</span>
+        <span className="truncate text-placeholder-foreground">
+          {placeholder}
+        </span>
       ) : selectionSummary ? (
         <Badge
           variant="neutral"
