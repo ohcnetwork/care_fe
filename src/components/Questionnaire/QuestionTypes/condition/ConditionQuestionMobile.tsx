@@ -1,3 +1,5 @@
+import careConfig from "@careConfig";
+
 import { isSameYear, subDays, subMonths, subWeeks, subYears } from "date-fns";
 import type { TFunction } from "i18next";
 import {
@@ -408,7 +410,7 @@ function AddConditionSearch({
       title={t(CONDITION_KINDS[kind].pickerTitle)}
       onSelect={onSelect}
       addedCodes={addedCodes}
-      allowOther
+      allowOther={careConfig.enableUncodedEntries}
       drawerOnly
       mobileTrigger={
         footerButton ? (

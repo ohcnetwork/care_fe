@@ -1,3 +1,5 @@
+import careConfig from "@careConfig";
+
 import {
   type ReactNode,
   useCallback,
@@ -238,7 +240,7 @@ export function ConditionQuestionLayout({
             system={CONDITION_KINDS[kind].system}
             placeholder={addPlaceholder}
             onSelect={handleAdd}
-            allowOther
+            allowOther={careConfig.enableUncodedEntries}
             open={addOpen}
             onOpenChange={setAddOpen}
             disabled={disabled}
