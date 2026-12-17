@@ -164,6 +164,33 @@ export const paymentStates = {
     target_invoice: null,
     note: `Transferred to account ${OTHER_ACCOUNT_ID}`,
   },
+  /** The receiving side of a transfer, as TransferPaymentSheet creates it. */
+  incoming_transfer: {
+    ...balanced,
+    id: "1f0c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a10",
+    reconciliation_type: "adjustment",
+    is_credit_note: false,
+    method: "cash",
+    reference_number: "",
+    amount: "11111.00",
+    tendered_amount: "11111.00",
+    returned_amount: "0",
+    target_invoice: null,
+    note: `Transferred from account ${OTHER_ACCOUNT_ID}`,
+  },
+  /** Vikram saved it within the minute Asha recorded it. */
+  edited: {
+    ...balanced,
+    id: "1f0c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a11",
+    updated_by: vikram,
+    modified_date: "2026-12-14T05:13:40Z",
+  },
+  /** An account that has no patient. */
+  no_patient: {
+    ...balanced,
+    id: "1f0c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a12",
+    account: { ...account, patient: null },
+  },
 };
 
 export type PaymentState = keyof typeof paymentStates;

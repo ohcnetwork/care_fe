@@ -208,10 +208,13 @@ function PaymentReconciliationShow({
   }
 
   return (
-    <div className="flex flex-col gap-4 max-w-5xl w-full mx-auto">
+    <div className="flex flex-col gap-2 max-w-5xl w-full mx-auto py-4">
+      {/* Small, but as easy to hit as a default button (48px, 40px from md;
+          the hit area grows from inside the 1px border). */}
       <ButtonHrefLink
-        variant="tertiary"
-        className="self-start"
+        variant="ghost"
+        className="self-start hit-area-y-1.75 md:hit-area-y-0.75"
+        size="sm"
         href={`/facility/${facilityId}/billing/payments`}
         back
         data-shortcut-id="go-back"
@@ -220,58 +223,61 @@ function PaymentReconciliationShow({
         {t("back_to_payments")}
       </ButtonHrefLink>
 
-      {payment ? (
-        <>
-          <PaymentHeader
-            payment={payment}
-            facilityId={facilityId}
-            printRef={printRef}
-            menu={
-              !isVoid(payment.status) && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      ref={menuTriggerRef}
-                      variant="outline"
-                      size="icon"
-                      aria-label={t("more_actions")}
-                    >
-                      <EllipsisIcon className="size-4" aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={isPending}
-                      onSelect={() => setCancelDialogOpen(true)}
-                    >
-                      {t("mark_as_cancelled")}
-                      <ShortcutBadge
-                        actionId="mark-payment-cancelled"
-                        className="ms-auto"
-                      />
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={isPending}
-                      onSelect={() => setErrorDialogOpen(true)}
-                    >
-                      {t("mark_as_entered_in_error")}
-                      <ShortcutBadge
-                        actionId="mark-payment-error"
-                        className="ms-auto"
-                      />
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )
-            }
-          />
-          <PaymentBody payment={payment} facilityId={facilityId} />
-        </>
-      ) : (
-        <PaymentSkeleton />
-      )}
+      {/* The payment's cards, or their loading state. */}
+      <div className="flex flex-col gap-4">
+        {payment ? (
+          <>
+            <PaymentHeader
+              payment={payment}
+              facilityId={facilityId}
+              printRef={printRef}
+              menu={
+                !isVoid(payment.status) && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        ref={menuTriggerRef}
+                        variant="outline"
+                        size="icon"
+                        aria-label={t("more_actions")}
+                      >
+                        <EllipsisIcon className="size-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={isPending}
+                        onSelect={() => setCancelDialogOpen(true)}
+                      >
+                        {t("mark_as_cancelled")}
+                        <ShortcutBadge
+                          actionId="mark-payment-cancelled"
+                          className="ms-auto"
+                        />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={isPending}
+                        onSelect={() => setErrorDialogOpen(true)}
+                      >
+                        {t("mark_as_entered_in_error")}
+                        <ShortcutBadge
+                          actionId="mark-payment-error"
+                          className="ms-auto"
+                        />
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )
+              }
+            />
+            <PaymentBody payment={payment} facilityId={facilityId} />
+          </>
+        ) : (
+          <PaymentSkeleton />
+        )}
+      </div>
 
       <CriticalActionConfirmationDialog
         title={t("confirm_cancel_payment")}
@@ -334,7 +340,7 @@ function HeaderFrame({
 }) {
   return (
     <Card size="sm">
-      <CardContent className="flex flex-col gap-4 pt-4 lg:flex-row lg:items-end lg:justify-between">
+      <CardContent className="flex flex-col gap-4 pt-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-h-6 flex-wrap items-center gap-2">
             {eyebrow}
@@ -510,8 +516,11 @@ function PaidByFrame({
       render={link}
     >
       <ItemContent className="min-w-0 gap-0">
-        <ItemTitle className="leading-5">{name}</ItemTitle>
-        <ItemDescription className="leading-5">{meta}</ItemDescription>
+        {/* w-fit by default: capped, so a long name truncates. */}
+        <ItemTitle className="max-w-full leading-5">{name}</ItemTitle>
+        {meta && (
+          <ItemDescription className="leading-5">{meta}</ItemDescription>
+        )}
       </ItemContent>
       <ItemActions>{action}</ItemActions>
     </Item>
@@ -594,6 +603,7 @@ function PaymentHeader({
           })
       : undefined,
   );
+  // What the payment is and how it was paid; its outcome follows as a badge.
   const eyebrow = [
     ...typeLabels(payment, t),
     t(PAYMENT_RECONCILIATION_METHOD_MAP[payment.method]),
@@ -606,11 +616,11 @@ function PaymentHeader({
           <h1 className="text-sm font-medium text-muted-foreground">
             {eyebrow}
           </h1>
-          <Badge variant={PAYMENT_RECONCILIATION_STATUS_COLORS[payment.status]}>
-            {t(payment.status)}
-          </Badge>
+          {/* Just the dot and the label, in the outcome's colour: no pill. */}
           <Badge
             variant={PAYMENT_RECONCILIATION_OUTCOME_COLORS[payment.outcome]}
+            dot
+            className="border-transparent bg-transparent px-0 dark:border-transparent dark:bg-transparent"
           >
             {t(payment.outcome)}
           </Badge>
@@ -623,18 +633,29 @@ function PaymentHeader({
         />
       }
       date={
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
-          {payment.payment_datetime && (
-            <>
+        // One line from sm; on a phone the ID takes its own line.
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground tabular-nums sm:flex-row sm:items-center sm:gap-2">
+          <span className="flex items-center gap-2">
+            <Badge
+              variant={PAYMENT_RECONCILIATION_STATUS_COLORS[payment.status]}
+              dot
+            >
+              {t(payment.status)}
+            </Badge>
+            {payment.payment_datetime && (
               <time dateTime={payment.payment_datetime}>
                 {formatDateTime(payment.payment_datetime, DATE_TIME)}
               </time>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          <span className="sr-only">{t("payment_id")}</span>
-          <PaymentId id={payment.id} />
-        </p>
+            )}
+          </span>
+          <span className="hidden sm:inline" aria-hidden="true">
+            ·
+          </span>
+          <p className="flex items-center gap-1.5">
+            {t("payment_id")}:
+            <PaymentId id={payment.id} />
+          </p>
+        </div>
       }
       actions={
         <>
@@ -713,16 +734,6 @@ function PaymentBody({
     noteAccountId && noteAccountId !== payment.account?.id
       ? noteAccountId
       : undefined;
-  // That note says nothing the from → to links don't.
-  const noteIsTransferLink =
-    !!otherAccountId &&
-    payment.note ===
-      t(
-        payment.is_credit_note
-          ? "outgoing_transfer_note"
-          : "incoming_transfer_note",
-        { account: otherAccountId },
-      );
 
   const strip = isVoid(payment.status) ? (
     <Alert variant="destructive">
@@ -779,15 +790,15 @@ function PaymentBody({
       value: payment.disposition,
     });
   }
-  const isCash = payment.method === "cash";
-  if (isCash && payment.tendered_amount != null) {
+  // Shown whenever the payment has them, whatever its method.
+  if (payment.tendered_amount != null && payment.tendered_amount !== "") {
     halfItems.push({
       key: "tendered",
       label: t("amount_tendered"),
       value: <MonetaryDisplay amount={payment.tendered_amount} />,
     });
   }
-  if (isCash && !payment.is_credit_note && payment.returned_amount != null) {
+  if (payment.returned_amount != null && payment.returned_amount !== "") {
     halfItems.push({
       key: "returned",
       label: t("change_returned"),
@@ -800,7 +811,8 @@ function PaymentBody({
   }
 
   const items: DetailItem[] = [...halfItems];
-  if (payment.note && !noteIsTransferLink) {
+  // The note always shows as saved, a transfer's included.
+  if (payment.note) {
     items.push({
       key: "note",
       label: t("note"),
@@ -899,15 +911,24 @@ function PaymentBody({
       }
       aside={
         <>
-          {patient && (
+          {payment.account && (
             <SectionFrame id={`${id}-paid-by`} heading={t("paid_by")}>
               <PaidByFrame
-                name={<span className="truncate">{patient.name}</span>}
-                meta={
-                  <span className="tabular-nums">
-                    <PatientAge patient={patient} />
-                    {patient.gender && <> · {t(`GENDER__${patient.gender}`)}</>}
+                // Without a patient, the account itself.
+                name={
+                  <span className="truncate">
+                    {patient?.name ?? payment.account.name}
                   </span>
+                }
+                meta={
+                  patient && (
+                    <span className="tabular-nums">
+                      <PatientAge patient={patient} />
+                      {patient.gender && (
+                        <> · {t(`GENDER__${patient.gender}`)}</>
+                      )}
+                    </span>
+                  )
                 }
                 action={
                   <>
@@ -939,6 +960,7 @@ function PaymentBody({
   );
 }
 
+/** A transfer's two accounts, labelled, from → to. */
 function TransferAccounts({
   payment,
   facilityId,
@@ -975,20 +997,28 @@ function TransferAccounts({
     ? [thisAccount, otherAccount]
     : [otherAccount, thisAccount];
 
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      {from}
-      {from && to && (
-        <>
+  const account = (label: string, link: ReactNode, arrow?: boolean) => (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 flex items-center gap-3 text-sm font-medium">
+        {link}
+        {/* Between the two values, side by side from sm; stacked on a
+            phone, the labels alone say which way. */}
+        {arrow && (
           <ArrowRight
-            className="size-4 shrink-0 text-muted-foreground"
+            className="hidden size-4 shrink-0 text-muted-foreground sm:block"
             aria-hidden="true"
           />
-          <span className="sr-only">{t("to")}</span>
-        </>
-      )}
-      {to}
-    </p>
+        )}
+      </dd>
+    </div>
+  );
+
+  return (
+    <dl className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      {from && account(t("from_account"), from, !!to)}
+      {to && account(t("to_account"), to)}
+    </dl>
   );
 }
 
@@ -1055,11 +1085,12 @@ interface TimelineEvent {
 
 function PaymentTimeline({ payment }: { payment: PaymentReconciliationRead }) {
   const { t } = useTranslation();
-  // Times show to the minute: a save within the minute it was recorded
-  // changed nothing the reader can see.
+  // Times show to the minute: a save within the minute it was recorded, by
+  // the same person, changed nothing the reader can see.
   const changedAfterCreation =
     formatDateTime(payment.modified_date, DATE_TIME) !==
-    formatDateTime(payment.created_date, DATE_TIME);
+      formatDateTime(payment.created_date, DATE_TIME) ||
+    payment.updated_by?.id !== payment.created_by?.id;
 
   // Newest first.
   const events: TimelineEvent[] = [];
@@ -1128,12 +1159,24 @@ function PaymentSkeleton() {
   return (
     <div className="contents" aria-hidden="true">
       <HeaderFrame
-        eyebrow={<Skeleton className="h-6 w-72" />}
+        eyebrow={
+          <>
+            <TextLine className="w-40" />
+            <Skeleton className="h-6 w-24" />
+          </>
+        }
         amount={<Skeleton className="h-9 w-40" />}
         date={
-          // The copy button makes the line 24px.
-          <span className="flex h-6 items-center">
-            <Skeleton className="h-3.5 w-64" />
+          <span className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+            {/* The status badge makes the date's line 24px. */}
+            <span className="flex h-6 items-center gap-2">
+              <Skeleton className="h-6 w-16" />
+              <Skeleton className="h-3.5 w-36" />
+            </span>
+            {/* The copy button makes the ID's line 24px. */}
+            <span className="flex h-6 items-center">
+              <Skeleton className="h-3.5 w-52" />
+            </span>
           </span>
         }
         actions={
