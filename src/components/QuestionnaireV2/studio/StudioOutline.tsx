@@ -224,8 +224,8 @@ export function StudioOutline({
             <div className="mt-1 space-y-1 border-t border-gray-100 pt-2">
               <Button
                 type="button"
-                variant="link"
-                className="w-full justify-start px-3 underline"
+                variant="tertiary"
+                className="w-full justify-start px-3"
                 onClick={() =>
                   dispatch({ type: "addQuestion", parentId: null })
                 }
@@ -234,8 +234,8 @@ export function StudioOutline({
               </Button>
               <Button
                 type="button"
-                variant="link"
-                className="w-full justify-start px-3 text-gray-600 underline"
+                variant="tertiary"
+                className="w-full justify-start px-3 text-gray-600"
                 onClick={() =>
                   dispatch({
                     type: "addQuestion",

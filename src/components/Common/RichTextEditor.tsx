@@ -23,7 +23,8 @@ export function RichTextEditor(props: RichTextEditorProps) {
           aria-busy="true"
           value={props.value}
           placeholder={props.placeholder}
-          className="min-h-40"
+          // About the toolbar and the note's starting height.
+          className="min-h-32"
           disabled
         />
       }
