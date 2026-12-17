@@ -18,7 +18,7 @@ const MAX_PAGE_WIDTH = 900;
  */
 const WIDTH_STEP = 16;
 
-export function PdfPages({ url }: { url: string }) {
+export default function PdfPages({ url }: { url: string }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>();
