@@ -38,15 +38,18 @@ test("set inventory usage on inventory fixture locations", async ({
   const headers = getApiHeaders();
   const locationUrl = `${getApiUrl()}/api/v1/facility/${facilityId}/location/`;
 
-  const response = await request.get(`${locationUrl}?mode=kind&limit=100`, {
-    headers,
-  });
-  await expect(response).toBeOK();
-  const { results } = (await response.json()) as { results: LocationRead[] };
-
   for (const [name, inventoryUsage] of Object.entries(
     LOCATION_INVENTORY_USAGE,
   )) {
+    // By name: specs add many locations, and the list is newest first.
+    const params = new URLSearchParams({ mode: "kind", name, limit: "100" });
+    const response = await request.get(`${locationUrl}?${params}`, {
+      headers,
+    });
+    await expect(response).toBeOK();
+    const { results } = (await response.json()) as {
+      results: LocationRead[];
+    };
     const location = results.find((l) => l.name === name);
     if (!location) throw new Error(`Fixture location "${name}" not found`);
     if (location.inventory_usage === inventoryUsage) continue;

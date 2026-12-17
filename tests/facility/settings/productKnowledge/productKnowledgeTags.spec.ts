@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { openTopLevelCategory } from "tests/helper/productKnowledge";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -35,8 +36,7 @@ test.describe("Product Knowledge Tags", () => {
     });
 
     await test.step("Create a product knowledge", async () => {
-      await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-      await page.getByRole("heading", { name: "Medications" }).click();
+      await openTopLevelCategory(page, "Medications", facilityId);
       await page.getByRole("button", { name: /add product/i }).click();
       await page.getByRole("textbox", { name: /name/i }).fill(name);
       await page
@@ -71,8 +71,7 @@ test.describe("Product Knowledge Tags", () => {
     });
 
     await test.step("Filter the list by the tag", async () => {
-      await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-      await page.getByRole("heading", { name: "Medications" }).click();
+      await openTopLevelCategory(page, "Medications", facilityId);
       await page.getByRole("button", { name: "Tags" }).click();
       await page.getByRole("menu").getByText(tagName, { exact: true }).click();
       await page.keyboard.press("Escape");
@@ -91,8 +90,7 @@ test.describe("Product Knowledge Tags", () => {
   test("Removes a tag that does not exist from the list filter", async ({
     page,
   }) => {
-    await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-    await page.getByRole("heading", { name: "Medications" }).click();
+    await openTopLevelCategory(page, "Medications", facilityId);
     await expect(
       page.getByRole("textbox", { name: "Search products" }),
     ).toBeVisible();
