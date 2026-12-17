@@ -204,6 +204,8 @@ export default function ReportViewer({
 
   const pollStatus = useCallback(
     async (tmpl: TemplateBaseRead) => {
+      // The poll this check belongs to; a newer generation replaces it.
+      const owner = pollTimerRef.current;
       try {
         const response = await callApi(reportApi.createReport, {
           body: {
@@ -260,6 +262,7 @@ export default function ReportViewer({
       } catch (error) {
         // Continue polling on transient errors, not on auth failures.
         if (
+          owner === pollTimerRef.current &&
           error instanceof HTTPError &&
           (error.status === 401 || error.status === 403)
         ) {

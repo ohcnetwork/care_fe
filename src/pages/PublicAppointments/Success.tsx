@@ -19,7 +19,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
 
   const tokenData = usePatientContext()?.tokenData;
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isFetching, isError } = useQuery({
     queryKey: ["appointment", tokenData?.phoneNumber],
     queryFn: query(PublicAppointmentApi.getAppointments, {
       headers: { Authorization: `Bearer ${tokenData?.token}` },
@@ -46,7 +46,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
       <div className="mx-auto -mt-16 max-w-xl space-y-4 px-4">
         {appointment ? (
           <AppointmentTicket appointment={appointment} />
-        ) : isError || (data && !isLoading) ? (
+        ) : !isFetching && (isError || data) ? (
           <EmptyState title={t("appointment_not_found")} />
         ) : (
           <Skeleton className="h-64 w-full rounded-2xl" />

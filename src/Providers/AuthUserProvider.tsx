@@ -305,7 +305,7 @@ export default function AuthUserProvider({ children }: Props) {
    * `clearOtherUsersFillDrafts` runs at the next successful login and the
    * TTL sweep at every boot.
    */
-  const runEndSession = useCallback(
+  const endSession = useCallback(
     async (clearDrafts: boolean) => {
       const accessToken = localStorage.getItem(LocalStorageKeys.accessToken);
       const refreshToken = localStorage.getItem(LocalStorageKeys.refreshToken);
@@ -343,22 +343,6 @@ export default function AuthUserProvider({ children }: Props) {
     [queryClient, setAccessToken, setPatientToken],
   );
 
-  // One sign-out fires a storage event per removed token key; end the
-  // session once for all of them.
-  const endingSession = useRef<Promise<void> | null>(null);
-  const endSession = useCallback(
-    (clearDrafts: boolean) => {
-      if (endingSession.current) {
-        if (clearDrafts) clearQuestionnaireFillDrafts();
-        return endingSession.current;
-      }
-      endingSession.current = runEndSession(clearDrafts).finally(() => {
-        endingSession.current = null;
-      });
-      return endingSession.current;
-    },
-    [runEndSession],
-  );
   const signOut = useCallback(() => endSession(true), [endSession]);
   const endSessionKeepingDrafts = useCallback(
     () => endSession(false),
