@@ -87,6 +87,24 @@ import { Button } from "@/components/ui/button";
 import { Question } from "@/types/questionnaire/question";
 
 /**
+ * A dose with its amount still to be typed (a new medicine starts with only
+ * its form's unit) isn't a dose the server can keep: a template leaves it
+ * out, as it does a dose never entered.
+ */
+function withoutEmptyDose(
+  instruction: MedicationRequestDosageInstruction,
+): MedicationRequestDosageInstruction {
+  const doseAndRate = instruction.dose_and_rate;
+  if (!doseAndRate?.dose_quantity || doseAndRate.dose_quantity.value) {
+    return instruction;
+  }
+  const { dose_and_rate: _, ...rest } = instruction;
+  return doseAndRate.dose_range
+    ? { ...rest, dose_and_rate: { ...doseAndRate, dose_quantity: undefined } }
+    : rest;
+}
+
+/**
  * Builds a medication object suitable for storing in a template.
  * Converts internal representations to template-friendly format.
  */
@@ -99,7 +117,9 @@ export function buildMedicationForTemplate(
     // days of the new order. A new order's ranges are already days of it.
     dosage_instruction: medication.dosage_instruction.map(
       ({ legacy_taper_dose: _, ...instruction }) =>
-        medication.id ? savedRangeAsDuration(instruction) : instruction,
+        withoutEmptyDose(
+          medication.id ? savedRangeAsDuration(instruction) : instruction,
+        ),
     ),
     requested_product: medication.requested_product_internal?.slug || undefined,
   };
