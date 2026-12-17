@@ -33,7 +33,6 @@ import { getRouter } from "@/lib/router/routerRef";
 import { isPatientTokenActive } from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
-import { HTTPError } from "@/Utils/request/types";
 import { userAtom } from "@/atoms/user-atom";
 import {
   JwtTokenObtainPair,
@@ -175,21 +174,14 @@ export default function AuthUserProvider({ children }: Props) {
   });
 
   useEffect(() => {
-    const error = tokenRefreshQuery.error;
     if (tokenRefreshQuery.isError) {
-      // Keep the session when the refresh never reached a working server (no
-      // network, or a 5xx during a deploy): every other tab signs out on the
-      // removal too, and the next interval tries again. Anything else, such as
-      // a rejected token, still clears it. Tokens only, never drafts;
-      // signOut() is the deliberate, user-initiated place drafts get wiped.
-      const transient =
-        error instanceof HTTPError
-          ? error.status >= 500
-          : (error as Error | null)?.message === "Network Error";
-      if (!transient) {
-        localStorage.removeItem(LocalStorageKeys.accessToken);
-        localStorage.removeItem(LocalStorageKeys.refreshToken);
-      }
+      // Tokens only — this query has retry:false, so a single transient
+      // network blip trips this branch. Clearing drafts here would
+      // destroy exactly the recovery scenario this feature exists for
+      // (a phone call blocking the network mid-refresh); signOut() is the
+      // deliberate, user-initiated place drafts get wiped on session end.
+      localStorage.removeItem(LocalStorageKeys.accessToken);
+      localStorage.removeItem(LocalStorageKeys.refreshToken);
       return;
     }
 
@@ -198,11 +190,7 @@ export default function AuthUserProvider({ children }: Props) {
       localStorage.setItem(LocalStorageKeys.accessToken, access);
       localStorage.setItem(LocalStorageKeys.refreshToken, refresh);
     }
-  }, [
-    tokenRefreshQuery.data,
-    tokenRefreshQuery.isError,
-    tokenRefreshQuery.error,
-  ]);
+  }, [tokenRefreshQuery.data, tokenRefreshQuery.isError]);
 
   // The freshly-issued tokens are in localStorage by the time this runs,
   // but the `user` in scope here is still last render's (possibly none) —
@@ -296,9 +284,9 @@ export default function AuthUserProvider({ children }: Props) {
    * and must not outlive it) from the involuntary paths that end a session
    * without the user asking for it: the session-expired page and the
    * cross-tab storage listener below, which fires in every OTHER tab off
-   * the token-refresh error branch above (a rejected refresh token, which
-   * is not proof the user meant to sign out). Wiping there destroys exactly
-   * the work fill drafts exist to recover — a draft left at the login form by an expiry survives
+   * the token-refresh error branch above (retry:false, so a single network
+   * blip trips it). Wiping there destroys exactly the work fill drafts
+   * exist to recover — a draft left at the login form by an expiry survives
    * re-login on purpose. Shared-device protection does not depend on this:
    * `clearOtherUsersFillDrafts` runs at the next successful login and the
    * TTL sweep at every boot.
@@ -360,9 +348,9 @@ export default function AuthUserProvider({ children }: Props) {
         ].includes(event.key)
       ) {
         // A token key disappearing elsewhere is not proof of intent: the
-        // token-refresh error branch removes the same keys when the refresh
-        // token is rejected. The tab that ACTUALLY ran the deliberate
-        // sign-out already cleared the drafts.
+        // token-refresh error branch removes the same keys on one transient
+        // failure. The tab that ACTUALLY ran the deliberate sign-out already
+        // cleared the drafts.
         endSessionKeepingDrafts();
       }
     };
