@@ -1,4 +1,6 @@
-import useAuthUser from "@/hooks/useAuthUser";
+import { useContext } from "react";
+
+import { AuthUserContext } from "@/hooks/useAuthUser";
 import useUserPreferences from "@/hooks/useUserPreferences";
 
 import { UncodedEntriesPreferences } from "@/types/user/userPreferences";
@@ -20,7 +22,10 @@ function isEnabled(preferences: Record<string, unknown> | undefined) {
  * then turns it on in their preferences.
  */
 export function useUncodedEntries() {
-  return isEnabled(useAuthUser().preferences);
+  // Read without `useAuthUser`, which throws when no staff user is signed in:
+  // the questionnaire also renders without one (the Scribe fill harness), and
+  // then the search only offers listed terms.
+  return isEnabled(useContext(AuthUserContext)?.user?.preferences);
 }
 
 /** The user's own setting, for their preferences page. */
