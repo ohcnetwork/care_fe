@@ -9,6 +9,7 @@ export {
   dateQueryString,
   dateTimeQueryString,
   formatDateTime,
+  formatDateTimeInZone,
   formatPatientAge,
   formatPatientAgeBreakdown,
   isUserOnline,

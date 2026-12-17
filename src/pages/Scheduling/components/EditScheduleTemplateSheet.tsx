@@ -46,6 +46,7 @@ import query from "@/Utils/request/query";
 import { Time } from "@/Utils/types";
 import { dateQueryString } from "@/Utils/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { clinicCalendarDate } from "@/pages/Appointments/schedulingTimeZone";
 import { ScheduleEncounterDefaultsFields } from "@/pages/Scheduling/components/ScheduleEncounterDefaultsFields";
 import { ScheduleValidityField } from "@/pages/Scheduling/components/ScheduleValidityField";
 import { isScheduleTimeBefore } from "@/pages/Scheduling/dateValidation";
@@ -207,8 +208,8 @@ const ScheduleTemplateEditor = ({
     resolver: zodResolver(templateFormSchema),
     defaultValues: {
       name: template.name,
-      valid_from: new Date(template.valid_from),
-      valid_to: new Date(template.valid_to),
+      valid_from: clinicCalendarDate(template.valid_from),
+      valid_to: clinicCalendarDate(template.valid_to),
       is_public: template.is_public,
       encounter_type: template.encounter_type ?? null,
       questionnaire_id: template.questionnaire_id ?? null,
@@ -217,8 +218,8 @@ const ScheduleTemplateEditor = ({
     },
     values: templateDetail && {
       name: templateDetail.name,
-      valid_from: new Date(templateDetail.valid_from),
-      valid_to: new Date(templateDetail.valid_to),
+      valid_from: clinicCalendarDate(templateDetail.valid_from),
+      valid_to: clinicCalendarDate(templateDetail.valid_to),
       is_public: templateDetail.is_public,
       encounter_type: savedEncounterType,
       questionnaire_id: savedQuestionnaireId,

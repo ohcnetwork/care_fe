@@ -1,16 +1,13 @@
 import careConfig from "@careConfig";
 import { useQuery } from "@tanstack/react-query";
-import {
-  compareAsc,
-  eachDayOfInterval,
-  format,
-  isPast,
-  max,
-  startOfToday,
-} from "date-fns";
+import { compareAsc, eachDayOfInterval, isPast } from "date-fns";
 
 import query from "@/Utils/request/query";
 import { dateQueryString, getMonthStartAndEnd } from "@/Utils/utils";
+import {
+  formatSchedulingTimeRange,
+  getClinicTodayYmd,
+} from "@/pages/Appointments/schedulingTimeZone";
 import {
   AvailabilityHeatmapResponse,
   SchedulableResourceType,
@@ -113,11 +110,14 @@ export const useAvailabilityHeatmap = ({
 }) => {
   const { start, end } = getMonthStartAndEnd(month);
 
-  // start from today if the month is current or past
-  const fromDate = dateQueryString(max([start, startOfToday()]));
+  const clinicTodayYmd = getClinicTodayYmd();
+  const monthStartYmd = dateQueryString(start);
+  const fromDate =
+    monthStartYmd < clinicTodayYmd ? clinicTodayYmd : monthStartYmd;
 
   // ensure toDate is not before fromDate
-  const toDate = dateQueryString(max([fromDate, end]));
+  const monthEndYmd = dateQueryString(end);
+  const toDate = monthEndYmd < fromDate ? fromDate : monthEndYmd;
 
   let queryFn = query(scheduleApis.slots.availabilityStats, {
     pathParams: { facilityId },
@@ -164,9 +164,5 @@ const getInfiniteAvailabilityHeatmap = ({
 export const formatSlotTimeRange = (slot: {
   start_datetime: string;
   end_datetime: string;
-}) => {
-  return `${format(slot.start_datetime, "h:mm a")} - ${format(
-    slot.end_datetime,
-    "h:mm a",
-  )}`;
-};
+}) =>
+  formatSchedulingTimeRange(slot.start_datetime, slot.end_datetime, "h:mm a");
