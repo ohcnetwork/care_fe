@@ -17,12 +17,14 @@ import React, { useCallback, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { useStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { QuestionnaireFormProvider } from "@/components/QuestionnaireV2/form/FormContext";
 import { QuestionBlock } from "@/components/QuestionnaireV2/form/QuestionBlock";
 import { useFillActions } from "@/components/QuestionnaireV2/fill/useFillActions";
 import { responsesAtom } from "@/components/QuestionnaireV2/form/engine/store";
+import { setRouter } from "@/lib/router/routerRef";
 
 await i18n.use(initReactI18next).init({
   lng: "en", fallbackLng: "en",
@@ -52,9 +54,15 @@ function Form() {
   }, [actions.invoke, store]);
   return <main>{questions.map((question, index) => <QuestionBlock key={question.id} question={question} index={index} siblingCount={questions.length} parentId={null} depth={0} />)}</main>;
 }
+// Pickers read the current page through the app router, as in the app.
+const router = createRouter({
+  routeTree: createRootRoute({ component: Form }),
+  history: createMemoryHistory({ initialEntries: ["/"] }),
+});
+setRouter(router);
 createRoot(document.getElementById("root")).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <QuestionnaireFormProvider questionnaire={questionnaire} subject={subject} mode="fill"><Form /></QuestionnaireFormProvider>
+    <QuestionnaireFormProvider questionnaire={questionnaire} subject={subject} mode="fill"><RouterProvider router={router} /></QuestionnaireFormProvider>
   </QueryClientProvider>
 );
 `;

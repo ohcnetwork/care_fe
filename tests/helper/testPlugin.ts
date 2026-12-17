@@ -45,6 +45,15 @@ export async function mockRegisteredGroupPlugin(page: Page) {
 }
 
 /**
+ * Loads `tests/fixtures/plugin/slotsRemoteEntry.js` as the only plugin. It
+ * fills the PatientRegistrationForm, FacilityHomeActions and
+ * UserProfileSections slots, and its PatientSearchActions component throws.
+ */
+export async function mockSlotsPlugin(page: Page) {
+  await mockPluginRemote(page, "slotsRemoteEntry.js");
+}
+
+/**
  * A `care_test_plugin.slot_chart` group as the builder saves it, to create a
  * questionnaire through the API, and a stored answer with two rows: S1 with
  * a flag finding, and S2 with none.

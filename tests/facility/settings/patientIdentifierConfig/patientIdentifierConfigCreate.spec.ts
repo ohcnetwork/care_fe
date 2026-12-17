@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { getFacilityId } from "tests/support/facilityId";
+import { createFacility } from "tests/helper/facilitySeed";
 import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -10,8 +10,10 @@ test.describe("Facility Patient Identifier Config - Create", () => {
   let description: string;
   let systemUrl: string;
 
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
+  // A facility of its own: an Active config adds a field to every patient
+  // form of its facility.
+  test.beforeEach(async ({ page, request }) => {
+    facilityId = (await createFacility(request)).id;
     displayName = faker.lorem.words(2);
     description = faker.lorem.sentence();
     systemUrl = faker.internet.url();

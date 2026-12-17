@@ -193,12 +193,15 @@ for (const width of [1440, 390]) {
         ),
       });
 
+      // A form with a diagnosis table widens its column from xl (1280px)
+      // to 72rem (FillCanvas), and this one has one.
+      const column = width >= 1280 ? 1152 : 1024;
       for (const type of [...OTHER_STRUCTURED_TYPES, ...MEDICATION_TYPES]) {
         const box = await bounds(block(type));
         expect(
           box.width,
           `${type} exceeds the shared column`,
-        ).toBeLessThanOrEqual(1024);
+        ).toBeLessThanOrEqual(column);
         expect(
           Math.abs(box.center - ordinary.center),
           `${type} is off-center`,

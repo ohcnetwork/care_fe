@@ -27,12 +27,13 @@ npm run playwright:test:ui                              # Interactive Playwright
 
 ## Running tests efficiently
 
-- CI runs 8 shards on `ubuntu-latest-m`, with 4 Chromium workers per runner by default. Each shard pays its own backend and setup cost, so the workflow uses eight larger runners rather than splitting the suite across many smaller jobs.
-- CI uses Playwright's built-in `--shard=N/8` with `fullyParallel: true` to distribute tests across 8 runners. Each shard uses 4 Chromium workers by default.
+- CI runs 16 shards on the standard `ubuntu-latest` runner, with 4 Chromium workers per runner by default. Each shard pays its own backend and setup cost, but splitting the suite across 16 runners keeps each shard's test run short.
+- CI uses Playwright's built-in `--shard=N/16` with `fullyParallel: true` to distribute tests across 16 runners. To change the count, update both `TEST_SHARDS` and the `shard` matrix in `.github/workflows/playwright.yaml`.
 - The setup project runs independent login and fixture setup tasks in parallel while preserving facility → patient → account dependencies.
 - Shard artifacts use Playwright's blob reporter; the report job merges them into one HTML report.
 - Use `--shard=N/TOTAL` to split a local run across shards.
 - Run specific test directories to iterate faster: `npx playwright test tests/auth/`
+- Set `PLAYWRIGHT_PORT` (default 4000) to serve the preview build on another port. With `REACT_CARE_API_URL`, `POSTGRES_DB` and `PLAYWRIGHT_DB_SNAPSHOT` set for each checkout, several checkouts can run against their own backend and database at the same time. Pass `--project=chromium` in each checkout: the `vite-modules` dev server always uses port 4100, and a local run reuses a server that already listens there, so a second checkout would load the first checkout's source modules.
 - The `setup-*` projects run before Chromium to authenticate test users and save storage state.
 - The `vite-modules` project runs specs that import source modules (`/src/...`) into the page, such as `fillScribeActions.spec.ts`. Playwright starts a Vite dev server on port 4100 for it, because the preview build does not serve source modules. The dev server starts only when the run can include this project (no `--project`, or a `--project` that matches `vite-modules`), and a run of only `--project=vite-modules` skips the preview server. These specs answer their own API calls, so they need no backend or setup projects. CI runs them once, on shard 1, in their own step. Add a spec to `VITE_MODULE_SPECS` in `playwright.config.ts` to run it there
 

@@ -4,6 +4,8 @@ import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test } from "tests/test";
 
+import { retryLockedBillingWrites } from "./pharmacySetup";
+
 test.use({ storageState: "tests/.auth/user.json" });
 
 // After billing, the bill medications page opens the new dispense order with
@@ -15,6 +17,11 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
   page,
 }) => {
   const facilityId = getFacilityId();
+  // Billing meets Care's nowait locks on the facility's invoice numbering,
+  // which every spec that bills here takes, and on the Pharmacy's Ibuprofen
+  // lot, which other copies of this spec dispense. The page would then open
+  // the order without `collectPayment`, or stay on the bill.
+  await retryLockedBillingWrites(page, facilityId);
   const pharmacyPath = await openServiceLocation(
     page,
     facilityId,
@@ -65,6 +72,7 @@ test("a billed order moves to in progress and opens its payment sheet", async ({
     await expect(
       page.getByRole("dialog", { name: "Collect Payment" }),
     ).toBeVisible();
+    await expect(page.getByText(/^Status: /)).toHaveText("Status: In Progress");
     await expect(page).not.toHaveURL(/autoAdvanceStatus|collectPayment/);
     expect(orderUrls.join("\n")).toMatch(
       /autoAdvanceStatus=true&collectPayment=[0-9a-f-]+/,
