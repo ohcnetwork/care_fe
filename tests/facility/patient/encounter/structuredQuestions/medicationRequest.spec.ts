@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { format } from "date-fns";
 import { getFieldErrorMessage } from "tests/helper/error";
 import {
   addMedicationFromCatalog,
@@ -9,9 +10,22 @@ import {
   setFrequency,
   setInstruction,
 } from "tests/helper/medicationRequest";
-import { getEncounterId } from "tests/support/encounterId";
+import {
+  createQuestionnaireEncounter,
+  submitAndExpectSuccess,
+} from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
+
+import {
+  addMedicineToForm,
+  expectCardToContain,
+  fillDoseAndFrequency,
+  fixtureUser,
+  listEncounterOrders,
+  loadedPrescriptionCards,
+  openMedications,
+  RX_MEDICINES,
+} from "../medicine/prescriptionHelpers";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -121,6 +135,7 @@ test.describe("Medication Request Questionnaire", () => {
   let facilityId: string;
   let patientId: string;
   let encounterId: string;
+  let encounterUrl: string;
   let questionnaireUrl: string;
   let medicationName: string;
   let dosageQuantity: number;
@@ -131,8 +146,9 @@ test.describe("Medication Request Questionnaire", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    patientId = getPatientId();
-    encounterId = getEncounterId();
+    // Each test prescribes in its own encounter.
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
     medicationName = faker.helpers.arrayElement(medicationOptions);
     dosageQuantity = faker.number.int({ min: 1, max: INT_MAX });
     dosageUnit = faker.helpers.arrayElement(DOSAGE_UNITS);
@@ -142,7 +158,8 @@ test.describe("Medication Request Questionnaire", () => {
     // proper singulars ("1 day") which would break exact-match option lookups.
     duration = faker.number.int({ min: 2, max: INT_MAX });
 
-    questionnaireUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/medication_request`;
+    encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
+    questionnaireUrl = `${encounterUrl}/questionnaire/medication_request`;
 
     await page.goto(questionnaireUrl);
   });
@@ -158,6 +175,16 @@ test.describe("Medication Request Questionnaire", () => {
       frequencyData.display,
     );
     await setDuration(page, medicationName, `${duration} ${durationUnit}`);
+  }
+
+  /** The saved medicine is listed on the Prescriptions sub-tab. */
+  async function expectOnPrescriptions(page: Page) {
+    await openMedications(page, encounterUrl);
+    const [card] = await loadedPrescriptionCards(page, 1);
+    expectCardToContain(
+      card,
+      `${medicationName} ${dosageQuantity} ${dosageUnit} × ${frequencyData.display} × ${duration} ${durationUnit}`,
+    );
   }
 
   async function expectInMedicationHistory(page: Page) {
@@ -248,6 +275,8 @@ test.describe("Medication Request Questionnaire", () => {
       page.getByText("Questionnaire submitted successfully"),
     ).toBeVisible();
 
+    await expectOnPrescriptions(page);
+
     await expectInMedicationHistory(page);
   });
 
@@ -261,6 +290,8 @@ test.describe("Medication Request Questionnaire", () => {
     await expect(
       page.getByText("Questionnaire submitted successfully"),
     ).toBeVisible();
+
+    await expectOnPrescriptions(page);
 
     await expectInMedicationHistory(page);
   });
@@ -320,4 +351,206 @@ test.describe("Medication Request Questionnaire", () => {
     // before translations are ready, so it does not read "Name is required".
     await expect(getFieldErrorMessage(nameField)).toBeVisible();
   });
+
+  test("SOS turns off the duration; the PRN reason and a dose range are saved", async ({
+    page,
+  }) => {
+    const senna = await addMedicineToForm(page, RX_MEDICINES.senna);
+    const dose = page.getByRole("combobox", { name: `Dose, ${senna}` });
+
+    await test.step("Type a dose range of 2 to 4 tablets", async () => {
+      await dose.fill("2-4");
+      await page
+        .getByRole("option", { name: "2–4 tablets", exact: true })
+        .click();
+      await expect(dose).toHaveValue("2–4");
+    });
+
+    const duration = page
+      .getByRole("row", { name: new RegExp(senna) })
+      .first()
+      .getByRole("combobox", { name: "Duration" });
+
+    await test.step("SOS (As needed) turns off the duration", async () => {
+      await expect(duration).toBeEnabled();
+      await setFrequency(page, senna, "SOS", "SOS (As needed)");
+      await expect(duration).toBeDisabled();
+    });
+
+    let reason = "";
+
+    await test.step("Pick the reason for SOS", async () => {
+      const reasonField = page.getByRole("combobox", {
+        name: "Reason for SOS",
+      });
+      await reasonField.click();
+      const option = page
+        .getByRole("listbox", { name: "Suggestions" })
+        .getByRole("option")
+        .first();
+      reason = (await option.textContent())!.trim();
+      await option.click();
+      await expect(reasonField).toContainText(reason);
+    });
+
+    await submitAndExpectSuccess(page);
+
+    await test.step("The order is as needed, for the reason, with the range", async () => {
+      const [order] = await listEncounterOrders(patientId, encounterId);
+      const [instruction] = order.dosage_instruction;
+      expect(instruction.as_needed_boolean).toBe(true);
+      expect(instruction.as_needed_for?.display).toBe(reason);
+      expect(Number(instruction.dose_and_rate?.dose_range?.low.value)).toBe(2);
+      expect(Number(instruction.dose_and_rate?.dose_range?.high.value)).toBe(4);
+      expect(instruction.timing?.repeat?.bounds_duration ?? null).toBeNull();
+
+      await openMedications(page, encounterUrl);
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(
+        card,
+        `${RX_MEDICINES.senna.display} 2–4 tablets × SOS (${reason})`,
+      );
+    });
+  });
+
+  test("the duration takes only whole numbers and the authored date cannot be in the future", async ({
+    page,
+  }) => {
+    const senna = await addMedicineToForm(page, RX_MEDICINES.senna);
+    const duration = page
+      .getByRole("row", { name: new RegExp(senna) })
+      .first()
+      .getByRole("combobox", { name: "Duration" });
+    const durations = page.getByRole("listbox", { name: "Duration" });
+
+    await test.step("Zero and decimals are not offered as a duration", async () => {
+      await duration.click();
+      await duration.fill("0");
+      await expect(
+        durations.getByText(
+          "Type 5 days, a range like 1-3, or dates like 12/12 - 20/12",
+        ),
+      ).toBeVisible();
+      await expect(
+        durations.getByRole("option", { name: /^Use / }),
+      ).toHaveCount(0);
+      await duration.fill("1.5");
+      // A decimal point is refused: the field keeps what it had.
+      await expect(duration).toHaveValue("0");
+      await duration.fill("3");
+      await expect(
+        durations.getByRole("option", { name: "3 days", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("Days after today cannot be picked as the authored date", async () => {
+      await page
+        .getByRole("button", { name: `More options, ${senna}` })
+        .click();
+      const sheet = page.getByRole("dialog", { name: senna });
+      const authoredOn = sheet.getByRole("button", { name: /^Authored On/ });
+      await authoredOn.click();
+      const today = new Date();
+      const tomorrow = new Date(today);
+      tomorrow.setDate(today.getDate() + 1);
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+
+      // Typed, a future date is refused and the date stays today.
+      const typed = page.getByRole("textbox", {
+        name: "Type when it was prescribed",
+      });
+      await typed.fill(format(tomorrow, "dd/MM/yyyy"));
+      await typed.press("Enter");
+      await expect(
+        page.getByText("A prescription can't be dated in the future"),
+      ).toBeVisible();
+      await expect(authoredOn).toHaveAccessibleName(
+        `Authored On ${format(today, "MMM d, yyyy")}`,
+      );
+
+      // In the calendar, days after today can't be picked.
+      await typed.fill("");
+      await page.getByRole("menuitem", { name: "Custom Date" }).click();
+      const day = (date: Date) =>
+        page.getByRole("gridcell").getByRole("button", {
+          name: new RegExp(`${calendarLabel(date)}(,|$)`),
+        });
+      if ((await day(tomorrow).count()) === 0) {
+        await page
+          .getByRole("button", { name: "Go to the Next Month" })
+          .click();
+      }
+      await expect(day(tomorrow)).toBeDisabled();
+      if ((await day(yesterday).count()) === 0) {
+        await page
+          .getByRole("button", { name: "Go to the Previous Month" })
+          .click();
+      }
+      await expect(day(yesterday)).toBeEnabled();
+    });
+  });
+
+  test("a requester applied to all medications is saved on each of them", async ({
+    page,
+  }) => {
+    const doctor = await fixtureUser("care-doctor");
+    const senna = await addMedicineToForm(page, RX_MEDICINES.senna);
+    await fillDoseAndFrequency(page, senna, "1", {
+      input: "1-0-1",
+      display: "1-0-1 (Twice a day)",
+    });
+    const zinc = await addMedicineToForm(page, RX_MEDICINES.zinc);
+    await fillDoseAndFrequency(page, zinc, "1", {
+      input: "1-1-1",
+      display: "1-1-1 (Thrice a day)",
+    });
+
+    await test.step("Pick the doctor as the requester for all entries", async () => {
+      const requester = page
+        .getByRole("group", { name: "Requester for all entries:" })
+        .getByRole("button");
+      await requester.click();
+      // The picker lists the facility's users 50 at a time, and other tests
+      // add users to the facility, so search for this one.
+      await page
+        .getByRole("combobox", { name: "Search", exact: true })
+        .fill("care-doctor");
+      await page
+        .getByRole("option", { name: `${doctor.name} care-doctor` })
+        .click();
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "Requester applied to all new medications" }),
+      ).toBeVisible();
+      await expect(requester).toContainText(doctor.name);
+    });
+
+    await submitAndExpectSuccess(page);
+
+    const orders = await listEncounterOrders(patientId, encounterId);
+    expect(orders).toHaveLength(2);
+    for (const order of orders) expect(order.requester?.id).toBe(doctor.id);
+
+    await openMedications(page, encounterUrl);
+    const [card] = await loadedPrescriptionCards(page, 1);
+    expectCardToContain(card, `Prescribed by ${doctor.name}`, "(2 items)");
+  });
 });
+
+/** "December 5th, 2026": how the date pickers name a day. */
+function calendarLabel(date: Date): string {
+  const day = date.getDate();
+  const suffix =
+    day % 10 === 1 && day !== 11
+      ? "st"
+      : day % 10 === 2 && day !== 12
+        ? "nd"
+        : day % 10 === 3 && day !== 13
+          ? "rd"
+          : "th";
+  const month = date.toLocaleString("en-US", { month: "long" });
+  return `${month} ${day}${suffix}, ${date.getFullYear()}`;
+}

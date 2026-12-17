@@ -1,141 +1,220 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
-import {
-  addMedicationFromCatalog,
-  setDose,
-  setFrequency,
-  setInstruction,
-} from "tests/helper/medicationRequest";
+import { expect, type Page, test } from "@playwright/test";
+import { prescribeViaApi } from "tests/helper/medication";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+
 import {
-  frequencies,
-  instructions,
-  medicineNames,
-} from "./prescriptionTestData";
+  expectCardNotToContain,
+  expectCardToContain,
+  listEncounterOrders,
+  loadedPrescriptionCards,
+  openMedications,
+  prescriptionsPanel,
+  RX_MEDICINES,
+} from "./prescriptionHelpers";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
 test.describe("Edit Patient Prescription", () => {
   let facilityId: string;
+  let patientId: string;
+  let encounterId: string;
+  let encounterUrl: string;
+  let prescriptionId: string;
+  let sennaNote: string;
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async () => {
     facilityId = getFacilityId();
-    // An encounter of its own: the newest one of the facility may be another
-    // spec's, which counts the orders on it.
-    const { patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId);
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
-    );
-    await page.getByRole("tab", { name: "Medications" }).click();
+    ({ patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId));
+    encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
+    // One prescription with two medicines and no prescription note.
+    const rx = `E2E-${faker.string.alphanumeric(12)}`;
+    sennaNote = `After food ${faker.string.alphanumeric(6)}`;
+    ({ prescriptionId } = await prescribeViaApi({
+      patientId,
+      encounterId,
+      medication: RX_MEDICINES.senna,
+      frequency: "BID",
+      note: sennaNote,
+      prescription: { alternateIdentifier: rx },
+    }));
+    await prescribeViaApi({
+      patientId,
+      encounterId,
+      medication: RX_MEDICINES.zinc,
+      prescription: { alternateIdentifier: rx },
+    });
   });
 
-  test("Remove medication from patient prescription", async ({ page }) => {
-    const medicineName = faker.helpers.arrayElement(medicineNames);
-    const dosage = faker.number.int({ min: 1, max: 100 }).toString();
-    const frequencyData = faker.helpers.arrayElement(frequencies);
-    const selectedInstruction = faker.helpers.arrayElement(instructions);
-    const notes = "testing notes";
+  /** Opens the prescription's Edit form from its card. */
+  async function openEdit(page: Page) {
+    await openMedications(page, encounterUrl);
+    await loadedPrescriptionCards(page, 1);
+    await prescriptionsPanel(page)
+      .getByRole("link", { name: "Edit", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(
+        `/encounter/${encounterId}/questionnaire/medication_request\\?prescription=${prescriptionId}$`,
+      ),
+    );
+    await expect(
+      page.getByRole("combobox", {
+        name: `Dose, ${RX_MEDICINES.zinc.display}`,
+      }),
+    ).toBeVisible();
+  }
 
-    await test.step("Open prescription form", async () => {
-      await page.getByRole("link", { name: /Create/i }).click();
+  /** Returns to the Medications tab after a save, which lands on Overview. */
+  async function backToPrescriptions(page: Page) {
+    await expect(page).toHaveURL(
+      new RegExp(`/encounter/${encounterId}/updates`),
+    );
+    await openMedications(page, encounterUrl);
+  }
+
+  test("Remove medication from patient prescription", async ({ page }) => {
+    await openEdit(page);
+
+    await test.step("Remove a medicine", async () => {
+      // Each field and button of a row is named after its medicine.
+      await page
+        .getByRole("button", {
+          name: `Medication actions, ${RX_MEDICINES.zinc.display}`,
+        })
+        .click();
+      await page.getByRole("menuitem", { name: "Remove Medication" }).click();
+      const confirm = page.getByRole("alertdialog", {
+        name: "Remove Medication",
+      });
+      await expect(confirm).toContainText(RX_MEDICINES.zinc.display);
+      await confirm.getByRole("button", { name: "Remove" }).click();
+      await submitAndExpectSuccess(page);
+    });
+
+    await test.step("The removed medicine is hidden from the prescription", async () => {
+      await backToPrescriptions(page);
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(card, "(1 items)", RX_MEDICINES.senna.display);
+      expectCardNotToContain(card, RX_MEDICINES.zinc.display);
+    });
+
+    await test.step("Show entered in error lists it struck through", async () => {
+      const prescriptions = prescriptionsPanel(page);
+      await prescriptions.getByRole("button", { name: "More Actions" }).click();
+      await page
+        .getByRole("menuitem", { name: "Show entered in error (1)" })
+        .click();
+      const zinc = prescriptions.getByText(RX_MEDICINES.zinc.display, {
+        exact: true,
+      });
+      await expect(zinc).toBeVisible();
+      await expect(zinc).toHaveCSS("text-decoration-line", "line-through");
+      await expect(
+        prescriptions.getByText("Entered in Error", { exact: true }),
+      ).toBeVisible();
+    });
+
+    const orders = await listEncounterOrders(patientId, encounterId);
+    const statusOf = (code: string) =>
+      orders.find((order) => order.medication?.code === code)?.status;
+    expect(statusOf(RX_MEDICINES.zinc.code)).toBe("entered_in_error");
+    expect(statusOf(RX_MEDICINES.senna.code)).toBe("active");
+  });
+
+  test("only a saved medicine's note can change; the rest is read-only", async ({
+    page,
+  }) => {
+    await openEdit(page);
+    const senna = RX_MEDICINES.senna.display;
+    const sennaNoteField = page.getByRole("textbox", {
+      name: `Note, ${senna}`,
+    });
+    // Until it's opened, a saved note shows as text that opens the field.
+    const sennaNotePreview = page.getByRole("button", {
+      name: `Edit note, ${senna}`,
+    });
+    const newNote = `Before bed ${faker.string.alphanumeric(6)}`;
+
+    await test.step("Saved fields and the prescription note are read-only", async () => {
+      await expect(
+        page.getByRole("combobox", { name: `Dose, ${senna}` }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("combobox", {
+          name: new RegExp(`^Frequency, ${senna}: 1-0-1`),
+        }),
+      ).toBeDisabled();
+      await expect(
+        page
+          .getByRole("row", { name: new RegExp(senna) })
+          .first()
+          .getByRole("combobox", { name: "Duration" }),
+      ).toBeDisabled();
+      // A saved order's dose can't be split into steps.
+      await expect(
+        page.getByRole("button", {
+          name: `Add dose (taper or titrate), ${senna}`,
+        }),
+      ).toHaveCount(0);
+      await expect(sennaNotePreview).toContainText(sennaNote);
+      await expect(page.getByText("No notes available")).toBeVisible();
+    });
+
+    await test.step("Nothing can be added to a saved prescription", async () => {
+      await expect(
+        page.getByRole("button", { name: "Medication History" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: /^Templates/ }),
+      ).toHaveCount(0);
       await expect(
         page.getByRole("combobox", { name: "Search Medication" }),
-      ).toBeVisible();
+      ).toHaveCount(0);
     });
 
-    let medicine = medicineName;
-
-    await test.step("Add medication", async () => {
-      medicine = await addMedicationFromCatalog(page, medicineName);
-    });
-
-    await test.step("Fill medication details", async () => {
-      await setDose(page, medicine, dosage, "tablets");
-      await setFrequency(
-        page,
-        medicine,
-        frequencyData.input,
-        frequencyData.display,
+    await test.step("Saving sends only the changed medicine", async () => {
+      await sennaNotePreview.click();
+      await expect(sennaNoteField).toHaveValue(sennaNote);
+      await sennaNoteField.fill(newNote);
+      const batch = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/v1/batch_requests/") &&
+          request.method() === "POST",
       );
-      await setInstruction(page, medicine, selectedInstruction);
-      await page
-        .getByRole("textbox", { name: `Note, ${medicine}` })
-        .fill(notes);
-    });
-
-    await test.step("Submit prescription", async () => {
-      // Prescriptions are authored on the v2 fill page — its primary action
-      // is "Save Changes" (see fill/FillHeader.tsx).
       await submitAndExpectSuccess(page);
+      const { requests } = JSON.parse((await batch).postData() ?? "{}") as {
+        requests: {
+          url: string;
+          body: {
+            datapoints?: { note?: string; medication?: { code: string } }[];
+          };
+        }[];
+      };
+      const upsert = requests.find(({ url }) =>
+        url.includes("/medication/request/upsert/"),
+      );
+      expect(upsert?.body.datapoints).toHaveLength(1);
+      expect(upsert?.body.datapoints?.[0].medication?.code).toBe(
+        RX_MEDICINES.senna.code,
+      );
+      expect(upsert?.body.datapoints?.[0].note).toBe(newNote);
     });
 
-    await test.step("Verify medication in prescriptions", async () => {
-      // Wait for prescriptions API to respond after clicking tab
-      await Promise.all([
-        page.getByRole("tab", { name: "Medications" }).click(),
-        page.waitForResponse(
-          (resp) =>
-            resp.url().includes("/medication/prescription/") &&
-            resp.status() === 200,
-        ),
-      ]);
-      await expect(
-        page.getByRole("tabpanel", { name: "Prescriptions" }),
-      ).toContainText(medicineName);
-    });
-
-    await test.step("Edit the prescription", async () => {
-      // Prescriptions are listed newest first
-      await page
-        .getByRole("link", { name: "Edit", exact: true })
-        .first()
-        .click();
-    });
-
-    await test.step("Remove medication", async () => {
-      await page
-        .getByRole("button", { name: "Medication actions" })
-        .first()
-        .click();
-      await page.getByRole("menuitem", { name: "Remove" }).click();
-      await page.getByRole("button", { name: "Remove" }).click();
-    });
-
-    await test.step("Submit updated prescription", async () => {
-      await submitAndExpectSuccess(page);
-    });
-
-    await test.step("Verify removed medication shows as entered in error", async () => {
-      // Wait for prescriptions API to respond after clicking tab
-      await Promise.all([
-        page.getByRole("tab", { name: "Medications" }).click(),
-        page.waitForResponse(
-          (resp) =>
-            resp.url().includes("/medication/prescription/") &&
-            resp.status() === 200,
-        ),
-      ]);
-      // A removed medicine is entered in error: hidden until asked for.
-      // Prescriptions are listed newest first.
-      const prescriptions = page.getByRole("tabpanel", {
-        name: "Prescriptions",
-      });
-      await prescriptions
-        .getByRole("button", { name: "More Actions" })
-        .first()
-        .click();
-      await page
-        .getByRole("menuitem", { name: /Show entered in error/ })
-        .click();
-      await expect(prescriptions).toContainText(medicineName);
-      await expect(
-        prescriptions.getByText("Entered in Error").first(),
-      ).toBeVisible();
+    await test.step("The new note shows under the medicine", async () => {
+      await backToPrescriptions(page);
+      const [card] = await loadedPrescriptionCards(page, 1);
+      expectCardToContain(
+        card,
+        `${RX_MEDICINES.senna.display} 1 tablets × 1-0-1 (Twice a day) × 1 day ${newNote}`,
+        `${RX_MEDICINES.zinc.display} 1 tablets × QD (Once a day) × 1 day`,
+      );
+      expectCardNotToContain(card, sennaNote);
     });
   });
 });

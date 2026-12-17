@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
 
 import type { FacilityRead } from "@/types/facility/facility";
 
@@ -48,8 +48,10 @@ test.describe("Print templates", () => {
 
   let facilityId: string;
 
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
+  test.beforeEach(async ({ page, request }) => {
+    // A facility of its own: the page saves the whole facility, and the test
+    // customizes and resets its templates.
+    facilityId = (await createFacility(request)).id;
     await page.goto(`/facility/${facilityId}/settings/general`);
     await page
       .getByRole("link", { name: "Print Templates", exact: true })

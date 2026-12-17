@@ -1,9 +1,18 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { apiRequest } from "tests/helper/api";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
+  createStatementViaApi,
+  prescribeViaApi,
+  type MedicationRequestStatus,
+  type OrderOptions,
+} from "tests/helper/medication";
+import {
   closeMedicationSearch,
+  setDose,
   setDuration,
+  setFrequency,
 } from "tests/helper/medicationRequest";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
@@ -28,6 +37,7 @@ interface Bounds {
 interface StoredOrder {
   id: string;
   status: string;
+  note?: string | null;
   status_reason?: string | null;
   authored_on: string;
   medication: Medicine;
@@ -72,50 +82,24 @@ function order(
     bounds,
     asNeeded = false,
   }: {
-    status: string;
+    status: MedicationRequestStatus;
     statusReason?: string;
     authoredOn: string;
     bounds: Bounds;
     /** An as-needed (SOS) order: no frequency code, but still a course. */
     asNeeded?: boolean;
   },
-) {
+): OrderOptions {
+  // Twice a day, one tablet a dose
   return {
+    medication: medicine,
     status,
-    status_reason: statusReason,
-    intent: "order",
-    category: "inpatient",
-    priority: "routine",
-    do_not_perform: false,
-    medication: { system: "http://snomed.info/sct", ...medicine },
-    authored_on: authoredOn,
-    dosage_instruction: [
-      {
-        as_needed_boolean: asNeeded,
-        timing: {
-          ...(!asNeeded && {
-            code: {
-              system:
-                "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
-              code: "BID",
-              display: "Two times a day",
-            },
-          }),
-          repeat: { frequency: 2, period: "1", period_unit: "d", ...bounds },
-        },
-        dose_and_rate: {
-          type: "ordered",
-          dose_quantity: {
-            value: "1",
-            unit: {
-              system: "http://unitsofmeasure.org",
-              code: "{tbl}",
-              display: "tablets",
-            },
-          },
-        },
-      },
-    ],
+    statusReason,
+    authoredOn,
+    bounds,
+    asNeeded,
+    frequency: "BID",
+    dose: { value: "1" },
   };
 }
 
@@ -123,30 +107,18 @@ function order(
 async function seedOrders(
   patientId: string,
   encounterId: string,
-  orders: ReturnType<typeof order>[],
+  orders: OrderOptions[],
 ): Promise<string[]> {
-  const response = await fetch(
-    `${apiBaseUrl()}/api/v1/patient/${patientId}/medication/request/upsert/`,
-    {
-      method: "POST",
-      headers: adminApiHeaders(),
-      body: JSON.stringify({
-        datapoints: orders.map((o) => ({
-          ...o,
-          encounter: encounterId,
-          create_prescription: {
-            alternate_identifier: `E2E-${faker.string.alphanumeric(10)}`,
-          },
-        })),
-      }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(
-      `Failed to seed orders: ${response.status} — ${await response.text()}`,
-    );
+  const ids: string[] = [];
+  for (const options of orders) {
+    const { id } = await prescribeViaApi({
+      patientId,
+      encounterId,
+      ...options,
+    });
+    ids.push(id);
   }
-  return ((await response.json()) as { id: string }[]).map((o) => o.id);
+  return ids;
 }
 
 async function listOrders(
@@ -163,13 +135,25 @@ async function listOrders(
   return ((await response.json()) as { results: StoredOrder[] }).results;
 }
 
-async function addFromHistory(page: Page, medicines: Medicine[]) {
+/** Opens the Medication History dialog of an empty form. */
+async function openHistory(page: Page) {
   // The desktop add field opens by itself on an empty form; a phone's doesn't.
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     await closeMedicationSearch(page);
   }
   await page.getByRole("button", { name: "Medication History" }).click();
-  const history = page.getByRole("dialog", { name: "Medication History" });
+  return page.getByRole("dialog", { name: "Medication History" });
+}
+
+async function addFromHistory(
+  page: Page,
+  medicines: Medicine[],
+  tab: "Past Prescriptions" | "Medication Statements" = "Past Prescriptions",
+) {
+  const history = await openHistory(page);
+  if (tab !== "Past Prescriptions") {
+    await history.getByRole("tab", { name: tab }).click();
+  }
   for (const medicine of medicines) {
     await history
       .locator('[data-slot="table-body"] tr')
@@ -377,6 +361,144 @@ test.describe("Re-prescribing from medication history", () => {
     expect(instruction.timing.repeat.bounds_period?.start.slice(0, 10)).toBe(
       period.start.slice(0, 10),
     );
+  });
+
+  test("a medication statement copies only the medicine and its note", async ({
+    page,
+  }) => {
+    const note = `Taken for sleep ${faker.string.alphanumeric(6)}`;
+    const statement = await createStatementViaApi({
+      patientId,
+      encounterId,
+      medication: DOXEPIN,
+      dosageText: "1 tablet at night",
+      note,
+    });
+
+    await addFromHistory(page, [DOXEPIN], "Medication Statements");
+
+    const dose = page.getByRole("combobox", {
+      name: `Dose, ${DOXEPIN.display}`,
+    });
+    const frequency = page.getByRole("combobox", {
+      name: new RegExp(`^Frequency, ${DOXEPIN.display}:`),
+    });
+    // The cell of a field, found from the medicine's row.
+    const cellOf = (field: Locator) =>
+      page
+        .getByRole("row", { name: new RegExp(DOXEPIN.display) })
+        .first()
+        .getByRole("cell")
+        .filter({ has: field });
+
+    await test.step("The copy has the medicine and note but no dose or frequency", async () => {
+      await expect(dose).toHaveValue("");
+      await expect(frequency).toHaveAccessibleName(
+        `Frequency, ${DOXEPIN.display}: Select frequency…`,
+      );
+      // The copy is the active row, so its note shows in the field.
+      await expect(
+        page.getByRole("textbox", { name: `Note, ${DOXEPIN.display}` }),
+      ).toHaveValue(note);
+    });
+
+    await test.step("Dose and frequency must be filled before saving", async () => {
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expect(dose).toHaveAttribute("aria-invalid", "true");
+      await expect(cellOf(dose).getByRole("alert")).toHaveText(
+        "This field is required",
+      );
+      await expect(cellOf(frequency).getByRole("alert")).toHaveText(
+        "This field is required",
+      );
+      expect(await listOrders(patientId, encounterId)).toHaveLength(0);
+    });
+
+    await test.step("Once filled, it saves as an order with the note", async () => {
+      await setDose(page, DOXEPIN.display, 1, "tablets");
+      await setFrequency(page, DOXEPIN.display, "1-0-1", "1-0-1 (Twice a day)");
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expect(
+        page.getByText("Questionnaire submitted successfully"),
+      ).toBeVisible();
+    });
+
+    const [copy] = await listOrders(patientId, encounterId);
+    expect(copy.medication.code).toBe(DOXEPIN.code);
+    expect(copy.status).toBe("active");
+    expect(copy.note).toBe(note);
+    // The statement itself is left as it was.
+    const source = await apiRequest<{ status: string; note: string }>(
+      "GET",
+      `/api/v1/patient/${patientId}/medication/statement/${statement.id}/`,
+    );
+    expect(source.status).toBe("active");
+    expect(source.note).toBe(note);
+  });
+
+  test("entered-in-error records are not offered and the copied order is left unchanged", async ({
+    page,
+  }) => {
+    const [ended] = await seedOrders(patientId, encounterId, [
+      order(DOXEPIN, {
+        status: "ended",
+        statusReason: "altchoice",
+        authoredOn: daysAgo(3),
+        bounds: { bounds_duration: { value: "5", unit: "d" } },
+      }),
+      order(ASPIRIN, {
+        status: "entered_in_error",
+        authoredOn: daysAgo(2),
+        bounds: { bounds_duration: { value: "5", unit: "d" } },
+      }),
+    ]);
+    await createStatementViaApi({
+      patientId,
+      encounterId,
+      medication: IBUPROFEN,
+      status: "entered_in_error",
+    });
+    await createStatementViaApi({
+      patientId,
+      encounterId,
+      medication: DOXEPIN,
+    });
+
+    const history = await openHistory(page);
+    const rows = history.locator('[data-slot="table-body"] tr');
+
+    await test.step("Past Prescriptions leaves out the entered-in-error order", async () => {
+      await expect(rows.filter({ hasText: DOXEPIN.display })).toHaveCount(1);
+      await expect(rows.filter({ hasText: ASPIRIN.display })).toHaveCount(0);
+    });
+
+    await test.step("Medication Statements leaves out the entered-in-error statement", async () => {
+      await history.getByRole("tab", { name: "Medication Statements" }).click();
+      await expect(rows.filter({ hasText: DOXEPIN.display })).toHaveCount(1);
+      await expect(rows.filter({ hasText: IBUPROFEN.display })).toHaveCount(0);
+      await history.getByRole("tab", { name: "Past Prescriptions" }).click();
+      await expect(rows.filter({ hasText: DOXEPIN.display })).toHaveCount(1);
+    });
+
+    await test.step("Copying the ended order leaves it ended", async () => {
+      await rows
+        .filter({ hasText: DOXEPIN.display })
+        .getByRole("checkbox")
+        .click();
+      await history.getByRole("button", { name: "Add Selected" }).click();
+      await expect(history).toBeHidden();
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expect(
+        page.getByText("Questionnaire submitted successfully"),
+      ).toBeVisible();
+      const doxepinOrders = (await listOrders(patientId, encounterId)).filter(
+        (o) => o.medication.code === DOXEPIN.code,
+      );
+      expect(doxepinOrders).toHaveLength(2);
+      const source = doxepinOrders.find((o) => o.id === ended);
+      expect(source?.status).toBe("ended");
+      expect(source?.status_reason).toBe("altchoice");
+    });
   });
 
   test.describe("on a phone", () => {
