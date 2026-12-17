@@ -87,7 +87,7 @@ import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 import { multiply, toNumber } from "@/Utils/decimal";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
-import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
+import { dateQueryString } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import UserSelector from "@/components/Common/UserSelector";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
@@ -104,6 +104,10 @@ import {
 } from "@/components/ui/multi-filter/utils/Utils";
 import useMultiFilterState from "@/components/ui/multi-filter/utils/useMultiFilterState";
 import {
+  DEFAULT_PAYMENT_ORDERING,
+  paymentListQuery,
+} from "@/pages/Facility/billing/paymentReconciliation/paymentListQuery";
+import {
   getPaymentTypeLabelKey,
   PAYMENT_RECONCILIATION_METHOD_MAP,
   PAYMENT_RECONCILIATION_STATUS_COLORS,
@@ -111,7 +115,6 @@ import {
   PaymentReconciliationRead,
   PaymentReconciliationStatus,
 } from "@/types/billing/paymentReconciliation/paymentReconciliation";
-import paymentReconciliationApi from "@/types/billing/paymentReconciliation/paymentReconciliationApi";
 import { LocationRead } from "@/types/location/location";
 import { UserReadMinimal } from "@/types/user/user";
 import userApi from "@/types/user/userApi";
@@ -192,7 +195,7 @@ export default function PaymentsData({
   );
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [isChangeAccountOpen, setIsChangeAccountOpen] = useState(false);
-  const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
+  const { qParams, updateQuery, Pagination } = useFilters({
     schema: paymentListSearch,
     limit: RESULTS_PER_PAGE_LIMIT,
   });
@@ -200,7 +203,7 @@ export default function PaymentsData({
   // Newest payment first unless a sort is chosen. Applied here rather than
   // written to the URL on mount: that would reset the page, so going back to
   // the list from a payment would always land on page 1.
-  const ordering = qParams.ordering || "-payment_datetime";
+  const ordering = qParams.ordering || DEFAULT_PAYMENT_ORDERING;
 
   // Resolve created_by_username from URL to user object
   const { data: selectedUser } = useQuery({
@@ -232,7 +235,7 @@ export default function PaymentsData({
     isLoading,
     isPlaceholderData,
   } = useQuery({
-    queryKey: ["payments", accountId, qParams],
+    ...paymentListQuery(facilityId, accountId, qParams),
     // A new page, sort or filter keeps the current list (dimmed, below) and
     // its pagination until it arrives, rather than drop to a skeleton: on a
     // slow connection that is seconds of a blank list and a jumping page.
@@ -241,26 +244,6 @@ export default function PaymentsData({
       previous: PaginatedResponse<PaymentReconciliationBase> | undefined,
       previousQuery,
     ) => (previousQuery?.queryKey[1] === accountId ? previous : undefined),
-    queryFn: query(paymentReconciliationApi.listPaymentReconciliation, {
-      pathParams: { facilityId },
-      queryParams: {
-        account: accountId,
-        limit: resultsPerPage,
-        offset: ((qParams.page || 1) - 1) * resultsPerPage,
-        status: qParams.status,
-        created_date_after: qParams.created_date_after
-          ? dateTimeQueryString(new Date(qParams.created_date_after))
-          : undefined,
-        created_date_before: qParams.created_date_before
-          ? dateTimeQueryString(new Date(qParams.created_date_before), true)
-          : undefined,
-        reconciliation_type: qParams.reconciliation_type,
-        method: qParams.method,
-        location: qParams.location,
-        ordering,
-        created_by: qParams.created_by,
-      },
-    }),
   });
 
   const payments = useMemo(

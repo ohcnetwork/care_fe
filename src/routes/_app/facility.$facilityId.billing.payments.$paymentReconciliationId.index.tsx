@@ -12,10 +12,8 @@ function RouteComponent() {
   const { facilityId, paymentReconciliationId } = useParams({
     from: "/_app/facility/$facilityId/billing/payments/$paymentReconciliationId/",
   });
-  // Each payment gets its own page: an open confirmation never carries over.
   return (
     <PaymentReconciliationShow
-      key={paymentReconciliationId}
       facilityId={facilityId}
       paymentReconciliationId={paymentReconciliationId}
     />
