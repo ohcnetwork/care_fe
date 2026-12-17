@@ -329,35 +329,6 @@ export const conditionalAttribute = <T>(
   return condition ? attributes : {};
 };
 
-export const stringifyNestedObject = <
-  T extends { name: string; parent?: Partial<T> },
->(
-  obj: T,
-  separator: string | React.ReactNode = ", ",
-  reverse: boolean = false,
-) => {
-  const levels: string[] = [];
-
-  let current: Partial<T> | undefined = obj;
-  while (current?.name) {
-    levels.push(current.name);
-    current = current.parent;
-  }
-
-  if (reverse) {
-    levels.reverse();
-  }
-
-  if (typeof separator === "string") {
-    return levels.join(separator);
-  }
-
-  return levels.reduce((acc: (string | React.ReactNode)[], curr, i) => {
-    if (i === 0) return [curr];
-    return [...acc, separator, curr];
-  }, []);
-};
-
 export const mergeAutocompleteOptions = (
   options: { label: string; value: string }[],
   value?: { label: string; value: string },
