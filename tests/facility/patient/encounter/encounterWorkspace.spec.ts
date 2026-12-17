@@ -1643,6 +1643,37 @@ test("organization history filters use each primary encounter's facility scope",
 });
 
 test.describe("Encounter workspace rendering", () => {
+  test("returning to Overview reuses workspace settings and still refreshes vitals", async ({
+    page,
+  }) => {
+    const fixture = await mockEncounterWorkspaceApi(page, {
+      includeOverview: true,
+    });
+    fixture.defaults.length = 0;
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/v1/workspace/")) reads.push(path);
+    });
+    await page.goto(`${fixture.basePath}/updates`);
+    await expect.poll(() => fixture.analyseRequests.length).toBeGreaterThan(0);
+    const initialReads = [...reads];
+    expect(initialReads).toContain(
+      "/api/v1/workspace/get_user_default_attributes/",
+    );
+    expect(initialReads).toContain("/api/v1/workspace/");
+
+    const observations = page.getByRole("tab", { name: /^Observations\b/ });
+    await observations.click();
+    await expect(observations).toHaveAttribute("aria-selected", "true");
+    const before = fixture.analyseRequests.length;
+    await page.getByRole("tab", { name: /^Overview\b/ }).click();
+    await expect
+      .poll(() => fixture.analyseRequests.length)
+      .toBeGreaterThan(before);
+    expect(reads).toEqual(initialReads);
+  });
+
   test("hides empty custom clinical sections while retaining populated sections", async ({
     page,
   }) => {

@@ -13,9 +13,9 @@
  *   3. React's <Loading /> holds the screen via __holdLoadingScreen() while it
  *      is mounted, so the hand-off never restarts the animation midway.
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
- *      fades out at the next settled shape once no <Loading /> holds it, so
- *      the animation is never cut off mid-transition. Holds keep it up for at
- *      most MAX_HOLD_MS after this call.
+ *      fades out as soon as no <Loading /> holds it, so it never covers a
+ *      page that has already rendered. Holds keep it up for at most
+ *      MAX_HOLD_MS after this call.
  *   5. If React hasn't committed after 20s, shows a Reset button that clears
  *      the service workers, caches and saved data before reloading, with any
  *      startup error.
@@ -28,7 +28,6 @@
   var WAVE_STEP_MS = 50;
   var HOLD_MS = 650;
   var CELL_ANIM_MS = 300;
-  var SAFETY_TIMEOUT_MS = 3000;
   var SLOW_LOAD_MS = 20000;
   // How long <Loading /> holds may keep the screen up after React commits. A
   // page stuck on its loader (e.g. a failed query) must not stay covered.
@@ -433,11 +432,14 @@
     }, 200);
   }
 
-  // Ensures removal even if the cycle loop stalls (e.g. throttled timers).
-  function armSafetyTimeout() {
+  // Fades out once the current task is done, unless a <Loading /> holds the
+  // screen by then. React can mount one just after the call, in a later
+  // commit of the same task (as on a signed-in first load), and removing at
+  // once would restart the animation.
+  function removeWhenFree() {
     setTimeout(function () {
       if (canRemove()) doRemove();
-    }, SAFETY_TIMEOUT_MS);
+    }, 0);
   }
 
   // ─── start loop ───────────────────────────────────────────────────────────
@@ -541,8 +543,8 @@
   }, SLOW_LOAD_MS);
 
   /**
-   * Called once React has committed. The screen fades out at the next settled
-   * shape, or immediately with `{ immediate: true }`.
+   * Called once React has committed. The screen fades out once no <Loading />
+   * holds it, or immediately with `{ immediate: true }`.
    */
   window.__removeLoadingScreen = function (options) {
     if (!mounted) return;
@@ -553,7 +555,7 @@
       doRemove();
       return;
     }
-    armSafetyTimeout();
+    removeWhenFree();
     setTimeout(function () {
       if (mounted) doRemove();
     }, MAX_HOLD_MS);
@@ -575,7 +577,7 @@
       if (released) return;
       released = true;
       holds--;
-      if (canRemove()) armSafetyTimeout();
+      if (canRemove()) removeWhenFree();
     };
   };
 })();
