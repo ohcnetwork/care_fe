@@ -128,6 +128,14 @@ export const FilesPage = ({
     limit: PAGE_SIZE,
   });
   const page = Number(qParams.page) || 1;
+  const [searchName, setSearchName] = useState(qParams.name);
+
+  // Only typing needs a delay. A bookmarked name is ready on the first render.
+  useEffect(() => {
+    if (searchName === qParams.name) return;
+    const timer = setTimeout(() => setSearchName(qParams.name), 500);
+    return () => clearTimeout(timer);
+  }, [qParams.name, searchName]);
 
   const { canViewClinicalData } = getPermissions(
     hasPermission,
@@ -145,7 +153,7 @@ export const FilesPage = ({
   const queryParams = {
     file_type: type,
     associating_id: associatingId,
-    name: qParams.name || undefined,
+    name: searchName || undefined,
     is_archived: qParams.is_archived,
     ordering: "-created_date",
     limit: PAGE_SIZE,
@@ -154,8 +162,9 @@ export const FilesPage = ({
 
   const { data: files, isLoading: filesLoading } = useQuery({
     queryKey: ["files", type, associatingId, queryParams],
-    queryFn: query.debounced(fileApi.list, { queryParams }),
-    enabled: canAccess,
+    queryFn: query(fileApi.list, { queryParams }),
+    // A name edit can also reset pagination. Wait for the matching name.
+    enabled: canAccess && searchName === qParams.name,
     placeholderData: keepPreviousData,
   });
 

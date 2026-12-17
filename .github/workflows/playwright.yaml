@@ -29,7 +29,7 @@ env:
   REACT_CARE_API_URL: http://localhost:9000
   REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   BACKEND_STARTUP_TIMEOUT: 120
-  TEST_SHARDS: 8
+  TEST_SHARDS: 16
   TEST_WORKERS: 6
   # care backend ref to test against. `develop` uses the published
   # ghcr.io/ohcnetwork/care:latest image; any other branch, tag or commit is
@@ -207,7 +207,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        # Keep in sync with TEST_SHARDS.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 
     steps:
       - name: Checkout
@@ -236,7 +237,13 @@ jobs:
           if [ -f care-backend/care-image.tar.gz ]; then
             docker load < care-backend/care-image.tar.gz
           fi
-          docker compose pull --quiet --policy missing
+          # Docker Hub sometimes resets a download, so retry the pull.
+          for attempt in 1 2 3 4 5; do
+            docker compose pull --quiet --policy missing && break
+            if [ "$attempt" -eq 5 ]; then exit 1; fi
+            echo "::warning::docker compose pull failed (attempt $attempt), retrying"
+            sleep $((attempt * 10))
+          done
           docker compose up -d --wait db
           docker compose exec -T db pg_restore -U postgres -d care --no-owner --exit-on-error < care-backend/care-db.dump
           docker compose up -d backend celery
