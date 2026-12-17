@@ -105,7 +105,9 @@
     { "key": "e", "action": "mark-payment-error", "description": "Mark as Entered in Error" },
     { "key": "p", "action": "print-payment-receipt", "description": "Print Receipt" },
     { "key": "v", "action": "view-invoice", "description": "View Invoice" },
-    { "key": "a", "action": "view-account", "description": "View Account" }
+    { "key": "a", "action": "view-account", "description": "View Account" },
+    { "key": "k", "action": "previous-payment", "description": "Previous Payment" },
+    { "key": "j", "action": "next-payment", "description": "Next Payment" }
   ],
   "facility:inventory": [
     { "key": "r", "action": "raise-stock-request", "description": "Raise Stock Request" },

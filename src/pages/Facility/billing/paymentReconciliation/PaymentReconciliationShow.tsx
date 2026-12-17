@@ -7,6 +7,7 @@ import {
   BanIcon,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Copy,
   EllipsisIcon,
   Eye,
@@ -65,6 +66,7 @@ import {
   useShortcutSubContext,
 } from "@/context/ShortcutContext";
 import { navigate } from "@/lib/router/navigate";
+import { usePaymentListNavigation } from "@/pages/Facility/billing/paymentReconciliation/usePaymentListNavigation";
 import {
   INVOICE_STATUS_COLORS,
   InvoiceStatus,
@@ -174,18 +176,22 @@ function PaymentReconciliationShow({
       ? menuTriggerRef.current
       : printRef.current;
   const status = payment?.status;
-  const previousStatus = useRef(status);
+  // The same payment's status: previous / next opens another payment, whose
+  // status is not a change.
+  const previousStatus = useRef({ id: payment?.id, status });
   useEffect(() => {
+    const before = previousStatus.current;
     const voided =
       !!status &&
-      !!previousStatus.current &&
-      !isVoid(previousStatus.current) &&
+      before.id === payment?.id &&
+      !!before.status &&
+      !isVoid(before.status) &&
       isVoid(status);
-    previousStatus.current = status;
+    previousStatus.current = { id: payment?.id, status };
     if (voided && document.activeElement === document.body) {
       printRef.current?.focus();
     }
-  }, [status]);
+  }, [payment?.id, status]);
 
   if (!isLoading && !payment) {
     return (
@@ -211,17 +217,23 @@ function PaymentReconciliationShow({
     <div className="flex flex-col gap-2 max-w-5xl w-full mx-auto py-4">
       {/* Small, but as easy to hit as a default button (48px, 40px from md;
           the hit area grows from inside the 1px border). */}
-      <ButtonHrefLink
-        variant="ghost"
-        className="self-start hit-area-y-1.75 md:hit-area-y-0.75"
-        size="sm"
-        href={`/facility/${facilityId}/billing/payments`}
-        back
-        data-shortcut-id="go-back"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        {t("back_to_payments")}
-      </ButtonHrefLink>
+      <div className="flex items-center justify-between gap-2">
+        <ButtonHrefLink
+          variant="ghost"
+          className="hit-area-y-1.75 md:hit-area-y-0.75"
+          size="sm"
+          href={`/facility/${facilityId}/billing/payments`}
+          back
+          data-shortcut-id="go-back"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t("back_to_payments")}
+        </ButtonHrefLink>
+        <PaymentStepper
+          facilityId={facilityId}
+          paymentId={paymentReconciliationId}
+        />
+      </div>
 
       {/* The payment's cards, or their loading state. */}
       <div className="flex flex-col gap-4">
@@ -1019,6 +1031,63 @@ function TransferAccounts({
       {from && account(t("from_account"), from, !!to)}
       {to && account(t("to_account"), to)}
     </dl>
+  );
+}
+
+/**
+ * Previous / next payment in the list this one was opened from, and its
+ * place there. Nothing without such a list. As tall as the back button
+ * beside it, so it never moves the page.
+ */
+function PaymentStepper({
+  facilityId,
+  paymentId,
+}: {
+  facilityId: string;
+  paymentId: string;
+}) {
+  const { t } = useTranslation();
+  const list = usePaymentListNavigation(facilityId, paymentId);
+  if (!list) return null;
+
+  return (
+    <div className="flex items-center gap-3">
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {t("x_of_y", { current: list.position, total: list.total })}
+      </p>
+      <ButtonGroup>
+        <TooltipLabel label={t("previous_payment")}>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="hit-area-y-1.75 md:hit-area-y-0.75"
+            aria-label={t("previous_payment")}
+            data-shortcut-id="previous-payment"
+            disabled={!list.previous}
+            onClick={list.previous}
+            onPointerEnter={list.prefetchPrevious}
+            onFocus={list.prefetchPrevious}
+          >
+            <ChevronUp />
+          </Button>
+        </TooltipLabel>
+        <TooltipLabel label={t("next_payment")}>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="hit-area-y-1.75 md:hit-area-y-0.75"
+            aria-label={t("next_payment")}
+            data-shortcut-id="next-payment"
+            disabled={!list.next}
+            onClick={list.next}
+            onPointerEnter={list.prefetchNext}
+            onFocus={list.prefetchNext}
+          >
+            <ChevronDown />
+          </Button>
+        </TooltipLabel>
+      </ButtonGroup>
+    </div>
   );
 }
 
