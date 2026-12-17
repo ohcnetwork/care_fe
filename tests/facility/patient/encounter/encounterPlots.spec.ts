@@ -471,9 +471,17 @@ test.describe("Encounter Plots Tab", () => {
   });
 
   test("draws the fluid balance of the nutrition plot", async ({ page }) => {
+    // Intake an hour before the rest, but in the same day's period: just
+    // after midnight, when the day is younger than that, it moves closer.
+    const latest = NOW - HOUR;
+    const dayStart = new Date(latest).setHours(0, 0, 0, 0);
+    const oralAt = Math.max(latest - HOUR, Math.ceil((dayStart + latest) / 2));
     await stubObservationList(page, [
       reading(loinc("8975-5", "IV"), "500", 1),
-      reading(loinc("9000-1", "Oral"), "250", 2),
+      {
+        ...reading(loinc("9000-1", "Oral"), "250", 2),
+        effective_datetime: new Date(oralAt).toISOString(),
+      },
       reading(loinc("9187-6", "Urine"), "400", 1),
     ]);
     await page.goto(`${plotsUrl}?plot=nutrition&window=24h`);

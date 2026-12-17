@@ -5,6 +5,7 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 
 export const DEFAULT_DISPOSABLE_USER_PASSWORD = "Ohcn@123";
 
@@ -80,12 +81,7 @@ export async function createDisposableUserViaUi(
     "Transgender",
   ]);
 
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Governance" }).click();
-  await page
-    .getByRole("link", { name: /Government$/ })
-    .first()
-    .click();
+  await openFixtureGovernmentOrganization(page);
   await page.getByRole("tab", { name: "Users" }).click();
 
   await page.getByRole("button", { name: "Add User" }).click();

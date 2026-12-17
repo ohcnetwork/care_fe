@@ -128,7 +128,7 @@ export function FillShell({
         "flex flex-col bg-background [--fill-shell-header-height:56px]",
         contained
           ? "h-full min-h-0 overflow-hidden"
-          : "-m-2 min-h-dvh md:m-0 md:fixed md:inset-0 md:z-40 md:overflow-hidden",
+          : "-mx-4 -mb-4 min-h-dvh md:m-0 md:fixed md:inset-0 md:z-40 md:overflow-hidden",
       )}
       onKeyDown={minimizeOnEscape}
     >
