@@ -105,6 +105,8 @@ function inheritedGuards(layout: AnyRoute | undefined, parent: AnyRoute) {
 /** Children the parent had before any plugin route was attached. */
 const baseChildren = new WeakMap<AnyRoute, AnyRoute[]>();
 const attachedPluginRoutes = new WeakMap<AnyRoute, Set<AnyRoute>>();
+/** Plugin + path of the definitions last attached to each parent. */
+const attachedSignature = new WeakMap<AnyRoute, string>();
 let hasAttached = false;
 
 function PluginRouteComponent({
@@ -138,6 +140,15 @@ export function attachPluginRoutes(
     console.error(`Plugin route parent "${PLUGIN_PARENT_ROUTE_ID}" not found`);
     return;
   }
+
+  // Manifest refetches give new definition objects for the same routes.
+  // Rebuilding the tree and invalidating would reload every match, so skip it.
+  // ponytail: assumes a plugin's render for a path doesn't change without a
+  // reload (remote modules are cached by URL).
+  const signature = definitions
+    .map(({ plugin, path }) => `${plugin}\0${path}`)
+    .join("\n");
+  if (attachedSignature.get(parent) === signature) return;
 
   if (!baseChildren.has(parent)) {
     baseChildren.set(parent, [...((parent.children as AnyRoute[]) ?? [])]);
@@ -188,6 +199,7 @@ export function attachPluginRoutes(
 
   parent.addChildren([...(baseChildren.get(parent) ?? []), ...pluginRoutes]);
   attachedPluginRoutes.set(parent, new Set(pluginRoutes));
+  attachedSignature.set(parent, signature);
   hasAttached = true;
   router.setRoutes(router.buildRouteTree());
   void router.invalidate();

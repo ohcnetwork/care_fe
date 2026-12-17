@@ -454,7 +454,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       // react().
       tanstackRouter({
         target: "react",
-        autoCodeSplitting: false,
+        autoCodeSplitting: true,
         routesDirectory: "./src/routes",
         generatedRouteTree: "./src/routeTree.gen.ts",
         routeFileIgnorePrefix: "-",
@@ -478,9 +478,10 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         strategies: "injectManifest",
         srcDir: "src",
         filename: "service-worker.ts",
-        injectRegister: "script-defer",
+        // src/index.tsx registers the service worker.
+        injectRegister: false,
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: "module",
         },
         injectManifest: {

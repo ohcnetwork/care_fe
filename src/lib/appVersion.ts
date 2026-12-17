@@ -9,6 +9,7 @@ export const APP_VERSION_KEY = "app-version";
 export const APP_LAST_UPDATED_KEY = "app-last-updated";
 export const APP_UPDATED_KEY = "app-updated";
 export const BUILD_META_URL = "/build-meta.json";
+const AUTO_UPDATED_VERSIONS_KEY = "app-auto-updated-versions";
 
 // Types
 export interface AppVersionInfo {
@@ -62,6 +63,27 @@ export function checkAndClearAppUpdatedFlag(): boolean {
     localStorage.removeItem(APP_UPDATED_KEY);
   }
   return wasUpdated;
+}
+
+/**
+ * Records an automatic update to `version` for this tab's session. Returns
+ * false if this session already auto-updated to it, so a rolling deploy that
+ * serves old and new builds in turn can't reload the tab again and again.
+ */
+export function claimAutoUpdate(version: string): boolean {
+  try {
+    const versions: string[] = JSON.parse(
+      sessionStorage.getItem(AUTO_UPDATED_VERSIONS_KEY) ?? "[]",
+    );
+    if (versions.includes(version)) return false;
+    sessionStorage.setItem(
+      AUTO_UPDATED_VERSIONS_KEY,
+      JSON.stringify([...versions, version]),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

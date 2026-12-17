@@ -105,17 +105,24 @@ export default function ServiceRequestShow({
     },
   ].filter((section) => section.show);
 
-  useEffect(() => {
-    if (!isMobile || mobileSections.length <= 1) return;
+  // DOM ids (no spaces), joined so the effect doesn't re-subscribe on every
+  // render just because the sections array is rebuilt.
+  const mobileSectionIds = mobileSections.map(({ id }) => id).join(" ");
 
-    const onScroll = (event: Event) => {
-      // Don't fight the smooth scroll started by a tab click
-      if (Date.now() < ignoreScrollUntil.current) return;
+  useEffect(() => {
+    const sectionIds = mobileSectionIds.split(" ");
+    if (!isMobile || sectionIds.length <= 1) return;
+
+    // Coalesce scroll events into one layout read per frame.
+    let frame = 0;
+    let scrollTarget: EventTarget | null = null;
+    const compute = () => {
+      frame = 0;
       const scroller =
-        event.target instanceof Element
-          ? event.target
+        scrollTarget instanceof Element
+          ? scrollTarget
           : document.scrollingElement;
-      const firstSection = document.getElementById(mobileSections[0].id);
+      const firstSection = document.getElementById(sectionIds[0]);
       // At the end of the page the last sections can't scroll up to the line
       const atEnd =
         !!scroller &&
@@ -123,23 +130,31 @@ export default function ServiceRequestShow({
         scroller.contains(firstSection) &&
         scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
       const line = window.innerHeight * (atEnd ? 1 : 0.4);
-      const focused = mobileSections
+      const focused = sectionIds
         .filter(
-          ({ id }) =>
+          (id) =>
             (document.getElementById(id)?.getBoundingClientRect().top ??
               Infinity) <= line,
         )
         .at(-1);
-      setFocusedSectionId(focused?.id ?? mobileSections[0].id);
+      setFocusedSectionId(focused ?? sectionIds[0]);
+    };
+    const onScroll = (event: Event) => {
+      // Don't fight the smooth scroll started by a tab click
+      if (Date.now() < ignoreScrollUntil.current) return;
+      scrollTarget = event.target;
+      if (!frame) frame = requestAnimationFrame(compute);
     };
     // Capture so scrolling inside any layout container is caught
     document.addEventListener("scroll", onScroll, {
       capture: true,
       passive: true,
     });
-    return () =>
+    return () => {
       document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [isMobile, mobileSections]);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [isMobile, mobileSectionIds]);
 
   useEffect(() => {
     if (!activeSectionId) return;

@@ -13,11 +13,16 @@ const getCameraDevices = async () => {
   return await navigator.mediaDevices.enumerateDevices();
 };
 
+const stopTracks = (stream: MediaStream | null) =>
+  stream?.getTracks().forEach((track) => track.stop());
+
 export const useMediaStream = ({
   constraints,
   onError,
 }: useMediaStreamProps) => {
   const streamRef = useRef<MediaStream | null>(null);
+  // Bumped by every start/stop so a getUserMedia that resolves late is dropped.
+  const generationRef = useRef(0);
   const { requestPermission } = useMediaDevicePermission();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraPermission, setcameraPermission] =
@@ -41,10 +46,17 @@ export const useMediaStream = ({
   }, [updateDevices]);
 
   const startStream = useCallback(async () => {
+    const generation = ++generationRef.current;
     try {
       setcameraPermission("loading");
       const { hasPermission, mediaStream } =
         await requestPermission(constraints);
+
+      if (generation !== generationRef.current) {
+        // stopStream/startStream/unmount ran while we were waiting.
+        stopTracks(mediaStream);
+        return;
+      }
 
       if (!hasPermission || !mediaStream) {
         setcameraPermission("denied");
@@ -52,9 +64,10 @@ export const useMediaStream = ({
         return;
       }
 
+      stopTracks(streamRef.current);
+      streamRef.current = mediaStream;
       setDevices(await getCameraDevices());
       setcameraPermission("accepted");
-      streamRef.current = mediaStream;
 
       return mediaStream;
     } catch (err) {
@@ -63,15 +76,16 @@ export const useMediaStream = ({
   }, [constraints, onError]);
 
   const stopStream = useCallback(() => {
-    if (!streamRef.current) return;
-
+    generationRef.current++;
     try {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      stopTracks(streamRef.current);
       streamRef.current = null;
     } catch (err) {
       console.error("Error stopping stream:", err);
     }
   }, []);
+
+  useEffect(() => stopStream, [stopStream]);
 
   return {
     startStream,

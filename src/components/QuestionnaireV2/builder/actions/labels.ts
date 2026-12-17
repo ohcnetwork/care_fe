@@ -53,6 +53,30 @@ export function questionLabel(
   return duplicated ? `${title} (${question.link_id})` : title;
 }
 
+/**
+ * `questionLabel` bound to a fixed peer list: indexes titles once so each
+ * lookup is O(1) instead of scanning every peer. Same output as
+ * `questionLabel(question, t, peers)`.
+ */
+export function createQuestionLabeler(
+  t: TFunction,
+  peers: Question[],
+): (question: Question) => string {
+  const idsByTitle = new Map<string, Set<string>>();
+  for (const peer of peers) {
+    const title = peer.text || t("untitled_question");
+    let ids = idsByTitle.get(title);
+    if (!ids) idsByTitle.set(title, (ids = new Set()));
+    ids.add(peer.id);
+  }
+  return (question) => {
+    const title = question.text || t("untitled_question");
+    const ids = idsByTitle.get(title);
+    const duplicated = !!ids && ids.size > (ids.has(question.id) ? 1 : 0);
+    return duplicated ? `${title} (${question.link_id})` : title;
+  };
+}
+
 /** "Patient › Age" */
 export function contextValueLabel(variable: ContextValueVariable): string {
   return variable.segments.map(humanize).join(" › ");
