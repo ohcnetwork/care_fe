@@ -72,6 +72,10 @@ interface Props {
    *  list. Typing, a click or ↓ opens the list; leaving the field closes it.
    *  The drawer keeps its trigger. */
   searchField?: (input: React.ReactNode) => React.ReactNode;
+  /** Offer what the user typed as an option, for terms not in the valueset. */
+  allowOther?: boolean;
+  /** The text the search starts with each time the picker opens. */
+  initialSearch?: string;
 }
 
 export default function ValueSetSelect({
@@ -100,6 +104,8 @@ export default function ValueSetSelect({
   compactList,
   footerAction,
   searchField,
+  allowOther = false,
+  initialSearch,
   ...props
 }: Props & ButtonProps) {
   const { t } = useTranslation();
@@ -154,6 +160,8 @@ export default function ValueSetSelect({
       enterHintKey={enterHintKey}
       compactList={compactList}
       footerAction={footerAction}
+      allowOther={allowOther}
+      initialSearch={initialSearch}
     />
   );
 
@@ -221,6 +229,7 @@ export default function ValueSetSelect({
           open,
           setOpen,
           searchField,
+          allowOther,
           disabled: props.disabled ?? undefined,
         }}
       />
@@ -293,6 +302,7 @@ function InlineSearch({
   | "enterHintKey"
   | "compactList"
   | "footerAction"
+  | "allowOther"
 > & {
   open: boolean;
   setOpen: (open: boolean) => void;
