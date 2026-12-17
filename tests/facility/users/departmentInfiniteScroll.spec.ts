@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { departmentTrigger } from "tests/helper/departmentSelect";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
+import { createDepartment, createFacility } from "tests/helper/facilitySeed";
+import { createRoleUser, type RoleUser } from "tests/helper/roleUser";
 
 const DEPT_COUNT = 25; // > PAGE_LIMIT (20) to trigger infinite scroll
 const DEPT_PREFIX = "ScrollTest";
@@ -10,65 +10,28 @@ const DEPT_PREFIX = "ScrollTest";
 test.use({ storageState: "tests/.auth/user.json" });
 
 test.describe("Department Selector Infinite Scroll", () => {
-  test.beforeAll(async () => {
-    const facilityId = getFacilityId();
-    const apiUrl = getApiUrl();
-    const headers = getApiHeaders();
+  // A facility of its own, with exactly DEPT_COUNT top-level departments and
+  // one user: the fixture facility would gather 25 more departments in every
+  // run, and its users list is other tests' to change.
+  let facilityId: string;
+  let user: RoleUser;
 
-    // Check how many ScrollTest departments already exist
-    const listRes = await fetch(
-      `${apiUrl}/api/v1/facility/${facilityId}/organizations/?name=${DEPT_PREFIX}&limit=50`,
-      { headers },
-    );
-    if (!listRes.ok) throw new Error(`Failed to list orgs: ${listRes.status}`);
-    const listData = (await listRes.json()) as { count: number };
-
-    if (listData.count >= DEPT_COUNT) {
-      console.log(
-        `✅ Already have ${listData.count} ${DEPT_PREFIX} departments`,
-      );
-      return;
+  test.beforeAll(async ({ request }) => {
+    facilityId = (await createFacility(request)).id;
+    for (let i = 0; i < DEPT_COUNT; i++) {
+      await createDepartment(request, facilityId, {
+        name: `${DEPT_PREFIX} ${faker.string.alphanumeric(6)}`,
+        description: "Test department for infinite scroll",
+      });
     }
-
-    const toCreate = DEPT_COUNT - listData.count;
-    console.log(`Creating ${toCreate} departments...`);
-
-    for (let i = 0; i < toCreate; i++) {
-      const name = `${DEPT_PREFIX} ${faker.string.alphanumeric(6)}`;
-      const res = await fetch(
-        `${apiUrl}/api/v1/facility/${facilityId}/organizations/`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            name,
-            description: `Test department for infinite scroll`,
-            org_type: "dept",
-            facility: facilityId,
-          }),
-        },
-      );
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(
-          `Failed to create department: ${res.status} — ${errorText}`,
-        );
-      }
-    }
-    console.log(`✅ Created ${toCreate} departments`);
+    user = await createRoleUser({ role: "Doctor", facilityId });
   });
 
   test("dropdown loads first page and scrolling loads more", async ({
     page,
   }) => {
-    const facilityId = getFacilityId();
-
     await test.step("Navigate to a user's Departments tab", async () => {
-      await page.goto(`/facility/${facilityId}/users`);
-      await expect(
-        page.getByRole("link", { name: "See Details" }).first(),
-      ).toBeVisible();
-      await page.getByRole("link", { name: "See Details" }).first().click();
+      await page.goto(`/facility/${facilityId}/users/${user.username}`);
       await page.getByText("Departments", { exact: true }).click();
     });
 
