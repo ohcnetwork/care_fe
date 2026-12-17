@@ -140,12 +140,20 @@ export async function applyCustomDateFilterRange(
   await page.keyboard.press("Escape");
 }
 
-export async function applyFacilityUserMineFilter(
+/**
+ * Picks a person in a facility user filter by searching for them. Unlike
+ * "Mine", which is offered only when the signed-in user is among the first 20
+ * users the filter loads, this works however many users the facility has.
+ */
+export async function applyFacilityUserFilter(
   page: Page,
   filterName: RegExp,
+  search: string,
+  userName: RegExp,
 ) {
   await openMultiFilter(page, filterName);
-  await page.getByRole("menuitemradio", { name: /mine/i }).click();
+  await page.getByPlaceholder("Search users...").fill(search);
+  await page.getByRole("menuitemradio", { name: userName }).click();
   await page.keyboard.press("Escape");
   await expectSelectedMultiFilter(page, filterName);
 }

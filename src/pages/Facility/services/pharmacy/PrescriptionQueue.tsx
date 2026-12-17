@@ -362,7 +362,6 @@ export default function PrescriptionQueue({
             >
               <ButtonLink
                 variant="link"
-                className="underline"
                 to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
                 params={{
                   facilityId,
@@ -382,7 +381,6 @@ export default function PrescriptionQueue({
                   patientId: qParams.patient_external_id ?? "",
                   prescriptionIds: selectedPrescriptionIds.join(","),
                 }}
-                className="underline"
               >
                 <PrinterIcon />
                 {t("print_selected_rx")}
@@ -539,7 +537,7 @@ export default function PrescriptionQueue({
                   <TableCell>
                     <div className="flex gap-4 items-center">
                       <span className="font-semibold underline">
-                        <Button variant="link" className="underline">
+                        <Button variant="link">
                           <Link
                             to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
                             params={{

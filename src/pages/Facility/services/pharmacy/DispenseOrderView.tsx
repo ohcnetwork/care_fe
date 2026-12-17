@@ -494,7 +494,6 @@ export function DispenseOrderView({
             {account?.id && (
               <ButtonLink
                 variant="link"
-                className="underline"
                 to="/facility/$facilityId/billing/account/$accountId"
                 params={{ facilityId, accountId: account.id }}
                 target="_blank"
