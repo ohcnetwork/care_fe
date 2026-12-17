@@ -320,8 +320,8 @@ export function PlotCard({
               encounterId={encounterId}
               trigger={
                 <Button
-                  variant="link"
-                  className="h-auto p-0 text-sm font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  variant="tertiary"
+                  className="h-auto p-0 text-sm font-semibold text-foreground"
                 >
                   {group.title}
                 </Button>

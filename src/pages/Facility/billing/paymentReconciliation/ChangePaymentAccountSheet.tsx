@@ -75,7 +75,7 @@ export default function ChangePaymentAccountSheet({
   });
 
   const handleSubmit = () => {
-    if (!selectedAccountId) return;
+    if (!selectedAccountId || !payments.length) return;
     changeAccount({
       target_account: selectedAccountId,
       payment_reconciliations: payments.map((p) => p.id),
@@ -165,7 +165,7 @@ export default function ChangePaymentAccountSheet({
           </SheetClose>
           <Button
             onClick={handleSubmit}
-            disabled={!selectedAccountId || isPending}
+            disabled={!selectedAccountId || !payments.length || isPending}
           >
             <ArrowRightLeft className="size-4 mr-2" />
             {isPending ? t("moving") : t("change_account")}
