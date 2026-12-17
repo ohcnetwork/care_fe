@@ -696,6 +696,10 @@ export default function TagConfigForm({
                         <FormLabel>Organization</FormLabel>
                         <FormControl>
                           <RoleOrgSelector
+                            key={
+                              existingConfig?.organization?.id ??
+                              "organization-loading"
+                            }
                             value={field.value ? [field.value] : null}
                             disabled={isFormDisabled}
                             onChange={(value: string[] | null) => {
