@@ -1,8 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
 import { navigateInApp } from "tests/helper/history";
+import { createTestPatient } from "tests/helper/patient";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
@@ -21,26 +22,17 @@ test.describe("Encounter navigation", () => {
   let primaryEncounterId: string;
   let pastEncounterId: string;
 
-  test.beforeAll(async ({ request }) => {
+  test.beforeAll(async () => {
     const encounter = await createQuestionnaireEncounter(getFacilityId());
     patientId = encounter.patientId;
     primaryEncounterId = encounter.encounterId;
 
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const response = await request.post(`${getApiUrl()}/api/v1/encounter/`, {
-      headers: getApiHeaders(),
-      data: {
-        patient: patientId,
-        facility: getFacilityId(),
-        status: "completed",
-        encounter_class: "amb",
-        period: { start: yesterday, end: yesterday },
-        priority: "routine",
-        organizations: [],
-      },
+    // The helper retries the facility's encounter-create lock.
+    pastEncounterId = await createTestEncounter(getFacilityId(), patientId, {
+      status: "completed",
+      period: { start: yesterday, end: yesterday },
     });
-    expect(response.ok()).toBeTruthy();
-    pastEncounterId = (await response.json()).id;
   });
 
   test.afterEach(async ({ page }) => {
@@ -441,12 +433,22 @@ test.describe("Encounter navigation", () => {
         const planned = layout === "desktop";
         const encounterPath = `/api/v1/encounter/${primaryEncounterId}/`;
 
+        // Headless Chromium has no camera, so Scan QR's scanner fails and
+        // toasts "Camera permission denied" at an unpredictable moment. At
+        // phone widths that toast covers the Back button clicked below.
+        // Keep the camera starting instead: the scan step only checks that
+        // the dialog opens.
+        await page.addInitScript(() => {
+          navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+        });
         await page.route(
           (url) => url.pathname === encounterPath,
           async (route) => {
             if (route.request().method() !== "GET") {
               writes.push(route.request());
               // Capture the frontend write boundary without changing clinical data.
+              // encounterStart.spec and encounterComplete.spec check the real
+              // outcome of these actions against the backend.
               await route.fulfill({ json: {} });
               return;
             }
@@ -612,10 +614,17 @@ test.describe("Encounter navigation", () => {
             .getByRole("button", { name: "Scan QR", exact: true })
             .focus();
           await page.keyboard.press("Enter");
-          await expect(
-            page.getByRole("dialog", { name: "Scan Patient QR Code" }),
-          ).toBeVisible();
+          const scanDialog = page.getByRole("dialog", {
+            name: "Scan Patient QR Code",
+          });
+          await expect(scanDialog).toBeVisible();
           expect(writes).toHaveLength(0);
+          // The dialog takes focus a frame after it shows. An Escape before
+          // then still targets Scan QR, and the global Escape shortcut
+          // swallows it (useKeyboardShortcuts looks for an open overlay by
+          // data-state="open", which Base UI dialogs do not set), so press it
+          // once the dialog has focus, as a keyboard user would.
+          await expect(scanDialog.locator(":focus")).toHaveCount(1);
           await page.keyboard.press("Escape");
           await expect(page.getByRole("dialog")).toBeHidden();
         });
@@ -768,4 +777,202 @@ test.describe("Encounter navigation", () => {
       });
     });
   }
+});
+
+test.describe("Encounter History", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  /**
+   * A patient with four encounters at this facility, oldest first: one
+   * completed last year, a cancelled one, another open one and the current
+   * one.
+   */
+  async function createEncounterHistory() {
+    const facilityId = getFacilityId();
+    const patientId = await createTestPatient("Past Visits");
+    const lastYear = new Date().getFullYear() - 1;
+    const completedId = await createTestEncounter(facilityId, patientId, {
+      status: "completed",
+      encounterClass: "imp",
+      period: {
+        start: `${lastYear}-06-10T09:00:00.000Z`,
+        end: `${lastYear}-06-12T09:00:00.000Z`,
+      },
+    });
+    await createTestEncounter(facilityId, patientId, {
+      status: "cancelled",
+      encounterClass: "emer",
+    });
+    const otherOpenId = await createTestEncounter(facilityId, patientId);
+    const currentId = await createTestEncounter(facilityId, patientId, {
+      encounterClass: "vr",
+    });
+    return {
+      facilityId,
+      patientId,
+      lastYear,
+      completedId,
+      otherOpenId,
+      currentId,
+      encounterUrl: (id: string) =>
+        `/facility/${facilityId}/patient/${patientId}/encounter/${id}/updates`,
+    };
+  }
+
+  /** The next page of Encounter History's list. */
+  const historyListRequest = (page: Page) =>
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/v1/encounter/" &&
+        url.searchParams.get("limit") === "14"
+      );
+    });
+  const historyTrigger = (page: Page) =>
+    page.getByRole("button", { name: /^Encounter History(\s*\d+)?$/ });
+  const historyPanel = (page: Page) =>
+    page.getByRole("dialog", { name: "Encounter History", exact: true });
+  /**
+   * The cards under Other Encounters. Each card is a toggle button; the
+   * chosen encounter's is pressed. (A role query with `pressed: false` would
+   * also match the plain Filter button.) Each card renders twice, for wide
+   * and narrow screens; only one shows.
+   */
+  const otherEncounterCards = (page: Page) =>
+    historyPanel(page)
+      .locator('button[aria-pressed="false"]')
+      .filter({ visible: true });
+  const chosenEncounterCard = (page: Page) =>
+    historyPanel(page)
+      .getByRole("button", { pressed: true })
+      .filter({ visible: true });
+
+  test("groups the other encounters by year, filters them and shows the picked one read-only", async ({
+    page,
+  }) => {
+    const history = await createEncounterHistory();
+    const thisYear = String(history.lastYear + 1);
+    await page.goto(history.encounterUrl(history.currentId));
+
+    await test.step("The list has the chosen encounter and the others by year", async () => {
+      await expect(historyTrigger(page)).toContainText("4");
+      const listRequest = historyListRequest(page);
+      await historyTrigger(page).click();
+      // An open encounter lists the patient's encounters at every facility.
+      const params = new URL((await listRequest).url()).searchParams;
+      expect(params.get("patient")).toBe(history.patientId);
+      expect(params.has("facility")).toBe(false);
+
+      const panel = historyPanel(page);
+      await expect(
+        panel.getByRole("heading", { name: "Chosen Encounter" }),
+      ).toBeVisible();
+      await expect(
+        panel.getByRole("heading", { name: "Other Encounters" }),
+      ).toBeVisible();
+      await expect(chosenEncounterCard(page)).toContainText("Virtual");
+      await expect(otherEncounterCards(page)).toHaveCount(3);
+      await expect(panel.getByText(thisYear, { exact: true })).toBeVisible();
+      await expect(
+        panel.getByText(String(history.lastYear), { exact: true }),
+      ).toBeVisible();
+      await expect(
+        otherEncounterCards(page).filter({ hasText: "Emergency" }),
+      ).toContainText("Cancelled");
+      await expect(
+        otherEncounterCards(page).filter({ hasText: "Inpatient" }),
+      ).toContainText("Completed");
+    });
+
+    await test.step("The picked open encounter is read-only", async () => {
+      await otherEncounterCards(page).filter({ hasText: "Ambulatory" }).click();
+      await expect(historyPanel(page)).toBeHidden();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.searchParams.get("selectedEncounter") === history.otherOpenId,
+      );
+      const encounterBar = page.getByRole("region", {
+        name: "Encounter",
+        exact: true,
+      });
+      await expect(
+        encounterBar.getByText("Viewing another encounter", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        encounterBar.getByRole("button", { name: /^Status History:/ }),
+      ).toHaveAccessibleName("Status History: In Progress");
+      await expect(
+        encounterBar.getByRole("link", { name: "Edit encounter" }),
+      ).toHaveCount(0);
+      for (const name of ["Complete", "Start Encounter"]) {
+        await expect(
+          encounterBar.getByRole("button", { name, exact: true }),
+        ).toHaveCount(0);
+      }
+      await expect(
+        page.getByRole("tab", { name: "Details", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("tab", { name: "Actions", exact: true }),
+      ).toHaveCount(0);
+      await page
+        .getByRole("button", { name: "Encounter Actions", exact: true })
+        .click();
+      const actions = page
+        .getByRole("dialog")
+        .getByRole("group", { name: /^(Encounter Actions|Actions)$/ });
+      await expect(
+        actions.getByRole("option", { name: /^Location History/ }),
+      ).toBeVisible();
+      for (const name of ["Update Encounter Details", "Mark as Completed"]) {
+        await expect(
+          actions.getByRole("option", { name: new RegExp(`^${name}`) }),
+        ).toHaveCount(0);
+      }
+      await page.keyboard.press("Escape");
+      await page
+        .getByRole("button", { name: "Back to current encounter" })
+        .click();
+      await expect(
+        encounterBar.getByRole("link", { name: "Edit encounter" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Status Completed narrows the list", async () => {
+      await historyTrigger(page).click();
+      const panel = historyPanel(page);
+      await expect(otherEncounterCards(page)).toHaveCount(3);
+      await panel.getByRole("button", { name: /^filter$/i }).click();
+      await page.getByRole("option", { name: /^status$/i }).click();
+      await page.getByRole("option", { name: /^completed$/i }).click();
+      // The menu closes on the pick and the new Status filter then opens its
+      // own value list. Leave that list open: an Escape pressed between the
+      // two closes Encounter History instead.
+      await expect(panel).toBeVisible();
+      await expect(otherEncounterCards(page)).toHaveCount(1);
+      await expect(otherEncounterCards(page)).toContainText("Inpatient");
+      await expect(otherEncounterCards(page)).toContainText("Completed");
+      await expect(panel.getByText(thisYear, { exact: true })).toHaveCount(0);
+      // The chosen encounter stays listed above the filters.
+      await expect(chosenEncounterCard(page)).toHaveCount(1);
+    });
+  });
+
+  test("a completed encounter lists only the encounters at this facility", async ({
+    page,
+  }) => {
+    const history = await createEncounterHistory();
+    await page.goto(history.encounterUrl(history.completedId));
+
+    await expect(historyTrigger(page)).toContainText("4");
+    const listRequest = historyListRequest(page);
+    await historyTrigger(page).click();
+    // Scoped to this facility, through the encounters the user can list.
+    const params = new URL((await listRequest).url()).searchParams;
+    expect(params.get("facility")).toBe(history.facilityId);
+    expect(params.get("patient_filter")).toBe(history.patientId);
+    expect(params.has("patient")).toBe(false);
+    await expect(chosenEncounterCard(page)).toContainText("Completed");
+    await expect(otherEncounterCards(page)).toHaveCount(3);
+  });
 });

@@ -1,6 +1,12 @@
 import { type Browser, expect, test } from "@playwright/test";
 import { createPatient } from "tests/helper/patient";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import {
+  apiRequest,
+  createRoleUser,
+  newSignedInPage,
+  type RoleUser,
+  setOrganizationRole,
+} from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -10,34 +16,16 @@ import { getFacilityId } from "tests/support/facilityId";
  * The Nurse role has the permission. The Staff role does not.
  * Both roles have "can_list_patients", so both see the encounters tab.
  *
- * The test creates a patient with no encounter, and gives both users a role
- * on the geo organization of the patient. This grants real object-level
- * permissions, so no request stub is necessary.
+ * The test creates a patient with no encounter, and a Nurse and a Staff of
+ * its own (like care-nurse and care-staff, members of the facility's
+ * Administration), each also holding the role on the geo organization of the
+ * patient. This grants real object-level permissions, so no request stub is
+ * necessary.
  */
 
-interface ApiListResponse<T> {
-  results: T[];
-}
-
-async function api<T>(
-  path: string,
-  init?: { method?: string; body?: unknown },
-): Promise<T> {
-  const response = await fetch(`${getApiUrl()}${path}`, {
-    method: init?.method ?? "GET",
-    headers: getApiHeaders(),
-    body: init?.body ? JSON.stringify(init.body) : undefined,
-  });
-  if (!response.ok) {
-    throw new Error(
-      `${init?.method ?? "GET"} ${path} failed: ${response.status} — ${await response.text()}`,
-    );
-  }
-  return (await response.json()) as T;
-}
-
+/** The first government organization, where new test patients also go. */
 async function getGeoOrganizationId(): Promise<string> {
-  const { results } = await api<ApiListResponse<{ id: string }>>(
+  const { results } = await apiRequest<{ results: { id: string }[] }>(
     "/api/v1/organization/?org_type=govt&limit=1",
   );
   const id = results[0]?.id;
@@ -45,54 +33,14 @@ async function getGeoOrganizationId(): Promise<string> {
   return id;
 }
 
-async function getRoleId(name: string): Promise<string> {
-  const { results } = await api<ApiListResponse<{ id: string; name: string }>>(
-    `/api/v1/role/?name=${encodeURIComponent(name)}`,
-  );
-  const role = results.find((item) => item.name === name);
-  if (!role) throw new Error(`Role not found: ${name}`);
-  return role.id;
-}
-
-async function getUserId(username: string): Promise<string> {
-  const user = await api<{ id: string }>(`/api/v1/users/${username}/`);
-  return user.id;
-}
-
 /**
- * Give the user a role on the organization, so object permissions apply.
- * The function is idempotent, because a test run can repeat on the same
- * database.
+ * A user of its own with the role in the facility's Administration and on
+ * the organization, so object permissions apply.
  */
-async function assignOrganizationRole(
-  organizationId: string,
-  username: string,
-  roleName: string,
-) {
-  const userId = await getUserId(username);
-  const roleId = await getRoleId(roleName);
-  const path = `/api/v1/organization/${organizationId}/users/`;
-
-  const { results } = await api<
-    ApiListResponse<{
-      id: string;
-      user: { id: string };
-      role: { id: string };
-    }>
-  >(`${path}?limit=100`);
-  const existing = results.find((item) => item.user.id === userId);
-
-  if (!existing) {
-    await api(path, { method: "POST", body: { user: userId, role: roleId } });
-    return;
-  }
-
-  if (existing.role.id !== roleId) {
-    await api(`${path}${existing.id}/`, {
-      method: "PUT",
-      body: { user: userId, role: roleId },
-    });
-  }
+async function createOrganizationUser(organizationId: string, role: string) {
+  const user = await createRoleUser({ role });
+  await setOrganizationRole({ userId: user.id, role, organizationId });
+  return user;
 }
 
 test.describe("Encounter history create button permission", () => {
@@ -101,28 +49,26 @@ test.describe("Encounter history create button permission", () => {
 
   const facilityId = getFacilityId();
   let patientId: string;
+  let nurse: RoleUser;
+  let staff: RoleUser;
 
   test.beforeAll(async () => {
     const geoOrganizationId = await getGeoOrganizationId();
-    await assignOrganizationRole(geoOrganizationId, "care-nurse", "Nurse");
-    await assignOrganizationRole(geoOrganizationId, "care-staff", "Staff");
+    nurse = await createOrganizationUser(geoOrganizationId, "Nurse");
+    staff = await createOrganizationUser(geoOrganizationId, "Staff");
     // A new patient has no encounter, so the empty state renders.
     patientId = await createPatient("Encounter Permission", geoOrganizationId);
   });
 
   /** Open the patient encounters tab as the given user. */
-  async function openEncountersTab(browser: Browser, storageState: string) {
-    const context = await browser.newContext({ storageState });
-    const page = await context.newPage();
+  async function openEncountersTab(browser: Browser, user: RoleUser) {
+    const { context, page } = await newSignedInPage(browser, user);
     await page.goto(`/facility/${facilityId}/patient/${patientId}/encounters`);
     return { context, page };
   }
 
   test("shows the create encounter button for a nurse", async ({ browser }) => {
-    const { context, page } = await openEncountersTab(
-      browser,
-      "tests/.auth/nurse.json",
-    );
+    const { context, page } = await openEncountersTab(browser, nurse);
 
     await expect(page.getByText("No active encounters found")).toBeVisible();
     await expect(
@@ -133,10 +79,7 @@ test.describe("Encounter history create button permission", () => {
   });
 
   test("hides the create encounter button for staff", async ({ browser }) => {
-    const { context, page } = await openEncountersTab(
-      browser,
-      "tests/.auth/staff.json",
-    );
+    const { context, page } = await openEncountersTab(browser, staff);
 
     await expect(page.getByText("No active encounters found")).toBeVisible();
     await expect(

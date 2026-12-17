@@ -1,289 +1,441 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
 import {
-  fileListItem,
+  adminDisplayName,
+  chooseFilesToUpload,
+  expectFileRow,
+  FILE_FIXTURES,
+  fileLabel,
+  fileRow,
+  fileRows,
   fileViewer,
-  uploadPatientFile,
+  listDate,
+  listDateTime,
+  listFilesViaApi,
+  openMoreActions,
+  seedFile,
+  toastRegion,
+  waitForFilesList,
 } from "tests/helper/files";
+import { createTestPatient } from "tests/helper/patient";
 import { filterSelectButton } from "tests/helper/searchParams";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-test.describe("Patient Files", () => {
-  // Constants
-  const validationMessage = "Please give a name for the file";
-  const fileUploadSuccessToast = "File Uploaded Successfully";
-  const fileRenameSuccessToast = "File name changed successfully";
-  const fileArchiveSuccessToast = "File archived successfully";
+/** Records the requests that change a file: create, rename or archive. */
+function recordFileWrites(page: Page): Request[] {
+  const writes: Request[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (
+      pathname.startsWith("/api/v1/files/") &&
+      ["POST", "PUT"].includes(request.method())
+    ) {
+      writes.push(request);
+    }
+  });
+  return writes;
+}
 
-  // Test fixture files
-  const fileName = "sample_img1.png";
-  const fileNames = ["sample_img1.png", "sample_img2.png", "sample_file.xlsx"];
+test.describe("Patient Files", () => {
+  const fileUploadSuccessToast = "File Uploaded Successfully";
+
+  let facilityId: string;
+  let patientId: string;
+
+  /** Opens the patient page and its Files tab. */
+  const openFilesTab = async (page: Page) => {
+    await page.goto(`/facility/${facilityId}/patient/${patientId}`);
+    const filesTab = page.getByRole("tab", { name: "Files" });
+    await expect(filesTab).toBeVisible();
+    await filesTab.click();
+    await expect(page.getByRole("button", { name: "Add Files" })).toBeVisible();
+    await waitForFilesList(page);
+  };
 
   // Opens a specific uploaded file in the viewer and closes it again,
   // confirming the file is accessible to the current user.
-  const openFilePreview = async (page: Page, displayName: string) => {
-    const item = fileListItem(page, displayName);
-    await expect(item).toBeVisible();
-    await item.getByRole("button", { name: `Open ${displayName}.png` }).click();
+  const openFilePreview = async (page: Page, label: string) => {
+    const row = fileRow(page, label);
+    await expect(row).toBeVisible();
+    await row
+      .getByRole("button", { name: `Open ${label}`, exact: true })
+      .click();
 
     // The viewer is a dialog named after the file it shows.
-    const viewer = fileViewer(page, `${displayName}.png`);
+    const viewer = fileViewer(page, label);
     await expect(viewer).toBeVisible();
-    await expect(viewer.getByRole("img", { name: displayName })).toBeVisible();
+    await expect(viewer.getByRole("img", { name: label })).toBeVisible();
 
-    // Close it, scoping to the viewer so page-level toasts named "Close"
-    // can't cause a strict-mode match.
+    // Scope to the viewer so page-level toasts named "Close" can't cause a
+    // strict-mode match.
     await viewer.getByRole("button", { name: "Close", exact: true }).click();
     await expect(viewer).toBeHidden();
   };
 
-  let facilityId: string;
-
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
-    // Open the saved patient fixture; list navigation is covered separately.
-    await page.goto(`/facility/${facilityId}/patient/${getPatientId()}`);
-
-    // Wait for Files tab to be visible and click it
-    const filesTab = page.getByRole("tab", { name: "Files" });
-    await expect(filesTab).toBeVisible({ timeout: 10000 });
-    await filesTab.click();
-
-    // Wait for the Files section to load by checking for Add Files button
-    await expect(page.getByRole("button", { name: "Add Files" })).toBeVisible({
-      timeout: 10000,
+  /** Sets the Status filter and waits for the list it requests. */
+  const setStatus = async (page: Page, status: "Active" | "Archived") => {
+    const isArchived = status === "Archived" ? "true" : "false";
+    const listResponse = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/v1/files/" &&
+        response.request().method() === "GET" &&
+        url.searchParams.get("is_archived") === isArchived
+      );
     });
+    await filterSelectButton(page, "Status").click();
+    await page
+      .getByRole("menuitemradio", { name: status, exact: true })
+      .click();
+    expect((await listResponse).status()).toBe(200);
+    await expect(filterSelectButton(page, "Status")).toContainText(status);
+  };
+
+  test.beforeEach(async () => {
+    facilityId = getFacilityId();
+    // Each test gets its own patient, so its Files list holds only the files
+    // the test adds.
+    patientId = await createTestPatient("Patient Files");
+  });
+
+  test("combines two images into one PDF before uploading", async ({
+    page,
+  }) => {
+    await openFilesTab(page);
+    const fileId = faker.string.uuid();
+    const uploadUrl = new URL("/combined.pdf", page.url()).href;
+    await page.route("**/api/v1/files/", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      return route.fulfill({
+        json: {
+          id: fileId,
+          internal_name: "combined.pdf",
+          signed_url: uploadUrl,
+        },
+      });
+    });
+    await page.route(uploadUrl, (route) => route.fulfill({ status: 200 }));
+    await page.route(`**/files/${fileId}/mark_upload_completed/`, (route) =>
+      route.fulfill({ json: { id: fileId, associating_id: patientId } }),
+    );
+
+    await page.getByRole("button", { name: "Add Files" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles([
+        "tests/fixtures/images/sample_img1.png",
+        "tests/fixtures/images/sample_img2.png",
+      ]);
+    await page.getByText("Combine Files To PDF").click();
+    await page.getByRole("textbox", { name: "File Name" }).fill("Scans");
+    const upload = page.waitForRequest(uploadUrl);
+    await page.getByRole("button", { name: "Upload", exact: true }).click();
+    const request = await upload;
+    expect(request.headers()["content-type"]).toBe("application/pdf");
+    const pdf = request.postDataBuffer()?.toString("latin1");
+    expect(pdf).toMatch(/^%PDF-/);
+    expect(pdf?.match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+    await expect(page.getByText(fileUploadSuccessToast)).toBeVisible();
   });
 
   test("Add multiple patient files", async ({ page }) => {
-    // Generate unique file names for this test run
-    const inputFileNames = [
-      faker.system.fileName(),
-      faker.system.fileName(),
-      faker.system.fileName(),
+    const suffix = faker.string.alphanumeric(8);
+    const uploads = [
+      { name: `First image ${suffix}`, extension: ".png", type: "Image" },
+      { name: `Second image ${suffix}`, extension: ".png", type: "Image" },
+      { name: `Spreadsheet ${suffix}`, extension: ".xlsx", type: "File" },
     ];
+    const sharedBy = await adminDisplayName();
+    await openFilesTab(page);
+    const writes = recordFileWrites(page);
 
-    // Click Add Files button and upload multiple files directly
-    await page.getByRole("button", { name: "Add Files" }).click();
+    const dialog = await chooseFilesToUpload(page, [
+      FILE_FIXTURES.png,
+      FILE_FIXTURES.png2,
+      FILE_FIXTURES.xlsx,
+    ]);
+    const nameFields = dialog.getByRole("textbox", { name: "File Name" });
 
-    // Wait for the file upload dialog to be visible
-    await expect(page.locator('input[type="file"]')).toBeAttached({
-      timeout: 5000,
+    await test.step("Each file has an empty File Name field; images show a preview", async () => {
+      await expect(nameFields).toHaveCount(3);
+      for (let i = 0; i < 3; i++) {
+        await expect(nameFields.nth(i)).toHaveValue("");
+      }
+      await expect(
+        dialog.getByRole("img", { name: "Preview of sample_img1.png" }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole("img", { name: "Preview of sample_img2.png" }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole("img", { name: "Preview of sample_file.xlsx" }),
+      ).toHaveCount(0);
+      await expect(dialog.getByText("Combine Files To PDF")).toBeVisible();
     });
 
-    // Upload multiple files directly to the file input (bypassing system dialog)
-    await page
-      .locator('input[type="file"]')
-      .setInputFiles(
-        fileNames.map((file) =>
-          file.endsWith(".xlsx")
-            ? `tests/fixtures/${file}`
-            : `tests/fixtures/images/${file}`,
-        ),
+    await test.step("Uploading without names is refused", async () => {
+      await dialog.getByRole("button", { name: "Upload" }).click();
+      await expect(dialog.getByRole("alert")).toHaveText(
+        "Please give a name for the file",
       );
-
-    // Wait for files to be loaded in the UI
-    await expect(
-      page.getByRole("textbox", { name: "File Name" }).first(),
-    ).toBeVisible({ timeout: 5000 });
-
-    // Try to upload without names - should show validation error
-    await page.getByRole("button", { name: "Upload" }).click();
-
-    // Verify validation error is shown
-    await expect(page.getByText(validationMessage).first()).toBeVisible({
-      timeout: 5000,
+      expect(writes).toHaveLength(0);
     });
 
-    // Fill in file names for all files
-    for (let i = 0; i < inputFileNames.length; i++) {
-      await page
-        .getByRole("textbox", { name: "File Name" })
-        .nth(i)
-        .fill(inputFileNames[i]);
-    }
+    await test.step("Name the files and upload them", async () => {
+      for (const [i, upload] of uploads.entries()) {
+        await nameFields.nth(i).fill(upload.name);
+      }
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Upload" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(
+        toastRegion(page).getByText(fileUploadSuccessToast).first(),
+      ).toBeVisible();
+    });
 
-    // Setup API intercept for file upload
-    const uploadPromise = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/files/") &&
-        response.request().method() === "POST",
-      { timeout: 15000 },
-    );
-
-    // Click upload button
-    await page.getByRole("button", { name: "Upload" }).click();
-
-    // Wait for API response
-    const response = await uploadPromise;
-    expect(response.status()).toBe(200);
-
-    // Verify at least one success message is shown
-    const successToast = page.locator(`text=${fileUploadSuccessToast}`).first();
-    await expect(successToast).toBeVisible({ timeout: 10000 });
+    await test.step("All three files are listed, newest first", async () => {
+      const saved = await listFilesViaApi("patient", patientId);
+      expect(saved.map(fileLabel)).toEqual(
+        [...uploads].reverse().map(fileLabel),
+      );
+      await expect(fileRows(page)).toHaveCount(3);
+      // Care uploads the files one after the other, so the last one is newest.
+      for (const [i, upload] of [...uploads].reverse().entries()) {
+        const row = fileRows(page).nth(i);
+        await expect(
+          row.getByText(fileLabel(upload), { exact: true }),
+        ).toBeVisible();
+        await expectFileRow(row, {
+          type: upload.type,
+          sharedBy,
+          date: listDate(saved[i].created_date),
+        });
+      }
+      await expect(page.getByText("Showing 1–3 of 3 files")).toBeVisible();
+    });
   });
 
   test("File Uploaded by one user is accessible to another user", async ({
     page,
     browser,
   }) => {
-    // Unique, extension-free display name so this exact file's row can be
-    // located reliably among other files on the shared patient.
+    // The nurse reaches the patient through an open encounter in the facility.
+    await createTestEncounter(facilityId, patientId);
     const uploadedFileName = `access-${faker.string.alphanumeric(10)}`;
-
-    // Upload the file as the first user (doctor).
-    await uploadPatientFile(
-      page,
-      `tests/fixtures/images/${fileName}`,
-      uploadedFileName,
-    );
+    const label = `${uploadedFileName}.png`;
 
     // Capture the stable Files-tab URL to reopen as a different user.
-    const filesUrl = page.url();
-
-    // The uploader can preview the file they just added.
-    await openFilePreview(page, uploadedFileName);
-
-    // The same file must be accessible to a different user (nurse).
-    const nurseContext = await browser.newContext({
-      storageState: "tests/.auth/nurse.json",
+    const filesUrl = await test.step("The admin uploads a file", async () => {
+      await openFilesTab(page);
+      const dialog = await chooseFilesToUpload(page, FILE_FIXTURES.png);
+      await dialog
+        .getByRole("textbox", { name: "File Name" })
+        .fill(uploadedFileName);
+      await dialog.getByRole("button", { name: "Upload" }).click();
+      await expectToast(page, fileUploadSuccessToast);
+      return page.url();
     });
-    const nursePage = await nurseContext.newPage();
-    try {
-      await nursePage.goto(filesUrl);
-      await openFilePreview(nursePage, uploadedFileName);
-    } finally {
-      await nursePage.close();
-      await nurseContext.close();
-    }
+
+    await test.step("The uploader can preview the file", async () => {
+      await openFilePreview(page, label);
+    });
+
+    await test.step("A nurse can preview the same file", async () => {
+      const nurseContext = await browser.newContext({
+        storageState: "tests/.auth/nurse.json",
+      });
+      const nursePage = await nurseContext.newPage();
+      try {
+        await nursePage.goto(filesUrl);
+        await openFilePreview(nursePage, label);
+      } finally {
+        await nurseContext.close();
+      }
+    });
   });
 
   test("Add a new patient file and rename it", async ({ page }) => {
-    const inputFileName1 = faker.system.fileName();
-    const newFileName = faker.system.fileName();
-
-    // Filter for active files first
-    const filterPromise = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/files/") &&
-        response.url().includes("is_archived=false") &&
-        response.request().method() === "GET",
-      { timeout: 15000 },
-    );
-    await filterSelectButton(page, "Status").click();
-    await page
-      .getByRole("menuitemradio", { name: "Active", exact: true })
-      .click();
-
-    const filterResponse = await filterPromise;
-    expect(filterResponse.status()).toBe(200);
-
-    // Upload a single file using helper
-    await uploadPatientFile(
-      page,
-      `tests/fixtures/images/${fileName}`,
-      inputFileName1,
-    );
-
-    // Wait for the file to be listed
-    await expect(fileListItem(page, inputFileName1)).toBeVisible({
-      timeout: 5000,
+    const file = await seedFile({
+      type: "patient",
+      associatingId: patientId,
+      name: `Before rename ${faker.string.alphanumeric(8)}`,
+      fixture: FILE_FIXTURES.png,
+      withContent: false,
     });
+    const newName = `After rename ${faker.string.alphanumeric(8)}`;
+    await openFilesTab(page);
 
-    await fileListItem(page, inputFileName1)
-      .getByRole("button", { name: "More Actions", exact: true })
-      .click();
-
-    await page.getByRole("menuitem", { name: /rename/i }).click();
-
-    // Wait for rename dialog to appear
     const renameDialog = page.getByRole("dialog", { name: "Rename File" });
     const nameField = renameDialog.getByRole("textbox", { name: "File Name" });
-    await expect(nameField).toBeVisible({ timeout: 5000 });
-    await nameField.fill(newFileName);
+    const save = renameDialog.getByRole("button", { name: "Save" });
 
-    const renamePromise = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/files/") &&
-        response.request().method() === "PUT",
-      { timeout: 15000 },
-    );
+    await test.step("Rename shows the name without its extension", async () => {
+      const menu = await openMoreActions(fileRow(page, fileLabel(file)));
+      await expect(menu.getByRole("menuitem")).toHaveText([
+        "Download",
+        "Rename",
+        "Archive",
+      ]);
+      await menu.getByRole("menuitem", { name: "Rename" }).click();
+      await expect(renameDialog).toBeVisible();
+      await expect(nameField).toHaveValue(file.name);
+      // The extension shows beside the name and can't be changed.
+      await expect(
+        renameDialog.getByText(".png", { exact: true }),
+      ).toBeVisible();
+    });
 
-    await renameDialog
-      .getByRole("button", { name: "Save", exact: true })
-      .click();
+    await test.step("A blank name is refused", async () => {
+      const writes = recordFileWrites(page);
 
-    const renameResponse = await renamePromise;
-    expect(renameResponse.status()).toBe(200);
+      await nameField.fill("");
+      await expect(save).toBeDisabled();
 
-    await expect(page.getByText(fileRenameSuccessToast)).toBeVisible({
-      timeout: 10000,
+      await nameField.fill("   ");
+      await expect(save).toBeDisabled();
+      await nameField.press("Enter");
+      await expect(
+        renameDialog.getByText("Please enter a name!"),
+      ).toBeVisible();
+      await expect(renameDialog).toBeVisible();
+      expect(writes).toHaveLength(0);
+    });
+
+    await test.step("The list shows the new name with its extension", async () => {
+      await nameField.fill(newName);
+      const renameResponse = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === `/api/v1/files/${file.id}/` &&
+          response.request().method() === "PUT",
+      );
+      await save.click();
+      expect((await renameResponse).status()).toBe(200);
+      await expectToast(page, "File name changed successfully");
+      await expect(renameDialog).toBeHidden();
+
+      await expect(fileRow(page, `${newName}.png`)).toBeVisible();
+      await expect(fileRow(page, fileLabel(file))).toHaveCount(0);
+    });
+
+    await test.step("The new name stays after a reload", async () => {
+      await page.reload();
+      await waitForFilesList(page);
+      await expect(fileRows(page)).toHaveCount(1);
+      await expect(fileRow(page, `${newName}.png`)).toBeVisible();
     });
   });
 
   test("Add a new patient file and archive it", async ({ page }) => {
-    const inputFileName1 = faker.system.fileName();
+    const suffix = faker.string.alphanumeric(8);
+    const toArchive = await seedFile({
+      type: "patient",
+      associatingId: patientId,
+      name: `To archive ${suffix}`,
+      fixture: FILE_FIXTURES.png,
+      withContent: false,
+    });
+    const toKeep = await seedFile({
+      type: "patient",
+      associatingId: patientId,
+      name: `To keep ${suffix}`,
+      fixture: FILE_FIXTURES.pdf,
+      withContent: false,
+    });
     const archiveReason = faker.lorem.sentence();
+    const archivedBy = await adminDisplayName();
+    await openFilesTab(page);
 
-    // Filter for active files first
-    const filterPromise = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/files/") &&
-        response.url().includes("is_archived=false") &&
-        response.request().method() === "GET",
-      { timeout: 15000 },
-    );
-    await filterSelectButton(page, "Status").click();
-    await page
-      .getByRole("menuitemradio", { name: "Active", exact: true })
-      .click();
+    await setStatus(page, "Active");
+    await expect(fileRows(page)).toHaveCount(2);
 
-    const filterResponse = await filterPromise;
-    expect(filterResponse.status()).toBe(200);
+    const archiveDialog = page.getByRole("dialog", { name: "Archive File" });
+    const reasonField = archiveDialog.getByRole("textbox", { name: "Reason" });
+    const proceed = archiveDialog.getByRole("button", { name: "Archive File" });
 
-    // Upload a single file using helper
-    await uploadPatientFile(
-      page,
-      `tests/fixtures/images/${fileName}`,
-      inputFileName1,
-    );
-
-    // Wait for the file to be listed
-    await expect(fileListItem(page, inputFileName1)).toBeVisible({
-      timeout: 5000,
+    await test.step("Archive warns that it cannot be undone", async () => {
+      const menu = await openMoreActions(fileRow(page, fileLabel(toArchive)));
+      await menu.getByRole("menuitem", { name: "Archive" }).click();
+      await expect(archiveDialog).toBeVisible();
+      await expect(archiveDialog).toContainText(
+        `Archiving moves ${fileLabel(toArchive)} out of the active files. It stays in the record, and anyone with access can still open it. This can't be undone.`,
+      );
+      await expect(reasonField).toHaveAttribute(
+        "placeholder",
+        "Why is this file being archived?",
+      );
     });
 
-    await fileListItem(page, inputFileName1)
-      .getByRole("button", { name: "More Actions", exact: true })
-      .click();
+    await test.step("A blank reason is refused", async () => {
+      const writes = recordFileWrites(page);
+      await reasonField.fill("   ");
+      await expect(proceed).toBeDisabled();
+      expect(writes).toHaveLength(0);
+    });
 
-    await page.getByRole("menuitem", { name: /archive/i }).click();
+    let archivedAt = "";
 
-    // Wait for archive dialog to appear
-    const archiveDialog = page.getByRole("dialog", { name: "Archive File" });
-    const reasonField = archiveDialog.getByRole("textbox", { name: /reason/i });
-    await expect(reasonField).toBeVisible({ timeout: 5000 });
-    await reasonField.fill(archiveReason);
+    await test.step("Archive the file: it leaves the Active list", async () => {
+      await reasonField.fill(archiveReason);
+      const archiveResponse = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            `/api/v1/files/${toArchive.id}/archive/` &&
+          response.request().method() === "POST",
+      );
+      await proceed.click();
+      const response = await archiveResponse;
+      expect(response.status()).toBe(200);
+      archivedAt = ((await response.json()) as { archived_datetime: string })
+        .archived_datetime;
+      await expectToast(page, "File archived successfully");
+      await expect(archiveDialog).toBeHidden();
 
-    const archivePromise = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/files/") &&
-        response.request().method() === "POST",
-      { timeout: 15000 },
-    );
+      await expect(fileRow(page, fileLabel(toArchive))).toHaveCount(0);
+      await expect(fileRows(page)).toHaveCount(1);
+      await expect(fileRow(page, fileLabel(toKeep))).toBeVisible();
+    });
 
-    await archiveDialog
-      .getByRole("button", { name: "Archive File", exact: true })
-      .click();
+    const archivedRow = fileRow(page, fileLabel(toArchive));
 
-    const archiveResponse = await archivePromise;
-    expect(archiveResponse.status()).toBe(200);
+    await test.step("The Archived list shows it with a badge, and only Download", async () => {
+      await setStatus(page, "Archived");
+      await expect(fileRows(page)).toHaveCount(1);
+      await expect(
+        archivedRow.getByRole("button", { name: "Archived" }),
+      ).toBeVisible();
+      const menu = await openMoreActions(archivedRow);
+      await expect(menu.getByRole("menuitem")).toHaveText(["Download"]);
+      await page.keyboard.press("Escape");
+    });
 
-    await expect(page.getByText(fileArchiveSuccessToast)).toBeVisible({
-      timeout: 10000,
+    await test.step("Opening it shows why, by whom and when it was archived", async () => {
+      await archivedRow
+        .getByRole("button", { name: `Open ${fileLabel(toArchive)}` })
+        .click();
+      const viewer = fileViewer(page, fileLabel(toArchive));
+      await expect(viewer).toBeVisible();
+      const details = viewer.getByRole("complementary", { name: "Details" });
+      await expect(details.getByText(`“${archiveReason}”`)).toBeVisible();
+      await expect(
+        details.getByText(`${archivedBy} · ${listDateTime(archivedAt)}`),
+      ).toBeVisible();
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(viewer).toBeHidden();
+    });
+
+    await test.step("The file stays archived after a reload", async () => {
+      await page.reload();
+      await waitForFilesList(page);
+      await expect(filterSelectButton(page, "Status")).toContainText(
+        "Archived",
+      );
+      await expect(
+        archivedRow.getByRole("button", { name: "Archived" }),
+      ).toBeVisible();
     });
   });
 });
