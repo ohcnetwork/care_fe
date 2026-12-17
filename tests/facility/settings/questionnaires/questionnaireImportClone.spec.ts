@@ -4,10 +4,16 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import {
+  QUESTIONNAIRE_DETAIL_URL,
+  createFacilityQuestionnaireViaApi,
   createQuestionnaire,
+  isQuestionnaireCreateRequest,
   openQuestionBuilder,
+  questionnaireHeaderBadges,
+  stringQuestion,
 } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
+import { apiRequest } from "tests/helper/roleUser";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -145,6 +151,111 @@ test.describe("Questionnaire v2 import and clone", () => {
       ).toHaveAttribute("aria-checked", "true");
       await expect(page.getByText(importedQuestionOneText)).toBeVisible();
       await expect(page.getByText(importedQuestionTwoText)).toBeVisible();
+    });
+  });
+
+  test("a clone starts again at v1 with no earlier versions, and a slug already in use is refused", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const stamp = faker.string.alphanumeric(8).toLowerCase();
+    const title = `QV2 Clone Versions ${stamp}`;
+    const slug = `e2e-clone-${stamp}`;
+    const revised = `Revised wording ${stamp}`;
+    const source = await createFacilityQuestionnaireViaApi({
+      facilityId,
+      title,
+      slug,
+      questions: [stringQuestion(`Original wording ${stamp}`)],
+    });
+    // Changing the questions once puts the source at v2.
+    await apiRequest(`/api/v1/questionnaire/${source.id}/`, {
+      method: "PUT",
+      body: {
+        title,
+        slug,
+        description: "",
+        status: "active",
+        version: "1.0",
+        styling_metadata: {},
+        actions: [],
+        questions: [{ ...source.questions[0], text: revised }],
+      },
+    });
+    const detailUrl = `/facility/${facilityId}/settings/questionnaires/${source.id}`;
+    const dialog = page.getByRole("dialog", { name: "Clone Questionnaire" });
+
+    await test.step("The source is at v2", async () => {
+      await page.goto(detailUrl);
+      await expect(questionnaireHeaderBadges(page, title)).toHaveText([
+        "Facility",
+        "Active",
+        "v2",
+      ]);
+    });
+
+    await test.step("The source's own slug is refused and the dialog stays open", async () => {
+      await page.getByRole("button", { name: "Clone Questionnaire" }).click();
+      await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue(
+        `${title} (Copy)`,
+      );
+      await expect(dialog.getByRole("textbox", { name: "Slug" })).toHaveValue(
+        `${slug}-copy`,
+      );
+      await dialog.getByRole("textbox", { name: "Slug" }).fill(slug);
+      const refused = page.waitForResponse((response) =>
+        isQuestionnaireCreateRequest(response.request()),
+      );
+      await dialog.getByRole("button", { name: "Clone Questionnaire" }).click();
+      expect((await refused).status()).toBe(400);
+      await expectAndDismissToast(
+        page,
+        "Questionnaire with this slug already exists.",
+      );
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`${source.id}$`));
+    });
+
+    await test.step("A free slug creates the copy as a Draft at v1", async () => {
+      await dialog.getByRole("textbox", { name: "Slug" }).fill(`${slug}-copy`);
+      await dialog.getByRole("button", { name: "Clone Questionnaire" }).click();
+      await expectToast(page, "Questionnaire cloned successfully");
+      await page.waitForURL(
+        (url) =>
+          QUESTIONNAIRE_DETAIL_URL.test(url.pathname) &&
+          !url.pathname.endsWith(source.id),
+      );
+      await expect(
+        questionnaireHeaderBadges(page, `${title} (Copy)`),
+      ).toHaveText(["Facility", "Draft", "v1"]);
+      await expect(page.getByRole("textbox", { name: "Slug" })).toHaveValue(
+        `${slug}-copy`,
+      );
+      // The copy takes the source's current questions.
+      await expect(page.getByText(revised)).toBeVisible();
+    });
+
+    await test.step("The copy's Versions tab lists no earlier version", async () => {
+      await page.getByRole("tab", { name: "Versions" }).click();
+      const versions = page.getByRole("tabpanel", { name: "Versions" });
+      await expect(
+        versions.getByText("No previous versions yet"),
+      ).toBeVisible();
+      await expect(versions).toContainText("v1");
+      await expect(versions).not.toContainText("v2");
+    });
+
+    await test.step("The source keeps its v2 and its earlier version", async () => {
+      await page.goto(detailUrl);
+      await expect(questionnaireHeaderBadges(page, title)).toHaveText([
+        "Facility",
+        "Active",
+        "v2",
+      ]);
+      await page.getByRole("tab", { name: "Versions" }).click();
+      const versions = page.getByRole("tabpanel", { name: "Versions" });
+      await expect(versions).toContainText("v1");
+      await expect(versions.getByText("No previous versions yet")).toBeHidden();
     });
   });
 });
