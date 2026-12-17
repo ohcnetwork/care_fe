@@ -74,7 +74,7 @@ portless prune         # kill orphaned dev servers
 - **Imports**: Order by 3rd-party → library → CAREUI → UI → components → hooks → utils → relative. Prettier plugin auto-sorts on format.
 - **Types**: Use `interface` for objects, avoid `any`, prefer maps over enums
 - **Naming**: PascalCase for component files (`AuthWizard.tsx`), camelCase for hooks/utils (`useAuth.ts`), kebab-case for directories
-- **Components**: Functional components only, named exports preferred, one component per file
+- **Components**: Functional components only, named exports preferred. Give each exported component its own file. A small helper component that only its parent uses stays in the parent's file, so don't make a new file for it. Move a component to its own file only when another file uses it, or when the component is large enough to be a feature of its own.
 - **Placeholders**: Placeholder text uses `placeholder-foreground`, never `muted-foreground` or a gray/neutral shade: `placeholder:text-placeholder-foreground` on inputs and textareas, `data-placeholder:text-placeholder-foreground` on Select values, and `text-placeholder-foreground` on a trigger's empty-state text (for example `!value && "text-placeholder-foreground"`). The shared components in `src/components/ui/` already do this.
 - **i18n**: All user-facing strings must use i18next. English translations go in `public/locale/en.json`. Non-English managed via Crowdin — do not edit directly.
 
