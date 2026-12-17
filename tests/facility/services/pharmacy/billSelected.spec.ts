@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+
+import { retryLockedBillingWrites } from "./pharmacySetup";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -10,9 +14,14 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
   request,
 }) => {
   const facilityId = getFacilityId();
+  // Billing meets Care's nowait locks on the facility's invoice numbering,
+  // which other specs take while they bill, and on the Pharmacy's Paracetamol
+  // lot, which other copies of this spec dispense. Playwright sends a refused
+  // write again, so the page still makes exactly one invoice create.
+  await retryLockedBillingWrites(page, facilityId);
   const headers = getApiHeaders();
   const locationsResponse = await request.get(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
     { headers },
   );
   expect(locationsResponse.ok()).toBe(true);
@@ -33,7 +42,9 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
     .filter({ hasText: "Add Medication" })
     .click();
   await page.getByRole("option", { name: "Medications", exact: true }).click();
-  await page.getByRole("option", { name: "Paracetamol", exact: true }).click();
+  await page
+    .getByRole("option", { name: SEEDED_MEDICINES.paracetamol.name })
+    .click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("spinbutton")).toHaveValue("1");
   await sheet.getByRole("button", { name: /^Add Medication/ }).click();
@@ -66,4 +77,13 @@ test("Bill Selected dispenses a stocked medicine and issues exactly one invoice"
   expect(invoiceResponse.ok(), await invoiceResponse.text()).toBe(true);
   await expect(page).toHaveURL(/medication_dispense\/order\//);
   expect(invoiceCreates).toHaveLength(1);
+
+  // What the pharmacist sees: the toast, the In Progress order with the
+  // medicine, and the payment sheet for the issued invoice
+  await expectToast(page, "Medications billed successfully");
+  await expect(page.getByText(/^Status: /)).toHaveText("Status: In Progress");
+  await expect(
+    page.getByRole("dialog", { name: "Collect Payment" }),
+  ).toBeVisible();
+  await expect(page.getByText(SEEDED_MEDICINES.paracetamol.name)).toBeVisible();
 });

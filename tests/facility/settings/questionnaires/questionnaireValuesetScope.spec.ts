@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   addTopLevelQuestion,
   adminApiHeaders,
@@ -10,12 +11,12 @@ import {
   deleteFacilityValueSetsBySlug,
   getInstanceValueSetIdBySlug,
 } from "tests/helper/valueSet";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// A different parent than the fill-side preference spec uses, so the two
-// can run in parallel without racing on the per-facility slug constraint.
+// The real Route set, overridden in a facility of the test's own: an
+// override changes every Route picker of its facility, and the slug may be
+// overridden only once per facility.
 const PARENT_SLUG = "system-route";
 const PARENT_NAME = "Route";
 const ORAL_ROUTE = {
@@ -62,8 +63,9 @@ async function storedQuestion(
 test.describe("Studio value-set picker (facility scope)", () => {
   test("labels both scopes and binds instance sets by slug, facility sets by id", async ({
     page,
+    request,
   }) => {
-    const facilityId = getFacilityId();
+    const facilityId = (await createFacility(request)).id;
     const stamp = Date.now();
     const overrideName = `Route facility ${stamp}`;
     const questionTitle = `Route given ${stamp}`;

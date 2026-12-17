@@ -1,11 +1,14 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { deactivateIdentifierConfig } from "tests/helper/patientSeed";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
 
 const useOptions = ["usual", "official", "temp", "secondary", "old"];
-const statusOptions = ["Draft", "Active", "Inactive"];
+// Never Active: an active deployment-wide config shows on every registration
+// form and patient search, in the specs running meanwhile too.
+const statusOptions = ["Draft", "Inactive"];
 const serialNumberModes = ["User entered", "Auto-generated"];
 
 test.describe("Patient Identifier Config - Create", () => {
@@ -24,7 +27,11 @@ test.describe("Patient Identifier Config - Create", () => {
     displayName = faker.lorem.words(2);
     description = faker.lorem.sentence();
     systemUrl = faker.internet.url();
-    regex = "^[A-Z0-9]+$";
+    // Generated values ({patient_count}) match it, but a 10-digit phone
+    // number doesn't: while the config is active, the patient search of
+    // other tests would find two identifiers in a phone number and wait for
+    // the user to pick one.
+    regex = "^[A-Z0-9]{1,8}$";
     retrievalOption = faker.datatype.boolean();
     uniqueOption = faker.datatype.boolean();
     serialNumberMode = faker.helpers.arrayElement(serialNumberModes);
@@ -32,6 +39,15 @@ test.describe("Patient Identifier Config - Create", () => {
 
     const targetUrl = `/admin/patient_identifier_config`;
     await page.goto(targetUrl);
+  });
+
+  // An active deployment-wide config shows on every registration form and
+  // in every patient search, so set inactive what the test created.
+  test.afterEach(async () => {
+    await deactivateIdentifierConfig({
+      display: displayName,
+      system: systemUrl,
+    });
   });
 
   test("should create a Patient Identifier Config with all fields", async ({

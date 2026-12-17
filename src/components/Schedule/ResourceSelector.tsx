@@ -63,6 +63,12 @@ export const ScheduleResourceSelector = ({
             });
           }}
           value={selectedResource.resource}
+          onClear={() => {
+            setSelectedResource({
+              resource: null,
+              resource_type: selectedResource.resource_type,
+            });
+          }}
           mode="kind"
         />
       );
