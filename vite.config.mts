@@ -454,7 +454,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       // react().
       tanstackRouter({
         target: "react",
-        autoCodeSplitting: true,
+        autoCodeSplitting: false,
         routesDirectory: "./src/routes",
         generatedRouteTree: "./src/routeTree.gen.ts",
         routeFileIgnorePrefix: "-",
