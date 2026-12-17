@@ -193,7 +193,6 @@ export default function EncounterInfoCard({
           variant="tertiary"
           to="/facility/$facilityId/patients/home"
           params={{ facilityId }}
-          className="underline"
           search={patientHomeSearch(patient)}
         >
           {t("patient_home")}

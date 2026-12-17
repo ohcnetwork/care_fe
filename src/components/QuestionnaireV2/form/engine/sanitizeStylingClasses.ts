@@ -26,6 +26,24 @@ function isAllowed(token: string): boolean {
   );
 }
 
+const STACKED_ON_MOBILE: Record<string, string> = {
+  "grid-cols-2": "grid-cols-1 sm:grid-cols-2",
+  "grid-cols-3": "grid-cols-1 sm:grid-cols-3",
+  "grid-cols-4": "grid-cols-1 sm:grid-cols-4",
+  "grid-cols-[2fr_1fr]": "grid-cols-1 sm:grid-cols-[2fr_1fr]",
+  "grid-cols-[1fr_2fr]": "grid-cols-1 sm:grid-cols-[1fr_2fr]",
+};
+
+/** Collapses multi-column grids to one column below the `sm` breakpoint. */
+export function stackColumnsOnMobile(
+  classes: string | undefined,
+): string | undefined {
+  return classes
+    ?.split(/\s+/)
+    .map((token) => STACKED_ON_MOBILE[token] ?? token)
+    .join(" ");
+}
+
 export function sanitizeStylingClasses(classes: unknown): string | undefined {
   if (typeof classes !== "string" || !classes) return undefined;
   const safe = classes.split(/\s+/).filter(isAllowed);

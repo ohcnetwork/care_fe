@@ -96,7 +96,7 @@ test.describe("Specimen Definitions Edit", () => {
     await page.getByRole("option", { name: collectionOption }).click();
 
     const preparationOption = faker.helpers.arrayElement(preparationOptions);
-    await page.getByRole("button", { name: "Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByRole("combobox", { name: "Patient Preparation" }).click();
     await page.getByRole("option", { name: preparationOption }).click();
 

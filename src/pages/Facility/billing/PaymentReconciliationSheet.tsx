@@ -53,7 +53,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { paymentReconcilationLocationAtom } from "@/atoms/paymentReconcilationLocationAtom";
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { LocationPicker } from "@/components/Location/LocationPicker";
+import LocationTreeSelect from "@/components/Location/LocationTreeSelect";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ReceiptEdge } from "@/components/ui/receipt-edge";
@@ -661,15 +661,16 @@ const PaymentReconciliationSheetBase = ({
                           {t("location")}
                         </FormLabel>
                         <FormControl>
-                          <LocationPicker
+                          <LocationTreeSelect
+                            mode="single"
                             facilityId={facilityId}
                             value={selectedLocationObject}
-                            onValueChange={(location) => {
+                            onChange={(location) => {
                               setSelectedLocationObject(location);
                               field.onChange(location?.id);
                             }}
-                            placeholder={t("select_location")}
-                            className="w-full border-gray-300"
+                            activeOnly
+                            mine
                           />
                         </FormControl>
                         <FormMessage />
