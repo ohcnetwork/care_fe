@@ -1,5 +1,3 @@
-import careConfig from "@careConfig";
-
 import { isSameYear, subDays, subMonths, subWeeks, subYears } from "date-fns";
 import type { TFunction } from "i18next";
 import {
@@ -21,6 +19,8 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+
+import { useUncodedEntries } from "@/hooks/useUncodedEntries";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -403,6 +403,7 @@ function AddConditionSearch({
   footerButton?: boolean;
 }) {
   const { t } = useTranslation();
+  const uncodedEntriesEnabled = useUncodedEntries();
   return (
     <ValueSetSelect
       system={CONDITION_KINDS[kind].system}
@@ -410,7 +411,7 @@ function AddConditionSearch({
       title={t(CONDITION_KINDS[kind].pickerTitle)}
       onSelect={onSelect}
       addedCodes={addedCodes}
-      allowOther={careConfig.enableUncodedEntries}
+      allowOther={uncodedEntriesEnabled}
       drawerOnly
       mobileTrigger={
         footerButton ? (

@@ -1,6 +1,6 @@
 import { Muted, SectionTitle } from "@/components/ui/typography";
 import { useAtom } from "jotai";
-import { Code2, Globe2 } from "lucide-react";
+import { Code2, Globe2, PencilLine } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { developerModeAtom } from "@/atoms/developerMode";
@@ -9,9 +9,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { UserProfileSection } from "@/components/Users/UserProfileSection";
 
+import { useUncodedEntriesSetting } from "@/hooks/useUncodedEntries";
+
 export default function UserPreferencesTab() {
   const { t } = useTranslation();
   const [developerMode, setDeveloperMode] = useAtom(developerModeAtom);
+  const uncodedEntries = useUncodedEntriesSetting();
   return (
     <div className="max-w-3xl space-y-8 py-6">
       <div className="space-y-1.5">
@@ -44,6 +47,29 @@ export default function UserPreferencesTab() {
           />
         </div>
       </UserProfileSection>
+      {uncodedEntries.available && (
+        <UserProfileSection
+          title={t("save_terms_not_in_the_list")}
+          icon={PencilLine}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="uncoded-entries" className="sr-only">
+                {t("save_terms_not_in_the_list")}
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                {t("save_terms_not_in_the_list_description")}
+              </p>
+            </div>
+            <Switch
+              id="uncoded-entries"
+              checked={uncodedEntries.enabled}
+              onCheckedChange={uncodedEntries.setEnabled}
+              disabled={uncodedEntries.isSaving}
+            />
+          </div>
+        </UserProfileSection>
+      )}
     </div>
   );
 }

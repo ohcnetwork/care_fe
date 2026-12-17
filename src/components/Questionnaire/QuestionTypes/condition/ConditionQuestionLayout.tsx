@@ -1,5 +1,3 @@
-import careConfig from "@careConfig";
-
 import {
   type ReactNode,
   useCallback,
@@ -15,6 +13,7 @@ import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderA
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { useUncodedEntries } from "@/hooks/useUncodedEntries";
 
 import { type Code, isOtherCode } from "@/types/base/code/code";
 
@@ -94,6 +93,7 @@ export function ConditionQuestionLayout({
   onReplaceCode,
 }: ConditionQuestionLayoutProps) {
   const isMobile = useBreakpoints({ default: true, md: false });
+  const uncodedEntriesEnabled = useUncodedEntries();
   // On desktop, a row just added: the table makes it the active row while
   // focus stays in the add field, ready for the next one.
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
@@ -240,7 +240,7 @@ export function ConditionQuestionLayout({
             system={CONDITION_KINDS[kind].system}
             placeholder={addPlaceholder}
             onSelect={handleAdd}
-            allowOther={careConfig.enableUncodedEntries}
+            allowOther={uncodedEntriesEnabled}
             open={addOpen}
             onOpenChange={setAddOpen}
             disabled={disabled}

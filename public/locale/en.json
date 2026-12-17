@@ -5212,6 +5212,8 @@
   "save_or_discard_delivery_changes": "Save or discard your item changes before updating this order.",
   "save_results": "Save Results",
   "save_template": "Save Template",
+  "save_terms_not_in_the_list": "Save terms not in the list",
+  "save_terms_not_in_the_list_description": "When a symptom or diagnosis isn't in the list, offer to save it as typed. It is marked Not coded until a code is assigned.",
   "save_valueset": "Save ValueSet",
   "saved": "Saved",
   "saved_filters": "Saved filters",

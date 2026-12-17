@@ -55,3 +55,20 @@ export async function savedConditionCode(
     results.find((result) => result.code.display === display)?.code ?? null
   );
 }
+
+/**
+ * Turns saving terms as typed on or off for the admin test user, the
+ * account the condition question tests run as. It is off until turned on.
+ */
+export async function setUncodedEntries(enabled: boolean) {
+  const res = await fetch(`${getApiUrl()}/api/v1/users/set_preferences/`, {
+    method: "POST",
+    headers: getApiHeaders(),
+    body: JSON.stringify({
+      preference: "uncoded_entries",
+      version: "0.0.1",
+      value: { enabled },
+    }),
+  });
+  if (!res.ok) throw new Error(`Failed to set preference: ${res.status}`);
+}

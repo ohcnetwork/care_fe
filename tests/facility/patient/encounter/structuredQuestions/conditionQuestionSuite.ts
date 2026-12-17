@@ -10,6 +10,7 @@ import {
   OTHER_CODE,
   addTypedCondition,
   savedConditionCode,
+  setUncodedEntries,
   typedOption,
   uncodedTerm,
 } from "tests/helper/conditionOtherCode";
@@ -66,6 +67,9 @@ export function conditionQuestionSuite(kind: ConditionKind) {
         .getByRole("region", { name: "Notifications alt+T" })
         .getByRole("listitem")
         .filter({ hasText: text });
+
+    // Saving terms as typed is off until the user turns it on.
+    test.beforeAll(() => setUncodedEntries(true));
 
     test.beforeEach(async () => {
       const facilityId = getFacilityId();
@@ -290,6 +294,8 @@ export function conditionQuestionSuite(kind: ConditionKind) {
         await page.getByPlaceholder("Search", { exact: true }).fill(first);
         await valueSetColumn(page.locator("body"), "search")
           .getByRole("option", { name: first, exact: true })
+          // While results load, it can also be listed under Recently Used.
+          .first()
           .click();
         const row = conditionRow(page, first);
         await expect(row).toContainText("Assigned");
@@ -331,6 +337,8 @@ export function conditionQuestionSuite(kind: ConditionKind) {
         await search.fill(first);
         await valueSetColumn(page.locator("body"), "search")
           .getByRole("option", { name: first, exact: true })
+          // While results load, it can also be listed under Recently Used.
+          .first()
           .click();
         const codedRow = conditionRow(page, first);
         await expect(codedRow).toBeVisible();
