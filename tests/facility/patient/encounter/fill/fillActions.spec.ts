@@ -1,3 +1,4 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import {
   fillStringField,
@@ -16,8 +17,8 @@ import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-/** The first instruction the backend registers (the `logging` smoke test
- *  today) — its first string input is what the message lands in. */
+/** The message instruction (`show_message`, else the first one the backend
+ *  registers) — its first string input is what the message lands in. */
 async function firstInstruction() {
   const res = await fetch(
     `${apiBaseUrl()}/api/v1/action_configuration/instructions/`,
@@ -51,7 +52,8 @@ async function createQuestionnaireWithActions(
     headers: adminApiHeaders(),
     body: JSON.stringify({
       title: `QV2 Fill Actions ${stamp}`,
-      slug: `qv2-fill-actions-${stamp}`,
+      // Both tests can start in the same millisecond: the slug must differ.
+      slug: `qv2-fill-actions-${stamp}-${faker.string.alphanumeric(6).toLowerCase()}`,
       version: "1.0",
       status: "active",
       subject_type: "encounter",
@@ -148,12 +150,20 @@ test.describe("Questionnaire v2 fill — actions", () => {
     await fillStringField(page, `Note ${stamp}`, "only the note");
 
     await test.step("Submit is blocked on the unanswered referenced question", async () => {
+      const batchRequests: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().includes("/api/v1/batch_requests/")) {
+          batchRequests.push(request.method());
+        }
+      });
       await submitForm(page);
       await expect(
         questionBlock(page, tempTitle).getByText(
           "This answer is needed by the form's actions",
         ),
       ).toBeVisible();
+      await expectToast(page, "Validation failed");
+      expect(batchRequests).toEqual([]);
     });
 
     await test.step("Answering it lets the submission through and the action fires", async () => {

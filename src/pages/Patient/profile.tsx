@@ -23,6 +23,7 @@ import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
 
 import { Avatar } from "@/components/Common/Avatar";
 import { ButtonLink } from "@/components/Common/ButtonLink";
+import LanguageSelector from "@/components/Common/LanguageSelector";
 import { PatientAge } from "@/components/Patient/PatientAge";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -251,6 +252,10 @@ export default function PatientPortalProfile() {
           {selected && <PersonDetails patient={selected} />}
         </div>
       )}
+      <div className="space-y-2 md:hidden">
+        <p className="text-sm font-medium">{t("language")}</p>
+        <LanguageSelector />
+      </div>
       <Button
         variant="outline"
         className="w-full text-destructive md:hidden"

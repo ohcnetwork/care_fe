@@ -1,123 +1,67 @@
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import { useMediaStream } from "@/hooks/useMediaStream";
 import { useTimer } from "@/hooks/useTimer";
 
 import useVoiceRecorder from "@/Utils/useVoiceRecorder";
 import { HrefLink } from "@/lib/router/HrefLink";
 
 export interface AudioCaptureDialogProps {
-  show: boolean;
   onHide: () => void;
   onCapture: (file: File, fileName: string) => void;
-  autoRecord?: boolean;
 }
 
-export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
-  type Status =
-    "RECORDING" | "WAITING_TO_RECORD" | "PERMISSION_DENIED" | "RECORDED";
+function RecordingTime() {
+  return <span>{useTimer()}</span>;
+}
 
-  const { show, onHide, onCapture, autoRecord = false } = props;
-  const [status, setStatus] = useState<Status | null>(null);
+function RecordingPreview({ recording }: { recording: Blob }) {
+  const player = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    const url = URL.createObjectURL(recording);
+    if (player.current) player.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [recording]);
+
+  return (
+    <audio
+      ref={player}
+      className="m-auto my-4 max-h-full max-w-full object-contain"
+      controls
+      autoPlay
+    />
+  );
+}
+
+export default function AudioCaptureDialog({
+  onCapture,
+  onHide,
+}: AudioCaptureDialogProps) {
   const { t } = useTranslation();
-  const timer = useTimer();
+  const {
+    recording,
+    requested,
+    denied,
+    isRecording,
+    startRecording,
+    stopRecording,
+  } = useVoiceRecorder();
 
-  const { audioURL, resetRecording, startRecording, stopRecording } =
-    useVoiceRecorder((permission: boolean) => {
-      if (!permission) {
-        handleStopRecording();
-        resetRecording();
-        setStatus("PERMISSION_DENIED");
-      }
-    });
-
-  const { startStream, stopStream } = useMediaStream({
-    constraints: { audio: true },
-    onError: () => {
-      toast.error(t("audio__permission_message"));
-      setStatus("PERMISSION_DENIED");
-    },
-  });
-
-  const handleStartRecording = async () => {
-    if (status === "RECORDING") return;
-
-    try {
-      const stream = await startStream();
-      if (stream) {
-        setStatus("RECORDING");
-        startRecording();
-        timer.start();
-      }
-    } catch {
-      toast.error(t("audio__permission_message"));
-      setStatus("PERMISSION_DENIED");
-    }
-  };
-
-  const handleStopRecording = () => {
-    if (status !== "RECORDING") return;
-    setStatus("RECORDED");
-    stopRecording();
-    stopStream();
-    timer.stop();
-  };
-
-  const handleRestartRecording = () => {
-    if (status !== "RECORDED") return;
-    resetRecording();
-    handleStartRecording();
-  };
-
-  const handleSubmit = async () => {
-    const response = await fetch(audioURL);
-    const blob = await response.blob();
+  const handleSubmit = () => {
+    if (!recording) return;
     const fileName = `recording_${new Date().toISOString().replaceAll(".", "_").replaceAll(":", "_")}.mp3`;
-    const file = new File([blob], fileName, { type: "audio/mpeg" });
-    resetRecording();
+    const file = new File([recording], fileName, { type: "audio/mpeg" });
     onHide();
     onCapture(file, fileName);
   };
 
-  useEffect(() => {
-    const checkMicPermission = async () => {
-      try {
-        const permissions = await navigator.permissions.query({
-          name: "microphone" as PermissionName,
-        });
-        setStatus(
-          permissions.state === "denied"
-            ? "PERMISSION_DENIED"
-            : "WAITING_TO_RECORD",
-        );
-      } catch {
-        setStatus(null);
-      }
-    };
-
-    if (show) checkMicPermission();
-
-    return () => {
-      setStatus(null);
-    };
-  }, [show]);
-
-  useEffect(() => {
-    if (autoRecord && show && status === "RECORDING") {
-      handleStartRecording();
-    }
-  }, [autoRecord, show, status]);
-
   return (
-    <div
-      className={`inset-0 bg-black/70 backdrop-blur-sm transition-all ${show ? "visible opacity-100" : "invisible opacity-0"} fixed z-50 flex flex-col items-center justify-center gap-8 p-6 text-center`}
-    >
-      {status === "PERMISSION_DENIED" && (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-black/70 p-6 text-center backdrop-blur-sm">
+      {denied && (
         <div>
           <h2 className="font-bold text-white">
             {t("audio__allow_permission")}
@@ -135,7 +79,7 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
           </div>
         </div>
       )}
-      {status === "WAITING_TO_RECORD" && (
+      {!denied && !recording && !isRecording && (
         <div>
           <h2 className="font-bold text-white">{t("audio__record")}</h2>
           <div className="text-secondary-200">{t("audio__record_helper")}</div>
@@ -143,7 +87,8 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
             <Button
               variant="ghost"
               type="button"
-              onClick={handleStartRecording}
+              onClick={startRecording}
+              disabled={requested}
               className="h-auto p-0 inline-flex aspect-square w-32 items-center justify-center rounded-full bg-white/10 text-6xl text-white hover:bg-white/20"
               aria-label={t("audio__record")}
             >
@@ -152,7 +97,7 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
           </div>
         </div>
       )}
-      {status === "RECORDING" && (
+      {isRecording && (
         <div>
           <h2 className="inline-flex animate-pulse items-center gap-2 font-bold text-red-500">
             <div className="aspect-square w-5 rounded-full bg-red-500" />
@@ -167,30 +112,21 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
             <Button
               variant="ghost"
               type="button"
-              onClick={handleStopRecording}
+              onClick={stopRecording}
               id="stop-recording"
               className="h-auto p-0 inline-flex aspect-square w-32 animate-pulse items-center justify-center rounded-full bg-red-500/20 text-2xl text-red-500 hover:bg-red-500/30"
               aria-label={t("stop_recording")}
             >
-              {timer.time}
+              <RecordingTime />
             </Button>
           </div>
         </div>
       )}
-      {status === "RECORDED" && (
+      {recording && (
         <div>
           <h2 className="font-bold text-white">{t("audio__recorded")}</h2>
           <div className="text-secondary-200">
-            {audioURL && (
-              <div className="my-4">
-                <audio
-                  className="m-auto max-h-full max-w-full object-contain"
-                  src={audioURL}
-                  controls
-                  autoPlay
-                />
-              </div>
-            )}
+            <RecordingPreview recording={recording} />
           </div>
           <div className="mt-4 inline-flex items-center gap-2">
             <Button
@@ -206,7 +142,7 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
             <Button
               variant="ghost"
               type="button"
-              onClick={handleRestartRecording}
+              onClick={startRecording}
               className="h-auto rounded-md bg-white/10 px-4 py-2 text-white transition-all hover:bg-white/20"
             >
               <CareIcon icon="l-history" className="mr-2 text-lg" />
@@ -218,11 +154,7 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
       <Button
         variant="ghost"
         type="button"
-        onClick={() => {
-          handleStopRecording();
-          onHide();
-          resetRecording();
-        }}
+        onClick={onHide}
         className="h-auto rounded-md bg-white/10 px-4 py-2 text-white transition-all hover:bg-white/20"
       >
         <CareIcon icon="l-times" className="mr-2 text-lg" />

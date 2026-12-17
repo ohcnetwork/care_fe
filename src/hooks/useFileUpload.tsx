@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import imageCompression from "browser-image-compression";
-import jsPDF from "jspdf";
 import {
   ChangeEvent,
   DetailedHTMLProps,
@@ -101,13 +100,13 @@ export default function useFileUpload(
   const generatePDF = async (files: File[]): Promise<File | null> => {
     try {
       toast.info(t("file_conversion_in_progress"));
+      const { default: jsPDF } = await import("jspdf");
       const pdf = new jsPDF();
       const totalFiles = files.length;
 
       for (const [index, file] of files.entries()) {
-        const imgData = URL.createObjectURL(file);
+        const imgData = new Uint8Array(await file.arrayBuffer());
         pdf.addImage(imgData, "JPEG", 10, 10, 190, 0);
-        URL.revokeObjectURL(imgData);
         if (index < files.length - 1) pdf.addPage();
         const progress = Math.round(((index + 1) / totalFiles) * 100);
         setProgress(progress);
@@ -285,20 +284,19 @@ export default function useFileUpload(
       }
     }
 
+    // Keep the dialog pending while the converter loads and reads the images.
+    setUploading(true);
+    let uploads = files;
     if (combineToPDF && files.length > 1) {
       const pdfFile = await generatePDF(files);
-      if (pdfFile) {
-        files.splice(0, files.length, pdfFile);
-      } else {
-        clearFiles();
-        setError(t("file_error__generate_pdf"));
+      if (!pdfFile) {
+        setUploading(false);
         return;
       }
+      uploads = [pdfFile];
     }
 
-    setUploading(true);
-
-    for (const [index, file] of files.entries()) {
+    for (const [index, file] of uploads.entries()) {
       try {
         const data = await createUpload({
           original_name: file.name ?? "",
@@ -354,14 +352,14 @@ export default function useFileUpload(
         onResetCapture={clearFiles}
         setPreview={setPreviewing}
       />
-      <AudioCaptureDialog
-        show={audioModalOpen}
-        onHide={() => setAudioModalOpen(false)}
-        onCapture={(file) => {
-          setFiles((prev) => [...prev, file]);
-        }}
-        autoRecord
-      />
+      {audioModalOpen && (
+        <AudioCaptureDialog
+          onHide={() => setAudioModalOpen(false)}
+          onCapture={(file) => {
+            setFiles((prev) => [...prev, file]);
+          }}
+        />
+      )}
     </>
   );
 
