@@ -110,18 +110,16 @@ export function MultiQRCodePrintSheet({
     .map((id) => localSpecimens.find((s) => s.id === id))
     .filter(Boolean) as SpecimenRead[];
 
-  // useEffect to trigger window.print when isPrinting is true. Depend on a
-  // boolean: the array above is new on every render and re-arms the timeout.
-  const hasSelection = selectedSpecimenData.length > 0;
+  // useEffect to trigger window.print when isPrinting is true
   useEffect(() => {
-    if (isPrinting && hasSelection) {
+    if (isPrinting && selectedSpecimenData.length > 0) {
       const timeoutId = setTimeout(() => {
         window.print();
         setIsPrinting(false); // Reset after print dialog is shown/closed
       }, 200); // Small delay to ensure DOM is updated
       return () => clearTimeout(timeoutId);
     }
-  }, [isPrinting, hasSelection]);
+  }, [isPrinting, selectedSpecimenData]);
 
   return (
     <>

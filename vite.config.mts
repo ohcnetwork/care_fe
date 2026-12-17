@@ -478,8 +478,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         strategies: "injectManifest",
         srcDir: "src",
         filename: "service-worker.ts",
-        // src/index.tsx registers the service worker.
-        injectRegister: false,
+        injectRegister: "script-defer",
         devOptions: {
           enabled: false,
           type: "module",
