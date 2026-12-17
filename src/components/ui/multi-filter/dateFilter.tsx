@@ -376,10 +376,8 @@ const findDatePreset = (selected: FilterDateRange, filter: FilterConfig) =>
   );
 
 /**
- * A date range where no operator shows beside it (the compact toolbar's
- * summary, the date button): its label, or for a custom range with one end
- * "On or after" or "On or before" the date, as the range picker words it,
- * with the year only when it isn't this year, as a range's dates show it.
+ * Like dateRangeLabel, but a one-sided custom range reads "On or after/before
+ * <date>", for places that show no operator beside the value.
  */
 export function dateRangeSummary(
   selected: FilterDateRange,

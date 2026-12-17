@@ -2448,12 +2448,11 @@ export function Filters<T = unknown>({
                     }
                     if (editing && !editingFromSummary) {
                       // Pressing Add filter over a picker returns to the
-                      // field list; anything else closes.
+                      // field list; anything else closes. Both keep what the
+                      // picker holds unsaved, as a press outside does.
+                      dismissEditor(details.reason);
                       if (details.reason === "trigger-press") openFieldMenu();
-                      else {
-                        dismissEditor(details.reason);
-                        closeEditor();
-                      }
+                      else closeEditor();
                       return;
                     }
                     setAddFilterOpen(false);
