@@ -210,7 +210,9 @@ export function pickerOption(page: Page, name: string) {
  * results, so the first match is picked.
  */
 export async function pickDosageForm(page: Page, dosageForm: string) {
-  const field = page.getByRole("combobox", { name: /dosage form/i });
+  // Anchored: the picker's search ("Select Dosage Form") is a combobox too,
+  // and stays in the page while its popover closes.
+  const field = page.getByRole("combobox", { name: /^dosage form/i });
   await field.scrollIntoViewIfNeeded();
   await field.click();
   await page.getByPlaceholder("Select Dosage Form").fill(dosageForm);
