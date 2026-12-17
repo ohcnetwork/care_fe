@@ -128,7 +128,9 @@ function SelectContent({
   children,
   side = "bottom",
   sideOffset = 4,
-  align = "center",
+  // A popup wider than its trigger lines up with the trigger's start edge,
+  // and Base UI flips it to the end edge when the start side lacks room.
+  align = "start",
   alignOffset = 0,
   position = "popper",
   alignItemWithTrigger = position === "item-aligned",
@@ -199,10 +201,21 @@ function SelectLabel({
 
 function SelectItem({
   textValue,
+  description,
   className,
   children,
   ...props
-}: SelectPrimitive.Item.Props & { textValue?: string }) {
+}: SelectPrimitive.Item.Props & {
+  textValue?: string;
+  /** A line under the label saying what the option means. The trigger shows
+   *  only the label. */
+  description?: React.ReactNode;
+}) {
+  const text = (
+    <SelectPrimitive.ItemText className="flex min-w-0 flex-1 gap-2 whitespace-normal wrap-anywhere">
+      {children}
+    </SelectPrimitive.ItemText>
+  );
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
@@ -213,9 +226,20 @@ function SelectItem({
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="flex min-w-0 flex-1 gap-2 whitespace-normal wrap-anywhere">
-        {children}
-      </SelectPrimitive.ItemText>
+      {description ? (
+        // A div: the item's `*:[span]:last` rule would centre a span.
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {text}
+          <span
+            data-slot="select-item-description"
+            className="text-xs text-muted-foreground"
+          >
+            {description}
+          </span>
+        </div>
+      ) : (
+        text
+      )}
       <SelectPrimitive.ItemIndicator
         render={
           <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
