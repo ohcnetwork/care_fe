@@ -211,8 +211,12 @@ function SelectItem({
    *  only the label. */
   description?: React.ReactNode;
 }) {
+  const id = React.useId();
   const text = (
-    <SelectPrimitive.ItemText className="flex min-w-0 flex-1 gap-2 whitespace-normal wrap-anywhere">
+    <SelectPrimitive.ItemText
+      id={description ? `${id}-label` : undefined}
+      className="flex min-w-0 flex-1 gap-2 whitespace-normal wrap-anywhere"
+    >
       {children}
     </SelectPrimitive.ItemText>
   );
@@ -220,6 +224,9 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       label={textValue}
+      // The option is named by its label; the line under it describes it.
+      aria-labelledby={description ? `${id}-label` : undefined}
+      aria-describedby={description ? `${id}-description` : undefined}
       className={cn(
         "focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-(--select-item-py) pr-8 pl-(--select-item-pl) text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [--select-item-py:--spacing(2.5)] [--select-item-pl:--spacing(2.5)] md:[--select-item-py:--spacing(1.5)] md:[--select-item-pl:--spacing(2)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
@@ -231,6 +238,7 @@ function SelectItem({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {text}
           <span
+            id={`${id}-description`}
             data-slot="select-item-description"
             className="text-xs text-muted-foreground"
           >
