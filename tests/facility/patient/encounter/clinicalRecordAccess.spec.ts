@@ -20,10 +20,10 @@ import {
   openForm,
   panelItem,
   pickCode,
-  rowSelect,
   updatesUrl,
   waitForFormRows,
 } from "tests/helper/clinicalRecordsUi";
+import { rowField } from "tests/helper/conditionQuestion";
 import {
   createTestEncounter,
   setEncounterStatus,
@@ -42,11 +42,6 @@ import {
   newSignedInPage,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
-
-// Symptom and diagnosis form row cells: name, onset date, status, severity,
-// verification, actions.
-const STATUS = 2;
-const SEVERITY = 3;
 
 /** The quick action that opens each kind's form on the encounter Overview. */
 const QUICK_ACTION: Record<ClinicalKind, string> = {
@@ -148,7 +143,7 @@ test.describe("Clinical records as Staff", () => {
       await pickCode(page, "symptom", symptom);
       await chooseOption(
         page,
-        rowSelect(formRow(page, symptom), SEVERITY),
+        rowField(formRow(page, symptom), "Severity"),
         "Severe",
       );
       await submitForm(page);
@@ -160,7 +155,7 @@ test.describe("Clinical records as Staff", () => {
     await test.step("Staff fills the Diagnosis form; Care refuses the save", async () => {
       await openFromQuickAction(page, "diagnosis", patientId, encounterId);
       await pickCode(page, "diagnosis", diagnosis);
-      await expect(rowSelect(formRow(page, diagnosis), STATUS)).toHaveText(
+      await expect(rowField(formRow(page, diagnosis), "Status")).toContainText(
         "Active",
       );
       await submitForm(page);
@@ -278,7 +273,7 @@ test.describe("Clinical records on a closed encounter", () => {
     await test.step("A form opened by its address cannot save", async () => {
       await openForm(page, "symptom", { facilityId, patientId, encounterId });
       const row = formRow(page, symptom.display);
-      await chooseOption(page, rowSelect(row, SEVERITY), "Severe");
+      await chooseOption(page, rowField(row, "Severity"), "Severe");
       await submitForm(page);
       await expectSubmitRefused(page);
       const [saved] = await listConditions(patientId, "symptom");

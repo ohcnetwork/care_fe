@@ -101,6 +101,45 @@ test.describe("Patient Files", () => {
     patientId = await createTestPatient("Patient Files");
   });
 
+  test("combines two images into one PDF before uploading", async ({
+    page,
+  }) => {
+    const fileId = faker.string.uuid();
+    const uploadUrl = new URL("/combined.pdf", page.url()).href;
+    await page.route("**/api/v1/files/", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      return route.fulfill({
+        json: {
+          id: fileId,
+          internal_name: "combined.pdf",
+          signed_url: uploadUrl,
+        },
+      });
+    });
+    await page.route(uploadUrl, (route) => route.fulfill({ status: 200 }));
+    await page.route(`**/files/${fileId}/mark_upload_completed/`, (route) =>
+      route.fulfill({ json: { id: fileId, associating_id: getPatientId() } }),
+    );
+
+    await page.getByRole("button", { name: "Add Files" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles([
+        "tests/fixtures/images/sample_img1.png",
+        "tests/fixtures/images/sample_img2.png",
+      ]);
+    await page.getByText("Combine Files To PDF").click();
+    await page.getByRole("textbox", { name: "File Name" }).fill("Scans");
+    const upload = page.waitForRequest(uploadUrl);
+    await page.getByRole("button", { name: "Upload", exact: true }).click();
+    const request = await upload;
+    expect(request.headers()["content-type"]).toBe("application/pdf");
+    const pdf = request.postDataBuffer()?.toString("latin1");
+    expect(pdf).toMatch(/^%PDF-/);
+    expect(pdf?.match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+    await expect(page.getByText(fileUploadSuccessToast)).toBeVisible();
+  });
+
   test("Add multiple patient files", async ({ page }) => {
     const suffix = faker.string.alphanumeric(8);
     const uploads = [

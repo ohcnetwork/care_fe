@@ -1,131 +1,98 @@
-import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useEffect, useState } from "react";
 
-// Extend Window interface for Safari webkitAudioContext support
-declare global {
-  interface Window {
-    webkitAudioContext?: typeof AudioContext;
-  }
+function stopTracks(stream: MediaStream) {
+  stream.getTracks().forEach((track) => {
+    if (track.readyState !== "ended") track.stop();
+  });
 }
 
-const useVoiceRecorder = (handleMicPermission: (allowed: boolean) => void) => {
-  const [audioURL, setAudioURL] = useState("");
-  const [isRecording, setIsRecording] = useState(false);
+function stopRecorder(recorder: MediaRecorder) {
+  if (recorder.state !== "inactive") recorder.stop();
+  stopTracks(recorder.stream);
+}
+
+export default function useVoiceRecorder() {
+  const [requested, setRequested] = useState(false);
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
-
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const audioURLRef = useRef("");
-  const isRecordingRef = useRef(false);
+  const [recording, setRecording] = useState<Blob | null>(null);
+  const [denied, setDenied] = useState(false);
 
   useEffect(() => {
-    isRecordingRef.current = isRecording;
-  }, [isRecording]);
+    if (!requested) return;
 
-  useEffect(() => {
-    if (!isRecording && recorder && audioURL) {
+    // One effect owns one stream, including a permission grant that arrives
+    // after the user has already cancelled or navigated away.
+    let disposed = false;
+    let active: MediaRecorder | undefined;
+    const fail = () => {
+      if (disposed) return;
+      if (active) active.onstop = null;
+      setDenied(true);
+      setRequested(false);
       setRecorder(null);
-    }
-  }, [isRecording, recorder, audioURL]);
+    };
 
-  useEffect(() => {
-    const initializeRecorder = async () => {
+    async function capture() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          sampleRate: 44100,
+          channelCount: 1,
+        },
+      });
+      if (disposed) {
+        stopTracks(stream);
+        return;
+      }
+
       try {
-        const fetchedRecorder = await requestRecorder();
-        setRecorder(fetchedRecorder);
-        handleMicPermission(true);
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : "Please grant microphone permission to record audio.";
-        toast.error(errorMessage);
-        setIsRecording(false);
-        handleMicPermission(false);
+        const current = new MediaRecorder(stream, {
+          mimeType: MediaRecorder.isTypeSupported("audio/webm")
+            ? "audio/webm"
+            : "audio/mp4",
+        });
+        active = current;
+        const chunks: Blob[] = [];
+        current.ondataavailable = ({ data }) => chunks.push(data);
+        current.onerror = fail;
+        current.onstop = () => {
+          setRecording(new Blob(chunks, { type: current.mimeType }));
+          setRequested(false);
+          setRecorder(null);
+        };
+        current.start();
+        setRecorder(current);
+      } catch {
+        stopTracks(stream);
+        fail();
       }
-    };
-    // Lazily obtain recorder the first time we are recording.
-    if (recorder === null) {
-      if (isRecording) {
-        initializeRecorder();
-      }
-      return;
     }
 
-    if (isRecording) {
-      recorder.start();
-    } else {
-      recorder.stream.getTracks().forEach((t) => t.stop());
-      recorder.stop();
-    }
-
-    const handleData = (e: BlobEvent) => {
-      if (audioURLRef.current) {
-        URL.revokeObjectURL(audioURLRef.current);
-      }
-      const url = URL.createObjectURL(e.data);
-      audioURLRef.current = url;
-      setAudioURL(url);
-    };
-
-    recorder.addEventListener("dataavailable", handleData);
+    capture().catch(fail);
     return () => {
-      recorder.removeEventListener("dataavailable", handleData);
-      if (audioContextRef.current) {
-        audioContextRef.current.close().catch(() => {});
-        audioContextRef.current = null;
-      }
+      disposed = true;
+      if (!active) return;
+      // Only an explicit Stop should produce a preview. Discard queued
+      // events on cancel, error or unmount before stopping the stream.
+      active.ondataavailable = null;
+      active.onstop = null;
+      active.onerror = null;
+      stopRecorder(active);
     };
-  }, [recorder, isRecording]);
-
-  const startRecording = () => {
-    setIsRecording(true);
-  };
-
-  const stopRecording = () => {
-    setIsRecording(false);
-  };
-
-  const resetRecording = () => {
-    if (audioURLRef.current) {
-      URL.revokeObjectURL(audioURLRef.current);
-      audioURLRef.current = "";
-    }
-    setAudioURL("");
-  };
+  }, [requested]);
 
   return {
-    audioURL,
-    isRecording,
-    startRecording,
-    stopRecording,
-    resetRecording,
-  };
-};
-
-async function requestRecorder() {
-  const constraints: MediaStreamConstraints = {
-    audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      // iOS Safari requires these constraints
-      sampleRate: 44100,
-      channelCount: 1,
+    recording,
+    denied,
+    requested,
+    isRecording: !!recorder,
+    startRecording: () => {
+      setRecording(null);
+      setRequested(true);
+    },
+    stopRecording: () => {
+      if (recorder) stopRecorder(recorder);
     },
   };
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
-    // iOS Safari requires a different mime type
-    const options = {
-      mimeType: MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : "audio/mp4",
-    };
-    return new MediaRecorder(stream, options);
-  } catch (error) {
-    throw new Error(
-      `Failed to initialize recorder: ${error instanceof Error ? error.message : "Unknown error"}`,
-    );
-  }
 }
-
-export default useVoiceRecorder;

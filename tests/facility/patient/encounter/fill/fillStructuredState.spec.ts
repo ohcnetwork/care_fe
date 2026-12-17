@@ -359,20 +359,24 @@ test("diagnosis edits survive remount and local draft recovery while fresh serve
   );
   await openConditionalSection(page, "diagnosis");
   const section = questionBlock(page, SECTION_LABEL);
-  const note = section.getByRole("textbox", {
-    name: "Enter additional notes",
-    exact: true,
+  // A saved note reads as a line of the row until it is clicked to edit.
+  const noteName = "Note for Draft recovery diagnosis";
+  const notePreview = section.getByRole("button", {
+    name: new RegExp(noteName),
   });
+  const note = section.getByRole("textbox", { name: noteName, exact: true });
+  await expect(notePreview).toContainText("Initial server note");
+  await notePreview.click();
   await expect(note).toHaveValue("Initial server note");
   await note.fill("Unsaved clinician note");
   await remountSection(page);
-  await expect(note).toHaveValue("Unsaved clinician note");
+  await expect(notePreview).toContainText("Unsaved clinician note");
 
   serverSeverity = "severe";
   await page.reload();
   await expect(page.getByText(/unsaved entry from/i)).toBeVisible();
   await page.getByRole("button", { name: /resume/i }).click();
-  await expect(note).toHaveValue("Unsaved clinician note");
+  await expect(notePreview).toContainText("Unsaved clinician note");
   // Match the severity select by its options, not its position in the row.
   await expect(
     section

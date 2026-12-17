@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { format, startOfDay, subDays } from "date-fns";
+import { startOfDay, subDays } from "date-fns";
 import {
   CLINICAL_VALUE_SETS,
   listConditions,
@@ -8,247 +8,71 @@ import {
   seedDiagnosis,
 } from "tests/helper/clinicalRecords";
 import {
-  chooseOption,
-  chooseRowAction,
   clinicalPanel,
-  closePopup,
   encounterPath,
-  expectFutureDaysBlocked,
-  formRow,
   historyTab,
   panelItem,
-  pickCode,
-  rowSelect,
   updatesUrl,
   visibleText,
   waitForFormRows,
 } from "tests/helper/clinicalRecordsUi";
 import {
-  BODY_SITES,
-  changeBodySite,
-  savedBodySite,
-  setBodySite,
-} from "tests/helper/conditionBodySite";
+  addField,
+  conditionRow,
+  openConditionForm,
+  optionByLabel,
+  pickCondition,
+  rowActions,
+  rowField,
+} from "tests/helper/conditionQuestion";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
   submitForm,
 } from "tests/helper/questionnaire";
-import { expectToast, valueSetColumn } from "tests/helper/ui";
-import { firstValueSetDisplay } from "tests/helper/valueSet";
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+
+import { conditionQuestionSuite } from "./conditionQuestionSuite";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
-let facilityId: string;
-let diagnosisName: string;
-let questionnaireUrl: string;
-let patientId: string;
-let encounterId: string;
 
-// Diagnosis form row cells: diagnosis (with category and body site), onset
-// date, status, severity, verification, actions.
-const ONSET = 1;
-const STATUS = 2;
-const SEVERITY = 3;
-const VERIFICATION = 4;
+// The Symptom question shares this layout and suite (symptom.spec.ts).
+conditionQuestionSuite("diagnosis");
 
-async function openForm(page: Page) {
-  // The form seeds its rows from this encounter's saved diagnoses; wait for
-  // that list so every test edits a fully loaded form.
-  const savedDiagnoses = waitForFormRows(
-    page,
-    "diagnosis",
-    patientId,
-    encounterId,
-  );
-  await page.goto(questionnaireUrl);
-  await savedDiagnoses;
-}
+test.describe("Diagnoses on the encounter", () => {
+  let facilityId: string;
+  let ids: { patientId: string; encounterId: string };
+  let url: string;
 
-async function addDiagnosis(page: Page, severity?: string) {
-  await page
-    .getByRole("combobox")
-    .filter({ hasText: /Add (another )?Diagnosis/i })
-    .click();
-  await page.getByPlaceholder(/Add (another )?Diagnosis/i).fill(diagnosisName);
-  await valueSetColumn(page.locator("body"), "search")
-    .getByRole("option", { name: diagnosisName, exact: true })
-    .click();
+  const openForm = (page: Page) =>
+    openConditionForm(page, "diagnosis", url, ids);
 
-  if (severity) {
-    await chooseOption(
-      page,
-      rowSelect(formRow(page, diagnosisName), SEVERITY),
-      severity,
-    );
-    await submitAndExpectSuccess(page);
-  }
-}
+  /** Waits for the Diagnoses panel's list of active diagnoses. */
+  const waitForActiveDiagnoses = (page: Page) =>
+    page.waitForResponse((response) => {
+      const responseUrl = new URL(response.url());
+      return (
+        responseUrl.pathname ===
+          `/api/v1/patient/${ids.patientId}/diagnosis/` &&
+        responseUrl.searchParams.get("encounter") === ids.encounterId &&
+        responseUrl.searchParams.get("clinical_status") ===
+          "active,recurrence,relapse"
+      );
+    });
 
-/** Waits for the Diagnoses panel's list of active diagnoses. */
-function waitForActiveDiagnoses(page: Page) {
-  return page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return (
-      url.pathname === `/api/v1/patient/${patientId}/diagnosis/` &&
-      url.searchParams.get("encounter") === encounterId &&
-      url.searchParams.get("clinical_status") === "active,recurrence,relapse"
-    );
-  });
-}
-
-test.describe("Diagnosis", () => {
-  test.beforeEach(async ({ page }) => {
-    facilityId = getFacilityId();
-    ({ patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId));
-    diagnosisName = await firstValueSetDisplay(
-      "system-condition-code",
-      facilityId,
-    );
-
-    questionnaireUrl = `${encounterPath(facilityId, patientId, encounterId)}/questionnaire/diagnosis`;
-    await openForm(page);
-  });
-
-  test("records a diagnosis's status, severity and verification and lists them in the history sheet", async ({
-    page,
-  }) => {
-    const status = "Remission";
-    const severity = "Mild";
-    const verification = "Differential";
-    await addDiagnosis(page);
-
-    const diagnosisRow = formRow(page, diagnosisName);
-    await chooseOption(page, rowSelect(diagnosisRow, STATUS), status);
-    await chooseOption(page, rowSelect(diagnosisRow, SEVERITY), severity);
-    await chooseOption(
-      page,
-      rowSelect(diagnosisRow, VERIFICATION),
-      verification,
-    );
-
-    await submitAndExpectSuccess(page);
-
-    await openForm(page);
-    await page.getByRole("button", { name: "Diagnosis History" }).click();
-
-    const historyDialog = page.getByRole("dialog", { name: "Past Diagnoses" });
-    await historyDialog.waitFor({ state: "visible" });
-
-    // Each date group renders its OWN <tbody data-slot="table-body">
-    // (HistoricalRecordSelector/index.tsx) — target the diagnosis's row.
-    const diagnosisHistoryRow = historyDialog
-      .getByRole("row")
-      .filter({ has: page.getByText(diagnosisName, { exact: true }) });
-
-    await expect(diagnosisHistoryRow).toHaveCount(1);
-    await expect(
-      diagnosisHistoryRow.getByRole("cell", { name: status, exact: true }),
-    ).toBeVisible();
-    await expect(
-      diagnosisHistoryRow.getByRole("cell", { name: severity, exact: true }),
-    ).toBeVisible();
-    await expect(
-      diagnosisHistoryRow.getByRole("cell", {
-        name: verification,
-        exact: true,
-      }),
-    ).toBeVisible();
-  });
-
-  test("verify duplicate diagnosis cannot be added", async ({ page }) => {
-    await addDiagnosis(page);
-    await submitAndExpectSuccess(page);
-
-    await openForm(page);
-    // The saved diagnosis is back in the form, so the duplicate check has
-    // the existing row to compare against.
-    await expect(page.getByRole("row", { name: diagnosisName })).toBeVisible();
-
-    await addDiagnosis(page);
-
-    await expect(
-      page
-        .getByRole("region", { name: "Notifications alt+T" })
-        .getByRole("listitem")
-        .filter({ hasText: "Diagnosis already exists" }),
-    ).toBeVisible();
-  });
-
-  test("add and display diagnosis with severity", async ({ page }) => {
-    await addDiagnosis(page, "Severe");
-    await expect(page).toHaveURL(updatesUrl(encounterId));
-
-    const diagnosisSummary = panelItem(
-      clinicalPanel(page, "Diagnoses"),
-      diagnosisName,
-    );
-    await expect(diagnosisSummary).toBeVisible();
-    await expect(
-      diagnosisSummary.getByText("Severe", { exact: true }),
-    ).toBeVisible();
-    await expect(diagnosisSummary.getByText(/^Onset\b/)).toBeVisible();
-
-    await openForm(page);
-    await page.getByRole("button", { name: "Diagnosis History" }).click();
-    const historyRow = page
+  /** A diagnosis's row in the Diagnosis History sheet. */
+  const sheetRow = (page: Page, name: string) =>
+    page
       .getByRole("dialog", { name: "Past Diagnoses" })
       .getByRole("row")
-      .filter({ has: page.getByText(diagnosisName, { exact: true }) });
-    await expect(historyRow.getByText("Severe", { exact: true })).toBeVisible();
-    await expect(
-      historyRow.getByText("Confirmed", { exact: true }),
-    ).toBeVisible();
-  });
+      .filter({ has: page.getByText(name, { exact: true }) });
 
-  test("records and changes a body site", async ({ page }) => {
-    const [firstSite, secondSite] = BODY_SITES;
-    const bodySite = () =>
-      savedBodySite("diagnosis", patientId, encounterId, diagnosisName);
-    const diagnosisRow = page.getByRole("row", { name: diagnosisName });
-
-    await test.step("Record a body site", async () => {
-      await addDiagnosis(page);
-      await setBodySite(page, diagnosisRow, firstSite);
-      await submitAndExpectSuccess(page);
-      await expect.poll(bodySite).toBe(firstSite);
-    });
-
-    await test.step("Change the saved body site", async () => {
-      await openForm(page);
-      // The backend can't clear a saved site, so it offers no remove button.
-      await expect(
-        diagnosisRow.getByRole("button", { name: "Remove", exact: true }),
-      ).toHaveCount(0);
-      await changeBodySite(page, diagnosisRow, firstSite, secondSite);
-      await submitAndExpectSuccess(page);
-      await expect.poll(bodySite).toBe(secondSite);
-    });
-  });
-
-  test("records a body site from the mobile add sheet", async ({ page }) => {
-    const [site] = BODY_SITES;
-    await page.setViewportSize({ width: 375, height: 812 });
-
-    await test.step("Pick a body site in the add sheet and save", async () => {
-      await addDiagnosis(page);
-      const sheet = page.getByRole("dialog", { name: diagnosisName });
-      await setBodySite(page, sheet, site);
-      await sheet.getByRole("button", { name: "Done" }).click();
-      await submitAndExpectSuccess(page);
-      await expect
-        .poll(() =>
-          savedBodySite("diagnosis", patientId, encounterId, diagnosisName),
-        )
-        .toBe(site);
-    });
-
-    await test.step("Show the site on the saved card after reload", async () => {
-      await openForm(page);
-      await expect(page.getByText(site, { exact: true })).toBeVisible();
-    });
+  test.beforeEach(async () => {
+    facilityId = getFacilityId();
+    ids = await createQuestionnaireEncounter(facilityId);
+    url = `${encounterPath(facilityId, ids.patientId, ids.encounterId)}/questionnaire/diagnosis`;
   });
 
   test("lists only Active, Recurrence and Relapse diagnoses on the panel and Past Diagnoses", async ({
@@ -256,49 +80,37 @@ test.describe("Diagnosis", () => {
   }) => {
     const active = await nthValueSetDisplay(CLINICAL_VALUE_SETS.diagnosis, 0);
     const resolved = await nthValueSetDisplay(CLINICAL_VALUE_SETS.diagnosis, 1);
-    const activeRow = formRow(page, active);
-    const resolvedRow = formRow(page, resolved);
+    const activeRow = conditionRow(page, active);
+    const resolvedRow = conditionRow(page, resolved);
     const panel = clinicalPanel(page, "Diagnoses");
 
     await test.step("Open the form from the Add Diagnosis quick action", async () => {
       await page.goto(
-        `${encounterPath(facilityId, patientId, encounterId)}/updates`,
+        `${encounterPath(facilityId, ids.patientId, ids.encounterId)}/updates`,
       );
-      const rows = waitForFormRows(page, "diagnosis", patientId, encounterId);
+      const rows = waitForFormRows(
+        page,
+        "diagnosis",
+        ids.patientId,
+        ids.encounterId,
+      );
       await page
         .getByRole("region", { name: "Quick Actions" })
         .getByRole("link", { name: "Add Diagnosis", exact: true })
         .click();
       await rows;
-      await expect(
-        page.getByRole("heading", { name: "Diagnosis", level: 2 }),
-      ).toBeVisible();
+      await expect(addField(page, "diagnosis")).toBeVisible();
     });
 
-    await test.step("A new diagnosis is active, moderate and confirmed, with onset today", async () => {
-      await pickCode(page, "diagnosis", active);
-      await expect(rowSelect(activeRow, STATUS)).toHaveText("Active");
-      await expect(rowSelect(activeRow, SEVERITY)).toHaveText("Moderate");
-      await expect(rowSelect(activeRow, VERIFICATION)).toHaveText("Confirmed");
-      const onset = activeRow.getByRole("cell").nth(ONSET).getByRole("button");
-      await expect(onset).toHaveText(format(new Date(), "PPP"));
-      await expectFutureDaysBlocked(page, onset);
-
-      await rowSelect(activeRow, VERIFICATION).click();
-      await expect(
-        page.getByRole("option", { name: "Refuted", exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("option", { name: "Entered in Error" }),
-      ).toHaveCount(0);
-      await closePopup(page);
-    });
-
-    await test.step("Add a second, resolved diagnosis and save", async () => {
-      await pickCode(page, "diagnosis", resolved);
-      await chooseOption(page, rowSelect(resolvedRow, STATUS), "Resolved");
+    await test.step("Add an active and a resolved diagnosis and save", async () => {
+      await pickCondition(page, "diagnosis", active);
+      await expect(rowField(activeRow, "Status")).toContainText("Active");
+      await pickCondition(page, "diagnosis", resolved);
+      await rowField(resolvedRow, "Status").click();
+      await optionByLabel(page, "Resolved").click();
+      await expect(rowField(resolvedRow, "Status")).toContainText("Resolved");
       await submitAndExpectSuccess(page);
-      await expect(page).toHaveURL(updatesUrl(encounterId));
+      await expect(page).toHaveURL(updatesUrl(ids.encounterId));
     });
 
     await test.step("The panel lists only the active diagnosis and counts the resolved one", async () => {
@@ -318,19 +130,19 @@ test.describe("Diagnosis", () => {
 
     await test.step("The form and the history sheet still list both", async () => {
       await openForm(page);
-      await expect(rowSelect(activeRow, STATUS)).toHaveText("Active");
-      await expect(rowSelect(resolvedRow, STATUS)).toHaveText("Resolved");
-      await page.getByRole("button", { name: "Diagnosis History" }).click();
-      const sheet = page.getByRole("dialog", { name: "Past Diagnoses" });
-      const sheetRow = (name: string) =>
-        sheet
-          .getByRole("row")
-          .filter({ has: page.getByText(name, { exact: true }) });
+      await expect(rowField(activeRow, "Status")).toContainText("Active");
+      await expect(rowField(resolvedRow, "Status")).toContainText("Resolved");
+      await page
+        .getByRole("button", { name: "Diagnosis History", exact: true })
+        .click();
       await expect(
-        sheetRow(active).getByRole("cell", { name: "Active", exact: true }),
+        sheetRow(page, active).getByRole("cell", {
+          name: "Active",
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        sheetRow(resolved).getByRole("cell", {
+        sheetRow(page, resolved).getByRole("cell", {
           name: "Resolved",
           exact: true,
         }),
@@ -342,8 +154,8 @@ test.describe("Diagnosis", () => {
     page,
   }) => {
     const code = await nthValueSetCoding(CLINICAL_VALUE_SETS.diagnosis, 0);
-    const row = formRow(page, code.display);
-    await seedDiagnosis(patientId, encounterId, {
+    const row = conditionRow(page, code.display);
+    await seedDiagnosis(ids.patientId, ids.encounterId, {
       code,
       severity: "moderate",
       onsetDateTime: startOfDay(subDays(new Date(), 2)).toISOString(),
@@ -351,7 +163,7 @@ test.describe("Diagnosis", () => {
 
     await test.step("Saving the form unchanged sends nothing", async () => {
       await openForm(page);
-      await expect(rowSelect(row, STATUS)).toHaveText("Active");
+      await expect(rowField(row, "Status")).toContainText("Active");
       const writes: string[] = [];
       page.on("request", (request) => {
         if (request.method() === "POST") writes.push(request.url());
@@ -365,10 +177,12 @@ test.describe("Diagnosis", () => {
     });
 
     await test.step("Resolve it and save", async () => {
-      await chooseOption(page, rowSelect(row, STATUS), "Resolved");
+      await rowField(row, "Status").click();
+      await optionByLabel(page, "Resolved").click();
+      await expect(rowField(row, "Status")).toContainText("Resolved");
       const activeList = waitForActiveDiagnoses(page);
       await submitAndExpectSuccess(page);
-      await expect(page).toHaveURL(updatesUrl(encounterId));
+      await expect(page).toHaveURL(updatesUrl(ids.encounterId));
       expect((await (await activeList).json()).count).toBe(0);
     });
 
@@ -379,7 +193,7 @@ test.describe("Diagnosis", () => {
           .getByRole("link", { name: "Add Diagnosis", exact: true }),
       ).toBeVisible();
       await expect(clinicalPanel(page, "Diagnoses")).toHaveCount(0);
-      const [saved] = await listConditions(patientId, "diagnosis");
+      const [saved] = await listConditions(ids.patientId, "diagnosis");
       expect(saved.clinical_status).toBe("resolved");
     });
   });
@@ -389,28 +203,31 @@ test.describe("Diagnosis", () => {
   }) => {
     const older = await nthValueSetCoding(CLINICAL_VALUE_SETS.diagnosis, 0);
     const newer = await nthValueSetCoding(CLINICAL_VALUE_SETS.diagnosis, 1);
-    const newerRow = formRow(page, newer.display);
+    const newerRow = conditionRow(page, newer.display);
     const panel = clinicalPanel(page, "Diagnoses");
-    await seedDiagnosis(patientId, encounterId, {
+    await seedDiagnosis(ids.patientId, ids.encounterId, {
       code: older,
       severity: "moderate",
       onsetDateTime: startOfDay(subDays(new Date(), 5)).toISOString(),
     });
-    await seedDiagnosis(patientId, encounterId, {
+    await seedDiagnosis(ids.patientId, ids.encounterId, {
       code: newer,
       severity: "moderate",
       onsetDateTime: startOfDay(new Date()).toISOString(),
     });
 
-    await test.step("Remove Diagnosis marks the saved row Entered in Error", async () => {
+    await test.step("Mark the saved diagnosis entered in error and save", async () => {
       await openForm(page);
-      await chooseRowAction(page, newerRow, "Remove Diagnosis");
+      await rowActions(newerRow).click();
+      await page
+        .getByRole("menuitem", { name: "Mark as entered in error" })
+        .click();
       // A saved diagnosis stays in the form, marked rather than dropped.
-      await expect(rowSelect(newerRow, VERIFICATION)).toHaveText(
+      await expect(rowField(newerRow, "Verification")).toContainText(
         "Entered in Error",
       );
       await submitAndExpectSuccess(page);
-      await expect(page).toHaveURL(updatesUrl(encounterId));
+      await expect(page).toHaveURL(updatesUrl(ids.encounterId));
     });
 
     await test.step("The Diagnoses panel lists only the other diagnosis", async () => {
@@ -430,22 +247,23 @@ test.describe("Diagnosis", () => {
 
     await test.step("The Diagnosis History sheet leaves it out", async () => {
       await openForm(page);
-      await page.getByRole("button", { name: "Diagnosis History" }).click();
-      const sheet = page.getByRole("dialog", { name: "Past Diagnoses" });
+      await page
+        .getByRole("button", { name: "Diagnosis History", exact: true })
+        .click();
+      await expect(sheetRow(page, older.display)).toBeVisible();
       await expect(
-        sheet
-          .getByRole("row")
-          .filter({ has: page.getByText(older.display, { exact: true }) }),
-      ).toBeVisible();
-      await expect(sheet.getByText(newer.display, { exact: true })).toHaveCount(
-        0,
-      );
+        page
+          .getByRole("dialog", { name: "Past Diagnoses" })
+          .getByText(newer.display, { exact: true }),
+      ).toHaveCount(0);
     });
 
     await test.step("The record is kept as entered in error", async () => {
-      const [record, ...others] = await listConditions(patientId, "diagnosis", {
-        verification_status: "entered_in_error",
-      });
+      const [record, ...others] = await listConditions(
+        ids.patientId,
+        "diagnosis",
+        { verification_status: "entered_in_error" },
+      );
       expect(others).toEqual([]);
       expect(record.code.display).toBe(newer.display);
     });

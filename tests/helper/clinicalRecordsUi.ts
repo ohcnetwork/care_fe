@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { addDays, format, isSameMonth } from "date-fns";
+import { pickCondition } from "tests/helper/conditionQuestion";
 import { valueSetColumn } from "tests/helper/ui";
 
 /**
@@ -107,6 +108,11 @@ export function codeSearch(page: Page, kind: ClinicalKind) {
 
 /** Searches the form's code picker for `name` and picks it. */
 export async function pickCode(page: Page, kind: ClinicalKind, name: string) {
+  if (kind !== "allergy") {
+    // The symptom and diagnosis add field is the search itself.
+    await pickCondition(page, kind, name);
+    return;
+  }
   await codeSearch(page, kind).click();
   await page
     .getByPlaceholder(new RegExp(`^Add (another )?${SEARCH_WORD[kind]}$`))

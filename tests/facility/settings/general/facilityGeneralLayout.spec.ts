@@ -115,7 +115,7 @@ test.describe("Facility general settings layout", () => {
     }
   });
 
-  test("keeps shared ghost actions undecorated and underlines General text actions locally", async ({
+  test("keeps shared ghost and tertiary actions undecorated and underlines General links locally", async ({
     page,
   }) => {
     await page.goto(`/facility/${facility.id}/settings/general`);
@@ -135,16 +135,17 @@ test.describe("Facility general settings layout", () => {
       await expect(action).toHaveCSS("text-decoration-line", "none");
     }
 
-    for (const action of [
-      page.getByRole("link", { name: "Show on Map" }),
-      page.getByRole("link", { name: "+91 98765 43210" }),
-    ]) {
-      await expect(action).toHaveCSS("text-decoration-line", "underline");
-    }
-    // Add cover photo is a tertiary button, which is not underlined.
+    // Only the link variant is underlined, so this action uses tertiary.
     const addCover = page.getByRole("button", { name: "Add cover photo" });
     await expect(addCover).toHaveAttribute("data-variant", "tertiary");
     await expect(addCover).toHaveCSS("text-decoration-line", "none");
+
+    for (const link of [
+      page.getByRole("link", { name: "Show on Map" }),
+      page.getByRole("link", { name: "+91 98765 43210" }),
+    ]) {
+      await expect(link).toHaveCSS("text-decoration-line", "underline");
+    }
   });
 
   test("groups the cover, details, and forms and keeps existing actions", async ({
@@ -572,6 +573,7 @@ test.describe("Facility general settings layout", () => {
     const addCover = header.getByRole("button", { name: "Add cover photo" });
     await expect(addCover).toBeVisible();
     await expect(addCover).toHaveAttribute("data-variant", "tertiary");
+    await expect(addCover).toHaveCSS("text-decoration-line", "none");
     const configurations = header.getByRole("button", {
       name: "Configurations",
     });

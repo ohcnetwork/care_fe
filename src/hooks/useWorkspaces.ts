@@ -19,6 +19,9 @@ export function useWorkspaceList() {
         template: normalizeWorkspaceTemplate(workspace.template),
       }));
     },
+    // Overview widgets remount as tabs change. Reuse the header's workspace
+    // configuration briefly. Workspace edits still invalidate this query.
+    staleTime: 30_000,
     retry: false,
     // The header and content share this read. Remounting an observer must
     // preserve a failed result until the user explicitly chooses Try Again.

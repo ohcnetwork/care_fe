@@ -8,7 +8,12 @@ import {
   seedDiagnosis,
   seedSymptom,
 } from "tests/helper/clinicalRecords";
-import { formRow, openForm, rowSelect } from "tests/helper/clinicalRecordsUi";
+import { formRow, openForm } from "tests/helper/clinicalRecordsUi";
+import {
+  notePreview,
+  questionTitle,
+  rowField,
+} from "tests/helper/conditionQuestion";
 import {
   createTestEncounter,
   setEncounterStatus,
@@ -20,13 +25,6 @@ import {
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-// Symptom and diagnosis form row cells: name, onset date, status,
-// severity, verification, actions.
-const ONSET = 1;
-const STATUS = 2;
-const SEVERITY = 3;
-const VERIFICATION = 4;
 
 /** A record's row in the history sheet. */
 function sheetRow(page: Page, sheet: Locator, name: string) {
@@ -106,16 +104,16 @@ test.describe("Add a symptom or diagnosis from past records", () => {
       await sheet.getByRole("button", { name: "Add Selected" }).click();
       await expect(sheet).toHaveCount(0);
 
-      await expect(rowSelect(row, STATUS)).toHaveText("Active");
-      await expect(rowSelect(row, SEVERITY)).toHaveText("Severe");
-      await expect(rowSelect(row, VERIFICATION)).toHaveText("Provisional");
-      await expect(
-        page.getByRole("textbox", { name: "Enter additional notes" }),
-      ).toHaveValue(note);
+      await expect(rowField(row, "Status")).toContainText("Active");
+      await expect(rowField(row, "Severity")).toContainText("Severe");
+      await expect(rowField(row, "Verification")).toContainText("Provisional");
       // Not saved yet, so its onset date can still be changed.
-      const onset = row.getByRole("cell").nth(ONSET).getByRole("button");
+      const onset = row.getByRole("button", { name: /^Onset\b/ });
       await expect(onset).toBeEnabled();
-      await expect(onset).not.toHaveText("Pick a date");
+      await expect(onset).not.toContainText("Pick a date");
+      // Off the row, its note reads as text.
+      await questionTitle(page, "symptom").click();
+      await expect(notePreview(page, copied.display)).toContainText(note);
     });
 
     await test.step("Saving records a new symptom in this encounter", async () => {
@@ -218,8 +216,8 @@ test.describe("Add a symptom or diagnosis from past records", () => {
       ).toBeVisible();
       await expect(formRow(page, repeated.display)).toHaveCount(1);
       await expect(
-        rowSelect(formRow(page, resolved.display), STATUS),
-      ).toHaveText("Resolved");
+        rowField(formRow(page, resolved.display), "Status"),
+      ).toContainText("Resolved");
     });
   });
 

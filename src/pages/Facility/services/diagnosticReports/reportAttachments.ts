@@ -1,8 +1,4 @@
-import { pdfjs } from "react-pdf";
-
 import { fetchPrintImage } from "@/print/printAssets";
-
-import "@/lib/pdfWorker";
 
 /** Wide enough for a printed page; keeps the files small. */
 const MAX_WIDTH = 1600;
@@ -26,28 +22,38 @@ async function imageToJpeg(url: string) {
   const context = canvas.getContext("2d")!;
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  try {
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
   return [await canvasToJpeg(canvas)];
 }
 
 async function pdfToJpegs(url: string) {
-  const document = await pdfjs.getDocument({ url }).promise;
-  const pages: Uint8Array[] = [];
-  for (let number = 1; number <= document.numPages; number++) {
-    const page = await document.getPage(number);
-    const scale = MAX_WIDTH / page.getViewport({ scale: 1 }).width;
-    const viewport = page.getViewport({ scale });
-    const canvas = window.document.createElement("canvas");
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    await page.render({
-      canvasContext: canvas.getContext("2d")!,
-      viewport,
-      canvas,
-    }).promise;
-    pages.push(await canvasToJpeg(canvas));
+  const { pdfjs } = await import("@/lib/pdfWorker");
+  const task = pdfjs.getDocument({ url });
+  try {
+    const document = await task.promise;
+    const pages: Uint8Array[] = [];
+    for (let number = 1; number <= document.numPages; number++) {
+      const page = await document.getPage(number);
+      const scale = MAX_WIDTH / page.getViewport({ scale: 1 }).width;
+      const viewport = page.getViewport({ scale });
+      const canvas = window.document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({
+        canvasContext: canvas.getContext("2d")!,
+        viewport,
+        canvas,
+      }).promise;
+      pages.push(await canvasToJpeg(canvas));
+    }
+    return pages;
+  } finally {
+    await task.destroy();
   }
-  return pages;
 }
 
 export interface ReportAttachment {
