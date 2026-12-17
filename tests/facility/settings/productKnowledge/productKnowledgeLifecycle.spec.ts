@@ -6,6 +6,7 @@ import {
   createProductKnowledgeCategories,
   getProductKnowledge,
   listCategoryProductKnowledge,
+  pickDosageForm,
   pickerOption,
   productKnowledgePath,
   searchProductKnowledgePicker,
@@ -276,14 +277,7 @@ test.describe("Product knowledge lifecycle", () => {
         "Active",
       );
       await chooseOption(page, "Status", "Draft");
-      await page.getByRole("combobox", { name: "Dosage Form *" }).click();
-      await page.getByPlaceholder("Select Dosage Form").fill("Oral tablet");
-      await page
-        .getByRole("option", { name: "Oral tablet (421026006)", exact: true })
-        .click();
-      await expect(
-        page.getByRole("combobox", { name: "Dosage Form *" }),
-      ).toContainText("Oral tablet");
+      await pickDosageForm(page, "Oral tablet");
       const list = waitForApiList(
         page,
         "/product_knowledge/",

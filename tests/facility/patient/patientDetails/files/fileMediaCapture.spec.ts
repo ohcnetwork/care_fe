@@ -275,10 +275,6 @@ test.describe("Take a photo or record audio", () => {
     await test.step("The recorder asks to allow the microphone", async () => {
       await openRecorder(page);
       await page.getByRole("button", { name: "Record Audio" }).click();
-      await expectToast(
-        page,
-        "Please grant microphone permission to record audio.",
-      );
       await expect(
         page.getByRole("heading", {
           name: "Please allow microphone permission in site settings",

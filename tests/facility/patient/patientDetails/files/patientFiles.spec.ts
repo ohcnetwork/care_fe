@@ -104,6 +104,7 @@ test.describe("Patient Files", () => {
   test("combines two images into one PDF before uploading", async ({
     page,
   }) => {
+    await openFilesTab(page);
     const fileId = faker.string.uuid();
     const uploadUrl = new URL("/combined.pdf", page.url()).href;
     await page.route("**/api/v1/files/", (route) => {
@@ -118,7 +119,7 @@ test.describe("Patient Files", () => {
     });
     await page.route(uploadUrl, (route) => route.fulfill({ status: 200 }));
     await page.route(`**/files/${fileId}/mark_upload_completed/`, (route) =>
-      route.fulfill({ json: { id: fileId, associating_id: getPatientId() } }),
+      route.fulfill({ json: { id: fileId, associating_id: patientId } }),
     );
 
     await page.getByRole("button", { name: "Add Files" }).click();

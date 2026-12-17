@@ -2,7 +2,6 @@ import { faker } from "@faker-js/faker";
 import { expect, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createResourceCategory } from "tests/helper/billing";
-import { escapeRegExp } from "tests/helper/patientForm";
 import { getFacilityId } from "tests/support/facilityId";
 
 /**
@@ -206,8 +205,9 @@ export function pickerOption(page: Page, name: string) {
 
 /**
  * Picks a dosage form in the product knowledge form by its name, and checks
- * the field shows it. The option is named "<name> (<code>)". Picked by name,
- * as the Base Unit list's hidden options can still be in the page.
+ * the field shows it. Options are named by their display (the code only
+ * describes them), and a recently used one is listed again above the
+ * results, so the first match is picked.
  */
 export async function pickDosageForm(page: Page, dosageForm: string) {
   const field = page.getByRole("combobox", { name: /dosage form/i });
@@ -215,9 +215,8 @@ export async function pickDosageForm(page: Page, dosageForm: string) {
   await field.click();
   await page.getByPlaceholder("Select Dosage Form").fill(dosageForm);
   await page
-    .getByRole("option", {
-      name: new RegExp(`^${escapeRegExp(dosageForm)} \\(\\d+\\)`),
-    })
+    .getByRole("option", { name: dosageForm, exact: true })
+    .first()
     .click();
   await expect(field).toContainText(dosageForm);
 }

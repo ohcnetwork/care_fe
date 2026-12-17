@@ -33,7 +33,6 @@ import {
   getSlots,
   setAppointmentStatus,
 } from "tests/helper/scheduling";
-import { getFacilityId } from "tests/support/facilityId";
 
 /**
  * Printing one appointment from Appointment Details, and printing the list
@@ -388,20 +387,27 @@ test.describe("Print a list of appointments", () => {
 
   test("Print is disabled for a date range of 31 days or more", async ({
     page,
+    request,
   }) => {
-    const facilityId = getFacilityId();
+    // The list needs a practitioner with a schedule in the facility.
+    const { facilityId, practitioner } = await practitionerSlot(request);
     const from = facilityDay(0);
     const plus = (days: number) =>
       format(addDays(parseISO(from), days), "yyyy-MM-dd");
+    const range = (days: number) => ({
+      practitioners: practitioner.id,
+      date_from: from,
+      date_to: plus(days),
+    });
 
     await test.step("A 31-day range disables Print", async () => {
-      await openList(page, facilityId, { date_from: from, date_to: plus(31) });
+      await openList(page, facilityId, range(31));
       await expect(page.getByRole("button", { name: /^Print/ })).toBeDisabled();
       await expect(page.getByRole("link", { name: /^Print/ })).toHaveCount(0);
     });
 
     await test.step("A 30-day range offers Print", async () => {
-      await openList(page, facilityId, { date_from: from, date_to: plus(30) });
+      await openList(page, facilityId, range(30));
       await expect(page.getByRole("link", { name: /^Print/ })).toBeVisible();
     });
   });

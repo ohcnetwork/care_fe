@@ -39,9 +39,10 @@ async function fillRequiredFields(
   await page.getByPlaceholder("Search for observation codes").fill("procedure");
   // The admin's recently picked codes come first when they contain the
   // search ("Demonstrates knowledge of … the procedure", picked by the
-  // activity definition specs): pick a code named exactly "Procedure".
+  // activity definition specs): pick a code named exactly "Procedure". It
+  // can be listed twice, under Recently Used and under Results.
   await page
-    .getByRole("option", { name: /^Procedure \(/ })
+    .getByRole("option", { name: "Procedure", exact: true })
     .first()
     .click();
   await expect(
