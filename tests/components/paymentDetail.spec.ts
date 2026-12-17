@@ -480,3 +480,53 @@ test("a payment without an invoice prints its receipt without an arrow", async (
   await expect(printReceipt(page)).toBeVisible();
   await expect(invoiceOptions(page)).toHaveCount(0);
 });
+
+test("every state shows all the data its payment has", async ({ page }) => {
+  await serve(page);
+  // Each state's facts, as the page should label and show them.
+  const shown: Partial<Record<PaymentState, (string | RegExp)[]>> = {
+    balanced: ["TXN-88213409", "Billing counter 2"],
+    cash: ["Amount Tendered", "₹2,000.00", "Change Returned", "₹500.00"],
+    credit_note: ["Amount Tendered", "₹800.00", "Change Returned"],
+    note: ["AUTH-552190", "Approved", paymentStates.note.note],
+    transfer: [
+      "From Account",
+      "To Account",
+      paymentStates.transfer.note,
+      "Amount Tendered",
+      "₹1,000.00",
+    ],
+    incoming_transfer: [
+      "From Account",
+      "To Account",
+      paymentStates.incoming_transfer.note,
+      "Amount Tendered",
+      "₹11,111.00",
+      "Change Returned",
+      "₹0.00",
+    ],
+    edited: [/Vikram Nair/, /Asha Rao/],
+    no_patient: ["OP account December 2026"],
+  };
+  for (const [state, texts] of Object.entries(shown)) {
+    await open(page, state as PaymentState);
+    for (const text of texts)
+      await expect(
+        page.getByText(text, { exact: typeof text === "string" }).first(),
+        `${state}: ${text}`,
+      ).toBeVisible();
+  }
+  // Without a patient, the account itself still links, by click and by A.
+  const accountPath = `/facility/${FACILITY_ID}/billing/account/${ids.account}`;
+  await expect(
+    page.getByRole("link", { name: /^OP account December 2026/ }),
+  ).toHaveAttribute("href", accountPath);
+  await page.keyboard.press("a");
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "/facility/$facilityId/billing/account/$accountId",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
