@@ -23,11 +23,8 @@ export const encounterRequiresDischarge = (
   encounter.encounter_class === "imp" &&
   encounter.status !== EncounterStatus.DISCHARGED;
 
-export const hasOpenAppointmentOrToken = ({ appointment }: EncounterRead) =>
-  (!!appointment?.id &&
-    !AppointmentFinalStatuses.includes(appointment.status)) ||
-  (!!appointment?.token?.id &&
-    TokenActiveStatuses.includes(appointment.token.status));
+export const hasOpenAppointmentOrToken = (encounter: EncounterRead) =>
+  appointmentAndTokenCloseRequests(encounter).length > 0;
 
 export const navigateToDischarge = (
   encounter: Pick<EncounterRead, "id" | "facility" | "patient">,
@@ -93,8 +90,13 @@ export function useEncounterProgressController({
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const target = useRef<EncounterRead | undefined>(defaultEncounter);
+  // `isPending` is stale between two clicks in the same render.
+  const inFlight = useRef(false);
 
   const { mutate: executeBatch, isPending } = useBatchRequest({
+    onSettled: () => {
+      inFlight.current = false;
+    },
     onSuccess: ({ results }) => {
       const encounter = target.current;
       if (!encounter) return;
@@ -121,7 +123,8 @@ export function useEncounterProgressController({
   });
 
   const run = (encounter: EncounterRead, requests: BatchRequestObject[]) => {
-    if (!requests.length || isPending) return;
+    if (!requests.length || inFlight.current) return;
+    inFlight.current = true;
     target.current = encounter;
     executeBatch(requests);
   };

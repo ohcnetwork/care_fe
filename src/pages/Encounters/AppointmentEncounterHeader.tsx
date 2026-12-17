@@ -25,6 +25,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { CallNextTokenAction } from "@/pages/Encounters/CallNextTokenAction";
+import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import {
   encounterRequiresDischarge,
   hasOpenAppointmentOrToken,
@@ -187,6 +188,10 @@ export const AppointmentEncounterHeader = ({
   const { t } = useTranslation();
   const isCompact = useBreakpoints({ default: true, md: false });
   const queryClient = useQueryClient();
+  // The bar acts on the primary encounter, so hide its actions while another is selected.
+  const { canWriteSelectedEncounter } = useEncounter();
+  const canActOnEncounter =
+    canWritePrimaryEncounter && canWriteSelectedEncounter;
 
   const { completeEverything, completeAppointment, isPending } =
     useEncounterProgressController({ encounter });
@@ -219,7 +224,7 @@ export const AppointmentEncounterHeader = ({
       asMenuItems={isCompact}
     />
   );
-  const encounterActions = canWritePrimaryEncounter && (
+  const encounterActions = canActOnEncounter && (
     <AppointmentEncounterHeaderActions
       appointment={appointment}
       encounter={encounter}
@@ -277,7 +282,7 @@ export const AppointmentEncounterHeader = ({
                 {appointmentActions}
                 <CallNextTokenAction appointment={appointment} asMenuItem />
               </DropdownMenuGroup>
-              {canWritePrimaryEncounter && (
+              {canActOnEncounter && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup aria-label={t("encounter_actions")}>
