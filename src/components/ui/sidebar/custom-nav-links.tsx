@@ -57,7 +57,7 @@ export function CustomNavLinks({ scope }: CustomNavLinksProps) {
   if (!links.length) return null;
 
   return (
-    <SidebarMenu>
+    <SidebarMenu className="-m-1 max-h-40 w-auto overflow-y-auto p-1">
       {links.map((link) => {
         const name = t(link.name);
         const isExternal = isExternalUrl(link.url);
