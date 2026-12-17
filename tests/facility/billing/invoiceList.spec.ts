@@ -57,9 +57,7 @@ async function applyAdminCreatedByFilter(page: Page) {
     "Admin User",
     /Admin User\s*\(Me\)/,
   );
-  await expect(selectedMultiFilterBar(page, /created by/i)).toContainText(
-    "Admin User",
-  );
+  await expectSelectedMultiFilter(page, /created by/i, "Admin User");
 }
 
 async function waitForInvoiceRows(page: Page) {
