@@ -499,7 +499,10 @@ export default function ReferralAvailabilitySettings({
                 availability={detailQuery.data}
                 onSaved={() => setEditingId(null)}
                 onCancel={() => setEditingId(null)}
-                onDelete={() => setDeletingAvailability(detailQuery.data)}
+                onDelete={() => {
+                  if (detailQuery.data)
+                    setDeletingAvailability(detailQuery.data);
+                }}
               />
             )
           )}
