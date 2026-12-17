@@ -17,7 +17,6 @@ applyTo: "src/common/**/*.{ts,tsx}"
 - `LocalStorageKeys` for secure browser storage
 
 ### Validation Utilities (`validation.tsx`)
-- Form validation schemas using `zod`
 - Healthcare system password and identifier validation
 
 ## Implementation Patterns

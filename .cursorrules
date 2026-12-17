@@ -26,13 +26,12 @@ Syntax and Formatting
 
 UI and Styling
 
-- Use Shadcn UI, Radix, and Tailwind for components and styling.
+- Use Shadcn UI and Tailwind for components and styling.
 - Implement responsive design with Tailwind CSS; use a mobile-first approach.
 
 General Guidelines
 
-- Care uses TanStack Query for data fetching from the API along with query and mutate utilities for the queryFn and mutationFn. (Docs @ /Utils/request/README.md)
-- APIs are defined in the api.tsx file.
+- Care uses TanStack Query for data fetching from the API along with query and mutate utilities for the queryFn and mutationFn. (Docs @ src/Utils/request/README.md)
 - Use TanStack Router for routing (file routes in `src/routes/`; see docs/architecture.md).
 - Add and reuse proper translations for the components in the en.json file.
 

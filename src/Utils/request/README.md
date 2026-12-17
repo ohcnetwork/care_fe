@@ -9,6 +9,7 @@ For new API integrations, we recommend using TanStack Query with `query` utility
 ````tsx
 import { useQuery } from "@tanstack/react-query";
 import query from "@/Utils/request/query";
+import facilityApi from "@/types/facility/facilityApi";
 
 export default function UserProfile() {
   const { data, isLoading } = useQuery({
@@ -48,8 +49,8 @@ function SearchMedicines() {
 function FacilityDetails({ id }: { id: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ["facility", id],
-    queryFn: query(routes.getFacility, {
-      pathParams: { id },
+    queryFn: query(facilityApi.get, {
+      pathParams: { facilityId: id },
       silent: true
     })
   });

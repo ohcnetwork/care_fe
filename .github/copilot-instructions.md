@@ -12,9 +12,6 @@ Do not run lint or prettier. For missing i18n keys, simply add the key to the en
 
 ### Technology Stack
 
-- Frontend Framework: React 19.1.1 with TypeScript
-- Build Tool: Vite 6.3.5 for fast development and optimized builds
-- Styling: Tailwind CSS 4.1.3 with custom healthcare-specific design system
 - UI Components: shadcn/ui as primary system, CAREUI for healthcare-specific components
 - State Management: @tanstack/react-query for server state, React hooks for client state
 - Routing: TanStack Router (file routes in `src/routes/`) for application routing
@@ -102,8 +99,8 @@ Refer to specific instruction files in `.github/instructions/` for detailed guid
 
 ### Bootstrap, Build, and Test the Repository
 
-- `npm install --ignore-scripts` -- installs dependencies without platform-specific binaries (takes ~16 seconds)
-- `npm run postinstall` -- installs platform-specific dependencies and generates headers (takes ~3 seconds)
+- `npm install --ignore-scripts` -- installs dependencies (takes ~16 seconds)
+- `npm run postinstall` -- installs platform-specific dependencies (takes ~3 seconds)
 - `npm run build` -- production build. NEVER CANCEL: Takes 2+ minutes. Set timeout to 180+ seconds.
 - `npm run dev` -- starts development server on http://localhost:4000 (takes ~5 seconds)
 - `npm run preview` -- starts production preview server (requires build first)
@@ -162,8 +159,6 @@ Refer to specific instruction files in `.github/instructions/` for detailed guid
 
 ### Development Tools
 
-- ESLint 9.18.0 with TypeScript plugin
-- Prettier 3.3.3 with Tailwind plugin
 - Playwright for E2E testing
 - Vite PWA plugin for service worker
 
@@ -211,7 +206,7 @@ Refer to specific instruction files in `.github/instructions/` for detailed guid
 ### Git Workflow
 
 - Create branches: `issues/{issue#}/{short-name}`
-- PR title format: "💊 Adds support for editing prescriptions" #6369
+- PR title format: 💊 <description> #<issue>; for same-repository PRs not exempted by `.github/workflows/pr-title-jira.yml`, prepend `[ENG-<number>]` or `[QA-<number>]`.
 - Link issues using closing keywords in PR body
 - Tag `@ohcnetwork/care-fe-code-reviewers` for review
 

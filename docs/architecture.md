@@ -189,7 +189,7 @@ JWT tokens in localStorage. `AuthUserProvider` (outside the router, in `src/App.
 - `src/types/` — Domain type definitions with corresponding `*Api.ts` route files
 - `src/Utils/request/` — API request infrastructure (query, mutate, error handling)
 - `src/hooks/` — Custom React hooks (auth, file management, plugins, etc.)
-- `src/Providers/` — Auth, history, patient user providers
+- `src/Providers/` — Auth and patient user providers
 - `src/Routers/` — App routing and route definitions
 
 ## Configuration

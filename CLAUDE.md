@@ -68,17 +68,7 @@ The frontend is configured via `.env.local` to use the local backend:
 REACT_CARE_API_URL=http://127.0.0.1:9000
 ```
 
-## Build/Lint/Test Commands
-
-- `portless` — Preferred way to start the dev server
-- `npm run dev` — Start dev server directly at http://localhost:4000 (only if portless is unavailable)
-- `npm run build` — Production build (takes 2+ minutes, set timeout to 180s+)
-- `npm run typecheck` — Type check with TypeScript (`tsc --noEmit`)
-- `npm run lint` — Run ESLint (takes 85s+, set timeout to 120s+)
-- `npm run lint-fix` — ESLint with auto-fix
-- `npm run format` — Prettier formatting
-
-### Playwright E2E Tests
+## Playwright E2E Tests
 
 **Prerequisites:** Backend must be running on port 9000, and a production build must exist (`npm run build`).
 
@@ -95,7 +85,6 @@ npm run playwright:test:ui                              # Interactive Playwright
 
 **Running tests efficiently:**
 
-- CI runs 8 Playwright shards on `ubuntu-latest-m`, with 6 Chromium workers per shard by default (see `docs/testing.md`).
 - Use `--shard=N/TOTAL` to split across multiple processes
 - Run specific test directories to iterate faster: `npx playwright test tests/auth/`
 - The `setup-*` projects run first to authenticate test users and save storage state, parallelizing independent setup tasks while preserving data dependencies.
@@ -137,16 +126,6 @@ npm run playwright:test           # Tests run against clean DB, auto-restores on
 - Use `Date.now()` or `faker.string.alphanumeric()` for unique identifiers
 - Don't rely on cleanup — the DB snapshot system handles state reset
 - Use `getFacilityId()`, `getPatientId()`, `getEncounterId()` from `tests/support/` for fixture IDs
-
-## Code Style Guidelines
-
-- **TypeScript**: Strict mode, ES2022 target, path aliases (`@/*` → `src/*`, `@careConfig` → `care.config.ts`)
-- **Formatting**: Double quotes, 2-space indent, semicolons required
-- **Imports**: Order by 3rd-party → library → CAREUI → UI → components → hooks → utils → relative. Prettier plugin auto-sorts on format.
-- **Types**: Use `interface` for objects, avoid `any`, prefer maps over enums
-- **Naming**: PascalCase for component files (`AuthWizard.tsx`), camelCase for hooks/utils (`useAuth.ts`), kebab-case for directories
-- **Components**: Functional components only, named exports preferred, one component per file
-- **i18n**: All user-facing strings must use i18next. English translations go in `public/locale/en.json`. Non-English managed via Crowdin — do not edit directly.
 
 ## Architecture
 
@@ -218,8 +197,6 @@ Errors handled globally — session expiry redirects to `/session-expired`, 400/
 
 ### UI Components
 
-Built on **shadcn/ui** + **Radix UI primitives** + **Tailwind CSS v4** (shadcn/ui pattern):
-
 - `src/components/ui/` — Base UI primitives (Button, Dialog, Form, Select, etc.). Do not modify these directly.
 - `src/CAREUI/` — Custom healthcare icon library, use `lucide-react` unless you are explicitly asked to use CAREUI icons.
 - Forms use `react-hook-form` + `zod` validation with the custom `<Form>` component
@@ -230,7 +207,7 @@ Micro-frontend architecture via `@originjs/vite-plugin-federation`. Plugins conf
 
 ### Auth Flow
 
-JWT tokens in localStorage. `AuthUserProvider` handles login/logout, token refresh (every 5 minutes), 2FA, and cross-tab session sync. Patient login uses separate OTP-based flow via `PatientRouter`.
+JWT tokens in localStorage. `AuthUserProvider` handles login/logout, token refresh (every 5 minutes), 2FA, and cross-tab session sync.
 
 ### Key Directories
 
@@ -239,42 +216,11 @@ JWT tokens in localStorage. `AuthUserProvider` handles login/logout, token refre
 - `src/types/` — Domain type definitions with corresponding `*Api.ts` route files
 - `src/Utils/request/` — API request infrastructure (query, mutate, error handling)
 - `src/hooks/` — Custom React hooks (auth, file management, plugins, etc.)
-- `src/Providers/` — Auth, history, patient user providers
+- `src/Providers/` — Auth and patient user providers
 - `src/Routers/` — App routing and route definitions
 
 ### Configuration
 
 `care.config.ts` centralizes runtime config (API URLs, feature flags, locale settings, plugin config). Environment variables prefixed with `REACT_`.
-
-## Git Workflow
-
-- Branch naming: `issues/{issue#}/{short-name}`
-- Default branch: `develop` (staging auto-deploys)
-- Pre-commit hooks via husky run Prettier and ESLint on staged files
-
-## Autonomous AI Workflow
-
-When working autonomously on this codebase, follow this sequence:
-
-1. **Before coding:** Read relevant source files and understand existing patterns
-2. **After changes:** Run `npm run lint-fix` and `npm run format` on changed files (pre-commit hooks also run these automatically)
-3. **Verify:** Run relevant Playwright tests against the local backend to validate changes
-4. **For API changes:** Check corresponding backend endpoint in the care backend repo and update both repos if needed
-5. **For new features:** Add Playwright tests in `tests/` following `tests/PLAYWRIGHT_GUIDE.md`
-6. **For i18n:** Add English strings to `public/locale/en.json`
-7. **For writing tests:** Read `tests/PLAYWRIGHT_GUIDE.md` — it contains complete patterns for all form interactions, selectors, assertions, and helpers
-
-### Quick verification cycle
-
-```bash
-# 1. Lint & format (or rely on pre-commit hooks)
-npm run lint-fix && npm run format
-
-# 2. Type check
-npx tsc --noEmit
-
-# 3. Run related tests (requires backend + build)
-npx playwright test tests/path/to/related/
-```
 
 @AGENTS.md

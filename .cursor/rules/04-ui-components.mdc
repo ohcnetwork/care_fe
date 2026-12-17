@@ -83,7 +83,7 @@ export function Component({ title, onAction }: ComponentProps) {
 ```
 
 ## Internationalization
-- Use translation keys from `src/Locale/`
+- Use translation keys from `public/locale/en.json`
 - Support RTL languages
 - Use proper date/time formatting
 - Support multiple languages

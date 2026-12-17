@@ -37,38 +37,20 @@ export default {
 
 // src/types/facility/facilityApi.ts
 export default {
-  getFacility: {
-    path: "/api/v1/facility/{id}/",
+  get: {
+    path: "/api/v1/facility/{facilityId}/",
     method: HttpMethod.GET,
     TRes: Type<FacilityRead>(),
   },
-  updateMonetaryComponents: {
-    path: "/api/v1/facility/{facilityId}/set_monetary_codes/",
+  setMonetaryComponents: {
+    path: "/api/v1/facility/{facilityId}/set_monetary_config/",
     method: HttpMethod.POST,
     TRes: Type<FacilityRead>(),
     TBody: Type<{
       discount_codes: Code[];
       discount_monetary_components: MonetaryComponentRead[];
+      discount_configuration: DiscountConfiguration | null;
     }>(),
-  },
-} as const;
-```
-
-### Legacy Route Pattern
-
-Legacy routes are defined in `src/Utils/api.tsx`:
-
-```typescript
-export const routes = {
-  auth: {
-    login: {
-      path: "/api/v1/auth/login/",
-      method: "POST",
-    } as ApiRoute<LoginResponse, never, LoginData>,
-    logout: {
-      path: "/api/v1/auth/logout/",
-      method: "POST",
-    } as ApiRoute<void>,
   },
 } as const;
 ```
@@ -98,7 +80,7 @@ const { data } = useQuery({
 // Query parameters
 const { data } = useQuery({
   queryKey: ['facilities', searchTerm],
-  queryFn: query(facilityApi.getAllFacilities, {
+  queryFn: query(facilityApi.list, {
     queryParams: { search: searchTerm }
   })
 });

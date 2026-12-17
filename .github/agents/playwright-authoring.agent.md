@@ -41,14 +41,14 @@ page rendered is not coverage.
 
 ## File organisation
 
-Mirror the **app's** route hierarchy — source of truth is `src/Routers/routes/` and
-`src/pages/Facility/settings/layout.tsx`, not whatever `tests/` happens to contain today. E.g.
+Mirror the **app's** route hierarchy — source of truth is `src/routes/`, not whatever
+`tests/` happens to contain today. E.g.
 `tests/facility/settings/locations/` for `/facility/:id/settings/locations`.
 
 - Directories: **camelCase** by feature (`activityDefinition/`, `patientDetails/`).
 - Files: `featureAction.spec.ts` (`locationCreation.spec.ts`, `deviceEdit.spec.ts`) — one action
   per file.
-- **There are no page objects in this repo.** Shared logic goes in `tests/helper/`; do not
+- Shared logic goes in `tests/helper/`; do not
   introduce a `tests/pageObjects/` directory.
 
 ## Canonical structure
@@ -103,8 +103,8 @@ Full signatures in the guide — read them rather than guessing.
 5. **`.first()` only after searching or filtering** — never to pick arbitrarily from a full list.
 6. **`test.step()`** to group actions.
 7. Place the spec in the **matching feature directory** (see File organisation).
-8. **Verify the submit landed** — assert the UI outcome (toast + redirect + new data visible)
-   and/or the API response. Never stop at the click.
+8. **Verify the submit landed** — assert the UI outcome (toast + new data visible +
+   redirect when the flow redirects) with optional API confirmation. Never stop at the click.
 9. **Confirm navigation** — assert a heading or unique element after navigating.
 10. **Wait on elements and responses, not timeouts.** Avoid
     `page.waitForLoadState("networkidle")` — it is flaky and a last resort, not the default.
@@ -138,6 +138,6 @@ When the target is a form, cover:
 6. **Field-level validation** — invalid formats (email/phone/date), boundaries, special chars.
 7. **Reset/cancel** — cancel doesn't save; the form resets.
 8. **Duplicate-submit prevention** — the button disables after click.
-9. **Post-submit verification (mandatory)** — toast text AND URL change AND the new data visible
-   on the destination page.
+9. **Post-submit verification (mandatory)** — toast text and the new data visible;
+   assert the URL change when the submitted flow redirects.
 10. **Edit prefill** — assert existing data is prefilled before changing anything.

@@ -27,7 +27,6 @@ npm run playwright:test:ui                              # Interactive Playwright
 
 ## Running tests efficiently
 
-- CI runs 8 shards on `ubuntu-latest-m`, with 6 Chromium workers per runner by default. Each shard pays its own backend and setup cost, so the workflow uses eight larger runners rather than splitting the suite across many smaller jobs.
 - CI uses Playwright's built-in `--shard=N/8` with `fullyParallel: true` to distribute tests across 8 runners. Each shard uses 6 Chromium workers by default.
 - The setup project runs independent login and fixture setup tasks in parallel while preserving facility → patient → account dependencies.
 - Shard artifacts use Playwright's blob reporter; the report job merges them into one HTML report.

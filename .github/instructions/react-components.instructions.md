@@ -14,14 +14,14 @@ applyTo: "src/components/**/*.{ts,tsx}"
 ## Component Architecture Patterns
 
 - Healthcare domain: Feature-based organization - Components grouped by Patient/, Facility/, Medication/, etc.
-- React 19.1.1 hooks: Functional components only - Use React 19.1.1 hooks pattern
+- React hooks: Functional components only - Use React hooks pattern
 - TypeScript interfaces: Props interfaces - Always define PatientInfoCardProps, etc.
 - Handle prefix: Event handlers - handleSubmit, handleTagsUpdate, handlePatientSelect
 
 ## UI Component System
 
 - CareUI components: Primary UI - Button, Card, Badge, etc. from `@/components/ui/`
-- Healthcare-specific: CAREUI custom - Calendar, WeekdayCheckbox, Zoom from `@/CAREUI/`
+- Healthcare-specific: CAREUI custom - Calendar, WeekdayCheckbox from `@/CAREUI/`
 - Button variants: Use `buttonVariants` from `@/components/ui/button` with CVA patterns
 - Card structure: Follow `<Card><CardHeader>` pattern for consistent layouts
 
@@ -32,7 +32,7 @@ applyTo: "src/components/**/*.{ts,tsx}"
 - Hover cards: Use `PatientHoverCard` for patient info overlays
 - Badge usage: Display patient status, facility capacity, medication dosage with color variants
 
-## Styling with Tailwind CSS 4.1.3
+## Styling with Tailwind CSS
 
 - Class variance authority: Use `cva()` for variant-based component styling
 - Utility function: Use `cn()` from `@/lib/utils` for conditional classes

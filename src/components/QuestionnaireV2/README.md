@@ -174,8 +174,7 @@ catalog branch the only instruction is the `logging` smoke test and
 Pages never read route params. The router injects a `QuestionnaireScope`
 (`src/types/questionnaire/questionnaire.ts`) — a discriminated union on
 `authContext` carrying `basePath` and the ids that context requires — from
-`src/Routers/routes/adminRoutes.tsx` and
-`src/pages/Facility/settings/layout.tsx`. Mutation surfaces gate on
+`src/routes/_app/`. Mutation surfaces gate on
 `useCanWriteQuestionnaire(scope)`.
 
 ## Renderer
