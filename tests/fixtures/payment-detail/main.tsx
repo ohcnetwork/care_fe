@@ -78,6 +78,7 @@ const router = createRouter({
       "/facility/$facilityId/billing/payments/$paymentReconciliationId/print",
     ),
     stub("/facility/$facilityId/billing/invoices/$invoiceId"),
+    stub("/facility/$facilityId/billing/invoice/$invoiceId/print"),
     stub("/facility/$facilityId/billing/account/$accountId"),
   ]),
 });

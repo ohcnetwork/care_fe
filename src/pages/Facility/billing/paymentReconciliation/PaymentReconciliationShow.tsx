@@ -1,14 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import {
   ArrowLeft,
   ArrowRight,
   BanIcon,
+  ChevronDown,
+  ChevronRight,
   Copy,
   EllipsisIcon,
+  Eye,
+  Printer,
   TriangleAlertIcon,
 } from "lucide-react";
 import {
+  type ReactElement,
   type ReactNode,
   type Ref,
   useEffect,
@@ -22,9 +28,9 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Card, CardContent } from "@/components/ui/card";
 import { DottedDivider } from "@/components/ui/dotted-divider";
 import {
@@ -33,6 +39,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/ui/item";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import { ReceiptEdge } from "@/components/ui/receipt-edge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,6 +64,7 @@ import {
   useShortcutFallback,
   useShortcutSubContext,
 } from "@/context/ShortcutContext";
+import { navigate } from "@/lib/router/navigate";
 import {
   INVOICE_STATUS_COLORS,
   InvoiceStatus,
@@ -84,16 +98,6 @@ function humanize(str: string): string {
 /** The start and end of an ID, which tell IDs apart at a glance. */
 function middleTruncate(id: string) {
   return id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase();
 }
 
 const isVoid = (status: PaymentReconciliationStatus) =>
@@ -204,10 +208,10 @@ function PaymentReconciliationShow({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 max-w-5xl w-full mx-auto">
       <ButtonHrefLink
-        variant="link"
-        className="self-start px-0"
+        variant="tertiary"
+        className="self-start"
         href={`/facility/${facilityId}/billing/payments`}
         back
         data-shortcut-id="go-back"
@@ -379,36 +383,75 @@ function SectionFrame({
   );
 }
 
-/** The receipt pattern: a white slip on a muted tray, its foot torn off. */
+/**
+ * The receipt pattern: a white slip on a muted tray, its foot torn off. The
+ * invoice on top (number, status, issue date, its actions), then the amounts:
+ * the invoice's total, and under a rule this payment, the slip's total.
+ */
 function ReceiptFrame({
-  top,
+  title,
   issued,
-  rows,
+  actions,
+  total,
+  payment,
 }: {
-  top: ReactNode;
+  title: ReactNode;
   issued: ReactNode;
-  rows: ReactNode;
+  actions: ReactNode;
+  total: ReactNode;
+  payment: ReactNode;
 }) {
   return (
-    <div className="max-w-md rounded-md border border-border bg-muted-background px-2 pt-2">
-      <div className="flex flex-col gap-3 bg-white p-4">
-        <div className="flex min-h-6 items-center justify-between gap-2">
-          {top}
+    <div className="w-full rounded-md border border-border bg-muted-background px-1 pt-1 pb-1">
+      <div className="flex flex-col gap-4 bg-white p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            {/* The number stays whole: the badge wraps under it first. */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {title}
+            </div>
+            {issued}
+          </div>
+          <div className="shrink-0">{actions}</div>
         </div>
-        {issued}
         <DottedDivider />
-        <dl className="flex flex-col gap-2 text-sm">{rows}</dl>
+        <dl className="flex flex-col gap-3 text-sm">
+          {total}
+          <div className="border-t border-border pt-3">{payment}</div>
+        </dl>
       </div>
       <ReceiptEdge direction="down" shadow />
     </div>
   );
 }
 
-function ReceiptRow({ label, value }: { label: ReactNode; value: ReactNode }) {
+function ReceiptRow({
+  label,
+  value,
+  emphasis = false,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  /** The slip's total: its label in the text colour, its amount larger. */
+  emphasis?: boolean;
+}) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+      <dt
+        className={cn(
+          emphasis ? "font-medium text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "tabular-nums",
+          emphasis ? "text-lg font-semibold" : "font-medium",
+        )}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -417,21 +460,27 @@ interface DetailItem {
   key: string;
   label: ReactNode;
   value: ReactNode;
-  /** Spans both columns. */
+  /** Spans the whole row. */
   wide?: boolean;
+  /** Spans the whole row on a phone only: an odd one out of two. */
+  wideOnPhone?: boolean;
 }
 
-/** Label over value, two to a row; every row the same height. */
+/** Label over value: four to a row from md, two on a phone. */
 function DetailList({ items }: { items: DetailItem[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
       {items.map((item) => (
         <div
           key={item.key}
-          className={cn("min-w-0", item.wide && "col-span-2")}
+          className={cn(
+            "min-w-0",
+            item.wide && "col-span-2 md:col-span-4",
+            item.wideOnPhone && "col-span-2 md:col-span-1",
+          )}
         >
           <dt className="text-xs text-muted-foreground">{item.label}</dt>
-          <dd className="mt-0.5 flex min-h-6 items-center text-sm font-medium tabular-nums wrap-anywhere">
+          <dd className="mt-0.5 flex items-center text-sm font-medium tabular-nums wrap-anywhere">
             {item.value}
           </dd>
         </div>
@@ -440,44 +489,60 @@ function DetailList({ items }: { items: DetailItem[] }) {
   );
 }
 
+/** Who paid: the whole card links to their account. */
 function PaidByFrame({
-  avatar,
   name,
   meta,
+  action,
   link,
 }: {
-  avatar: ReactNode;
   name: ReactNode;
   meta: ReactNode;
-  link: ReactNode;
+  action: ReactNode;
+  /** The account's link, rendered as the card; a plain card without it. */
+  link?: ReactElement;
 }) {
   return (
-    <>
-      <div className="flex items-center gap-3">
-        {avatar}
-        <div className="flex min-w-0 flex-col">
-          {name}
-          {meta}
-        </div>
-      </div>
-      <div className="mt-1 flex">{link}</div>
-    </>
+    <Item
+      variant="outline"
+      size="sm"
+      className="bg-background shadow-xs"
+      render={link}
+    >
+      <ItemContent className="min-w-0 gap-0">
+        <ItemTitle className="leading-5">{name}</ItemTitle>
+        <ItemDescription className="leading-5">{meta}</ItemDescription>
+      </ItemContent>
+      <ItemActions>{action}</ItemActions>
+    </Item>
   );
 }
 
 function TimelineFrame({
   events,
 }: {
-  events: { key: string; label: ReactNode; meta: ReactNode }[];
+  events: { key: string; dot: string; label: ReactNode; meta: ReactNode }[];
 }) {
   return (
-    <ol className="flex flex-col gap-3 text-sm">
-      {events.map((event) => (
-        <li key={event.key} className="flex flex-col">
-          {event.label}
-          {event.meta}
-        </li>
-      ))}
+    <ol className="flex flex-col text-sm">
+      {events.map((event, index) => {
+        const last = index === events.length - 1;
+        return (
+          <li key={event.key} className="flex gap-3">
+            {/* The dot sits on the label's line; the rail runs to the next. */}
+            <div className="flex flex-col items-center" aria-hidden="true">
+              <span
+                className={cn("mt-1.5 size-2 shrink-0 rounded-full", event.dot)}
+              />
+              {!last && <span className="mt-1.5 w-px flex-1 bg-border" />}
+            </div>
+            <div className={cn("flex min-w-0 flex-col", !last && "pb-4")}>
+              {event.label}
+              {event.meta}
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -517,6 +582,18 @@ function PaymentHeader({
   menu: ReactNode;
 }) {
   const { t } = useTranslation();
+  const invoice = payment.target_invoice;
+  // View invoice sits in the arrow's menu; with it closed, V still opens it.
+  useShortcutFallback(
+    "view-invoice",
+    invoice
+      ? () =>
+          navigate({
+            to: "/facility/$facilityId/billing/invoices/$invoiceId",
+            params: { facilityId, invoiceId: invoice.id },
+          })
+      : undefined,
+  );
   const eyebrow = [
     ...typeLabels(payment, t),
     t(PAYMENT_RECONCILIATION_METHOD_MAP[payment.method]),
@@ -532,6 +609,11 @@ function PaymentHeader({
           <Badge variant={PAYMENT_RECONCILIATION_STATUS_COLORS[payment.status]}>
             {t(payment.status)}
           </Badge>
+          <Badge
+            variant={PAYMENT_RECONCILIATION_OUTCOME_COLORS[payment.outcome]}
+          >
+            {t(payment.outcome)}
+          </Badge>
         </>
       }
       amount={
@@ -541,37 +623,69 @@ function PaymentHeader({
         />
       }
       date={
-        payment.payment_datetime && (
-          <p className="text-sm text-muted-foreground tabular-nums">
-            <time dateTime={payment.payment_datetime}>
-              {formatDateTime(payment.payment_datetime, DATE_TIME)}
-            </time>
-          </p>
-        )
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
+          {payment.payment_datetime && (
+            <>
+              <time dateTime={payment.payment_datetime}>
+                {formatDateTime(payment.payment_datetime, DATE_TIME)}
+              </time>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          <span className="sr-only">{t("payment_id")}</span>
+          <PaymentId id={payment.id} />
+        </p>
       }
       actions={
         <>
-          {payment.target_invoice && (
+          {/* Print receipt; its arrow holds the invoice's own actions. */}
+          <ButtonGroup className="flex-1 lg:flex-none">
             <ButtonLink
-              variant="outline"
+              ref={printRef}
+              variant="secondary"
               className="flex-1 lg:flex-none"
-              to="/facility/$facilityId/billing/invoices/$invoiceId"
-              params={{ facilityId, invoiceId: payment.target_invoice.id }}
+              to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
+              params={{ facilityId, paymentReconciliationId: payment.id }}
             >
-              {t("view_invoice")}
-              <ShortcutBadge actionId="view-invoice" />
+              {t("print_receipt")}
+              <ShortcutBadge actionId="print-payment-receipt" />
             </ButtonLink>
-          )}
-          <ButtonLink
-            ref={printRef}
-            variant="primary"
-            className="flex-1 lg:flex-none"
-            to="/facility/$facilityId/billing/payments/$paymentReconciliationId/print"
-            params={{ facilityId, paymentReconciliationId: payment.id }}
-          >
-            {t("print_receipt")}
-            <ShortcutBadge actionId="print-payment-receipt" variant="primary" />
-          </ButtonLink>
+            {invoice && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    aria-label={t("invoice_options")}
+                  >
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <Link
+                      to="/facility/$facilityId/billing/invoices/$invoiceId"
+                      params={{ facilityId, invoiceId: invoice.id }}
+                    >
+                      {t("view_invoice")}
+                      <ShortcutBadge
+                        actionId="view-invoice"
+                        className="ms-auto"
+                      />
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link
+                      to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+                      params={{ facilityId, invoiceId: invoice.id }}
+                    >
+                      {t("print_invoice")}
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </ButtonGroup>
           {menu}
         </>
       }
@@ -626,33 +740,31 @@ function PaymentBody({
     </Alert>
   ) : null;
 
-  const halfItems: DetailItem[] = [
-    {
+  // Optional fields show only when the payment has them: a cash payment never
+  // has a reference number, and either may have been left blank.
+  const halfItems: DetailItem[] = [];
+  if (payment.reference_number) {
+    halfItems.push({
       key: "reference",
       label: t("reference_number"),
-      value: payment.reference_number || "—",
-    },
-    {
+      value: payment.reference_number,
+    });
+  }
+  if (payment.location?.name) {
+    halfItems.push({
       key: "location",
       label: t("received_at"),
-      value: payment.location?.name || "—",
-    },
+      value: payment.location.name,
+    });
+  }
+  halfItems.push(
     { key: "kind", label: t("kind"), value: humanize(payment.kind) },
     {
       key: "issuer",
       label: t("issuer_type"),
       value: humanize(payment.issuer_type),
     },
-    {
-      key: "outcome",
-      label: t("outcome"),
-      value: (
-        <Badge variant={PAYMENT_RECONCILIATION_OUTCOME_COLORS[payment.outcome]}>
-          {t(payment.outcome)}
-        </Badge>
-      ),
-    },
-  ];
+  );
   if (payment.authorization) {
     halfItems.push({
       key: "authorization",
@@ -682,8 +794,10 @@ function PaymentBody({
       value: <MonetaryDisplay amount={payment.returned_amount} />,
     });
   }
-  // Two to a row: an odd one out takes the whole row.
-  if (halfItems.length % 2 === 1) halfItems[halfItems.length - 1].wide = true;
+  // Two to a row on a phone: an odd one out takes the whole row.
+  if (halfItems.length % 2 === 1) {
+    halfItems[halfItems.length - 1].wideOnPhone = true;
+  }
 
   const items: DetailItem[] = [...halfItems];
   if (payment.note && !noteIsTransferLink) {
@@ -694,12 +808,6 @@ function PaymentBody({
       wide: true,
     });
   }
-  items.push({
-    key: "id",
-    label: t("payment_id"),
-    value: <PaymentId id={payment.id} />,
-    wide: true,
-  });
 
   return (
     <BodyFrame
@@ -712,20 +820,41 @@ function PaymentBody({
               heading={t("applied_to_invoice")}
             >
               <ReceiptFrame
-                top={
+                title={
                   <>
-                    <ButtonLink
-                      variant="link"
-                      className="hit-area-y-3 h-auto min-w-0 px-0 tabular-nums"
-                      to="/facility/$facilityId/billing/invoices/$invoiceId"
-                      params={{ facilityId, invoiceId: invoice.id }}
-                    >
-                      <span className="truncate">{invoice.number}</span>
-                    </ButtonLink>
+                    <span className="text-base font-semibold tabular-nums">
+                      {invoice.number}
+                    </span>
                     <Badge variant={INVOICE_STATUS_COLORS[invoice.status]}>
                       {t(invoice.status)}
                     </Badge>
                   </>
+                }
+                actions={
+                  <ButtonGroup>
+                    <TooltipLabel label={t("view_invoice")}>
+                      <ButtonLink
+                        variant="outline"
+                        size="icon"
+                        aria-label={t("view_invoice")}
+                        to="/facility/$facilityId/billing/invoices/$invoiceId"
+                        params={{ facilityId, invoiceId: invoice.id }}
+                      >
+                        <Eye aria-hidden="true" />
+                      </ButtonLink>
+                    </TooltipLabel>
+                    <TooltipLabel label={t("print_invoice")}>
+                      <ButtonLink
+                        variant="outline"
+                        size="icon"
+                        aria-label={t("print_invoice")}
+                        to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+                        params={{ facilityId, invoiceId: invoice.id }}
+                      >
+                        <Printer aria-hidden="true" />
+                      </ButtonLink>
+                    </TooltipLabel>
+                  </ButtonGroup>
                 }
                 issued={
                   invoice.issue_date && (
@@ -736,19 +865,20 @@ function PaymentBody({
                     </p>
                   )
                 }
-                rows={
-                  <>
-                    <ReceiptRow
-                      label={t("invoice_total")}
-                      value={<MonetaryDisplay amount={invoice.total_gross} />}
-                    />
-                    <ReceiptRow
-                      label={t(
-                        payment.is_credit_note ? "this_refund" : "this_payment",
-                      )}
-                      value={<MonetaryDisplay amount={payment.amount} />}
-                    />
-                  </>
+                total={
+                  <ReceiptRow
+                    label={t("invoice_total")}
+                    value={<MonetaryDisplay amount={invoice.total_gross} />}
+                  />
+                }
+                payment={
+                  <ReceiptRow
+                    emphasis
+                    label={t(
+                      payment.is_credit_note ? "this_refund" : "this_payment",
+                    )}
+                    value={<MonetaryDisplay amount={payment.amount} />}
+                  />
                 }
               />
             </SectionFrame>
@@ -772,30 +902,30 @@ function PaymentBody({
           {patient && (
             <SectionFrame id={`${id}-paid-by`} heading={t("paid_by")}>
               <PaidByFrame
-                avatar={
-                  <Avatar size="lg">
-                    <AvatarFallback>{initials(patient.name)}</AvatarFallback>
-                  </Avatar>
-                }
-                name={
-                  <p className="truncate text-sm font-medium">{patient.name}</p>
-                }
+                name={<span className="truncate">{patient.name}</span>}
                 meta={
-                  <p className="text-sm text-muted-foreground tabular-nums">
+                  <span className="tabular-nums">
                     <PatientAge patient={patient} />
                     {patient.gender && <> · {t(`GENDER__${patient.gender}`)}</>}
-                  </p>
+                  </span>
+                }
+                action={
+                  <>
+                    <span className="text-muted-foreground">
+                      {t("account")}
+                    </span>
+                    <ShortcutBadge actionId="view-account" />
+                    <ChevronRight
+                      className="size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </>
                 }
                 link={
-                  <ButtonLink
-                    variant="link"
-                    className="px-0"
+                  <Link
                     to="/facility/$facilityId/billing/account/$accountId"
                     params={{ facilityId, accountId: payment.account.id }}
-                  >
-                    {t("view_account")}
-                    <ShortcutBadge actionId="view-account" />
-                  </ButtonLink>
+                  />
                 }
               />
             </SectionFrame>
@@ -862,6 +992,22 @@ function TransferAccounts({
   );
 }
 
+/** A label in a tooltip, for an icon-only control named by `aria-label`. */
+function TooltipLabel({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactElement;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function PaymentId({ id }: { id: string }) {
   const { t } = useTranslation();
   const copy = async () => {
@@ -883,7 +1029,7 @@ function PaymentId({ id }: { id: string }) {
         <TooltipContent className="font-mono">{id}</TooltipContent>
       </Tooltip>
       <span className="sr-only">{id}</span>
-      {/* 32px, inside the row's 24px line; 44px to hit. */}
+      {/* 32px, inside its 24px line; 44px to hit. */}
       <Button
         type="button"
         variant="ghost"
@@ -900,6 +1046,8 @@ function PaymentId({ id }: { id: string }) {
 
 interface TimelineEvent {
   key: string;
+  /** The dot's colour. */
+  dot: string;
   label: string;
   by: UserReadMinimal;
   at: string;
@@ -918,6 +1066,7 @@ function PaymentTimeline({ payment }: { payment: PaymentReconciliationRead }) {
   if (isVoid(payment.status)) {
     events.push({
       key: "status",
+      dot: "bg-destructive",
       label: t(payment.status),
       by: payment.updated_by,
       at: payment.modified_date,
@@ -925,6 +1074,7 @@ function PaymentTimeline({ payment }: { payment: PaymentReconciliationRead }) {
   } else if (changedAfterCreation) {
     events.push({
       key: "modified",
+      dot: "bg-muted-foreground",
       label: t("last_modified"),
       by: payment.updated_by,
       at: payment.modified_date,
@@ -932,6 +1082,7 @@ function PaymentTimeline({ payment }: { payment: PaymentReconciliationRead }) {
   }
   events.push({
     key: "recorded",
+    dot: "bg-primary",
     label: t("payment_recorded"),
     by: payment.created_by,
     at: payment.created_date,
@@ -941,6 +1092,7 @@ function PaymentTimeline({ payment }: { payment: PaymentReconciliationRead }) {
     <TimelineFrame
       events={events.map((event) => ({
         key: event.key,
+        dot: event.dot,
         label: <p className="font-medium">{event.label}</p>,
         meta: (
           <p className="text-muted-foreground tabular-nums">
@@ -968,22 +1120,25 @@ function TextLine({ className }: { className: string }) {
 }
 
 function PaymentSkeleton() {
-  const detail = (key: string, wide = false): DetailItem => ({
+  const detail = (key: string): DetailItem => ({
     key,
     label: <Skeleton className="h-4 w-20" />,
-    value: <Skeleton className="h-4 w-28" />,
-    wide,
+    value: <TextLine className="w-28" />,
   });
   return (
     <div className="contents" aria-hidden="true">
       <HeaderFrame
-        eyebrow={<Skeleton className="h-6 w-52" />}
+        eyebrow={<Skeleton className="h-6 w-72" />}
         amount={<Skeleton className="h-9 w-40" />}
-        date={<TextLine className="w-36" />}
+        date={
+          // The copy button makes the line 24px.
+          <span className="flex h-6 items-center">
+            <Skeleton className="h-3.5 w-64" />
+          </span>
+        }
         actions={
           <>
-            <Skeleton className="h-12 flex-1 md:h-10 lg:w-35.5 lg:flex-none" />
-            <Skeleton className="h-12 flex-1 md:h-10 lg:w-36 lg:flex-none" />
+            <Skeleton className="h-12 flex-1 md:h-10 lg:w-46 lg:flex-none" />
             <Skeleton className="size-12 md:size-10" />
           </>
         }
@@ -993,24 +1148,31 @@ function PaymentSkeleton() {
           <>
             <SectionFrame heading={<TextLine className="w-32" />}>
               <ReceiptFrame
-                top={
+                title={
                   <>
-                    <Skeleton className="h-5 w-32" />
+                    <span className="flex h-6 items-center">
+                      <Skeleton className="h-4 w-32" />
+                    </span>
                     <Skeleton className="h-6 w-20" />
                   </>
                 }
+                actions={<Skeleton className="h-12 w-24 md:h-10 md:w-20" />}
                 issued={<TextLine className="w-32" />}
-                rows={
-                  <>
-                    <ReceiptRow
-                      label={<TextLine className="w-24" />}
-                      value={<TextLine className="w-20" />}
-                    />
-                    <ReceiptRow
-                      label={<TextLine className="w-24" />}
-                      value={<TextLine className="w-20" />}
-                    />
-                  </>
+                total={
+                  <ReceiptRow
+                    label={<TextLine className="w-24" />}
+                    value={<TextLine className="w-20" />}
+                  />
+                }
+                payment={
+                  <ReceiptRow
+                    label={<TextLine className="w-24" />}
+                    value={
+                      <span className="flex h-7 items-center">
+                        <Skeleton className="h-5 w-24" />
+                      </span>
+                    }
+                  />
                 }
               />
             </SectionFrame>
@@ -1021,8 +1183,6 @@ function PaymentSkeleton() {
                   detail("location"),
                   detail("kind"),
                   detail("issuer"),
-                  detail("outcome", true),
-                  detail("id", true),
                 ]}
               />
             </SectionFrame>
@@ -1032,14 +1192,9 @@ function PaymentSkeleton() {
           <>
             <SectionFrame heading={<TextLine className="w-16" />}>
               <PaidByFrame
-                avatar={<Skeleton className="size-10 rounded-full" />}
                 name={<TextLine className="w-36" />}
                 meta={<TextLine className="w-24" />}
-                link={
-                  <span className="flex h-12 items-center md:h-10">
-                    <Skeleton className="h-4 w-24" />
-                  </span>
-                }
+                action={<TextLine className="w-24" />}
               />
             </SectionFrame>
             <SectionFrame heading={<TextLine className="w-32" />}>
@@ -1047,6 +1202,7 @@ function PaymentSkeleton() {
                 events={[
                   {
                     key: "recorded",
+                    dot: "bg-muted",
                     label: <TextLine className="w-32" />,
                     meta: <TextLine className="w-48" />,
                   },
