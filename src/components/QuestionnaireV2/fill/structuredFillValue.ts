@@ -256,10 +256,17 @@ export function coerceStructuredFillValue(
   }
 
   try {
-    const errors =
-      (mergeRows && data.length === 0) || type === "medication_request"
+    const validationErrors =
+      mergeRows && data.length === 0
         ? []
         : (definition.validate?.(data, question.id, !!question.required) ?? []);
+    // A supplied prescription may omit dose and frequency; submit still requires them.
+    const errors =
+      type === "medication_request"
+        ? validationErrors.filter(
+            (error) => !/\.(dose|frequency)$/.test(error.field_key ?? ""),
+          )
+        : validationErrors;
     if (errors.length) {
       return fail(
         errors
