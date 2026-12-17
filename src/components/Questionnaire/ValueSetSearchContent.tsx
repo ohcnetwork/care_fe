@@ -1,10 +1,11 @@
 import { Spinner } from "@/components/ui/spinner";
-import { Star } from "lucide-react";
+import { Command as CommandPrimitive } from "cmdk";
+import { Star, XIcon } from "lucide-react";
 import {
-  Fragment,
   useId,
   useLayoutEffect,
   useRef,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -22,9 +23,20 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  drawerList,
+  drawerListGroup,
+  drawerListHeader,
+  popoverList,
+  popoverListAction,
+  popoverListGroup,
+  popoverListHeader,
+  popoverListItem,
+  popoverListItemWithAction,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { ValueSetVariantChooser } from "@/components/Questionnaire/ValueSetVariantChooser";
@@ -111,6 +123,16 @@ interface Props {
   search: string;
   onSearchChange: (value: string) => void;
   title?: string;
+  /**
+   * Shown in a drawer: a close button beside the title, to leave without
+   * picking, not only by swiping the drawer down.
+   */
+  onClose?: () => void;
+  /**
+   * The picker's value: listed first, under Selected, with a check, so a
+   * single choice shows what it holds. Not listed again below.
+   */
+  selected?: Code | null;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
   /** Ctrl+D (⌘D) stars the highlighted option, with a footer hint, where the
@@ -129,6 +151,23 @@ interface Props {
   /** An action at the end of the footer, after the keyboard hints (Clear,
    *  say). On mobile, where there are no hints, it sits alone in the footer. */
   footerAction?: ReactNode;
+  /** False holds every request, e.g. while a search field's list is closed.
+   *  Defaults to true. */
+  active?: boolean;
+  /** Desktop combobox: the search input lives apart from the list, e.g. in
+   *  the page with the list in a popover anchored to it. Both stay inside
+   *  this Command, so the arrow keys and Enter in the input drive the list. */
+  split?: {
+    /** Places the search input: a bare input bound to the list, for a field
+     *  of the caller's to frame. */
+    renderInput: (input: ReactNode) => ReactNode;
+    /** Places the list and its footer. */
+    renderBody: (body: ReactNode) => ReactNode;
+    inputProps?: Omit<
+      ComponentProps<typeof CommandPrimitive.Input>,
+      "value" | "onValueChange" | "ref"
+    >;
+  };
 }
 
 interface ItemProps {
@@ -140,6 +179,8 @@ interface ItemProps {
   showCode: boolean;
   search: string;
   added: boolean;
+  /** The picker's value: ends in a check. */
+  checked?: boolean;
 }
 
 const Item = ({
@@ -151,6 +192,7 @@ const Item = ({
   showCode,
   search,
   added,
+  checked = false,
 }: ItemProps) => {
   const { t } = useTranslation();
   const id = useId();
@@ -158,7 +200,11 @@ const Item = ({
   // Named by its label alone, so finding an option by name doesn't depend on
   // whether its code or "Already added" shows; those describe it instead.
   const labelIds = [`${id}-name`, secondary && `${id}-secondary`];
-  const descriptionIds = [showCode && `${id}-code`, added && `${id}-added`];
+  const descriptionIds = [
+    showCode && `${id}-code`,
+    added && `${id}-added`,
+    checked && `${id}-checked`,
+  ];
 
   return (
     // As the medicine picker's rows: the star sits at the end of its row,
@@ -170,10 +216,17 @@ const Item = ({
         onSelect={onSelect}
         aria-labelledby={labelIds.filter(Boolean).join(" ")}
         aria-describedby={descriptionIds.filter(Boolean).join(" ") || undefined}
-        // CommandItem ends in a check for checked items, which this list never
-        // marks; hidden, it would leave a gap after the badge. The end keeps
-        // room for the star (pr, to override the item's own padding).
-        className="min-w-0 flex-1 cursor-pointer gap-3 py-1.5 pr-12 [&>svg:last-child]:hidden"
+        data-checked={checked || undefined}
+        // CommandItem ends in a check, shown for the picker's value only;
+        // hidden otherwise, it would leave a gap after the badge.
+        className={cn(
+          popoverListItem,
+          popoverListItemWithAction,
+          "min-w-0 flex-1 cursor-pointer",
+          checked
+            ? "bg-primary/5 [&>svg:last-child]:size-5 [&>svg:last-child]:text-primary"
+            : "[&>svg:last-child]:hidden",
+        )}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={`${id}-name`} className="font-medium">
@@ -196,6 +249,11 @@ const Item = ({
             </span>
           )}
         </span>
+        {checked && (
+          <span id={`${id}-checked`} className="sr-only">
+            {t("selected")}
+          </span>
+        )}
         {added && (
           <Badge
             id={`${id}-added`}
@@ -210,7 +268,7 @@ const Item = ({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         aria-label={t(
           isFavourite ? "remove_from_favorites" : "add_to_favorites",
         )}
@@ -226,7 +284,10 @@ const Item = ({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
-        className="absolute end-1 text-muted-foreground hover:text-foreground"
+        className={cn(
+          popoverListAction,
+          "text-muted-foreground hover:text-foreground",
+        )}
       >
         <Star className={cn(isFavourite && "fill-current text-warning-500")} />
       </Button>
@@ -236,13 +297,7 @@ const Item = ({
 
 /** A group's name. */
 function GroupLabel({ children }: { children: string }) {
-  return (
-    <div className="flex min-h-8 items-center px-2">
-      <span className="text-xs font-medium text-muted-foreground">
-        {children}
-      </span>
-    </div>
-  );
+  return <div className={popoverListLabel}>{children}</div>;
 }
 
 export default function ValueSetSearchContent({
@@ -256,12 +311,16 @@ export default function ValueSetSearchContent({
   onSearchChange,
   placeholder,
   title,
+  onClose,
+  selected,
   inputRef,
   starShortcut = true,
   addedCodes,
   enterHintKey,
   compactList = false,
   footerAction,
+  active = true,
+  split,
 }: Props) {
   const { t } = useTranslation();
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -277,6 +336,7 @@ export default function ValueSetSearchContent({
     count,
     search,
     searchPostFix,
+    enabled: active,
   });
 
   const {
@@ -293,6 +353,7 @@ export default function ValueSetSearchContent({
     pinnedValuesetId,
     facilityId,
     valuesetId,
+    enabled: active,
   });
 
   const searchResults = searchQuery.data?.results || [];
@@ -302,10 +363,21 @@ export default function ValueSetSearchContent({
     option.code?.toLowerCase().includes(searchLower);
   const favouriteCodes = new Set(favouritesQuery.data?.map(({ code }) => code));
 
-  // One list in three groups: starred, recently used, then the value set's
-  // results. An option shows once, in the first group it belongs to.
-  const favourites = (favouritesQuery.data ?? []).filter(matchesSearch);
-  const seenCodes = new Set(favourites.map(({ code }) => code));
+  // One list in groups: the picker's value, starred, recently used, then
+  // the value set's results. An option shows once, in the first group it
+  // belongs to. The value stays on top while the search still finds it.
+  const chosen =
+    selected?.code &&
+    (!search || matchesSearch({ ...selected, designation: [] }))
+      ? { ...selected, designation: [] }
+      : undefined;
+  const favourites = (favouritesQuery.data ?? []).filter(
+    (option) => matchesSearch(option) && option.code !== chosen?.code,
+  );
+  const seenCodes = new Set([
+    ...favourites.map(({ code }) => code),
+    ...(chosen ? [chosen.code] : []),
+  ]);
   const takeUnseen = (options: CodeConceptMinimal[]) =>
     options.filter((option) => {
       if (seenCodes.has(option.code)) return false;
@@ -324,6 +396,7 @@ export default function ValueSetSearchContent({
     if (favouriteCodes.has(option.code)) setItemToRemove(option);
     else addFavouriteMutation.mutate(option);
   };
+  const listRef = useRef<HTMLDivElement>(null);
   // Ctrl+D (⌘D) stars the highlighted option, never Shift+Enter: Enter
   // picks. Only where the user can star: the hint says so too.
   const canStar = starShortcut && canMutatePreferences;
@@ -331,10 +404,13 @@ export default function ValueSetSearchContent({
     if (!canStar || !isStarShortcut(event)) return;
     // Not the browser's bookmark.
     event.preventDefault();
-    const code = event.currentTarget.querySelector<HTMLElement>(
+    // The list, not the Command: split, it renders in a popover's portal,
+    // outside the Command's own DOM.
+    const code = listRef.current?.querySelector<HTMLElement>(
       '[data-slot="command-item"][data-selected="true"]',
     )?.dataset.code;
     const option = [
+      ...(chosen ? [chosen] : []),
       ...(favouritesQuery.data ?? []),
       ...resultsWithRecents,
     ].find((candidate) => candidate.code === code);
@@ -361,9 +437,29 @@ export default function ValueSetSearchContent({
     onFavourite: () => handleFavourite(option),
     isFavourite: favouriteCodes.has(option.code),
   });
+  // In a drawer, a group's border spans the drawer.
+  const groupClassName = isMobile ? drawerListGroup : popoverListGroup;
   const groups = [
+    chosen && (
+      <CommandGroup
+        key="selected"
+        className={groupClassName}
+        data-testid="valueset-selected"
+      >
+        <GroupLabel>{t("selected")}</GroupLabel>
+        <Item
+          {...itemProps(chosen)}
+          checked
+          onSelect={() => handleSelect(chosen, false)}
+        />
+      </CommandGroup>
+    ),
     favourites.length > 0 && (
-      <CommandGroup key="starred" data-testid="valueset-starred">
+      <CommandGroup
+        key="starred"
+        className={groupClassName}
+        data-testid="valueset-starred"
+      >
         <GroupLabel>{t("starred")}</GroupLabel>
         {favourites.map((option) => (
           <Item
@@ -375,7 +471,11 @@ export default function ValueSetSearchContent({
       </CommandGroup>
     ),
     recents.length > 0 && (
-      <CommandGroup key="recent" data-testid="valueset-search-results">
+      <CommandGroup
+        key="recent"
+        className={groupClassName}
+        data-testid="valueset-search-results"
+      >
         <GroupLabel>{t("recently_used")}</GroupLabel>
         {recents.map((option) => (
           <Item
@@ -397,7 +497,11 @@ export default function ValueSetSearchContent({
       </div>
     ) : (
       results.length > 0 && (
-        <CommandGroup key="results" data-testid="valueset-search-results">
+        <CommandGroup
+          key="results"
+          className={groupClassName}
+          data-testid="valueset-search-results"
+        >
           <GroupLabel>{t("results")}</GroupLabel>
           {results.map((option) => (
             <Item
@@ -415,11 +519,11 @@ export default function ValueSetSearchContent({
   // While the picker is open the desktop list keeps its tallest height:
   // shrinking with fewer results would let the popover flip above, below or
   // beside its field as you type. The list also grows inside cmdk, without
-  // a render here, so it is watched. Each opening mounts this afresh.
-  const listRef = useRef<HTMLDivElement>(null);
+  // a render here, so it is watched. Each opening mounts this afresh (a
+  // split list mounts with its popover, so `active` reruns this then).
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list || isMobile) return;
+    if (!list || isMobile || !active) return;
     let tallest = 0;
     const hold = () => {
       const height = list.offsetHeight;
@@ -442,35 +546,15 @@ export default function ValueSetSearchContent({
       observer.disconnect();
       window.removeEventListener("resize", release);
     };
-  }, [isMobile]);
+  }, [isMobile, active]);
 
-  return (
-    <Command
-      // Names the search field; its placeholder alone would not.
-      label={placeholder}
-      filter={() => 1}
-      onKeyDown={handleStarShortcut}
-      className="min-h-0"
-    >
-      {title && (
-        <div className="border-b border-border p-2 md:hidden">
-          <h3 className="text-base font-semibold">{title}</h3>
-        </div>
-      )}
-      <div className="border-b shadow-2xs">
-        <CommandInput
-          ref={inputRef}
-          placeholder={placeholder}
-          onValueChange={onSearchChange}
-          value={search}
-          autoFocus={!isMobile}
-          aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
-        />
-      </div>
+  const body = (
+    <>
       <CommandList
         ref={listRef}
         className={cn(
-          "overflow-y-auto p-1",
+          popoverList,
+          isMobile && drawerList,
           // As tall as its options, up to 24rem (16rem compact), and less
           // when the popover has less room (it is capped at the space left
           // on screen).
@@ -484,12 +568,8 @@ export default function ValueSetSearchContent({
             <p className="p-4 text-sm text-gray-500">{t("no_results_found")}</p>
           </CommandEmpty>
         )}
-        {groups.map((group, index) => (
-          <Fragment key={index}>
-            {index > 0 && <CommandSeparator alwaysRender className="my-1" />}
-            {group}
-          </Fragment>
-        ))}
+        {/* Each group after the first starts with a border. */}
+        {groups}
       </CommandList>
 
       {(showFooter || footerAction) && (
@@ -534,6 +614,79 @@ export default function ValueSetSearchContent({
           facilityId={facilityId}
           current={resolveQuery.data?.valueset}
         />
+      )}
+    </>
+  );
+
+  return (
+    <Command
+      // Names the search field; its placeholder alone would not.
+      label={placeholder}
+      filter={() => 1}
+      onKeyDown={handleStarShortcut}
+      // Split, the Command only holds the input in the page: no surface.
+      className={cn("min-h-0", split && "overflow-visible bg-transparent")}
+    >
+      {split ? (
+        <>
+          {split.renderInput(
+            <CommandPrimitive.Input
+              ref={inputRef}
+              placeholder={placeholder}
+              value={search}
+              onValueChange={onSearchChange}
+              aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
+              {...split.inputProps}
+              className={cn(
+                // Bare: the field around it draws the border and focus ring.
+                // text-sm overrides the forms plugin's 1rem on text inputs.
+                // Touch screens keep 16px: iOS Safari zooms into a smaller
+                // field on focus (an iPhone in landscape is past md).
+                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm pointer-coarse:text-base shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
+                split.inputProps?.className,
+              )}
+            />,
+          )}
+          {split.renderBody(body)}
+        </>
+      ) : (
+        <>
+          {(title || onClose) && (
+            <div
+              className={cn(
+                "flex border-b border-border md:hidden",
+                drawerListHeader,
+              )}
+            >
+              <h3 className="min-w-0 flex-1 text-base font-semibold">
+                {title}
+              </h3>
+              {onClose && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("close")}
+                  onClick={onClose}
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+          )}
+          <div className={popoverListHeader}>
+            <CommandInput
+              wrapperClassName="p-0 md:p-0"
+              ref={inputRef}
+              placeholder={placeholder}
+              onValueChange={onSearchChange}
+              value={search}
+              autoFocus={!isMobile}
+              aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
+            />
+          </div>
+          {body}
+        </>
       )}
 
       {/* Individual Item Removal Confirmation */}

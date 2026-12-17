@@ -105,7 +105,9 @@ export function SectionCard({
     <div
       data-question-id={question.id}
       className={cn(
-        "overflow-hidden rounded-md border border-border bg-background",
+        // clip, not hidden: hidden makes a scroll container, which would hold
+        // a sticky add bar (StickyAddBar) inside this card.
+        "overflow-clip rounded-md border border-border bg-background",
         decorationClasses,
       )}
     >

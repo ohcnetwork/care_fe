@@ -8,12 +8,13 @@ import {
   ChevronRight,
   ChevronUp,
   Lock,
-  Search,
+  Plus,
 } from "lucide-react";
 import {
   type ComponentProps,
   Fragment,
   type ReactNode,
+  useEffect,
   useId,
   useState,
 } from "react";
@@ -43,41 +44,50 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
+import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import {
+  drawerList,
+  drawerListGroup,
+  drawerListHeader,
+  drawerListRow,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 
 import { dateQueryString, parseLocalDate } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
 import { Code, isCodePresent } from "@/types/base/code/code";
-import {
-  DIAGNOSIS_VERIFICATION_STATUS,
-  DiagnosisRequest,
-  DiagnosisSeverity,
-} from "@/types/emr/diagnosis/diagnosis";
 
-import { AddDiagnosisTrigger } from "./AddDiagnosisTrigger";
-import { DiagnosisActionsMenu } from "./DiagnosisActionsMenu";
+import { AddConditionTrigger } from "./AddConditionTrigger";
+import { ConditionActionsMenu } from "./ConditionActionsMenu";
 import { OnsetDatePanel } from "./OnsetDatePanel";
 import {
-  DIAGNOSIS_SEVERITY_ORDER,
-  DIAGNOSIS_STATUS_GROUPS,
-  DIAGNOSIS_STATUS_TONE,
-  diagnosisKey,
+  CONDITION_KINDS,
+  CONDITION_SEVERITY_ORDER,
+  CONDITION_STATUS_GROUPS,
+  CONDITION_STATUS_TONE,
+  CONDITION_VERIFICATION_ORDER,
+  ConditionKind,
+  ConditionRequest,
+  ConditionSeverity,
+  ConditionUpdate,
+  conditionKey,
   formatOnsetDate,
+  newConditionKey,
   onsetDate,
-} from "./diagnosisDisplay";
+} from "./conditionDisplay";
 
 type Picker = "status" | "verification" | "onset";
 
-/** The status picker's groups: still present, then no longer present. */
-
-interface DiagnosisQuestionMobileProps {
-  diagnoses: DiagnosisRequest[];
+interface ConditionQuestionMobileProps {
+  kind: ConditionKind;
+  conditions: ConditionRequest[];
   rowDisabled: (index: number) => boolean;
   disabled?: boolean;
-  /** Key of the diagnosis shown in the card drawer, or null when closed. */
+  /** Key of the row shown in the card drawer, or null when closed. */
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
-  onUpdate: (index: number, updates: Partial<DiagnosisRequest>) => void;
+  onUpdate: (index: number, updates: ConditionUpdate) => void;
   onRemove: (index: number) => void;
   addPlaceholder: string;
   /** Shown beside the add field, at its end (the history button). */
@@ -87,11 +97,13 @@ interface DiagnosisQuestionMobileProps {
 }
 
 /**
- * Mobile diagnoses: a text-only list. Tapping one opens it as a full-height
- * bottom drawer card whose fields open their pickers as nested drawers.
+ * Mobile diagnoses or symptoms: a text-only list. Tapping one opens it as a
+ * full-height bottom drawer card whose fields open their pickers as nested
+ * drawers.
  */
-export function DiagnosisQuestionMobile({
-  diagnoses,
+export function ConditionQuestionMobile({
+  kind,
+  conditions,
   rowDisabled,
   disabled,
   openKey,
@@ -102,29 +114,53 @@ export function DiagnosisQuestionMobile({
   addAction,
   addedCodes,
   onAdd,
-}: DiagnosisQuestionMobileProps) {
+}: ConditionQuestionMobileProps) {
   const { t } = useTranslation();
-  // The card keeps its diagnosis until the drawer has slid away.
+  const copy = CONDITION_KINDS[kind];
+  // The card keeps its row until the drawer has slid away.
   const [cardKey, setCardKey] = useState(openKey);
   if (openKey && openKey !== cardKey) setCardKey(openKey);
-  const cardIndex = diagnoses.findIndex((d) => diagnosisKey(d) === cardKey);
+  const cardIndex = conditions.findIndex((c) => conditionKey(c) === cardKey);
+
+  // Rows added or changed while the drawer is open. They light up when it
+  // closes, to show the changes went into the form.
+  const [changedKeys, setChangedKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [highlightedKeys, setHighlightedKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const markChanged = (key: string) =>
+    setChangedKeys((keys) => (keys.has(key) ? keys : new Set(keys).add(key)));
+
+  useEffect(() => {
+    if (highlightedKeys.size === 0) return;
+    const timer = setTimeout(() => setHighlightedKeys(new Set()), 1500);
+    return () => clearTimeout(timer);
+  }, [highlightedKeys]);
+
+  const add = (code: Code) => {
+    markChanged(newConditionKey(code));
+    onAdd(code);
+  };
 
   return (
     <div className="flex flex-col gap-3">
-      {diagnoses.length > 0 && (
+      {conditions.length > 0 && (
         <div
           role="list"
-          aria-label={t("diagnoses")}
-          className="overflow-hidden rounded-xl border bg-card"
+          aria-label={t(copy.listLabel)}
+          className="overflow-hidden rounded-lg border bg-card"
         >
-          {diagnoses.map((diagnosis, index) => {
-            const key = diagnosisKey(diagnosis);
+          {conditions.map((condition, index) => {
+            const key = conditionKey(condition);
             return (
               <div role="listitem" key={key}>
-                {index > 0 && <Separator className="mx-4 w-auto" />}
-                <DiagnosisListRow
+                {index > 0 && <Separator className="w-auto" />}
+                <ConditionListRow
                   number={index + 1}
-                  diagnosis={diagnosis}
+                  condition={condition}
+                  highlighted={highlightedKeys.has(key)}
                   onOpen={() => onOpenKeyChange(key)}
                 />
               </div>
@@ -132,51 +168,67 @@ export function DiagnosisQuestionMobile({
           })}
         </div>
       )}
-      {diagnoses.length > 0 && (
+      {conditions.length > 0 && (
         <p className="-mt-1 px-1 text-sm text-muted-foreground">
-          {t("tap_diagnosis_to_edit")}
+          {t(copy.listHint)}
         </p>
       )}
 
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <AddDiagnosisSearch
-            placeholder={addPlaceholder}
-            addedCodes={addedCodes}
-            disabled={disabled}
-            onSelect={onAdd}
-          />
+      {/* With entries listed, the add field and history stay at the bottom
+          of the screen while the list scrolls past, as the medicine form's
+          add field. */}
+      <StickyAddBar sticky={conditions.length > 0}>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <AddConditionSearch
+              kind={kind}
+              placeholder={addPlaceholder}
+              addedCodes={addedCodes}
+              disabled={disabled}
+              onSelect={add}
+            />
+          </div>
+          {addAction}
         </div>
-        {addAction}
-      </div>
+      </StickyAddBar>
 
+      {/* Swiping down, "All diagnoses" ("All symptoms") and "Done" all close
+          it the same way: every change is already in the form, so none of
+          them discards. */}
       <Drawer
         open={!!openKey && cardIndex >= 0}
         onOpenChange={(open) => {
           if (!open) onOpenKeyChange(null);
         }}
         onOpenChangeComplete={(open) => {
-          if (!open) setCardKey(null);
+          if (open) return;
+          setCardKey(null);
+          setHighlightedKeys(changedKeys);
+          setChangedKeys(new Set());
         }}
       >
         <DrawerContent className="h-dvh">
           {cardIndex >= 0 && (
-            <DiagnosisCard
+            <ConditionCard
               key={cardKey}
-              diagnosis={diagnoses[cardIndex]}
+              kind={kind}
+              condition={conditions[cardIndex]}
               position={cardIndex + 1}
-              total={diagnoses.length}
+              total={conditions.length}
               onStep={(step) => {
-                const next = diagnoses[cardIndex + step];
-                if (next) onOpenKeyChange(diagnosisKey(next));
+                const next = conditions[cardIndex + step];
+                if (next) onOpenKeyChange(conditionKey(next));
               }}
               disabled={rowDisabled(cardIndex)}
               searchDisabled={disabled}
               addPlaceholder={addPlaceholder}
               addedCodes={addedCodes}
-              onAdd={onAdd}
+              onAdd={add}
               onClose={() => onOpenKeyChange(null)}
-              onUpdate={(updates) => onUpdate(cardIndex, updates)}
+              onUpdate={(updates) => {
+                if (cardKey) markChanged(cardKey);
+                onUpdate(cardIndex, updates);
+              }}
               onRemove={() => {
                 onOpenKeyChange(null);
                 onRemove(cardIndex);
@@ -189,35 +241,39 @@ export function DiagnosisQuestionMobile({
   );
 }
 
-function StatusLabel({ diagnosis }: { diagnosis: DiagnosisRequest }) {
+function StatusLabel({ condition }: { condition: ConditionRequest }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-1.5">
       <Indicator
         variant="outlined"
-        tone={DIAGNOSIS_STATUS_TONE[diagnosis.clinical_status]}
+        tone={CONDITION_STATUS_TONE[condition.clinical_status]}
       />
-      {t(diagnosis.clinical_status)}
+      {t(condition.clinical_status)}
     </span>
   );
 }
 
-function DiagnosisListRow({
+function ConditionListRow({
   number,
-  diagnosis,
+  condition,
+  highlighted,
   onOpen,
 }: {
   number: number;
-  diagnosis: DiagnosisRequest;
+  condition: ConditionRequest;
+  /** Just added or changed in the card: lit up, then fading back. */
+  highlighted: boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const enteredInError = diagnosis.verification_status === "entered_in_error";
+  const enteredInError = condition.verification_status === "entered_in_error";
+  const isNew = !condition.id;
   const details = [
-    isCodePresent(diagnosis.body_site) && (
-      <span key="site">{diagnosis.body_site.display}</span>
+    isCodePresent(condition.body_site) && (
+      <span key="site">{condition.body_site.display}</span>
     ),
-    diagnosis.note?.trim() && (
+    condition.note?.trim() && (
       <span key="note" className="font-semibold">
         {t("note")}
       </span>
@@ -227,7 +283,13 @@ function DiagnosisListRow({
   return (
     <Item
       asChild
-      className="flex-nowrap items-start gap-3 rounded-none px-4 py-3.5 text-left"
+      className={cn(
+        "flex-nowrap items-start gap-2 rounded-none px-2 py-2.5 md:px-4 md:py-3.5 text-left",
+        // Lights up at once, then fades back as the highlight is cleared.
+        highlighted
+          ? "bg-primary-100 dark:bg-primary-400/15"
+          : "transition-colors duration-1000",
+      )}
     >
       <button type="button" aria-haspopup="dialog" onClick={onOpen}>
         <span
@@ -243,16 +305,18 @@ function DiagnosisListRow({
               enteredInError && "text-muted-foreground line-through",
             )}
           >
-            {diagnosis.code.display}
+            {condition.code.display}
           </ItemTitle>
           {!enteredInError && (
             <ItemDescription>
+              {isNew && (
+                <Badge variant="primary" size="sm" className="me-1.5">
+                  {t("new")}
+                </Badge>
+              )}
               {[
-                diagnosis.severity &&
-                  t("diagnosis_severity_label", {
-                    severity: t(diagnosis.severity),
-                  }),
-                t(diagnosis.verification_status),
+                condition.severity && t(condition.severity),
+                t(condition.verification_status),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -278,7 +342,7 @@ function DiagnosisListRow({
           {enteredInError ? (
             t("entered_in_error")
           ) : (
-            <StatusLabel diagnosis={diagnosis} />
+            <StatusLabel condition={condition} />
           )}
         </span>
       </button>
@@ -286,47 +350,48 @@ function DiagnosisListRow({
   );
 }
 
-/** The "Add another diagnosis" search, opening the value set drawer. */
-function AddDiagnosisSearch({
+/** The "Add another diagnosis" (or symptom) search, opening the value set
+ *  drawer. */
+function AddConditionSearch({
+  kind,
   placeholder,
   disabled,
   onSelect,
   addedCodes,
-  searchField = false,
+  footerButton = false,
 }: {
+  kind: ConditionKind;
   placeholder: string;
   disabled?: boolean;
   onSelect: (code: Code) => void;
   addedCodes: ReadonlySet<string>;
-  /** Look like a search field, as under the card; otherwise a button. */
-  searchField?: boolean;
+  /** A short outline button beside Done, as under the card; otherwise the
+   * add field. */
+  footerButton?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <ValueSetSelect
-      system="system-condition-code"
+      system={CONDITION_KINDS[kind].system}
       placeholder={placeholder}
-      title={t("select_diagnosis")}
+      title={t(CONDITION_KINDS[kind].pickerTitle)}
       onSelect={onSelect}
       addedCodes={addedCodes}
       drawerOnly
       mobileTrigger={
-        searchField ? (
+        footerButton ? (
           <Button
+            type="button"
             variant="outline"
-            role="combobox"
+            size="xl"
             disabled={disabled}
-            className="h-12 w-full justify-start bg-muted/50 text-base font-normal text-placeholder-foreground"
+            aria-label={placeholder}
           >
-            <Search aria-hidden="true" />
-            {placeholder}
+            <Plus aria-hidden="true" data-icon="inline-start" />
+            {t("add_another_short")}
           </Button>
         ) : (
-          <AddDiagnosisTrigger
-            label={placeholder}
-            disabled={disabled}
-            className="text-base"
-          />
+          <AddConditionTrigger label={placeholder} disabled={disabled} />
         )
       }
     />
@@ -337,13 +402,11 @@ function AddDiagnosisSearch({
 function SettingRow({
   label,
   value,
-  sub,
   className,
   ...props
 }: Omit<ComponentProps<"button">, "value"> & {
   label: string;
   value: ReactNode;
-  sub?: string;
 }) {
   return (
     <button
@@ -358,9 +421,8 @@ function SettingRow({
       <span className="w-24 shrink-0 text-sm text-muted-foreground">
         {label}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col items-end text-right">
-        <span className="text-base font-medium">{value}</span>
-        {sub && <span className="text-sm text-muted-foreground">{sub}</span>}
+      <span className="min-w-0 flex-1 text-right text-base font-medium">
+        {value}
       </span>
       <ChevronRight
         aria-hidden="true"
@@ -370,8 +432,9 @@ function SettingRow({
   );
 }
 
-function DiagnosisCard({
-  diagnosis,
+function ConditionCard({
+  kind,
+  condition,
   position,
   total,
   onStep,
@@ -384,8 +447,9 @@ function DiagnosisCard({
   onUpdate,
   onRemove,
 }: {
-  diagnosis: DiagnosisRequest;
-  /** Where this diagnosis sits in the list, from 1. */
+  kind: ConditionKind;
+  condition: ConditionRequest;
+  /** Where this row sits in the list, from 1. */
   position: number;
   total: number;
   onStep: (step: -1 | 1) => void;
@@ -395,22 +459,22 @@ function DiagnosisCard({
   addedCodes: ReadonlySet<string>;
   onAdd: (code: Code) => void;
   onClose: () => void;
-  onUpdate: (updates: Partial<DiagnosisRequest>) => void;
+  onUpdate: (updates: ConditionUpdate) => void;
   onRemove: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const [picker, setPicker] = useState<Picker | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const saved = !!diagnosis.id;
-  const enteredInError = diagnosis.verification_status === "entered_in_error";
-  const site = isCodePresent(diagnosis.body_site)
-    ? diagnosis.body_site
+  const saved = !!condition.id;
+  const enteredInError = condition.verification_status === "entered_in_error";
+  const site = isCodePresent(condition.body_site)
+    ? condition.body_site
     : undefined;
-  const onset = onsetDate(diagnosis);
+  const onset = onsetDate(condition);
   const onsetText = onset ? formatOnsetDate(onset, i18n.language) : "-";
   const onsetPreset = onsetPresets(t, i18n.language).find(
-    (preset) => preset.value === diagnosis.onset?.onset_datetime,
+    (preset) => preset.value === condition.onset?.onset_datetime,
   );
 
   const openPicker = (next: Picker) => {
@@ -418,22 +482,32 @@ function DiagnosisCard({
     setPickerOpen(true);
   };
   const closePicker = () => setPickerOpen(false);
-  const name = diagnosis.code.display ?? "";
+  const name = condition.code.display ?? "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-0.5 border-b px-1.5 pb-1">
-        <Button type="button" variant="ghost" onClick={onClose}>
+      {/* As the medicine card's top bar: its buttons 8px from the drawer's
+          edges, as every drawer's close button. Too narrow for "2 of 5" as
+          well (a small phone, large text): the arrows stay and the back
+          label keeps its words. */}
+      <div className="@container flex shrink-0 items-center gap-0.5 border-b px-2 pb-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          className="me-auto min-w-0 shrink"
+          onClick={onClose}
+        >
           <ChevronLeft aria-hidden="true" data-icon="inline-start" />
-          {t("all_diagnoses")}
+          <span className="truncate">{t(CONDITION_KINDS[kind].backLabel)}</span>
         </Button>
-        <span className="ms-auto px-1 text-sm text-muted-foreground tabular-nums">
+        <span className="px-1 text-sm whitespace-nowrap text-muted-foreground tabular-nums @max-xs:hidden">
           {t("x_of_y", { current: position, total })}
         </span>
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           aria-label={t("previous")}
           disabled={position <= 1}
           onClick={() => onStep(-1)}
@@ -443,22 +517,24 @@ function DiagnosisCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           aria-label={t("next")}
           disabled={position >= total}
           onClick={() => onStep(1)}
         >
           <ChevronDown aria-hidden="true" />
         </Button>
-        <DiagnosisActionsMenu
+        <ConditionActionsMenu
           saved={saved}
           enteredInError={enteredInError}
           disabled={disabled}
           label={t("more_actions")}
+          removeLabel={t(CONDITION_KINDS[kind].removeLabel)}
           onMarkInError={() =>
             onUpdate({ verification_status: "entered_in_error" })
           }
           onRemove={onRemove}
+          size="icon-lg"
         />
       </div>
 
@@ -480,7 +556,7 @@ function DiagnosisCard({
         </div>
 
         <BodySiteSelect
-          value={diagnosis.body_site}
+          value={condition.body_site}
           clearable={!saved}
           onChange={(body_site) => onUpdate({ body_site })}
           trigger={
@@ -500,7 +576,7 @@ function DiagnosisCard({
         <SettingRow
           label={t("status")}
           disabled={disabled}
-          value={<StatusLabel diagnosis={diagnosis} />}
+          value={<StatusLabel condition={condition} />}
           onClick={() => openPicker("status")}
         />
         {saved ? (
@@ -511,7 +587,7 @@ function DiagnosisCard({
             </span>
             <span className="min-w-0 flex-1 text-right text-base font-medium">
               {onsetText}
-              <span className="sr-only">, {t("diagnosis_onset_locked")}</span>
+              <span className="sr-only">, {t("condition_onset_locked")}</span>
             </span>
             <Lock
               aria-hidden="true"
@@ -522,8 +598,21 @@ function DiagnosisCard({
           <SettingRow
             label={t("onset")}
             disabled={disabled}
-            value={onsetText}
-            sub={onsetPreset?.label}
+            value={
+              // A quick pick reads as it does in the picker, on one line:
+              // "1 week ago · 1 Dec".
+              onset && onsetPreset ? (
+                <>
+                  {onsetPreset.label}
+                  <span className="font-normal text-muted-foreground">
+                    {" · "}
+                    {shortDate(onset, i18n.language)}
+                  </span>
+                </>
+              ) : (
+                onsetText
+              )
+            }
             onClick={() => openPicker("onset")}
           />
         )}
@@ -537,12 +626,12 @@ function DiagnosisCard({
             aria-labelledby={`${id}-severity`}
             disabled={disabled}
             className="grid-cols-3 gap-2"
-            value={diagnosis.severity ?? ""}
-            onValueChange={(severity: DiagnosisSeverity) =>
+            value={condition.severity ?? ""}
+            onValueChange={(severity: ConditionSeverity) =>
               onUpdate({ severity })
             }
           >
-            {DIAGNOSIS_SEVERITY_ORDER.map((severity) => (
+            {CONDITION_SEVERITY_ORDER.map((severity) => (
               <FieldLabel
                 key={severity}
                 htmlFor={`${id}-severity-${severity}`}
@@ -570,7 +659,7 @@ function DiagnosisCard({
           disabled={disabled}
           value={
             <span className={cn(enteredInError && "text-destructive")}>
-              {t(diagnosis.verification_status)}
+              {t(condition.verification_status)}
             </span>
           }
           onClick={() => openPicker("verification")}
@@ -587,22 +676,27 @@ function DiagnosisCard({
             id={`${id}-note`}
             className="min-h-20 bg-background text-base"
             placeholder={t("add_note")}
-            value={diagnosis.note || ""}
+            value={condition.note || ""}
             onChange={(e) => onUpdate({ note: e.target.value })}
             disabled={disabled}
           />
         </div>
       </div>
 
-      {/* Pinned under the scroll area, so it stays above the keyboard. */}
-      <div className="shrink-0 border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <AddDiagnosisSearch
-          searchField
+      {/* Pinned under the scroll area, so it stays above the keyboard. Done
+          closes the card like swiping down: changes are already in the form. */}
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <AddConditionSearch
+          kind={kind}
+          footerButton
           placeholder={addPlaceholder}
           addedCodes={addedCodes}
           disabled={searchDisabled}
           onSelect={onAdd}
         />
+        <Button type="button" size="xl" onClick={onClose}>
+          {t("done")}
+        </Button>
       </div>
 
       {/* Rendered inside the card's drawer, so it nests on top of it. */}
@@ -620,14 +714,14 @@ function DiagnosisCard({
             <OptionPicker
               title={t("status")}
               description={name}
-              value={diagnosis.clinical_status}
-              groups={DIAGNOSIS_STATUS_GROUPS.map(({ label, statuses }) => ({
+              value={condition.clinical_status}
+              groups={CONDITION_STATUS_GROUPS.map(({ label, statuses }) => ({
                 label: t(label),
                 options: statuses.map((status) => ({
                   value: status,
                   label: t(status),
-                  description: t(`diagnosis_status_${status}_description`),
-                  indicator: DIAGNOSIS_STATUS_TONE[status],
+                  description: t(`condition_status_${status}_description`),
+                  indicator: CONDITION_STATUS_TONE[status],
                 })),
               }))}
               onPick={(clinical_status) => {
@@ -640,12 +734,10 @@ function DiagnosisCard({
             <OptionPicker
               title={t("verification")}
               description={name}
-              value={diagnosis.verification_status}
+              value={condition.verification_status}
               groups={[
-                DIAGNOSIS_VERIFICATION_STATUS.filter(
-                  (status) => status !== "entered_in_error",
-                ),
-                // Only a saved diagnosis can be marked entered in error.
+                CONDITION_VERIFICATION_ORDER,
+                // Only a saved record can be marked entered in error.
                 saved ? (["entered_in_error"] as const) : [],
               ]
                 .filter((statuses) => statuses.length > 0)
@@ -654,7 +746,7 @@ function DiagnosisCard({
                     value: status,
                     label: t(status),
                     description: t(
-                      `diagnosis_verification_${status}_description`,
+                      `condition_verification_${status}_description`,
                     ),
                     destructive: status === "entered_in_error",
                   })),
@@ -668,11 +760,12 @@ function DiagnosisCard({
           {picker === "onset" && (
             <OnsetPicker
               description={name}
-              value={diagnosis.onset?.onset_datetime}
+              value={condition.onset?.onset_datetime}
               onPick={(onset_datetime) => {
                 onUpdate({ onset: { onset_datetime } });
                 closePicker();
               }}
+              onClose={closePicker}
             />
           )}
         </DrawerContent>
@@ -703,7 +796,8 @@ function OptionList<T extends string>({
 }) {
   const id = useId();
   return (
-    <ItemGroup role="group" className="gap-0.5">
+    // ItemGroup spaces small items apart; picker rows sit flush, like a menu.
+    <ItemGroup role="group" className="gap-0 has-data-[size=sm]:gap-0">
       {options.map((option) => {
         const checked = option.value === value;
         return (
@@ -712,7 +806,9 @@ function OptionList<T extends string>({
             asChild
             size="sm"
             className={cn(
-              "min-h-14 flex-nowrap text-left text-base active:bg-muted",
+              // As tall as a mobile button; rows with a description grow.
+              drawerListRow,
+              "flex-nowrap py-2 text-left text-base active:bg-muted",
               checked && "bg-primary/5",
             )}
           >
@@ -783,7 +879,7 @@ function OptionList<T extends string>({
   );
 }
 
-/** A nested drawer's title, with the diagnosis it edits under it. */
+/** A nested drawer's title, with the row it edits under it. */
 function PickerHeader({
   title,
   description,
@@ -792,8 +888,8 @@ function PickerHeader({
   description: string;
 }) {
   return (
-    <DrawerHeader showCloseButton className="items-start px-4 pt-2 pb-2">
-      <DrawerTitle className="text-lg">{title}</DrawerTitle>
+    <DrawerHeader showCloseButton className={drawerListHeader}>
+      <DrawerTitle>{title}</DrawerTitle>
       <DrawerDescription className="text-left">{description}</DrawerDescription>
     </DrawerHeader>
   );
@@ -809,7 +905,7 @@ function OptionPicker<T extends string>({
   title: string;
   description: string;
   value?: string;
-  /** Option groups, labelled or split by a separator. */
+  /** Option groups, each after the first set apart by a border. */
   groups: { label?: string; options: readonly Option<T>[] }[];
   onPick: (value: T) => void;
 }) {
@@ -817,22 +913,23 @@ function OptionPicker<T extends string>({
   return (
     <>
       <PickerHeader title={title} description={description} />
-      <div className="min-h-0 overflow-y-auto px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div
+        className={cn(
+          drawerList,
+          "min-h-0 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         {groups.map((group, index) => (
           <div
             key={index}
             role="group"
             aria-labelledby={group.label ? `${id}-${index}` : undefined}
+            className={drawerListGroup}
           >
-            {group.label ? (
-              <p
-                id={`${id}-${index}`}
-                className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
-              >
+            {group.label && (
+              <p id={`${id}-${index}`} className={popoverListLabel}>
                 {group.label}
               </p>
-            ) : (
-              index > 0 && <Separator className="my-1.5" />
             )}
             <OptionList value={value} options={group.options} onPick={onPick} />
           </div>
@@ -874,11 +971,14 @@ function OnsetPicker({
   description,
   value,
   onPick,
+  onClose,
 }: {
   description: string;
   /** The onset as stored, "YYYY-MM-DD". */
   value?: string;
   onPick: (onset: string) => void;
+  /** Leaves the drawer without a new onset. */
+  onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<"picks" | "calendar">("picks");
@@ -893,6 +993,7 @@ function OnsetPicker({
           value={parseLocalDate(value)}
           maxDate={today}
           onBack={() => setView("picks")}
+          onClose={onClose}
           onApply={(date) => onPick(dateQueryString(date))}
         />
       </>
@@ -913,7 +1014,7 @@ function OnsetPicker({
       ? [
           {
             value,
-            label: t("diagnosis_onset_current"),
+            label: t("condition_onset_current"),
             detail: shortDate(current, i18n.language),
           },
           ...presets,
@@ -923,13 +1024,18 @@ function OnsetPicker({
   return (
     <>
       <PickerHeader title={t("onset_date")} description={description} />
-      <div className="min-h-0 overflow-y-auto px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div
+        className={cn(
+          drawerList,
+          "min-h-0 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         <OptionList value={value} options={options} onPick={onPick} />
-        <Separator className="my-1.5" />
+        <Separator className="-mx-2 my-1.5 w-auto" />
         <Button
           type="button"
           variant="ghost"
-          className="h-12 w-full justify-start gap-3 px-3 text-base font-semibold"
+          className="h-12 w-full justify-start gap-3 px-2 text-base font-semibold"
           onClick={() => setView("calendar")}
         >
           <CalendarDays aria-hidden="true" className="size-5" />

@@ -1,8 +1,9 @@
 import { DiagnosisQuestion } from "@/components/Questionnaire/QuestionTypes/DiagnosisQuestion";
 
 import { useLegacyResponseCallback } from "@/components/QuestionnaireV2/structured/definitions/adapt";
-import { useAutoOpenAdd } from "@/components/QuestionnaireV2/structured/inputs/useAutoOpenAdd";
 import type { StructuredInputProps } from "@/components/QuestionnaireV2/structured/types";
+
+import { useAutoOpenAdd } from "./useAutoOpenAdd";
 
 export function DiagnosisInput(props: StructuredInputProps) {
   const updateResponse = useLegacyResponseCallback(props.onChange);

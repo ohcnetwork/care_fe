@@ -102,8 +102,10 @@ function LeafBlock({
 
   const containerClassName = cn(
     "space-y-1.5",
+    // --card-inset is the card's padding, for content that reaches its edges
+    // (StickyAddBar). A nested question has no card, so it leaves it unset.
     depth <= 1 &&
-      "relative rounded-lg border border-border bg-soft-background p-2 md:p-3",
+      "relative rounded-lg border border-border bg-soft-background p-(--card-inset) [--card-inset:--spacing(2)] md:[--card-inset:--spacing(3)]",
     sanitizeStylingClasses(question.styling_metadata?.containerClasses),
   );
 

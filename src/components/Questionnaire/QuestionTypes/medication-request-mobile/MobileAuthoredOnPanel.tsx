@@ -13,7 +13,7 @@ import {
   authoredOnForDay,
   authoredOnPresets,
 } from "@/components/Questionnaire/QuestionTypes/authoredOn";
-import { OnsetDatePanel } from "@/components/Questionnaire/QuestionTypes/diagnosis/OnsetDatePanel";
+import { OnsetDatePanel } from "@/components/Questionnaire/QuestionTypes/condition/OnsetDatePanel";
 
 import { MobileDrawerHeader } from "./MobileDrawerHeader";
 import { MobileOptionList } from "./MobileOptionList";

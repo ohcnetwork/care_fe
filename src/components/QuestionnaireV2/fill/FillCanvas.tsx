@@ -27,10 +27,11 @@ function FillQuestionShell({ question, depth, children }: QuestionShellProps) {
 
 const FILL_CHROME = { QuestionShell: FillQuestionShell };
 
-/** Diagnosis and medication requests are tables of six or seven fields per
- *  row, so a form with one widens on large screens; below xl it keeps the
- *  shared width and the table stacks its rows when it runs out of room. */
-const WIDE_TYPES = new Set(["diagnosis", "medication_request"]);
+/** Diagnosis, Symptom and medication requests are tables of six or seven
+ *  fields per row, so a form with one widens on large screens; below xl it
+ *  keeps the shared width and the table stacks its rows when it runs out of
+ *  room. */
+const WIDE_TYPES = new Set(["diagnosis", "symptom", "medication_request"]);
 const isWideTable = (question: Question) =>
   question.type === "structured" &&
   WIDE_TYPES.has(question.structured_type ?? "");
