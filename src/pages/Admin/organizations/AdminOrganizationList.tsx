@@ -117,24 +117,13 @@ export default function AdminOrganizationList({
     return (
       <Page
         title={title}
-        hideTitleOnPage
-        className="flex h-full min-h-0 flex-col overflow-hidden p-0"
+        subtitle={isSupplier ? t("manage_suppliers_description") : undefined}
+        options={
+          <AdminOrganizationFormSheet organizationType={organizationType} />
+        }
+        className="flex h-full min-h-0 flex-col space-y-4 overflow-hidden"
       >
-        <div className="container mx-auto flex min-h-0 flex-1 flex-col gap-4 py-4">
-          <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">
-                {title}
-              </h1>
-              {isSupplier && (
-                <p className="max-w-2xl text-sm text-gray-600">
-                  {t("manage_suppliers_description")}
-                </p>
-              )}
-            </div>
-            <AdminOrganizationFormSheet organizationType={organizationType} />
-          </header>
-
+        <div className="container mx-auto flex min-h-0 flex-1 flex-col gap-4">
           {isSupplier ? (
             <SupplierDirectory />
           ) : isMobile ? (
@@ -198,12 +187,8 @@ export default function AdminOrganizationList({
   }
 
   return (
-    <Page title={t(organizationType)} hideTitleOnPage className="p-0">
+    <Page title={t(organizationType)} className="space-y-4">
       <div className="container mx-auto space-y-4 md:flex md:h-[calc(100svh-6.75rem)] md:flex-col">
-        <div className="mb-2 flex flex-col items-start justify-between sm:mb-4 sm:flex-row">
-          <h3>{t(organizationType)}</h3>
-        </div>
-
         <ResizablePanelGroup
           orientation="horizontal"
           className="min-h-[calc(100vh-14rem)] rounded-lg md:min-h-0 md:flex-1"

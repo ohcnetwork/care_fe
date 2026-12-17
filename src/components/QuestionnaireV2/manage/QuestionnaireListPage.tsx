@@ -47,6 +47,7 @@ import questionnaireApi from "@/types/questionnaire/questionnaireApi";
 import query from "@/Utils/request/query";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import Page from "@/components/Common/Page";
 import { ImportQuestionnaireDialog } from "./ImportQuestionnaireDialog";
 
 const STATUS_TAB_ICONS: Record<QuestionStatus, React.ReactNode> = {
@@ -95,16 +96,11 @@ export function QuestionnaireListPage({
   const questionnaires = response?.results ?? [];
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">
-          {t("questionnaire_other")}
-        </h1>
-        <p className="text-sm text-gray-500">
-          {t("manage_and_view_questionnaires")}
-        </p>
-      </div>
-
+    <Page
+      title={t("questionnaire_other")}
+      subtitle={t("manage_and_view_questionnaires")}
+      className="space-y-4"
+    >
       <div className="flex flex-wrap items-center gap-3">
         <RadioGroup
           value={qParams.status}
@@ -281,6 +277,6 @@ export function QuestionnaireListPage({
       <div className="flex justify-center">
         <Pagination totalCount={response?.count || 0} />
       </div>
-    </div>
+    </Page>
   );
 }

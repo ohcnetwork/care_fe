@@ -163,40 +163,42 @@ export default function TagConfigView({
   }
 
   return (
-    <Page title={tagConfig.display} hideTitleOnPage>
-      <div className="container mx-auto space-y-6">
-        <BackButton variant="outline" size="sm" className="shrink-0">
+    <Page
+      title={tagConfig.display}
+      back={
+        <BackButton
+          variant="outline"
+          size="icon"
+          aria-label={t("back")}
+          className="shrink-0"
+        >
           <CareIcon icon="l-arrow-left" className="size-5" />
-          {t("back")}
         </BackButton>
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div>
-              <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-                <TagColorDot
-                  tag={tagConfig}
-                  fallbackColorClass="bg-gray-200"
-                  className="size-4"
-                />
-                {tagConfig.display}
-              </h1>
-            </div>
-          </div>
-          <TagConfigForm
-            title={t("edit_tag_config")}
-            configId={tagId}
-            onSuccess={handleEditSuccess}
-            facilityId={facilityId}
-            trigger={
-              <Button>
-                <CareIcon icon="l-edit" className="size-4 mr-2" />
-                {t("edit_tag")}
-              </Button>
-            }
-          />
-        </div>
-
+      }
+      componentRight={
+        <TagColorDot
+          tag={tagConfig}
+          fallbackColorClass="bg-gray-200"
+          className="size-4"
+        />
+      }
+      options={
+        <TagConfigForm
+          title={t("edit_tag_config")}
+          configId={tagId}
+          onSuccess={handleEditSuccess}
+          facilityId={facilityId}
+          trigger={
+            <Button>
+              <CareIcon icon="l-edit" className="size-4 mr-2" />
+              {t("edit_tag")}
+            </Button>
+          }
+        />
+      }
+      className="space-y-4"
+    >
+      <div className="space-y-4">
         {/* Tag Details Card */}
         <Card>
           <CardHeader>

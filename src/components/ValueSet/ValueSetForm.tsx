@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
+import { CareUIPageTitle } from "@/components/ui/typography";
 
+import Page from "@/components/Common/Page";
 import type { ValueSetRead, ValueSetScope } from "@/types/valueSet/valueSet";
 
 import { goBack } from "@/Utils/utils";
@@ -143,6 +145,7 @@ export function ValueSetForm({
     <Button
       variant="primary"
       type="submit"
+      form={onCancel ? undefined : "valueset-editor-form"}
       aria-label={isSubmitting ? t("saving") : t("save_valueset")}
       disabled={isSubmitting || !isDirty || isSharedSlugCheckBlocked}
       className="h-11 shadow-none lg:h-9"
@@ -151,9 +154,10 @@ export function ValueSetForm({
     </Button>
   );
 
-  return (
+  const formContent = (
     <Form {...form}>
       <form
+        id="valueset-editor-form"
         ref={formRef}
         onSubmit={(event) => {
           void form.handleSubmit((data) => {
@@ -167,33 +171,38 @@ export function ValueSetForm({
         }}
         className="space-y-6"
       >
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="shrink-0 text-gray-500"
-              disabled={isSubmitting}
-              onClick={onCancel ?? (() => goBack(scope.basePath))}
-              aria-label={onCancel ? t("cancel") : t("valueset_back_to_list")}
-            >
-              <ArrowLeft aria-hidden className="size-4" />
-            </Button>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 className="text-xl leading-7 font-semibold tracking-tight text-gray-900">
-                {pageTitle}
-              </h1>
-              {isReadOnly && (
-                <Badge variant="secondary">{t("read_only")}</Badge>
+        {onCancel && (
+          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0 text-gray-500"
+                disabled={isSubmitting}
+                onClick={onCancel}
+                aria-label={t("cancel")}
+              >
+                <ArrowLeft aria-hidden className="size-4" />
+              </Button>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <CareUIPageTitle>{pageTitle}</CareUIPageTitle>
+                {isReadOnly && (
+                  <Badge variant="secondary">{t("read_only")}</Badge>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <ValueSetFormPreview
+                control={form.control}
+                hasParent={!!parent}
+              />
+              {!isReadOnly && (
+                <div className="hidden lg:block">{saveButton}</div>
               )}
             </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <ValueSetFormPreview control={form.control} hasParent={!!parent} />
-            {!isReadOnly && <div className="hidden lg:block">{saveButton}</div>}
-          </div>
-        </header>
+          </header>
+        )}
 
         <ValueSetFormErrors control={form.control} onFocusIssue={focusIssue} />
 
@@ -263,5 +272,39 @@ export function ValueSetForm({
         )}
       </form>
     </Form>
+  );
+
+  if (onCancel) {
+    return formContent;
+  }
+
+  return (
+    <Page
+      title={pageTitle}
+      back={
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          disabled={isSubmitting}
+          onClick={() => goBack(scope.basePath)}
+          aria-label={t("valueset_back_to_list")}
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+        </Button>
+      }
+      componentRight={
+        isReadOnly ? <Badge variant="secondary">{t("read_only")}</Badge> : null
+      }
+      options={
+        <div className="flex items-center gap-2">
+          <ValueSetFormPreview control={form.control} hasParent={!!parent} />
+          {!isReadOnly && <div className="hidden lg:block">{saveButton}</div>}
+        </div>
+      }
+      className="space-y-6"
+    >
+      {formContent}
+    </Page>
   );
 }

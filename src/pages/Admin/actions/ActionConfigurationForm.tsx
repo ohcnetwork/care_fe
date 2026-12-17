@@ -297,71 +297,74 @@ function ActionConfigurationEditor({
     : t("action_configuration_new");
 
   return (
-    <Page title={title} hideTitleOnPage>
+    <Page
+      title={title}
+      back={
+        <ButtonHrefLink
+          variant="outline"
+          size="icon"
+          href="/admin/actions"
+          back
+          aria-label={t("back")}
+        >
+          <ArrowLeft className="size-4" />
+        </ButtonHrefLink>
+      }
+      options={
+        <>
+          {isEditing && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isDeleting || isSaving}
+                >
+                  <Trash2 className="size-4" />
+                  {t("delete")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {t("action_configuration_delete")}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t("action_configuration_delete_confirm", {
+                      name: existing?.name ?? "",
+                    })}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={() => remove(undefined)}
+                  >
+                    {t("delete")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+          <Button
+            type="submit"
+            form="action-configuration-form"
+            disabled={isSaving || isDeleting || (isEditing && !dirty)}
+          >
+            {t("save")}
+          </Button>
+        </>
+      }
+      className="space-y-6"
+    >
       <Form {...form}>
         <form
+          id="action-configuration-form"
           onSubmit={form.handleSubmit(onSubmit)}
           className="space-y-6"
           noValidate
         >
-          <div className="flex flex-wrap items-center gap-3">
-            {/* A left click goes back; a dirty form still gets the app's
-                unsaved-changes prompt. */}
-            <ButtonHrefLink
-              variant="outline"
-              size="xs"
-              href="/admin/actions"
-              back
-            >
-              <ArrowLeft className="size-4" />
-              {t("back")}
-            </ButtonHrefLink>
-            <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-gray-900">
-              {title}
-            </h1>
-            {isEditing && (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isDeleting || isSaving}
-                  >
-                    <Trash2 className="size-4" />
-                    {t("delete")}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      {t("action_configuration_delete")}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("action_configuration_delete_confirm", {
-                        name: existing?.name ?? "",
-                      })}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction
-                      variant="destructive"
-                      onClick={() => remove(undefined)}
-                    >
-                      {t("delete")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            )}
-            <Button
-              type="submit"
-              disabled={isSaving || isDeleting || (isEditing && !dirty)}
-            >
-              {t("save")}
-            </Button>
-          </div>
-
           <fieldset
             disabled={isSaving || isDeleting}
             aria-busy={isSaving || isDeleting}

@@ -85,7 +85,7 @@ export default function ResponsibilitiesIndex({ organizationId }: Props) {
   // On mobile, a selected responsibility takes over the screen (master-detail).
   if (isMobile && organizationId) {
     return (
-      <Page title={t("responsibilities")} hideTitleOnPage className="p-0 pt-2">
+      <Page title={t("responsibilities")} hideTitleOnPage>
         <div className="container mx-auto pb-6">
           <DetailPanel
             organizationId={organizationId}
@@ -100,8 +100,20 @@ export default function ResponsibilitiesIndex({ organizationId }: Props) {
   return (
     <Page
       title={t("responsibilities")}
-      hideTitleOnPage
-      className={cn("p-0 pt-2", !isMobile && "flex min-h-0 flex-1 flex-col")}
+      subtitle={t("responsibilities_description")}
+      options={
+        canCreateResponsibility ? (
+          <ResponsibilityFormSheet
+            trigger={
+              <Button className="hidden md:inline-flex">
+                <Plus className="mr-2 size-4" />
+                {t("responsibility_new")}
+              </Button>
+            }
+          />
+        ) : undefined
+      }
+      className={cn("space-y-4", !isMobile && "flex min-h-0 flex-1 flex-col")}
     >
       <div
         className={cn(
@@ -111,31 +123,6 @@ export default function ResponsibilitiesIndex({ organizationId }: Props) {
             : "flex min-h-0 flex-1 flex-col gap-4 overflow-hidden",
         )}
       >
-        {/* Header */}
-        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {t("responsibilities")}
-            </h1>
-            <p className="max-w-2xl text-sm text-gray-500 xl:hidden">
-              {t("responsibilities_description_short")}
-            </p>
-            <p className="hidden max-w-2xl text-sm text-gray-500 xl:block">
-              {t("responsibilities_description")}
-            </p>
-          </div>
-          {canCreateResponsibility && (
-            <ResponsibilityFormSheet
-              trigger={
-                <Button className="hidden md:inline-flex">
-                  <Plus className="mr-2 size-4" />
-                  {t("responsibility_new")}
-                </Button>
-              }
-            />
-          )}
-        </div>
-
         {isMobile ? (
           <ResponsibilityList
             selectedId={organizationId ?? null}

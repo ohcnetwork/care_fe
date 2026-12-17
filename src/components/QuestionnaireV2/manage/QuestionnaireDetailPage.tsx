@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CareUIPageTitle } from "@/components/ui/typography";
 
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 
@@ -156,12 +157,16 @@ export function QuestionnaireDetailPage({
   // isPermissionLoading folds in so write affordances (Save Form, Edit
   // Questions, Clone…) don't pop in after the facility query resolves.
   if (isLoading || isPermissionLoading) {
-    return <FormSkeleton rows={10} />;
+    return (
+      <div className="py-4">
+        <FormSkeleton rows={10} />
+      </div>
+    );
   }
 
   if (isError || !questionnaire) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 py-4">
         <Alert variant="destructive">
           <AlertTitle>{t("error")}</AlertTitle>
           <AlertDescription>{t("no_data_found")}</AlertDescription>
@@ -175,7 +180,7 @@ export function QuestionnaireDetailPage({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 py-4">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <Tabs
@@ -196,7 +201,7 @@ export function QuestionnaireDetailPage({
             {/* Sticky header band: back + breadcrumb, title row and the tab
                 strip stay pinned while the body scrolls beneath, keeping the
                 primary Save Form action reachable on long questionnaires. */}
-            <div className="sticky top-0 z-20 space-y-3 bg-soft-background pt-4">
+            <div className="sticky top-0 z-20 space-y-3 bg-soft-background">
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   type="button"
@@ -233,9 +238,7 @@ export function QuestionnaireDetailPage({
 
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-bold text-gray-900">
-                    {questionnaire.title}
-                  </h1>
+                  <CareUIPageTitle>{questionnaire.title}</CareUIPageTitle>
                   <Badge variant="outline" className="uppercase">
                     {t(scope.authContext)}
                   </Badge>

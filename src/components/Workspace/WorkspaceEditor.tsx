@@ -39,22 +39,50 @@ export function WorkspaceEditor({ scope, id }: WorkspaceEditorProps) {
   });
 
   if (id && isLoading) {
-    return <FormSkeleton rows={6} />;
+    return (
+      <Page
+        title={t("edit_workspace")}
+        back={
+          <ButtonHrefLink
+            variant="outline"
+            size="icon"
+            href={scope.basePath}
+            back
+            aria-label={t("back")}
+          >
+            <ArrowLeft className="size-4" />
+          </ButtonHrefLink>
+        }
+        className="space-y-6"
+      >
+        <FormSkeleton rows={6} />
+      </Page>
+    );
   }
 
   if (id && !data) {
     return (
-      <Page title={t("workspaces")} hideTitleOnPage>
-        <div className="mx-auto max-w-5xl space-y-4 p-4">
+      <Page
+        title={t("workspaces")}
+        back={
+          <ButtonHrefLink
+            variant="outline"
+            size="icon"
+            href={scope.basePath}
+            back
+            aria-label={t("back")}
+          >
+            <ArrowLeft className="size-4" />
+          </ButtonHrefLink>
+        }
+        className="space-y-6"
+      >
+        <div className="space-y-4">
           <Alert variant="destructive">
             <AlertTitle>{t("error")}</AlertTitle>
             <AlertDescription>{t("workspace_load_error")}</AlertDescription>
           </Alert>
           <div className="flex gap-2">
-            <ButtonHrefLink variant="outline" href={scope.basePath} back>
-              <ArrowLeft className="size-4" />
-              {t("back")}
-            </ButtonHrefLink>
             <Button variant="outline" onClick={() => refetch()}>
               {t("try_again")}
             </Button>

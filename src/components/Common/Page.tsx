@@ -22,6 +22,8 @@ export default function Page(props: PageProps) {
         <PageTitle
           changePageMetadata={props.changePageMetadata}
           title={props.title}
+          subtitle={props.subtitle}
+          back={props.back}
           componentRight={props.componentRight}
           actions={props.options}
           isInsidePage={true}

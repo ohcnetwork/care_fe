@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import Page from "@/components/Common/Page";
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 
 import { QuestionnaireFormRenderer } from "@/components/QuestionnaireV2/form/FormCanvas";
@@ -61,12 +62,16 @@ export function QuestionnaireRevisionPage({
   const versionsPath = `${scope.basePath}/${id}?tab=versions`;
 
   if (isLoading) {
-    return <FormSkeleton rows={10} />;
+    return (
+      <div className="py-4">
+        <FormSkeleton rows={10} />
+      </div>
+    );
   }
 
   if (isError || !revision) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 py-4">
         <Alert variant="destructive">
           <AlertTitle>{t("error")}</AlertTitle>
           <AlertDescription>{t("no_data_found")}</AlertDescription>
@@ -91,30 +96,11 @@ export function QuestionnaireRevisionPage({
   })();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          onClick={() => goBack(versionsPath)}
-        >
-          <ArrowLeft className="size-4" />
-          {t("back")}
-        </Button>
-      </div>
-
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900">{revision.title}</h1>
-          <Badge variant="secondary">
-            {formatRevision(revision.internal_revision)}
-          </Badge>
-          <Badge variant="yellow">{t("past_revision")}</Badge>
-        </div>
-        {(metaLine || head) && (
-          <p className="text-sm text-gray-500">
-            {[
+    <Page
+      title={revision.title}
+      subtitle={
+        metaLine || head
+          ? [
               metaLine,
               head &&
                 t("current_version_is", {
@@ -122,11 +108,30 @@ export function QuestionnaireRevisionPage({
                 }),
             ]
               .filter(Boolean)
-              .join(" · ")}
-          </p>
-        )}
-      </div>
-
+              .join(" · ")
+          : undefined
+      }
+      componentRight={
+        <>
+          <Badge variant="secondary">
+            {formatRevision(revision.internal_revision)}
+          </Badge>
+          <Badge variant="yellow">{t("past_revision")}</Badge>
+        </>
+      }
+      back={
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => goBack(versionsPath)}
+          aria-label={t("back")}
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+      }
+      className="space-y-4"
+    >
       {/* The page renders its own title strip above — hideHeader avoids
           repeating it. */}
       <QuestionnaireFormRenderer
@@ -134,6 +139,6 @@ export function QuestionnaireRevisionPage({
         mode="readonly"
         hideHeader
       />
-    </div>
+    </Page>
   );
 }
