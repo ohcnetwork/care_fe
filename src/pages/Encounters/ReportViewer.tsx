@@ -47,7 +47,6 @@ import templateApi from "@/types/emr/template/templateApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
-import { HTTPError } from "@/Utils/request/types";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
 
 const POLL_INTERVAL_MS = 2000;
@@ -80,7 +79,7 @@ export default function ReportViewer({
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoGenTriggered, setAutoGenTriggered] = useState(false);
-  const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const pollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const generationStartRef = useRef<Date | null>(null);
 
@@ -189,9 +188,9 @@ export default function ReportViewer({
     !!reportDetail?.mime_type?.startsWith("text/html");
 
   const stopPolling = useCallback(() => {
-    if (pollTimerRef.current) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
     }
     if (pollTimeoutRef.current) {
       clearTimeout(pollTimeoutRef.current);
@@ -204,8 +203,6 @@ export default function ReportViewer({
 
   const pollStatus = useCallback(
     async (tmpl: TemplateBaseRead) => {
-      // The poll this check belongs to; a newer generation replaces it.
-      const owner = pollTimerRef.current;
       try {
         const response = await callApi(reportApi.createReport, {
           body: {
@@ -259,17 +256,8 @@ export default function ReportViewer({
         }
 
         setIsGenerating(false);
-      } catch (error) {
-        // Continue polling on transient errors, not on auth failures.
-        if (
-          owner === pollTimerRef.current &&
-          error instanceof HTTPError &&
-          (error.status === 401 || error.status === 403)
-        ) {
-          stopPolling();
-          setIsGenerating(false);
-          toast.error(t("report_generation_failed"));
-        }
+      } catch {
+        // Continue polling on transient errors
       }
     },
     [
@@ -285,19 +273,12 @@ export default function ReportViewer({
 
   const startPolling = useCallback(
     (tmpl: TemplateBaseRead) => {
-      if (pollTimerRef.current || pollTimeoutRef.current) return;
+      if (pollIntervalRef.current || pollTimeoutRef.current) return;
 
-      // Chained timeouts, not setInterval: the next check is scheduled only
-      // after the previous one has finished, so slow responses never overlap.
-      const scheduleNext = () => {
-        const timer = setTimeout(async () => {
-          await pollStatus(tmpl);
-          // Stopped (or restarted) while the check was in flight.
-          if (pollTimerRef.current === timer) scheduleNext();
-        }, POLL_INTERVAL_MS);
-        pollTimerRef.current = timer;
-      };
-      scheduleNext();
+      pollIntervalRef.current = setInterval(
+        () => pollStatus(tmpl),
+        POLL_INTERVAL_MS,
+      );
 
       pollTimeoutRef.current = setTimeout(() => {
         stopPolling();
@@ -421,15 +402,7 @@ export default function ReportViewer({
       }
       iframe.src = blobUrl;
 
-      const cleanup = () => {
-        iframe.remove();
-        window.URL.revokeObjectURL(blobUrl);
-      };
-      // If load never fires, don't leave the frame and blob behind forever.
-      const fallback = setTimeout(cleanup, 60_000);
-
       iframe.onload = () => {
-        clearTimeout(fallback);
         try {
           iframe.contentWindow?.print();
         } catch {
@@ -440,7 +413,10 @@ export default function ReportViewer({
             toast.error(t("PRINTABLE_QR_CODE__print_error"));
           }
         }
-        setTimeout(cleanup, 10000);
+        setTimeout(() => {
+          document.body.removeChild(iframe);
+          window.URL.revokeObjectURL(blobUrl);
+        }, 10000);
       };
 
       document.body.appendChild(iframe);

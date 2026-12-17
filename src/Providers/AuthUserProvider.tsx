@@ -162,33 +162,31 @@ export default function AuthUserProvider({ children }: Props) {
     sweepExpiredFillDrafts();
   }, []);
 
+  const refreshToken = localStorage.getItem(LocalStorageKeys.refreshToken);
+
   const tokenRefreshQuery = useQuery({
     queryKey: ["user-refresh-token"],
-    // Read the refresh token when the request is sent, not at render: the
-    // previous refresh (here or in another tab) may have rotated it since.
-    queryFn: ({ signal }) =>
-      query(authApi.tokenRefresh, {
-        body: {
-          refresh: localStorage.getItem(LocalStorageKeys.refreshToken) || "",
-        },
-      })({ signal }),
+    queryFn: query(authApi.tokenRefresh, {
+      body: { refresh: refreshToken || "" },
+    }),
     refetchIntervalInBackground: true,
     refetchInterval: careConfig.auth.tokenRefreshInterval,
-    enabled: !!localStorage.getItem(LocalStorageKeys.refreshToken) && !!user,
+    enabled: !!refreshToken && !!user,
   });
 
   useEffect(() => {
     const error = tokenRefreshQuery.error;
     if (tokenRefreshQuery.isError) {
-      // Only when the refresh endpoint rejected the token. A network error
-      // or a server error is transient: keep the session (every other tab
-      // would sign out on the removal too) and try again on the next
-      // interval. Tokens only, never drafts; signOut() is the deliberate,
-      // user-initiated place drafts get wiped on session end.
-      if (
-        error instanceof HTTPError &&
-        (error.status === 400 || error.status === 401)
-      ) {
+      // Keep the session when the refresh never reached a working server (no
+      // network, or a 5xx during a deploy): every other tab signs out on the
+      // removal too, and the next interval tries again. Anything else, such as
+      // a rejected token, still clears it. Tokens only, never drafts;
+      // signOut() is the deliberate, user-initiated place drafts get wiped.
+      const transient =
+        error instanceof HTTPError
+          ? error.status >= 500
+          : (error as Error | null)?.message === "Network Error";
+      if (!transient) {
         localStorage.removeItem(LocalStorageKeys.accessToken);
         localStorage.removeItem(LocalStorageKeys.refreshToken);
       }

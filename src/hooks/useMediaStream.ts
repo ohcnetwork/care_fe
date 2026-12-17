@@ -67,8 +67,12 @@ export const useMediaStream = ({
       stopTracks(streamRef.current);
       streamRef.current = mediaStream;
       const devices = await getCameraDevices();
-      // stopStream already stopped this stream while devices were listed.
-      if (generation !== generationRef.current) return;
+      // A newer start or stopStream ran while devices were listed.
+      if (generation !== generationRef.current) {
+        stopTracks(mediaStream);
+        if (streamRef.current === mediaStream) streamRef.current = null;
+        return;
+      }
       setDevices(devices);
       setcameraPermission("accepted");
 
