@@ -521,6 +521,9 @@ export function MedicationRequestDesktop({
     // Popups render in portals; their keys still bubble here through React.
     if (!gridRef.current?.contains(event.target as Node)) return;
     if (event.key === "Escape" && !event.defaultPrevented) {
+      // Escape leaves the active row; only once none is active does it
+      // reach the form, which it minimizes.
+      if (activeIndex !== null) event.preventDefault();
       activate(null);
       document.getElementById(searchId)?.focus();
     }
