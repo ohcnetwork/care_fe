@@ -1056,7 +1056,7 @@ function PaymentStepper({
         {t("x_of_y", { current: list.position, total: list.total })}
       </p>
       <ButtonGroup>
-        <TooltipLabel label={t("previous_payment")}>
+        <TooltipLabel label={t("previous_payment")} shortcut="previous-payment">
           <Button
             variant="outline"
             size="icon-sm"
@@ -1071,7 +1071,7 @@ function PaymentStepper({
             <ChevronUp />
           </Button>
         </TooltipLabel>
-        <TooltipLabel label={t("next_payment")}>
+        <TooltipLabel label={t("next_payment")} shortcut="next-payment">
           <Button
             variant="outline"
             size="icon-sm"
@@ -1091,18 +1091,28 @@ function PaymentStepper({
   );
 }
 
-/** A label in a tooltip, for an icon-only control named by `aria-label`. */
+/**
+ * A label in a tooltip, for an icon-only control named by `aria-label`, with
+ * its shortcut's key when it has one: the control has no room for the badge.
+ */
 function TooltipLabel({
   label,
+  shortcut,
   children,
 }: {
   label: string;
+  /** The control's shortcut action, as in `keyboardShortcuts.json`. */
+  shortcut?: string;
   children: ReactElement;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>
+        {label}
+        {/* Outside the control, so the engine never presses the badge. */}
+        {shortcut && <ShortcutBadge actionId={shortcut} />}
+      </TooltipContent>
     </Tooltip>
   );
 }

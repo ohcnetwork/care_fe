@@ -655,6 +655,47 @@ test.describe("previous / next payment", () => {
     expect(new URL(page.url()).search).toBe("?page=2&status=active");
   });
 
+  const openTooltip = (page: Page) =>
+    page.locator('[data-slot="tooltip-content"][data-open]');
+
+  test("the tooltips show K and J, and the keys work while one is open", async ({
+    page,
+  }) => {
+    await serve(page);
+    await openFromList(page, 2);
+    await previous(page).hover();
+    await expect(openTooltip(page)).toContainText(/Previous Payment\s*K/);
+    await next(page).hover();
+    await expect(openTooltip(page)).toContainText(/Next Payment\s*J/);
+    await page.keyboard.press("j");
+    await expect(page.getByText("3 of 16", { exact: true })).toBeVisible();
+  });
+
+  test("J and K do nothing while a dialog or menu is open", async ({
+    page,
+  }) => {
+    await serve(page);
+    await openFromList(page, 2);
+    const second = paymentUrlOf(listed[1].id);
+    // The router changes the URL as the key is handled: a step would show.
+    await page.keyboard.press("c");
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.keyboard.press("j");
+    await page.keyboard.press("k");
+    await expect(page).toHaveURL(second);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+
+    for (const name of ["More Actions", "Invoice options"]) {
+      await page.getByRole("button", { name }).click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await page.keyboard.press("j");
+      await expect(page).toHaveURL(second);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toBeHidden();
+    }
+  });
+
   test("takes no room of its own: the page is laid out as without it", async ({
     page,
   }) => {
