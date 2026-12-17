@@ -420,9 +420,9 @@ export function FillPageBody({
     >
       <Button
         type="button"
-        variant="ghost"
+        variant="tertiary"
         size="sm"
-        className="font-semibold underline underline-offset-4"
+        className="font-semibold"
         onClick={requestClose}
         disabled={frozen}
       >

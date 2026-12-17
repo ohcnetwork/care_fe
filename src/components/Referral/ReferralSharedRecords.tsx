@@ -257,7 +257,7 @@ function SharedRecordRow({
               disabled={!fileUrl || unavailable}
               onClick={() => setPreview(true)}
               aria-label={t("referral_preview_record", { name: title })}
-              className="h-11 gap-1.5 px-2 underline underline-offset-4 sm:h-9"
+              className="h-11 gap-1.5 px-2 sm:h-9"
             >
               <Eye aria-hidden="true" className="size-4" />
               {t("view")}
