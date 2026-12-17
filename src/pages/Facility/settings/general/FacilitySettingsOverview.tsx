@@ -75,11 +75,7 @@ export function FacilitySettingsOverview({
                   {t("facility_settings_cover_empty")}
                 </p>
                 {canUpdateFacility && (
-                  <Button
-                    variant="ghost"
-                    className="underline underline-offset-4"
-                    onClick={onEditCoverImage}
-                  >
+                  <Button variant="tertiary" onClick={onEditCoverImage}>
                     <ImagePlus aria-hidden="true" />
                     {t("facility_settings_add_cover")}
                   </Button>

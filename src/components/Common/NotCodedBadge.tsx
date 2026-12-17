@@ -9,29 +9,17 @@ import { Code, isOtherCode } from "@/types/base/code/code";
 interface NotCodedBadgeProps {
   code: Code;
   className?: string;
-  variant?: "badge" | "text";
 }
 
 /** Marks a term the clinician typed in, saved as typed without a code. */
-export function NotCodedBadge({
-  code,
-  className,
-  variant = "badge",
-}: NotCodedBadgeProps) {
+export function NotCodedBadge({ code, className }: NotCodedBadgeProps) {
   const { t } = useTranslation();
   if (!isOtherCode(code)) return null;
-  if (variant === "text") {
-    return (
-      <span className={className} title={t("not_coded_description")}>
-        {t("not_coded")}
-      </span>
-    );
-  }
   return (
     <Badge
-      variant="neutral"
-      size="xs"
-      className={cn("shrink-0 align-middle font-normal", className)}
+      variant="secondary"
+      size="sm"
+      className={cn("align-middle", className)}
       title={t("not_coded_description")}
     >
       {t("not_coded")}

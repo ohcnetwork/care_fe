@@ -1,5 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { type Page } from "@playwright/test";
+import {
+  type ConditionKind,
+  openAddSearch,
+} from "tests/helper/conditionQuestion";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 
 /** The code a term typed in by the clinician is saved under. */
@@ -13,27 +17,28 @@ export function uncodedTerm(): string {
   return `Uncoded ${faker.lorem.word()} ${faker.string.alphanumeric(10)}`;
 }
 
+/** The picker's option that saves `text` as typed. */
+export function typedOption(page: Page, text: string) {
+  return page.getByRole("option").filter({ hasText: `Use "${text}"` });
+}
+
 /**
- * Types `text` into the symptom or diagnosis picker and picks the option that
- * saves it as typed.
+ * Types `text` into the symptom or diagnosis add field and picks the option
+ * that saves it as typed.
  */
 export async function addTypedCondition(
   page: Page,
-  kind: "Symptom" | "Diagnosis",
+  kind: ConditionKind,
   text: string,
 ) {
-  const addLabel = new RegExp(`Add (another )?${kind}`, "i");
-  await page.getByRole("combobox").filter({ hasText: addLabel }).click();
-  await page.getByPlaceholder(addLabel).fill(text);
-  await page
-    .getByRole("option")
-    .filter({ hasText: `Use "${text}"` })
-    .click();
+  const search = await openAddSearch(page, kind);
+  await search.fill(text);
+  await typedOption(page, text).click();
 }
 
 /** Code of the encounter's saved symptom or diagnosis with this `display`. */
 export async function savedConditionCode(
-  kind: "symptom" | "diagnosis",
+  kind: ConditionKind,
   patientId: string,
   encounterId: string,
   display: string,

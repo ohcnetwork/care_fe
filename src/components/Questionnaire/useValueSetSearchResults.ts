@@ -10,6 +10,8 @@ interface ValueSetSearchResultsOptions {
   count: number;
   search: string;
   searchPostFix: string;
+  /** False holds every request, e.g. while a search field's list is closed. */
+  enabled?: boolean;
 }
 
 /** Keeps expansion results separate from the stable slug-to-id resolution. */
@@ -20,6 +22,7 @@ export function useValueSetSearchResults({
   count,
   search,
   searchPostFix,
+  enabled = true,
 }: ValueSetSearchResultsOptions) {
   const pinnedSearchQuery = useQuery({
     queryKey: [
@@ -37,7 +40,7 @@ export function useValueSetSearchResults({
         search: search + searchPostFix,
       },
     }),
-    enabled: !!pinnedValuesetId,
+    enabled: enabled && !!pinnedValuesetId,
   });
 
   const slugSearchQuery = useQuery({
@@ -58,7 +61,7 @@ export function useValueSetSearchResults({
         search: search + searchPostFix,
       },
     }),
-    enabled: !pinnedValuesetId && !!system,
+    enabled: enabled && !pinnedValuesetId && !!system,
   });
 
   const searchQuery = pinnedValuesetId ? pinnedSearchQuery : slugSearchQuery;
@@ -72,7 +75,7 @@ export function useValueSetSearchResults({
       body: { slug: system, facility: facilityId, search: "", count: 1 },
       silent: true,
     }),
-    enabled: !pinnedValuesetId && !!system,
+    enabled: enabled && !pinnedValuesetId && !!system,
     staleTime: Infinity,
   });
 

@@ -581,7 +581,7 @@ function AccountShow({
           <div className="flex items-center gap-2">
             <ButtonLink
               variant="link"
-              className="text-gray-950 underline"
+              className="text-gray-950"
               to="/facility/$facilityId/patient/$patientId/{-$tab}"
               params={{
                 facilityId,
@@ -711,8 +711,8 @@ function AccountShow({
             </Button>
             {canUpdateAccount && (
               <Button
-                variant="link"
-                className="gap-2 underline"
+                variant="tertiary"
+                className="gap-2"
                 disabled={rebalanceMutation.isPending}
                 onClick={() => rebalanceMutation.mutate({})}
               >

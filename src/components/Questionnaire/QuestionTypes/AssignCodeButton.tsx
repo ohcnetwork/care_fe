@@ -9,26 +9,31 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import { Code, isOtherCode } from "@/types/base/code/code";
 
-interface FindCodeButtonProps {
+interface AssignCodeButtonProps {
   system: string;
   /** Shown only while this is a typed-in term. */
   code: Code;
   onSelect: (code: Code) => void;
   disabled?: boolean;
   className?: string;
+  /** Always open the search in a drawer, as pickers inside a drawer do. */
+  drawerOnly?: boolean;
+  size?: "xs" | "sm" | "lg";
 }
 
 /**
  * Searches the value set again, starting from the typed-in term, so the
  * clinician can swap it for a coded one.
  */
-export function FindCodeButton({
+export function AssignCodeButton({
   system,
   code,
   onSelect,
   disabled,
   className,
-}: FindCodeButtonProps) {
+  drawerOnly,
+  size = "xs",
+}: AssignCodeButtonProps) {
   const { t } = useTranslation();
   if (!isOtherCode(code)) return null;
   return (
@@ -37,17 +42,18 @@ export function FindCodeButton({
       initialSearch={code.display}
       onSelect={onSelect}
       placeholder={t("search")}
-      title={t("find_code")}
+      title={t("assign_code")}
+      drawerOnly={drawerOnly}
       trigger={
         <Button
           type="button"
-          variant="link"
-          size="xs"
+          variant="tertiary"
+          size={size}
           disabled={disabled}
-          className={cn("h-auto shrink-0 p-0 text-xs font-normal", className)}
+          className={cn("shrink-0", className)}
         >
-          <SearchIcon className="size-3" />
-          {t("find_code")}
+          <SearchIcon aria-hidden="true" data-icon="inline-start" />
+          {t("assign_code")}
         </Button>
       }
     />
