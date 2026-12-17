@@ -148,9 +148,9 @@ export function PatientHeader({
                   <PopoverTrigger asChild>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="tertiary"
                       size="xs"
-                      className="h-5 px-1 text-xs text-gray-600 underline underline-offset-2"
+                      className="h-5 px-1 text-xs text-gray-600"
                       title={t("patient_identifiers")}
                       aria-label={`${t("patient_identifiers")}: ${t("count_more", { count: additionalIdentifiers.length })}`}
                     >
