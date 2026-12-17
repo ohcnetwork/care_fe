@@ -23,24 +23,19 @@ const Loading = ({ holdLoadingScreen = true }: LoadingProps) => {
   );
 
   useEffect(() => {
-    let frame = 0;
     const calculateOffset = () => {
-      frame = 0;
       if (containerRef.current) {
-        // React skips the re-render when the value is unchanged.
-        setOffsetTop(containerRef.current.getBoundingClientRect().top);
+        const rect = containerRef.current.getBoundingClientRect();
+        setOffsetTop(rect.top);
       }
-    };
-    const onResize = () => {
-      if (!frame) frame = requestAnimationFrame(calculateOffset);
     };
 
     calculateOffset();
-    window.addEventListener("resize", onResize);
+
+    window.addEventListener("resize", calculateOffset);
 
     return () => {
-      window.removeEventListener("resize", onResize);
-      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", calculateOffset);
     };
   }, []);
 

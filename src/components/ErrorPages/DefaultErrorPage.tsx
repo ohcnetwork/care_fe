@@ -40,31 +40,18 @@ export default function ErrorPage({
   const [isUnblurred, setIsUnblurred] = useState(false);
   const [isTouched, setIsTouched] = useState(false);
 
-  // Pointer position goes to CSS variables once per frame, not React state,
-  // so moving the mouse doesn't re-render the page.
+  // Pointer position goes to CSS variables, not React state, so moving the
+  // mouse doesn't re-render the page.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    let frame = 0;
-    let lastEvent: MouseEvent | null = null;
-
-    const update = () => {
-      frame = 0;
-      if (!lastEvent) return;
-      const rect = container.getBoundingClientRect();
-      container.style.setProperty("--mx", `${lastEvent.clientX - rect.left}px`);
-      container.style.setProperty("--my", `${lastEvent.clientY - rect.top}px`);
-    };
     const handleMouseMove = (e: MouseEvent) => {
-      lastEvent = e;
-      if (!frame) frame = requestAnimationFrame(update);
+      const rect = container.getBoundingClientRect();
+      container.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      container.style.setProperty("--my", `${e.clientY - rect.top}px`);
     };
-
     container.addEventListener("mousemove", handleMouseMove);
-    return () => {
-      container.removeEventListener("mousemove", handleMouseMove);
-      cancelAnimationFrame(frame);
-    };
+    return () => container.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
   const handleTouchStart = () => {

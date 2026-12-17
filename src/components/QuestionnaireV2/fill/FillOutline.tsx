@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import { createQuestionLabeler } from "@/components/QuestionnaireV2/builder/actions/labels";
+import { questionLabel } from "@/components/QuestionnaireV2/builder/actions/labels";
 import {
   useAnsweredQuestionIds,
   useFormRenderer,
@@ -32,17 +32,16 @@ export function FillOutline({ ariaLabel }: { ariaLabel?: string }) {
   const hiddenIds = useHiddenQuestionIds();
   const answeredIds = useAnsweredQuestionIds();
   const { activeQuestionId, scrollToQuestion } = useFillOutlineNav();
-  // Tree + label index depend only on the questionnaire; this component
-  // re-renders on every answer and scroll-spy change.
-  const { tree, labelOf } = useMemo(
+  // Depends only on the questionnaire; this component re-renders on every
+  // answer and scroll-spy change.
+  const { tree, peers } = useMemo(
     () => ({
       tree: buildQuestionTree(questionnaire.questions),
-      labelOf: createQuestionLabeler(
-        t,
-        flattenQuestions(questionnaire.questions).map((item) => item.question),
+      peers: flattenQuestions(questionnaire.questions).map(
+        (item) => item.question,
       ),
     }),
-    [questionnaire.questions, t],
+    [questionnaire.questions],
   );
 
   const items = tree.filter((item) => !hiddenIds.has(item.question.id));
@@ -90,7 +89,7 @@ export function FillOutline({ ariaLabel }: { ariaLabel?: string }) {
             !item.question.text && "italic text-gray-400",
           )}
         >
-          {labelOf(item.question)}
+          {questionLabel(item.question, t, peers)}
         </span>
         {/* Decorative completion cue — aria-hidden keeps row accessible
             names unchanged. */}

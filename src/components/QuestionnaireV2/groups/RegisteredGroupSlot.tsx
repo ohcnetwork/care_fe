@@ -1,6 +1,5 @@
 import { useAtomValue, useStore } from "jotai";
-import { selectAtom } from "jotai/utils";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -56,30 +55,7 @@ export function RegisteredGroupSlot(props: {
   const store = useStore();
   const path = useResponseScope();
   const responses = useScopedResponses();
-  // Only errors this slot (or its rows) can show: unscoped ones and those
-  // whose path sits under this scope. Keeps edits elsewhere in the form
-  // from re-rendering every registered group.
-  const errors = useAtomValue(
-    useMemo(
-      () =>
-        selectAtom(
-          errorsAtom,
-          (all) =>
-            all.filter(
-              (error) =>
-                !error.response_path ||
-                sameResponsePath(
-                  error.response_path.slice(0, path.length),
-                  path,
-                ),
-            ),
-          (previous, next) =>
-            previous.length === next.length &&
-            previous.every((error, index) => error === next[index]),
-        ),
-      [path],
-    ),
-  );
+  const errors = useAtomValue(errorsAtom);
   useSyncExternalStore(
     subscribeToQuestionGroups,
     getQuestionGroupsVersion,

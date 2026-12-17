@@ -113,14 +113,12 @@ export default function ServiceRequestShow({
     const sectionIds = mobileSectionIds.split(" ");
     if (!isMobile || sectionIds.length <= 1) return;
 
-    // Coalesce scroll events into one layout read per frame.
-    let frame = 0;
-    let scrollTarget: EventTarget | null = null;
-    const compute = () => {
-      frame = 0;
+    const onScroll = (event: Event) => {
+      // Don't fight the smooth scroll started by a tab click
+      if (Date.now() < ignoreScrollUntil.current) return;
       const scroller =
-        scrollTarget instanceof Element
-          ? scrollTarget
+        event.target instanceof Element
+          ? event.target
           : document.scrollingElement;
       const firstSection = document.getElementById(sectionIds[0]);
       // At the end of the page the last sections can't scroll up to the line
@@ -139,21 +137,13 @@ export default function ServiceRequestShow({
         .at(-1);
       setFocusedSectionId(focused ?? sectionIds[0]);
     };
-    const onScroll = (event: Event) => {
-      // Don't fight the smooth scroll started by a tab click
-      if (Date.now() < ignoreScrollUntil.current) return;
-      scrollTarget = event.target;
-      if (!frame) frame = requestAnimationFrame(compute);
-    };
     // Capture so scrolling inside any layout container is caught
     document.addEventListener("scroll", onScroll, {
       capture: true,
       passive: true,
     });
-    return () => {
+    return () =>
       document.removeEventListener("scroll", onScroll, { capture: true });
-      if (frame) cancelAnimationFrame(frame);
-    };
   }, [isMobile, mobileSectionIds]);
 
   useEffect(() => {

@@ -102,10 +102,11 @@ export const EncounterObservationsTab = () => {
   const { groupedObservations, dates } = useMemo(() => {
     const grouped = groupObservationsByDate(observations);
     for (const group of Object.values(grouped)) {
-      const time = new Map(
-        group.map((o) => [o, new Date(o.effective_datetime).getTime()]),
+      group.sort(
+        (a, b) =>
+          new Date(b.effective_datetime).getTime() -
+          new Date(a.effective_datetime).getTime(),
       );
-      group.sort((a, b) => time.get(b)! - time.get(a)!);
     }
     return {
       groupedObservations: grouped,
