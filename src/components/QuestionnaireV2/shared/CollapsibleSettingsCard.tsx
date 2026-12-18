@@ -61,7 +61,9 @@ export function CollapsibleSettingsCard({
             </Button>
           </CollapsibleTrigger>
         </h4>
-        {badge && <div className="shrink-0 pr-4">{badge}</div>}
+        {badge && (
+          <div className="flex shrink-0 items-center gap-1 pr-4">{badge}</div>
+        )}
       </div>
       <CollapsibleContent className="border-t border-gray-100 p-4">
         {children}
