@@ -83,11 +83,13 @@ export function ServiceRequestSpecimenWorkflow({
     setIsQRCodeSheetOpen,
     preparePrintAllQRCodes,
   } = useServiceRequestSpecimens({
+    disableEdit,
     request,
     requirements,
     facilityId,
     serviceRequestId,
   });
+  const printableSpecimens = getActiveAndDraftSpecimens(request.specimens);
   const { pending, collected } = matchRequirements(request, requirements);
   pending.sort((a, b) => drawOrder(a.requirement) - drawOrder(b.requirement));
   const {
@@ -189,7 +191,7 @@ export function ServiceRequestSpecimenWorkflow({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <MultiQRCodePrintSheet
-            specimens={getActiveAndDraftSpecimens(request.specimens)}
+            specimens={printableSpecimens}
             open={isQRCodeSheetOpen}
             onOpenChange={setIsQRCodeSheetOpen}
             isLoading={isPrintingAllQRCodes}
@@ -198,7 +200,10 @@ export function ServiceRequestSpecimenWorkflow({
               variant="outline"
               aria-label={t("print_all_qr_codes")}
               onClick={preparePrintAllQRCodes}
-              disabled={isPrintingAllQRCodes}
+              disabled={
+                isPrintingAllQRCodes ||
+                (disableEdit && !printableSpecimens.length)
+              }
             >
               <PrinterIcon />
               {isPrintingAllQRCodes ? (

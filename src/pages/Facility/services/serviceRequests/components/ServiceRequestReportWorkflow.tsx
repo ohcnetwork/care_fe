@@ -69,6 +69,7 @@ export function ServiceRequestReportWorkflow({
             specimens={request.specimens || []}
             disableEdit={disableEdit}
             serviceRequestStatus={request.status}
+            serviceRequestCategory={request.category}
             onReportSaved={setExpandedReport}
           />
         </div>
