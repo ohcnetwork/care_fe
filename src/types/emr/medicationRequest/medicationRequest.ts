@@ -1,3 +1,5 @@
+import { startOfToday } from "date-fns";
+
 import { Code } from "@/types/base/code/code";
 import {
   PrescriptionCreate,
@@ -209,9 +211,16 @@ function periodBoundToLocalDate(iso: string, endOfDay = false): Date {
   return new Date(`${dateOnly(iso)}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
 }
 
-/** True once the last day of a fixed-dates bound is over (local calendar). */
-export function hasPeriodEnded(period: PeriodSpec, now = new Date()): boolean {
-  return !!period.end && periodBoundToLocalDate(period.end, true) < now;
+/** Warning key for fixed dates before today (local calendar), or null. */
+export function getPastPeriodWarning(
+  repeat?: RepeatBoundFields,
+): "dates_in_past" | "past_start_date" | null {
+  const bounds = getTimingBounds(repeat);
+  if (bounds?.type !== "period" || !bounds.value.start) return null;
+  const today = startOfToday();
+  const { start, end } = bounds.value;
+  if (end && periodBoundToLocalDate(end) < today) return "dates_in_past";
+  return periodBoundToLocalDate(start) < today ? "past_start_date" : null;
 }
 
 function formatBoundDate(iso?: string): string {
@@ -438,13 +447,6 @@ export type MedicationRequestTemplateSpec = Omit<
 export interface MedicationRequestCreate extends MedicationRequest {
   create_prescription?: PrescriptionCreate;
   dirty?: boolean;
-  /**
-   * Client-only. Indexes of dosage instructions whose fixed start/end dates
-   * (`bounds_period`) were copied from a past order or a template. Those dates
-   * override `authored_on`, so the prescriber must pick them again before
-   * saving.
-   */
-  unconfirmed_period_indexes?: number[];
 }
 
 export interface MedicationRequestRequest extends Omit<

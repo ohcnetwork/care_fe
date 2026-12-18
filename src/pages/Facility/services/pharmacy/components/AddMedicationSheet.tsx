@@ -1,5 +1,5 @@
 import { RefreshCcwIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -33,6 +33,7 @@ import { LotSelection } from "@/pages/Facility/services/pharmacy/billMedications
 import { Code } from "@/types/base/code/code";
 import {
   buildTimingForTextDosage,
+  getPastPeriodWarning,
   getTimingBounds,
   MedicationRequestDosageInstruction,
   sumManSlots,
@@ -102,6 +103,12 @@ export function AddMedicationSheet({
   const updateInstruction = (
     updates: Partial<MedicationRequestDosageInstruction>,
   ) => setInstruction((prev) => ({ ...prev, ...updates }));
+
+  const pastWarningId = useId();
+  const pastWarning =
+    !isSaving && !instruction.as_needed_boolean
+      ? getPastPeriodWarning(instruction.timing?.repeat)
+      : null;
 
   const {
     autoSelectInventoryItems,
@@ -328,7 +335,19 @@ export function AddMedicationSheet({
                           }
                         }}
                         disabled={isSaving || instruction.as_needed_boolean}
+                        className={cn(pastWarning && "border-amber-500")}
+                        aria-describedby={
+                          pastWarning ? pastWarningId : undefined
+                        }
                       />
+                      {pastWarning && (
+                        <p
+                          id={pastWarningId}
+                          className="text-sm text-amber-700"
+                        >
+                          {t(pastWarning)}
+                        </p>
+                      )}
                     </div>
                     {instruction.as_needed_boolean && (
                       <div className="flex flex-col gap-2">
