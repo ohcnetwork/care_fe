@@ -15,6 +15,7 @@ import { useShortcutDisplay } from "@/context/ShortcutContext";
 import {
   ArrowBigRight,
   Building2,
+  CheckCheck,
   CheckCircle2,
   Component,
   Edit,
@@ -35,7 +36,10 @@ import query from "@/Utils/request/query";
 import { useCareAppTabs, useCareApps } from "@/hooks/useCareApps";
 import { navigate } from "@/lib/router/navigate";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
-import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
+import {
+  encounterRequiresDischarge,
+  hasOpenAppointmentOrToken,
+} from "@/pages/Encounters/utils/useEncounterProgressController";
 import { parseEncounterWorkspace } from "@/pages/Encounters/workspace/parseEncounterWorkspace";
 import { useClinicalHistoryEntryTab } from "@/pages/Encounters/workspace/useClinicalHistoryEntryTab";
 import { useEncounterWorkspaces } from "@/pages/Encounters/workspace/useEncounterWorkspaces";
@@ -237,8 +241,7 @@ export function EncounterCommandDialog({
         notes: () => navigate({ href: buildEncounterUrl("/notes") }),
         devices: () => navigate({ href: buildEncounterUrl("/devices") }),
         consents: () => navigate({ href: buildEncounterUrl("/consents") }),
-        "mark-as-completed": () => actions.markAsCompleted(),
-        "mark-as-complete": () => actions.markAsCompleted(true),
+        "mark-as-completed": () => actions.markAsCompleted(true),
         "assign-location": () => actions.assignLocation(),
         "view-location-history": () => actions.viewLocationHistory(),
         "manage-care-team": () => actions.manageCareTeam(),
@@ -372,8 +375,15 @@ export function EncounterCommandDialog({
           id: "mark-as-completed",
           label: encounterRequiresDischarge(encounter)
             ? t("mark_for_discharge")
-            : t("mark_as_completed"),
-          icon: <CheckCircle2 />,
+            : hasOpenAppointmentOrToken(encounter)
+              ? t("mark_all_as_complete")
+              : t("complete_encounter"),
+          shortcut: getShortcutDisplay("mark-as-completed"),
+          icon: hasOpenAppointmentOrToken(encounter) ? (
+            <CheckCheck />
+          ) : (
+            <CheckCircle2 />
+          ),
         },
         {
           id: "assign-location",

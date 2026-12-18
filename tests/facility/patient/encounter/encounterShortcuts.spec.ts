@@ -26,27 +26,14 @@ async function openNewEncounter(page: Page, encounterClass: "amb" | "imp") {
   await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
 }
 
-async function markEncounterAsComplete(
-  page: Page,
-  confirmWith: "click" | "shortcut" = "click",
-) {
+async function markEncounterAsComplete(page: Page) {
   await page.keyboard.press("m");
   await page.keyboard.press("c");
 
-  const dialog = page.getByRole("alertdialog", { name: "Mark as Complete" });
-  await expect(dialog).toBeVisible();
-  await expect(
-    page.getByText("This action will close Appointment, Token and Encounter"),
-  ).toBeVisible();
-
-  if (confirmWith === "shortcut") {
-    await page.keyboard.press("Shift+Enter");
-  } else {
-    await dialog.getByRole("button", { name: /^Mark as Complete/ }).click();
-  }
   await expect(
     page.getByText("Encounter Completed", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 }
 
 test.describe("Encounter Keyboard Shortcuts", () => {
@@ -190,12 +177,6 @@ test.describe("Mark as Completed Shortcut ('m c')", () => {
     await openNewEncounter(page, "amb");
 
     await markEncounterAsComplete(page);
-  });
-
-  test("should confirm the dialog with Shift+Enter", async ({ page }) => {
-    await openNewEncounter(page, "amb");
-
-    await markEncounterAsComplete(page, "shortcut");
   });
 
   test("should navigate to update encounter page with Discharged status for an Inpatient encounter", async ({
