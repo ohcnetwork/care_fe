@@ -2,6 +2,7 @@ import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { isAfter } from "date-fns";
 import { AlertCircle, ChevronRight, ExternalLink, Plus } from "lucide-react";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -90,7 +91,7 @@ import encounterApi from "@/types/emr/encounter/encounterApi";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
-import dayjs from "@/Utils/dayjs";
+import { dateQueryString, formatDateTime, parseDate } from "@/Utils/date";
 import { add, isPositive, roundWhole, toNumber } from "@/Utils/decimal";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import query from "@/Utils/request/query";
@@ -174,7 +175,7 @@ export function AdmissionForm({
     admitted_at: z
       .string()
       .min(1, { message: t("field_required") })
-      .refine((value) => !dayjs(value).isAfter(dayjs()), {
+      .refine((value) => !isAfter(parseDate(value), new Date()), {
         message: t("date_cannot_be_future"),
       }),
     priority: z.enum(ENCOUNTER_PRIORITY),
@@ -340,7 +341,10 @@ export function AdmissionForm({
                 ...account.service_period,
                 end:
                   account.service_period.start &&
-                  dayjs(account.service_period.start).isAfter(admittedAt)
+                  isAfter(
+                    parseDate(account.service_period.start),
+                    parseDate(admittedAt),
+                  )
                     ? account.service_period.start
                     : admittedAt,
               },
@@ -354,7 +358,7 @@ export function AdmissionForm({
           pathParams: { facilityId },
           referenceId: "create-account",
           body: {
-            name: `${patientName} ${dayjs(admittedAt).format("YYYY-MM-DD")}`,
+            name: `${patientName} ${dateQueryString(admittedAt)}`,
             status: AccountStatus.active,
             billing_status: AccountBillingStatus.open,
             service_period: { start: admittedAt },
@@ -525,7 +529,7 @@ export function AdmissionForm({
                         aria-label={t("admission_time")}
                         value={field.value}
                         onDateChange={(value) => field.onChange(value ?? "")}
-                        max={dayjs().format("YYYY-MM-DDTHH:mm")}
+                        max={formatDateTime(new Date(), "yyyy-MM-dd'T'HH:mm")}
                         className="@md:max-w-xs"
                       />
                     </FormControl>

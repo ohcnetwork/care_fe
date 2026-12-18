@@ -1,6 +1,7 @@
-import dayjs from "dayjs";
 import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
+import { dateQueryString, formatDateTime } from "@/Utils/utils";
 
 import { cn } from "@/lib/utils";
 
@@ -90,7 +91,7 @@ function groupResults(
       continue;
     }
 
-    const timeKey = time ? dayjs(time).format("YYYY-MM-DD HH:mm") : "none";
+    const timeKey = time ? formatDateTime(time, "yyyy-MM-dd HH:mm") : "none";
     let group = singles.get(timeKey);
     if (!group) {
       group = {
@@ -252,11 +253,9 @@ export function PatientReportResults({
     .filter((row) => row.status?.tone === "abnormal").length;
   const showTimes = new Set(groups.map((group) => group.time ?? "")).size > 1;
   const sampleDays = new Set(
-    groups.map((group) =>
-      group.time ? dayjs(group.time).format("YYYY-MM-DD") : "",
-    ),
+    groups.map((group) => dateQueryString(group.time)),
   );
-  const timeFormat = sampleDays.size > 1 ? "DD MMM, hh:mm a" : "hh:mm a";
+  const timeFormat = sampleDays.size > 1 ? "dd MMM, hh:mm aaa" : "hh:mm aaa";
 
   return (
     <div className="space-y-6">
@@ -278,7 +277,7 @@ export function PatientReportResults({
             {showTimes &&
               group.time &&
               ` · ${t("sample_taken", {
-                time: dayjs(group.time).format(timeFormat),
+                time: formatDateTime(group.time, timeFormat),
               })}`}
           </h2>
           <ResultsTable rows={group.rows} />
