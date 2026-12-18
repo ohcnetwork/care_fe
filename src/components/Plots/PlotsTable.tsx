@@ -1,9 +1,10 @@
+import { isSameDay } from "date-fns";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 import type { PlotGroup } from "@/types/emr/observation/plotConfig";
-import dayjs from "@/Utils/dayjs";
+import { formatDateTime } from "@/Utils/utils";
 
 import { formatValue, normalRangeText } from "./plotAxis";
 import { latestReference } from "./PlotChart";
@@ -183,9 +184,8 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                 {t("plot_table_measurement")}
               </th>
               {columns.map((time, index) => {
-                const date = dayjs(time);
                 const newDay =
-                  index === 0 || !date.isSame(columns[index - 1], "day");
+                  index === 0 || !isSameDay(time, columns[index - 1]);
                 return (
                   <th
                     key={time}
@@ -196,9 +196,9 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                     )}
                   >
                     <span className="block text-[11px] text-placeholder-foreground">
-                      {newDay ? date.format("D MMM") : " "}
+                      {newDay ? formatDateTime(time, "d MMM") : " "}
                     </span>
-                    {date.format("HH:mm")}
+                    {formatDateTime(time, "HH:mm")}
                   </th>
                 );
               })}
@@ -221,7 +221,7 @@ export function PlotsTable({ charts }: PlotsTableProps) {
                 {columns.map((time, index) => {
                   const cell = row.cells.get(time);
                   const newDay =
-                    index > 0 && !dayjs(time).isSame(columns[index - 1], "day");
+                    index > 0 && !isSameDay(time, columns[index - 1]);
                   const flagged = cell?.flag && cell.flag.severity !== "normal";
                   return (
                     <td

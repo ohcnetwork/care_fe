@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import dayjs from "dayjs";
+import { isPast as isPastDate } from "date-fns";
 import { Building2, ChevronRight, Clock } from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,7 +16,11 @@ import {
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 
-import { appointmentTimeRange } from "@/pages/Patient/appointmentUtils";
+import { relativeTime } from "@/Utils/utils";
+import {
+  appointmentTimeRange,
+  formatClinicDateTime,
+} from "@/pages/Patient/appointmentUtils";
 
 function DateBlock({
   appointment,
@@ -29,8 +33,8 @@ function DateBlock({
   showWeekday?: boolean;
   className?: string;
 }) {
-  const start = dayjs(appointment.token_slot.start_datetime);
-  const isPast = dayjs().isAfter(start);
+  const start = appointment.token_slot.start_datetime;
+  const isPast = isPastDate(start);
 
   return (
     <div
@@ -50,7 +54,10 @@ function DateBlock({
           !isPast && "text-primary",
         )}
       >
-        {start.format(showWeekday && size !== "lg" ? "ddd" : "MMM")}
+        {formatClinicDateTime(
+          start,
+          showWeekday && size !== "lg" ? "EEE" : "MMM",
+        )}
       </span>
       <span
         className={cn(
@@ -60,11 +67,11 @@ function DateBlock({
           size === "lg" && "text-4xl",
         )}
       >
-        {start.format("DD")}
+        {formatClinicDateTime(start, "dd")}
       </span>
       {size === "lg" && (
         <span className="mt-1 text-xs text-muted-foreground">
-          {start.format("dddd")}
+          {formatClinicDateTime(start, "EEEE")}
         </span>
       )}
     </div>
@@ -104,7 +111,7 @@ export function NextAppointmentCard({
   appointment: PublicAppointment;
 }) {
   const { t } = useTranslation();
-  const start = dayjs(appointment.token_slot.start_datetime);
+  const start = appointment.token_slot.start_datetime;
 
   return (
     <section
@@ -123,7 +130,7 @@ export function NextAppointmentCard({
                 {t("next_appointment")}
               </h2>
               <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-800">
-                {start.fromNow()}
+                {relativeTime(start)}
               </span>
             </div>
             <div>
@@ -175,14 +182,14 @@ export function PatientAppointmentRow({
   appointment: PublicAppointment;
 }) {
   const { t } = useTranslation();
-  const start = dayjs(appointment.token_slot.start_datetime);
-  const isPast = dayjs().isAfter(start);
+  const start = appointment.token_slot.start_datetime;
+  const isPast = isPastDate(start);
 
   return (
     <Link
       to="/patient/visits/$appointmentId"
       params={{ appointmentId: appointment.id }}
-      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY")}`}
+      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${formatClinicDateTime(start, "dd MMMM yyyy")}`}
       className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
     >
       <DateBlock appointment={appointment} size="sm" />
@@ -193,7 +200,7 @@ export function PatientAppointmentRow({
         <span className="wrap-break-word text-xs text-muted-foreground">
           {isPast
             ? appointment.facility?.name
-            : `${start.format("hh:mm a")} · ${appointment.facility?.name}`}
+            : `${formatClinicDateTime(start, "hh:mm aaa")} · ${appointment.facility?.name}`}
         </span>
       </span>
       <StatusBadge appointment={appointment} />
@@ -207,13 +214,13 @@ export function PatientAppointmentCard({
   appointment: PublicAppointment;
 }) {
   const { t } = useTranslation();
-  const start = dayjs(appointment.token_slot.start_datetime);
+  const start = appointment.token_slot.start_datetime;
 
   return (
     <Link
       to="/patient/visits/$appointmentId"
       params={{ appointmentId: appointment.id }}
-      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${start.format("DD MMMM YYYY, hh:mm a")}`}
+      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${formatClinicDateTime(start, "dd MMMM yyyy, hh:mm aaa")}`}
       className="group flex w-full min-w-0 items-center gap-4 rounded-xl border bg-card p-3 text-left shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
     >
       <DateBlock appointment={appointment} showWeekday />

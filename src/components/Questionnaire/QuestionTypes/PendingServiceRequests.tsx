@@ -150,7 +150,7 @@ export function PendingServiceRequests({
                         aria-hidden="true"
                       />
                       <time dateTime={encounterStart}>
-                        {formatDateTime(encounterStart, "DD MMM YYYY")}
+                        {formatDateTime(encounterStart, "dd MMM yyyy")}
                       </time>
                       <span
                         aria-hidden="true"
