@@ -89,6 +89,13 @@ export const INACTIVE_MEDICATION_STATUSES = [
   "entered_in_error",
 ] as const;
 
+export const MEDICATION_HISTORY_STATUSES = [
+  ...ACTIVE_MEDICATION_STATUSES,
+  "ended",
+  "completed",
+  "cancelled",
+] as const;
+
 export const MEDICATION_REQUEST_STATUS = [
   ...ACTIVE_MEDICATION_STATUSES,
   ...INACTIVE_MEDICATION_STATUSES,
