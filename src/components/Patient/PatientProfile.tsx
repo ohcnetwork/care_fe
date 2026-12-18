@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { TriangleAlert, UserRoundX } from "lucide-react";
+import { LockKeyhole, TriangleAlert, UserRoundX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -81,6 +81,7 @@ const PatientProfileContent = (props: PatientProfileProps) => {
   const { getPatientTabs } = getTabs(
     patientData?.permissions ?? [],
     hasPermission,
+    facilityId,
   );
 
   const { canWriteAppointment } = getPermissions(
@@ -198,13 +199,19 @@ const PatientProfileContent = (props: PatientProfileProps) => {
         </div>
         <div className="lg:flex">
           <div className="h-full min-w-0 lg:mr-7 lg:basis-5/6">
-            {Tab?.component && (
+            {Tab?.component ? (
               <Tab.component
                 facilityId={
                   Tab?.route === "appointments" ? undefined : facilityId || ""
                 }
                 patientId={id}
                 patientData={patientData}
+              />
+            ) : (
+              <EmptyState
+                className="my-4"
+                icon={<LockKeyhole aria-hidden="true" className="size-6" />}
+                title={t("no_permission_to_view_page")}
               />
             )}
           </div>
