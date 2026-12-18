@@ -74,7 +74,7 @@ test.describe("Payment list search params", () => {
     // The list sorts by payment date when it opens.
     const request = paymentListRequest(
       page,
-      (params) => params.get("ordering") === "-payment_datetime",
+      (params) => params.get("ordering") === "-payment_datetime,created_date",
     );
     await page.goto(listUrl({ status: "bogus", method: "bogus", page: "abc" }));
     const params = new URL((await request).url()).searchParams;
