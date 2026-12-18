@@ -538,6 +538,9 @@ export default function EncounterHistorySelector() {
     queryKey: ["encounters", "history-count", historyScope],
     queryFn: query(encounterApi.list, {
       queryParams: { ...historyScope, limit: 1 },
+      // Refused once after completing the encounter: staff lose access to the
+      // patient before the page has the completed status.
+      silent: true,
     }),
     enabled: !!primaryEncounter,
   });
