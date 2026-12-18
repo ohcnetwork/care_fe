@@ -13,6 +13,8 @@ import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
 
 import useAuthUser from "@/hooks/useAuthUser";
+
+import { useEncounterSilently } from "@/pages/Encounters/utils/EncounterProvider";
 import {
   ENCOUNTER_CLASS_ICONS,
   ENCOUNTER_STATUS_COLORS,
@@ -55,10 +57,13 @@ export function RecentEncountersWidget({
   // A specific username is an explicit author choice; "mine" follows the viewer.
   const careTeamUser =
     care_team_user ?? (care_team === "mine" ? user.username : undefined);
+  // The primary encounter decides access; an older one picked from history doesn't.
+  const scopeEncounter =
+    useEncounterSilently()?.primaryEncounter ?? selectedEncounter;
   const scope = getEncounterHistoryScope(
     patientId,
     facilityId,
-    selectedEncounter?.status,
+    scopeEncounter?.status,
   );
   // Not under "encounters": a broad refresh after closing the encounter would
   // refetch the stale patient scope and fail before the status updates.
