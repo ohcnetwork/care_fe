@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronRight, ExternalLink, Plus } from "lucide-react";
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -53,6 +53,13 @@ import {
 } from "@/components/Location/utils/locationHelpers";
 import { TagSelectorPopover } from "@/components/Tags/TagAssignmentSheet";
 
+import {
+  ExtensionEntityType,
+  getCombinedExtensionProps,
+  NamespacedExtensionData,
+  useEntityExtensions,
+  useExtensionSchemas,
+} from "@/hooks/useExtensions";
 import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 
 import FacilityOrganizationTreeSelect, {
@@ -87,6 +94,7 @@ import dayjs from "@/Utils/dayjs";
 import { add, isPositive, roundWhole, toNumber } from "@/Utils/decimal";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import query from "@/Utils/request/query";
+import { ExtensionContexts } from "@/Utils/schema/types";
 
 export const ADMISSION_ENCOUNTER_CLASSES = (
   ["imp", "obsenc"] as const satisfies EncounterClass[]
@@ -150,6 +158,17 @@ export function AdmissionForm({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
+  const { getExtensions, isLoading: isExtensionsLoading } =
+    useExtensionSchemas();
+  const ext = useMemo(
+    () =>
+      getCombinedExtensionProps(
+        getExtensions(ExtensionEntityType.encounter, "write"),
+        ExtensionContexts.admission_form,
+      ),
+    [getExtensions],
+  );
+
   const admissionFormSchema = z.object({
     encounter_class: z.enum(["imp", "obsenc"]),
     admitted_at: z
@@ -170,6 +189,7 @@ export function AdmissionForm({
     diet_preference: z.enum(ENCOUNTER_DIET_PREFERENCE).optional(),
     tags: z.array(z.custom<TagConfig>()),
     account: z.string().min(1, { message: t("admission_account_required") }),
+    extensions: ext.validation.optional(),
   });
   type AdmissionFormValues = z.infer<typeof admissionFormSchema>;
 
@@ -187,7 +207,15 @@ export function AdmissionForm({
       diet_preference: undefined,
       tags: [],
       account: "",
+      extensions: ext.defaults,
     },
+  });
+
+  const extensions = useEntityExtensions({
+    entityType: ExtensionEntityType.encounter,
+    schemaType: "write",
+    context: ExtensionContexts.admission_form,
+    form,
   });
 
   // Records of the departments seen so far, for the chosen ones' names.
@@ -352,6 +380,9 @@ export function AdmissionForm({
           patient: patientId,
           facility: facilityId,
           period: { start: admittedAt },
+          extensions: extensions.prepareForSubmit(
+            values.extensions as NamespacedExtensionData | undefined,
+          ),
         } satisfies EncounterCreate,
       });
 
@@ -745,6 +776,12 @@ export function AdmissionForm({
           </div>
         </AdmissionPanel>
 
+        {extensions.hasFields && (
+          <AdmissionPanel title={t("additional_details")}>
+            {extensions.fields}
+          </AdmissionPanel>
+        )}
+
         <FormField
           control={form.control}
           name="account"
@@ -895,7 +932,12 @@ export function AdmissionForm({
           </Button>
           <Button
             type="button"
-            disabled={isPending || isLoadingAccounts || hasAccountsError}
+            disabled={
+              isPending ||
+              isLoadingAccounts ||
+              hasAccountsError ||
+              isExtensionsLoading
+            }
             onClick={form.handleSubmit((values) => {
               // The account list can refetch after another desk closes the
               // chosen account; linking nothing would still report success.
