@@ -77,7 +77,7 @@ export function TagConfigParamPicker({
     !!stored && !isLoading && !selectableTags.some((tag) => tag.id === stored);
 
   return (
-    <div className="space-y-1">
+    <div className="flex flex-col gap-1">
       <Select value={stored} onValueChange={(next) => onChange(next)}>
         <SelectTrigger
           id={id}

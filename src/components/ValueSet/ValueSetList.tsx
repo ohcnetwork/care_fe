@@ -12,6 +12,7 @@ import {
   ExpandableTextContent,
   ExpandableTextExpandButton,
 } from "@/components/ui/expandable-text";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -363,7 +364,7 @@ export function ValueSetList({ scope }: { scope: ValueSetScope }) {
           </div>
 
           {isFacility && (
-            <div className="space-y-1.5 sm:w-40 sm:shrink-0">
+            <Field className="gap-1.5 sm:w-40 sm:shrink-0">
               <Label htmlFor={`${filterId}-status`} className="text-gray-700">
                 {t("status")}
               </Label>
@@ -391,7 +392,7 @@ export function ValueSetList({ scope }: { scope: ValueSetScope }) {
                   })}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           )}
         </div>
       </div>

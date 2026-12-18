@@ -23,6 +23,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -497,7 +498,7 @@ function ChartCard({
 
       <ConfigMoreOptions>
         <fieldset disabled={disabled} className="space-y-3">
-          <div className="space-y-1.5">
+          <Field className="gap-1.5">
             <Label htmlFor={`${id}-type`} className="text-xs font-medium">
               {t("workspace_chart_type")}
             </Label>
@@ -525,9 +526,9 @@ function ChartCard({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
           {type === "balance" && (
-            <div className="space-y-1.5">
+            <Field className="gap-1.5">
               <Label htmlFor={`${id}-period`} className="text-xs font-medium">
                 {t("workspace_chart_period")}
               </Label>
@@ -552,7 +553,7 @@ function ChartCard({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           )}
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0 space-y-1.5">
