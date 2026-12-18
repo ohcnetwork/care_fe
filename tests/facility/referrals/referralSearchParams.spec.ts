@@ -2,8 +2,9 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  expectNoSelectedMultiFilters,
+  expectSelectedMultiFilter,
   openMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -33,8 +34,8 @@ async function selectReferralStatus(page: Page, status: string) {
   await page.keyboard.press("Escape");
 }
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /^Status$/);
+const expectStatusFilter = (page: Page, value: string | RegExp) =>
+  expectSelectedMultiFilter(page, /^Status$/, value);
 
 test.describe("Facility referrals search params", () => {
   let facilityId: string;
@@ -68,7 +69,7 @@ test.describe("Facility referrals search params", () => {
 
     await expect(page).toHaveURL(/[?&]referralStatus=completed(&|$)/);
     await expect(page).toHaveURL(/[?&]referralPage=1(&|$)/);
-    await expect(statusFilterBar(page)).toContainText("Completed");
+    await expectStatusFilter(page, "Completed");
   });
 
   test("restores the filters from a bookmarked URL", async ({ page }) => {
@@ -84,10 +85,8 @@ test.describe("Facility referrals search params", () => {
     );
     await request;
 
-    await expect(statusFilterBar(page)).toContainText("Completed");
-    await expect(
-      selectedMultiFilterBar(page, /^Assigned to me$/),
-    ).toContainText("Yes");
+    await expectStatusFilter(page, "Completed");
+    await expectSelectedMultiFilter(page, /^Assigned to me$/, "Yes");
   });
 
   test("ignores invalid values in a bookmarked URL", async ({ page }) => {
@@ -109,8 +108,7 @@ test.describe("Facility referrals search params", () => {
     expect(params.get("status")).toBeNull();
     expect(params.get("assigned_to_me")).toBeNull();
     expect(params.get("offset")).toBe("0");
-    await expect(statusFilterBar(page)).toBeHidden();
-    await expect(selectedMultiFilterBar(page, /^Assigned to me$/)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
   });
 });
 
@@ -125,7 +123,7 @@ test.describe("Referral page search params", () => {
     await page.getByRole("link", { name: "Back", exact: true }).click();
 
     await expect(page).toHaveURL(sourceUrl);
-    await expect(statusFilterBar(page)).toContainText("Completed");
+    await expectStatusFilter(page, "Completed");
   });
 
   test("goes home when sourceUrl is on another origin", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, type Page, test } from "@playwright/test";
+import { applyDateFilterPreset } from "tests/helper/multiFilter";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import {
   createProductKnowledge,
@@ -113,14 +114,7 @@ test.describe("Inventory stock levels", () => {
     });
 
     await test.step("The Expired filter keeps only the expired batch", async () => {
-      await page.getByRole("button", { name: "Filters", exact: true }).click();
-      await page
-        .getByRole("option", { name: "Expiration Date", exact: true })
-        .click();
-      await page
-        .getByRole("menuitem", { name: "Expired", exact: true })
-        .click();
-      await page.keyboard.press("Escape");
+      await applyDateFilterPreset(page, /^Expiration Date$/, /^Expired$/);
       await expect(page).toHaveURL(/[?&]product_expiration_date_before=/);
       await expect(rows).toHaveCount(1);
       await expect(lowRow).toHaveCount(1);

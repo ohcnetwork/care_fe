@@ -19,7 +19,9 @@ import {
   applyFacilityUserFilter,
   clearAllMultiFilters,
   clearSelectedMultiFilter,
-  selectedMultiFilterBar,
+  expectNoSelectedMultiFilters,
+  expectSelectedMultiFilter,
+  fillCustomDateFilterRange,
 } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -55,9 +57,7 @@ async function applyAdminCreatedByFilter(page: Page) {
     "Admin User",
     /Admin User\s*\(Me\)/,
   );
-  await expect(selectedMultiFilterBar(page, /created by/i)).toContainText(
-    "Admin User",
-  );
+  await expectSelectedMultiFilter(page, /created by/i, "Admin User");
 }
 
 async function waitForInvoiceRows(page: Page) {
@@ -143,9 +143,7 @@ test.describe("Invoice List", () => {
 
       await expect(page).toHaveURL(new RegExp(`created_date_after=${after}`));
       await expect(page).toHaveURL(new RegExp(`created_date_before=${before}`));
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toContainText(
-        /last 7 days/i,
-      );
+      await expectSelectedMultiFilter(page, /invoice date/i, /last 7 days/i);
       await waitForInvoiceRows(page);
       await expectInvoiceDatesWithinRange(page, after, before);
     });
@@ -162,11 +160,9 @@ test.describe("Invoice List", () => {
 
       await expect(page).toHaveURL(new RegExp(`created_date_after=${after}`));
       await expect(page).toHaveURL(new RegExp(`created_date_before=${before}`));
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeVisible();
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toContainText(
-        /b\/w/i,
-      );
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toContainText(
+      await expectSelectedMultiFilter(
+        page,
+        /invoice date/i,
         getDateRangeLabel(after, before),
       );
       await waitForInvoiceRows(page);
@@ -183,11 +179,11 @@ test.describe("Invoice List", () => {
 
       await expect(page).toHaveURL(new RegExp(`created_date_after=${after}`));
       await expect(page).toHaveURL(new RegExp(`created_date_before=${before}`));
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeVisible();
+      await expectSelectedMultiFilter(page, /invoice date/i);
 
       await clearSelectedMultiFilter(page, /invoice date/i);
 
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeHidden();
+      await expectNoSelectedMultiFilters(page);
       await expect(page).not.toHaveURL(/created_date_after=/);
       await expect(page).not.toHaveURL(/created_date_before=/);
       await waitForInvoiceRows(page);
@@ -202,16 +198,15 @@ test.describe("Invoice List", () => {
       await applyAdminCreatedByFilter(page);
       await applyCustomDateFilterRange(page, /invoice date/i, after, before);
 
-      await expect(selectedMultiFilterBar(page, /created by/i)).toBeVisible();
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeVisible();
+      await expectSelectedMultiFilter(page, /created by/i);
+      await expectSelectedMultiFilter(page, /invoice date/i);
       await expect(page).toHaveURL(/created_by=/);
       await expect(page).toHaveURL(new RegExp(`created_date_after=${after}`));
       await expect(page).toHaveURL(new RegExp(`created_date_before=${before}`));
 
       await clearAllMultiFilters(page);
 
-      await expect(selectedMultiFilterBar(page, /created by/i)).toBeHidden();
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeHidden();
+      await expectNoSelectedMultiFilters(page);
       await expect(page).not.toHaveURL(/created_by=/);
       await expect(page).not.toHaveURL(/created_date_after=/);
       await expect(page).not.toHaveURL(/created_date_before=/);
@@ -227,14 +222,105 @@ test.describe("Invoice List", () => {
       );
       await waitForInvoiceRows(page);
 
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeVisible();
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toContainText(
-        /b\/w/i,
-      );
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toContainText(
+      await expectSelectedMultiFilter(
+        page,
+        /invoice date/i,
         getDateRangeLabel(after, before),
       );
       await expectInvoiceDatesWithinRange(page, after, before);
+    });
+
+    test("should say which end a one-sided date filter has", async ({
+      page,
+    }) => {
+      const date = getDateQueryParam(32);
+      const day = parse(date, "yyyy-MM-dd", new Date());
+      const thisYear = day.getFullYear() === new Date().getFullYear();
+      const label = format(day, thisYear ? "d MMM" : "d MMM yy");
+
+      await test.step("A start date alone reads On or after", async () => {
+        await page.goto(listUrl({ created_date_after: date }));
+        await expectSelectedMultiFilter(
+          page,
+          /invoice date/i,
+          `On or after ${label}`,
+        );
+      });
+
+      await test.step("An end date alone reads On or before", async () => {
+        await page.goto(listUrl({ created_date_before: date }));
+        await expectSelectedMultiFilter(
+          page,
+          /invoice date/i,
+          `On or before ${label}`,
+        );
+      });
+    });
+
+    test("should apply a filled custom range when the picker is dismissed", async ({
+      page,
+    }) => {
+      const after = getDateQueryParam(32);
+      const before = getDateQueryParam(0);
+      const heading = page.getByRole("heading", {
+        name: /invoice management/i,
+      });
+
+      await page.goto(listUrl());
+      await waitForInvoiceRows(page);
+
+      await test.step("Escape discards the range", async () => {
+        await fillCustomDateFilterRange(page, /invoice date/i, after, before);
+        // Escape in a date box clears that box, so leave the boxes first.
+        await page
+          .locator('[data-slot="date-range-picker"]')
+          .getByRole("button", { name: /^apply$/i })
+          .focus();
+        await page.keyboard.press("Escape");
+        await expect(
+          page.locator('[data-slot="date-range-picker"]'),
+        ).toBeHidden();
+        await expectNoSelectedMultiFilters(page);
+        await expect(page).not.toHaveURL(/created_date_after=/);
+      });
+
+      await test.step("Pressing Add filter applies it", async () => {
+        await fillCustomDateFilterRange(page, /invoice date/i, after, before);
+        await page.getByRole("button", { name: /^add filter$/i }).click();
+
+        await expect(
+          page.locator('[data-slot="date-range-picker"]'),
+        ).toBeHidden();
+        await expect(page).toHaveURL(new RegExp(`created_date_after=${after}`));
+        await expect(page).toHaveURL(
+          new RegExp(`created_date_before=${before}`),
+        );
+        await page.keyboard.press("Escape");
+        await expectSelectedMultiFilter(
+          page,
+          /invoice date/i,
+          getDateRangeLabel(after, before),
+        );
+
+        await clearAllMultiFilters(page);
+        await expectNoSelectedMultiFilters(page);
+        await expect(page).not.toHaveURL(/created_date_after=/);
+      });
+
+      await test.step("A press outside applies it", async () => {
+        await fillCustomDateFilterRange(page, /invoice date/i, after, before);
+        await heading.click();
+
+        await expect(page).toHaveURL(new RegExp(`created_date_after=${after}`));
+        await expect(page).toHaveURL(
+          new RegExp(`created_date_before=${before}`),
+        );
+        await expectSelectedMultiFilter(
+          page,
+          /invoice date/i,
+          getDateRangeLabel(after, before),
+        );
+      });
     });
 
     test("should show an empty state when no invoice falls in the selected range", async ({
@@ -265,9 +351,10 @@ test.describe("Invoice List", () => {
 
       await applyCustomDateFilterRange(page, /invoice date/i, after, before);
 
-      await expect(selectedMultiFilterBar(page, /created by/i)).toBeVisible();
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toBeVisible();
-      await expect(selectedMultiFilterBar(page, /invoice date/i)).toContainText(
+      await expectSelectedMultiFilter(page, /created by/i);
+      await expectSelectedMultiFilter(
+        page,
+        /invoice date/i,
         getDateRangeLabel(after, before),
       );
       await expect(page).toHaveURL(/created_by=/);

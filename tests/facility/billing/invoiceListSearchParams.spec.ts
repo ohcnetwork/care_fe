@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyOptionFilter,
-  selectedMultiFilterBar,
+  expectNoSelectedMultiFilters,
+  expectSelectedMultiFilter,
 } from "tests/helper/multiFilter";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -17,8 +18,8 @@ test.use({ storageState: "tests/.auth/user.json" });
 const invoiceRows = (page: Page) =>
   page.locator('[data-slot="table-body"] [data-slot="table-row"]');
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /invoice status/i);
+const expectStatusFilter = (page: Page, value: string | RegExp) =>
+  expectSelectedMultiFilter(page, /invoice status/i, value);
 
 async function waitForInvoiceRows(page: Page) {
   await expect(invoiceRows(page).first()).toBeVisible();
@@ -83,14 +84,14 @@ test.describe("Invoice List search params", () => {
     await expect(page).toHaveURL(/[?&]status=issued(&|$)/);
     // A new filter goes back to the first page.
     await expect(page).toHaveURL(/[?&]page=1(&|$)/);
-    await expect(statusFilterBar(page)).toContainText(/issued/i);
+    await expectStatusFilter(page, /issued/i);
     await expectAllRowsWithStatus(page, "Issued");
   });
 
   test("restores the status filter from a bookmarked URL", async ({ page }) => {
     await page.goto(listUrl({ status: "issued" }));
 
-    await expect(statusFilterBar(page)).toContainText(/issued/i);
+    await expectStatusFilter(page, /issued/i);
     await expectAllRowsWithStatus(page, "Issued");
     await expect(page).toHaveURL(/[?&]status=issued(&|$)/);
   });
@@ -131,7 +132,7 @@ test.describe("Invoice List search params", () => {
       // The router drops the invalid values when the page loads.
       await expect(page).not.toHaveURL(/status=|page=abc/);
       await waitForInvoiceRows(page);
-      await expect(statusFilterBar(page)).toBeHidden();
+      await expectNoSelectedMultiFilters(page);
     });
 
     await test.step("Keeps them out on the next filter change", async () => {
@@ -158,7 +159,7 @@ test.describe("Invoice List search params", () => {
     await page.goto(listUrl());
     await waitForInvoiceRows(page);
 
-    await expect(statusFilterBar(page)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
     await expect(page).not.toHaveURL(/status=/);
   });
 });
@@ -190,7 +191,7 @@ test.describe("Account page search params", () => {
     await expect(page).toHaveURL(
       new RegExp(`/account/${accountId}/invoices\\?.*status=draft`),
     );
-    await expect(statusFilterBar(page)).toContainText(/draft/i);
+    await expectStatusFilter(page, /draft/i);
   });
 
   test("keeps a charge item status when the user searches charge items", async ({

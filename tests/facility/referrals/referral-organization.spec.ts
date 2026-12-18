@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import {
+  expectSelectedMultiFilter,
   openMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getEncounterId } from "tests/support/encounterId";
@@ -207,9 +207,7 @@ test("configures an organization destination and receives its referral in the or
     await page.getByRole("menu").getByText("Pending", { exact: true }).click();
     await page.keyboard.press("Escape");
     await page.reload();
-    await expect(selectedMultiFilterBar(page, /^Status$/)).toContainText(
-      "Pending",
-    );
+    await expectSelectedMultiFilter(page, /^Status$/, "Pending");
     await row.hover();
     await row.getByRole("link", { name: referralTitle, exact: true }).click();
     await expect(page).toHaveURL(

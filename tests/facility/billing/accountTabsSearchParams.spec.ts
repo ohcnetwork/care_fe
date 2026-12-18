@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { selectedMultiFilterBar } from "tests/helper/multiFilter";
+import { expectSelectedMultiFilter } from "tests/helper/multiFilter";
 import { waitForApiList } from "tests/helper/searchParams";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -61,9 +61,7 @@ test.describe("Account tabs search params", () => {
   }) => {
     await page.goto(accountUrl("payments", { status: "cancelled" }));
 
-    await expect(selectedMultiFilterBar(page, /payment status/i)).toContainText(
-      /cancelled/i,
-    );
+    await expectSelectedMultiFilter(page, /payment status/i, /cancelled/i);
     // The payments tab sorts by payment date when it opens, and keeps the
     // status.
     await expect(page).toHaveURL(/[?&]ordering=-payment_datetime(&|$)/);

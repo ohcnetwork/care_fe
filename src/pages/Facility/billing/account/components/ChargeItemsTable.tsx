@@ -342,16 +342,13 @@ function ChargeItemsTable({
       <div className="mb-4 space-y-2">
         <div className="w-full min-w-0">
           <MultiFilter
+            compact
             selectedFilters={selectedFilters}
             onFilterChange={handleFilterChange}
             onOperationChange={handleOperationChange}
             onClearAll={handleClearAll}
             onClearFilter={handleClearFilter}
-            className="w-full min-w-0 items-start sm:flex-row sm:flex-wrap sm:items-center"
-            triggerButtonClassName="self-start sm:self-center"
-            clearAllButtonClassName="self-start sm:self-center"
-            selectedBarClassName="md:w-full lg:w-fit"
-            selectedValueClassName="w-0 flex-1 md:w-0 md:flex-1 md:max-w-none lg:w-auto lg:flex-none lg:max-w-80 xl:max-w-96"
+            className="min-w-0 max-md:w-full"
             facilityId={facilityId}
           />
         </div>

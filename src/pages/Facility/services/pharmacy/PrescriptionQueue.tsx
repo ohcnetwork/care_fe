@@ -321,13 +321,12 @@ export default function PrescriptionQueue({
           onClear={() => updateQuery({ encounter_class: undefined })}
         />
         <MultiFilter
+          compact
           selectedFilters={selectedFilters}
           onFilterChange={handleFilterChange}
           onOperationChange={handleOperationChange}
           onClearAll={handleClearAll}
           onClearFilter={handleClearFilter}
-          placeholder={t("filters")}
-          className="flex flex-wrap md:flex-row items-start"
           facilityId={facilityId}
         />
       </div>
