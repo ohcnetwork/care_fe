@@ -77,7 +77,7 @@ import { TFunction } from "i18next";
 import { isValidPhoneNumber } from "libphonenumber-js";
 import { ArrowLeft, CheckIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useForm, UseFormReturn } from "react-hook-form";
+import { useForm, UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -250,7 +250,8 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientQuery.data, facility, defaultGeoOrg, ext.defaults]);
 
-  const phoneNumber = form.watch("phone_number");
+  // Scoped watch: only phone edits re-render this form root.
+  const phoneNumber = useWatch({ control: form.control, name: "phone_number" });
   const patientPhoneSearch = useQuery({
     queryKey: ["patients", "phone-number", phoneNumber],
     queryFn: query.debounced(patientApi.search, {
@@ -504,7 +505,11 @@ const PatientBasicsContent = ({
   const { t } = useTranslation();
   const { facilityId, facility } = useCurrentFacility();
 
-  const tagIds = form.watch("tags") || [];
+  const tagIds = useWatch({ control: form.control, name: "tags" }) || [];
+  const emergencySameAsPhone = useWatch({
+    control: form.control,
+    name: "emergency_phone_number_same_as_phone_number",
+  });
   const selectedTags = useTagConfigs({ ids: tagIds, facilityId })
     .map(({ data }) => data)
     .filter(Boolean) as TagConfig[];
@@ -580,7 +585,7 @@ const PatientBasicsContent = ({
         />
       </div>
 
-      {!form.watch("emergency_phone_number_same_as_phone_number") && (
+      {!emergencySameAsPhone && (
         <FormField
           control={form.control}
           name="emergency_phone_number"
@@ -794,6 +799,15 @@ const AdditionalDetailsContent = ({
   } = careConfig;
   const quickRegistration =
     careConfig.patientRegistration.minimalPatientRegistration;
+  const permanentSameAsAddress = useWatch({
+    control: form.control,
+    name: "permanent_address_same_as_address",
+  });
+  const selectedLevels = useWatch({
+    control: form.control,
+    name: "_selected_levels",
+  });
+  const isDeceased = useWatch({ control: form.control, name: "is_deceased" });
 
   return (
     <>
@@ -843,7 +857,7 @@ const AdditionalDetailsContent = ({
         />
       </div>
 
-      {!form.watch("permanent_address_same_as_address") && (
+      {!permanentSameAsAddress && (
         <FormField
           control={form.control}
           name="permanent_address"
@@ -900,7 +914,7 @@ const AdditionalDetailsContent = ({
                   aria-invalid={!!fieldState.error}
                   required={minGeoOrganizationLevelsRequired == null}
                   requiredDepth={minGeoOrganizationLevelsRequired}
-                  value={form.watch("_selected_levels")[0] ?? null}
+                  value={selectedLevels[0] ?? null}
                   onChange={(organization) => {
                     form.setValue(
                       "_selected_levels",
@@ -953,7 +967,7 @@ const AdditionalDetailsContent = ({
           </p>
           <div className="flex items-center gap-2">
             <Checkbox
-              checked={form.watch("is_deceased")}
+              checked={isDeceased}
               onCheckedChange={(checked) => {
                 form.setValue("is_deceased", !!checked);
               }}
@@ -967,7 +981,7 @@ const AdditionalDetailsContent = ({
               </p>
             </div>
           </div>
-          {form.watch("is_deceased") && (
+          {isDeceased && (
             <FormField
               control={form.control}
               name="deceased_datetime"

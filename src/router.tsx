@@ -19,7 +19,9 @@ export const router = createRouter({
   routeTree,
   context: { queryClient, auth: routerAuth },
   defaultPreload: "intent",
-  defaultPreloadStaleTime: 0,
+  // Hover preloads the route chunks. Routes have no loaders, so do not run
+  // the guards again on each hover.
+  defaultPreloadStaleTime: 30_000,
   scrollRestoration: true,
   // Staff pages scroll inside the persistent shell, rather than the window.
   // Reset it for new entries while the router restores cached Back/Forward.

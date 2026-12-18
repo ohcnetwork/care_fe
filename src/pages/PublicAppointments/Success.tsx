@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
@@ -18,7 +20,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
 
   const tokenData = usePatientContext()?.tokenData;
 
-  const { data, isLoading } = useQuery({
+  const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ["appointment", tokenData?.phoneNumber],
     queryFn: query(PublicAppointmentApi.getAppointments, {
       headers: { Authorization: `Bearer ${tokenData?.token}` },
@@ -43,10 +45,23 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
       </div>
 
       <div className="mx-auto -mt-16 max-w-xl space-y-4 px-4">
-        {isLoading || !appointment ? (
-          <Skeleton className="h-64 w-full rounded-2xl" />
-        ) : (
+        {appointment ? (
           <AppointmentTicket appointment={appointment} />
+        ) : isFetching ? (
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        ) : isError ? (
+          <EmptyState
+            title={t("something_went_wrong")}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("retry")}
+              </Button>
+            }
+          />
+        ) : data ? (
+          <EmptyState title={t("appointment_not_found")} />
+        ) : (
+          <Skeleton className="h-64 w-full rounded-2xl" />
         )}
 
         <ButtonLink

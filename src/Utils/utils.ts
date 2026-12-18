@@ -349,7 +349,8 @@ export const readFileAsDataURL = async (file: File) => {
 };
 
 export function deepFreeze<T>(obj: T): T {
-  if (!obj || typeof obj !== "object") return obj;
+  // Skipping frozen objects also stops cycles: obj is frozen before recursing.
+  if (!obj || typeof obj !== "object" || Object.isFrozen(obj)) return obj;
 
   Object.freeze(obj);
   Object.values(obj).forEach(deepFreeze);

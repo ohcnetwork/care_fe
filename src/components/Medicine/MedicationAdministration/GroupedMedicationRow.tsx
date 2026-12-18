@@ -1,6 +1,6 @@
 import { format, formatDistanceToNow } from "date-fns";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import React from "react";
+import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -315,6 +315,25 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
 }) => {
   const { t } = useTranslation();
   const isExpanded = expandedGroups.has(group.productId);
+
+  // Bucket this group's administrations by request once, so the per-slot
+  // lookups below only scan the group's own administrations instead of every
+  // administration of the encounter (groups × slots × all admins otherwise).
+  const { groupAdministrations, administrationsByRequest } = useMemo(() => {
+    const byRequest = new Map<string, MedicationAdministrationRead[]>();
+    for (const request of group.requests) byRequest.set(request.id, []);
+    const inGroup: MedicationAdministrationRead[] = [];
+    for (const admin of administrations ?? []) {
+      const bucket = byRequest.get(admin.request);
+      if (!bucket) continue;
+      bucket.push(admin);
+      inGroup.push(admin);
+    }
+    return {
+      groupAdministrations: inGroup,
+      administrationsByRequest: byRequest,
+    };
+  }, [administrations, group.requests]);
   const hasMultipleRequests = group.requests.length > 1;
 
   // Get active requests and find the latest one
@@ -475,7 +494,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
         {/* Time slot columns */}
         {visibleSlots.map((slot, slotIndex) => {
           const slotAdmins = getGroupAdministrationsForTimeSlot(
-            administrations || [],
+            groupAdministrations,
             group,
             slot.date,
             slot.start,
@@ -608,7 +627,9 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
             medication={medication}
             visibleSlots={visibleSlots}
             currentDate={currentDate}
-            administrations={administrations}
+            administrations={
+              administrations && administrationsByRequest.get(medication.id)
+            }
             onEditAdministration={onEditAdministration}
             onAdminister={onAdminister}
             patientId={patientId}

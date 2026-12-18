@@ -16,6 +16,7 @@ import {
   GlobalError,
   useFieldArray,
   useForm,
+  useWatch,
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Fragment } from "react/jsx-runtime";
@@ -49,9 +50,14 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
     name: "otherItems",
   });
 
-  const otherItemsFields = form.watch("otherItems");
-  const hasMedications =
-    prescriptionFields.length > 0 || otherItemsFields.length > 0;
+  // Only the count: watching the whole list here would re-render the entire
+  // bill on every keystroke.
+  const otherItemsCount = useWatch({
+    control: form.control,
+    name: "otherItems",
+    compute: (items) => items.length,
+  });
+  const hasMedications = prescriptionFields.length > 0 || otherItemsCount > 0;
 
   const handleRemovePrescription = (index: number, prescriptionId: string) => {
     // Drop the prescription group from the form directly so edits made to the
@@ -93,7 +99,7 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
               </Fragment>
             ))}
 
-            {otherItemsFields.length > 0 && (
+            {otherItemsCount > 0 && (
               <>
                 {prescriptionFields.length > 0 && (
                   <div className="col-span-7 h-8 bg-gray-50 border-t border-gray-200" />
@@ -132,12 +138,7 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
 
         <BillMedicationsFooter
           isBillingMedications={mode.isSubmitting}
-          items={[
-            ...form
-              .watch("prescriptions")
-              .flatMap((prescription) => prescription.items),
-            ...form.watch("otherItems"),
-          ]}
+          control={form.control}
         />
       </form>
     </Form>

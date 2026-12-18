@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -128,28 +134,33 @@ export function EncounterProvider({
       }),
     });
 
-  const setSelectedEncounter = (encounterId: string | null) => {
-    setQParams(
-      { selectedEncounter: encounterId },
-      { replace: false, overwrite: false },
-    );
-  };
+  const setSelectedEncounter = useCallback(
+    (encounterId: string | null) => {
+      setQParams(
+        { selectedEncounter: encounterId },
+        { replace: false, overwrite: false },
+      );
+    },
+    [setQParams],
+  );
 
   const { hasPermission } = usePermissions();
 
-  const primaryEncounterPermissions = getPermissions(
-    hasPermission,
-    primaryEncounter?.permissions ?? [],
+  // Memoized so the context value below stays stable across the provider's
+  // re-renders (it re-renders on every URL change via useQueryParams).
+  const primaryEncounterPermissions = useMemo(
+    () => getPermissions(hasPermission, primaryEncounter?.permissions ?? []),
+    [hasPermission, primaryEncounter?.permissions],
   );
 
-  const selectedEncounterPermissions = getPermissions(
-    hasPermission,
-    selectedEncounter?.permissions ?? [],
+  const selectedEncounterPermissions = useMemo(
+    () => getPermissions(hasPermission, selectedEncounter?.permissions ?? []),
+    [hasPermission, selectedEncounter?.permissions],
   );
 
-  const patientPermissions = getPermissions(
-    hasPermission,
-    patient?.permissions ?? [],
+  const patientPermissions = useMemo(
+    () => getPermissions(hasPermission, patient?.permissions ?? []),
+    [hasPermission, patient?.permissions],
   );
 
   // User can access the selected encounter if they have read encounter
@@ -222,77 +233,108 @@ export function EncounterProvider({
     },
   });
 
+  const actions = useMemo<EncounterContextType["actions"]>(
+    () => ({
+      markAsCompleted: (completeEverythingToMark = false) => {
+        if (!selectedEncounter) {
+          toast.error(t("encounter_not_found"));
+          return;
+        }
+        if (encounterRequiresDischarge(selectedEncounter)) {
+          navigate({
+            to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
+            params: {
+              facilityId: selectedEncounter.facility.id,
+              patientId: selectedEncounter.patient.id,
+              encounterId: selectedEncounter.id,
+              questionnaireId: "encounter",
+            },
+            search: { toDischarge: "true" },
+          });
+          return;
+        }
+        setCompleteEverything(completeEverythingToMark);
+        setActiveAction(EncounterAction.MarkAsCompleted);
+      },
+      assignLocation: () => {
+        setActiveAction(EncounterAction.AssignLocation);
+      },
+      viewLocationHistory: () => {
+        setActiveAction(EncounterAction.LocationHistory);
+      },
+      manageCareTeam: () => {
+        setActiveAction(EncounterAction.ManageCareTeam);
+      },
+      manageDepartments: () => {
+        setActiveAction(EncounterAction.ManageDepartments);
+      },
+      dispenseMedicine: () => {
+        setActiveAction(EncounterAction.DispenseMedicine);
+      },
+      dispense: () => {
+        setActiveAction(EncounterAction.Dispense);
+      },
+      restartEncounter: () => {
+        restartEncounterMutation({});
+      },
+    }),
+    [selectedEncounter, t, restartEncounterMutation],
+  );
+
+  const value = useMemo<EncounterContextType>(
+    () => ({
+      facilityId,
+      patientId,
+      primaryEncounterId,
+      selectedEncounterId,
+      patient: patient ?? primaryEncounter?.patient,
+      primaryEncounter,
+      selectedEncounter,
+      isPatientLoading,
+      isPrimaryEncounterLoading,
+      isSelectedEncounterLoading,
+      setSelectedEncounter,
+      primaryEncounterPermissions,
+      selectedEncounterPermissions,
+      patientPermissions,
+      canReadSelectedEncounter,
+      canWriteSelectedEncounter,
+      canRestartSelectedEncounter,
+      canReadPrimaryEncounter,
+      canWritePrimaryEncounter,
+      canReadClinicalData,
+      canReadPatientHistory: patientPermissions.canViewClinicalData,
+      canWriteClinicalData,
+      actions,
+    }),
+    [
+      facilityId,
+      patientId,
+      primaryEncounterId,
+      selectedEncounterId,
+      patient,
+      primaryEncounter,
+      selectedEncounter,
+      isPatientLoading,
+      isPrimaryEncounterLoading,
+      isSelectedEncounterLoading,
+      setSelectedEncounter,
+      primaryEncounterPermissions,
+      selectedEncounterPermissions,
+      patientPermissions,
+      canReadSelectedEncounter,
+      canWriteSelectedEncounter,
+      canRestartSelectedEncounter,
+      canReadPrimaryEncounter,
+      canWritePrimaryEncounter,
+      canReadClinicalData,
+      canWriteClinicalData,
+      actions,
+    ],
+  );
+
   return (
-    <encounterContext.Provider
-      value={{
-        facilityId,
-        patientId,
-        primaryEncounterId,
-        selectedEncounterId,
-        patient: patient ?? primaryEncounter?.patient,
-        primaryEncounter,
-        selectedEncounter,
-        isPatientLoading,
-        isPrimaryEncounterLoading,
-        isSelectedEncounterLoading,
-        setSelectedEncounter,
-        primaryEncounterPermissions,
-        selectedEncounterPermissions,
-        patientPermissions,
-        canReadSelectedEncounter,
-        canWriteSelectedEncounter,
-        canRestartSelectedEncounter,
-        canReadPrimaryEncounter,
-        canWritePrimaryEncounter,
-        canReadClinicalData,
-        canReadPatientHistory: patientPermissions.canViewClinicalData,
-        canWriteClinicalData,
-        actions: {
-          markAsCompleted: (completeEverythingToMark = false) => {
-            if (!selectedEncounter) {
-              toast.error(t("encounter_not_found"));
-              return;
-            }
-            if (encounterRequiresDischarge(selectedEncounter)) {
-              navigate({
-                to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
-                params: {
-                  facilityId: selectedEncounter.facility.id,
-                  patientId: selectedEncounter.patient.id,
-                  encounterId: selectedEncounter.id,
-                  questionnaireId: "encounter",
-                },
-                search: { toDischarge: "true" },
-              });
-              return;
-            }
-            setCompleteEverything(completeEverythingToMark);
-            setActiveAction(EncounterAction.MarkAsCompleted);
-          },
-          assignLocation: () => {
-            setActiveAction(EncounterAction.AssignLocation);
-          },
-          viewLocationHistory: () => {
-            setActiveAction(EncounterAction.LocationHistory);
-          },
-          manageCareTeam: () => {
-            setActiveAction(EncounterAction.ManageCareTeam);
-          },
-          manageDepartments: () => {
-            setActiveAction(EncounterAction.ManageDepartments);
-          },
-          dispenseMedicine: () => {
-            setActiveAction(EncounterAction.DispenseMedicine);
-          },
-          dispense: () => {
-            setActiveAction(EncounterAction.Dispense);
-          },
-          restartEncounter: () => {
-            restartEncounterMutation({});
-          },
-        },
-      }}
-    >
+    <encounterContext.Provider value={value}>
       {children}
 
       {selectedEncounter && (

@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { CheckCheck, Dot } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -32,13 +32,19 @@ export function FillOutline({ ariaLabel }: { ariaLabel?: string }) {
   const hiddenIds = useHiddenQuestionIds();
   const answeredIds = useAnsweredQuestionIds();
   const { activeQuestionId, scrollToQuestion } = useFillOutlineNav();
-  const peers = flattenQuestions(questionnaire.questions).map(
-    (item) => item.question,
+  // Depends only on the questionnaire; this component re-renders on every
+  // answer and scroll-spy change.
+  const { tree, peers } = useMemo(
+    () => ({
+      tree: buildQuestionTree(questionnaire.questions),
+      peers: flattenQuestions(questionnaire.questions).map(
+        (item) => item.question,
+      ),
+    }),
+    [questionnaire.questions],
   );
 
-  const items = buildQuestionTree(questionnaire.questions).filter(
-    (item) => !hiddenIds.has(item.question.id),
-  );
+  const items = tree.filter((item) => !hiddenIds.has(item.question.id));
 
   const stateIcon = (question: Question) => {
     if (question.type === "group" || question.type === "display") return null;

@@ -5,7 +5,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "date-fns";
 import { Check, LocateFixed, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import {
+  UseFormReturn,
+  useFieldArray,
+  useForm,
+  useWatch,
+} from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -510,15 +515,16 @@ export default function DispenseDrawer({
     dispense(requests);
   }, [form, validateFormWithToasts, createDispenseRequests, dispense, t]);
 
-  const watchedItems = useWatch({
+  // Only the count: rows watch their own lots, so a keystroke in one row
+  // doesn't re-render the whole drawer.
+  const itemsCount = useWatch({
     control: form.control,
     name: "items",
     defaultValue: [],
+    compute: (items) => items.length,
   });
 
-  const itemsCount = useMemo(() => watchedItems.length, [watchedItems]);
-
-  const hasItems = useMemo(() => watchedItems.length > 0, [watchedItems]);
+  const hasItems = itemsCount > 0;
 
   const hasUndispensedItems = fields.length > 0;
 
@@ -657,228 +663,18 @@ export default function DispenseDrawer({
                               field.productKnowledge as ProductKnowledgeBase;
 
                             return (
-                              <TableRow
+                              <DispenseItemRow
                                 key={field.id}
-                                className="hover:bg-gray-50 rounded-md shadow-sm divide-x"
-                              >
-                                <TableCell className="font-medium text-gray-950 text-base">
-                                  {productKnowledge.name}
-                                </TableCell>
-                                {productKnowledgeInventoriesMap[
-                                  productKnowledge.id
-                                ] === undefined ? (
-                                  <TableCell
-                                    colSpan={4}
-                                    className="text-center"
-                                  >
-                                    <div className="flex items-center justify-center py-3 gap-2">
-                                      <Spinner className="size-4 animate-spin" />
-                                      <span className="text-sm text-gray-500">
-                                        {t("loading_stock")}
-                                      </span>
-                                    </div>
-                                  </TableCell>
-                                ) : !productKnowledgeInventoriesMap[
+                                form={form}
+                                index={index}
+                                productKnowledge={productKnowledge}
+                                inventories={
+                                  productKnowledgeInventoriesMap[
                                     productKnowledge.id
-                                  ]?.length ? (
-                                  <TableCell
-                                    colSpan={4}
-                                    className="text-center"
-                                  >
-                                    <div className="flex items-center justify-center py-3 gap-2 italic">
-                                      <Badge
-                                        variant="destructive"
-                                        className="text-sm"
-                                      >
-                                        {t("no_stock_available")}
-                                      </Badge>
-                                      {t(
-                                        "no_stock_available_dispense_description",
-                                      )}
-                                    </div>
-                                  </TableCell>
-                                ) : (
-                                  <>
-                                    <TableCell>
-                                      <div className="space-y-2">
-                                        <StockLotSelector
-                                          selectedLots={form.watch(
-                                            `items.${index}.lots`,
-                                          )}
-                                          availableInventories={
-                                            productKnowledgeInventoriesMap[
-                                              productKnowledge.id
-                                            ] || []
-                                          }
-                                          onLotSelectionChange={(lots) => {
-                                            form.setValue(
-                                              `items.${index}.lots`,
-                                              lots,
-                                            );
-                                          }}
-                                          placeholder={t("select_stock")}
-                                          showexpiry={false}
-                                          multiSelect={true}
-                                        />
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="space-y-2">
-                                      {form
-                                        .watch(`items.${index}.lots`)
-                                        .filter(
-                                          (lot) => lot.selectedInventoryId,
-                                        )
-                                        .map((lot) => {
-                                          const actualLotIndex = form
-                                            .watch(`items.${index}.lots`)
-                                            .findIndex(
-                                              (l) =>
-                                                l.selectedInventoryId ===
-                                                lot.selectedInventoryId,
-                                            );
-
-                                          return (
-                                            <div
-                                              key={lot.selectedInventoryId}
-                                              className="flex items-center gap-2"
-                                            >
-                                              <FormField
-                                                control={form.control}
-                                                name={`items.${index}.lots.${actualLotIndex}.quantity`}
-                                                render={({
-                                                  field: formField,
-                                                }) => (
-                                                  <FormItem>
-                                                    <FormControl>
-                                                      <Input
-                                                        type="number"
-                                                        min={0}
-                                                        {...formField}
-                                                        className="border-gray-300 border rounded-md w-24"
-                                                        autoFocus
-                                                      />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                  </FormItem>
-                                                )}
-                                              />
-                                            </div>
-                                          );
-                                        })}
-                                      {form
-                                        .watch(`items.${index}.lots`)
-                                        .filter(
-                                          (lot) => lot.selectedInventoryId,
-                                        ).length === 0 && (
-                                        <div className="text-sm text-gray-500 py-2">
-                                          {t("select_lots_first")}
-                                        </div>
-                                      )}
-                                    </TableCell>
-                                    <TableCell>
-                                      {form
-                                        .watch(`items.${index}.lots`)
-                                        .filter(
-                                          (lot) => lot.selectedInventoryId,
-                                        )
-                                        .map((lot) => {
-                                          const selectedInventory =
-                                            productKnowledgeInventoriesMap[
-                                              productKnowledge.id
-                                            ]?.find(
-                                              (inv) =>
-                                                inv.id ===
-                                                lot.selectedInventoryId,
-                                            );
-
-                                          return (
-                                            <div
-                                              key={lot.selectedInventoryId}
-                                              className="py-2.5 text-gray-950 font-normal text-base"
-                                            >
-                                              {selectedInventory?.product.charge_item_definition?.price_components
-                                                .filter(
-                                                  (c) =>
-                                                    c.monetary_component_type ===
-                                                    MonetaryComponentType.base,
-                                                )
-                                                .map(
-                                                  (c) =>
-                                                    `${c.code?.display || t("inr")} ${c.amount} `,
-                                                )
-                                                .join(" ") || "-"}
-                                            </div>
-                                          );
-                                        })}
-                                      {form
-                                        .watch(`items.${index}.lots`)
-                                        .filter(
-                                          (lot) => lot.selectedInventoryId,
-                                        ).length === 0 && (
-                                        <div className="text-sm text-gray-500 py-2">
-                                          -
-                                        </div>
-                                      )}
-                                    </TableCell>
-                                    <TableCell>
-                                      {form
-                                        .watch(`items.${index}.lots`)
-                                        .filter(
-                                          (lot) => lot.selectedInventoryId,
-                                        )
-                                        .map((lot) => {
-                                          const selectedInventory =
-                                            productKnowledgeInventoriesMap[
-                                              productKnowledge.id
-                                            ]?.find(
-                                              (inv) =>
-                                                inv.id ===
-                                                lot.selectedInventoryId,
-                                            );
-
-                                          return (
-                                            <div
-                                              key={lot.selectedInventoryId}
-                                              className="py-2.5 text-gray-950 font-normal text-base"
-                                            >
-                                              {selectedInventory?.product
-                                                .expiration_date
-                                                ? formatDate(
-                                                    selectedInventory?.product
-                                                      .expiration_date,
-                                                    "MM/yyyy",
-                                                  )
-                                                : "-"}
-                                            </div>
-                                          );
-                                        })}
-                                      {form
-                                        .watch(`items.${index}.lots`)
-                                        .filter(
-                                          (lot) => lot.selectedInventoryId,
-                                        ).length === 0 && (
-                                        <div className="text-sm text-gray-500 py-2">
-                                          -
-                                        </div>
-                                      )}
-                                    </TableCell>
-                                  </>
-                                )}
-                                <TableCell className="text-center align-middle">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    type="button"
-                                    onClick={() => remove(index)}
-                                    className="hover:text-red-600 hover:bg-white"
-                                    aria-label={t("remove_item", {
-                                      name: productKnowledge.name,
-                                    })}
-                                  >
-                                    <Trash2 className="size-4" />
-                                  </Button>
-                                </TableCell>
-                              </TableRow>
+                                  ]
+                                }
+                                onRemove={() => remove(index)}
+                              />
                             );
                           })}
                         </TableBody>
@@ -995,5 +791,179 @@ export default function DispenseDrawer({
         />
       </DrawerContent>
     </Drawer>
+  );
+}
+
+/**
+ * One item row. Watches only its own lots, so editing a quantity re-renders
+ * this row instead of the whole drawer.
+ */
+function DispenseItemRow({
+  form,
+  index,
+  productKnowledge,
+  inventories,
+  onRemove,
+}: {
+  form: UseFormReturn<FormValues>;
+  index: number;
+  productKnowledge: ProductKnowledgeBase;
+  inventories: InventoryRead[] | undefined;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  const lots = useWatch({
+    control: form.control,
+    name: `items.${index}.lots`,
+  });
+
+  return (
+    <TableRow className="hover:bg-gray-50 rounded-md shadow-sm divide-x">
+      <TableCell className="font-medium text-gray-950 text-base">
+        {productKnowledge.name}
+      </TableCell>
+      {inventories === undefined ? (
+        <TableCell colSpan={4} className="text-center">
+          <div className="flex items-center justify-center py-3 gap-2">
+            <Spinner className="size-4 animate-spin" />
+            <span className="text-sm text-gray-500">{t("loading_stock")}</span>
+          </div>
+        </TableCell>
+      ) : !inventories?.length ? (
+        <TableCell colSpan={4} className="text-center">
+          <div className="flex items-center justify-center py-3 gap-2 italic">
+            <Badge variant="destructive" className="text-sm">
+              {t("no_stock_available")}
+            </Badge>
+            {t("no_stock_available_dispense_description")}
+          </div>
+        </TableCell>
+      ) : (
+        <>
+          <TableCell>
+            <div className="space-y-2">
+              <StockLotSelector
+                selectedLots={lots}
+                availableInventories={inventories || []}
+                onLotSelectionChange={(nextLots) => {
+                  form.setValue(`items.${index}.lots`, nextLots);
+                }}
+                placeholder={t("select_stock")}
+                showexpiry={false}
+                multiSelect={true}
+              />
+            </div>
+          </TableCell>
+          <TableCell className="space-y-2">
+            {lots
+              .filter((lot) => lot.selectedInventoryId)
+              .map((lot) => {
+                const actualLotIndex = lots.findIndex(
+                  (l) => l.selectedInventoryId === lot.selectedInventoryId,
+                );
+
+                return (
+                  <div
+                    key={lot.selectedInventoryId}
+                    className="flex items-center gap-2"
+                  >
+                    <FormField
+                      control={form.control}
+                      name={`items.${index}.lots.${actualLotIndex}.quantity`}
+                      render={({ field: formField }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min={0}
+                              {...formField}
+                              className="border-gray-300 border rounded-md w-24"
+                              autoFocus
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                );
+              })}
+            {lots.filter((lot) => lot.selectedInventoryId).length === 0 && (
+              <div className="text-sm text-gray-500 py-2">
+                {t("select_lots_first")}
+              </div>
+            )}
+          </TableCell>
+          <TableCell>
+            {lots
+              .filter((lot) => lot.selectedInventoryId)
+              .map((lot) => {
+                const selectedInventory = inventories?.find(
+                  (inv) => inv.id === lot.selectedInventoryId,
+                );
+
+                return (
+                  <div
+                    key={lot.selectedInventoryId}
+                    className="py-2.5 text-gray-950 font-normal text-base"
+                  >
+                    {selectedInventory?.product.charge_item_definition?.price_components
+                      .filter(
+                        (c) =>
+                          c.monetary_component_type ===
+                          MonetaryComponentType.base,
+                      )
+                      .map((c) => `${c.code?.display || t("inr")} ${c.amount} `)
+                      .join(" ") || "-"}
+                  </div>
+                );
+              })}
+            {lots.filter((lot) => lot.selectedInventoryId).length === 0 && (
+              <div className="text-sm text-gray-500 py-2">-</div>
+            )}
+          </TableCell>
+          <TableCell>
+            {lots
+              .filter((lot) => lot.selectedInventoryId)
+              .map((lot) => {
+                const selectedInventory = inventories?.find(
+                  (inv) => inv.id === lot.selectedInventoryId,
+                );
+
+                return (
+                  <div
+                    key={lot.selectedInventoryId}
+                    className="py-2.5 text-gray-950 font-normal text-base"
+                  >
+                    {selectedInventory?.product.expiration_date
+                      ? formatDate(
+                          selectedInventory?.product.expiration_date,
+                          "MM/yyyy",
+                        )
+                      : "-"}
+                  </div>
+                );
+              })}
+            {lots.filter((lot) => lot.selectedInventoryId).length === 0 && (
+              <div className="text-sm text-gray-500 py-2">-</div>
+            )}
+          </TableCell>
+        </>
+      )}
+      <TableCell className="text-center align-middle">
+        <Button
+          variant="ghost"
+          size="icon"
+          type="button"
+          onClick={onRemove}
+          className="hover:text-red-600 hover:bg-white"
+          aria-label={t("remove_item", {
+            name: productKnowledge.name,
+          })}
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </TableCell>
+    </TableRow>
   );
 }

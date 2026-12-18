@@ -71,7 +71,11 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
       audio.removeEventListener("durationchange", handleDurationChange);
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       audio.removeEventListener("ended", handleEnded);
-      audio.remove();
+      // A detached Audio keeps playing/buffering until its source is dropped.
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      if (audioRef.current === audio) audioRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
@@ -109,7 +113,7 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
     }
   };
 
-  const Player = () => (
+  const player = (
     <div
       className={cn(
         "flex flex-row items-center p-2 rounded-md bg-secondary-300 border border-secondary-200 m-3",
@@ -147,7 +151,9 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
     </div>
   );
 
-  return { Player, isPlaying, isLoading, stopPlayback };
+  // Returned as an element, not a component: a component re-created on every
+  // render (timeupdate fires ~4x/s) would remount the slider each time.
+  return { player, isPlaying, isLoading, stopPlayback };
 }
 
 export default AudioPlayer;

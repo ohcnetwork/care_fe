@@ -396,47 +396,54 @@ export function useQuestionEnabled(question: Question): boolean {
   return useAtomValue(enabledAtom);
 }
 
+// Module-level so every consumer in a store shares one derivation (atom
+// values are cached per store); selectAtom keeps the previous Set while its
+// contents are unchanged, so consumers skip re-renders on unrelated edits.
+const sameIdSet = (a: Set<string>, b: Set<string>) =>
+  a.size === b.size && [...a].every((id) => b.has(id));
+
+const hiddenQuestionIdsAtom = selectAtom(
+  atom((get) => {
+    const questionnaire = get(questionnaireAtom);
+    const hidden = new Set<string>();
+    if (!questionnaire) return hidden;
+    const responses = get(responsesAtom);
+    const linkIndex = get(questionIdByLinkIdAtom);
+    const visible = new Set<string>();
+    const walk = (
+      questions: Question[],
+      scope: Record<string, QuestionnaireResponse>,
+      parentVisible = true,
+    ) => {
+      for (const question of questions) {
+        const shown =
+          parentVisible &&
+          (question.disabled_display === "protected" ||
+            isQuestionEnabledInState(question, responses, linkIndex));
+        if (shown) visible.add(question.id);
+        else hidden.add(question.id);
+        if (question.type === "group" && question.repeats) {
+          const rows = scope[question.id]?.sub_results ?? [];
+          if (!rows.length) walk(question.questions ?? [], scope, false);
+          for (const row of rows)
+            walk(question.questions ?? [], responseMap(row), shown);
+        } else {
+          walk(question.questions ?? [], scope, shown);
+        }
+      }
+    };
+    walk(questionnaire.questions, responses);
+    visible.forEach((id) => hidden.delete(id));
+    return hidden;
+  }),
+  (ids) => ids,
+  sameIdSet,
+);
+
 /** Ids of every question currently hidden by enable_when (disabled and not
  *  `disabled_display: "protected"`). */
 export function useHiddenQuestionIds(): Set<string> {
-  const hiddenIdsAtom = useMemo(
-    () =>
-      atom((get) => {
-        const questionnaire = get(questionnaireAtom);
-        const hidden = new Set<string>();
-        if (!questionnaire) return hidden;
-        const responses = get(responsesAtom);
-        const linkIndex = get(questionIdByLinkIdAtom);
-        const visible = new Set<string>();
-        const walk = (
-          questions: Question[],
-          scope: Record<string, QuestionnaireResponse>,
-          parentVisible = true,
-        ) => {
-          for (const question of questions) {
-            const shown =
-              parentVisible &&
-              (question.disabled_display === "protected" ||
-                isQuestionEnabledInState(question, responses, linkIndex));
-            if (shown) visible.add(question.id);
-            else hidden.add(question.id);
-            if (question.type === "group" && question.repeats) {
-              const rows = scope[question.id]?.sub_results ?? [];
-              if (!rows.length) walk(question.questions ?? [], scope, false);
-              for (const row of rows)
-                walk(question.questions ?? [], responseMap(row), shown);
-            } else {
-              walk(question.questions ?? [], scope, shown);
-            }
-          }
-        };
-        walk(questionnaire.questions, responses);
-        visible.forEach((id) => hidden.delete(id));
-        return hidden;
-      }),
-    [],
-  );
-  return useAtomValue(hiddenIdsAtom);
+  return useAtomValue(hiddenQuestionIdsAtom);
 }
 
 /** Boolean rather than the index list so the canvas body does not re-render
@@ -460,31 +467,32 @@ export function useHasVisibleTopLevelQuestions(): boolean {
   return useAtomValue(hasVisibleAtom);
 }
 
+const answeredQuestionIdsAtom = selectAtom(
+  atom((get) => {
+    const answered = new Set<string>();
+    const walk = (responses: QuestionnaireResponse[]): boolean => {
+      let anyAnswered = false;
+      for (const response of responses) {
+        const childrenAnswered = (response.sub_results ?? [])
+          .map(walk)
+          .some(Boolean);
+        if (response.values?.some(entryIsAnswered) || childrenAnswered) {
+          answered.add(response.question_id);
+          anyAnswered = true;
+        }
+      }
+      return anyAnswered;
+    };
+    walk(Object.values(get(responsesAtom)));
+    return answered;
+  }),
+  (ids) => ids,
+  sameIdSet,
+);
+
 /** Ids of every question with at least one recorded answer. */
 export function useAnsweredQuestionIds(): Set<string> {
-  const answeredAtom = useMemo(
-    () =>
-      atom((get) => {
-        const answered = new Set<string>();
-        const walk = (responses: QuestionnaireResponse[]): boolean => {
-          let anyAnswered = false;
-          for (const response of responses) {
-            const childrenAnswered = (response.sub_results ?? [])
-              .map(walk)
-              .some(Boolean);
-            if (response.values?.some(entryIsAnswered) || childrenAnswered) {
-              answered.add(response.question_id);
-              anyAnswered = true;
-            }
-          }
-          return anyAnswered;
-        };
-        walk(Object.values(get(responsesAtom)));
-        return answered;
-      }),
-    [],
-  );
-  return useAtomValue(answeredAtom);
+  return useAtomValue(answeredQuestionIdsAtom);
 }
 
 export function useQuestionErrors(questionId: string) {

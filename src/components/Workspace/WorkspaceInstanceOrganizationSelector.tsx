@@ -29,8 +29,10 @@ export function WorkspaceInstanceOrganizationSelector({
   const [search, setSearch] = useState("");
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["workspace-organization-options", user.id, search],
-    queryFn: query.paginated(organizationApi.list, {
-      queryParams: { name: search || undefined },
+    // One debounced page: the list can hold every organization of a state.
+    // Selected organizations come from `organizations`, not from this page.
+    queryFn: query.debounced(organizationApi.list, {
+      queryParams: { name: search || undefined, limit: 50 },
     }),
   });
   const removeOrganization = (id: string) => {
