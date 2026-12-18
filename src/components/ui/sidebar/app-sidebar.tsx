@@ -257,7 +257,7 @@ export function AppSidebar({
         )}
       </SidebarHeader>
 
-      <SidebarContent ref={contentRef}>
+      <SidebarContent ref={contentRef} className="flex-auto">
         {facilityLocationSidebar && <LocationNav />}
         {facilitySettingsSidebar && <FacilitySettingsNav />}
         {facilityServiceSidebar && <ServiceNav />}
@@ -279,8 +279,8 @@ export function AppSidebar({
           facilitySettingsSidebar) && <PinPageDialog />}
       </SidebarContent>
 
+      <CustomNavLinks scope={navScope} />
       <SidebarFooter className="border-t">
-        <CustomNavLinks scope={navScope} />
         {patientSidebar ? (
           <PatientNavUser />
         ) : (

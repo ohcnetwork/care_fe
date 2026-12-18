@@ -2,10 +2,13 @@ import { ExternalLink, Link as LinkIcon } from "lucide-react";
 import { isValidElement } from "react";
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
 import { useCareApps } from "@/hooks/useCareApps";
 import { usePathname } from "@/lib/router/location";
 
 import {
+  SidebarFooter,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -57,34 +60,41 @@ export function CustomNavLinks({ scope }: CustomNavLinksProps) {
   if (!links.length) return null;
 
   return (
-    <SidebarMenu className="-m-1 max-h-40 w-auto overflow-y-auto p-1">
-      {links.map((link) => {
-        const name = t(link.name);
-        const isExternal = isExternalUrl(link.url);
-        const openInNewTab = link.openInNewTab ?? isExternal;
-        const isActive = isNavigationActive(path, link.url);
+    <SidebarFooter
+      className={cn(
+        "overflow-y-auto border-t",
+        links.length > 3 ? "min-h-40 shrink-999" : "shrink-0",
+      )}
+    >
+      <SidebarMenu>
+        {links.map((link, index) => {
+          const name = t(link.name);
+          const isExternal = isExternalUrl(link.url);
+          const openInNewTab = link.openInNewTab ?? isExternal;
+          const isActive = isNavigationActive(path, link.url);
 
-        return (
-          <SidebarMenuItem key={`${link.name}:${link.url}`}>
-            <SidebarMenuButton asChild tooltip={name} isActive={isActive}>
-              <NavLink
-                href={link.url}
-                ariaLabel={
-                  openInNewTab ? `${name} (${t("opens_in_new_tab")})` : name
-                }
-                isActive={isActive}
-                target={openInNewTab ? "_blank" : undefined}
-                rel={openInNewTab ? "noopener noreferrer" : undefined}
-              >
-                {link.icon ?? (isExternal ? <ExternalLink /> : <LinkIcon />)}
-                <span className="truncate" title={name}>
-                  {name}
-                </span>
-              </NavLink>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        );
-      })}
-    </SidebarMenu>
+          return (
+            <SidebarMenuItem key={index}>
+              <SidebarMenuButton asChild tooltip={name} isActive={isActive}>
+                <NavLink
+                  href={link.url}
+                  ariaLabel={
+                    openInNewTab ? `${name} (${t("opens_in_new_tab")})` : name
+                  }
+                  isActive={isActive}
+                  target={openInNewTab ? "_blank" : undefined}
+                  rel={openInNewTab ? "noopener noreferrer" : undefined}
+                >
+                  {link.icon ?? (isExternal ? <ExternalLink /> : <LinkIcon />)}
+                  <span className="truncate" title={name}>
+                    {name}
+                  </span>
+                </NavLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          );
+        })}
+      </SidebarMenu>
+    </SidebarFooter>
   );
 }
