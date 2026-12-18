@@ -33,6 +33,63 @@ test.describe("User Deletion Access Control", () => {
       await expect(dialog).toBeHidden();
       await expect(deleteButton).toBeVisible();
     });
+
+    test("admin is redirected to facility users list after deleting an account", async ({
+      page,
+    }) => {
+      const facilityId = getFacilityId();
+      const username = "care-staff";
+      const usersListPath = `/facility/${facilityId}/users`;
+
+      await page.route(
+        (url) => url.pathname === `/api/v1/users/${username}/`,
+        async (route) => {
+          if (route.request().method() === "DELETE") {
+            await route.fulfill({
+              status: 204,
+            });
+          } else {
+            await route.continue();
+          }
+        },
+      );
+
+      await page.goto(usersListPath);
+      await page.goto(`${usersListPath}/${username}/profile`);
+
+      await page.getByRole("tab", { name: "Security", exact: true }).click();
+
+      await page
+        .getByRole("button", {
+          name: "Delete Account",
+          exact: true,
+        })
+        .click();
+
+      const dialog = page.getByRole("alertdialog", {
+        name: "Verify Account Deletion Request",
+      });
+
+      await dialog.getByPlaceholder("Delete Account").fill("Delete Account");
+
+      const deleteResponse = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === `/api/v1/users/${username}/` &&
+          response.request().method() === "DELETE",
+      );
+
+      await dialog
+        .getByRole("button", {
+          name: "Delete Account",
+          exact: true,
+        })
+        .click();
+
+      const response = await deleteResponse;
+      expect(response.status()).toBe(204);
+
+      await expect(page).toHaveURL(usersListPath);
+    });
   });
 
   test.describe("Staff User Access", () => {
