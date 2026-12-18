@@ -311,14 +311,16 @@ test("the menu, both dialogs and their shortcuts open and close by keyboard with
     [/Mark as Cancelled/, "Confirm Cancel Payment"],
     [/Mark as entered in error/, "Confirm Mark as Entered in Error"],
   ] as const) {
-    await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: item }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("alertdialog", { name: title });
-    await expect(dialog.getByRole("textbox")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(moreActions(page)).toBeFocused();
+    await test.step(`open and close "${title}" from the menu`, async () => {
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: item }).focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("alertdialog", { name: title });
+      await expect(dialog.getByRole("textbox")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(moreActions(page)).toBeFocused();
+    });
   }
 
   // With the menu closed, C and E open the same dialogs, which also return
@@ -327,13 +329,15 @@ test("the menu, both dialogs and their shortcuts open and close by keyboard with
     ["c", "Confirm Cancel Payment"],
     ["e", "Confirm Mark as Entered in Error"],
   ] as const) {
-    await page.keyboard.press(shortcut);
-    const dialog = page.getByRole("alertdialog", { name: title });
-    await expect(dialog.getByRole("textbox")).toBeFocused();
-    await page.keyboard.press("Escape");
-    // Shortcuts wait while an overlay is mounted, a closing one included.
-    await expect(dialog).toHaveCount(0);
-    await expect(moreActions(page)).toBeFocused();
+    await test.step(`open and close "${title}" with ${shortcut.toUpperCase()}`, async () => {
+      await page.keyboard.press(shortcut);
+      const dialog = page.getByRole("alertdialog", { name: title });
+      await expect(dialog.getByRole("textbox")).toBeFocused();
+      await page.keyboard.press("Escape");
+      // Shortcuts wait while an overlay is mounted, a closing one included.
+      await expect(dialog).toHaveCount(0);
+      await expect(moreActions(page)).toBeFocused();
+    });
   }
 
   expect(await shifts(page)).toBe(0);
@@ -451,13 +455,15 @@ test("each link and shortcut opens its page", async ({ page }) => {
 
   for (const [link, shortcut, target, route] of targets) {
     for (const how of shortcut ? ["Enter", shortcut] : ["Enter"]) {
-      await open(page, "balanced");
-      if (how === "Enter") await link.focus();
-      await page.keyboard.press(how);
-      await expect(
-        page.getByRole("heading", { level: 1, name: route, exact: true }),
-      ).toBeVisible();
-      expect(new URL(page.url()).pathname).toBe(target);
+      await test.step(`${how} opens ${route}`, async () => {
+        await open(page, "balanced");
+        if (how === "Enter") await link.focus();
+        await page.keyboard.press(how);
+        await expect(
+          page.getByRole("heading", { level: 1, name: route, exact: true }),
+        ).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe(target);
+      });
     }
   }
 });
@@ -478,22 +484,24 @@ test("Print receipt's arrow opens the invoice's actions by keyboard", async ({
       "/facility/$facilityId/billing/invoice/$invoiceId/print",
     ],
   ] as const) {
-    await open(page, "balanced");
-    await invoiceOptions(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("menuitem", { name: /^View Invoice/ }),
-    ).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(invoiceOptions(page)).toBeFocused();
+    await test.step(`${item.source} opens ${route}`, async () => {
+      await open(page, "balanced");
+      await invoiceOptions(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("menuitem", { name: /^View Invoice/ }),
+      ).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(invoiceOptions(page)).toBeFocused();
 
-    await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: item }).focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("heading", { level: 1, name: route, exact: true }),
-    ).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe(target);
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: item }).focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("heading", { level: 1, name: route, exact: true }),
+      ).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe(target);
+    });
   }
 });
 
@@ -534,12 +542,14 @@ test("every state shows all the data its payment has", async ({ page }) => {
     no_patient: ["OP account December 2026"],
   };
   for (const [state, texts] of Object.entries(shown)) {
-    await open(page, state as PaymentState);
-    for (const text of texts)
-      await expect(
-        page.getByText(text, { exact: typeof text === "string" }).first(),
-        `${state}: ${text}`,
-      ).toBeVisible();
+    await test.step(`the ${state} payment shows its data`, async () => {
+      await open(page, state as PaymentState);
+      for (const text of texts)
+        await expect(
+          page.getByText(text, { exact: typeof text === "string" }).first(),
+          `${state}: ${text}`,
+        ).toBeVisible();
+    });
   }
   // Without a patient, the account itself still links, by click and by A.
   const accountPath = `/facility/${FACILITY_ID}/billing/account/${ids.account}`;

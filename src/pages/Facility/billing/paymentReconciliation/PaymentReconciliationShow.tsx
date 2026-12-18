@@ -117,6 +117,14 @@ function PaymentReconciliationShow({
   const queryClient = useQueryClient();
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [errorDialogOpen, setErrorDialogOpen] = useState(false);
+  // Previous / next and the browser's history open another payment on this
+  // page, which stays mounted: a confirmation left open was for the last one.
+  const [dialogsFor, setDialogsFor] = useState(paymentReconciliationId);
+  if (dialogsFor !== paymentReconciliationId) {
+    setDialogsFor(paymentReconciliationId);
+    setCancelDialogOpen(false);
+    setErrorDialogOpen(false);
+  }
 
   useShortcutSubContext("facility:payment");
 
@@ -188,7 +196,11 @@ function PaymentReconciliationShow({
       !isVoid(before.status) &&
       isVoid(status);
     previousStatus.current = { id: payment?.id, status };
-    if (voided && document.activeElement === document.body) {
+    if (!voided) return;
+    // Void now, by this page or another (a refetch): neither action applies.
+    setCancelDialogOpen(false);
+    setErrorDialogOpen(false);
+    if (document.activeElement === document.body) {
       printRef.current?.focus();
     }
   }, [payment?.id, status]);
@@ -260,6 +272,7 @@ function PaymentReconciliationShow({
                       <DropdownMenuItem
                         variant="destructive"
                         disabled={isPending}
+                        data-shortcut-target
                         onSelect={() => setCancelDialogOpen(true)}
                       >
                         {t("mark_as_cancelled")}
@@ -271,6 +284,7 @@ function PaymentReconciliationShow({
                       <DropdownMenuItem
                         variant="destructive"
                         disabled={isPending}
+                        data-shortcut-target
                         onSelect={() => setErrorDialogOpen(true)}
                       >
                         {t("mark_as_entered_in_error")}
@@ -402,9 +416,10 @@ function SectionFrame({
 }
 
 /**
- * The receipt pattern: a white slip on a muted tray, its foot torn off. The
- * invoice on top (number, status, issue date, its actions), then the amounts:
- * the invoice's total, and under a rule this payment, the slip's total.
+ * The receipt pattern: a card-coloured slip on a muted tray, its foot torn
+ * off. The invoice on top (number, status, issue date, its actions), then the
+ * amounts: the invoice's total, and under a rule this payment, the slip's
+ * total.
  */
 function ReceiptFrame({
   title,
@@ -421,7 +436,7 @@ function ReceiptFrame({
 }) {
   return (
     <div className="w-full rounded-md border border-border bg-muted-background px-1 pt-1 pb-1">
-      <div className="flex flex-col gap-4 bg-white p-4">
+      <div className="flex flex-col gap-4 bg-card p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             {/* The number stays whole: the badge wraps under it first. */}
@@ -438,7 +453,8 @@ function ReceiptFrame({
           <div className="border-t border-border pt-3">{payment}</div>
         </dl>
       </div>
-      <ReceiptEdge direction="down" shadow />
+      {/* ReceiptEdge sets fill="white"; a CSS fill outranks that attribute. */}
+      <ReceiptEdge direction="down" shadow className="[&_path]:fill-card" />
     </div>
   );
 }
@@ -924,7 +940,11 @@ function PaymentBody({
       aside={
         <>
           {payment.account && (
-            <SectionFrame id={`${id}-paid-by`} heading={t("paid_by")}>
+            // A transfer moves money between accounts: no one paid.
+            <SectionFrame
+              id={`${id}-paid-by`}
+              heading={t(isTransfer ? "account" : "paid_by")}
+            >
               <PaidByFrame
                 // Without a patient, the account itself.
                 name={
