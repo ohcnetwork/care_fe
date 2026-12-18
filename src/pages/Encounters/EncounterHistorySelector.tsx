@@ -34,7 +34,7 @@ import {
   ENCOUNTER_STATUS_COLORS,
   EncounterListRead,
   EncounterRead,
-  inactiveEncounterStatus,
+  getEncounterHistoryScope,
 } from "@/types/emr/encounter/encounter";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
@@ -68,17 +68,6 @@ import {
   encounterFilterStorageKey,
   encounterHistoryFiltersAtom,
 } from "@/atoms/encounterFilterAtom";
-
-function getEncounterHistoryScope(
-  patientId: string,
-  facilityId: string | undefined,
-  primaryEncounter: EncounterRead | undefined,
-) {
-  return facilityId &&
-    inactiveEncounterStatus.includes(primaryEncounter?.status ?? "")
-    ? { patient_filter: patientId, facility: facilityId }
-    : { patient: patientId };
-}
 
 interface EncounterCardProps {
   encounter: EncounterRead;
@@ -297,7 +286,7 @@ const EncounterHistoryList = ({ onSelect, filterScope }: Props) => {
   const historyScope = getEncounterHistoryScope(
     patientId,
     facilityId,
-    primaryEncounter,
+    primaryEncounter?.status,
   );
 
   const {
@@ -532,7 +521,7 @@ export default function EncounterHistorySelector() {
   const historyScope = getEncounterHistoryScope(
     patientId,
     facilityId,
-    primaryEncounter,
+    primaryEncounter?.status,
   );
   const { data: encounters } = useQuery<PaginatedResponse<EncounterListRead>>({
     queryKey: ["infinite-encounters", "history-count", historyScope],

@@ -16,6 +16,8 @@ import useAuthUser from "@/hooks/useAuthUser";
 import {
   ENCOUNTER_CLASS_ICONS,
   ENCOUNTER_STATUS_COLORS,
+  EncounterRead,
+  getEncounterHistoryScope,
 } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import { recentEncountersConfigSchema } from "@/types/workspace/widgetConfigSchemas";
@@ -25,7 +27,7 @@ import { formatDateTime, formatName } from "@/Utils/utils";
 interface RecentEncountersWidgetProps {
   patientId: string;
   facilityId?: string;
-  selectedEncounterId?: string;
+  selectedEncounter?: EncounterRead;
   title?: string;
   showEmpty?: boolean;
   config?: Record<string, unknown>;
@@ -34,7 +36,7 @@ interface RecentEncountersWidgetProps {
 export function RecentEncountersWidget({
   patientId,
   facilityId,
-  selectedEncounterId,
+  selectedEncounter,
   title,
   showEmpty = false,
   config = {},
@@ -53,16 +55,22 @@ export function RecentEncountersWidget({
   // A specific username is an explicit author choice; "mine" follows the viewer.
   const careTeamUser =
     care_team_user ?? (care_team === "mine" ? user.username : undefined);
+  const scope = getEncounterHistoryScope(
+    patientId,
+    facilityId,
+    selectedEncounter?.status,
+  );
+  // Not under "encounters": a broad refresh after closing the encounter would
+  // refetch the stale patient scope and fail before the status updates.
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: [
-      "encounters",
-      patientId,
-      "recent-widget",
+      "recent-encounters-widget",
+      scope,
       { careTeamUser, encounterClass, status, excludeCurrent, limit },
     ],
     queryFn: query(encounterApi.list, {
       queryParams: {
-        patient: patientId,
+        ...scope,
         care_team_user: careTeamUser,
         encounter_class: encounterClass,
         status,
@@ -89,7 +97,7 @@ export function RecentEncountersWidget({
   }
   const encounters = (data?.results ?? [])
     .filter(
-      (encounter) => !excludeCurrent || encounter.id !== selectedEncounterId,
+      (encounter) => !excludeCurrent || encounter.id !== selectedEncounter?.id,
     )
     .slice(0, limit);
   if (!isLoading && !isError && !encounters.length && !showEmpty) return null;
@@ -132,7 +140,7 @@ export function RecentEncountersWidget({
             {encounters.map((encounter) => {
               const ClassIcon =
                 ENCOUNTER_CLASS_ICONS[encounter.encounter_class];
-              const isCurrent = encounter.id === selectedEncounterId;
+              const isCurrent = encounter.id === selectedEncounter?.id;
               const [lead, ...others] = encounter.care_team;
               const href =
                 facilityId && encounter.facility.id === facilityId
