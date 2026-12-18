@@ -32,7 +32,11 @@ function patchCachedEncounterLists(
   queryClient: QueryClient,
   closed: Pick<EncounterRead, "id" | "status" | "period">,
 ) {
-  for (const key of ["encounters", "encounterHistory"]) {
+  for (const key of [
+    "encounters",
+    "encounterHistory",
+    "recent-encounters-widget",
+  ]) {
     queryClient.setQueriesData({ queryKey: [key] }, (data: unknown) => {
       const results = (data as { results?: unknown } | undefined)?.results;
       if (!Array.isArray(results)) return data;
