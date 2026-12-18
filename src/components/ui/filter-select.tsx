@@ -43,12 +43,20 @@ export function FilterSelect({
           appearance="field"
           className="w-full justify-between"
         >
-          {icon || <ListFilter aria-hidden="true" />}
-          <span>{value ? label : placeholder || label}</span>
-          {value && <span className="text-muted-foreground">{t(value)}</span>}
-          <ChevronDown aria-hidden="true" />
+          <span className="flex min-w-0 items-center gap-2">
+            {icon || <ListFilter aria-hidden="true" />}
+            <span className="truncate">
+              {value ? label : placeholder || label}
+            </span>
+          </span>
+          <span className="flex min-w-0 items-center gap-2">
+            {value && (
+              <span className="truncate text-muted-foreground">{t(value)}</span>
+            )}
+            <ChevronDown aria-hidden="true" />
+          </span>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="end">
           <DropdownMenuRadioGroup
             aria-label={label}
             value={value}

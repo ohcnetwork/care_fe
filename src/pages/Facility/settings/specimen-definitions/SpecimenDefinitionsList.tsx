@@ -48,23 +48,23 @@ function SpecimenDefinitionCard({
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="mb-4 flex flex-wrap flex-col md:flex-row items-start justify-between gap-2">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
+        <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <div className="flex-1 min-w-0 w-full">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <Badge
                 variant={SPECIMEN_DEFINITION_STATUS_COLORS[definition.status]}
               >
                 {t(definition.status)}
               </Badge>
             </div>
-            <h3 className="font-medium text-gray-900 text-lg">
+            <h3 className="font-medium text-gray-900 text-lg wrap-anywhere">
               {definition.title}
             </h3>
-            <p className="mt-1 text-sm text-gray-500 whitespace-pre-wrap">
+            <p className="mt-1 text-sm text-gray-500 whitespace-pre-wrap wrap-anywhere">
               {definition.description}
             </p>
           </div>
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="ml-auto flex flex-wrap gap-2 shrink-0">
             <SpecimenDefinitionActions
               definition={definition}
               facilityId={facilityId}
@@ -129,32 +129,29 @@ export function SpecimenDefinitionsList({
             </ButtonLink>
           </div>
 
-          <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
-            <div className="w-full md:w-auto">
-              <div className="relative w-full md:w-auto">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                  <CareIcon icon="l-search" className="size-5" />
-                </span>
-                <Input
-                  placeholder={t("search_definitions")}
-                  value={qParams.search || ""}
-                  onChange={(e) =>
-                    updateQuery({ search: e.target.value || undefined })
-                  }
-                  className="w-full md:w-[300px] pl-10"
-                />
-              </div>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between gap-4 mb-4">
+            <div className="relative min-w-42 flex-1 lg:max-w-xs">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                <CareIcon icon="l-search" className="size-5" />
+              </span>
+              <Input
+                placeholder={t("search_definitions")}
+                value={qParams.search || ""}
+                onChange={(e) =>
+                  updateQuery({ search: e.target.value || undefined })
+                }
+                className="w-full pl-10"
+              />
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch gap-2 w-full sm:w-auto">
-              <div className="flex-1 sm:flex-initial sm:w-auto">
-                <FilterSelect
-                  value={qParams.status || ""}
-                  onValueChange={(value) => updateQuery({ status: value })}
-                  options={Object.values(SpecimenDefinitionStatus)}
-                  label={t("status")}
-                  onClear={() => updateQuery({ status: undefined })}
-                />
-              </div>
+            <div className="flex flex-row gap-4 flex-wrap">
+              <FilterSelect
+                value={qParams.status || ""}
+                onValueChange={(value) => updateQuery({ status: value })}
+                options={Object.values(SpecimenDefinitionStatus)}
+                label={t("status")}
+                onClear={() => updateQuery({ status: undefined })}
+                className="w-full sm:w-auto"
+              />
             </div>
           </div>
         </div>
@@ -179,7 +176,7 @@ export function SpecimenDefinitionsList({
         ) : (
           <>
             {/* Mobile Card View */}
-            <div className="grid gap-4 md:hidden">
+            <div className="grid grid-cols-1 gap-4 md:hidden">
               {specimenDefinitions.map((definition) => (
                 <SpecimenDefinitionCard
                   key={definition.slug}
@@ -203,7 +200,7 @@ export function SpecimenDefinitionsList({
                   <TableBody className="bg-white">
                     {specimenDefinitions.map((definition) => (
                       <TableRow key={definition.slug} className="divide-x">
-                        <TableCell className="font-medium">
+                        <TableCell className="font-medium whitespace-normal wrap-anywhere">
                           {definition.title}
                         </TableCell>
                         <TableCell>
@@ -217,8 +214,10 @@ export function SpecimenDefinitionsList({
                             {t(definition.status)}
                           </Badge>
                         </TableCell>
-                        <TableCell className="whitespace-pre-wrap">
-                          {definition.description}
+                        <TableCell>
+                          <div className="line-clamp-2 wrap-anywhere">
+                            {definition.description}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-2">

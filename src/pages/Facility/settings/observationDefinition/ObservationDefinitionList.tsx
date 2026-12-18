@@ -51,9 +51,9 @@ function ObservationDefinitionCard({
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="mb-4 flex flex-wrap flex-col md:flex-row items-start justify-between gap-2">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
+        <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <div className="flex-1 min-w-0 w-full">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <Badge
                 variant={
                   OBSERVATION_DEFINITION_STATUS_COLORS[definition.status]
@@ -62,17 +62,17 @@ function ObservationDefinitionCard({
                 {t(definition.status)}
               </Badge>
             </div>
-            <p className="text-lg font-medium text-gray-900">
+            <p className="text-lg font-medium text-gray-900 wrap-anywhere">
               {definition.title}
             </p>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 wrap-anywhere">
               {t(definition.category)}
             </p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-400 wrap-anywhere">
               {t(definition.permitted_data_type)}
             </p>
           </div>
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="ml-auto flex flex-wrap gap-2 shrink-0">
             <ObservationDefinitionActions
               definition={definition}
               facilityId={facilityId}
@@ -136,41 +136,37 @@ export default function ObservationDefinitionList({
             </ButtonLink>
           </div>
 
-          <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
-            <div className="w-full md:w-auto">
-              <div className="relative w-full md:w-auto">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                  <CareIcon icon="l-search" className="size-5" />
-                </span>
-                <Input
-                  placeholder={t("search_definitions")}
-                  value={qParams.search || ""}
-                  onChange={(e) =>
-                    updateQuery({ search: e.target.value || undefined })
-                  }
-                  className="w-full md:w-[300px] pl-10"
-                />
-              </div>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between gap-4 mb-4">
+            <div className="relative min-w-42 flex-1 lg:max-w-xs">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                <CareIcon icon="l-search" className="size-5" />
+              </span>
+              <Input
+                placeholder={t("search_definitions")}
+                value={qParams.search || ""}
+                onChange={(e) =>
+                  updateQuery({ search: e.target.value || undefined })
+                }
+                className="w-full pl-10"
+              />
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch gap-2 w-full sm:w-auto">
-              <div className="flex-1 sm:flex-initial sm:w-auto">
-                <FilterSelect
-                  value={qParams.status || ""}
-                  onValueChange={(value) => updateQuery({ status: value })}
-                  options={valuesOf(ObservationDefinitionStatus)}
-                  label={t("status")}
-                  onClear={() => updateQuery({ status: undefined })}
-                />
-              </div>
-              <div className="flex-1 sm:flex-initial sm:w-auto">
-                <FilterSelect
-                  value={qParams.category || ""}
-                  onValueChange={(value) => updateQuery({ category: value })}
-                  options={valuesOf(ObservationDefinitionCategory)}
-                  label={t("category")}
-                  onClear={() => updateQuery({ category: undefined })}
-                />
-              </div>
+            <div className="flex flex-row gap-4 flex-wrap">
+              <FilterSelect
+                value={qParams.status || ""}
+                onValueChange={(value) => updateQuery({ status: value })}
+                options={valuesOf(ObservationDefinitionStatus)}
+                label={t("status")}
+                onClear={() => updateQuery({ status: undefined })}
+                className="w-full sm:w-auto"
+              />
+              <FilterSelect
+                value={qParams.category || ""}
+                onValueChange={(value) => updateQuery({ category: value })}
+                options={valuesOf(ObservationDefinitionCategory)}
+                label={t("category")}
+                onClear={() => updateQuery({ category: undefined })}
+                className="w-full sm:w-auto"
+              />
             </div>
           </div>
         </div>
@@ -195,7 +191,7 @@ export default function ObservationDefinitionList({
         ) : (
           <>
             {/* Mobile Card View */}
-            <div className="grid gap-4 md:hidden">
+            <div className="grid grid-cols-1 gap-4 md:hidden">
               {observationDefinitions.map(
                 (definition: ObservationDefinitionRead) => (
                   <ObservationDefinitionCard
@@ -223,7 +219,7 @@ export default function ObservationDefinitionList({
                     {observationDefinitions.map(
                       (definition: ObservationDefinitionRead) => (
                         <TableRow key={definition.slug} className="divide-x">
-                          <TableCell className="font-medium">
+                          <TableCell className="font-medium whitespace-normal wrap-anywhere">
                             {definition.title}
                           </TableCell>
                           <TableCell>{t(definition.category)}</TableCell>
