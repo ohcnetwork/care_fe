@@ -137,7 +137,9 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
         product_knowledge: qParams.product_knowledge_id,
         product_expiration_date_after: qParams.product_expiration_date_after,
         product_expiration_date_before: qParams.product_expiration_date_before,
-        ordering: qParams.ordering,
+        // Many items share a net content or an expiry date. `created_date` breaks
+        // the tie so that limit-offset pages don't overlap or skip items.
+        ordering: qParams.ordering && `${qParams.ordering},created_date`,
       },
     }),
   });

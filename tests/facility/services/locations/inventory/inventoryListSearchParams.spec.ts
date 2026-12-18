@@ -67,7 +67,7 @@ test.describe("Inventory list search params", () => {
         page,
         PRODUCTS,
         (params) =>
-          params.get("ordering") === "-net_content" &&
+          params.get("ordering") === "-net_content,created_date" &&
           params.get("status") === "active",
       );
       await page.keyboard.press("Escape");
@@ -88,7 +88,7 @@ test.describe("Inventory list search params", () => {
       PRODUCTS,
       (params) =>
         params.get("status") === "active" &&
-        params.get("ordering") === "-net_content",
+        params.get("ordering") === "-net_content,created_date",
     );
     await page.goto(`${summaryUrl}?status=active&ordering=-net_content`);
     await request;
