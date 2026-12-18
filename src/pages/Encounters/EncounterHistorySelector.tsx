@@ -34,7 +34,7 @@ import {
   ENCOUNTER_STATUS_COLORS,
   EncounterListRead,
   EncounterRead,
-  completedEncounterStatus,
+  inactiveEncounterStatus,
 } from "@/types/emr/encounter/encounter";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
@@ -69,13 +69,19 @@ import {
   encounterHistoryFiltersAtom,
 } from "@/atoms/encounterFilterAtom";
 
+/**
+ * Staff reach a patient only through an open encounter, so once the encounter
+ * closes (any inactive status, matching the backend's COMPLETED_CHOICES),
+ * `?patient=` is refused and history must be listed through the facility.
+ */
 function getEncounterHistoryScope(
   patientId: string,
   facilityId: string | undefined,
   primaryEncounter: EncounterRead | undefined,
 ) {
   return facilityId &&
-    completedEncounterStatus.includes(primaryEncounter?.status ?? "")
+    !!primaryEncounter &&
+    inactiveEncounterStatus.includes(primaryEncounter.status)
     ? { patient_filter: patientId, facility: facilityId }
     : { patient: patientId };
 }
@@ -341,6 +347,9 @@ const EncounterHistoryList = ({ onSelect, filterScope }: Props) => {
         }),
       },
       pageSize: 14,
+      // Closing the encounter revokes `?patient=` before the cached status
+      // catches up; the query reruns with the facility scope once it does.
+      silent: true,
     }),
     enabled: !!primaryEncounter,
   });
@@ -538,6 +547,8 @@ export default function EncounterHistorySelector() {
     queryKey: ["encounters", "history-count", historyScope],
     queryFn: query(encounterApi.list, {
       queryParams: { ...historyScope, limit: 1 },
+      // See the history list query: a refused refetch keeps the last count.
+      silent: true,
     }),
     enabled: !!primaryEncounter,
   });
