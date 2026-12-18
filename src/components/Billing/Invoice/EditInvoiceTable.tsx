@@ -120,6 +120,31 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+// Normalize numeric decimal values and condition discriminators for form validation
+function normalizeComponentValue(
+  value: string | number | null | undefined,
+): string | null | undefined {
+  if (value == null || value === "") {
+    return value;
+  }
+  return round(value);
+}
+
+function normalizePriceComponent(component: MonetaryComponent) {
+  return {
+    ...component,
+    factor: normalizeComponentValue(component.factor),
+    amount: normalizeComponentValue(component.amount),
+    conditions: component.conditions?.map((condition) => ({
+      ...condition,
+      _conditionType: getConditionDiscriminatorValue(
+        condition.metric,
+        condition.operation,
+      ),
+    })),
+  };
+}
+
 // Helper to extract all error messages from a row's errors object
 function getRowErrors(
   rowErrors: FieldErrors<FormValues["items"][number]> | undefined,
@@ -219,20 +244,9 @@ export function EditInvoiceTable({
         const taxComponents = getComponentsFromChargeItem(
           item.charge_item_definition,
           MonetaryComponentType.tax,
-        );
+        ).map(normalizePriceComponent);
 
-        const discounts = discountComponents.map((component) => ({
-          ...component,
-          factor: component.factor ? round(component.factor) : component.factor,
-          amount: component.amount ? round(component.amount) : component.amount,
-          conditions: component.conditions?.map((condition) => ({
-            ...condition,
-            _conditionType: getConditionDiscriminatorValue(
-              condition.metric,
-              condition.operation,
-            ),
-          })),
-        }));
+        const discounts = discountComponents.map(normalizePriceComponent);
 
         return {
           id: item.id,
@@ -336,16 +350,10 @@ export function EditInvoiceTable({
     );
 
     if (selectedComponent) {
+      const normalized = normalizePriceComponent(selectedComponent);
       form.setValue(`items.${itemIndex}.discounts.${discountIndex}`, {
-        ...selectedComponent,
-        conditions:
-          selectedComponent.conditions?.map((condition) => ({
-            ...condition,
-            _conditionType: getConditionDiscriminatorValue(
-              condition.metric,
-              condition.operation,
-            ),
-          })) || [],
+        ...normalized,
+        conditions: normalized.conditions || [],
       });
     }
   };
@@ -397,16 +405,10 @@ export function EditInvoiceTable({
 
       if (existingIndex === -1) {
         // Add the discount if not already present
+        const normalized = normalizePriceComponent(discountDefinition);
         const newDiscount = {
-          ...discountDefinition,
-          conditions:
-            discountDefinition.conditions?.map((condition) => ({
-              ...condition,
-              _conditionType: getConditionDiscriminatorValue(
-                condition.metric,
-                condition.operation,
-              ),
-            })) || [],
+          ...normalized,
+          conditions: normalized.conditions || [],
         };
         form.setValue(`items.${itemIndex}.discounts`, [
           ...currentDiscounts,
