@@ -2,7 +2,11 @@ import { z } from "zod";
 
 import type { ResolvedStructuredType } from "@/components/QuestionnaireV2/structured/registry";
 
-import { CodeSchema } from "@/types/base/code/code";
+import {
+  CodeSchema,
+  clinicalCodeKey,
+  isOtherCode,
+} from "@/types/base/code/code";
 import {
   DIAGNOSIS_CATEGORY,
   DIAGNOSIS_CLINICAL_STATUS,
@@ -67,8 +71,24 @@ function mergeClinicalRows(
   existing: unknown[],
   type: string,
 ): { ok: true; rows: unknown[] } | { ok: false; error: string } {
-  const codeOf = (row: Record<string, unknown>) =>
-    isRecord(row.code) ? row.code.code : undefined;
+  const codeOf = (row: Record<string, unknown>) => {
+    const code = row.code;
+    if (!isRecord(code) || typeof code.code !== "string") return undefined;
+    return {
+      system: typeof code.system === "string" ? code.system : "",
+      code: code.code,
+      display: typeof code.display === "string" ? code.display : "",
+    };
+  };
+  // Typed-in entries all share the "other" code; their text tells them apart.
+  const keyOf = (row: Record<string, unknown>) => {
+    const code = codeOf(row);
+    return code && clinicalCodeKey(code);
+  };
+  const labelOf = (row: Record<string, unknown>) => {
+    const code = codeOf(row);
+    return code && (isOtherCode(code) ? code.display : code.code);
+  };
   const active = (row: Record<string, unknown>) =>
     row.verification_status !== "entered_in_error";
   const updatedIds = new Set(incoming.map((row) => row.id).filter(Boolean));
@@ -89,7 +109,7 @@ function mergeClinicalRows(
         ? entry.id === row.id
         : !updatedIds.has(entry.id) &&
           (active(entry) || !active(row)) &&
-          codeOf(entry) === codeOf(row);
+          keyOf(entry) === keyOf(row);
       return matches ? [index] : [];
     });
     if (!row.id && !active(row)) {
@@ -111,7 +131,7 @@ function mergeClinicalRows(
       additions.push(row);
     } else {
       if (replacements.has(index)) {
-        return { ok: false, error: `Duplicate ${type} code "${codeOf(row)}"` };
+        return { ok: false, error: `Duplicate ${type} code "${labelOf(row)}"` };
       }
       const previous = existing[index] as Record<string, unknown>;
       replacements.set(index, {
@@ -132,9 +152,9 @@ function mergeClinicalRows(
   for (const row of [...replacements.values(), ...additions]) {
     if (
       active(row) &&
-      seen.some((entry) => active(entry) && codeOf(entry) === codeOf(row))
+      seen.some((entry) => active(entry) && keyOf(entry) === keyOf(row))
     ) {
-      return { ok: false, error: `Duplicate ${type} code "${codeOf(row)}"` };
+      return { ok: false, error: `Duplicate ${type} code "${labelOf(row)}"` };
     }
     seen.push(row);
   }

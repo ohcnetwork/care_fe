@@ -371,6 +371,17 @@ const careConfig = {
   ),
 
   /**
+   * Make saving a symptom or diagnosis as typed, when the term is not in the
+   * value set, available to users. Each user turns it on in their profile
+   * preferences (off by default). Set to "false" to allow only coded terms.
+   * Entries already saved as typed can still be given a code.
+   */
+  enableUncodedEntries: booleanFromString(
+    env.REACT_ENABLE_UNCODED_ENTRIES,
+    true,
+  ),
+
+  /**
    * Default state for tax inclusive pricing in inventory
    * When true, base price is calculated from MRP by removing tax
    */
