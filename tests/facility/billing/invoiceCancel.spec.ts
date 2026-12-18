@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import {
   createPayment,
@@ -20,6 +19,7 @@ import {
 } from "tests/helper/invoices";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // Cancel an invoice (flows/billing/invoice/cancel-invoice.mdx): Mark as
 // Cancelled and Mark as entered in error in the invoice's ⋮ menu.

@@ -1,5 +1,5 @@
-import { test } from "@playwright/test";
 import fs from "fs";
+import { test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/facilityAdmin.json" });
 

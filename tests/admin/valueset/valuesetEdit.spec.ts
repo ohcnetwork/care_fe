@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
+import { expect, Page, test } from "tests/test";
 import {
   LOINC_CODE_NAME,
   SNOMED_CODE_NAME,

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { parsePhoneNumberWithError } from "libphonenumber-js";
 import {
   createArea,
@@ -13,6 +12,7 @@ import {
   type RoleUser,
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 // Each test edits the profile of its own disposable Staff user only.
 

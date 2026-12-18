@@ -73,7 +73,7 @@ tests/
 ### Basic Test
 
 ```typescript
-import { test, expect } from "@playwright/test";
+import { test, expect } from "tests/test";
 
 test("should display page title", async ({ page }) => {
   await page.goto("/");
@@ -103,7 +103,7 @@ await page.locator(".submit-button").click();
 Tests in `authenticated.spec.ts` use a stored authentication state:
 
 ```typescript
-import { test, expect } from "@playwright/test";
+import { test, expect } from "tests/test";
 
 // Use stored auth state
 test.use({ storageState: "tests/.auth/user.json" });

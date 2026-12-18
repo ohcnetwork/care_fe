@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { format, parseISO } from "date-fns";
+import { expect, test } from "tests/test";
 
 import {
   createAppointmentEncounter,

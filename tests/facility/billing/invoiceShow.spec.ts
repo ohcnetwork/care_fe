@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { createPayment, issueInvoice } from "tests/helper/billing";
 import {
   addDefinitionChargeItems,
@@ -12,6 +11,7 @@ import {
   openAccountChargeItem,
 } from "tests/helper/invoices";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
