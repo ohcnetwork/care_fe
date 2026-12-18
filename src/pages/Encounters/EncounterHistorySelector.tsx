@@ -34,7 +34,7 @@ import {
   ENCOUNTER_STATUS_COLORS,
   EncounterListRead,
   EncounterRead,
-  completedEncounterStatus,
+  inactiveEncounterStatus,
 } from "@/types/emr/encounter/encounter";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
@@ -75,7 +75,7 @@ function getEncounterHistoryScope(
   primaryEncounter: EncounterRead | undefined,
 ) {
   return facilityId &&
-    completedEncounterStatus.includes(primaryEncounter?.status ?? "")
+    inactiveEncounterStatus.includes(primaryEncounter?.status ?? "")
     ? { patient_filter: patientId, facility: facilityId }
     : { patient: patientId };
 }
@@ -535,7 +535,7 @@ export default function EncounterHistorySelector() {
     primaryEncounter,
   );
   const { data: encounters } = useQuery<PaginatedResponse<EncounterListRead>>({
-    queryKey: ["encounters", "history-count", historyScope],
+    queryKey: ["infinite-encounters", "history-count", historyScope],
     queryFn: query(encounterApi.list, {
       queryParams: { ...historyScope, limit: 1 },
     }),
