@@ -48,7 +48,12 @@ export function useStoreApp(appId: string, { enabled = true } = {}) {
     ?.find((app) => app.id === appId);
   return useQuery({
     queryKey: ["app-store", "app", careConfig.appStore.apiUrl, appId],
-    queryFn: ({ signal }) => fetchAppStorePlugin(appId, signal),
+    // Silent: callers show the failure themselves, and a custom or built-in
+    // app has no listing in the store to find.
+    queryFn: ({ signal }) =>
+      fetchAppStorePlugin(appId, signal).catch((error: Error) => {
+        throw Object.assign(error, { silent: true });
+      }),
     enabled: isAppStoreEnabled && enabled,
     staleTime: STORE_STALE_TIME,
     placeholderData: listing,
