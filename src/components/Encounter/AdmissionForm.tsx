@@ -163,7 +163,7 @@ export function AdmissionForm({
     () =>
       getCombinedExtensionProps(
         getExtensions(ExtensionEntityType.encounter, "write"),
-        ExtensionContexts.ip_admission_form,
+        ExtensionContexts.admission_form,
       ),
     [getExtensions],
   );
@@ -213,7 +213,7 @@ export function AdmissionForm({
   const extensions = useEntityExtensions({
     entityType: ExtensionEntityType.encounter,
     schemaType: "write",
-    context: ExtensionContexts.ip_admission_form,
+    context: ExtensionContexts.admission_form,
     form,
   });
 

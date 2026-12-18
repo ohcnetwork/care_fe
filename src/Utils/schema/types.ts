@@ -63,7 +63,7 @@ export const ExtensionContexts = {
   supply_delivery_order_summary: "supply_delivery_order_summary",
   supply_delivery_form: "supply_delivery_form",
   supply_delivery_table: "supply_delivery_table",
-  ip_admission_form: "ip_admission_form",
+  admission_form: "admission_form",
 } as const;
 export type ExtensionContext =
   (typeof ExtensionContexts)[keyof typeof ExtensionContexts];
