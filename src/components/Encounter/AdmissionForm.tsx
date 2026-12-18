@@ -158,7 +158,8 @@ export function AdmissionForm({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const { getExtensions } = useExtensionSchemas();
+  const { getExtensions, isLoading: isExtensionsLoading } =
+    useExtensionSchemas();
   const ext = useMemo(
     () =>
       getCombinedExtensionProps(
@@ -931,7 +932,12 @@ export function AdmissionForm({
           </Button>
           <Button
             type="button"
-            disabled={isPending || isLoadingAccounts || hasAccountsError}
+            disabled={
+              isPending ||
+              isLoadingAccounts ||
+              hasAccountsError ||
+              isExtensionsLoading
+            }
             onClick={form.handleSubmit((values) => {
               // The account list can refetch after another desk closes the
               // chosen account; linking nothing would still report success.
