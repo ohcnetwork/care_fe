@@ -7,6 +7,7 @@ import {
   fileLabel,
   type FileRecord,
   fileRow,
+  fileViewer,
   openMoreActions,
   seedFile,
   waitForFilesList,
@@ -48,7 +49,7 @@ test.describe("Download a file", () => {
     patientId = await createTestPatient("Download Files");
   });
 
-  test("downloads from the list and from the preview", async ({ page }) => {
+  test("downloads from the list and from the viewer", async ({ page }) => {
     const name = `Chest scan ${faker.string.alphanumeric(6)}`;
     const file = await seedFile({
       type: "patient",
@@ -71,16 +72,18 @@ test.describe("Download a file", () => {
       await expectDownloadedFixture(download, FILE_FIXTURES.png);
     });
 
-    await test.step("Download from the preview keeps the extension", async () => {
+    await test.step("Download from the viewer keeps the extension", async () => {
       await fileRow(page, fileLabel(file))
-        .getByRole("button", { name: "View", exact: true })
+        .getByRole("button", { name: `Open ${fileLabel(file)}`, exact: true })
         .click();
-      const preview = page.getByRole("dialog", { name: "File Preview" });
+      const viewer = fileViewer(page, fileLabel(file));
       await expect(
-        preview.getByRole("img", { name: fileLabel(file) }),
+        viewer.getByRole("img", { name: fileLabel(file) }),
       ).toBeVisible();
       const downloadEvent = page.waitForEvent("download");
-      await preview.getByRole("button", { name: "Download" }).click();
+      await viewer
+        .getByRole("button", { name: "Download", exact: true })
+        .click();
       const download = await downloadEvent;
       expect(download.suggestedFilename()).toBe(`${name}.png`);
       await expectDownloadedFixture(download, FILE_FIXTURES.png);
@@ -99,9 +102,6 @@ test.describe("Download a file", () => {
     });
     await page.goto(`/facility/${facilityId}/patient/${patientId}/files`);
     await waitForFilesList(page);
-    await expect(
-      fileRow(page, fileLabel(file)).getByRole("button", { name: "View" }),
-    ).toHaveCount(0);
 
     const download = await downloadFromList(page, file);
     await expectToast(page, "File download completed");

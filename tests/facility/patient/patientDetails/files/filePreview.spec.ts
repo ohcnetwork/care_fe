@@ -6,6 +6,8 @@ import {
   fileLabel,
   type FileRecord,
   fileRow,
+  fileViewer,
+  listDateTime,
   openMoreActions,
   seedFile,
   waitForFilesList,
@@ -15,22 +17,16 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-/** "Created On" as the preview shows it, without the time. */
-const createdOnDate = (file: FileRecord) =>
-  new Date(file.created_date).toLocaleDateString("en-US", {
-    dateStyle: "long",
-  });
-
-/** The zoom of the preview image: the scale of its transform wrapper. */
-const imageScale = (image: Locator) =>
-  image.evaluate((element) => {
-    const transform = element.parentElement?.style.transform ?? "";
-    return Number(/scale\(([\d.]+)\)/.exec(transform)?.[1]);
-  });
-
-/** The rotation of the preview image, as the browser renders it. */
-const imageRotation = (image: Locator) =>
-  image.evaluate((element) => getComputedStyle(element).rotate);
+/** The zoom the image tools show: 100 for "100%". */
+const zoomPercent = async (viewer: Locator) =>
+  Number(
+    (
+      await viewer
+        .getByRole("toolbar", { name: "Image tools" })
+        .getByText(/^\d+%$/)
+        .textContent()
+    )?.replace("%", ""),
+  );
 
 test.describe("View or preview a file", () => {
   let facilityId: string;
@@ -51,17 +47,14 @@ test.describe("View or preview a file", () => {
     await waitForFilesList(page);
   };
 
-  /** Selects View in the file's row and returns the File Preview. */
+  /** Opens the file from its row and returns the viewer, named after it. */
   const viewFile = async (page: Page, file: FileRecord) => {
     await fileRow(page, fileLabel(file))
-      .getByRole("button", { name: "View", exact: true })
+      .getByRole("button", { name: `Open ${fileLabel(file)}`, exact: true })
       .click();
-    const preview = page.getByRole("dialog", { name: "File Preview" });
-    await expect(preview).toBeVisible();
-    await expect(
-      preview.getByText(fileLabel(file), { exact: true }),
-    ).toBeVisible();
-    return preview;
+    const viewer = fileViewer(page, fileLabel(file));
+    await expect(viewer).toBeVisible();
+    return viewer;
   };
 
   test.beforeEach(async () => {
@@ -69,7 +62,7 @@ test.describe("View or preview a file", () => {
     patientId = await createTestPatient("Preview Files");
   });
 
-  test("offers View, Play or neither by the type of the file", async ({
+  test("opens every file from its row, and offers Download there", async ({
     page,
   }) => {
     const suffix = faker.string.alphanumeric(6);
@@ -78,44 +71,60 @@ test.describe("View or preview a file", () => {
     const audio = await addFile(`Voice ${suffix}`, FILE_FIXTURES.wav, false);
     const sheet = await addFile(`Chart ${suffix}`, FILE_FIXTURES.xlsx, false);
 
-    await test.step("Each row offers the buttons of its file type", async () => {
+    await test.step("Each row opens its file and offers Download and More Actions", async () => {
       await openFiles(page);
-      for (const [file, buttons] of [
-        [image, ["View"]],
-        [pdf, ["View"]],
-        [audio, ["Play"]],
-        [sheet, []],
-      ] as const) {
+      for (const file of [image, pdf, audio, sheet]) {
         const row = fileRow(page, fileLabel(file));
-        await expect(row.getByRole("button")).toHaveText([
-          ...buttons,
-          "", // More Actions shows only an icon.
-        ]);
+        await expect(
+          row.getByRole("button", { name: `Open ${fileLabel(file)}` }),
+        ).toBeVisible();
+        await expect(
+          row.getByRole("button", { name: `Download ${fileLabel(file)}` }),
+        ).toBeVisible();
         await expect(
           row.getByRole("button", { name: "More Actions" }),
         ).toBeVisible();
       }
     });
 
-    await test.step("A file without a preview is downloaded from More Actions", async () => {
+    await test.step("More Actions offers Download too", async () => {
       const menu = await openMoreActions(fileRow(page, fileLabel(sheet)));
       await expect(
         menu.getByRole("menuitem", { name: "Download" }),
       ).toBeVisible();
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("A file without a preview opens with Download", async () => {
+      const viewer = await viewFile(page, sheet);
+      await expect(
+        viewer.getByRole("heading", {
+          name: "Preview isn't available for XLSX files",
+        }),
+      ).toBeVisible();
+      await expect(
+        viewer.getByRole("button", {
+          name: `Download ${fileLabel(sheet)}`,
+        }),
+      ).toBeVisible();
     });
   });
 
-  test("previews an image with zoom, rotate and reset", async ({ page }) => {
+  test("previews an image with zoom and rotate", async ({ page }) => {
     const file = await addFile(
       `Photo ${faker.string.alphanumeric(6)}`,
       FILE_FIXTURES.png,
     );
     await openFiles(page);
-    const preview = await viewFile(page, file);
-    const image = preview.getByRole("img", { name: fileLabel(file) });
+    const viewer = await viewFile(page, file);
+    const image = viewer.getByRole("img", { name: fileLabel(file) });
+    const tools = viewer.getByRole("toolbar", { name: "Image tools" });
+    let fitted = 0;
 
-    await test.step("The preview shows the image, its name and Created On", async () => {
-      await expect(preview).toContainText(`Created On ${createdOnDate(file)}`);
+    await test.step("The viewer shows the image and when it was uploaded", async () => {
+      await expect(viewer).toContainText(
+        `Uploaded On${listDateTime(file.created_date)}`,
+      );
       await expect(image).toBeVisible();
       // The image's bytes were read back from the storage.
       await expect
@@ -123,33 +132,31 @@ test.describe("View or preview a file", () => {
           image.evaluate((element: HTMLImageElement) => element.naturalWidth),
         )
         .toBe(1080);
-      await expect.poll(() => imageScale(image)).toBe(1);
-      await expect.poll(() => imageRotation(image)).toBe("none");
+      await expect.poll(() => zoomPercent(viewer)).toBeGreaterThan(0);
+      fitted = await zoomPercent(viewer);
+      await expect(image).toHaveAttribute("style", /rotate\(0deg\)/);
     });
 
-    await test.step("Zoom In and Zoom Out change the size; Reset restores it", async () => {
-      await preview.getByRole("button", { name: "Zoom In" }).click();
-      await expect.poll(() => imageScale(image)).toBeGreaterThan(1);
-      await preview.getByRole("button", { name: "Reset" }).click();
-      await expect.poll(() => imageScale(image)).toBe(1);
-      await preview.getByRole("button", { name: "Zoom Out" }).click();
-      await expect.poll(() => imageScale(image)).toBeLessThan(1);
+    await test.step("Zoom In and Zoom Out change the size; Fit to screen restores it", async () => {
+      await tools.getByRole("button", { name: "Zoom In" }).click();
+      await expect.poll(() => zoomPercent(viewer)).toBeGreaterThan(fitted);
+      // The zoom label turns into Fit to screen too; use the tool's own button.
+      await tools.getByRole("button", { name: "Fit to screen" }).last().click();
+      await expect.poll(() => zoomPercent(viewer)).toBe(fitted);
+      await tools.getByRole("button", { name: "Zoom Out" }).click();
+      await expect.poll(() => zoomPercent(viewer)).toBeLessThan(fitted);
     });
 
-    await test.step("Rotate Right and Rotate Left turn the image; Reset restores it", async () => {
-      await preview.getByRole("button", { name: "Rotate Right" }).click();
-      await expect.poll(() => imageRotation(image)).toBe("90deg");
-      await preview.getByRole("button", { name: "Rotate Left" }).click();
-      await preview.getByRole("button", { name: "Rotate Left" }).click();
-      await expect.poll(() => imageRotation(image)).toBe("-90deg");
-
-      await preview.getByRole("button", { name: "Reset" }).click();
-      await expect.poll(() => imageRotation(image)).toBe("none");
-      await expect.poll(() => imageScale(image)).toBe(1);
+    await test.step("Rotate Right and Rotate Left turn the image", async () => {
+      await tools.getByRole("button", { name: "Rotate Right" }).click();
+      await expect(image).toHaveAttribute("style", /rotate\(90deg\)/);
+      await tools.getByRole("button", { name: "Rotate Left" }).click();
+      await tools.getByRole("button", { name: "Rotate Left" }).click();
+      await expect(image).toHaveAttribute("style", /rotate\(-90deg\)/);
     });
 
-    await preview.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(preview).toBeHidden();
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(viewer).toBeHidden();
   });
 
   test("previews a PDF page by page", async ({ page, context }) => {
@@ -158,39 +165,35 @@ test.describe("View or preview a file", () => {
       FILE_FIXTURES.twoPagePdf,
     );
     await openFiles(page);
-    const preview = await viewFile(page, file);
-    const previous = preview.getByRole("button", {
-      name: "Previous",
-      exact: true,
-    });
-    const next = preview.getByRole("button", { name: "Next", exact: true });
+    const viewer = await viewFile(page, file);
+    const tools = viewer.getByRole("toolbar", { name: "Document tools" });
+    const numberField = tools.getByRole("textbox", { name: "Page number" });
 
     await test.step("The first page shows with the page count", async () => {
-      await expect(preview).toContainText(`Created On ${createdOnDate(file)}`);
-      await expect(preview.getByText("First page of the sample")).toBeVisible();
-      await expect(preview.getByRole("button", { name: "1/2" })).toBeVisible();
-      await expect(previous).toBeDisabled();
-      await expect(next).toBeEnabled();
-      // Print shows once pdf.js has read the file.
+      await expect(viewer).toContainText(
+        `Uploaded On${listDateTime(file.created_date)}`,
+      );
+      await expect(viewer.getByText("First page of the sample")).toBeVisible();
+      await expect(tools.getByText("of 2")).toBeVisible();
+      await expect(numberField).toHaveValue("1");
+      // Print turns on once pdf.js has read the file.
       await expect(
-        preview.getByRole("button", { name: "Print" }),
-      ).toBeVisible();
+        viewer.getByRole("button", { name: "Print", exact: true }),
+      ).toBeEnabled();
     });
 
-    await test.step("Next and Previous move between the pages", async () => {
-      await next.click();
-      await expect(
-        preview.getByText("Second page of the sample"),
-      ).toBeVisible();
-      await expect(preview.getByRole("button", { name: "2/2" })).toBeVisible();
-      await expect(next).toBeDisabled();
+    await test.step("The page list and the page number move between the pages", async () => {
+      await viewer.getByRole("button", { name: "Go to page 2" }).click();
+      await expect(viewer.getByText("Second page of the sample")).toBeVisible();
+      await expect(numberField).toHaveValue("2");
 
-      await previous.click();
-      await expect(preview.getByText("First page of the sample")).toBeVisible();
-      await expect(preview.getByRole("button", { name: "1/2" })).toBeVisible();
+      await numberField.fill("1");
+      await numberField.press("Enter");
+      await expect(viewer.getByText("First page of the sample")).toBeVisible();
+      await expect(numberField).toHaveValue("1");
     });
 
-    await test.step("Open in browser opens the file in a new tab", async () => {
+    await test.step("Open in new tab opens the file in a new tab", async () => {
       const newTab = context.waitForEvent("page");
       // The tab loads the file's signed URL from the storage. Headless
       // Chromium has no PDF viewer, so the tab itself stays blank.
@@ -199,16 +202,18 @@ test.describe("View or preview a file", () => {
         (request) =>
           request.isNavigationRequest() && /\.pdf\?/.test(request.url()),
       );
-      await preview.getByRole("button", { name: "Open in browser" }).click();
+      await viewer.getByRole("button", { name: "Open in new tab" }).click();
       const tab = await newTab;
       expect((await tabNavigation).frame().page()).toBe(tab);
       await tab.close();
     });
   });
 
-  test("the arrows move through the active files only", async ({ page }) => {
+  test("the arrows move through the listed files, archived ones read-only", async ({
+    page,
+  }) => {
     const suffix = faker.string.alphanumeric(6);
-    // Oldest to newest.
+    // Oldest to newest; the list shows the newest first.
     const sheet = await addFile(`Sheet ${suffix}`, FILE_FIXTURES.xlsx, false);
     const older = await addFile(`Older ${suffix}`, FILE_FIXTURES.png);
     const newer = await addFile(`Newer ${suffix}`, FILE_FIXTURES.png2);
@@ -216,69 +221,82 @@ test.describe("View or preview a file", () => {
     await archiveFileViaApi(archived.id, "Duplicate");
     await openFiles(page);
 
-    const preview = await viewFile(page, newer);
-    const previousFile = preview.getByRole("button", { name: "Previous file" });
-    const nextFile = preview.getByRole("button", { name: "Next file" });
+    const viewer = await viewFile(page, newer);
+    // The header's arrows; an image also has a pair beside it on the stage.
+    const previousFile = page
+      .getByRole("button", { name: "Previous file" })
+      .first();
+    const nextFile = page.getByRole("button", { name: "Next file" }).first();
 
-    await test.step("The newest active file is the last one: the archived file is skipped", async () => {
-      await expect(nextFile).toBeDisabled();
+    await test.step("The viewer follows the list: the newer image is second of four", async () => {
+      await expect(viewer.getByText("2 of 4", { exact: true })).toBeVisible();
       await expect(previousFile).toBeEnabled();
-    });
-
-    await test.step("Previous file moves to the older image", async () => {
-      await previousFile.click();
-      await expect(
-        preview.getByText(fileLabel(older), { exact: true }),
-      ).toBeVisible();
-      await expect(
-        preview.getByRole("img", { name: fileLabel(older) }),
-      ).toBeVisible();
-    });
-
-    await test.step("The first file has no preview and offers Download", async () => {
-      await previousFile.click();
-      await expect(
-        preview.getByText(fileLabel(sheet), { exact: true }),
-      ).toBeVisible();
-      await expect(
-        preview.getByText("Can't preview this file. Try downloading it."),
-      ).toBeVisible();
-      await expect(
-        preview.getByRole("button", { name: "Download" }),
-      ).toBeVisible();
-      await expect(previousFile).toBeDisabled();
       await expect(nextFile).toBeEnabled();
     });
 
-    await test.step("Next file moves back without the archived file", async () => {
-      await nextFile.click();
+    await test.step("Previous file moves to the archived file, shown read-only", async () => {
+      await previousFile.click();
+      const archivedViewer = fileViewer(page, fileLabel(archived));
+      await expect(archivedViewer).toBeVisible();
       await expect(
-        preview.getByText(fileLabel(older), { exact: true }),
+        archivedViewer.getByText(
+          "Read-only. Archived files stay in the record.",
+        ),
       ).toBeVisible();
-      await expect(preview.getByText(fileLabel(archived))).toHaveCount(0);
+      await expect(previousFile).toBeDisabled();
+    });
+
+    await test.step("Next file moves back down the list to the older image", async () => {
+      await nextFile.click();
+      await expect(fileViewer(page, fileLabel(newer))).toBeVisible();
+      await nextFile.click();
+      const olderViewer = fileViewer(page, fileLabel(older));
+      await expect(
+        olderViewer.getByRole("img", { name: fileLabel(older) }),
+      ).toBeVisible();
+    });
+
+    await test.step("The last file has no preview and offers Download", async () => {
+      await nextFile.click();
+      const sheetViewer = fileViewer(page, fileLabel(sheet));
+      await expect(
+        sheetViewer.getByRole("heading", {
+          name: "Preview isn't available for XLSX files",
+        }),
+      ).toBeVisible();
+      await expect(
+        sheetViewer.getByRole("button", {
+          name: `Download ${fileLabel(sheet)}`,
+        }),
+      ).toBeVisible();
+      await expect(nextFile).toBeDisabled();
+      await expect(previousFile).toBeEnabled();
     });
   });
 
-  test("plays an audio file in a dialog", async ({ page }) => {
+  test("plays an audio file in the viewer", async ({ page }) => {
     const file = await addFile(
       `Voice ${faker.string.alphanumeric(6)}`,
       FILE_FIXTURES.wav,
     );
-    const dialog = page.getByRole("dialog", { name: "Play Audio" });
 
-    await test.step("Play opens the audio file in a dialog", async () => {
+    await test.step("Opening the audio file shows its player", async () => {
       await openFiles(page);
-      const row = fileRow(page, fileLabel(file));
-      await expect(row.getByRole("cell").nth(1)).toHaveText("Audio");
-      await row.getByRole("button", { name: "Play", exact: true }).click();
-      await expect(dialog).toBeVisible();
+      await expect(fileRow(page, fileLabel(file))).toContainText("Audio");
+      const viewer = await viewFile(page, file);
+      await expect(
+        viewer.getByRole("button", { name: "Play", exact: true }),
+      ).toBeVisible();
       // The total time comes from the recording itself: two seconds.
-      await expect(dialog.getByText(/\/ 0:02$/)).toBeVisible();
+      await expect(
+        viewer.getByRole("slider", { name: "Seek" }),
+      ).toHaveAttribute("aria-valuetext", /\/ 0:02$/);
     });
 
-    await test.step("Close closes the dialog", async () => {
-      await dialog.getByRole("button", { name: "Close", exact: true }).click();
-      await expect(dialog).toBeHidden();
+    await test.step("Close closes the viewer", async () => {
+      const viewer = fileViewer(page, fileLabel(file));
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(viewer).toBeHidden();
     });
   });
 });

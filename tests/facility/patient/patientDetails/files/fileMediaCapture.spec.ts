@@ -229,16 +229,16 @@ test.describe("Take a photo or record audio", () => {
       ).toHaveValue("");
     });
 
-    await test.step("Upload it: the recording is listed as Audio with Play", async () => {
+    await test.step("Upload it: the recording is listed as Audio", async () => {
       await dialog.getByRole("textbox", { name: "File Name" }).fill(name);
       await dialog.getByRole("button", { name: "Upload" }).click();
       await expectToast(page, "File Uploaded Successfully");
       await expect(dialog).toBeHidden();
 
       const row = fileRow(page, `${name}.mp3`);
-      await expect(row.getByRole("cell").nth(1)).toHaveText("Audio");
+      await expect(row).toContainText("Audio");
       await expect(
-        row.getByRole("button", { name: "Play", exact: true }),
+        row.getByRole("button", { name: `Open ${name}.mp3`, exact: true }),
       ).toBeVisible();
     });
   });

@@ -8,8 +8,10 @@ import {
   fileLabel,
   fileRow,
   fileRows,
+  fileViewer,
   listDate,
   listDateTime,
+  openMoreActions,
   seedFile,
   waitForFilesList,
   type FileRecord,
@@ -107,9 +109,9 @@ test.describe("Find a patient file", () => {
     await test.step("Each row shows its type, uploader and date", async () => {
       for (const [file, type] of [
         [image, "Image"],
-        [pdf, "Document"],
+        [pdf, "PDF"],
         [audio, "Audio"],
-        [sheet, "Other"],
+        [sheet, "File"],
       ] as const) {
         await expectFileRow(fileRow(page, fileLabel(file)), {
           type,
@@ -120,11 +122,10 @@ test.describe("Find a patient file", () => {
       await expect(page.getByText("Showing 1–4 of 4 files")).toBeVisible();
     });
 
-    await test.step("The date shows the full date and time on hover", async () => {
-      await fileRow(page, fileLabel(image))
-        .getByText(listDate(image.created_date), { exact: true })
-        .hover();
-      await expect(tooltip(page)).toHaveText(listDateTime(image.created_date));
+    await test.step("The row shows the time under its day", async () => {
+      // listDateTime is "05 Dec 2026, 03:04 PM"; the row shows "03:04 PM".
+      const time = listDateTime(image.created_date).split(", ")[1];
+      await expect(fileRow(page, fileLabel(image))).toContainText(time);
     });
   });
 
@@ -204,11 +205,11 @@ test.describe("Find a patient file", () => {
     await waitForFilesList(page);
     const row = fileRow(page, fileLabel(seeded));
 
-    await test.step("The row has an Archived badge and no More Actions", async () => {
+    await test.step("The row has an Archived badge, and only Download", async () => {
       await expect(row.getByRole("button", { name: "Archived" })).toBeVisible();
-      await expect(
-        row.getByRole("button", { name: "More Actions" }),
-      ).toHaveCount(0);
+      const menu = await openMoreActions(row);
+      await expect(menu.getByRole("menuitem")).toHaveText(["Download"]);
+      await page.keyboard.press("Escape");
     });
 
     await test.step("The badge shows the reason, who archived it and when", async () => {
@@ -220,30 +221,27 @@ test.describe("Find a patient file", () => {
       );
     });
 
-    await test.step("View opens the Archived file dialog", async () => {
-      await row.getByRole("button", { name: "View", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Archived file" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByText(fileLabel(seeded))).toBeVisible();
-      await expect(dialog.getByText("Archived reason:")).toBeVisible();
-      await expect(dialog.getByText(reason)).toBeVisible();
+    await test.step("Opening it shows the file read-only, with why it was archived", async () => {
+      await row
+        .getByRole("button", { name: `Open ${fileLabel(seeded)}`, exact: true })
+        .click();
+      const viewer = fileViewer(page, fileLabel(seeded));
+      await expect(viewer).toBeVisible();
       await expect(
-        dialog.getByText(`Archived by: ${archivedBy}`),
+        viewer.getByText("Read-only. Archived files stay in the record."),
       ).toBeVisible();
+      const details = viewer.getByRole("complementary", { name: "Details" });
+      await expect(details.getByText(`“${reason}”`)).toBeVisible();
       await expect(
-        dialog.getByText(`Archived at: ${archivedAt}`),
+        details.getByText(`${archivedBy} · ${archivedAt}`),
       ).toBeVisible();
-      // The dialog does not show the file itself.
-      await expect(dialog.getByRole("img")).toHaveCount(0);
+      // Nothing can change an archived file.
       await expect(
-        dialog.getByRole("button", { name: "Download" }),
+        viewer.getByRole("button", { name: "More Actions" }),
       ).toHaveCount(0);
 
-      await dialog
-        .locator('[data-slot="dialog-footer"]')
-        .getByRole("button", { name: "Close" })
-        .click();
-      await expect(dialog).toBeHidden();
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(viewer).toBeHidden();
     });
   });
 });

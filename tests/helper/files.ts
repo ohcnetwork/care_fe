@@ -7,6 +7,9 @@ import { format } from "date-fns";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { apiRequest } from "tests/helper/roleUser";
+import { expectToast } from "tests/helper/ui";
+import { getFacilityId } from "tests/support/facilityId";
+import { getPatientId } from "tests/support/patientId";
 
 /** What a file is attached to: a patient or an encounter. */
 export type FileAssociation = "patient" | "encounter";
@@ -155,9 +158,18 @@ export async function adminDisplayName(): Promise<string> {
   );
 }
 
-/** The **Date** column's text for a file: "05 Dec 2026". */
+/**
+ * The day group the list shows a file under: "Today", "Yesterday" or
+ * "05 December 2026". The row itself shows the time.
+ */
 export function listDate(createdDate: string): string {
-  return format(new Date(createdDate), "dd MMM yyyy");
+  const day = new Date(createdDate);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return "Today";
+  if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return format(day, "dd MMMM yyyy");
 }
 
 /** Date and time as the archive details show them: "05 Dec 2026, 03:04 PM". */
@@ -170,33 +182,39 @@ export function fileLabel(file: Pick<FileRecord, "name" | "extension">) {
   return `${file.name}${file.extension}`;
 }
 
-/** The body rows of the Files list. */
+/** The files in the Files list, one list item each. */
 export function fileRows(page: Page): Locator {
-  return page.locator('[data-slot="table-body"]').getByRole("row");
+  return page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: /^Open / }) });
 }
 
-/** The list row whose file name is exactly `label` ("name.png"). */
+/** The list item of the file named exactly `label` ("name.png"). */
 export function fileRow(page: Page, label: string): Locator {
   return fileRows(page).filter({
-    has: page.getByText(label, { exact: true }),
+    has: page.getByRole("button", { name: `Open ${label}`, exact: true }),
   });
 }
 
 /**
- * Checks the columns of a file's row: File Type, Shared By and Date (the
- * File Name cell is how the row was found).
+ * Checks what a file's list item shows: its kind ("Image"), who shared it,
+ * and the day group it is listed under (`listDate`).
  */
 export async function expectFileRow(
   row: Locator,
   { type, sharedBy, date }: { type: string; sharedBy: string; date: string },
 ) {
-  const cells = row.getByRole("cell");
-  await expect(cells.nth(1)).toHaveText(type);
-  await expect(cells.nth(2)).toHaveText(sharedBy);
-  await expect(cells.nth(3)).toHaveText(date);
+  await expect(row).toContainText(type);
+  await expect(row).toContainText(sharedBy);
+  await expect(
+    row
+      .page()
+      .getByRole("region", { name: date, exact: true })
+      .filter({ has: row }),
+  ).toBeVisible();
 }
 
-/** Opens a row's **More Actions** menu and returns the menu. */
+/** Opens a file's **More Actions** menu and returns the menu. */
 export async function openMoreActions(row: Locator): Promise<Locator> {
   await row.getByRole("button", { name: "More Actions" }).click();
   const menu = row.page().getByRole("menu");
@@ -233,4 +251,50 @@ export async function chooseFilesToUpload(
   });
   await expect(dialog).toBeVisible();
   return dialog;
+}
+
+/** Opens the fixture patient's Files tab and waits for it to load. */
+export async function openPatientFilesTab(page: Page) {
+  await page.goto(`/facility/${getFacilityId()}/patient/${getPatientId()}`);
+  const filesTab = page.getByRole("tab", { name: "Files" });
+  await expect(filesTab).toBeVisible();
+  await filesTab.click();
+  await expect(page.getByRole("button", { name: "Add Files" })).toBeVisible();
+}
+
+/** Uploads one file from the Files tab under `displayName`. */
+export async function uploadPatientFile(
+  page: Page,
+  filePath: string,
+  displayName: string,
+) {
+  await page.getByRole("button", { name: "Add Files" }).click();
+  await expect(page.locator('input[type="file"]')).toBeAttached();
+  await page.locator('input[type="file"]').setInputFiles(filePath);
+
+  const nameField = page.getByRole("textbox", { name: "File Name" }).first();
+  await expect(nameField).toBeVisible();
+  await nameField.fill(displayName);
+
+  const uploadPromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v1/files/") &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Upload" }).click();
+  const response = await uploadPromise;
+  expect(response.status()).toBe(200);
+  await expectToast(page, "File Uploaded Successfully");
+  await page.getByRole("button", { name: "Close toast" }).click();
+  return response;
+}
+
+/** The list item of one file. Names are unique per test, so it is one row. */
+export function fileListItem(page: Page, displayName: string) {
+  return page.getByRole("listitem").filter({ hasText: displayName });
+}
+
+/** The file viewer, a dialog named after the file it shows. */
+export function fileViewer(page: Page, fileName: string) {
+  return page.getByRole("dialog", { name: fileName, exact: true });
 }

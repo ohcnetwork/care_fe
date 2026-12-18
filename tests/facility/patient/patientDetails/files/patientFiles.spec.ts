@@ -9,6 +9,7 @@ import {
   fileLabel,
   fileRow,
   fileRows,
+  fileViewer,
   listDate,
   listDateTime,
   listFilesViaApi,
@@ -55,24 +56,24 @@ test.describe("Patient Files", () => {
     await waitForFilesList(page);
   };
 
-  // Opens the preview for a specific uploaded file and closes it again,
+  // Opens a specific uploaded file in the viewer and closes it again,
   // confirming the file is accessible to the current user.
   const openFilePreview = async (page: Page, label: string) => {
     const row = fileRow(page, label);
     await expect(row).toBeVisible();
-    await row.getByRole("button", { name: "View", exact: true }).click();
-
-    const previewDialog = page.getByRole("dialog", { name: "File Preview" });
-    await expect(previewDialog).toBeVisible();
-    await expect(previewDialog.getByText(label, { exact: true })).toBeVisible();
-    await expect(previewDialog.getByRole("img", { name: label })).toBeVisible();
-
-    // Scope to the dialog so page-level toasts named "Close" can't cause a
-    // strict-mode match.
-    await previewDialog
-      .getByRole("button", { name: "Close", exact: true })
+    await row
+      .getByRole("button", { name: `Open ${label}`, exact: true })
       .click();
-    await expect(previewDialog).toBeHidden();
+
+    // The viewer is a dialog named after the file it shows.
+    const viewer = fileViewer(page, label);
+    await expect(viewer).toBeVisible();
+    await expect(viewer.getByRole("img", { name: label })).toBeVisible();
+
+    // Scope to the viewer so page-level toasts named "Close" can't cause a
+    // strict-mode match.
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(viewer).toBeHidden();
   };
 
   /** Sets the Status filter and waits for the list it requests. */
@@ -146,7 +147,7 @@ test.describe("Patient Files", () => {
     const uploads = [
       { name: `First image ${suffix}`, extension: ".png", type: "Image" },
       { name: `Second image ${suffix}`, extension: ".png", type: "Image" },
-      { name: `Spreadsheet ${suffix}`, extension: ".xlsx", type: "Other" },
+      { name: `Spreadsheet ${suffix}`, extension: ".xlsx", type: "File" },
     ];
     const sharedBy = await adminDisplayName();
     await openFilesTab(page);
@@ -269,8 +270,8 @@ test.describe("Patient Files", () => {
     await openFilesTab(page);
 
     const renameDialog = page.getByRole("dialog", { name: "Rename File" });
-    const nameField = renameDialog.getByRole("textbox");
-    const proceed = renameDialog.getByRole("button", { name: "Proceed" });
+    const nameField = renameDialog.getByRole("textbox", { name: "File Name" });
+    const save = renameDialog.getByRole("button", { name: "Save" });
 
     await test.step("Rename shows the name without its extension", async () => {
       const menu = await openMoreActions(fileRow(page, fileLabel(file)));
@@ -281,18 +282,22 @@ test.describe("Patient Files", () => {
       ]);
       await menu.getByRole("menuitem", { name: "Rename" }).click();
       await expect(renameDialog).toBeVisible();
-      await expect(renameDialog.getByText("Enter the file name")).toBeVisible();
       await expect(nameField).toHaveValue(file.name);
+      // The extension shows beside the name and can't be changed.
+      await expect(
+        renameDialog.getByText(".png", { exact: true }),
+      ).toBeVisible();
     });
 
     await test.step("A blank name is refused", async () => {
       const writes = recordFileWrites(page);
 
       await nameField.fill("");
-      await expect(proceed).toBeDisabled();
+      await expect(save).toBeDisabled();
 
       await nameField.fill("   ");
-      await proceed.click();
+      await expect(save).toBeDisabled();
+      await nameField.press("Enter");
       await expect(
         renameDialog.getByText("Please enter a name!"),
       ).toBeVisible();
@@ -307,7 +312,7 @@ test.describe("Patient Files", () => {
           new URL(response.url()).pathname === `/api/v1/files/${file.id}/` &&
           response.request().method() === "PUT",
       );
-      await proceed.click();
+      await save.click();
       expect((await renameResponse).status()).toBe(200);
       await expectToast(page, "File name changed successfully");
       await expect(renameDialog).toBeHidden();
@@ -347,37 +352,27 @@ test.describe("Patient Files", () => {
     await setStatus(page, "Active");
     await expect(fileRows(page)).toHaveCount(2);
 
-    const archiveDialog = page.getByRole("dialog", { name: /Archive File/ });
-    const reasonField = archiveDialog.getByRole("textbox");
-    const proceed = archiveDialog.getByRole("button", { name: "Proceed" });
+    const archiveDialog = page.getByRole("dialog", { name: "Archive File" });
+    const reasonField = archiveDialog.getByRole("textbox", { name: "Reason" });
+    const proceed = archiveDialog.getByRole("button", { name: "Archive File" });
 
     await test.step("Archive warns that it cannot be undone", async () => {
       const menu = await openMoreActions(fileRow(page, fileLabel(toArchive)));
       await menu.getByRole("menuitem", { name: "Archive" }).click();
       await expect(archiveDialog).toBeVisible();
-      await expect(
-        archiveDialog.getByText(
-          "This action is irreversible. Once a file is archived it cannot be unarchived.",
-        ),
-      ).toBeVisible();
-      await expect(
-        archiveDialog.getByText(
-          `State reason for archiving ${toArchive.name} file?`,
-        ),
-      ).toBeVisible();
+      await expect(archiveDialog).toContainText(
+        `Archiving moves ${fileLabel(toArchive)} out of the active files. It stays in the record, and anyone with access can still open it. This can't be undone.`,
+      );
       await expect(reasonField).toHaveAttribute(
         "placeholder",
-        "Type the reason...",
+        "Why is this file being archived?",
       );
     });
 
     await test.step("A blank reason is refused", async () => {
       const writes = recordFileWrites(page);
       await reasonField.fill("   ");
-      await proceed.click();
-      await expect(
-        archiveDialog.getByText("Please enter a valid reason!"),
-      ).toBeVisible();
+      await expect(proceed).toBeDisabled();
       expect(writes).toHaveLength(0);
     });
 
@@ -406,36 +401,30 @@ test.describe("Patient Files", () => {
 
     const archivedRow = fileRow(page, fileLabel(toArchive));
 
-    await test.step("The Archived list shows it with a badge and no More Actions", async () => {
+    await test.step("The Archived list shows it with a badge, and only Download", async () => {
       await setStatus(page, "Archived");
       await expect(fileRows(page)).toHaveCount(1);
       await expect(
         archivedRow.getByRole("button", { name: "Archived" }),
       ).toBeVisible();
-      await expect(
-        archivedRow.getByRole("button", { name: "More Actions" }),
-      ).toHaveCount(0);
+      const menu = await openMoreActions(archivedRow);
+      await expect(menu.getByRole("menuitem")).toHaveText(["Download"]);
+      await page.keyboard.press("Escape");
     });
 
-    await test.step("View opens the Archived file dialog", async () => {
+    await test.step("Opening it shows why, by whom and when it was archived", async () => {
       await archivedRow
-        .getByRole("button", { name: "View", exact: true })
+        .getByRole("button", { name: `Open ${fileLabel(toArchive)}` })
         .click();
-      const dialog = page.getByRole("dialog", { name: "Archived file" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByText(fileLabel(toArchive))).toBeVisible();
-      await expect(dialog.getByText(archiveReason)).toBeVisible();
+      const viewer = fileViewer(page, fileLabel(toArchive));
+      await expect(viewer).toBeVisible();
+      const details = viewer.getByRole("complementary", { name: "Details" });
+      await expect(details.getByText(`“${archiveReason}”`)).toBeVisible();
       await expect(
-        dialog.getByText(`Archived by: ${archivedBy}`),
+        details.getByText(`${archivedBy} · ${listDateTime(archivedAt)}`),
       ).toBeVisible();
-      await expect(
-        dialog.getByText(`Archived at: ${listDateTime(archivedAt)}`),
-      ).toBeVisible();
-      await dialog
-        .locator('[data-slot="dialog-footer"]')
-        .getByRole("button", { name: "Close" })
-        .click();
-      await expect(dialog).toBeHidden();
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(viewer).toBeHidden();
     });
 
     await test.step("The file stays archived after a reload", async () => {
