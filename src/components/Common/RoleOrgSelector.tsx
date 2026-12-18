@@ -1,7 +1,7 @@
 import { Spinner } from "@/components/ui/spinner";
 import { useQuery } from "@tanstack/react-query";
 import { Building, ChevronDown, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -40,6 +40,7 @@ import organizationApi from "@/types/organization/organizationApi";
 
 interface RoleOrgSelectorProps {
   value?: string[] | null;
+  disabled?: boolean;
   onChange: (value: string[] | null) => void;
   currentOrganizations?: Organization[];
   singleSelection?: boolean;
@@ -48,11 +49,16 @@ interface RoleOrgSelectorProps {
 
 export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
   const { t } = useTranslation();
-  const { onChange, currentOrganizations, singleSelection = false } = props;
+  const {
+    onChange,
+    currentOrganizations,
+    singleSelection = false,
+    disabled = false,
+  } = props;
 
-  const [selectedOrganizations, setSelectedOrganizations] = useState<
-    Organization[]
-  >(currentOrganizations || []);
+  const [knownOrganizations, setKnownOrganizations] = useState<Organization[]>(
+    currentOrganizations || [],
+  );
   const [currentSelection, setCurrentSelection] = useState<Organization | null>(
     null,
   );
@@ -74,7 +80,30 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
     }),
   });
 
+  const organizationOptions = [
+    ...(currentOrganizations ?? []),
+    ...(availableOrganizations?.results ?? []),
+    ...knownOrganizations,
+  ];
+
+  const organizationsById = new Map<string, Organization>();
+
+  organizationOptions.forEach((org) => {
+    organizationsById.set(org.id, org);
+  });
+
+  const selectedOrganizationIds =
+    props.value !== undefined
+      ? (props.value ?? [])
+      : knownOrganizations.map((org) => org.id);
+
+  const selectedOrganizations = selectedOrganizationIds
+    .map((id) => organizationsById.get(id))
+    .filter((org): org is Organization => org !== undefined);
+
   const handleSelect = (org: Organization) => {
+    if (disabled) return;
+
     const isAlreadySelected = selectedOrganizations?.find(
       (o) => o.id === org.id,
     );
@@ -89,23 +118,25 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
     setOrgSearchQuery("");
   };
 
-  const handleConfirmSelection = useCallback(
-    (org: Organization) => {
-      if (!selectedOrganizations.some((o) => o.id === org.id)) {
-        const newSelection = [...selectedOrganizations, org];
-        setSelectedOrganizations(newSelection);
-        onChange(newSelection.map((org) => org.id));
-        setAlreadySelected(true);
-      }
-      setCurrentSelection(null);
-      setOpen(false);
-    },
-    [selectedOrganizations, onChange],
-  );
+  const handleConfirmSelection = (org: Organization) => {
+    if (disabled) return;
+
+    if (!selectedOrganizations.some((o) => o.id === org.id)) {
+      const newSelection = [...selectedOrganizations, org];
+      setKnownOrganizations(newSelection);
+      onChange(newSelection.map((org) => org.id));
+      setAlreadySelected(true);
+    }
+
+    setCurrentSelection(null);
+    setOpen(false);
+  };
 
   const handleRemoveOrganization = (index: number) => {
+    if (disabled) return;
+
     const newSelection = selectedOrganizations.filter((_, i) => i !== index);
-    setSelectedOrganizations(newSelection);
+    setKnownOrganizations(newSelection);
     setCurrentSelection(null);
     onChange(
       newSelection.length > 0 ? newSelection.map((org) => org.id) : null,
@@ -131,6 +162,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
     if (
       availableOrgs.length === 1 &&
       !orgSearchQuery &&
+      !disabled &&
       selectedOrganizations.length === 0 &&
       !isLoadingAvailableOrganizations
     ) {
@@ -142,17 +174,18 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
       );
 
       if (!isAlreadyInCurrent && !props.optional) {
-        handleConfirmSelection(singleOrg);
+        onChange([singleOrg.id]);
       }
     }
   }, [
     availableOrganizations,
-    handleConfirmSelection,
     orgSearchQuery,
     selectedOrganizations,
     isLoadingAvailableOrganizations,
     currentOrganizations,
     props.optional,
+    disabled,
+    onChange,
   ]);
 
   const renderOrganizationCommand = () => {
@@ -279,6 +312,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
                   size="sm"
                   className="size-8 p-0 text-gray-500 hover:text-gray-900"
                   type="button"
+                  disabled={disabled}
                   onClick={() => handleRemoveOrganization(index)}
                 >
                   <X className="size-4" />
@@ -296,6 +330,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
                         role="combobox"
                         aria-expanded={open}
                         className="w-full justify-between border-dashed"
+                        disabled={disabled}
                         onClick={() => setOpen(true)}
                         type="button" // Prevents unintended form submission
                       >
@@ -327,6 +362,7 @@ export default function RoleOrgSelector(props: RoleOrgSelectorProps) {
                       variant="outline"
                       role="combobox"
                       aria-expanded={open}
+                      disabled={disabled}
                       className="w-full justify-between border-dashed"
                     >
                       <span className="truncate text-gray-500">

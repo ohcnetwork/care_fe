@@ -38,6 +38,7 @@ interface TagConfigTableProps {
   configs: TagConfig[];
   isLoading: boolean;
   onView: (id: string) => void;
+  onEdit?: (config: TagConfig) => void;
   onArchive?: (config: TagConfig) => void;
   showChildrenColumn?: boolean;
   showArchiveAction?: boolean;
@@ -49,11 +50,13 @@ interface TagConfigTableProps {
 function TagConfigCard({
   config,
   onView,
+  onEdit,
   showArchiveAction = false,
   onArchive,
 }: {
   config: TagConfig;
   onView: (id: string) => void;
+  onEdit?: (config: TagConfig) => void;
   showArchiveAction?: boolean;
   onArchive?: (config: TagConfig) => void;
 }) {
@@ -63,7 +66,7 @@ function TagConfigCard({
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-4">
           <div className="flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <Badge variant={TAG_STATUS_COLORS[config.status]}>
@@ -77,7 +80,7 @@ function TagConfigCard({
                 </Badge>
               )}
             </div>
-            <h3 className="flex items-center gap-2 font-medium text-gray-900 text-lg">
+            <h3 className="flex min-w-0 items-center gap-2 break-words font-medium text-gray-900 text-lg">
               <TagColorDot tag={config} fallbackColorClass="bg-gray-200" />
               {config.display}
             </h3>
@@ -95,31 +98,7 @@ function TagConfigCard({
               </ExpandableText>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            {showArchiveAction && onArchive && config.status !== "archived" && (
-              <>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setShowArchiveDialog(true)}
-                >
-                  <CareIcon icon="l-trash" className="size-4" />
-                </Button>
-                <ConfirmActionDialog
-                  open={showArchiveDialog}
-                  onOpenChange={setShowArchiveDialog}
-                  title={t("archive_child_tag")}
-                  description={t("archive_child_tag_confirmation", {
-                    name: config.display,
-                  })}
-                  variant="destructive"
-                  onConfirm={() => {
-                    onArchive(config);
-                  }}
-                  confirmText={t("archive")}
-                />
-              </>
-            )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -128,6 +107,42 @@ function TagConfigCard({
               <CareIcon icon="l-arrow-right" className="size-4" />
               {t("view")}
             </Button>
+
+            {onEdit && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onEdit(config)}
+              >
+                <CareIcon icon="l-edit" className="size-4" />
+                {t("edit")}
+              </Button>
+            )}
+
+            {showArchiveAction && onArchive && config.status !== "archived" && (
+              <>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  aria-label={t("archive")}
+                  onClick={() => setShowArchiveDialog(true)}
+                >
+                  <CareIcon icon="l-trash" className="size-4" />
+                </Button>
+
+                <ConfirmActionDialog
+                  open={showArchiveDialog}
+                  onOpenChange={setShowArchiveDialog}
+                  title={t("archive_child_tag")}
+                  description={t("archive_child_tag_confirmation", {
+                    name: config.display,
+                  })}
+                  variant="destructive"
+                  onConfirm={() => onArchive(config)}
+                  confirmText={t("archive")}
+                />
+              </>
+            )}
           </div>
         </div>
       </CardContent>
@@ -139,6 +154,7 @@ export default function TagConfigTable({
   configs,
   isLoading,
   onView,
+  onEdit,
   onArchive,
   showChildrenColumn = true,
   showArchiveAction = false,
@@ -193,6 +209,7 @@ export default function TagConfigTable({
             key={config.id}
             config={config}
             onView={onView}
+            onEdit={onEdit}
             showArchiveAction={showArchiveAction}
             onArchive={onArchive}
           />
@@ -275,6 +292,16 @@ export default function TagConfigTable({
                         <CareIcon icon="l-eye" className="size-4" />
                         {t("view")}
                       </Button>
+                      {onEdit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onEdit(config)}
+                        >
+                          <CareIcon icon="l-edit" className="size-4" />
+                          {t("edit")}
+                        </Button>
+                      )}
                       {showArchiveAction &&
                         onArchive &&
                         config.status !== "archived" && (

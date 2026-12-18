@@ -196,7 +196,12 @@ export default function TagConfigForm({
   });
 
   // Fetch existing config data when editing
-  const { data: existingConfig, isLoading: isLoadingConfig } = useQuery({
+  const {
+    data: existingConfig,
+    isLoading: isLoadingConfig,
+    isError: isExistingConfigError,
+    refetch: refetchExistingConfig,
+  } = useQuery({
     queryKey: ["tagConfig", configId, facilityId],
     queryFn: query(tagConfigApi.retrieve, {
       pathParams: { external_id: configId! },
@@ -286,6 +291,11 @@ export default function TagConfigForm({
   });
 
   const onSubmit = (data: TagConfigFormValues) => {
+    // Do not update a tag until its existing details have loaded successfully.
+    if (isEditing && !existingConfig) {
+      return;
+    }
+
     const payload: TagConfigRequest = {
       display: data.display,
       category: data.category,
@@ -301,7 +311,11 @@ export default function TagConfigForm({
           expiry_offset: compactExpiryOffset(data.expiry_offset),
         }),
       },
-      ...(parentId && { parent: parentId }),
+      ...(isEditing
+        ? { parent: existingConfig?.parent?.id ?? null }
+        : parentId
+          ? { parent: parentId }
+          : {}),
       ...(facilityId && { facility: facilityId }),
       facility_organization: data.facility_organization,
       organization: data.organization,
@@ -314,8 +328,11 @@ export default function TagConfigForm({
     }
   };
 
-  const isLoading =
-    isLoadingConfig || createMutation.isPending || updateMutation.isPending;
+  const isEditConfigReady =
+    !isEditing || (Boolean(existingConfig) && !isExistingConfigError);
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isLoading = isLoadingConfig || isSaving;
+  const isFormDisabled = isLoading || (isEditing && !isEditConfigReady);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -336,6 +353,21 @@ export default function TagConfigForm({
           >
             <SheetBody>
               <div className="space-y-6">
+                {isEditing && isExistingConfigError && (
+                  <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 space-y-3">
+                    <p className="text-sm text-destructive">
+                      {t("something_went_wrong")}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => refetchExistingConfig()}
+                    >
+                      {t("retry")}
+                    </Button>
+                  </div>
+                )}
                 <FormField
                   control={form.control}
                   name="display"
@@ -346,7 +378,7 @@ export default function TagConfigForm({
                         <Input
                           placeholder={t("enter_display_name")}
                           {...field}
-                          disabled={isLoading}
+                          disabled={isFormDisabled}
                           autoFocus
                         />
                       </FormControl>
@@ -364,7 +396,7 @@ export default function TagConfigForm({
                       <Select
                         onValueChange={field.onChange}
                         value={field.value}
-                        disabled={isLoading}
+                        disabled={isFormDisabled}
                       >
                         <FormControl>
                           <SelectTrigger className="capitalize" ref={field.ref}>
@@ -395,7 +427,9 @@ export default function TagConfigForm({
                       <Select
                         onValueChange={field.onChange}
                         value={field.value}
-                        disabled={isLoading || isEditing || isCreatingChild}
+                        disabled={
+                          isFormDisabled || isEditing || isCreatingChild
+                        }
                       >
                         <FormControl>
                           <SelectTrigger ref={field.ref}>
@@ -431,7 +465,7 @@ export default function TagConfigForm({
                           onChange={(e) =>
                             field.onChange(parseInt(e.target.value) || 0)
                           }
-                          disabled={isLoading}
+                          disabled={isFormDisabled}
                         />
                       </FormControl>
                       <FormMessage />
@@ -448,7 +482,7 @@ export default function TagConfigForm({
                       <Select
                         onValueChange={field.onChange}
                         value={field.value}
-                        disabled={isLoading}
+                        disabled={isFormDisabled}
                       >
                         <FormControl>
                           <SelectTrigger ref={field.ref}>
@@ -480,7 +514,7 @@ export default function TagConfigForm({
                         <Textarea
                           placeholder={t("enter_description")}
                           {...field}
-                          disabled={isLoading}
+                          disabled={isFormDisabled}
                           rows={3}
                         />
                       </FormControl>
@@ -516,7 +550,7 @@ export default function TagConfigForm({
                               others[Math.floor(Math.random() * others.length)],
                             );
                           }}
-                          disabled={isLoading}
+                          disabled={isFormDisabled}
                         >
                           <CareIcon icon="l-shuffle" className="size-4" />
                           {field.value ? t("shuffle_color") : t("assign_color")}
@@ -529,7 +563,7 @@ export default function TagConfigForm({
                                 backgroundColor: field.value + "18",
                                 borderColor: field.value + "40",
                               }}
-                              className="min-w-0 capitalize break-words whitespace-normal"
+                              className="min-w-0 capitalize wrap-break-word whitespace-normal"
                             >
                               {form.watch("display") || t("preview")}
                             </Badge>
@@ -539,7 +573,7 @@ export default function TagConfigForm({
                               size="icon"
                               className="size-7 shrink-0 text-muted-foreground"
                               onClick={() => field.onChange("")}
-                              disabled={isLoading}
+                              disabled={isFormDisabled}
                             >
                               <CareIcon icon="l-times" className="size-4" />
                             </Button>
@@ -571,7 +605,7 @@ export default function TagConfigForm({
                             id={`${expiryFieldId}-autoset`}
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={isLoading}
+                            disabled={isFormDisabled}
                           />
                         </Field>
                       )}
@@ -591,7 +625,7 @@ export default function TagConfigForm({
                             <TagExpiryOffsetInput
                               value={field.value}
                               onChange={field.onChange}
-                              disabled={isLoading}
+                              disabled={isFormDisabled}
                             />
                             <FieldError errors={[fieldState.error]} />
                           </FieldSet>
@@ -617,7 +651,7 @@ export default function TagConfigForm({
                             id={`${expiryFieldId}-modification`}
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={isLoading}
+                            disabled={isFormDisabled}
                           />
                         </Field>
                       )}
@@ -635,6 +669,7 @@ export default function TagConfigForm({
                         <FormControl>
                           <FacilityOrganizationTreeSelect
                             facilityId={facilityId}
+                            disabled={isFormDisabled}
                             value={field.value ? [field.value] : null}
                             onChange={(value: string[] | null) => {
                               field.onChange(value?.[0] || null);
@@ -662,6 +697,7 @@ export default function TagConfigForm({
                         <FormControl>
                           <RoleOrgSelector
                             value={field.value ? [field.value] : null}
+                            disabled={isFormDisabled}
                             onChange={(value: string[] | null) => {
                               field.onChange(value?.[0] || null);
                             }}
@@ -710,15 +746,19 @@ export default function TagConfigForm({
             </SheetBody>
             <SheetFooter>
               <SheetClose asChild>
-                <Button type="button" variant="outline" disabled={isLoading}>
+                <Button type="button" variant="outline" disabled={isSaving}>
                   {t("cancel")}
                 </Button>
               </SheetClose>
               <Button
                 type="submit"
-                disabled={isLoading || !form.formState.isDirty}
+                disabled={
+                  isFormDisabled ||
+                  !isEditConfigReady ||
+                  !form.formState.isDirty
+                }
               >
-                {isLoading
+                {isSaving
                   ? t("saving")
                   : isEditing
                     ? t("update_tag_config")
