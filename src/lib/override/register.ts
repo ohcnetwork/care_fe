@@ -164,6 +164,35 @@ export function register<P extends AnyProps>(
   return RegisteredComponent;
 }
 
+// REACT_MFE_REGISTERED_COMPONENTS from runtime-env.js, else the build's value:
+// the same merge as care.config.ts. This module doesn't import care.config.ts,
+// whose imports reach component modules: that could be an import cycle.
+const registeredComponents =
+  (typeof window !== "undefined"
+    ? window.__CARE_RUNTIME_ENV__?.REACT_MFE_REGISTERED_COMPONENTS
+    : undefined) ??
+  import.meta.env.REACT_MFE_REGISTERED_COMPONENTS ??
+  "";
+// `null` registers all of them ("*").
+const registeredNames =
+  registeredComponents.trim() === "*"
+    ? null
+    : new Set(registeredComponents.split(",").map((name) => name.trim()));
+
+/**
+ * The build transform (plugins/autoRegisterComponents.ts) calls this for each
+ * component the build can register. It registers only those this deployment
+ * lists, and returns the others unwrapped, so they cost nothing at render.
+ */
+export function autoRegister<P extends AnyProps>(
+  key: string,
+  BaseComponent: React.ComponentType<P>,
+): React.ComponentType<P> {
+  return registeredNames && !registeredNames.has(key)
+    ? BaseComponent
+    : register(key, BaseComponent);
+}
+
 /**
  * Type helper to extract props from a registered component
  */

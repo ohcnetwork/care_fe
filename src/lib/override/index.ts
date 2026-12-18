@@ -55,7 +55,7 @@
 import "./bridge";
 
 // Core API
-export { register } from "./register";
+export { autoRegister, register } from "./register";
 export type { RegisteredProps } from "./register";
 
 // Registry functions
