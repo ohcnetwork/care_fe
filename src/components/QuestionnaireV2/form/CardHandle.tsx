@@ -7,7 +7,7 @@ export function CardHandle() {
   return (
     <span
       aria-hidden
-      className="absolute top-3.5 -left-px h-6 w-1 rounded-r-full bg-primary-600"
+      className="absolute top-2.5 lg:top-4 -left-px h-6 w-1 rounded-r-full bg-primary-600"
     />
   );
 }

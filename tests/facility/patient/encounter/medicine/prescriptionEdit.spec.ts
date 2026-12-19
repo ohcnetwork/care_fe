@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { prescribeViaApi } from "tests/helper/medication";
 import {
   createQuestionnaireEncounter,
@@ -63,25 +63,11 @@ test.describe("Edit Patient Prescription", () => {
         `/encounter/${encounterId}/questionnaire/medication_request\\?prescription=${prescriptionId}$`,
       ),
     );
-    await expect(medicineRow(page, RX_MEDICINES.zinc.display)).toBeVisible();
-  }
-
-  /**
-   * A medicine's row in the form: the innermost element with the medicine
-   * and its actions menu, but not the other medicine.
-   */
-  function medicineRow(page: Page, name: string): Locator {
-    const other = [RX_MEDICINES.senna.display, RX_MEDICINES.zinc.display].find(
-      (medicine) => medicine !== name,
-    )!;
-    return page
-      .locator("div")
-      .filter({ has: page.getByText(name, { exact: true }) })
-      .filter({ hasNot: page.getByText(other, { exact: true }) })
-      .filter({
-        has: page.getByRole("button", { name: "Medication actions" }),
-      })
-      .last();
+    await expect(
+      page.getByRole("combobox", {
+        name: `Dose, ${RX_MEDICINES.zinc.display}`,
+      }),
+    ).toBeVisible();
   }
 
   /** Returns to the Medications tab after a save, which lands on Overview. */
@@ -96,10 +82,13 @@ test.describe("Edit Patient Prescription", () => {
     await openEdit(page);
 
     await test.step("Remove a medicine", async () => {
-      await medicineRow(page, RX_MEDICINES.zinc.display)
-        .getByRole("button", { name: "Medication actions" })
+      // Each field and button of a row is named after its medicine.
+      await page
+        .getByRole("button", {
+          name: `Medication actions, ${RX_MEDICINES.zinc.display}`,
+        })
         .click();
-      await page.getByRole("menuitem", { name: "Remove" }).click();
+      await page.getByRole("menuitem", { name: "Remove Medication" }).click();
       const confirm = page.getByRole("alertdialog", {
         name: "Remove Medication",
       });
@@ -142,25 +131,38 @@ test.describe("Edit Patient Prescription", () => {
     page,
   }) => {
     await openEdit(page);
-    const senna = medicineRow(page, RX_MEDICINES.senna.display);
+    const senna = RX_MEDICINES.senna.display;
+    const sennaNoteField = page.getByRole("textbox", {
+      name: `Note, ${senna}`,
+    });
+    // Until it's opened, a saved note shows as text that opens the field.
+    const sennaNotePreview = page.getByRole("button", {
+      name: `Edit note, ${senna}`,
+    });
     const newNote = `Before bed ${faker.string.alphanumeric(6)}`;
 
     await test.step("Saved fields and the prescription note are read-only", async () => {
       await expect(
-        senna.getByRole("combobox", { name: "Enter a number..." }),
+        page.getByRole("combobox", { name: `Dose, ${senna}` }),
       ).toBeDisabled();
       await expect(
-        senna.getByRole("combobox", { name: "1-0-1 (Twice a day)" }),
+        page.getByRole("combobox", {
+          name: new RegExp(`^Frequency, ${senna}: 1-0-1`),
+        }),
       ).toBeDisabled();
       await expect(
-        senna.getByRole("textbox", { name: "Duration" }),
+        page
+          .getByRole("row", { name: new RegExp(senna) })
+          .first()
+          .getByRole("combobox", { name: "Duration" }),
       ).toBeDisabled();
+      // A saved order's dose can't be split into steps.
       await expect(
-        senna.getByRole("button", { name: "Configure dose range" }),
-      ).toBeDisabled();
-      await expect(
-        senna.getByRole("textbox", { name: "Enter additional notes" }),
-      ).toHaveValue(sennaNote);
+        page.getByRole("button", {
+          name: `Add dose (taper or titrate), ${senna}`,
+        }),
+      ).toHaveCount(0);
+      await expect(sennaNotePreview).toContainText(sennaNote);
       await expect(page.getByText("No notes available")).toBeVisible();
     });
 
@@ -172,16 +174,14 @@ test.describe("Edit Patient Prescription", () => {
         page.getByRole("button", { name: /^Templates/ }),
       ).toHaveCount(0);
       await expect(
-        page
-          .getByRole("combobox")
-          .filter({ hasText: /Add (another )?Medication/ }),
+        page.getByRole("combobox", { name: "Search Medication" }),
       ).toHaveCount(0);
     });
 
     await test.step("Saving sends only the changed medicine", async () => {
-      await senna
-        .getByRole("textbox", { name: "Enter additional notes" })
-        .fill(newNote);
+      await sennaNotePreview.click();
+      await expect(sennaNoteField).toHaveValue(sennaNote);
+      await sennaNoteField.fill(newNote);
       const batch = page.waitForRequest(
         (request) =>
           request.url().includes("/api/v1/batch_requests/") &&

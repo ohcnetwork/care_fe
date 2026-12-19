@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
@@ -8,6 +8,12 @@ import {
   type MedicationRequestStatus,
   type OrderOptions,
 } from "tests/helper/medication";
+import {
+  closeMedicationSearch,
+  setDose,
+  setDuration,
+  setFrequency,
+} from "tests/helper/medicationRequest";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
@@ -129,13 +135,22 @@ async function listOrders(
   return ((await response.json()) as { results: StoredOrder[] }).results;
 }
 
+/** Opens the Medication History dialog of an empty form. */
+async function openHistory(page: Page) {
+  // The desktop add field opens by itself on an empty form; a phone's doesn't.
+  if ((page.viewportSize()?.width ?? 0) >= 768) {
+    await closeMedicationSearch(page);
+  }
+  await page.getByRole("button", { name: "Medication History" }).click();
+  return page.getByRole("dialog", { name: "Medication History" });
+}
+
 async function addFromHistory(
   page: Page,
   medicines: Medicine[],
   tab: "Past Prescriptions" | "Medication Statements" = "Past Prescriptions",
 ) {
-  await page.getByRole("button", { name: "Medication History" }).click();
-  const history = page.getByRole("dialog", { name: "Medication History" });
+  const history = await openHistory(page);
   if (tab !== "Past Prescriptions") {
     await history.getByRole("tab", { name: tab }).click();
   }
@@ -230,7 +245,7 @@ test.describe("Re-prescribing from medication history", () => {
     });
 
     await test.step("Keeping the ended dates does not clear the prompt", async () => {
-      const duration = page.getByRole("textbox", { name: "Duration" });
+      const duration = page.getByRole("combobox", { name: "Duration" });
       await duration.click();
       const popover = page.locator('[data-slot="popover-content"]');
       // The calendar opens on the copied dates, not on today's month.
@@ -240,13 +255,7 @@ test.describe("Re-prescribing from medication history", () => {
     });
 
     await test.step("Replace the dates with a duration", async () => {
-      const duration = page.getByRole("textbox", { name: "Duration" });
-      await duration.click();
-      await duration.fill("7 days");
-      await page
-        .locator('[data-slot="popover-content"]')
-        .getByRole("button", { name: "7 days", exact: true })
-        .click();
+      await setDuration(page, IBUPROFEN.display, "7 days");
       await expect(datesEnded).toHaveCount(0);
     });
 
@@ -329,7 +338,7 @@ test.describe("Re-prescribing from medication history", () => {
     const confirmDates = page.getByText(CONFIRM_DATES);
     await expect(confirmDates).toBeVisible();
 
-    const duration = page.getByRole("textbox", { name: "Duration" });
+    const duration = page.getByRole("combobox", { name: "Duration" });
     await expect(duration).toBeEnabled();
     await duration.click();
     await page
@@ -368,42 +377,46 @@ test.describe("Re-prescribing from medication history", () => {
 
     await addFromHistory(page, [DOXEPIN], "Medication Statements");
 
+    const dose = page.getByRole("combobox", {
+      name: `Dose, ${DOXEPIN.display}`,
+    });
+    const frequency = page.getByRole("combobox", {
+      name: new RegExp(`^Frequency, ${DOXEPIN.display}:`),
+    });
+    // The cell of a field, found from the medicine's row.
+    const cellOf = (field: Locator) =>
+      page
+        .getByRole("row", { name: new RegExp(DOXEPIN.display) })
+        .first()
+        .getByRole("cell")
+        .filter({ has: field });
+
     await test.step("The copy has the medicine and note but no dose or frequency", async () => {
+      await expect(dose).toHaveValue("");
+      await expect(frequency).toHaveAccessibleName(
+        `Frequency, ${DOXEPIN.display}: Select frequency…`,
+      );
+      // The copy is the active row, so its note shows in the field.
       await expect(
-        page.getByText(DOXEPIN.display, { exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("textbox", { name: "Enter additional notes" }),
+        page.getByRole("textbox", { name: `Note, ${DOXEPIN.display}` }),
       ).toHaveValue(note);
-      await expect(
-        page.getByRole("combobox", { name: "Enter a number..." }),
-      ).toHaveValue("");
-      await expect(
-        page.getByRole("combobox").filter({ hasText: "eg. 1-0-1" }),
-      ).toBeVisible();
     });
 
     await test.step("Dose and frequency must be filled before saving", async () => {
       await page.getByRole("button", { name: "Save Changes" }).click();
-      await expect(
-        page.getByText("Dosage*This field is required"),
-      ).toBeVisible();
-      await expect(
-        page.getByText("Frequency*eg. 1-0-1This field"),
-      ).toBeVisible();
+      await expect(dose).toHaveAttribute("aria-invalid", "true");
+      await expect(cellOf(dose).getByRole("alert")).toHaveText(
+        "This field is required",
+      );
+      await expect(cellOf(frequency).getByRole("alert")).toHaveText(
+        "This field is required",
+      );
       expect(await listOrders(patientId, encounterId)).toHaveLength(0);
     });
 
     await test.step("Once filled, it saves as an order with the note", async () => {
-      await page.getByRole("combobox", { name: "Enter a number..." }).fill("1");
-      await page
-        .getByRole("option", { name: "1 tablets", exact: true })
-        .click();
-      await page.getByRole("combobox").filter({ hasText: "eg. 1-0-1" }).click();
-      await page.getByPlaceholder("Type eg. 1-0-1").fill("1-0-1");
-      await page
-        .getByRole("option", { name: "1-0-1 (Twice a day)", exact: true })
-        .click();
+      await setDose(page, DOXEPIN.display, 1, "tablets");
+      await setFrequency(page, DOXEPIN.display, "1-0-1", "1-0-1 (Twice a day)");
       await page.getByRole("button", { name: "Save Changes" }).click();
       await expect(
         page.getByText("Questionnaire submitted successfully"),
@@ -451,8 +464,7 @@ test.describe("Re-prescribing from medication history", () => {
       medication: DOXEPIN,
     });
 
-    await page.getByRole("button", { name: "Medication History" }).click();
-    const history = page.getByRole("dialog", { name: "Medication History" });
+    const history = await openHistory(page);
     const rows = history.locator('[data-slot="table-body"] tr');
 
     await test.step("Past Prescriptions leaves out the entered-in-error order", async () => {
@@ -508,22 +520,27 @@ test.describe("Re-prescribing from medication history", () => {
             bounds_period: { start: periodDate(30), end: periodDate(23, true) },
           },
         }),
+        order(DOXEPIN, {
+          status: "active",
+          authoredOn: daysAgo(3),
+          bounds: { bounds_duration: { value: "5", unit: "d" } },
+        }),
       ]);
 
-      await addFromHistory(page, [ASPIRIN, IBUPROFEN]);
+      await addFromHistory(page, [ASPIRIN, IBUPROFEN, DOXEPIN]);
 
-      // The flagged copy is the expanded card, not the first one added.
-      const card = (medicine: Medicine) =>
-        page
-          .locator('[data-slot="card"]')
-          .filter({ hasText: medicine.display });
+      // The editor opens on the flagged copy, which is neither the first
+      // medicine added nor the last.
+      const editor = page.getByRole("dialog", { name: IBUPROFEN.display });
+      await expect(editor.getByText(DATES_ENDED)).toBeVisible();
       await expect(
-        card(IBUPROFEN).getByRole("button", { name: "Collapse medication" }),
-      ).toBeVisible();
+        editor.getByRole("button", { name: "Previous medicine" }),
+      ).toBeEnabled();
       await expect(
-        card(ASPIRIN).getByRole("button", { name: "Expand medication" }),
-      ).toBeVisible();
-      await expect(page.getByText(DATES_ENDED)).toBeVisible();
+        editor.getByRole("button", { name: "Next medicine" }),
+      ).toBeEnabled();
+      await editor.getByRole("button", { name: "Done" }).click();
+      await expect(editor).toBeHidden();
 
       await page.getByRole("button", { name: "Save Changes" }).click();
       await expect(

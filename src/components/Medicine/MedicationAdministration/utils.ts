@@ -7,6 +7,7 @@ import {
 } from "@/types/emr/medicationAdministration/medicationAdministration";
 import {
   ACTIVE_MEDICATION_STATUSES,
+  getCurrentDosageInstructionIndex,
   getMedicationActiveWindow,
   MedicationActiveWindow,
   MedicationRequestRead,
@@ -80,9 +81,13 @@ export function createMedicationAdministrationRequest(
     occurrence_period_end: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
     note: "",
     status: "completed",
-    // Default administration dosage from the first instruction
+    // Default administration dosage from the step in effect now (a taper's
+    // later steps start when the earlier ones end).
     dosage: (() => {
-      const primaryInstruction = medication.dosage_instruction[0];
+      const primaryInstruction =
+        medication.dosage_instruction[
+          getCurrentDosageInstructionIndex(medication)
+        ];
       return {
         site: primaryInstruction?.site,
         route: primaryInstruction?.route,

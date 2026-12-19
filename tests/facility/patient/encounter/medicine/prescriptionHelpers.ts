@@ -2,6 +2,11 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { userDisplayName } from "tests/helper/files";
 import type { Coding } from "tests/helper/medication";
+import {
+  addMedicationFromCatalog,
+  setDose,
+  setFrequency,
+} from "tests/helper/medicationRequest";
 
 import { MEDICINES } from "./administrationHelpers";
 
@@ -161,42 +166,33 @@ export async function listEncounterPrescriptions(
 }
 
 /**
- * Adds a coded medicine to the Medication Request form from the "Add
- * Medication" picker (the Medication tab of the picker).
+ * Adds a coded medicine to the Medication Request form from the catalog
+ * through its add field ("Search Medication"). Returns the name of its row,
+ * which names the row's fields ("Dose, <name>").
  */
-export async function addMedicineToForm(page: Page, medicine: Coding) {
-  await page
-    .getByRole("combobox")
-    .filter({ hasText: /Add (another )?Medication/i })
-    .click();
-  await page.getByRole("tab", { name: "Medication" }).click();
-  await page.getByPlaceholder(/Search Medications/i).fill(medicine.display);
-  await page
-    .getByRole("option", { name: medicine.display, exact: true })
-    .click();
+export function addMedicineToForm(page: Page, medicine: Coding) {
+  return addMedicationFromCatalog(page, medicine.display);
 }
 
 /**
- * Fills the dose (in tablets) and the frequency of the last medicine added
- * to the form, e.g. `"2"` and `{ input: "1-0-1", display: "1-0-1 (Twice a
- * day)" }`. Earlier rows keep their values.
+ * Fills the dose (in tablets) and the frequency of a medicine on the form,
+ * by its row's name (from {@link addMedicineToForm}), e.g. `"2"` and
+ * `{ input: "1-0-1", display: "1-0-1 (Twice a day)" }`.
  */
 export async function fillDoseAndFrequency(
   page: Page,
+  medicine: string,
   tablets: string,
   frequency: { input: string; display: string },
 ) {
+  await setDose(page, medicine, tablets, "tablets");
+  await setFrequency(page, medicine, frequency.input, frequency.display);
+}
+
+/** Opens the form's prescription note and writes `note` in it. */
+export async function fillPrescriptionNote(page: Page, note: string) {
+  await page.getByRole("button", { name: "Add prescription note" }).click();
   await page
-    .getByRole("combobox", { name: "Enter a number..." })
-    .and(page.locator(":not([disabled])"))
-    .last()
-    .fill(tablets);
-  await page
-    .getByRole("option", { name: `${tablets} tablets`, exact: true })
-    .click();
-  await page.getByRole("combobox").filter({ hasText: "eg. 1-0-1" }).click();
-  await page.getByPlaceholder("Type eg. 1-0-1").fill(frequency.input);
-  await page
-    .getByRole("option", { name: frequency.display, exact: true })
-    .click();
+    .getByRole("textbox", { name: "Prescription note", exact: true })
+    .fill(note);
 }
