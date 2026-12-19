@@ -6,6 +6,7 @@ import {
   ENCOUNTER_CLASS,
   ENCOUNTER_DISCHARGE_DISPOSITION,
 } from "../src/types/emr/encounter/encounterCodes.ts";
+import { customNavLinksSchema } from "../src/types/nav/customNavLink.ts";
 import { parseCareApp } from "../src/Utils/careApps.ts";
 
 import { z } from "zod";
@@ -64,6 +65,10 @@ const logoSchemaString = jsonAsStringSchema
 const customShortcutsSchemaString = jsonAsStringSchema
   .transform((val) => JSON.parse(val))
   .pipe(customShortcutSchema);
+
+const customNavLinksSchemaString = jsonAsStringSchema
+  .transform((val) => JSON.parse(val))
+  .pipe(customNavLinksSchema);
 
 const VALID_ROUNDING_METHODS = [
   "ROUND_UP",
@@ -216,6 +221,7 @@ export const envSchema = z
     REACT_PATIENT_REGISTRATION_DEFAULT_GEO_ORG: z.uuid().optional(),
     REACT_CUSTOM_REMOTE_I18N_URL: z.url().optional(),
     REACT_CUSTOM_SHORTCUTS: customShortcutsSchemaString.optional(),
+    REACT_CUSTOM_NAV_LINKS: customNavLinksSchemaString.optional(),
     REACT_AUTO_REFRESH_INTERVAL: positiveNumberAsString.optional(),
     REACT_AUTO_REFRESH_BY_DEFAULT: booleanAsStringSchema.optional(),
     REACT_APP_UPDATE_CHECK_INTERVAL: positiveNumberAsString.optional(),
