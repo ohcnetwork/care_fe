@@ -68,6 +68,19 @@ test.beforeAll(async () => {
   }
 });
 
+/**
+ * The payment list, in order: every state, then more payments, so the list
+ * has two pages (14 a page).
+ */
+const listed = [
+  ...Object.values(paymentStates),
+  ...Array.from({ length: 4 }, (_, n) => ({
+    ...paymentStates.balanced,
+    id: `1f0c2b3a-4d5e-4f60-8a7b-9c0d1e2f3b${String(n).padStart(2, "0")}`,
+  })),
+];
+
+const LIST_API = /\/api\/v1\/facility\/[^/]+\/payment_reconciliation\/$/;
 const PAYMENT_API =
   /\/api\/v1\/facility\/[^/]+\/payment_reconciliation\/([^/]+)\/(cancel_payment_reconciliation\/)?$/;
 
@@ -78,16 +91,26 @@ const PAYMENT_API =
  */
 async function serve(page: Page) {
   const payments = new Map<string, Record<string, unknown>>(
-    Object.values(paymentStates).map((payment) => [
-      payment.id,
-      structuredClone(payment),
-    ]),
+    listed.map((payment) => [payment.id, structuredClone(payment)]),
   );
   let held: Promise<void> | undefined;
+  const listRequests: URLSearchParams[] = [];
 
   await page.route("**/*", async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
+    if (LIST_API.test(pathname)) {
+      const params = new URL(request.url()).searchParams;
+      listRequests.push(params);
+      const offset = Number(params.get("offset") ?? 0);
+      const limit = Number(params.get("limit") ?? listed.length);
+      return route.fulfill({
+        json: {
+          count: listed.length,
+          results: [...payments.values()].slice(offset, offset + limit),
+        },
+      });
+    }
     const api = pathname.match(PAYMENT_API);
     if (api) {
       const payment = payments.get(api[1]);
@@ -116,6 +139,8 @@ async function serve(page: Page) {
   });
 
   return {
+    /** The payment list requests so far, by their query. */
+    listRequests,
     hold() {
       let release!: () => void;
       held = new Promise<void>((resolve) => (release = resolve));
@@ -539,4 +564,157 @@ test("every state shows all the data its payment has", async ({ page }) => {
       exact: true,
     }),
   ).toBeVisible();
+});
+
+test.describe("previous / next payment", () => {
+  const listPath = `/facility/${FACILITY_ID}/billing/payments`;
+  const listHeading = (page: Page) =>
+    page.getByRole("heading", {
+      level: 1,
+      name: "/facility/$facilityId/billing/payments",
+      exact: true,
+    });
+  const previous = (page: Page) =>
+    page.getByRole("button", { name: "Previous Payment" });
+  const next = (page: Page) =>
+    page.getByRole("button", { name: "Next Payment" });
+
+  /** Opens the list, then its `n`th payment (from 1) by its link. */
+  async function openFromList(page: Page, n: number, search = "") {
+    await page.goto(`${listPath}${search}`);
+    await page.getByRole("link", { name: listed[n - 1].id }).click();
+    await expect(page).toHaveURL(paymentUrlOf(listed[n - 1].id));
+    await loaded(page);
+  }
+  const paymentUrlOf = (id: string) => new RegExp(`/billing/payments/${id}$`);
+
+  test("a payment opened directly has none", async ({ page }) => {
+    await serve(page);
+    await open(page, "balanced");
+    await expect(next(page)).toHaveCount(0);
+    await expect(previous(page)).toHaveCount(0);
+  });
+
+  test("steps through the list's cached page, and Back still goes to the list", async ({
+    page,
+  }) => {
+    const { listRequests } = await serve(page);
+    await openFromList(page, 2);
+    await expect(page.getByText("2 of 16", { exact: true })).toBeVisible();
+    // The list's page was cached: no request of its own.
+    expect(listRequests).toHaveLength(1);
+
+    await page.keyboard.press("j");
+    await expect(page).toHaveURL(paymentUrlOf(listed[2].id));
+    await expect(page.getByText("3 of 16", { exact: true })).toBeVisible();
+
+    await previous(page).click();
+    await expect(page).toHaveURL(paymentUrlOf(listed[1].id));
+    await expect(page.getByText("2 of 16", { exact: true })).toBeVisible();
+    await page.keyboard.press("k");
+    await expect(page.getByText("1 of 16", { exact: true })).toBeVisible();
+    await expect(previous(page)).toBeDisabled();
+    expect(listRequests).toHaveLength(1);
+
+    // The steps replaced the entry: one Back is the list again.
+    await page.getByRole("link", { name: "Back to Payments" }).click();
+    await expect(listHeading(page)).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(listPath);
+  });
+
+  test("crosses to the next page and back, fetching each page once", async ({
+    page,
+  }) => {
+    const { listRequests } = await serve(page);
+    await openFromList(page, 14);
+    await expect(page.getByText("14 of 16", { exact: true })).toBeVisible();
+
+    await next(page).click();
+    await expect(page).toHaveURL(paymentUrlOf(listed[14].id));
+    await expect(page.getByText("15 of 16", { exact: true })).toBeVisible();
+    expect(listRequests.map((params) => params.get("offset"))).toEqual([
+      "0",
+      "14",
+    ]);
+
+    await page.keyboard.press("j");
+    await expect(page.getByText("16 of 16", { exact: true })).toBeVisible();
+    await expect(next(page)).toBeDisabled();
+
+    // The engine ignores a repeat of a key within 300ms: then the button.
+    await page.keyboard.press("k");
+    await expect(page.getByText("15 of 16", { exact: true })).toBeVisible();
+    await previous(page).click();
+    await expect(page.getByText("14 of 16", { exact: true })).toBeVisible();
+    expect(listRequests).toHaveLength(2);
+  });
+
+  test("keeps the list's page and search", async ({ page }) => {
+    const { listRequests } = await serve(page);
+    await openFromList(page, 15, "?page=2&status=active");
+    await expect(page.getByText("15 of 16", { exact: true })).toBeVisible();
+    await page.keyboard.press("k");
+    await expect(page.getByText("14 of 16", { exact: true })).toBeVisible();
+    // Page 1 of the same search.
+    const last = listRequests.at(-1)!;
+    expect(last.get("offset")).toBe("0");
+    expect(last.get("status")).toBe("active");
+
+    await page.getByRole("link", { name: "Back to Payments" }).click();
+    await expect(listHeading(page)).toBeVisible();
+    expect(new URL(page.url()).search).toBe("?page=2&status=active");
+  });
+
+  const openTooltip = (page: Page) =>
+    page.locator('[data-slot="tooltip-content"][data-open]');
+
+  test("the tooltips show K and J, and the keys work while one is open", async ({
+    page,
+  }) => {
+    await serve(page);
+    await openFromList(page, 2);
+    await previous(page).hover();
+    await expect(openTooltip(page)).toContainText(/Previous Payment\s*K/);
+    await next(page).hover();
+    await expect(openTooltip(page)).toContainText(/Next Payment\s*J/);
+    await page.keyboard.press("j");
+    await expect(page.getByText("3 of 16", { exact: true })).toBeVisible();
+  });
+
+  test("J and K do nothing while a dialog or menu is open", async ({
+    page,
+  }) => {
+    await serve(page);
+    await openFromList(page, 2);
+    const second = paymentUrlOf(listed[1].id);
+    // The router changes the URL as the key is handled: a step would show.
+    await page.keyboard.press("c");
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.keyboard.press("j");
+    await page.keyboard.press("k");
+    await expect(page).toHaveURL(second);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+
+    for (const name of ["More Actions", "Invoice options"]) {
+      await page.getByRole("button", { name }).click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await page.keyboard.press("j");
+      await expect(page).toHaveURL(second);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toBeHidden();
+    }
+  });
+
+  test("takes no room of its own: the page is laid out as without it", async ({
+    page,
+  }) => {
+    await serve(page);
+    // The list's 2nd payment, opened directly.
+    await open(page, "issued");
+    const without = await boxes(page);
+    await openFromList(page, 2);
+    await expect(next(page)).toBeVisible();
+    expect(await boxes(page)).toEqual(without);
+  });
 });

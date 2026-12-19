@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -18,7 +22,12 @@ import { Toaster } from "sonner";
 // page, or a saved copy of an earlier one).
 import PaymentReconciliationShow from "payment-detail-page";
 
+import { HrefLink } from "@/lib/router/HrefLink";
+import { useQueryParams } from "@/lib/router/queryParams";
 import { setRouter } from "@/lib/router/routerRef";
+import { paymentListSearch } from "@/lib/router/search/billing";
+import { paymentListQuery } from "@/pages/Facility/billing/paymentReconciliation/paymentListQuery";
+import { useNavigationTrail } from "@/Utils/navigationTrail";
 
 import { ShortcutProvider } from "@/context/ShortcutContext";
 
@@ -33,6 +42,8 @@ await i18next.init({
 
 /** The app shell's content column: a 16rem sidebar beside it from md up. */
 function Shell() {
+  // As the app shell: previous / next finds the list it came from here.
+  useNavigationTrail();
   return (
     <div className="flex min-h-dvh">
       <div className="hidden w-64 shrink-0 md:block" aria-hidden="true" />
@@ -56,6 +67,34 @@ function PaymentPage() {
   );
 }
 
+/**
+ * The payments page, reduced to its query and a link per payment: the
+ * detail page's previous / next reads the same cached page.
+ */
+function PaymentListPage() {
+  const { facilityId } = useParams({ strict: false }) as {
+    facilityId: string;
+  };
+  const [search] = useQueryParams(paymentListSearch);
+  const { data } = useQuery(paymentListQuery(facilityId, undefined, search));
+  return (
+    <>
+      <h1>/facility/$facilityId/billing/payments</h1>
+      <ul>
+        {data?.results.map((payment) => (
+          <li key={payment.id}>
+            <HrefLink
+              href={`/facility/${facilityId}/billing/payments/${payment.id}`}
+            >
+              {payment.id}
+            </HrefLink>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 const rootRoute = createRootRoute({ component: Shell });
 
 /** A page the detail page links to: its heading names the path. */
@@ -73,7 +112,11 @@ const router = createRouter({
       path: "/facility/$facilityId/billing/payments/$paymentReconciliationId",
       component: PaymentPage,
     }),
-    stub("/facility/$facilityId/billing/payments"),
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/facility/$facilityId/billing/payments",
+      component: PaymentListPage,
+    }),
     stub(
       "/facility/$facilityId/billing/payments/$paymentReconciliationId/print",
     ),
