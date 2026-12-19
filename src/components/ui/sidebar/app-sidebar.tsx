@@ -204,7 +204,7 @@ export function AppSidebar({
         inert={!showHeader}
         aria-hidden={!showHeader}
         className={cn(
-          "overflow-hidden border-b",
+          "shrink-0 overflow-hidden border-b",
           showHeader
             ? "border-border min-h-14 py-2"
             : "max-h-0 border-transparent py-0",
