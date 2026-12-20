@@ -23,7 +23,8 @@ export function isTeardownError(error: unknown): boolean {
 /**
  * Wraps a `page.route` handler that calls `route.fetch()`, so a teardown
  * error (for example "Response has been disposed" when the test ends while
- * the handler reads the real response) does not fail the test. Every other
+ * the handler reads the real response) does not fail the test, and aborts the
+ * route so it does not stay unanswered. Every other
  * error, including a failed `expect`, still fails it.
  */
 export function guardRoute<Args extends unknown[]>(
@@ -34,6 +35,10 @@ export function guardRoute<Args extends unknown[]>(
       await handler(route, ...args);
     } catch (error) {
       if (!isTeardownError(error)) throw error;
+      // Settle the route, so `unrouteAll({ behavior: "wait" })` does not wait
+      // forever for a route this handler will no longer answer. It throws when
+      // the page is gone or the route was already handled: nothing to settle.
+      await route.abort().catch(() => {});
     }
   };
 }
