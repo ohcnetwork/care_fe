@@ -50,6 +50,10 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     lastUsedCameraDeviceIdAtom,
   );
   const webRef = useRef<Webcam>(null);
+  // Counts captures. The photo's file arrives a moment after the shutter, so
+  // a retake or close in between must drop it, or the discarded photo opens
+  // the upload dialog.
+  const captureId = useRef(0);
 
   const videoConstraints =
     isLaptopScreen && selectedDeviceId
@@ -94,9 +98,10 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     if (!webRef.current) return;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
+    const id = ++captureId.current;
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob) return;
+      if (!blob || id !== captureId.current) return;
       const extension = blob.type.split("/").pop();
       const myFile = new File([blob], `capture.${extension}`, {
         type: blob.type,
@@ -119,10 +124,15 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     };
   }, [open, cameraFacingMode]);
 
-  const handleClose = () => {
+  const discardCapture = () => {
+    captureId.current++;
     setPreviewImage(null);
     onResetCapture();
     setPreview?.(false);
+  };
+
+  const handleClose = () => {
+    discardCapture();
     onOpenChange(false);
     setCameraFacingMode("environment");
   };
@@ -275,11 +285,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                 <div className="flex items-center justify-between gap-8">
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      setPreviewImage(null);
-                      onResetCapture();
-                      setPreview?.(false);
-                    }}
+                    onClick={discardCapture}
                     className="rounded-full size-13"
                   >
                     <RotateCcw className="size-6" />
