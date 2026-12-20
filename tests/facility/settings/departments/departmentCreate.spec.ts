@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { createDepartment } from "tests/helper/facilitySeed";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 import { departmentRow, departmentsUrl } from "./departmentPage";
@@ -58,11 +58,9 @@ test.describe("Department/Team Creation", () => {
   }
 
   async function verifyOrganizationCreated(page: Page) {
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText("Organization created successfully"),
-    ).toBeVisible({ timeout: 10000 });
+    // Close the toast, so the next creation's check can't match this one
+    // (both read the same text).
+    await expectAndDismissToast(page, "Organization created successfully");
   }
 
   async function createOrganization(
