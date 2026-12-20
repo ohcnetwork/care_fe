@@ -21,6 +21,7 @@ import {
 import { expectRowCells, inr } from "tests/helper/chargeItems";
 import { applyOptionFilter } from "tests/helper/multiFilter";
 import { createTestPatient } from "tests/helper/patient";
+import { escapeRegExp } from "tests/helper/patientForm";
 import { patientSearchBox } from "tests/helper/patientSearch";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
@@ -119,12 +120,19 @@ test.describe("View an account", () => {
       const row = accountListRow(page, active.name);
       await expect(page.getByRole("row")).toHaveCount(2);
       await expectRowCells(page.getByRole("table"), row, {
-        Account: new RegExp(`${active.name}\\s*${patient.name}`),
+        // The account's status is a badge under its name, beside the patient.
+        Account: new RegExp(
+          `${escapeRegExp(active.name)}\\s*${escapeRegExp(patient.name)}\\s*Active`,
+        ),
         Balance: inr(300),
         Billable: inr(100),
-        "Account Status": "Active",
         "Billing Status": "Open",
-        Period: accountDate(service_period.start!),
+        // The start, then the end or "Ongoing" under it.
+        Period: `${accountDate(service_period.start!)}${
+          service_period.end
+            ? `– ${accountDate(service_period.end)}`
+            : "Ongoing"
+        }`,
       });
       await expect(
         row.getByRole("link", { name: "Go to account" }),
@@ -137,7 +145,7 @@ test.describe("View an account", () => {
       await expect(page).toHaveURL(/[?&]status=on_hold(&|$)/);
       const row = accountListRow(page, onHold.name);
       await expectRowCells(page.getByRole("table"), row, {
-        "Account Status": "On Hold",
+        Account: /On Hold$/,
         "Billing Status": "Billing",
       });
       await expect(accountListRow(page, active.name)).toHaveCount(0);

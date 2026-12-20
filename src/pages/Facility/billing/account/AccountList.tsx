@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRightSquare, PlusIcon } from "lucide-react";
+import { ChevronRight, PlusIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,6 +24,11 @@ import {
   FilterDateRange,
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { Avatar } from "@/components/Common/Avatar";
 import Page from "@/components/Common/Page";
@@ -42,6 +47,7 @@ import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import useFilters from "@/hooks/useFilters";
+import { navigate } from "@/lib/router/navigate";
 import { accountListSearch } from "@/lib/router/search/billing";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 
@@ -57,7 +63,7 @@ import query from "@/Utils/request/query";
 import { dateTimeQueryString } from "@/Utils/utils";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { isPositive, roundWhole } from "@/Utils/decimal";
+import { isNegative, isPositive, isZero, roundWhole } from "@/Utils/decimal";
 import AccountSheet from "./AccountSheet";
 
 function formatDate(date?: string) {
@@ -189,6 +195,27 @@ export function AccountList({
 
   const accounts = (response?.results as AccountRead[]) || [];
 
+  const openAccount = (account: AccountRead) =>
+    navigate({
+      to: "/facility/$facilityId/billing/account/$accountId",
+      params: { facilityId, accountId: account.id },
+    });
+  const stopRowClick = (event: React.MouseEvent) => event.stopPropagation();
+
+  // As the payments list: a muted header, no lines between the columns, and
+  // every row opens its account, all across. Below 80rem (a 1440px screen
+  // with the sidebar open) the fixed columns are a step narrower, so the
+  // account keeps room for its name and patient.
+  const cellPadding = "px-2 @4xl:px-3";
+  const headCell = cn(
+    "bg-muted-background h-auto py-2 whitespace-normal align-top",
+    cellPadding,
+  );
+  const bodyCell = cn("py-3 align-top", cellPadding);
+  const headerLabel = (label: string) => (
+    <span className="font-semibold">{label}</span>
+  );
+
   return (
     <Page
       title={t("accounts")}
@@ -259,109 +286,189 @@ export function AccountList({
             description={t("adjust_account_filters")}
           />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("account")}</TableHead>
-                <TableHead>{t("balance")}</TableHead>
-                <TableHead>{t("billable")}</TableHead>
-                <TableHead>{t("account_status")}</TableHead>
-                <TableHead>{t("billing_status")}</TableHead>
-                <TableHead>{t("period")}</TableHead>
-                <TableHead>{t("tags_proper")}</TableHead>
-                <TableHead>{t("action")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {accounts.map((account: AccountRead) => (
-                <TableRow key={account.id}>
-                  <TableCell className="whitespace-normal">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={account.name} className="size-8 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-base font-semibold leading-6 wrap-break-word">
-                          {account.name}
-                        </div>
-                        {!hidePatientName && (
-                          <div className="flex items-center gap-1 text-sm text-gray-600 wrap-break-word">
-                            {account.patient.name}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "border-x p-3 text-base font-medium leading-6",
-                      isPositive(roundWhole(account.total_balance))
-                        ? "text-gray-950"
-                        : "text-green-700 italic",
-                    )}
+          <div className="@container">
+            <Table
+              className="bg-background table-fixed"
+              aria-label={t("accounts")}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead className={headCell}>
+                    {headerLabel(t("account"))}
+                  </TableHead>
+                  <TableHead className={cn(headCell, "w-36 @7xl:w-44")}>
+                    {headerLabel(t("billing_status"))}
+                  </TableHead>
+                  <TableHead className={cn(headCell, "w-32 @7xl:w-40")}>
+                    {headerLabel(t("period"))}
+                  </TableHead>
+                  <TableHead className={cn(headCell, "w-40 @7xl:w-48")}>
+                    {headerLabel(t("tags_proper"))}
+                  </TableHead>
+                  <TableHead
+                    className={cn(headCell, "w-28 text-right @7xl:w-32")}
                   >
-                    <MonetaryDisplay
-                      amount={roundWhole(account.total_balance)}
-                    />
-                  </TableCell>
-                  <TableCell className="text-base font-medium leading-6 text-gray-950">
-                    <MonetaryDisplay
-                      amount={account.total_billable_charge_items}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={ACCOUNT_STATUS_COLORS[account.status]}>
-                      {t(account.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        ACCOUNT_BILLING_STATUS_COLORS[account.billing_status]
-                      }
-                    >
-                      {t(account.billing_status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-gray-950 font-medium">
-                      {account.service_period?.start
-                        ? formatDate(account.service_period?.start)
-                        : formatDate(account.created_date)}
-                      {account.service_period?.end &&
-                        ` - ${formatDate(account.service_period?.end)}`}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <TagAssignmentSheet
-                      entityType="account"
-                      entityId={account.id}
-                      facilityId={facilityId}
-                      currentTags={account.tags ?? []}
-                      onUpdate={() => {
-                        queryClient.invalidateQueries({
-                          queryKey: ["accounts", qParams],
-                        });
-                      }}
-                      patientId={account.patient.id}
-                    />
-                  </TableCell>
-                  <TableCell className="whitespace-normal">
-                    <div className="flex flex-col sm:flex-row gap-1 sm:gap-2">
-                      <ButtonLink
-                        variant="outline"
-                        size="sm"
-                        className="font-semibold"
-                        to="/facility/$facilityId/billing/account/$accountId"
-                        params={{ facilityId, accountId: account.id }}
-                      >
-                        <ArrowUpRightSquare strokeWidth={1.5} />
-                        {t("go_to_account")}
-                      </ButtonLink>
-                    </div>
-                  </TableCell>
+                    {headerLabel(t("billable"))}
+                  </TableHead>
+                  <TableHead
+                    className={cn(headCell, "w-32 text-right @7xl:w-36")}
+                  >
+                    {headerLabel(t("balance"))}
+                  </TableHead>
+                  <TableHead className="bg-muted-background h-auto w-14 py-2 align-top">
+                    <span className="sr-only">{t("go_to_account")}</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {accounts.map((account: AccountRead) => {
+                  const balance = roundWhole(account.total_balance);
+                  return (
+                    <TableRow
+                      key={account.id}
+                      // The chevron is the link to the account for the
+                      // keyboard and screen readers; the row is a larger
+                      // target for the pointer.
+                      onClick={() => {
+                        if (window.getSelection()?.toString()) return;
+                        openAccount(account);
+                      }}
+                      className="hover:bg-soft-background cursor-pointer"
+                    >
+                      <TableCell className={bodyCell}>
+                        <div className="flex min-w-0 items-start gap-3">
+                          <Avatar
+                            name={account.name}
+                            className="size-8 shrink-0"
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="line-clamp-2 font-medium whitespace-normal wrap-break-word">
+                              {account.name}
+                            </span>
+                            <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                              {!hidePatientName && (
+                                <span
+                                  className="min-w-0 truncate"
+                                  title={account.patient.name}
+                                >
+                                  {account.patient.name}
+                                </span>
+                              )}
+                              <Badge
+                                variant={ACCOUNT_STATUS_COLORS[account.status]}
+                                size="sm"
+                                className="shrink-0"
+                              >
+                                {t(account.status)}
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className={bodyCell}>
+                        <Badge
+                          variant={
+                            ACCOUNT_BILLING_STATUS_COLORS[
+                              account.billing_status
+                            ]
+                          }
+                        >
+                          {t(account.billing_status)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className={bodyCell}>
+                        <div className="flex flex-col">
+                          <span>
+                            {formatDate(
+                              account.service_period?.start ||
+                                account.created_date,
+                            )}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {account.service_period?.end
+                              ? `– ${formatDate(account.service_period.end)}`
+                              : t("ongoing")}
+                          </span>
+                        </div>
+                      </TableCell>
+                      {/* Using the tags, in the cell or in its popover (a
+                          portal, whose clicks still bubble here), never
+                          opens the account. */}
+                      <TableCell className={bodyCell} onClick={stopRowClick}>
+                        <TagAssignmentSheet
+                          entityType="account"
+                          entityId={account.id}
+                          facilityId={facilityId}
+                          currentTags={account.tags ?? []}
+                          onUpdate={() => {
+                            queryClient.invalidateQueries({
+                              queryKey: ["accounts", qParams],
+                            });
+                          }}
+                          patientId={account.patient.id}
+                        />
+                      </TableCell>
+                      <TableCell
+                        className={cn(bodyCell, "text-right align-middle")}
+                      >
+                        <span
+                          className={cn(
+                            "text-base tabular-nums",
+                            isZero(account.total_billable_charge_items) &&
+                              "text-muted-foreground",
+                          )}
+                        >
+                          <MonetaryDisplay
+                            amount={account.total_billable_charge_items}
+                          />
+                        </span>
+                      </TableCell>
+                      <TableCell
+                        className={cn(bodyCell, "text-right align-middle")}
+                      >
+                        <div className="flex flex-col items-end">
+                          <span
+                            className={cn(
+                              "text-base tabular-nums",
+                              // A zero balance recedes; any other is owed
+                              // one way or the other.
+                              isPositive(balance) || isNegative(balance)
+                                ? "font-semibold text-foreground"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            <MonetaryDisplay amount={balance} />
+                          </span>
+                          {isNegative(balance) && (
+                            <span className="text-sm text-muted-foreground">
+                              {t("paid_in_excess")}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <ButtonLink
+                              variant="ghost"
+                              size="icon"
+                              to="/facility/$facilityId/billing/account/$accountId"
+                              params={{ facilityId, accountId: account.id }}
+                              aria-label={t("go_to_account")}
+                              onClick={stopRowClick}
+                            >
+                              <ChevronRight aria-hidden="true" />
+                            </ButtonLink>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("view")}</TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         )}
         {response && response.count > resultsPerPage && (
           <div className="mt-4 flex justify-center">
