@@ -31,7 +31,6 @@ export function prepareReportImages(
     reportImageBlocks(markdown).map((block) => [block.start, block]),
   );
   const text = markdownToRichText(markdown, (sources, line) => {
-    if (!sources.some((src) => /^care-report-image:/i.test(src))) return null;
     const block = blocks.get(line);
     if (!block || block.images.length !== sources.length) {
       missingImage = true;

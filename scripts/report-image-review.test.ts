@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { prepareReportImages } from "../src/print/reportImages";
 import type { FileReadMinimal } from "../src/types/files/file";
-import { inspectReportImages } from "../src/Utils/reportImage";
+import {
+  inspectReportImages,
+  referencedReportImages,
+} from "../src/Utils/reportImage";
 
 const reportId = "report-1";
 const file = {
@@ -14,6 +18,23 @@ const file = {
 } as FileReadMinimal;
 const destination = `care-report-image:${file.id}/100/center`;
 const image = `![care-report-image: example](${destination})`;
+
+test("an unfinished draft still protects figures in the saved report", () => {
+  const otherId = "531f3187-d6fd-49ae-9bb1-1735bf5d4610";
+  const draft = image.replace(file.id, otherId) + "\n\n~~~";
+  assert.deepEqual(referencedReportImages(draft, image), [otherId, file.id]);
+  assert.deepEqual(referencedReportImages(image, image), [file.id]);
+});
+
+test("unsupported images block approval and printing without resolving remote URLs", () => {
+  const remote = "![](https://example.org/image.png)";
+  const pages = [{ fileId: file.id, path: "figure.jpg", isPdf: false }];
+  for (const markdown of [remote, image + "\n\n" + remote]) {
+    assert.equal(inspectReportImages(markdown, reportId, [file]).missing, true);
+    assert.equal(prepareReportImages(markdown, pages).missingImage, true);
+  }
+  assert.equal(prepareReportImages(image + image, pages).missingImage, false);
+});
 
 test("counts actual image destinations independently of captions, prose and code", () => {
   const markdown = [

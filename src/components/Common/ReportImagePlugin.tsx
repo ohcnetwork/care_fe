@@ -38,7 +38,8 @@ import {
 } from "@/Utils/reportImage";
 
 function cleanCaption(caption: string) {
-  return caption.replace(/[\r\n\u2028\u2029]+/g, " ").replace(/[[\]]/g, "");
+  // The Markdown image serializer escapes brackets in the alt text.
+  return caption.replace(/[\r\n\u2028\u2029]+/g, " ");
 }
 
 class ReportImageNode extends DecoratorNode<ReactNode> {

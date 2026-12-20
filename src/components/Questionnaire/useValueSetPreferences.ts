@@ -11,6 +11,8 @@ interface ValueSetPreferencesOptions {
   pinnedValuesetId?: string;
   facilityId?: string;
   valuesetId?: string;
+  /** False holds the reads, e.g. while a search field's list is closed. */
+  enabled?: boolean;
 }
 
 /** Reads preferences by the picker binding and writes only after it resolves. */
@@ -19,12 +21,12 @@ export function useValueSetPreferences({
   pinnedValuesetId,
   facilityId,
   valuesetId,
+  enabled = true,
 }: ValueSetPreferencesOptions) {
   const queryClient = useQueryClient();
   const [itemToRemove, setItemToRemove] = useState<CodeConceptMinimal | null>(
     null,
   );
-  const [showBulkClearConfirm, setShowBulkClearConfirm] = useState(false);
   // Keyed by whichever identifier addressed the read, so a pinned picker and a
   // slug picker of the same valueset hold separate entries.
   const favouritesKey = [
@@ -51,7 +53,7 @@ export function useValueSetPreferences({
           // An unresolvable slug already surfaces through the search request.
           silent: true,
         }),
-    enabled: !!pinnedValuesetId || !!system,
+    enabled: enabled && (!!pinnedValuesetId || !!system),
   });
 
   const addFavouriteMutation = useMutation({
@@ -76,19 +78,6 @@ export function useValueSetPreferences({
     },
   });
 
-  const clearFavouritesMutation = useMutation({
-    mutationFn: mutate(valueSetApi.clearFavourites, {
-      pathParams: { id: valuesetId ?? "" },
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: favouritesKey });
-      setShowBulkClearConfirm(false);
-    },
-    onError: () => {
-      setShowBulkClearConfirm(false);
-    },
-  });
-
   const recentsQuery = useQuery({
     queryKey: recentsKey,
     queryFn: pinnedValuesetId
@@ -99,7 +88,7 @@ export function useValueSetPreferences({
           queryParams: { slug: system, facility: facilityId },
           silent: true,
         }),
-    enabled: !!pinnedValuesetId || !!system,
+    enabled: enabled && (!!pinnedValuesetId || !!system),
   });
 
   const addRecentMutation = useMutation({
@@ -120,12 +109,9 @@ export function useValueSetPreferences({
     recentsQuery,
     addFavouriteMutation,
     removeFavouriteMutation,
-    clearFavouritesMutation,
     addRecentMutation,
     canMutatePreferences,
     itemToRemove,
     setItemToRemove,
-    showBulkClearConfirm,
-    setShowBulkClearConfirm,
   };
 }

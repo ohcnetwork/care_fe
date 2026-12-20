@@ -51,7 +51,8 @@ export function DiagnosticReportAttachments({
             associatingId={reportId}
             canEdit={!isReadOnly}
             protectedFileIds={referencedReportImages(
-              conclusion + "\n\n" + (savedConclusion ?? ""),
+              conclusion,
+              savedConclusion,
             )}
           />
         </div>
