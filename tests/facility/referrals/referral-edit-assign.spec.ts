@@ -7,11 +7,7 @@ import {
   PRACTITIONER_ROLES,
   sendReferral,
 } from "tests/helper/referrals";
-import {
-  apiRequest,
-  createRoleUser,
-  type CurrentUser,
-} from "tests/helper/roleUser";
+import { createRoleUser, type CurrentUser } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -52,6 +48,22 @@ test.describe("Start, assign and edit a referral", () => {
       title: `Unassigned ${fixture.title}`,
     });
     const listUrl = departmentReferralsUrl(facilityId, department.id);
+    // The dialog lists the facilities of the user the page loaded. Other
+    // workers add facilities for the admin all the time, so a fresh fetch
+    // can list them differently: keep the page's own response instead.
+    let pageUser: Promise<CurrentUser> | undefined;
+    page.on("response", (response) => {
+      if (
+        response.request().method() === "GET" &&
+        response.ok() &&
+        new URL(response.url()).pathname === "/api/v1/users/getcurrentuser/"
+      ) {
+        const user = response.json() as Promise<CurrentUser>;
+        // Read below; a body that is gone by then fails the test there.
+        user.catch(() => {});
+        pageUser = user;
+      }
+    });
 
     await test.step("The department list shows the new referral as Unassigned", async () => {
       await page.goto(listUrl);
@@ -78,9 +90,8 @@ test.describe("Start, assign and edit a referral", () => {
         exact: true,
       });
       // The member directory starts on the user's first facility.
-      const { facilities } = await apiRequest<CurrentUser>(
-        "/api/v1/users/getcurrentuser/",
-      );
+      expect(pageUser, "The page loaded the current user").toBeDefined();
+      const { facilities } = await pageUser!;
       await expect(
         dialog.getByRole("combobox", {
           name: "Find team members in",
