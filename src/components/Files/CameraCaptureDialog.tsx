@@ -141,21 +141,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   };
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(isOpen) => {
-        // Escape or a press outside drops a photo whose file has not arrived
-        // yet. Unlike Retake and Close, it leaves files the caller already
-        // holds alone.
-        if (!isOpen) {
-          if (pendingCapture.current) pendingCapture.current.discarded = true;
-          pendingCapture.current = null;
-          setPreviewImage(null);
-          setPreview?.(false);
-        }
-        onOpenChange(isOpen);
-      }}
-    >
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         className="[&>button:first-of-type]:hidden h-[100vh] w-full p-0"
