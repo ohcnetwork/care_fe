@@ -104,17 +104,6 @@ test.describe("View an organization's patients", () => {
         page.locator("#tags").getByRole("button", { name: "Edit" }),
       ).toBeVisible();
     });
-
-    await test.step("Requests offers no Create Request", async () => {
-      await page.getByRole("tab", { name: "Requests", exact: true }).click();
-      await expect(page).toHaveURL(`/patient/${patient.id}/resource_requests`);
-      await expect(
-        page.getByRole("heading", { name: "Requests", exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("link", { name: "Create Request" }),
-      ).toHaveCount(0);
-    });
   });
 
   test("phone search waits for the full number and matches it exactly", async ({

@@ -13,7 +13,7 @@ const invalidate = (name: string) => {
  * Clears all the view preferences.
  */
 const invalidateAll = () => {
-  const viewKeys = ["users", "resource", "appointments"];
+  const viewKeys = ["users", "appointments"];
   viewKeys.forEach(invalidate);
 };
 

@@ -65,7 +65,6 @@ const DOCUMENT_GROUPS: Record<DocumentType, GroupKey> = {
   [PrintTemplateType.medication_administration]: "clinical",
   [PrintTemplateType.diagnostic_report]: "clinical",
   [PrintTemplateType.questionnaire_response_logs]: "clinical",
-  [PrintTemplateType.resource_letter]: "clinical",
   [PrintTemplateType.dispense_order]: "pharmacy_and_inventory",
   [PrintTemplateType.medication_return]: "pharmacy_and_inventory",
   [PrintTemplateType.request_order]: "pharmacy_and_inventory",

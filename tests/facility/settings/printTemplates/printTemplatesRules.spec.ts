@@ -18,7 +18,6 @@ const DOCUMENT_GROUPS = {
     "Medication Administration",
     "Diagnostic Report",
     "Questionnaire Response Logs",
-    "Resource Letter",
   ],
   "Pharmacy & Inventory": [
     "Dispense Order",

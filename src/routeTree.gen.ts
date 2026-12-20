@@ -101,8 +101,6 @@ import { Route as AppFacilityFacilityIdPatientCreateRouteImport } from "./routes
 import { Route as AppFacilityFacilityIdPatientsIndexRouteImport } from "./routes/_app/facility.$facilityId.patients.index";
 import { Route as AppFacilityFacilityIdPatientsAdmissionRouteImport } from "./routes/_app/facility.$facilityId.patients.admission";
 import { Route as AppFacilityFacilityIdPatientsHomeRouteImport } from "./routes/_app/facility.$facilityId.patients.home";
-import { Route as AppFacilityFacilityIdResourceIndexRouteImport } from "./routes/_app/facility.$facilityId.resource.index";
-import { Route as AppFacilityFacilityIdResourceNewRouteImport } from "./routes/_app/facility.$facilityId.resource.new";
 import { Route as AppFacilityFacilityIdService_requestsServiceRequestIdRouteImport } from "./routes/_app/facility.$facilityId.service_requests.$serviceRequestId";
 import { Route as AppFacilityFacilityIdServicesIndexRouteImport } from "./routes/_app/facility.$facilityId.services.index";
 import { Route as AppFacilityFacilityIdServicesServiceIdRouteRouteImport } from "./routes/_app/facility.$facilityId.services.$serviceId/route";
@@ -158,9 +156,6 @@ import { Route as AppFacilityFacilityIdMedication_dispenseRedirectMedicationDisp
 import { Route as AppFacilityFacilityIdPatientPatientIdConsultationRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.consultation";
 import { Route as AppFacilityFacilityIdPatientPatientIdUpdateRouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.update";
 import { Route as AppFacilityFacilityIdPatientPatientIdChar123TabChar125RouteImport } from "./routes/_app/facility.$facilityId.patient.$patientId.{-$tab}";
-import { Route as AppFacilityFacilityIdResourceIdIndexRouteImport } from "./routes/_app/facility.$facilityId.resource.$id.index";
-import { Route as AppFacilityFacilityIdResourceIdPrintRouteImport } from "./routes/_app/facility.$facilityId.resource.$id.print";
-import { Route as AppFacilityFacilityIdResourceIdUpdateRouteImport } from "./routes/_app/facility.$facilityId.resource.$id.update";
 import { Route as AppFacilityFacilityIdServicesServiceIdIndexRouteImport } from "./routes/_app/facility.$facilityId.services.$serviceId/index";
 import { Route as AppFacilityFacilityIdServicesServiceIdSplatRouteImport } from "./routes/_app/facility.$facilityId.services.$serviceId/$";
 import { Route as AppFacilityFacilityIdServicesServiceIdLocationsRouteImport } from "./routes/_app/facility.$facilityId.services.$serviceId/locations";
@@ -878,18 +873,6 @@ const AppFacilityFacilityIdPatientsHomeRoute =
     path: "/facility/$facilityId/patients/home",
     getParentRoute: () => AppRoute,
   } as any);
-const AppFacilityFacilityIdResourceIndexRoute =
-  AppFacilityFacilityIdResourceIndexRouteImport.update({
-    id: "/facility/$facilityId/resource/",
-    path: "/facility/$facilityId/resource/",
-    getParentRoute: () => AppRoute,
-  } as any);
-const AppFacilityFacilityIdResourceNewRoute =
-  AppFacilityFacilityIdResourceNewRouteImport.update({
-    id: "/facility/$facilityId/resource/new",
-    path: "/facility/$facilityId/resource/new",
-    getParentRoute: () => AppRoute,
-  } as any);
 const AppFacilityFacilityIdService_requestsServiceRequestIdRoute =
   AppFacilityFacilityIdService_requestsServiceRequestIdRouteImport.update({
     id: "/facility/$facilityId/service_requests/$serviceRequestId",
@@ -1220,24 +1203,6 @@ const AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route =
   AppFacilityFacilityIdPatientPatientIdChar123TabChar125RouteImport.update({
     id: "/facility/$facilityId/patient/$patientId/{-$tab}",
     path: "/facility/$facilityId/patient/$patientId/{-$tab}",
-    getParentRoute: () => AppRoute,
-  } as any);
-const AppFacilityFacilityIdResourceIdIndexRoute =
-  AppFacilityFacilityIdResourceIdIndexRouteImport.update({
-    id: "/facility/$facilityId/resource/$id/",
-    path: "/facility/$facilityId/resource/$id/",
-    getParentRoute: () => AppRoute,
-  } as any);
-const AppFacilityFacilityIdResourceIdPrintRoute =
-  AppFacilityFacilityIdResourceIdPrintRouteImport.update({
-    id: "/facility/$facilityId/resource/$id/print",
-    path: "/facility/$facilityId/resource/$id/print",
-    getParentRoute: () => AppRoute,
-  } as any);
-const AppFacilityFacilityIdResourceIdUpdateRoute =
-  AppFacilityFacilityIdResourceIdUpdateRouteImport.update({
-    id: "/facility/$facilityId/resource/$id/update",
-    path: "/facility/$facilityId/resource/$id/update",
     getParentRoute: () => AppRoute,
   } as any);
 const AppFacilityFacilityIdServicesServiceIdIndexRoute =
@@ -2805,7 +2770,6 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/patient/create": typeof AppFacilityFacilityIdPatientCreateRoute;
   "/facility/$facilityId/patients/admission": typeof AppFacilityFacilityIdPatientsAdmissionRoute;
   "/facility/$facilityId/patients/home": typeof AppFacilityFacilityIdPatientsHomeRoute;
-  "/facility/$facilityId/resource/new": typeof AppFacilityFacilityIdResourceNewRoute;
   "/facility/$facilityId/service_requests/$serviceRequestId": typeof AppFacilityFacilityIdService_requestsServiceRequestIdRoute;
   "/facility/$facilityId/settings/$": typeof AppFacilityFacilityIdSettingsSplatRoute;
   "/facility/$facilityId/settings/activity_definitions": typeof AppFacilityFacilityIdSettingsActivity_definitionsRouteWithChildren;
@@ -2844,7 +2808,6 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/appointments/": typeof AppFacilityFacilityIdAppointmentsIndexRoute;
   "/facility/$facilityId/encounters/": typeof AppFacilityFacilityIdEncountersIndexRoute;
   "/facility/$facilityId/patients/": typeof AppFacilityFacilityIdPatientsIndexRoute;
-  "/facility/$facilityId/resource/": typeof AppFacilityFacilityIdResourceIndexRoute;
   "/facility/$facilityId/services/": typeof AppFacilityFacilityIdServicesIndexRoute;
   "/facility/$facilityId/settings/": typeof AppFacilityFacilityIdSettingsIndexRoute;
   "/facility/$facilityId/template/": typeof AppFacilityFacilityIdTemplateIndexRoute;
@@ -2864,8 +2827,6 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/patient/$patientId/consultation": typeof AppFacilityFacilityIdPatientPatientIdConsultationRoute;
   "/facility/$facilityId/patient/$patientId/update": typeof AppFacilityFacilityIdPatientPatientIdUpdateRoute;
   "/facility/$facilityId/patient/$patientId/{-$tab}": typeof AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route;
-  "/facility/$facilityId/resource/$id/print": typeof AppFacilityFacilityIdResourceIdPrintRoute;
-  "/facility/$facilityId/resource/$id/update": typeof AppFacilityFacilityIdResourceIdUpdateRoute;
   "/facility/$facilityId/services/$serviceId/$": typeof AppFacilityFacilityIdServicesServiceIdSplatRoute;
   "/facility/$facilityId/services/$serviceId/locations": typeof AppFacilityFacilityIdServicesServiceIdLocationsRoute;
   "/facility/$facilityId/services/$serviceId/schedule": typeof AppFacilityFacilityIdServicesServiceIdScheduleRoute;
@@ -2910,7 +2871,6 @@ export interface FileRoutesByFullPath {
   "/facility/$facilityId/billing/payments/": typeof AppFacilityFacilityIdBillingPaymentsIndexRoute;
   "/facility/$facilityId/encounters/patients/": typeof AppFacilityFacilityIdEncountersPatientsIndexRoute;
   "/facility/$facilityId/locations/$locationId/": typeof AppFacilityFacilityIdLocationsLocationIdIndexRoute;
-  "/facility/$facilityId/resource/$id/": typeof AppFacilityFacilityIdResourceIdIndexRoute;
   "/facility/$facilityId/services/$serviceId/": typeof AppFacilityFacilityIdServicesServiceIdIndexRoute;
   "/facility/$facilityId/settings/activity_definitions/": typeof AppFacilityFacilityIdSettingsActivity_definitionsIndexRoute;
   "/facility/$facilityId/settings/billing/": typeof AppFacilityFacilityIdSettingsBillingIndexRoute;
@@ -3157,7 +3117,6 @@ export interface FileRoutesByTo {
   "/facility/$facilityId/patient/create": typeof AppFacilityFacilityIdPatientCreateRoute;
   "/facility/$facilityId/patients/admission": typeof AppFacilityFacilityIdPatientsAdmissionRoute;
   "/facility/$facilityId/patients/home": typeof AppFacilityFacilityIdPatientsHomeRoute;
-  "/facility/$facilityId/resource/new": typeof AppFacilityFacilityIdResourceNewRoute;
   "/facility/$facilityId/service_requests/$serviceRequestId": typeof AppFacilityFacilityIdService_requestsServiceRequestIdRoute;
   "/facility/$facilityId/settings/$": typeof AppFacilityFacilityIdSettingsSplatRoute;
   "/facility/$facilityId/settings/general": typeof AppFacilityFacilityIdSettingsGeneralRoute;
@@ -3179,7 +3138,6 @@ export interface FileRoutesByTo {
   "/facility/$facilityId/appointments": typeof AppFacilityFacilityIdAppointmentsIndexRoute;
   "/facility/$facilityId/encounters": typeof AppFacilityFacilityIdEncountersIndexRoute;
   "/facility/$facilityId/patients": typeof AppFacilityFacilityIdPatientsIndexRoute;
-  "/facility/$facilityId/resource": typeof AppFacilityFacilityIdResourceIndexRoute;
   "/facility/$facilityId/services": typeof AppFacilityFacilityIdServicesIndexRoute;
   "/facility/$facilityId/settings": typeof AppFacilityFacilityIdSettingsIndexRoute;
   "/facility/$facilityId/template": typeof AppFacilityFacilityIdTemplateIndexRoute;
@@ -3199,8 +3157,6 @@ export interface FileRoutesByTo {
   "/facility/$facilityId/patient/$patientId/consultation": typeof AppFacilityFacilityIdPatientPatientIdConsultationRoute;
   "/facility/$facilityId/patient/$patientId/update": typeof AppFacilityFacilityIdPatientPatientIdUpdateRoute;
   "/facility/$facilityId/patient/$patientId/{-$tab}": typeof AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route;
-  "/facility/$facilityId/resource/$id/print": typeof AppFacilityFacilityIdResourceIdPrintRoute;
-  "/facility/$facilityId/resource/$id/update": typeof AppFacilityFacilityIdResourceIdUpdateRoute;
   "/facility/$facilityId/services/$serviceId/$": typeof AppFacilityFacilityIdServicesServiceIdSplatRoute;
   "/facility/$facilityId/services/$serviceId/locations": typeof AppFacilityFacilityIdServicesServiceIdLocationsRoute;
   "/facility/$facilityId/services/$serviceId/schedule": typeof AppFacilityFacilityIdServicesServiceIdScheduleRoute;
@@ -3244,7 +3200,6 @@ export interface FileRoutesByTo {
   "/facility/$facilityId/billing/payments": typeof AppFacilityFacilityIdBillingPaymentsIndexRoute;
   "/facility/$facilityId/encounters/patients": typeof AppFacilityFacilityIdEncountersPatientsIndexRoute;
   "/facility/$facilityId/locations/$locationId": typeof AppFacilityFacilityIdLocationsLocationIdIndexRoute;
-  "/facility/$facilityId/resource/$id": typeof AppFacilityFacilityIdResourceIdIndexRoute;
   "/facility/$facilityId/services/$serviceId": typeof AppFacilityFacilityIdServicesServiceIdIndexRoute;
   "/facility/$facilityId/settings/activity_definitions": typeof AppFacilityFacilityIdSettingsActivity_definitionsIndexRoute;
   "/facility/$facilityId/settings/billing": typeof AppFacilityFacilityIdSettingsBillingIndexRoute;
@@ -3500,7 +3455,6 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/patient/create": typeof AppFacilityFacilityIdPatientCreateRoute;
   "/_app/facility/$facilityId/patients/admission": typeof AppFacilityFacilityIdPatientsAdmissionRoute;
   "/_app/facility/$facilityId/patients/home": typeof AppFacilityFacilityIdPatientsHomeRoute;
-  "/_app/facility/$facilityId/resource/new": typeof AppFacilityFacilityIdResourceNewRoute;
   "/_app/facility/$facilityId/service_requests/$serviceRequestId": typeof AppFacilityFacilityIdService_requestsServiceRequestIdRoute;
   "/_app/facility/$facilityId/settings/$": typeof AppFacilityFacilityIdSettingsSplatRoute;
   "/_app/facility/$facilityId/settings/activity_definitions": typeof AppFacilityFacilityIdSettingsActivity_definitionsRouteWithChildren;
@@ -3539,7 +3493,6 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/appointments/": typeof AppFacilityFacilityIdAppointmentsIndexRoute;
   "/_app/facility/$facilityId/encounters/": typeof AppFacilityFacilityIdEncountersIndexRoute;
   "/_app/facility/$facilityId/patients/": typeof AppFacilityFacilityIdPatientsIndexRoute;
-  "/_app/facility/$facilityId/resource/": typeof AppFacilityFacilityIdResourceIndexRoute;
   "/_app/facility/$facilityId/services/": typeof AppFacilityFacilityIdServicesIndexRoute;
   "/_app/facility/$facilityId/settings/": typeof AppFacilityFacilityIdSettingsIndexRoute;
   "/_app/facility/$facilityId/template/": typeof AppFacilityFacilityIdTemplateIndexRoute;
@@ -3559,8 +3512,6 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/patient/$patientId/consultation": typeof AppFacilityFacilityIdPatientPatientIdConsultationRoute;
   "/_app/facility/$facilityId/patient/$patientId/update": typeof AppFacilityFacilityIdPatientPatientIdUpdateRoute;
   "/_app/facility/$facilityId/patient/$patientId/{-$tab}": typeof AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route;
-  "/_app/facility/$facilityId/resource/$id/print": typeof AppFacilityFacilityIdResourceIdPrintRoute;
-  "/_app/facility/$facilityId/resource/$id/update": typeof AppFacilityFacilityIdResourceIdUpdateRoute;
   "/_app/facility/$facilityId/services/$serviceId/$": typeof AppFacilityFacilityIdServicesServiceIdSplatRoute;
   "/_app/facility/$facilityId/services/$serviceId/locations": typeof AppFacilityFacilityIdServicesServiceIdLocationsRoute;
   "/_app/facility/$facilityId/services/$serviceId/schedule": typeof AppFacilityFacilityIdServicesServiceIdScheduleRoute;
@@ -3605,7 +3556,6 @@ export interface FileRoutesById {
   "/_app/facility/$facilityId/billing/payments/": typeof AppFacilityFacilityIdBillingPaymentsIndexRoute;
   "/_app/facility/$facilityId/encounters/patients/": typeof AppFacilityFacilityIdEncountersPatientsIndexRoute;
   "/_app/facility/$facilityId/locations/$locationId/": typeof AppFacilityFacilityIdLocationsLocationIdIndexRoute;
-  "/_app/facility/$facilityId/resource/$id/": typeof AppFacilityFacilityIdResourceIdIndexRoute;
   "/_app/facility/$facilityId/services/$serviceId/": typeof AppFacilityFacilityIdServicesServiceIdIndexRoute;
   "/_app/facility/$facilityId/settings/activity_definitions/": typeof AppFacilityFacilityIdSettingsActivity_definitionsIndexRoute;
   "/_app/facility/$facilityId/settings/billing/": typeof AppFacilityFacilityIdSettingsBillingIndexRoute;
@@ -3859,7 +3809,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/patient/create"
     | "/facility/$facilityId/patients/admission"
     | "/facility/$facilityId/patients/home"
-    | "/facility/$facilityId/resource/new"
     | "/facility/$facilityId/service_requests/$serviceRequestId"
     | "/facility/$facilityId/settings/$"
     | "/facility/$facilityId/settings/activity_definitions"
@@ -3898,7 +3847,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/appointments/"
     | "/facility/$facilityId/encounters/"
     | "/facility/$facilityId/patients/"
-    | "/facility/$facilityId/resource/"
     | "/facility/$facilityId/services/"
     | "/facility/$facilityId/settings/"
     | "/facility/$facilityId/template/"
@@ -3918,8 +3866,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/patient/$patientId/consultation"
     | "/facility/$facilityId/patient/$patientId/update"
     | "/facility/$facilityId/patient/$patientId/{-$tab}"
-    | "/facility/$facilityId/resource/$id/print"
-    | "/facility/$facilityId/resource/$id/update"
     | "/facility/$facilityId/services/$serviceId/$"
     | "/facility/$facilityId/services/$serviceId/locations"
     | "/facility/$facilityId/services/$serviceId/schedule"
@@ -3964,7 +3910,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/billing/payments/"
     | "/facility/$facilityId/encounters/patients/"
     | "/facility/$facilityId/locations/$locationId/"
-    | "/facility/$facilityId/resource/$id/"
     | "/facility/$facilityId/services/$serviceId/"
     | "/facility/$facilityId/settings/activity_definitions/"
     | "/facility/$facilityId/settings/billing/"
@@ -4211,7 +4156,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/patient/create"
     | "/facility/$facilityId/patients/admission"
     | "/facility/$facilityId/patients/home"
-    | "/facility/$facilityId/resource/new"
     | "/facility/$facilityId/service_requests/$serviceRequestId"
     | "/facility/$facilityId/settings/$"
     | "/facility/$facilityId/settings/general"
@@ -4233,7 +4177,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/appointments"
     | "/facility/$facilityId/encounters"
     | "/facility/$facilityId/patients"
-    | "/facility/$facilityId/resource"
     | "/facility/$facilityId/services"
     | "/facility/$facilityId/settings"
     | "/facility/$facilityId/template"
@@ -4253,8 +4196,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/patient/$patientId/consultation"
     | "/facility/$facilityId/patient/$patientId/update"
     | "/facility/$facilityId/patient/$patientId/{-$tab}"
-    | "/facility/$facilityId/resource/$id/print"
-    | "/facility/$facilityId/resource/$id/update"
     | "/facility/$facilityId/services/$serviceId/$"
     | "/facility/$facilityId/services/$serviceId/locations"
     | "/facility/$facilityId/services/$serviceId/schedule"
@@ -4298,7 +4239,6 @@ export interface FileRouteTypes {
     | "/facility/$facilityId/billing/payments"
     | "/facility/$facilityId/encounters/patients"
     | "/facility/$facilityId/locations/$locationId"
-    | "/facility/$facilityId/resource/$id"
     | "/facility/$facilityId/services/$serviceId"
     | "/facility/$facilityId/settings/activity_definitions"
     | "/facility/$facilityId/settings/billing"
@@ -4553,7 +4493,6 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/patient/create"
     | "/_app/facility/$facilityId/patients/admission"
     | "/_app/facility/$facilityId/patients/home"
-    | "/_app/facility/$facilityId/resource/new"
     | "/_app/facility/$facilityId/service_requests/$serviceRequestId"
     | "/_app/facility/$facilityId/settings/$"
     | "/_app/facility/$facilityId/settings/activity_definitions"
@@ -4592,7 +4531,6 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/appointments/"
     | "/_app/facility/$facilityId/encounters/"
     | "/_app/facility/$facilityId/patients/"
-    | "/_app/facility/$facilityId/resource/"
     | "/_app/facility/$facilityId/services/"
     | "/_app/facility/$facilityId/settings/"
     | "/_app/facility/$facilityId/template/"
@@ -4612,8 +4550,6 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/patient/$patientId/consultation"
     | "/_app/facility/$facilityId/patient/$patientId/update"
     | "/_app/facility/$facilityId/patient/$patientId/{-$tab}"
-    | "/_app/facility/$facilityId/resource/$id/print"
-    | "/_app/facility/$facilityId/resource/$id/update"
     | "/_app/facility/$facilityId/services/$serviceId/$"
     | "/_app/facility/$facilityId/services/$serviceId/locations"
     | "/_app/facility/$facilityId/services/$serviceId/schedule"
@@ -4658,7 +4594,6 @@ export interface FileRouteTypes {
     | "/_app/facility/$facilityId/billing/payments/"
     | "/_app/facility/$facilityId/encounters/patients/"
     | "/_app/facility/$facilityId/locations/$locationId/"
-    | "/_app/facility/$facilityId/resource/$id/"
     | "/_app/facility/$facilityId/services/$serviceId/"
     | "/_app/facility/$facilityId/settings/activity_definitions/"
     | "/_app/facility/$facilityId/settings/billing/"
@@ -5488,20 +5423,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppFacilityFacilityIdPatientsHomeRouteImport;
       parentRoute: typeof AppRoute;
     };
-    "/_app/facility/$facilityId/resource/": {
-      id: "/_app/facility/$facilityId/resource/";
-      path: "/facility/$facilityId/resource";
-      fullPath: "/facility/$facilityId/resource/";
-      preLoaderRoute: typeof AppFacilityFacilityIdResourceIndexRouteImport;
-      parentRoute: typeof AppRoute;
-    };
-    "/_app/facility/$facilityId/resource/new": {
-      id: "/_app/facility/$facilityId/resource/new";
-      path: "/facility/$facilityId/resource/new";
-      fullPath: "/facility/$facilityId/resource/new";
-      preLoaderRoute: typeof AppFacilityFacilityIdResourceNewRouteImport;
-      parentRoute: typeof AppRoute;
-    };
     "/_app/facility/$facilityId/service_requests/$serviceRequestId": {
       id: "/_app/facility/$facilityId/service_requests/$serviceRequestId";
       path: "/facility/$facilityId/service_requests/$serviceRequestId";
@@ -5885,27 +5806,6 @@ declare module "@tanstack/react-router" {
       path: "/facility/$facilityId/patient/$patientId/{-$tab}";
       fullPath: "/facility/$facilityId/patient/$patientId/{-$tab}";
       preLoaderRoute: typeof AppFacilityFacilityIdPatientPatientIdChar123TabChar125RouteImport;
-      parentRoute: typeof AppRoute;
-    };
-    "/_app/facility/$facilityId/resource/$id/": {
-      id: "/_app/facility/$facilityId/resource/$id/";
-      path: "/facility/$facilityId/resource/$id";
-      fullPath: "/facility/$facilityId/resource/$id/";
-      preLoaderRoute: typeof AppFacilityFacilityIdResourceIdIndexRouteImport;
-      parentRoute: typeof AppRoute;
-    };
-    "/_app/facility/$facilityId/resource/$id/print": {
-      id: "/_app/facility/$facilityId/resource/$id/print";
-      path: "/facility/$facilityId/resource/$id/print";
-      fullPath: "/facility/$facilityId/resource/$id/print";
-      preLoaderRoute: typeof AppFacilityFacilityIdResourceIdPrintRouteImport;
-      parentRoute: typeof AppRoute;
-    };
-    "/_app/facility/$facilityId/resource/$id/update": {
-      id: "/_app/facility/$facilityId/resource/$id/update";
-      path: "/facility/$facilityId/resource/$id/update";
-      fullPath: "/facility/$facilityId/resource/$id/update";
-      preLoaderRoute: typeof AppFacilityFacilityIdResourceIdUpdateRouteImport;
       parentRoute: typeof AppRoute;
     };
     "/_app/facility/$facilityId/services/$serviceId/": {
@@ -8268,14 +8168,12 @@ interface AppRouteChildren {
   AppFacilityFacilityIdPatientCreateRoute: typeof AppFacilityFacilityIdPatientCreateRoute;
   AppFacilityFacilityIdPatientsAdmissionRoute: typeof AppFacilityFacilityIdPatientsAdmissionRoute;
   AppFacilityFacilityIdPatientsHomeRoute: typeof AppFacilityFacilityIdPatientsHomeRoute;
-  AppFacilityFacilityIdResourceNewRoute: typeof AppFacilityFacilityIdResourceNewRoute;
   AppFacilityFacilityIdService_requestsServiceRequestIdRoute: typeof AppFacilityFacilityIdService_requestsServiceRequestIdRoute;
   AppOrganizationIdSettingsReferralsRoute: typeof AppOrganizationIdSettingsReferralsRoute;
   AppPatientPatientIdHistoryTabRoute: typeof AppPatientPatientIdHistoryTabRoute;
   AppResponsibilitiesIdSettingsReferralsRoute: typeof AppResponsibilitiesIdSettingsReferralsRoute;
   AppFacilityFacilityIdAppointmentsIndexRoute: typeof AppFacilityFacilityIdAppointmentsIndexRoute;
   AppFacilityFacilityIdPatientsIndexRoute: typeof AppFacilityFacilityIdPatientsIndexRoute;
-  AppFacilityFacilityIdResourceIndexRoute: typeof AppFacilityFacilityIdResourceIndexRoute;
   AppFacilityFacilityIdServicesIndexRoute: typeof AppFacilityFacilityIdServicesIndexRoute;
   AppFacilityFacilityIdUsersIndexRoute: typeof AppFacilityFacilityIdUsersIndexRoute;
   AppPatientPatientIdQuestionnaireIndexRoute: typeof AppPatientPatientIdQuestionnaireIndexRoute;
@@ -8283,8 +8181,6 @@ interface AppRouteChildren {
   AppFacilityFacilityIdPatientPatientIdConsultationRoute: typeof AppFacilityFacilityIdPatientPatientIdConsultationRoute;
   AppFacilityFacilityIdPatientPatientIdUpdateRoute: typeof AppFacilityFacilityIdPatientPatientIdUpdateRoute;
   AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route: typeof AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route;
-  AppFacilityFacilityIdResourceIdPrintRoute: typeof AppFacilityFacilityIdResourceIdPrintRoute;
-  AppFacilityFacilityIdResourceIdUpdateRoute: typeof AppFacilityFacilityIdResourceIdUpdateRoute;
   AppFacilityFacilityIdUsersUsernameTabRoute: typeof AppFacilityFacilityIdUsersUsernameTabRoute;
   AppOrganizationNavOrganizationIdChildrenIdFacilitiesRoute: typeof AppOrganizationNavOrganizationIdChildrenIdFacilitiesRoute;
   AppOrganizationNavOrganizationIdChildrenIdPatientsRoute: typeof AppOrganizationNavOrganizationIdChildrenIdPatientsRoute;
@@ -8295,7 +8191,6 @@ interface AppRouteChildren {
   AppFacilityFacilityIdBillingAccountIndexRoute: typeof AppFacilityFacilityIdBillingAccountIndexRoute;
   AppFacilityFacilityIdBillingInvoicesIndexRoute: typeof AppFacilityFacilityIdBillingInvoicesIndexRoute;
   AppFacilityFacilityIdBillingPaymentsIndexRoute: typeof AppFacilityFacilityIdBillingPaymentsIndexRoute;
-  AppFacilityFacilityIdResourceIdIndexRoute: typeof AppFacilityFacilityIdResourceIdIndexRoute;
   AppFacilityFacilityIdUsersUsernameIndexRoute: typeof AppFacilityFacilityIdUsersUsernameIndexRoute;
   AppOrganizationNavOrganizationIdChildrenIdIndexRoute: typeof AppOrganizationNavOrganizationIdChildrenIdIndexRoute;
   AppPatientPatientIdQuestionnaireQuestionnaireIdIndexRoute: typeof AppPatientPatientIdQuestionnaireQuestionnaireIdIndexRoute;
@@ -8402,7 +8297,6 @@ const AppRouteChildren: AppRouteChildren = {
     AppFacilityFacilityIdPatientsAdmissionRoute,
   AppFacilityFacilityIdPatientsHomeRoute:
     AppFacilityFacilityIdPatientsHomeRoute,
-  AppFacilityFacilityIdResourceNewRoute: AppFacilityFacilityIdResourceNewRoute,
   AppFacilityFacilityIdService_requestsServiceRequestIdRoute:
     AppFacilityFacilityIdService_requestsServiceRequestIdRoute,
   AppOrganizationIdSettingsReferralsRoute:
@@ -8414,8 +8308,6 @@ const AppRouteChildren: AppRouteChildren = {
     AppFacilityFacilityIdAppointmentsIndexRoute,
   AppFacilityFacilityIdPatientsIndexRoute:
     AppFacilityFacilityIdPatientsIndexRoute,
-  AppFacilityFacilityIdResourceIndexRoute:
-    AppFacilityFacilityIdResourceIndexRoute,
   AppFacilityFacilityIdServicesIndexRoute:
     AppFacilityFacilityIdServicesIndexRoute,
   AppFacilityFacilityIdUsersIndexRoute: AppFacilityFacilityIdUsersIndexRoute,
@@ -8429,10 +8321,6 @@ const AppRouteChildren: AppRouteChildren = {
     AppFacilityFacilityIdPatientPatientIdUpdateRoute,
   AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route:
     AppFacilityFacilityIdPatientPatientIdChar123TabChar125Route,
-  AppFacilityFacilityIdResourceIdPrintRoute:
-    AppFacilityFacilityIdResourceIdPrintRoute,
-  AppFacilityFacilityIdResourceIdUpdateRoute:
-    AppFacilityFacilityIdResourceIdUpdateRoute,
   AppFacilityFacilityIdUsersUsernameTabRoute:
     AppFacilityFacilityIdUsersUsernameTabRoute,
   AppOrganizationNavOrganizationIdChildrenIdFacilitiesRoute:
@@ -8453,8 +8341,6 @@ const AppRouteChildren: AppRouteChildren = {
     AppFacilityFacilityIdBillingInvoicesIndexRoute,
   AppFacilityFacilityIdBillingPaymentsIndexRoute:
     AppFacilityFacilityIdBillingPaymentsIndexRoute,
-  AppFacilityFacilityIdResourceIdIndexRoute:
-    AppFacilityFacilityIdResourceIdIndexRoute,
   AppFacilityFacilityIdUsersUsernameIndexRoute:
     AppFacilityFacilityIdUsersUsernameIndexRoute,
   AppOrganizationNavOrganizationIdChildrenIdIndexRoute:
