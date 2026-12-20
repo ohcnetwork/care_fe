@@ -137,6 +137,9 @@ test.describe("Two-factor authentication", () => {
   test("turns on 2FA, then signs in with an app code and a single-use backup code", async ({
     browser,
   }) => {
+    // Five sign-ins, each in a new browser, plus TOTP waits: 40 to 60 s on
+    // a loaded CI shard, at the edge of the 60 s default.
+    test.slow();
     const user = await createRoleUser({ role: "Staff" });
     const { context, page } = await newSignedInPage(browser, user, {
       permissions: ["clipboard-read", "clipboard-write"],
@@ -314,6 +317,8 @@ test.describe("Two-factor authentication", () => {
   test("regenerating backup codes cancels the old ones, and turning 2FA off removes the challenge", async ({
     browser,
   }) => {
+    // Several sign-ins, each in a new browser: 30 to 45 s on CI.
+    test.slow();
     const user = await createRoleUser({ role: "Staff" });
     // Sign the browser in before 2FA is on; the session stays valid.
     const { context, page } = await newSignedInPage(browser, user);
