@@ -5,6 +5,7 @@ import {
   questionBlock,
 } from "tests/helper/questionnaireV2";
 import { createReferralFixture } from "tests/helper/referrals";
+import { expectAndDismissToast } from "tests/helper/ui";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -392,10 +393,14 @@ test("coordinates a referral with persisted status, team, response, and conversa
       name: "Mark entered in error",
       exact: true,
     });
+    await expect(confirmation).toContainText(
+      `Mark “${fixture.responseTitle}” as entered in error? The original answers will remain available in the referral.`,
+    );
     await confirmation
       .getByRole("button", { name: "Mark entered in error", exact: true })
       .click();
     await expect(confirmation).toBeHidden();
+    await expectAndDismissToast(page, "Response marked as entered in error");
     await page.reload();
     await expect(response).toContainText("Entered in Error");
     await response.locator("details").locator("summary").click();
@@ -408,6 +413,40 @@ test("coordinates a referral with persisted status, team, response, and conversa
         exact: true,
       }),
     ).toHaveCount(0);
+
+    // The request form in Request can be corrected the same way.
+    const requestForm = page
+      .getByRole("region", { name: "Referral request", exact: true })
+      .getByRole("region", {
+        name: fixture.requestForms[0].title,
+        exact: true,
+      });
+    await expect(
+      requestForm.getByText("Specialist assessment requested", { exact: true }),
+    ).toBeVisible();
+    await requestForm
+      .getByRole("button", { name: "Form actions", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Mark entered in error", exact: true })
+      .click();
+    await expect(confirmation).toContainText(
+      `Mark “${fixture.requestForms[0].title}” as entered in error? The original answers will remain available in the referral.`,
+    );
+    await confirmation
+      .getByRole("button", { name: "Mark entered in error", exact: true })
+      .click();
+    await expect(confirmation).toBeHidden();
+    await expectAndDismissToast(page, "Response marked as entered in error");
+    await page.reload();
+    await expect(requestForm).toContainText("Entered in Error");
+    await expect(
+      requestForm.getByRole("button", { name: "Form actions", exact: true }),
+    ).toHaveCount(0);
+    await requestForm.locator("details").locator("summary").click();
+    await expect(
+      requestForm.getByText("Specialist assessment requested", { exact: true }),
+    ).toBeVisible();
   });
 
   await test.step("Create a conversation, edit an own message and retain its history", async () => {
@@ -421,13 +460,32 @@ test("coordinates a referral with persisted status, team, response, and conversa
     });
     const original = `Referral team update ${fixture.suffix}`;
     const edited = `Updated referral team message ${fixture.suffix}`;
+    const send = conversation.getByRole("button", {
+      name: "Send message",
+      exact: true,
+    });
+    await expect(
+      conversation.getByLabel("0 messages", { exact: true }),
+    ).toBeVisible();
+    await expect(send).toBeDisabled();
+    await conversation
+      .getByRole("textbox", { name: "Message", exact: true })
+      .fill("   ");
+    await expect(send).toBeDisabled();
     await conversation
       .getByRole("textbox", { name: "Message", exact: true })
       .fill(original);
-    await conversation
-      .getByRole("button", { name: "Send message", exact: true })
-      .click();
+    await send.click();
     await expect(messages.getByText(original, { exact: true })).toBeVisible();
+    await expect(
+      conversation.getByLabel("1 message", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      messages
+        .getByRole("listitem")
+        .filter({ hasText: original })
+        .getByText("Edited", { exact: true }),
+    ).toHaveCount(0);
     await page.reload();
     const message = messages
       .getByRole("listitem")
@@ -448,6 +506,10 @@ test("coordinates a referral with persisted status, team, response, and conversa
     await page.reload();
     const updated = messages.getByRole("listitem").filter({ hasText: edited });
     await expect(updated.getByText(edited, { exact: true })).toBeVisible();
+    await expect(updated.getByText("Edited", { exact: true })).toBeVisible();
+    await expect(
+      conversation.getByLabel("1 message", { exact: true }),
+    ).toBeVisible();
     await updated.locator("summary").click();
     await expect(updated.getByText(original, { exact: true })).toBeVisible();
     // The shared notes UI must use the referral adapter rather than creating

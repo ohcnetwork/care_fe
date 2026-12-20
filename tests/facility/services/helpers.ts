@@ -1,5 +1,6 @@
 import { expect, Page } from "@playwright/test";
 import {
+  expectToast,
   locationTrigger,
   selectFromLocationMultiSelect,
 } from "tests/helper/ui";
@@ -22,7 +23,8 @@ export async function createHealthcareService(
     search: "Pharmacy",
   });
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText(serviceName)).toBeVisible();
+  await expectToast(page, "Healthcare service created successfully");
+  await expect(page).toHaveURL(/\/settings\/healthcare_services$/);
   await page.goto(servicesUrl);
 }
 

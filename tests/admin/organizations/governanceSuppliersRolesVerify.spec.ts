@@ -1,7 +1,31 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { deleteOrganizationIfPresent } from "tests/helper/governmentOrganization";
+import { apiRequest } from "tests/helper/roleUser";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+/**
+ * Deletes a top-level government organization this file made, found by its
+ * exact name, after its children. A top-level organization joins every
+ * superuser's Governance tab and the admin Governance tree.
+ */
+async function deleteRootOrganization(name: string) {
+  const { results } = await apiRequest<{
+    results: { id: string; name: string }[];
+  }>(
+    `/api/v1/organization/?org_type=govt&name=${encodeURIComponent(name)}&limit=100`,
+  );
+  const root = results.find((organization) => organization.name === name);
+  if (!root) return;
+  const children = await apiRequest<{ results: { id: string }[] }>(
+    `/api/v1/organization/?org_type=govt&parent=${root.id}&limit=100`,
+  );
+  for (const child of children.results) {
+    await deleteOrganizationIfPresent(child.id);
+  }
+  await deleteOrganizationIfPresent(root.id);
+}
 
 const ORGANIZATION_TYPES = ["govt", "product_supplier", "role"] as const;
 type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
@@ -420,6 +444,10 @@ test.describe("Admin organization lists", () => {
     }
   });
 
+  test.afterAll(async () => {
+    if (rootOrgName) await deleteRootOrganization(rootOrgName);
+  });
+
   test("should open govt, suppliers, and responsibilities list routes", async ({
     page,
   }) => {
@@ -484,9 +512,21 @@ test.describe("Admin organization lists", () => {
     const name = faker.company.name();
     const updatedName = `${name} updated`;
     const description = faker.lorem.sentence();
+    const updatedDescription = faker.lorem.sentence();
 
     await page.getByRole("button", { name: /add organization/i }).click();
-    const createDialog = page.getByRole("dialog");
+    // Suppliers use the generic sheet titles "Add Organization" and "Edit",
+    // not the department/team wording of the v3.1 docs.
+    const createDialog = page.getByRole("dialog", { name: "Add Organization" });
+    const createButton = createDialog.getByRole("button", {
+      name: /create organization/i,
+    });
+    await expect(createButton).toBeDisabled();
+    await createDialog.getByRole("textbox", { name: /name/i }).fill("   ");
+    await createButton.click();
+    await expect(
+      createDialog.getByText("This field is required"),
+    ).toBeVisible();
     await createDialog.getByRole("textbox", { name: /name/i }).fill(name);
     await createDialog
       .getByRole("textbox", { name: /description/i })
@@ -512,13 +552,22 @@ test.describe("Admin organization lists", () => {
     ).toHaveCount(0);
 
     await supplierRow.getByRole("button", { name: /^edit$/i }).click();
-    const editDialog = page.getByRole("dialog");
+    const editDialog = page.getByRole("dialog", { name: "Edit" });
     const nameInput = editDialog.getByRole("textbox", { name: /name/i });
+    const updateButton = editDialog.getByRole("button", {
+      name: /update organization/i,
+    });
     await expect(nameInput).toHaveValue(name);
+    await expect(
+      editDialog.getByRole("textbox", { name: /description/i }),
+    ).toHaveValue(description);
+    await expect(updateButton).toBeDisabled();
     await nameInput.fill(updatedName);
     await editDialog
-      .getByRole("button", { name: /update organization/i })
-      .click();
+      .getByRole("textbox", { name: /description/i })
+      .fill(updatedDescription);
+    await expect(updateButton).toBeEnabled();
+    await updateButton.click();
 
     await expect(
       page
@@ -526,11 +575,12 @@ test.describe("Admin organization lists", () => {
         .getByText(/organizations updated successfully/i),
     ).toBeVisible();
     await searchInput(page, "product_supplier").fill(updatedName);
-    await expect(
-      page.locator('[data-slot="supplier-row"]').filter({
-        hasText: updatedName,
-      }),
-    ).toBeVisible();
+    const updatedRow = page.locator('[data-slot="supplier-row"]').filter({
+      hasText: updatedName,
+    });
+    await expect(updatedRow).toBeVisible();
+    await expect(updatedRow.getByText(updatedDescription)).toBeVisible();
+    await expect(updatedRow.getByText(description)).toHaveCount(0);
   });
 
   test("should open govt org detail via see details", async ({ page }) => {
@@ -590,10 +640,14 @@ test.describe("Admin organization lists", () => {
   }) => {
     await gotoOrgTypeList(page, DEFAULT_ORG_TYPE);
     const treePanel = governanceTree(page);
-    const firstOrganization = treePanel.locator("button[aria-pressed]").first();
-    await expect(firstOrganization).toBeVisible();
-    const organizationName = (await firstOrganization.innerText()).trim();
-    await firstOrganization.click();
+    // This file's own root, not the first entry (the fixture state), so the
+    // child never joins the fixture state's districts.
+    const organizationName = rootOrgName;
+    const rootEntry = treePanel
+      .locator("button[aria-pressed]")
+      .filter({ hasText: organizationName });
+    await expect(rootEntry).toBeVisible();
+    await rootEntry.click();
     await expect(
       page.getByRole("heading", { name: organizationName, exact: true }),
     ).toBeVisible();
@@ -656,23 +710,27 @@ test.describe("Admin organization lists", () => {
   }) => {
     const rootName = `Root ${faker.string.uuid()}`;
 
-    await test.step("Create a root from the organization list", async () => {
-      await gotoOrgTypeList(page, DEFAULT_ORG_TYPE);
-      await createGovtOrganization(page, rootName);
-    });
+    try {
+      await test.step("Create a root from the organization list", async () => {
+        await gotoOrgTypeList(page, DEFAULT_ORG_TYPE);
+        await createGovtOrganization(page, rootName);
+      });
 
-    await test.step("Reload and verify root navigation has no ancestor", async () => {
-      await page.reload();
-      await openGovtOrgDetailByName(page, rootName, DEFAULT_ORG_TYPE);
-      const breadcrumb = page.locator('[data-slot="breadcrumb"]');
-      await expect(breadcrumb.getByRole("link")).toHaveCount(1);
-      await expect(
-        breadcrumb.getByRole("link", { name: /^organizations$/i }),
-      ).toBeVisible();
-      await expect(
-        breadcrumb.getByText(rootName, { exact: true }),
-      ).toBeVisible();
-    });
+      await test.step("Reload and verify root navigation has no ancestor", async () => {
+        await page.reload();
+        await openGovtOrgDetailByName(page, rootName, DEFAULT_ORG_TYPE);
+        const breadcrumb = page.locator('[data-slot="breadcrumb"]');
+        await expect(breadcrumb.getByRole("link")).toHaveCount(1);
+        await expect(
+          breadcrumb.getByRole("link", { name: /^organizations$/i }),
+        ).toBeVisible();
+        await expect(
+          breadcrumb.getByText(rootName, { exact: true }),
+        ).toBeVisible();
+      });
+    } finally {
+      await deleteRootOrganization(rootName);
+    }
   });
 
   test("should create a child under the selected govt organization", async ({
