@@ -50,10 +50,10 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     lastUsedCameraDeviceIdAtom,
   );
   const webRef = useRef<Webcam>(null);
-  // Counts captures. The photo's file arrives a moment after the shutter, so
-  // a retake or close in between must drop it, or the discarded photo opens
-  // the upload dialog.
-  const captureId = useRef(0);
+  // Counts discards (retake or close). The photo's file arrives a moment after
+  // the shutter, so a discard in between must drop it, or the discarded photo
+  // opens the upload dialog. A photo the user kept is never dropped.
+  const discards = useRef(0);
 
   const videoConstraints =
     isLaptopScreen && selectedDeviceId
@@ -98,10 +98,10 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     if (!webRef.current) return;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
-    const id = ++captureId.current;
+    const discardsAtCapture = discards.current;
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob || id !== captureId.current) return;
+      if (!blob || discardsAtCapture !== discards.current) return;
       const extension = blob.type.split("/").pop();
       const myFile = new File([blob], `capture.${extension}`, {
         type: blob.type,
@@ -125,7 +125,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   }, [open, cameraFacingMode]);
 
   const discardCapture = () => {
-    captureId.current++;
+    discards.current++;
     setPreviewImage(null);
     onResetCapture();
     setPreview?.(false);
@@ -138,7 +138,14 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(isOpen) => {
+        // Escape or a press outside closes the camera, discarding its photo.
+        if (!isOpen) discards.current++;
+        onOpenChange(isOpen);
+      }}
+    >
       <SheetContent
         side="bottom"
         className="[&>button:first-of-type]:hidden h-[100vh] w-full p-0"
