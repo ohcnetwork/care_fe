@@ -24,6 +24,7 @@ import {
   tokenNumber,
   updateToken,
 } from "tests/helper/queueBoard";
+import { guardRoute } from "tests/helper/route";
 import {
   createHealthcareService,
   createServicePoint,
@@ -79,6 +80,12 @@ async function pickTokenDay(page: Page, day: string) {
   await dayButton.click();
   await expect(page.getByRole("grid")).toHaveCount(0);
 }
+
+// Stop the route handlers before the page closes, so a handler still reading
+// a real response cannot fail the test after it ended.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("A patient's tokens", () => {
   test("lists the patient's tokens of a day with their status", async ({
@@ -272,17 +279,20 @@ test.describe("Generate Token on Patient Home", () => {
    * through runtime-env.js, keeping the deployment's other values.
    */
   async function setTokenGeneration(page: Page, enabled: boolean) {
-    await page.route("**/runtime-env.js", async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        contentType: "text/javascript",
-        body: `${await response.text()}
+    await page.route(
+      "**/runtime-env.js",
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          contentType: "text/javascript",
+          body: `${await response.text()}
 window.__CARE_RUNTIME_ENV__ = Object.assign({}, window.__CARE_RUNTIME_ENV__, {
   REACT_ENABLE_TOKEN_GENERATION_IN_PATIENT_HOME: "${enabled}",
 });`,
-      });
-    });
+        });
+      }),
+    );
   }
 
   const generateTokenAction = (page: Page) =>

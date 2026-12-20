@@ -12,6 +12,7 @@ import {
   createQuestionnaire,
 } from "tests/helper/questionnaireV2";
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
+import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -52,6 +53,12 @@ async function waitForShortcutDebounce(page: Page) {
     })
     .toBeGreaterThan(handledBy + 300);
 }
+
+// Stop the route handlers before the page closes, so a handler still reading
+// a real response cannot fail the test after it ended.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("Shared workspace navigation", () => {
   let facilityPath: string;
@@ -203,20 +210,23 @@ test.describe("Shared workspace navigation", () => {
     const saves: unknown[] = [];
     let savedEncounterList: unknown = {};
     let failSaves = false;
-    await page.route("**/api/v1/users/getcurrentuser/", async (route) => {
-      const response = await route.fetch();
-      const user = await response.json();
-      await route.fulfill({
-        response,
-        json: {
-          ...user,
-          preferences: {
-            ...user.preferences,
-            encounter_list: savedEncounterList,
+    await page.route(
+      "**/api/v1/users/getcurrentuser/",
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        const user = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            ...user,
+            preferences: {
+              ...user.preferences,
+              encounter_list: savedEncounterList,
+            },
           },
-        },
-      });
-    });
+        });
+      }),
+    );
     await page.route("**/api/v1/users/set_preferences/", async (route) => {
       const { preference, value } = route.request().postDataJSON();
       if (preference !== "encounter_list") return route.continue();
@@ -857,30 +867,39 @@ test.describe("Shared workspace navigation", () => {
     page,
   }) => {
     // Restrict read responses in this browser only; no role or fixture is changed.
-    await page.route("**/api/v1/users/getcurrentuser/", async (route) => {
-      const response = await route.fetch();
-      const user = await response.json();
-      await route.fulfill({ response, json: { ...user, is_superuser: false } });
-    });
-    await page.route(`**/api/v1${facilityPath}/`, async (route) => {
-      const response = await route.fetch();
-      const facility = await response.json();
-      const hiddenPermissions = new Set([
-        "can_list_booking",
-        "can_write_booking",
-        "can_list_encounter",
-        "can_create_encounter",
-      ]);
-      await route.fulfill({
-        response,
-        json: {
-          ...facility,
-          permissions: (facility.permissions as string[]).filter(
-            (permission) => !hiddenPermissions.has(permission),
-          ),
-        },
-      });
-    });
+    await page.route(
+      "**/api/v1/users/getcurrentuser/",
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        const user = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...user, is_superuser: false },
+        });
+      }),
+    );
+    await page.route(
+      `**/api/v1${facilityPath}/`,
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        const facility = await response.json();
+        const hiddenPermissions = new Set([
+          "can_list_booking",
+          "can_write_booking",
+          "can_list_encounter",
+          "can_create_encounter",
+        ]);
+        await route.fulfill({
+          response,
+          json: {
+            ...facility,
+            permissions: (facility.permissions as string[]).filter(
+              (permission) => !hiddenPermissions.has(permission),
+            ),
+          },
+        });
+      }),
+    );
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${facilityPath}/overview`);
     const navigation = sidebar(page);

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { serveExampleObservationCharts } from "tests/helper/observationCharts";
+import { guardRoute } from "tests/helper/route";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
@@ -82,7 +83,7 @@ async function stubObservationList(page: Page, results: unknown[]) {
 async function asAmbulatoryVisit(page: Page) {
   await page.route(
     /\/api\/v1\/encounter\/[0-9a-f-]{36}\/(\?.*)?$/,
-    async (route) => {
+    guardRoute(async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
       const response = await route.fetch();
       const encounter = await response.json();
@@ -90,9 +91,15 @@ async function asAmbulatoryVisit(page: Page) {
         response,
         json: { ...encounter, encounter_class: "amb" },
       });
-    },
+    }),
   );
 }
+
+// Stop the route handlers before the page closes, so a handler still reading
+// a real response cannot fail the test after it ended.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("Encounter Plots Tab", () => {
   let plotsUrl: string;
@@ -353,7 +360,7 @@ test.describe("Encounter Plots Tab", () => {
     const born = new Date(NOW - 8 * 365 * 24 * HOUR);
     await page.route(
       /\/api\/v1\/patient\/[0-9a-f-]{36}\/(\?.*)?$/,
-      async (route) => {
+      guardRoute(async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const response = await route.fetch();
         const patient = await response.json();
@@ -365,7 +372,7 @@ test.describe("Encounter Plots Tab", () => {
             year_of_birth: born.getFullYear(),
           },
         });
-      },
+      }),
     );
     await page.goto(plotsUrl);
 
@@ -388,42 +395,45 @@ test.describe("Encounter Plots Tab", () => {
     const tagId = "6f1c2b9e-0d4a-4c7e-9b8a-3e5f1a2d4c60";
     await stubObservationList(page, VITALS);
     // A pregnancy set above the adult one, as a deployment would add it.
-    await page.route("**/config/plots.json*", async (route) => {
-      const response = await route.fetch();
-      const plots = await response.json();
-      const pulse = plots[0].groups.find(
-        (group: { id: string }) => group.id === "pulse",
-      ).series[0];
-      pulse.qualified_ranges.unshift({
-        title: "Pregnancy",
-        conditions: [
-          {
-            metric: "encounter_tag",
-            operation: "has_tag",
-            value: { value: tagId, value_type: "patient" },
-          },
-        ],
-        ranges: [
-          {
-            min: 60,
-            max: 120,
-            interpretation: {
-              display: "Normal",
-              code: {
-                system:
-                  "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                code: "N",
+    await page.route(
+      "**/config/plots.json*",
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        const plots = await response.json();
+        const pulse = plots[0].groups.find(
+          (group: { id: string }) => group.id === "pulse",
+        ).series[0];
+        pulse.qualified_ranges.unshift({
+          title: "Pregnancy",
+          conditions: [
+            {
+              metric: "encounter_tag",
+              operation: "has_tag",
+              value: { value: tagId, value_type: "patient" },
+            },
+          ],
+          ranges: [
+            {
+              min: 60,
+              max: 120,
+              interpretation: {
                 display: "Normal",
+                code: {
+                  system:
+                    "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                  code: "N",
+                  display: "Normal",
+                },
               },
             },
-          },
-        ],
-      });
-      await route.fulfill({ response, json: plots });
-    });
+          ],
+        });
+        await route.fulfill({ response, json: plots });
+      }),
+    );
     await page.route(
       /\/api\/v1\/patient\/[0-9a-f-]{36}\/(\?.*)?$/,
-      async (route) => {
+      guardRoute(async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const response = await route.fetch();
         const patient = await response.json();
@@ -450,7 +460,7 @@ test.describe("Encounter Plots Tab", () => {
             ],
           },
         });
-      },
+      }),
     );
     await page.goto(plotsUrl);
 

@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { guardRoute } from "tests/helper/route";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -11,31 +12,40 @@ interface DashboardOrganization {
   org_type: string;
 }
 
+// Stop the route handlers before the page closes, so a handler still reading
+// a real response cannot fail the test after it ended.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test.describe("Dashboard - Search shortcut", () => {
   test.beforeEach(async ({ page }) => {
     // The seed gives the admin a single governance organization, and a tab
     // shows its search box only with two or more items. Add one more in this
     // browser only; nothing is written to the backend.
-    await page.route("**/api/v1/users/getcurrentuser/", async (route) => {
-      const response = await route.fetch();
-      const user = await response.json();
-      const organizations = user.organizations as DashboardOrganization[];
-      const governance = organizations.find((org) => org.org_type === "govt");
-      await route.fulfill({
-        response,
-        json: {
-          ...user,
-          organizations: [
-            ...organizations,
-            {
-              ...governance,
-              id: faker.string.uuid(),
-              name: `${governance?.name} ${faker.string.alphanumeric(6)}`,
-            },
-          ],
-        },
-      });
-    });
+    await page.route(
+      "**/api/v1/users/getcurrentuser/",
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        const user = await response.json();
+        const organizations = user.organizations as DashboardOrganization[];
+        const governance = organizations.find((org) => org.org_type === "govt");
+        await route.fulfill({
+          response,
+          json: {
+            ...user,
+            organizations: [
+              ...organizations,
+              {
+                ...governance,
+                id: faker.string.uuid(),
+                name: `${governance?.name} ${faker.string.alphanumeric(6)}`,
+              },
+            ],
+          },
+        });
+      }),
+    );
     await page.goto("/");
   });
 

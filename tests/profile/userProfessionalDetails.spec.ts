@@ -1,11 +1,18 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { guardRoute } from "tests/helper/route";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 
 import { Code } from "@/types/base/code/code";
 import { UserRead } from "@/types/user/user";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+// Stop the route handlers before the page closes, so a handler still reading
+// a real response cannot fail the test after it ended.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test("saves professional details, preserves credential metadata and clears removed entries", async ({
   page,
@@ -227,17 +234,20 @@ test("saves professional details, preserves credential metadata and clears remov
     });
 
     // Saved credentials can outlive entries in the selectable degree catalogue.
-    await page.route("**/api/v1/users/degrees/", async (route) => {
-      const response = await route.fetch();
-      const catalogue: Code[] = await response.json();
-      await route.fulfill({
-        response,
-        json: catalogue.filter(
-          (entry) =>
-            entry.code !== degree.code || entry.system !== degree.system,
-        ),
-      });
-    });
+    await page.route(
+      "**/api/v1/users/degrees/",
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        const catalogue: Code[] = await response.json();
+        await route.fulfill({
+          response,
+          json: catalogue.filter(
+            (entry) =>
+              entry.code !== degree.code || entry.system !== degree.system,
+          ),
+        });
+      }),
+    );
     await page.reload();
     await page
       .getByRole("button", { name: "Edit Personal Information", exact: true })

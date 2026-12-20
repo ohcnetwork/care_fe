@@ -4,6 +4,7 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { navigateInApp } from "tests/helper/history";
 import { createTestPatient } from "tests/helper/patient";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
@@ -107,7 +108,7 @@ test.describe("Encounter navigation", () => {
         let patientName = "";
         await page.route(
           (url) => url.pathname === `/api/v1/encounter/${primaryEncounterId}/`,
-          async (route) => {
+          guardRoute(async (route) => {
             const response = await route.fetch();
             const encounter = await response.json();
             currentFacilityName = encounter.facility.name;
@@ -118,7 +119,7 @@ test.describe("Encounter navigation", () => {
               // no appointment; it is not a complete AppointmentRead.
               json: { ...encounter, period: {}, appointment: {} },
             });
-          },
+          }),
         );
 
         await page.goto(
@@ -443,7 +444,7 @@ test.describe("Encounter navigation", () => {
         });
         await page.route(
           (url) => url.pathname === encounterPath,
-          async (route) => {
+          guardRoute(async (route) => {
             if (route.request().method() !== "GET") {
               writes.push(route.request());
               // Capture the frontend write boundary without changing clinical data.
@@ -516,7 +517,7 @@ test.describe("Encounter navigation", () => {
                 appointment,
               },
             });
-          },
+          }),
         );
         await page.route("**/api/v1/batch_requests/", async (route) => {
           writes.push(route.request());

@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, Locator, Page, Request, test } from "@playwright/test";
+import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
 
 import {
@@ -132,6 +133,12 @@ function isPolicyWrite(request: Request, method: string, id = "") {
     new URL(request.url()).pathname === `${POLICY_PATH}${id ? `${id}/` : ""}`
   );
 }
+
+// Stop the route handlers before the page closes, so a handler still reading
+// a real response cannot fail the test after it ended.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("Immunization policy editor API contracts", () => {
   test("retries failed facility lists and searches from the first page with ownership visible", async ({
@@ -882,27 +889,30 @@ test.describe("Immunization policy facility permission controls", () => {
     const writes = await routePolicies(page, record);
     // Preserve the authenticated facility response, supplying only the new
     // permission contract. Backend authorization is not mocked or asserted.
-    await page.route(`**/api/v1/facility/${facilityId}/`, async (route) => {
-      const response = await route.fetch();
-      expect(response.ok()).toBe(true);
-      const facility = await response.json();
-      await route.fulfill({
-        response,
-        json: {
-          ...facility,
-          permissions: [
-            ...facility.permissions,
-            "can_read_immunization_policy",
-            "can_write_immunization_policy",
-          ],
-          root_org_permissions: ["can_read_immunization_policy"],
-          child_org_permissions: [
-            "can_read_immunization_policy",
-            "can_write_immunization_policy",
-          ],
-        },
-      });
-    });
+    await page.route(
+      `**/api/v1/facility/${facilityId}/`,
+      guardRoute(async (route) => {
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        const facility = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            ...facility,
+            permissions: [
+              ...facility.permissions,
+              "can_read_immunization_policy",
+              "can_write_immunization_policy",
+            ],
+            root_org_permissions: ["can_read_immunization_policy"],
+            child_org_permissions: [
+              "can_read_immunization_policy",
+              "can_write_immunization_policy",
+            ],
+          },
+        });
+      }),
+    );
     await page.goto(
       `/facility/${facilityId}/settings/immunization-policies/${record.id}`,
     );

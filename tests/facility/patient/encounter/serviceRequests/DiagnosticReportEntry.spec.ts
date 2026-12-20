@@ -104,12 +104,19 @@ test.describe("Enter diagnostic report results", () => {
 
     await test.step("A conclusion alone, or nothing, is not saved", async () => {
       await conclusion.fill("Conclusion without a result");
+      await expect(conclusion).toHaveText("Conclusion without a result");
       await saveResults.click();
       await expectAndDismissToast(
         page,
         "Cannot add conclusion without results",
       );
-      await conclusion.clear();
+      // The conclusion is a rich text editor: wait until it is empty before
+      // saving, or Save can still read the old conclusion and show the
+      // "conclusion without results" error again.
+      await expect(async () => {
+        await conclusion.clear();
+        await expect(conclusion).toHaveText("", { timeout: 1000 });
+      }).toPass();
       await saveResults.click();
       await expectAndDismissToast(page, "Please fill all results");
       const saved = await getDiagnosticReport(patientId, reportId);

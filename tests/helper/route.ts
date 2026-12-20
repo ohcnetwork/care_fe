@@ -1,0 +1,31 @@
+import type { Route } from "@playwright/test";
+
+/**
+ * Errors a route handler gets when the page, its context or the fetched
+ * response goes away while the handler still runs: the test ended, or the
+ * page navigated and Playwright disposed the response the handler reads.
+ */
+const TEARDOWN_ERROR =
+  /has been disposed|has been closed|Test ended|Request context disposed/;
+
+export function isTeardownError(error: unknown): boolean {
+  return error instanceof Error && TEARDOWN_ERROR.test(error.message);
+}
+
+/**
+ * Wraps a `page.route` handler that calls `route.fetch()`, so a teardown
+ * error (for example "Response has been disposed" when the test ends while
+ * the handler reads the real response) does not fail the test. Every other
+ * error, including a failed `expect`, still fails it.
+ */
+export function guardRoute<Args extends unknown[]>(
+  handler: (route: Route, ...args: Args) => Promise<unknown>,
+): (route: Route, ...args: Args) => Promise<void> {
+  return async (route, ...args) => {
+    try {
+      await handler(route, ...args);
+    } catch (error) {
+      if (!isTeardownError(error)) throw error;
+    }
+  };
+}
