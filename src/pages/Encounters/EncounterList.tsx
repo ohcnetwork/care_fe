@@ -543,11 +543,18 @@ export function EncounterList({
     handleClearFilters,
     handleClearFilter,
   } = useMultiFilterState(filters, onFilterUpdate, {
+    // A filter the URL doesn't apply is passed empty, which clears it in the
+    // toolbar; undefined (a record still loading) keeps it. A visit search
+    // from the global search opens this list with only its term.
     ...qParams,
-    status: status ? status.split(",") : undefined,
-    tags: selectedTags,
-    organization: selectedOrg ? [selectedOrg] : undefined,
-    care_team: selectedCareTeamUser ? [selectedCareTeamUser] : undefined,
+    status: status ? status.split(",") : [],
+    priority: priority || [],
+    encounter_class: qParams.encounter_class || [],
+    tags: qParams.tags ? selectedTags : [],
+    organization: organization ? selectedOrg && [selectedOrg] : [],
+    care_team: care_team_user
+      ? selectedCareTeamUser && [selectedCareTeamUser]
+      : [],
     created_date:
       created_date_after || created_date_before
         ? {
@@ -558,7 +565,7 @@ export function EncounterList({
               ? parseDateFilterValue(created_date_before)
               : undefined,
           }
-        : undefined,
+        : [],
   });
 
   useEffect(() => {
