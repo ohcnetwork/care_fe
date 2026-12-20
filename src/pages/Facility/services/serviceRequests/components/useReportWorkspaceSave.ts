@@ -44,8 +44,7 @@ export function useReportWorkspaceSave({
     pathParams: { patient_external_id: patientId, external_id: reportId },
   });
   function acknowledge(saved: DiagnosticReportRead) {
-    draft.saved(reportId, saved.conclusion ?? "", saved.modified_date);
-    client.setQueryData(["diagnosticReport", reportId], saved);
+    draft.saved(saved);
     void client.invalidateQueries({
       queryKey: ["serviceRequest", facilityId, serviceRequestId],
     });
@@ -104,7 +103,7 @@ export function useReportWorkspaceSave({
         });
     },
   });
-  const { mutate: submit, isPending, isError: saveFailed } = save;
+  const { mutate: submit, isPending, isError: saveFailed, reset } = save;
   const canSave =
     !!report &&
     enabled &&
@@ -145,7 +144,7 @@ export function useReportWorkspaceSave({
     return () => flushText(true);
   }, []);
 
-  return { saveDraft, canSave, saving: saving || isPending, saveFailed };
+  return { saveDraft, canSave, saving: saving || isPending, saveFailed, reset };
 }
 
 export type ReportWorkspaceSave = ReturnType<typeof useReportWorkspaceSave>;

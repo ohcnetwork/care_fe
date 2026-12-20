@@ -142,7 +142,7 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                     <Button
                       variant="primary"
                       onClick={handleSubmit}
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || draft.conflict}
                     >
                       <Check className="size-4" />
                       {t("save_results")}
