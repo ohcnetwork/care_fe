@@ -79,6 +79,10 @@ const reportImages: ReportImages = {
 function Fixture() {
   const [disabled, setDisabled] = useState(params.has("disabled"));
   const [report, setReport] = useState(params.has("report"));
+  const [images, setImages] = useState<ReportImages>({
+    ...reportImages,
+    acknowledge: () => setImages({ ...reportImages, incoming: undefined }),
+  });
   const [value, setValue] = useState(
     params.get("md") ?? (params.has("sample") ? SAMPLE_MARKDOWN : ""),
   );
@@ -97,7 +101,7 @@ function Fixture() {
           setChanges((count) => count + 1);
         }}
         disabled={disabled}
-        reportImages={report ? reportImages : undefined}
+        reportImages={report ? images : undefined}
       />
       {params.has("late") && (
         <button type="button" onClick={() => setReport(true)}>

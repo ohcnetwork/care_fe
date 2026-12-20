@@ -203,6 +203,9 @@ test.describe("Activity Definition Resource Category List", () => {
   test("should navigate to activity definitions list when clicking on category card", async ({
     page,
   }) => {
+    // The list shows the newest categories first, a page at a time, and
+    // other specs add categories, so search for the fixture one.
+    await page.getByPlaceholder(/search/i).fill(RESOURCE_CATEGORY_NAME);
     const categoryCard = page
       .locator('[data-slot="card"]')
       .filter({ has: page.locator("h3", { hasText: RESOURCE_CATEGORY_NAME }) });

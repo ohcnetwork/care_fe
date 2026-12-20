@@ -329,8 +329,7 @@ export function ForgotPasswordPhone({
 
       <Button
         type="button"
-        variant="ghost"
-        className="underline underline-offset-4"
+        variant="tertiary"
         disabled={resendCountdown > 0 || sendOtpPending}
         onClick={() => sendOtp({ phone_number: phone })}
       >
