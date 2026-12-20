@@ -14,7 +14,10 @@ export function isTeardownError(error: unknown): boolean {
   if (error instanceof Error && "matcherResult" in error) return false;
   // A JSON parse error quotes the body it failed on: keep it a failure too.
   if (error instanceof SyntaxError) return false;
-  return error instanceof Error && TEARDOWN_ERROR.test(error.message);
+  // Only the first line: Playwright appends a call log that can quote headers.
+  return (
+    error instanceof Error && TEARDOWN_ERROR.test(error.message.split("\n")[0])
+  );
 }
 
 /**

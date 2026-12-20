@@ -50,10 +50,11 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     lastUsedCameraDeviceIdAtom,
   );
   const webRef = useRef<Webcam>(null);
-  // Counts discards (retake or close). The photo's file arrives a moment after
-  // the shutter, so a discard in between must drop it, or the discarded photo
-  // opens the upload dialog. A photo the user kept is never dropped.
-  const discards = useRef(0);
+  // The photo on screen whose file has not arrived yet. The file comes a
+  // moment after the shutter, so a retake or close in between marks it
+  // discarded, or the discarded photo opens the upload dialog. Keep detaches
+  // it, so a later discard never drops a photo the user kept.
+  const pendingCapture = useRef<{ discarded: boolean } | null>(null);
 
   const videoConstraints =
     isLaptopScreen && selectedDeviceId
@@ -98,10 +99,11 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     if (!webRef.current) return;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
-    const discardsAtCapture = discards.current;
+    const capture = { discarded: false };
+    pendingCapture.current = capture;
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob || discardsAtCapture !== discards.current) return;
+      if (!blob || capture.discarded) return;
       const extension = blob.type.split("/").pop();
       const myFile = new File([blob], `capture.${extension}`, {
         type: blob.type,
@@ -125,7 +127,8 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   }, [open, cameraFacingMode]);
 
   const discardCapture = () => {
-    discards.current++;
+    if (pendingCapture.current) pendingCapture.current.discarded = true;
+    pendingCapture.current = null;
     setPreviewImage(null);
     onResetCapture();
     setPreview?.(false);
@@ -142,7 +145,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
       open={open}
       onOpenChange={(isOpen) => {
         // Escape or a press outside closes the camera, discarding its photo.
-        if (!isOpen) discards.current++;
+        if (!isOpen) discardCapture();
         onOpenChange(isOpen);
       }}
     >
@@ -301,6 +304,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="primary"
                     onClick={() => {
+                      pendingCapture.current = null;
                       onOpenChange(false);
                       setPreviewImage(null);
                       setPreview?.(false);

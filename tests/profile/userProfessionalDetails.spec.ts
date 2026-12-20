@@ -8,10 +8,10 @@ import { UserRead } from "@/types/user/user";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// Stop the route handlers before the page closes, so a handler still reading
-// a real response cannot fail the test after it ended.
+// Let route handlers still running finish before the page closes: guardRoute
+// ignores teardown errors, and any other error still fails the test.
 test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("saves professional details, preserves credential metadata and clears removed entries", async ({
