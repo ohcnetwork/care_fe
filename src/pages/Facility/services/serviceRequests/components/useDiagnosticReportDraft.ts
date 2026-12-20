@@ -30,6 +30,7 @@ export function useDiagnosticReportDraft(
     startTextSave,
     queueText,
     resultDraft,
+    hasConflict,
     editResults,
   } = useConclusionDraft(reportId, source);
   const observationDraft = resultDraft?.observations;
@@ -197,10 +198,8 @@ export function useDiagnosticReportDraft(
   return {
     observations,
     conclusion,
-    base:
-      draft?.base && draft.base !== fullReport?.modified_date
-        ? draft.base
-        : (resultDraft?.base ?? draft?.base),
+    base: draft?.base,
+    conflict: !!fullReport && hasConflict(fullReport.modified_date),
     resultsDirty: !!resultDraft?.observations,
     editedInWorkspace: draft?.source === "workspace",
     setConclusion: (text: string) => {

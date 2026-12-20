@@ -429,6 +429,9 @@ test.describe("Diagnostic report review", () => {
       })
       .click();
     report.status = "final";
+    report.modified_date = new Date(
+      Date.parse(report.modified_date) + 1000,
+    ).toISOString();
     const response = page.waitForResponse(fixture.reportUrl);
     await fixture.review
       .getByRole("button", {
@@ -443,6 +446,12 @@ test.describe("Diagnostic report review", () => {
     await expect(save).toHaveCount(0);
     await expect(conclusion).not.toBeEditable();
     await expect(conclusion).toHaveText("Unsubmitted entry draft");
+    await expect(
+      fixture.review.getByRole("alert").filter({ hasText: "Unsaved changes" }),
+    ).toContainText("Unsubmitted entry draft");
+    await expect(
+      fixture.review.getByText("Saved conclusion", { exact: true }),
+    ).toBeVisible();
     expect(listReport.status).toBe("preliminary");
     expect(report.status).toBe("final");
     expect(batchRequests).toBe(0);
@@ -899,10 +908,8 @@ test.describe("Diagnostic report review", () => {
     await expect(conclusion).toHaveText("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     expect(report.conclusion).toBe("Saved by another reviewer");
-    await fixture.review.getByText("View latest saved version").click();
-    await expect(
-      fixture.review.getByText("Saved by another reviewer", { exact: true }),
-    ).toBeVisible();
+    const save = fixture.entry.getByRole("button", { name: "Save Results" });
+    await expect(save).toBeDisabled();
     await expect(
       fixture.review.getByRole("button", {
         name: "Approve Results",
@@ -918,6 +925,7 @@ test.describe("Diagnostic report review", () => {
       .click();
     await expect(conclusion).toHaveText("Saved by another reviewer");
     await expect(entryConclusion).toHaveText("Saved by another reviewer");
+    await expect(save).toBeEnabled();
     await expect(
       fixture.review.getByRole("button", { name: "Use saved version" }),
     ).toHaveCount(0);
@@ -1684,6 +1692,70 @@ test("keeps optional observations local until Save Results", async ({
         },
       },
     ]);
+  });
+});
+
+test("resumes autosave on the accepted revision after a report conflict", async ({
+  page,
+}) => {
+  const report = createReport();
+  report.conclusion = "Original text";
+  const { editor, panel, fixture, canLeave } = await openReportPanel(
+    page,
+    report,
+  );
+  const original = report.modified_date;
+  const latest = new Date(Date.parse(original) + 1000).toISOString();
+  const writes: { conclusion: string; expected_modified_date: string }[] = [];
+  await expect(editor).toHaveText(report.conclusion);
+  await page.route(fixture.reportUrl, (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      if (writes.length === 1) {
+        report.conclusion = "Updated elsewhere";
+        report.modified_date = latest;
+        return route.fulfill({ status: 409, json: {} });
+      }
+      report.conclusion = body.conclusion;
+      report.modified_date = new Date(Date.parse(latest) + 1000).toISOString();
+    }
+    return route.fulfill({ json: report });
+  });
+
+  await test.step("Keep local work while the saved version has changed", async () => {
+    await editor.fill("Local draft");
+    const reload = panel.getByRole("button", { name: "Use saved version" });
+    await expect(reload).toBeVisible();
+    await expect(editor).toHaveText("Local draft");
+    await expect(
+      panel.getByRole("button", { name: "Save draft" }),
+    ).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Preview" })).toBeDisabled();
+    await reload.click();
+    const confirm = page.getByRole("alertdialog");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(editor).toHaveText("Local draft");
+    await expect.poll(canLeave).toBe(false);
+    await reload.click();
+    await confirm.getByRole("button", { name: /^Discard Changes/ }).click();
+    await expect(editor).toHaveText("Updated elsewhere");
+    await expect.poll(canLeave).toBe(true);
+    expect(writes).toHaveLength(1);
+  });
+
+  await test.step("Autosave a fresh edit without reopening the panel", async () => {
+    await editor.fill("Revised draft");
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[0]).toMatchObject({
+      conclusion: "Local draft",
+      expected_modified_date: original,
+    });
+    expect(writes[1]).toMatchObject({
+      conclusion: "Revised draft",
+      expected_modified_date: latest,
+    });
+    await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
   });
 });
 

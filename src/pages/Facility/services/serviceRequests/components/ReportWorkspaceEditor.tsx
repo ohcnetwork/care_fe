@@ -33,7 +33,10 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
   const form = useReportWorkspaceForm(props);
   const { report, isError, refetch, readOnly, draft, files, text, conflict } =
     form;
-  const actions = reportWorkspaceActions(form, !!controls.incoming);
+  const actions = reportWorkspaceActions(
+    form,
+    controls.incoming?.reportId === reportId,
+  );
   const save = useReportWorkspaceSave({
     report,
     reportId,
@@ -46,6 +49,8 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
   });
   function edit(value: string) {
     if (readOnly || !report) return;
+    // Retry a failed autosave on a fresh edit, never in a loop.
+    if (save.saveFailed) save.reset();
     draft.setConclusion(value);
   }
   if (isError)

@@ -1,5 +1,5 @@
 import { useIsMutating } from "@tanstack/react-query";
-import { ChevronRight, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,18 +10,13 @@ import {
   AlertTitle,
 } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { ReportConclusion } from "@/components/Common/ReportConclusion";
-import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
-
-import type { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
-import { ObservationStatus } from "@/types/emr/observation/observation";
+import {
+  DiagnosticReportStatus,
+  type DiagnosticReportRead,
+} from "@/types/emr/diagnosticReport/diagnosticReport";
 
 import { useConclusionDraft } from "./ReportConclusionDrafts";
 
@@ -32,51 +27,24 @@ interface ReportDraftConflictProps {
 /** Shown when the saved report moved on under an unsaved draft. */
 export function ReportDraftConflict({ report }: ReportDraftConflictProps) {
   const { t } = useTranslation();
-  const { draft, resultDraft, discard } = useConclusionDraft(
+  const { draft, hasConflict, discard } = useConclusionDraft(
     report.id,
     "results",
   );
   const [confirm, setConfirm] = useState(false);
   const saving = useIsMutating({ mutationKey: ["report-save", report.id] }) > 0;
-  const conflict =
-    (draft && draft.base !== report.modified_date) ||
-    (resultDraft?.observations && resultDraft.base !== report.modified_date);
-  if (!conflict) return null;
-  const results = (report.observations ?? []).filter(
-    (obs) => obs.status !== ObservationStatus.ENTERED_IN_ERROR,
-  );
+  if (!hasConflict(report.modified_date)) return null;
   return (
     <>
       <Alert variant="warning">
         <TriangleAlert />
         <AlertTitle>{t("report_draft_conflict")}</AlertTitle>
-        <AlertDescription>
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="group">
-                <ChevronRight
-                  data-icon="inline-start"
-                  className="transition-transform group-data-panel-open:rotate-90"
-                />
-                {t("report_draft_view_latest")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="mt-2 space-y-2 rounded-md border border-border bg-background p-3 text-foreground">
-              {results.length > 0 && (
-                <DiagnosticReportResultsTable observations={results} />
-              )}
-              {report.conclusion && (
-                <ReportConclusion
-                  reportId={report.id}
-                  content={report.conclusion}
-                />
-              )}
-              {!results.length && !report.conclusion && (
-                <p>{t("report_draft_saved_empty")}</p>
-              )}
-            </CollapsibleContent>
-          </Collapsible>
-        </AlertDescription>
+        {report.status === DiagnosticReportStatus.final && draft?.text && (
+          <AlertDescription>
+            <strong>{t("report_panel_unsaved_changes")}</strong>
+            <ReportConclusion reportId={report.id} content={draft.text} />
+          </AlertDescription>
+        )}
         <AlertAction>
           <Button
             variant="outline"
@@ -95,11 +63,9 @@ export function ReportDraftConflict({ report }: ReportDraftConflictProps) {
         title={t("report_draft_use_saved")}
         description={t("report_draft_discard_warning")}
         confirmText={t("discard_changes")}
+        variant="destructive"
         disabled={saving}
-        onConfirm={() => {
-          setConfirm(false);
-          discard();
-        }}
+        onConfirm={discard}
       />
     </>
   );

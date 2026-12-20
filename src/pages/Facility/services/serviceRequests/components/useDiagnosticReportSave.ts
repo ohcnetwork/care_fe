@@ -156,8 +156,7 @@ export function useDiagnosticReportSave({
         (result) => result.reference_id === "update-report",
       )?.data as DiagnosticReportRead | undefined;
       if (updated?.id === report.id && updated.modified_date) {
-        draft.saved(report.id, updated.conclusion ?? "", updated.modified_date);
-        queryClient.setQueryData(["diagnosticReport", report.id], updated);
+        draft.saved(updated);
       }
       toast.success(
         t(
@@ -192,11 +191,8 @@ export function useDiagnosticReportSave({
     fullReport.status === DiagnosticReportStatus.final;
 
   async function handleSubmit() {
-    if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
-    if (draft.base && draft.base !== fullReport.modified_date) {
-      toast.error(t("report_draft_conflict"));
+    if (isReadOnly || draft.conflict || queryClient.isMutating({ mutationKey }))
       return;
-    }
     try {
       const error = getReportValidationError(
         draft.observations,

@@ -68,12 +68,6 @@ export function useReportWorkspaceForm({
     !filesLoading &&
     !retryFiles &&
     inspectReportImages(text, reportId, files.results).missing;
-  // Autosave only edits made in this pane. A background refetch must never
-  // rebase an outstanding edit on another writer's revision.
-  const conflict =
-    (dirty || resultsDirty) &&
-    !!draft.base &&
-    draft.base !== report?.modified_date;
 
   return {
     report,
@@ -90,7 +84,7 @@ export function useReportWorkspaceForm({
     resultsDirty,
     results,
     missing,
-    conflict,
+    conflict: draft.conflict,
   };
 }
 

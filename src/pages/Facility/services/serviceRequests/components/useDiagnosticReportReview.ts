@@ -152,10 +152,8 @@ export function useDiagnosticReportReview({
 }: UseDiagnosticReportReviewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { draft, resultDraft, setConclusion, saved } = useConclusionDraft(
-    report.id,
-    "review",
-  );
+  const { draft, resultDraft, setConclusion, saved, hasConflict } =
+    useConclusionDraft(report.id, "review");
   const {
     data: fullReport,
     isPending: isLoadingReport,
@@ -185,12 +183,7 @@ export function useDiagnosticReportReview({
     }),
     onSuccess: (updatedReport: DiagnosticReportRead) => {
       toast.success(t("diagnostic_report_approved_successfully"));
-      queryClient.setQueryData(["diagnosticReport", report.id], updatedReport);
-      saved(
-        report.id,
-        updatedReport.conclusion ?? "",
-        updatedReport.modified_date,
-      );
+      saved(updatedReport);
       queryClient.invalidateQueries({
         queryKey: ["serviceRequest", facilityId, serviceRequestId],
       });
@@ -235,17 +228,13 @@ export function useDiagnosticReportReview({
     !disableEdit &&
     !isUpdatingReport &&
     !unsavedResults &&
-    (!draft || draft.base === fullReport.modified_date) &&
+    !hasConflict(fullReport.modified_date) &&
     verified &&
     hasContent;
 
   const onApprove = () => {
     if (!fullReport || !canApprove || queryClient.isMutating({ mutationKey }))
       return;
-    if (draft && draft.base !== fullReport.modified_date) {
-      toast.error(t("report_draft_conflict"));
-      return;
-    }
 
     updateDiagnosticReport({
       id: fullReport.id,

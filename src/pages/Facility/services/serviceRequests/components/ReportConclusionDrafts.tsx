@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
+import type { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import type { ObservationDefinitionRead } from "@/types/emr/observationDefinition/observationDefinition";
 
 import type { ObservationsByDefinition } from "./diagnosticReportFormTypes";
@@ -138,11 +139,22 @@ export function useConclusionDraft(id: string, source: Draft["source"]) {
   const client = useQueryClient();
   if (!context)
     throw new Error("Report drafts require the order's report workflow");
+  const draft = context.drafts[id];
+  const resultDraft = context.results[id];
   return {
-    draft: context.drafts[id],
-    resultDraft: context.results[id],
+    draft,
+    resultDraft,
+    hasConflict: (modified: string) =>
+      (!!draft && draft.base !== modified) ||
+      (!!resultDraft?.observations && resultDraft.base !== modified),
     editResults: (update: UpdateResults) => context.editResults(id, update),
-    saved: context.saved,
+    saved: (report: DiagnosticReportRead) => {
+      // A detail request started before this write may still contain the old text.
+      const queryKey = ["diagnosticReport", id];
+      void client.cancelQueries({ queryKey, exact: true });
+      client.setQueryData(queryKey, report);
+      context.saved(id, report.conclusion ?? "", report.modified_date);
+    },
     startTextSave: () => context.startTextSave(id),
     queueText: (text: string) => context.queueText(id, text),
     clearMatchingText: context.clearMatchingText,
