@@ -144,12 +144,28 @@ test.afterAll(async ({ request }) => {
         headers: getApiHeaders(),
       }),
     );
-    await read(
-      await request.put(`${getApiUrl()}/api/v1/tag_config/${id}/`, {
-        headers: getApiHeaders(),
-        data: { ...tag, status: "archived" },
-      }),
-    );
+    // Other workers archive their own tags at the same time, and Postgres
+    // can pick this update as a deadlock victim (500 "deadlock detected").
+    // The update is rolled back then, so sending it again is safe.
+    for (let attempt = 1; ; attempt++) {
+      const response = await request.put(
+        `${getApiUrl()}/api/v1/tag_config/${id}/`,
+        {
+          headers: getApiHeaders(),
+          data: { ...tag, status: "archived" },
+        },
+      );
+      if (
+        attempt < 5 &&
+        response.status() >= 500 &&
+        (await response.text()).includes("deadlock detected")
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+        continue;
+      }
+      await read(response);
+      break;
+    }
   }
 });
 

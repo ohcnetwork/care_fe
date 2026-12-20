@@ -543,6 +543,30 @@ export async function expectAndDismissToast(page: Page, text: string | RegExp) {
 }
 
 /**
+ * Closes every toast on screen and waits until they are gone.
+ *
+ * Toasts stack over the page (on a phone, over the top bar), and Playwright
+ * will not click an element that a toast covers. A real user closes them, so
+ * call this before clicking something a toast can sit on.
+ */
+export async function dismissToasts(page: Page): Promise<void> {
+  const closeButtons = page.getByRole("button", { name: "Close toast" });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const count = await closeButtons.count();
+    if (count === 0) return;
+    // The toast can auto-dismiss before the click lands; the count check
+    // below is the real postcondition.
+    await closeButtons
+      .first()
+      .click({ timeout: 2000 })
+      .catch(() => {});
+    // Sonner keeps a dismissed toast mounted through its exit animation;
+    // wait until it unmounts so the next pass does not click it again.
+    await expect.poll(() => closeButtons.count()).toBeLessThan(count);
+  }
+}
+
+/**
  * Gets a card element by its title
  * @param page - Playwright page object
  * @param title - Card title to search for (can be string or RegExp)

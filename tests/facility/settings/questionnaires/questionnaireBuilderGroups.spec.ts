@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createQuestionnaireAndOpenBuilder } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
+import { dismissToasts, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -16,6 +16,8 @@ async function importQuestions(page: Page, questions: object[]): Promise<void> {
   });
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expectToast(page, "Questionnaire Imported Successfully");
+  // The stacked toasts cover the builder; close them before going on.
+  await dismissToasts(page);
 }
 
 /** Selects a question in the builder tree nav. */
@@ -61,6 +63,8 @@ test.describe("Questionnaire v2 builder groups", () => {
     ]);
     await page.getByRole("button", { name: /^Save Changes/ }).click();
     await expectToast(page, "Questionnaire updated successfully");
+    // The toasts stack over the preview's "Add Another" button.
+    await dismissToasts(page);
     await page.getByRole("button", { name: "Preview", exact: true }).click();
     const canvas = page.getByRole("region", { name: "Form canvas" });
     await canvas

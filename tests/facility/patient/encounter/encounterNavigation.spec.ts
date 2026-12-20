@@ -4,6 +4,7 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { navigateInApp } from "tests/helper/history";
 import { createTestPatient } from "tests/helper/patient";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { dismissToasts } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
@@ -413,6 +414,15 @@ test.describe("Encounter navigation", () => {
         await page.goto(
           `${patientPath}/encounter/${primaryEncounterId}/updates`,
         );
+        // The failed load raises an error toast, which on a phone sits over
+        // the Back button. Close it, as a user would.
+        await expect(
+          page
+            .locator("li[data-sonner-toast]")
+            .filter({ hasText: "Server error" })
+            .first(),
+        ).toBeVisible();
+        await dismissToasts(page);
         // No sidebar or header on this route, so Back is the only way out.
         await page.getByRole("button", { name: "Back", exact: true }).click();
         await expect(page).toHaveURL((url) => url.pathname === patientPath);
