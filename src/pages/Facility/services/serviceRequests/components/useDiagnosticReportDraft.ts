@@ -30,7 +30,6 @@ export function useDiagnosticReportDraft(
     startTextSave,
     queueText,
     resultDraft,
-    hasConflict,
     editResults,
   } = useConclusionDraft(reportId, source);
   const observationDraft = resultDraft?.observations;
@@ -40,7 +39,6 @@ export function useDiagnosticReportDraft(
   ) {
     if (!fullReport) return;
     editResults((previous) => ({
-      base: previous?.base ?? draft?.base ?? fullReport.modified_date,
       observations: previous?.observations ?? null,
       addedDefinitions: update(previous?.addedDefinitions ?? []),
     }));
@@ -59,7 +57,6 @@ export function useDiagnosticReportDraft(
   ) {
     if (!fullReport) return;
     editResults((previous) => ({
-      base: previous?.base ?? draft?.base ?? fullReport.modified_date,
       observations: update(
         previous?.observations ?? getReportObservations(fullReport),
       ),
@@ -198,17 +195,10 @@ export function useDiagnosticReportDraft(
   return {
     observations,
     conclusion,
-    base: draft?.base,
-    conflict: !!fullReport && hasConflict(fullReport.modified_date),
     resultsDirty: !!resultDraft?.observations,
     editedInWorkspace: draft?.source === "workspace",
     setConclusion: (text: string) => {
-      if (fullReport)
-        setConclusion(
-          text,
-          fullReport.modified_date,
-          fullReport.conclusion ?? "",
-        );
+      if (fullReport) setConclusion(text, fullReport.conclusion ?? "");
     },
     saved,
     clearMatchingText,

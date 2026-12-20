@@ -30,7 +30,7 @@ export function ReportWorkspaceActions({
 }: ReportWorkspaceActionsProps) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState(false);
-  const { dirty, resultsDirty, missing, conflict, resultSave, readOnly } = form;
+  const { dirty, resultsDirty, missing, resultSave, readOnly } = form;
   const { saveDraft, canSave, saving, saveFailed } = save;
   const ready = actions.canPreview && !saving;
   const showSaveError = saveFailed && dirty;
@@ -63,7 +63,7 @@ export function ReportWorkspaceActions({
             </AlertAction>
           </Alert>
         )}
-        {!conflict && (showSaveError || missing) && (
+        {(showSaveError || missing) && (
           <Alert variant="destructive">
             <CircleAlert />
             <AlertTitle>

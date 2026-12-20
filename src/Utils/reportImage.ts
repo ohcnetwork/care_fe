@@ -76,10 +76,18 @@ export function reportImageBlocks(markdown: string | Token[]) {
   });
 }
 
-export function referencedReportImages(markdown: string | Token[]): string[] {
+function reportImageIds(markdown: string | Token[]): string[] {
   return reportImageBlocks(markdown).flatMap(({ images }) =>
     images.map(({ layout }) => layout.fileId),
   );
+}
+
+// A draft can end in an open code fence. Parse each version independently
+// so unfinished Markdown cannot hide attachments in the saved report.
+export function referencedReportImages(draft: string, saved?: string | null) {
+  const ids = reportImageIds(draft);
+  if (saved && saved !== draft) ids.push(...reportImageIds(saved));
+  return [...new Set(ids)];
 }
 
 /** An uploaded, unarchived attachment of this diagnostic report. */
@@ -113,16 +121,12 @@ export function inspectReportImages(
   files: FileReadMinimal[],
 ) {
   const tokens = richTextMarkdown.parse(text, {});
-  const ids = referencedReportImages(tokens);
-  // Compare all image destinations with the subset in supported rows. Text
-  // such as a caption or a code example can contain the scheme literally.
+  const ids = reportImageIds(tokens);
+  // Every image must belong to a supported row, including images pasted
+  // from other editors. Captions, prose and code do not count as images.
   const references = tokens
     .flatMap((token) => token.children ?? [])
-    .filter(
-      (child) =>
-        child.type === "image" &&
-        /^care-report-image:/i.test(String(child.attrGet("src") ?? "")),
-    );
+    .filter((child) => child.type === "image");
   const uniqueIds = [...new Set(ids)];
   const available = new Set(
     files

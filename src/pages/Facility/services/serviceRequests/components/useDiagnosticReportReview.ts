@@ -152,8 +152,10 @@ export function useDiagnosticReportReview({
 }: UseDiagnosticReportReviewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { draft, resultDraft, setConclusion, saved, hasConflict } =
-    useConclusionDraft(report.id, "review");
+  const { draft, resultDraft, setConclusion, saved } = useConclusionDraft(
+    report.id,
+    "review",
+  );
   const {
     data: fullReport,
     isPending: isLoadingReport,
@@ -174,7 +176,7 @@ export function useDiagnosticReportReview({
   const mutationKey = ["report-save", report.id];
   const isUpdatingReport = useIsMutating({ mutationKey }) > 0;
   const { mutate: updateDiagnosticReport } = useMutation({
-    mutationKey,
+    mutationKey: [...mutationKey, "approve"],
     mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
       pathParams: {
         patient_external_id: patientId,
@@ -228,7 +230,6 @@ export function useDiagnosticReportReview({
     !disableEdit &&
     !isUpdatingReport &&
     !unsavedResults &&
-    !hasConflict(fullReport.modified_date) &&
     verified &&
     hasContent;
 
@@ -243,7 +244,6 @@ export function useDiagnosticReportReview({
       code: fullReport.code,
       note: fullReport.note,
       conclusion,
-      expected_modified_date: fullReport.modified_date,
     });
   };
 
@@ -257,12 +257,7 @@ export function useDiagnosticReportReview({
     isUpdatingReport,
     conclusion,
     onConclusionChange: (text: string) => {
-      if (fullReport)
-        setConclusion(
-          text,
-          fullReport.modified_date,
-          fullReport.conclusion ?? "",
-        );
+      if (fullReport) setConclusion(text, fullReport.conclusion ?? "");
     },
     unsavedResults,
     missingImages,

@@ -63,7 +63,6 @@ export interface DiagnosticReportUpdate extends Omit<
   "id"
 > {
   id: string;
-  expected_modified_date?: string;
 }
 
 export interface DiagnosticReportRead extends Omit<DiagnosticReportBase, "id"> {

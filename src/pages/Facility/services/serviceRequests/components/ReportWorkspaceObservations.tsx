@@ -23,7 +23,7 @@ export function ReportWorkspaceObservations({
   observationDefinitions,
 }: ReportWorkspaceObservationsProps) {
   const { t } = useTranslation();
-  const { readOnly, resultsDirty, results, draft, resultSave, conflict } = form;
+  const { readOnly, resultsDirty, results, draft, resultSave } = form;
   if (readOnly) {
     return results.length ? (
       <DiagnosticReportResultsTable observations={results} />
@@ -39,7 +39,7 @@ export function ReportWorkspaceObservations({
         facilityId={facilityId}
         observationDefinitions={observationDefinitions}
         draft={draft}
-        isReadOnly={resultSave.isReadOnly || conflict}
+        isReadOnly={resultSave.isReadOnly}
       />
       {resultsDirty && (
         <div className="flex items-center justify-between gap-2">

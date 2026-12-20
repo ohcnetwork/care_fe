@@ -450,6 +450,35 @@ test.describe("report images", () => {
   const attachment = (page: Page) =>
     page.getByRole("button", { name: "Frontal view" });
 
+  test("preserves literal brackets in captions after reopening", async ({
+    page,
+  }) => {
+    await open(page, "report&md=" + encodeURIComponent(image));
+    const caption = page.getByRole("textbox", { name: "Image caption" });
+    await caption.fill("AP [supine]");
+    const saved = image.replace("Frontal view", "AP \\[supine\\]");
+    await expect(value(page)).toHaveText(saved);
+    await open(page, "report&md=" + encodeURIComponent(saved));
+    await expect(caption).toHaveValue("AP [supine]");
+  });
+
+  test("can keep a pending image as an attachment in plain text mode", async ({
+    page,
+  }) => {
+    const text = "Findings\n\n    12 mm x 13 mm";
+    await page.goto(
+      "/__rich-text-test/index.html?report&pending&md=" +
+        encodeURIComponent(text),
+    );
+    const keep = page.getByRole("button", {
+      name: "Keep image as attachment only",
+    });
+    await keep.click();
+    await expect(keep).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Note" })).toHaveValue(text);
+    await expect(value(page)).toHaveText(text);
+  });
+
   test("preserves reference links across figures and suppresses external images", async ({
     page,
   }) => {

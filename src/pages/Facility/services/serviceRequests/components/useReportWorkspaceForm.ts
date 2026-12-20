@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 
 import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
@@ -31,8 +31,12 @@ export function useReportWorkspaceForm({
       pathParams: { patient_external_id: patientId, external_id: reportId },
     }),
   });
+  const approving =
+    useIsMutating({ mutationKey: ["report-save", reportId, "approve"] }) > 0;
   const readOnly =
-    disableEdit || report?.status !== DiagnosticReportStatus.preliminary;
+    disableEdit ||
+    approving ||
+    report?.status !== DiagnosticReportStatus.preliminary;
   const draft = useDiagnosticReportDraft(
     reportId,
     report,
@@ -84,7 +88,6 @@ export function useReportWorkspaceForm({
     resultsDirty,
     results,
     missing,
-    conflict: draft.conflict,
   };
 }
 
@@ -95,9 +98,8 @@ export function reportWorkspaceActions(
   form: ReportWorkspaceForm,
   incoming: boolean,
 ) {
-  const { dirty, resultsDirty, missing, conflict, resultSave } = form;
-  const blocked =
-    form.filesLoading || !!form.retryFiles || missing || conflict || incoming;
+  const { dirty, resultsDirty, missing, resultSave } = form;
+  const blocked = form.filesLoading || !!form.retryFiles || missing || incoming;
   const hasChanges = dirty || resultsDirty;
   return {
     hasChanges,

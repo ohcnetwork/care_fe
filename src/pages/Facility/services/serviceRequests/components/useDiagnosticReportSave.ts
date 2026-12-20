@@ -72,23 +72,7 @@ function buildSaveRequests(
   observations: ObservationUpsertRequest[],
 ) {
   const pathParams = { patient_external_id: patientId, external_id: report.id };
-  // Check the revision before any observation writes in this atomic batch.
-  const requests: BatchRequestObject[] = [
-    {
-      api: diagnosticReportApi.updateDiagnosticReport,
-      referenceId: "update-report",
-      pathParams,
-      body: {
-        id: report.id,
-        status: report.status,
-        category: report.category,
-        code: report.code,
-        note: report.note,
-        conclusion,
-        expected_modified_date: report.modified_date,
-      },
-    },
-  ];
+  const requests: BatchRequestObject[] = [];
   if (observations.length > 0) {
     requests.push({
       api: observationApi.upsertObservations,
@@ -97,6 +81,19 @@ function buildSaveRequests(
       body: { observations },
     });
   }
+  requests.push({
+    api: diagnosticReportApi.updateDiagnosticReport,
+    referenceId: "update-report",
+    pathParams,
+    body: {
+      id: report.id,
+      status: report.status,
+      category: report.category,
+      code: report.code,
+      note: report.note,
+      conclusion,
+    },
+  });
   return requests;
 }
 
@@ -150,12 +147,11 @@ export function useDiagnosticReportSave({
     // subsequent render can replace the hook's onSuccess callback.
     onMutate: () => draft.resetObservations,
     onSuccess: async ({ results }, _requests, resetSubmittedObservations) => {
-      // The viewer can still be editing while Save Results is in flight.
-      // Acknowledge the submitted revision, never the next refetch.
+      // The report update runs last so its response includes the saved observations.
       const updated = results.find(
         (result) => result.reference_id === "update-report",
       )?.data as DiagnosticReportRead | undefined;
-      if (updated?.id === report.id && updated.modified_date) {
+      if (updated?.id === report.id) {
         draft.saved(updated);
       }
       toast.success(
@@ -191,8 +187,7 @@ export function useDiagnosticReportSave({
     fullReport.status === DiagnosticReportStatus.final;
 
   async function handleSubmit() {
-    if (isReadOnly || draft.conflict || queryClient.isMutating({ mutationKey }))
-      return;
+    if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
     try {
       const error = getReportValidationError(
         draft.observations,
@@ -225,10 +220,6 @@ export function useDiagnosticReportSave({
         queryClient.isMutating({ mutationKey })
       )
         return;
-      if (currentReport.modified_date !== fullReport.modified_date) {
-        toast.error(t("report_draft_conflict"));
-        return;
-      }
       saveReport(
         buildSaveRequests(
           patientId,

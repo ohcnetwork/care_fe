@@ -9,7 +9,6 @@ import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 
 import type { ReportWorkspaceEditorProps } from "./diagnosticReportFormTypes";
-import { ReportDraftConflict } from "./ReportDraftConflict";
 import { ReportWorkspaceActions } from "./ReportWorkspaceActions";
 import { ReportWorkspaceHeader } from "./ReportWorkspaceHeader";
 import { ReportWorkspaceObservations } from "./ReportWorkspaceObservations";
@@ -96,7 +95,6 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
         readOnly={readOnly}
       />
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3">
-        <ReportDraftConflict report={report} />
         {report.service_request?.note && (
           <p className="whitespace-pre-wrap rounded-md bg-muted p-2 text-sm">
             {report.service_request.note}

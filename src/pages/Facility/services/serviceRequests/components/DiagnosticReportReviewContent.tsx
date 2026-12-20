@@ -22,8 +22,6 @@ import { FileReadMinimal } from "@/types/files/file";
 
 import { referencedReportImages } from "@/Utils/reportImage";
 
-import { ReportDraftConflict } from "./ReportDraftConflict";
-
 interface DiagnosticReportReviewContentProps {
   report: DiagnosticReportRead;
   observations: ObservationRead[];
@@ -56,13 +54,14 @@ export function DiagnosticReportReviewContent({
   onApprove,
 }: DiagnosticReportReviewContentProps) {
   const { t } = useTranslation();
-  const [showApproveDialog, setShowApproveDialog] = useState(false);
+  // A refresh that replaces the displayed report closes its confirmation.
+  const [reportToApprove, setReportToApprove] =
+    useState<DiagnosticReportRead | null>(null);
   const isFinal = report.status === DiagnosticReportStatus.final;
   const displayedConclusion = isFinal ? report.conclusion || "" : conclusion;
 
   return (
     <div className="space-y-3">
-      <ReportDraftConflict report={report} />
       {observations.length === 0 && (
         <EmptyState
           title={t("no_observations_entered")}
@@ -94,7 +93,8 @@ export function DiagnosticReportReviewContent({
             associatingId={report.id}
             canEdit={!disableEdit && !isFinal}
             protectedFileIds={referencedReportImages(
-              displayedConclusion + "\n\n" + (report.conclusion ?? ""),
+              displayedConclusion,
+              report.conclusion,
             )}
           />
         </div>
@@ -151,14 +151,14 @@ export function DiagnosticReportReviewContent({
               variant="primary"
               disabled={!canApprove}
               className="gap-2"
-              onClick={() => setShowApproveDialog(true)}
+              onClick={() => setReportToApprove(report)}
             >
               <Check className="size-4" />
               {t("approve_results")}
             </Button>
             <ConfirmActionDialog
-              open={showApproveDialog}
-              onOpenChange={setShowApproveDialog}
+              open={reportToApprove === report}
+              onOpenChange={(open) => setReportToApprove(open ? report : null)}
               title={t("confirm")}
               description={t("are_you_sure_want_to_approve_diagnostic_report")}
               confirmText={t("approve")}

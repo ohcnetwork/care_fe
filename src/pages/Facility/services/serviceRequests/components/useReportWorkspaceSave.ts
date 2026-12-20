@@ -54,8 +54,7 @@ export function useReportWorkspaceSave({
     mutationFn: async (payload: DiagnosticReportUpdate) => {
       const queue = draft.startTextSave();
       try {
-        // Keep one mutation lock, even across repeated switches. Each PUT
-        // uses the revision returned by the preceding successful write.
+        // Serialize pending edits even when the user switches reports.
         let request = payload;
         while (true) {
           const saved = await updateReport(request);
@@ -74,7 +73,6 @@ export function useReportWorkspaceSave({
             code: saved.code,
             note: saved.note,
             conclusion: next,
-            expected_modified_date: saved.modified_date,
           };
         }
       } finally {
@@ -119,7 +117,6 @@ export function useReportWorkspaceSave({
       code: report.code,
       note: report.note,
       conclusion: text,
-      expected_modified_date: draft.base ?? report.modified_date,
     });
   };
   const autosave = canSave && draft.editedInWorkspace && !saveFailed;

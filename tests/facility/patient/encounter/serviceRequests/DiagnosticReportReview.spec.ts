@@ -429,9 +429,6 @@ test.describe("Diagnostic report review", () => {
       })
       .click();
     report.status = "final";
-    report.modified_date = new Date(
-      Date.parse(report.modified_date) + 1000,
-    ).toISOString();
     const response = page.waitForResponse(fixture.reportUrl);
     await fixture.review
       .getByRole("button", {
@@ -446,9 +443,6 @@ test.describe("Diagnostic report review", () => {
     await expect(save).toHaveCount(0);
     await expect(conclusion).not.toBeEditable();
     await expect(conclusion).toHaveText("Unsubmitted entry draft");
-    await expect(
-      fixture.review.getByRole("alert").filter({ hasText: "Unsaved changes" }),
-    ).toContainText("Unsubmitted entry draft");
     await expect(
       fixture.review.getByText("Saved conclusion", { exact: true }),
     ).toBeVisible();
@@ -714,7 +708,9 @@ test.describe("Diagnostic report review", () => {
     });
   });
 
-  test("locks Results while approval is in progress", async ({ page }) => {
+  test("locks Results and the report panel while approval is in progress", async ({
+    page,
+  }) => {
     const report = createReport();
     report.conclusion = "Saved conclusion";
     const fixture = await mockReviewPage(page, report);
@@ -767,6 +763,20 @@ test.describe("Diagnostic report review", () => {
         ).toBeDisabled();
         await expect(conclusion).not.toBeEditable();
         await expect(conclusion).toHaveText(report.conclusion);
+        await page.getByRole("button", { name: "Open report panel" }).click();
+        const panel = page.getByRole("dialog", {
+          name: report.encounter.patient.name,
+        });
+        await expect(
+          panel.getByText(report.conclusion, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          panel.getByRole("textbox", { name: "Report", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("button", { name: "Add observation" }),
+        ).toHaveCount(0);
+        await page.keyboard.press("Escape");
       });
     } finally {
       releaseApproval();
@@ -888,9 +898,6 @@ test.describe("Diagnostic report review", () => {
     await conclusion.fill("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     report.conclusion = "Saved by another reviewer";
-    report.modified_date = new Date(
-      Date.parse(report.modified_date) + 1000,
-    ).toISOString();
     await fixture.review
       .getByRole("button", {
         name: `Collapse ${report.code.display}`,
@@ -908,33 +915,6 @@ test.describe("Diagnostic report review", () => {
     await expect(conclusion).toHaveText("Unsaved review draft");
     await expect(entryConclusion).toHaveText("Unsaved review draft");
     expect(report.conclusion).toBe("Saved by another reviewer");
-    const save = fixture.entry.getByRole("button", { name: "Save Results" });
-    await expect(save).toBeDisabled();
-    await expect(
-      fixture.review.getByRole("button", {
-        name: "Approve Results",
-        exact: true,
-      }),
-    ).toBeDisabled();
-    await fixture.review
-      .getByRole("button", { name: "Use saved version", exact: true })
-      .click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /^Discard Changes/ })
-      .click();
-    await expect(conclusion).toHaveText("Saved by another reviewer");
-    await expect(entryConclusion).toHaveText("Saved by another reviewer");
-    await expect(save).toBeEnabled();
-    await expect(
-      fixture.review.getByRole("button", { name: "Use saved version" }),
-    ).toHaveCount(0);
-    await expect(
-      fixture.review.getByRole("button", {
-        name: "Approve Results",
-        exact: true,
-      }),
-    ).toBeEnabled();
   });
 
   test("keeps mobile formatting within the card and preserves the draft through its menus", async ({
@@ -1222,10 +1202,13 @@ test("opens the native report panel and saves a preliminary draft without an ext
     await dialog
       .getByRole("textbox", { name: "Report", exact: true })
       .fill(text);
-    expect((await saved).postDataJSON()).toMatchObject({
+    expect((await saved).postDataJSON()).toEqual({
+      id: report.id,
+      category: report.category,
+      code: report.code,
+      note: report.note,
       conclusion: text,
       status: "preliminary",
-      expected_modified_date: report.modified_date,
     });
     await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -1326,8 +1309,7 @@ async function openReportPanel(
 
 for (const { title, editOnReturn, expectedWrites } of [
   {
-    title:
-      "saves newer panel text against the acknowledged revision after switching reports",
+    title: "saves newer panel text after switching reports",
     editOnReturn: null,
     expectedWrites: ["First edit", "Latest edit"],
   },
@@ -1356,22 +1338,17 @@ for (const { title, editOnReturn, expectedWrites } of [
       report,
       [second],
     );
-    const firstRevision = report.modified_date;
-    const nextRevision = new Date(
-      Date.parse(firstRevision) + 1000,
-    ).toISOString();
     let finish = () => {};
     const pending = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    const writes: { conclusion: string; expected_modified_date: string }[] = [];
+    const writes: { conclusion: string }[] = [];
     await page.route(fixture.reportUrl, async (route) => {
       if (route.request().method() !== "PUT") return route.fallback();
       const payload = route.request().postDataJSON();
       writes.push(payload);
       if (writes.length === 1) await pending;
       report.conclusion = payload.conclusion;
-      report.modified_date = nextRevision;
       await route.fulfill({ json: report });
     });
 
@@ -1416,13 +1393,8 @@ for (const { title, editOnReturn, expectedWrites } of [
         await expect(editor).toHaveText(expectedText);
         await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
         expect(writes).toEqual(
-          expectedWrites.map((conclusion, index) =>
-            expect.objectContaining({
-              id: report.id,
-              conclusion,
-              expected_modified_date:
-                index === 0 ? firstRevision : nextRevision,
-            }),
+          expectedWrites.map((conclusion) =>
+            expect.objectContaining({ id: report.id, conclusion }),
           ),
         );
       });
@@ -1535,14 +1507,14 @@ test("keeps optional observations local until Save Results", async ({
           json: {
             results: [
               {
-                reference_id: "update-report",
-                status_code: 200,
-                data: { ...report, conclusion: text },
-              },
-              {
                 reference_id: "upsert-observations",
                 status_code: 200,
                 data: {},
+              },
+              {
+                reference_id: "update-report",
+                status_code: 200,
+                data: { ...report, conclusion: text },
               },
             ],
           },
@@ -1569,7 +1541,6 @@ test("keeps optional observations local until Save Results", async ({
     const saved = page.waitForRequest(batchUrl);
     await panel.getByRole("button", { name: "Save Results" }).click();
     expect((await saved).postDataJSON().requests).toMatchObject([
-      { reference_id: "update-report", body: { conclusion: text } },
       {
         reference_id: "upsert-observations",
         body: {
@@ -1581,71 +1552,8 @@ test("keeps optional observations local until Save Results", async ({
           ],
         },
       },
+      { reference_id: "update-report", body: { conclusion: text } },
     ]);
-  });
-});
-
-test("resumes autosave on the accepted revision after a report conflict", async ({
-  page,
-}) => {
-  const report = createReport();
-  report.conclusion = "Original text";
-  const { editor, panel, fixture, canLeave } = await openReportPanel(
-    page,
-    report,
-  );
-  const original = report.modified_date;
-  const latest = new Date(Date.parse(original) + 1000).toISOString();
-  const writes: { conclusion: string; expected_modified_date: string }[] = [];
-  await expect(editor).toHaveText(report.conclusion);
-  await page.route(fixture.reportUrl, (route) => {
-    if (route.request().method() === "PUT") {
-      const body = route.request().postDataJSON();
-      writes.push(body);
-      if (writes.length === 1) {
-        report.conclusion = "Updated elsewhere";
-        report.modified_date = latest;
-        return route.fulfill({ status: 409, json: {} });
-      }
-      report.conclusion = body.conclusion;
-      report.modified_date = new Date(Date.parse(latest) + 1000).toISOString();
-    }
-    return route.fulfill({ json: report });
-  });
-
-  await test.step("Keep local work while the saved version has changed", async () => {
-    await editor.fill("Local draft");
-    const reload = panel.getByRole("button", { name: "Use saved version" });
-    await expect(reload).toBeVisible();
-    await expect(editor).toHaveText("Local draft");
-    await expect(
-      panel.getByRole("button", { name: "Save draft" }),
-    ).toBeDisabled();
-    await expect(panel.getByRole("button", { name: "Preview" })).toBeDisabled();
-    await reload.click();
-    const confirm = page.getByRole("alertdialog");
-    await confirm.getByRole("button", { name: "Cancel" }).click();
-    await expect(editor).toHaveText("Local draft");
-    await expect.poll(canLeave).toBe(false);
-    await reload.click();
-    await confirm.getByRole("button", { name: /^Discard Changes/ }).click();
-    await expect(editor).toHaveText("Updated elsewhere");
-    await expect.poll(canLeave).toBe(true);
-    expect(writes).toHaveLength(1);
-  });
-
-  await test.step("Autosave a fresh edit without reopening the panel", async () => {
-    await editor.fill("Revised draft");
-    await expect.poll(() => writes.length).toBe(2);
-    expect(writes[0]).toMatchObject({
-      conclusion: "Local draft",
-      expected_modified_date: original,
-    });
-    expect(writes[1]).toMatchObject({
-      conclusion: "Revised draft",
-      expected_modified_date: latest,
-    });
-    await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
   });
 });
 

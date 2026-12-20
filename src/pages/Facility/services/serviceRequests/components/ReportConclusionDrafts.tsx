@@ -14,7 +14,6 @@ import type { ObservationDefinitionRead } from "@/types/emr/observationDefinitio
 import type { ObservationsByDefinition } from "./diagnosticReportFormTypes";
 
 interface ResultDraft {
-  base: string;
   observations: ObservationsByDefinition | null;
   addedDefinitions: ObservationDefinitionRead[];
 }
@@ -24,7 +23,6 @@ type UpdateResults = (current?: ResultDraft) => ResultDraft | undefined;
 interface Draft {
   text: string;
   source: "results" | "review" | "workspace";
-  base: string;
 }
 type Drafts = Record<string, Draft | undefined>;
 
@@ -41,7 +39,6 @@ interface DraftContextValue {
   startTextSave: (id: string) => PendingTextSave;
   queueText: (id: string, text?: string) => void;
   clearMatchingText: (id: string, text: string) => void;
-  saved: (id: string, text: string, modified: string) => void;
   write: (id: string, value?: Draft) => void;
 }
 
@@ -86,12 +83,7 @@ export function ReportConclusionDrafts({
     }
     function write(id: string, value?: Draft) {
       queueText(id);
-      // A refetch or an edit in a different pane cannot advance the revision.
-      // Only a successful write of our own can do that.
-      setDrafts((current) => ({
-        ...current,
-        [id]: value && { ...value, base: current[id]?.base ?? value.base },
-      }));
+      setDrafts((current) => ({ ...current, [id]: value }));
     }
     function clearMatchingText(id: string, text: string) {
       // A failed save may have been undone while the write was in flight.
@@ -100,28 +92,9 @@ export function ReportConclusionDrafts({
         current[id]?.text === text ? { ...current, [id]: undefined } : current,
       );
     }
-    function saved(id: string, text: string, modified: string) {
-      // A text autosave can finish while the clinician starts entering results.
-      setResults((current) => {
-        const edits = current[id];
-        return edits
-          ? { ...current, [id]: { ...edits, base: modified } }
-          : current;
-      });
-      setDrafts((current) => {
-        const draft = current[id];
-        if (!draft) return current;
-        // Keep typing during a save. Only release the exact text acknowledged by CARE.
-        return {
-          ...current,
-          [id]: draft.text === text ? undefined : { ...draft, base: modified },
-        };
-      });
-    }
     return {
       drafts,
       write,
-      saved,
       clearMatchingText,
       results,
       editResults,
@@ -144,30 +117,23 @@ export function useConclusionDraft(id: string, source: Draft["source"]) {
   return {
     draft,
     resultDraft,
-    hasConflict: (modified: string) =>
-      (!!draft && draft.base !== modified) ||
-      (!!resultDraft?.observations && resultDraft.base !== modified),
     editResults: (update: UpdateResults) => context.editResults(id, update),
     saved: (report: DiagnosticReportRead) => {
       // A detail request started before this write may still contain the old text.
       const queryKey = ["diagnosticReport", id];
       void client.cancelQueries({ queryKey, exact: true });
       client.setQueryData(queryKey, report);
-      context.saved(id, report.conclusion ?? "", report.modified_date);
+      context.clearMatchingText(id, report.conclusion ?? "");
     },
     startTextSave: () => context.startTextSave(id),
     queueText: (text: string) => context.queueText(id, text),
     clearMatchingText: context.clearMatchingText,
-    discard: () => {
-      context.write(id);
-      context.editResults(id, () => undefined);
-    },
-    setConclusion: (text: string, base: string, persisted: string) => {
+    setConclusion: (text: string, persisted: string) => {
       // Keep an undo during a save until the server confirms which text won.
       const reverted =
         text === persisted &&
         !client.isMutating({ mutationKey: ["report-save", id] });
-      context.write(id, reverted ? undefined : { text, source, base });
+      context.write(id, reverted ? undefined : { text, source });
     },
   };
 }
