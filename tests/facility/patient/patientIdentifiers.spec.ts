@@ -28,10 +28,10 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// Let route handlers still running finish before the page closes: guardRoute
-// ignores teardown errors, and any other error still fails the test.
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
 test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "wait" });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 /**

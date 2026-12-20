@@ -53,10 +53,10 @@ async function chooseDepartmentUnit(page: Page, name: string) {
   await page.getByRole("option").filter({ hasText: name }).click();
 }
 
-// Let route handlers still running finish before the page closes: guardRoute
-// ignores teardown errors, and any other error still fails the test.
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
 test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "wait" });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test.describe("Send a referral", () => {
