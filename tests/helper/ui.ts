@@ -520,7 +520,11 @@ export async function expectToast(
   options: { timeout?: number } = {},
 ) {
   const toaster = page.locator(".toaster.group");
-  await expect(toaster.getByText(text)).toBeVisible(options);
+  // The same action twice in a test shows the same toast twice, and the first
+  // one is still on screen (4s) when the second appears. Either one proves
+  // the toast was shown, so don't fail strict mode on the pair. To assert a
+  // repeat's own toast, use expectAndDismissToast for the first one.
+  await expect(toaster.getByText(text).first()).toBeVisible(options);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
 
 const assets = new Map<
@@ -68,6 +68,18 @@ async function closeMenu(page: Page) {
   );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
+}
+/** Opens a toolbar menu, once the last one is gone. A menu that is still
+ *  closing (or the focus that returns to the note after it) can swallow the
+ *  click, or close the new menu at once; so retry the click until a menu is
+ *  open, and never click the trigger of a menu that is open already. */
+async function openMenu(page: Page, trigger: Locator) {
+  const open = page.locator('[role="menu"][data-open]');
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(async () => {
+    if ((await open.count()) === 0) await trigger.click();
+    await expect(open).toHaveCount(1, { timeout: 1000 });
+  }).toPass();
 }
 /** Lexical draws a checklist item as an li with the checkbox role. */
 const CHECK_ITEM = 'li[role="checkbox"]';
@@ -145,9 +157,10 @@ test("on a phone, one row: text style with lists, and formatting, in two menus",
   const style = styleMenu(page);
   const formatting = control(page, "Formatting");
   const choose = async (menu: typeof style, name: string) => {
-    await menu.click();
+    await openMenu(page, menu);
     await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
-    // Focus goes back to the note.
+    // The menu closes, and focus goes back to the note.
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(content(page)).toBeFocused();
   };
   await expect(style).toHaveAccessibleName("Text style, Paragraph");
@@ -155,7 +168,7 @@ test("on a phone, one row: text style with lists, and formatting, in two menus",
   await page.keyboard.type("Twice daily");
   await page.keyboard.press("Shift+Home");
 
-  await formatting.click();
+  await openMenu(page, formatting);
   await expect(page.getByRole("menuitemcheckbox")).toHaveText([
     "Bold",
     "Italic",
@@ -166,7 +179,7 @@ test("on a phone, one row: text style with lists, and formatting, in two menus",
   await choose(formatting, "Bold");
   await expect(content(page).locator("strong")).toHaveText("Twice daily");
 
-  await style.click();
+  await openMenu(page, style);
   await expect(page.getByRole("menuitemcheckbox")).toHaveText([
     "Paragraph",
     "Quote",
@@ -188,7 +201,7 @@ test("on a phone, one row: text style with lists, and formatting, in two menus",
   await choose(style, "Numbered list");
   await expect(content(page).locator("ol > li")).toHaveText("Twice daily");
   await expect(style).toHaveAccessibleName("Text style, Numbered list");
-  await style.click();
+  await openMenu(page, style);
   await expect(
     page.getByRole("menuitemcheckbox", { checked: true }),
   ).toHaveText("Numbered list");
@@ -396,10 +409,11 @@ test("the placeholder starts where the caret does, in any style", async ({
   await expectAligned();
 
   for (const style of ["Quote", "Heading 2"]) {
-    await styleMenu(page).click();
+    await openMenu(page, styleMenu(page));
     await page
       .getByRole("menuitemcheckbox", { name: style, exact: true })
       .click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(content(page)).toBeFocused();
     await expect(line).toHaveCount(1);
     await expectAligned();
@@ -458,11 +472,12 @@ test("the text style shows a glyph, and its list each glyph with its name", asyn
   await content(page).click();
   await page.keyboard.type("Keep warm");
   const pick = async (name: string) => {
-    await style.click();
+    await openMenu(page, style);
     await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
   };
 
-  await style.click();
+  await openMenu(page, style);
   // The same CareUI menu as the phone toolbar's, not a select list.
   await expect(
     page.locator('[data-slot="dropdown-menu-content"]'),
