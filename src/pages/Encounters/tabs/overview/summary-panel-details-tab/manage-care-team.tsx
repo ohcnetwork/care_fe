@@ -69,7 +69,7 @@ export const ManageCareTeam = ({ title }: ManageCareTeamProps = {}) => {
                   key={member.member.id}
                   name={formatName(member.member, true)}
                   imageUrl={member.member.profile_picture_url}
-                  className="size-9 shrink-0 rounded-full border border-white shadow-sm"
+                  className="size-9 shrink-0 border border-white shadow-sm"
                 />{" "}
                 <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
@@ -90,10 +90,10 @@ export const ManageCareTeam = ({ title }: ManageCareTeamProps = {}) => {
             ))}
             {encounter.care_team.length > 3 && !showAllMembers && (
               <Button
-                variant="link"
+                variant="tertiary"
                 type="button"
                 onClick={() => setShowAllMembers(true)}
-                className="h-auto p-0 text-left text-sm font-medium text-black underline cursor-pointer p-1"
+                className="h-auto p-0 text-left text-sm font-medium text-black cursor-pointer p-1"
               >
                 <span>
                   +{encounter.care_team.length - 3} {t("members")}
@@ -102,10 +102,10 @@ export const ManageCareTeam = ({ title }: ManageCareTeamProps = {}) => {
             )}
             {encounter.care_team.length > 3 && showAllMembers && (
               <Button
-                variant="link"
+                variant="tertiary"
                 type="button"
                 onClick={() => setShowAllMembers(false)}
-                className="h-auto p-0 text-left text-sm font-medium text-black underline cursor-pointer p-1"
+                className="h-auto p-0 text-left text-sm font-medium text-black cursor-pointer p-1"
               >
                 <span>{t("show_less")}</span>
               </Button>

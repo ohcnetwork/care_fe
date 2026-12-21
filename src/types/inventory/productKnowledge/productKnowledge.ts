@@ -2,6 +2,7 @@ import { Code } from "@/types/base/code/code";
 import { Duration } from "@/types/base/duration/duration";
 import { ResourceCategoryRead } from "@/types/base/resourceCategory/resourceCategory";
 import { SlugConfig } from "@/types/base/slug/slugConfig";
+import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
 
 export enum ProductKnowledgeType {
   medication = "medication",
@@ -87,11 +88,12 @@ export interface ProductKnowledgeBase {
   category: ResourceCategoryRead;
   slug_config: SlugConfig;
   is_instance_level: boolean;
+  tags?: TagConfig[];
 }
 
 export interface ProductKnowledgeCreate extends Omit<
   ProductKnowledgeBase,
-  "id" | "category" | "slug_config" | "slug"
+  "id" | "category" | "slug_config" | "slug" | "tags"
 > {
   slug_value: string;
   facility: string;
@@ -100,7 +102,7 @@ export interface ProductKnowledgeCreate extends Omit<
 
 export interface ProductKnowledgeUpdate extends Omit<
   ProductKnowledgeBase,
-  "id" | "category" | "slug_config" | "slug"
+  "id" | "category" | "slug_config" | "slug" | "tags"
 > {
   slug_value: string;
   facility: string;

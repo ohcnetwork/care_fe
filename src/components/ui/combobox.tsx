@@ -228,7 +228,10 @@ function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
   return (
     <ComboboxPrimitive.Group
       data-slot="combobox-group"
-      className={cn(className)}
+      className={cn(
+        "border-border -mx-1 border-t p-1 first:border-t-0",
+        className,
+      )}
       {...props}
     />
   );
@@ -241,7 +244,10 @@ function ComboboxLabel({
   return (
     <ComboboxPrimitive.GroupLabel
       data-slot="combobox-label"
-      className={cn("text-muted-foreground px-2 py-1.5 text-xs", className)}
+      className={cn(
+        "text-soft-foreground px-2 pt-1.5 pb-0.5 text-xs",
+        className,
+      )}
       {...props}
     />
   );

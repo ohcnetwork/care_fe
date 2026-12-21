@@ -41,7 +41,7 @@ test.describe("Login", () => {
     await page.goto("/");
 
     // Navigate to login
-    await page.getByRole("button", { name: /staff sign-in/i }).click();
+    await page.getByRole("link", { name: /staff sign-in/i }).click();
 
     // Verify we're on the login page
     await expect(page).toHaveURL(/.*login/);

@@ -246,8 +246,7 @@ export function AppSidebar({
         {(facilitySidebar ||
           facilityLocationSidebar ||
           facilityServiceSidebar ||
-          facilitySettingsSidebar ||
-          adminSidebar) && <PinPageDialog />}
+          facilitySettingsSidebar) && <PinPageDialog />}
       </SidebarContent>
 
       <SidebarFooter className="border-t">

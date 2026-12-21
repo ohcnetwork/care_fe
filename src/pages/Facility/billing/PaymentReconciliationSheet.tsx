@@ -9,7 +9,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
 
-import { Link } from "@tanstack/react-router";
 import {
   Banknote,
   BanknoteArrowUp,
@@ -53,7 +52,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 import { paymentReconcilationLocationAtom } from "@/atoms/paymentReconcilationLocationAtom";
-import { LocationPicker } from "@/components/Location/LocationPicker";
+import { ButtonLink } from "@/components/Common/ButtonLink";
+import LocationTreeSelect from "@/components/Location/LocationTreeSelect";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ReceiptEdge } from "@/components/ui/receipt-edge";
@@ -661,15 +661,16 @@ const PaymentReconciliationSheetBase = ({
                           {t("location")}
                         </FormLabel>
                         <FormControl>
-                          <LocationPicker
+                          <LocationTreeSelect
+                            mode="single"
                             facilityId={facilityId}
                             value={selectedLocationObject}
-                            onValueChange={(location) => {
+                            onChange={(location) => {
                               setSelectedLocationObject(location);
                               field.onChange(location?.id);
                             }}
-                            placeholder={t("select_location")}
-                            className="w-full border-gray-300"
+                            activeOnly
+                            mine
                           />
                         </FormControl>
                         <FormMessage />
@@ -1057,15 +1058,14 @@ function PaymentReconciliationSuccessView({
           </Button>
 
           {invoice && (
-            <Button type="button" variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/billing/invoice/$invoiceId/print"
-                params={{ facilityId, invoiceId: invoice.id }}
-              >
-                <PrinterIcon />
-                {t("print_receipt")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+              params={{ facilityId, invoiceId: invoice.id }}
+            >
+              <PrinterIcon />
+              {t("print_receipt")}
+            </ButtonLink>
           )}
         </div>
       </SheetFooter>

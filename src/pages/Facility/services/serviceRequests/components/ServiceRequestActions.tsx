@@ -5,7 +5,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { navigate } from "@/lib/router/navigate";
 import {
   EDITABLE_SERVICE_REQUEST_STATUSES,
   ServiceRequestReadSpec,
@@ -20,6 +19,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { ServiceRequestCompleteDialog } from "./ServiceRequestCompleteDialog";
 
 interface ServiceRequestActionsProps {
@@ -77,23 +77,19 @@ export function ServiceRequestActions({
     // Placed on the header's grid: on phones the report button takes its own row
     <div className="contents">
       {hasFinalizedReport && (
-        <Button
+        <ButtonLink
           variant="primary"
           className="col-span-2 row-start-2 w-full sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:w-auto"
-          onClick={() =>
-            navigate({
-              to: "/facility/$facilityId/patient/$patientId/service_request/$serviceRequestId/diagnostic_reports/print",
-              params: {
-                facilityId,
-                patientId: request.encounter.patient.id,
-                serviceRequestId,
-              },
-            })
-          }
+          to="/facility/$facilityId/patient/$patientId/service_request/$serviceRequestId/diagnostic_reports/print"
+          params={{
+            facilityId,
+            patientId: request.encounter.patient.id,
+            serviceRequestId,
+          }}
         >
           {t("view_full_report")}
           <ShortcutBadge actionId="view-report" />
-        </Button>
+        </ButtonLink>
       )}
       {canCancel && (
         <DropdownMenu>

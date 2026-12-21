@@ -158,7 +158,7 @@ test.describe("Questionnaire v2 detail questions (admin)", () => {
       for (const version of ["v3", "v2", "v1"]) {
         await expect(panel.getByText(version, { exact: true })).toBeVisible();
       }
-      await expect(panel.getByRole("button", { name: "Open" })).toHaveCount(2);
+      await expect(panel.getByRole("link", { name: "Open" })).toHaveCount(2);
     });
   });
 
@@ -257,11 +257,11 @@ test.describe("Questionnaire v2 detail questions (admin)", () => {
       await expect(panel.getByText("Draft", { exact: true })).toBeVisible();
       await expect(panel).toContainText(`Created By: ${me.username}`);
       await expect(panel.getByText("No previous versions yet")).toBeVisible();
-      await expect(panel.getByRole("button", { name: "Open" })).toHaveCount(0);
+      await expect(panel.getByRole("link", { name: "Open" })).toHaveCount(0);
     });
 
     await test.step("Continue Editing opens the studio", async () => {
-      await panel.getByRole("button", { name: "Continue Editing" }).click();
+      await panel.getByRole("link", { name: "Continue Editing" }).click();
       await expect(page).toHaveURL(atPath(`${detailPath}/edit`));
       await expect(
         page.getByRole("button", { name: "Save Changes" }),

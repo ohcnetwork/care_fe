@@ -22,6 +22,7 @@ import { AddItemsForm } from "./AddItemsForm";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   CardListWithHeaderSkeleton,
   TableSkeleton,
@@ -33,7 +34,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {
@@ -183,39 +183,34 @@ export function RequestOrderShow({
             </div>
           </div>
           <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" asChild>
-              <HrefLink href={`${pathname}/print`}>
-                <Printer className="size-4" /> {t("print")}
-                <ShortcutBadge actionId="print-button" />
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink variant="outline" href={`${pathname}/print`}>
+              <Printer className="size-4" /> {t("print")}
+              <ShortcutBadge actionId="print-button" />
+            </ButtonHrefLink>
             {isRequester && (
-              <Button variant="outline" asChild>
-                <HrefLink href={`${pathname}/edit`}>
-                  <Edit /> {t("edit")}
-                  <ShortcutBadge actionId="edit-order" />
-                </HrefLink>
-              </Button>
+              <ButtonHrefLink variant="outline" href={`${pathname}/edit`}>
+                <Edit /> {t("edit")}
+                <ShortcutBadge actionId="edit-order" />
+              </ButtonHrefLink>
             )}
 
             {((internal && !isRequester) ||
               (!internal &&
                 requestOrder.status === RequestOrderStatus.pending)) && (
-              <Button variant="primary" asChild>
-                <HrefLink
-                  href={getInventoryBasePath(
-                    facilityId,
-                    locationId,
-                    internal,
-                    false,
-                    isRequester,
-                    `new?supplyOrder=${requestOrderId}`,
-                  )}
-                >
-                  {t("create_delivery_order")}
-                  <ShortcutBadge actionId="create-order" />
-                </HrefLink>
-              </Button>
+              <ButtonHrefLink
+                variant="primary"
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  internal,
+                  false,
+                  isRequester,
+                  `new?supplyOrder=${requestOrderId}`,
+                )}
+              >
+                {t("create_delivery_order")}
+                <ShortcutBadge actionId="create-order" />
+              </ButtonHrefLink>
             )}
 
             {isRequester &&

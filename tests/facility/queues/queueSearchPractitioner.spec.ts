@@ -82,9 +82,9 @@ test.describe("Queue Practitioner Search", () => {
 
     const dialog = page.locator("[role='dialog']").last();
     await dialog.getByRole("button", { name: "My Dept.", exact: true }).click();
+    // The option's name also carries the department's description, if any
     const department = dialog.getByRole("option", {
-      name: "Administration",
-      exact: true,
+      name: /^Administration\b/,
     });
     await department.click();
     await expect(

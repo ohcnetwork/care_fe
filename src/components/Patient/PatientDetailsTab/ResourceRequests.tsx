@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -23,6 +21,7 @@ import {
 } from "@/types/resourceRequest/resourceRequest";
 import resourceRequestApi from "@/types/resourceRequest/resourceRequestApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { PatientProps } from ".";
 
@@ -48,16 +47,15 @@ export const ResourceRequests = (props: PatientProps) => {
           {t("resource_requests")}
         </h2>
         {facilityId && (
-          <Button variant="outline_primary" asChild>
-            <Link
-              to="/facility/$facilityId/resource/new"
-              params={{ facilityId }}
-              search={{ related_patient: patientData.id }}
-            >
-              <CareIcon icon="l-plus" className="mr-2" />
-              {t("create_resource_request")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="outline_primary"
+            to="/facility/$facilityId/resource/new"
+            params={{ facilityId }}
+            search={{ related_patient: patientData.id }}
+          >
+            <CareIcon icon="l-plus" className="mr-2" />
+            {t("create_resource_request")}
+          </ButtonLink>
         )}
       </div>
 
@@ -104,18 +102,18 @@ export const ResourceRequests = (props: PatientProps) => {
                       {formatDateTime(request.modified_date)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link
-                          to="/facility/$facilityId/resource/$id"
-                          params={{
-                            facilityId: request.origin_facility.id,
-                            id: request.id,
-                          }}
-                        >
-                          <CareIcon icon="l-eye" className="mr-2" />
-                          {t("view")}
-                        </Link>
-                      </Button>
+                      <ButtonLink
+                        variant="outline"
+                        size="sm"
+                        to="/facility/$facilityId/resource/$id"
+                        params={{
+                          facilityId: request.origin_facility.id,
+                          id: request.id,
+                        }}
+                      >
+                        <CareIcon icon="l-eye" className="mr-2" />
+                        {t("view")}
+                      </ButtonLink>
                     </TableCell>
                   </TableRow>
                 ))

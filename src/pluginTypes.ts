@@ -15,6 +15,7 @@ import {
 } from "@/types/emr/patient/patient";
 import { FacilityRead } from "@/types/facility/facility";
 import { PlugConfigMeta } from "@/types/plugConfig";
+import { PublicAppointment } from "@/types/scheduling/schedule";
 import { UserRead, UserReadMinimal } from "@/types/user/user";
 import type { JSONSchema2020 } from "@/Utils/schema/types";
 import { ComponentType, LazyExoticComponent, ReactNode } from "react";
@@ -169,7 +170,18 @@ export type UserProfileSectionsComponentType = React.FC<{
   className?: string;
 }>;
 
+/** Mounted once on every page, inside the router. For app-wide listeners or UI. */
+export type GlobalMountComponentType = React.FC;
+export type PatientPortalHomeSectionsComponentType = React.FC<{
+  patient: PublicPatientRead;
+}>;
+
+export type PatientPortalAppointmentActionsComponentType = React.FC<{
+  appointment: PublicAppointment;
+}>;
+
 export type SupportedPluginComponents = {
+  GlobalMount: GlobalMountComponentType;
   DoctorConnectButtons: DoctorConnectButtonComponentType;
   Scribe: ScribeComponentType;
   PatientHomeActions: PatientHomeActionsComponentType;
@@ -189,6 +201,8 @@ export type SupportedPluginComponents = {
   PatientHomeQuickActions: PatientHomeActionsComponentType;
   DeliveryOrderActions: DeliveryOrderActionsComponentType;
   UserProfileSections: UserProfileSectionsComponentType;
+  PatientPortalHomeSections: PatientPortalHomeSectionsComponentType;
+  PatientPortalAppointmentActions: PatientPortalAppointmentActionsComponentType;
   SupplyDeliveryFormActions: SupplyDeliveryFormActionsComponentType;
 };
 
@@ -251,6 +265,15 @@ interface PluginEncounterOnlyWidgetDefinition {
   component: PluginEncounterWidgetComponent;
   /** Object schema used by the workspace configuration editor. */
   configSchema: JSONSchema2020;
+  /**
+   * Name shown in the workspace editor and on the section header. Plain
+   * English or an `"<app name>:<key>"` translation key, passed through `t()`
+   * with itself as the fallback, like `configSchema` labels. Plain text must
+   * leave out `:`, the namespace separator. Defaults to the widget type.
+   */
+  title?: string;
+  /** One-line summary shown in the workspace editor. Translated like `title`. */
+  description?: string;
   supportsPatientHistory?: false;
   /** The host hides this widget before mounting it in a closed encounter. */
   requiresActiveEncounter?: boolean;
@@ -260,6 +283,15 @@ interface PluginPatientHistoryWidgetDefinition {
   component: PluginPatientWidgetComponent;
   /** Object schema used by the workspace configuration editor. */
   configSchema: JSONSchema2020;
+  /**
+   * Name shown in the workspace editor and on the section header. Plain
+   * English or an `"<app name>:<key>"` translation key, passed through `t()`
+   * with itself as the fallback, like `configSchema` labels. Plain text must
+   * leave out `:`, the namespace separator. Defaults to the widget type.
+   */
+  title?: string;
+  /** One-line summary shown in the workspace editor. Translated like `title`. */
+  description?: string;
   /**
    * The widget can be added to patient history pages. It receives the
    * selected encounter when there is one and must show patient-wide data

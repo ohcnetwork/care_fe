@@ -19,7 +19,13 @@ import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
 import GenericQRScanDialog from "@/components/Scan/GenericQRScanDialog";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import {
+  beforeSubmitScan,
+  isSubmitScan,
+  useSubmitShortcuts,
+} from "@/hooks/useSubmitShortcuts";
 
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
 
 import { MultiQRCodePrintSheet } from "./MultiQRCodePrintSheet";
@@ -151,6 +157,22 @@ function BatchSpecimenCollectionForm({
     const requests = collect(included, facilityId, collector);
     if (requests) save(requests);
   };
+  const saveDisabled =
+    isError || isLoading || isSaving || isPreparingDrafts || !included.length;
+  const saveIfReady = () => {
+    if (!saveDisabled) handleSave();
+  };
+  const submitShortcuts = useSubmitShortcuts(saveIfReady);
+  // A scanned submit label saves, and leaves the ID the field had before it.
+  const handleIdentifierEnter = (item: PendingSpecimen) => {
+    const id = beforeSubmitScan(identifierOf(item));
+    if (id === null) {
+      rowProps(item).onIdentifierEnter();
+      return;
+    }
+    rowProps(item).onChange({ accessionIdentifier: id });
+    saveIfReady();
+  };
 
   const isReady = !isError && !isLoading && pending.length > 0;
   const specimenTotal = pending.length + collectedCount;
@@ -180,7 +202,7 @@ function BatchSpecimenCollectionForm({
         </SheetDescription>
       </SheetHeader>
 
-      <SheetBody>
+      <SheetBody {...submitShortcuts}>
         {isError ? (
           <p role="alert" className="text-sm text-muted-foreground">
             {t("error_loading_sq_or_ad")}
@@ -234,6 +256,7 @@ function BatchSpecimenCollectionForm({
                         .filter(Boolean)
                         .join(" · ")}
                       {...rowProps(item)}
+                      onIdentifierEnter={() => handleIdentifierEnter(item)}
                       included={isIncluded(item)}
                       disabled={isSaving}
                       autoFocus={item === firstToScan}
@@ -283,6 +306,7 @@ function BatchSpecimenCollectionForm({
               >
                 <PrinterIcon className="size-4" />
                 {isPreparingDrafts ? t("preparing") : t("print_all_qr_codes")}
+                <ShortcutBadge actionId="print-button" />
               </Button>
             ) : (
               // Keyed so a changed set starts fully ticked; it ticks only what it first gets.
@@ -299,22 +323,18 @@ function BatchSpecimenCollectionForm({
                 >
                   <PrinterIcon className="size-4" />
                   {t("print_all_qr_codes")}
+                  <ShortcutBadge actionId="print-button" />
                 </Button>
               </MultiQRCodePrintSheet>
             )}
             <Button
               variant="primary"
               onClick={handleSave}
-              disabled={
-                isError ||
-                isLoading ||
-                isSaving ||
-                isPreparingDrafts ||
-                !included.length
-              }
+              disabled={saveDisabled}
             >
               <CheckIcon className="size-4" />
               {t("mark_as_collected")}
+              <ShortcutBadge actionId="submit-action" variant="primary" />
             </Button>
           </>
         )}
@@ -323,7 +343,9 @@ function BatchSpecimenCollectionForm({
       <GenericQRScanDialog
         open={!!cameraFor}
         onOpenChange={(open) => !open && setCameraFor(null)}
-        onScanSuccess={handleCameraScan}
+        onScanSuccess={(value) =>
+          isSubmitScan(value) ? saveIfReady() : handleCameraScan(value)
+        }
         title={t("scan_qr")}
         inputLabel={t("specimen_id")}
         inputPlaceholder={t("enter_specimen_id")}

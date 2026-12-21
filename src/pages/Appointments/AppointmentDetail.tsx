@@ -86,6 +86,7 @@ import { getPermissions } from "@/common/Permissions";
 import { ChargeItemsSection } from "@/components/Billing/ChargeItems/ChargeItemsSection";
 import { Avatar } from "@/components/Common/Avatar";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
@@ -474,23 +475,19 @@ export default function AppointmentDetail(props: Props) {
                       <EyeIcon className="size-4" />
                       {t("view_encounter")}
                     </Button>
-                    <Button
+                    <ButtonLink
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        navigate({
-                          to: "/facility/$facilityId/patient/$patientId/{-$tab}",
-                          params: {
-                            facilityId: facility.id,
-                            patientId: appointment.patient.id,
-                          },
-                        })
-                      }
                       className="flex items-center gap-2"
+                      to="/facility/$facilityId/patient/$patientId/{-$tab}"
+                      params={{
+                        facilityId: facility.id,
+                        patientId: appointment.patient.id,
+                      }}
                     >
                       <PersonIcon className="size-4" />
                       {t("view_patient")}
-                    </Button>
+                    </ButtonLink>
                   </div>
                 </CardContent>
               </Card>

@@ -83,9 +83,9 @@ test("admins can edit a system value set while its existing slug stays locked", 
     has: page.getByText(SYSTEM_VALUE_SET.name, { exact: true }),
   });
   await expect(
-    row.getByRole("button", { name: "Edit", exact: true }),
+    row.getByRole("link", { name: "Edit", exact: true }),
   ).toBeVisible();
-  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await row.getByRole("link", { name: "Edit", exact: true }).click();
 
   await expect(
     page.getByRole("heading", { name: "Edit ValueSet", exact: true }),

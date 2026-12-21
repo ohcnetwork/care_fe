@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Building, FolderOpen, PenLine, Trash } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +9,7 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -40,6 +40,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import useAuthUser from "@/hooks/useAuthUser";
 import { navigate } from "@/lib/router/navigate";
 import FacilityOrganizationFormSheet from "./components/FacilityOrganizationFormSheet";
@@ -163,14 +164,15 @@ function OrganizationCard({
             />
           )}
 
-          <Button variant="white" size="sm" className="font-semibold" asChild>
-            <Link
-              to="/facility/$facilityId/settings/departments/$id/$tab"
-              params={{ facilityId, id: org.id, tab: "departments" }}
-            >
-              {t("see_details")}
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="white"
+            size="sm"
+            className="font-semibold"
+            to="/facility/$facilityId/settings/departments/$id/$tab"
+            params={{ facilityId, id: org.id, tab: "departments" }}
+          >
+            {t("see_details")}
+          </ButtonLink>
         </div>
       </CardContent>
     </Card>
@@ -220,7 +222,7 @@ export default function FacilityOrganizationView({
   );
 
   return (
-    <div className="space-y-4 mx-auto max-w-4xl md:px-2">
+    <div className="space-y-4">
       <div className="flex flex-col flex-wrap sm:flex-row sm:items-center sm:justify-between w-full gap-4">
         <div className="relative w-full sm:w-72 max-w-full">
           <CareIcon
@@ -367,11 +369,10 @@ export default function FacilityOrganizationView({
               </div>
             </>
           ) : (
-            <Card className="col-span-full">
-              <CardContent className="p-6 text-center text-gray-500">
-                {t("no_departments_teams_found")}
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={<Building className="size-6 text-primary" />}
+              title={t("no_departments_teams_found")}
+            />
           )}
           {children && children.count > resultsPerPage && (
             <div className="flex justify-center">
