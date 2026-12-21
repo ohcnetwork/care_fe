@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { openTopLevelCategory } from "tests/helper/productKnowledge";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -24,15 +25,14 @@ test.describe("Product Knowledge Delete operations", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    const productName = faker.commerce.productName();
+    const productName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
 
     name = productName;
     slug = expectedSlug(productName);
     baseUnit = faker.helpers.arrayElement(baseUnitOptions);
     categoryName = "Medications";
 
-    await page.goto(`/facility/${facilityId}/settings/product_knowledge`);
-    await page.getByRole("heading", { name: categoryName }).click();
+    await openTopLevelCategory(page, categoryName, facilityId);
   });
 
   test("quick create and delete product knowledge", async ({ page }) => {
@@ -49,7 +49,11 @@ test.describe("Product Knowledge Delete operations", () => {
 
     await page.getByRole("textbox", { name: "Search products" }).fill(name);
     await expect(page.getByRole("table").getByText(name)).toBeVisible();
-    await page.getByRole("link", { name: "View" }).first().click();
+    await page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name, exact: true }) })
+      .getByRole("link", { name: "View" })
+      .click();
     await expect(page.getByRole("button", { name: "Delete" })).toBeVisible();
     await page.getByRole("button", { name: "Delete" }).click();
     await page.getByRole("button", { name: "Confirm" }).click();

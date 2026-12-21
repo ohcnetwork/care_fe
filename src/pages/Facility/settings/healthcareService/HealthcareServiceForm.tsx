@@ -26,8 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import IconPicker from "@/components/Common/IconPicker";
 import Page from "@/components/Common/Page";
-import RequirementsSelector from "@/components/Common/RequirementsSelector";
-import LocationMultiSelect from "@/components/Location/LocationMultiSelect";
+import LocationTreeSelect from "@/components/Location/LocationTreeSelect";
 
 import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 
@@ -346,40 +345,14 @@ function HealthcareServiceFormContent({
                 <FormField
                   control={form.control}
                   name="locations"
-                  render={({ field, fieldState }) => (
+                  render={({ field }) => (
                     <FormItem>
-                      <FormControl>
-                        <RequirementsSelector
-                          title={t("location_requirements")}
-                          description={t("location_requirements_description")}
-                          value={field.value.map((location) => ({
-                            value: location.id,
-                            label: location.name,
-                            details: [],
-                          }))}
-                          onChange={(values) => {
-                            field.onChange(
-                              values.map((item) => ({
-                                id: item.value,
-                                name: item.label,
-                              })),
-                            );
-                          }}
-                          options={[]}
-                          isLoading={false}
-                          placeholder={t("select_locations")}
-                          customSelector={
-                            <LocationMultiSelect
-                              facilityId={facilityId}
-                              value={field.value}
-                              onChange={field.onChange}
-                            />
-                          }
-                          triggerBtnClassName={
-                            fieldState.error ? "border-red-500" : undefined
-                          }
-                        />
-                      </FormControl>
+                      <LocationTreeSelect
+                        mode="multi"
+                        facilityId={facilityId}
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
                       <FormMessage />
                     </FormItem>
                   )}
