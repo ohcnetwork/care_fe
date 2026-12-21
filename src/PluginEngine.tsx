@@ -12,6 +12,7 @@ import {
   __federation_method_unwrapDefault as unwrapModule,
 } from "__federation__";
 import React, { Suspense, useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
 import ErrorBoundary from "@/components/Common/ErrorBoundary";
 import Loading from "@/components/Common/Loading";
@@ -171,18 +172,22 @@ export default function PluginEngine({
 
   return (
     <Suspense fallback={<Loading />}>
-      <ErrorBoundary
-        fallback={
-          <div className="flex h-screen w-screen items-center justify-center">
-            {t("care_encountered_unexpected_error")}
-          </div>
-        }
-      >
+      <ErrorBoundary fallback={<AppErrorFallback />}>
         <CareAppsContext.Provider value={pluginsQuery}>
           <Suspense fallback={<Loading />}>{children}</Suspense>
         </CareAppsContext.Provider>
       </ErrorBoundary>
     </Suspense>
+  );
+}
+
+/** Translated when it renders, so it follows a language change made later. */
+function AppErrorFallback() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-screen w-screen items-center justify-center">
+      {t("care_encountered_unexpected_error")}
+    </div>
   );
 }
 
