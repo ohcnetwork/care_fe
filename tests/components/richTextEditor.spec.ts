@@ -450,6 +450,137 @@ test.describe("report images", () => {
   const attachment = (page: Page) =>
     page.getByRole("button", { name: "Frontal view" });
 
+  test("Enhance formats in place, excludes attachment data, and undoes in a single step", async ({
+    page,
+  }) => {
+    const source = [
+      "Findings: **Marker 1.** Marker 2.",
+      image,
+      "Impression: Uncertain.",
+      "[Evidence](https://example.org/evidence)",
+    ].join("\n\n");
+    await open(page, "report&enhance&md=" + encodeURIComponent(source));
+    await page.route("**/__rich-text-test/enhance", (route) =>
+      route.fulfill({
+        body: route.request().postData()!.replace(" Marker 2.", "\nMarker 2."),
+      }),
+    );
+    const request = page.waitForRequest("**/__rich-text-test/enhance");
+    await control(page, "Enhance").click();
+    expect((await request).postData()).toBe(
+      "Findings: Marker 1. Marker 2.\n\nImpression: Uncertain.\n\nEvidence",
+    );
+    await expect(content(page).locator("h2")).toHaveText([
+      "Findings:",
+      "Impression:",
+    ]);
+    await expect(content(page).locator("strong")).toHaveText("Marker 1.");
+    await expect(
+      content(page).locator("p").getByText("Marker 2.", { exact: true }),
+    ).toBeVisible();
+    await expect(value(page)).toContainText(image);
+    await expect(value(page)).toContainText(
+      "[Evidence](https://example.org/evidence)",
+    );
+    await expect(page.getByRole("status", { name: "Changes" })).toHaveText("1");
+    await control(page, "Undo").click();
+    await expect(value(page)).toHaveText(source);
+    await expect(content(page).locator("img")).toHaveCount(1);
+    await control(page, "Redo").click();
+    await expect(content(page).locator("h2")).toHaveCount(2);
+  });
+
+  test("Enhance uses the typed report with no headings and leaves formatted text alone", async ({
+    page,
+  }) => {
+    await open(page, "report&enhance");
+    const enhance = control(page, "Enhance");
+    await expect(enhance).toBeDisabled();
+    await content(page).click();
+    await page.keyboard.type("First marker. Second marker.");
+    await enhance.hover();
+    await expect(page.getByText(/CareAI.*Local/)).toBeVisible();
+    await page.route("**/__rich-text-test/enhance", (route) =>
+      route.fulfill({ body: "First marker.\nSecond marker." }),
+    );
+    await enhance.click();
+    await expect(value(page)).toHaveText("First marker.\n\nSecond marker.");
+    await expect(content(page).locator("p")).toHaveText([
+      "First marker.",
+      "Second marker.",
+    ]);
+    await expect(content(page).locator("h2")).toHaveCount(0);
+    await enhance.click();
+    await expect(
+      page.getByText("The report is already formatted."),
+    ).toBeVisible();
+    await expect(content(page)).toBeFocused();
+    await page.keyboard.type(" More.");
+    await expect(value(page)).toHaveText(
+      "First marker.\n\nSecond marker. More.",
+    );
+    await expect(
+      page.getByText("The report is already formatted."),
+    ).toHaveCount(0);
+  });
+
+  test("Enhance ignores image-only reports and concurrent edits", async ({
+    page,
+  }) => {
+    await open(page, "report&enhance&md=" + encodeURIComponent(image));
+    await expect(control(page, "Enhance")).toBeDisabled();
+    await open(page, "report&enhance&md=Findings%3A%20Marker");
+    const pending = Promise.withResolvers<void>();
+    await page.route("**/__rich-text-test/enhance", async (route) => {
+      await pending.promise;
+      await route.fulfill({ body: route.request().postData()! });
+    });
+    await control(page, "Enhance").click();
+    await expect(control(page, "Cancel")).toBeVisible();
+    await caretIn(page, "Marker");
+    await page.keyboard.type(" 1.");
+    pending.resolve();
+    await expect(control(page, "Enhance")).toBeEnabled();
+    await expect(value(page)).toHaveText("Findings: Marker 1.");
+    await expect(content(page).locator("h2")).toHaveCount(0);
+  });
+
+  test("Enhance can be cancelled across a resize and retried after failure", async ({
+    page,
+  }) => {
+    await open(page, "report&enhance&md=Findings%3A%20Marker");
+    const pending = Promise.withResolvers<void>();
+    await page.route(
+      "**/__rich-text-test/enhance",
+      async (route) => {
+        await pending.promise;
+        await route.fulfill({ body: "Findings: Marker" });
+      },
+      { times: 1 },
+    );
+    const started = page.waitForRequest("**/__rich-text-test/enhance");
+    await control(page, "Enhance").click();
+    await started;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await control(page, "Cancel").click();
+    pending.resolve();
+    await expect(control(page, "Enhance")).toBeEnabled();
+    await page.route(
+      "**/__rich-text-test/enhance",
+      (route) => route.fulfill({ status: 503 }),
+      { times: 1 },
+    );
+    await control(page, "Enhance").click();
+    await expect(page.getByRole("alert")).toContainText("CareAI");
+    await expect(value(page)).toHaveText("Findings: Marker");
+    await page.route("**/__rich-text-test/enhance", (route) =>
+      route.fulfill({ body: "Findings: Marker" }),
+    );
+    await control(page, "Enhance").click();
+    await expect(content(page).locator("h2")).toHaveText("Findings:");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
   test("preserves literal brackets in captions after reopening", async ({
     page,
   }) => {

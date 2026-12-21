@@ -29,6 +29,19 @@ Take **one capsule** after food.
 - [ ] Recheck on day 3`;
 
 const params = new URLSearchParams(location.search);
+const assistant = {
+  id: "fixture",
+  provider: "Local",
+  async draft(text: string, signal: AbortSignal) {
+    const response = await fetch("/__rich-text-test/enhance", {
+      method: "POST",
+      body: text,
+      signal,
+    });
+    if (!response.ok) throw new Error("Request failed");
+    return response.text();
+  },
+};
 const client = new QueryClient();
 const reportId = "test-report";
 const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -102,6 +115,9 @@ function Fixture() {
         }}
         disabled={disabled}
         reportImages={report ? images : undefined}
+        reportAssistant={
+          report && params.has("enhance") ? assistant : undefined
+        }
       />
       {params.has("late") && (
         <button type="button" onClick={() => setReport(true)}>
