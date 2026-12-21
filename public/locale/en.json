@@ -734,7 +734,7 @@
   "appointment_rescheduled": "Appointment rescheduled",
   "appointment_slot": "Appointment Slot",
   "appointment_time": "Appointment Time",
-  "appointment_times_in_timezone": "Clinic timezone: {{abbreviation}}. Schedules, appointment slots, and date filters follow {{timezone}} — not the date and time on your device.",
+  "appointment_times_in_timezone": "Schedules, appointment slots, and date filters use {{abbreviation}} ({{timezone}}).",
   "appointment_with": "Appointment with {{name}}",
   "appointments": "Appointments",
   "appointments_board": "Appointments board",

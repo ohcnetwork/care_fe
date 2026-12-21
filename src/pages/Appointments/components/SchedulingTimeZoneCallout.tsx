@@ -20,6 +20,7 @@ export function SchedulingTimeZoneCallout() {
   return (
     <Callout
       variant="warning"
+      className="[&_[data-slot=alert-description]]:text-pretty"
       badge={
         <>
           <GlobeIcon className="size-4 shrink-0" aria-hidden />
