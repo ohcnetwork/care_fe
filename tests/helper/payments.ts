@@ -190,3 +190,53 @@ export function paymentRadio(
 ): Locator {
   return sheet.getByRole("radio", { name: `${group}-${value}` });
 }
+
+/**
+ * Records a payment on an issued invoice's page through Record Payment and
+ * waits for "Payment Recorded Successfully!". Returns the sheet.
+ *
+ * The sheet resets its form whenever the invoice reloads (issuing it reloads
+ * it, and the sheet that Issue Invoice opens can reset after a choice), so
+ * this closes an open sheet, opens it again from the page, and picks the
+ * method again if the form has forgotten it. `amount` (default: the amount
+ * due, prefilled) is also typed as the cash received.
+ */
+export async function recordInvoicePayment(
+  page: Page,
+  { method = "cash", amount }: { method?: PaymentMethod; amount?: string } = {},
+): Promise<Locator> {
+  const sheet = page.getByRole("dialog", { name: "Collect Payment" });
+  const submit = sheet.getByRole("button", { name: "Record Payment" });
+  if (await sheet.isVisible()) {
+    await sheet
+      .getByRole("button", { name: "Close", exact: true })
+      .first()
+      .click();
+    await expect(sheet).toBeHidden();
+  }
+  await page.getByRole("button", { name: /^Record Payment/ }).click();
+  await expect(submit).toBeEnabled();
+  await selectPaymentLocation(page, sheet);
+  const other: PaymentMethod = method === "cash" ? "ddpo" : "cash";
+  await expect(async () => {
+    // A checked radio ignores a click, so pick another one first.
+    await paymentRadio(sheet, "payment-method", other).click();
+    await paymentRadio(sheet, "payment-method", method).click();
+    if (amount) {
+      await sheet.getByRole("textbox", { name: "Amount Paid" }).fill(amount);
+      if (method === "cash")
+        await sheet.getByLabel("Amount Received").fill(amount);
+    }
+    const posted = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith("/payment_reconciliation/"),
+      { timeout: 5_000 },
+    );
+    await submit.click();
+    const response = await posted;
+    expect(response.ok(), await response.text()).toBe(true);
+  }).toPass({ timeout: 30_000 });
+  await expect(sheet.getByText("Payment Recorded Successfully!")).toBeVisible();
+  return sheet;
+}

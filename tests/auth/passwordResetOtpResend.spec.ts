@@ -1,0 +1,159 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  expectSignInSucceeds,
+  newStrongPassword,
+} from "tests/helper/accountSecurity";
+import { signedOut } from "tests/helper/patientPortal";
+import { createUserViaApi } from "tests/helper/roleUser";
+import { PATIENT_TEST_OTP } from "tests/helper/scheduling";
+import { expectToast } from "tests/helper/ui";
+
+/**
+ * The phone number step and the code step of the password reset: the resend
+ * countdown, a resent code, Change Phone Number and Back to email reset.
+ * Development backends accept the same code (45612) for every phone number.
+ */
+
+test.use({ storageState: signedOut });
+
+const OTP_SENT = "If this phone number is registered, you will receive an OTP.";
+
+// The clock is fake, so earlier toasts stay up until it runs on.
+const otpSentToasts = (page: Page) =>
+  page.locator(".toaster.group").getByText(OTP_SENT, { exact: true });
+
+const card = (page: Page, title: string) =>
+  page.getByRole("region", { name: title, exact: true });
+
+async function openPhoneReset(page: Page) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await card(page, "Forgot password?")
+    .getByRole("button", { name: "Reset using phone number" })
+    .click();
+  await expect(card(page, "Reset using phone number")).toBeVisible();
+}
+
+/** Sends a code to the number on the phone step and waits for the code step. */
+async function sendOtp(page: Page, phoneNumber: string) {
+  const phoneStep = card(page, "Reset using phone number");
+  const phone = phoneStep.getByPlaceholder("Enter phone number");
+  await phone.fill(phoneNumber);
+  const sent = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().includes("/otp/password_reset/send/") &&
+      response.ok(),
+  );
+  await phoneStep.getByRole("button", { name: "Send OTP" }).click();
+  await sent;
+  await expect(otpSentToasts(page).last()).toBeVisible();
+  return card(page, "Reset Password");
+}
+
+const otpInput = (page: Page) => page.locator("#reset_otp");
+const newPassword = (page: Page) => page.getByPlaceholder("New Password");
+const confirmPassword = (page: Page) =>
+  page.getByPlaceholder("Confirm Password");
+
+test.describe("Password reset with a phone number", () => {
+  test("the resend countdown, a resent code, and Change Phone Number clearing the code step", async ({
+    page,
+    browser,
+  }) => {
+    const user = await createUserViaApi();
+    const password = newStrongPassword();
+    await page.clock.install();
+    await openPhoneReset(page);
+    const codeStep = await sendOtp(page, user.phoneNumber);
+
+    const resend = (seconds?: number) =>
+      codeStep.getByRole("button", {
+        name:
+          seconds === undefined
+            ? "Resend OTP"
+            : `Resend OTP in ${seconds} seconds`,
+        exact: true,
+      });
+
+    await test.step("Resend OTP counts down from 30 seconds", async () => {
+      await expect(resend(30)).toBeDisabled();
+      await page.clock.runFor(1_000);
+      await expect(resend(29)).toBeDisabled();
+      await page.clock.runFor(10_000);
+      await expect(resend(19)).toBeDisabled();
+      await page.clock.runFor(19_000);
+      await expect(resend()).toBeEnabled();
+    });
+
+    await test.step("Resend OTP sends a new code and starts the countdown again", async () => {
+      const sent = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().includes("/otp/password_reset/send/") &&
+          response.ok(),
+      );
+      await resend().click();
+      await sent;
+      await expect(otpSentToasts(page).last()).toBeVisible();
+      await expect(resend(30)).toBeDisabled();
+    });
+
+    await test.step("Change Phone Number opens the phone step and clears the code step", async () => {
+      await otpInput(page).click();
+      await otpInput(page).pressSequentially(PATIENT_TEST_OTP);
+      await newPassword(page).fill(password);
+      await confirmPassword(page).fill(password);
+      await expect(
+        codeStep.getByRole("button", { name: "Reset Password", exact: true }),
+      ).toBeEnabled();
+
+      await codeStep
+        .getByRole("button", { name: "Change Phone Number", exact: true })
+        .click();
+      await expect(card(page, "Reset using phone number")).toBeVisible();
+      await expect(codeStep).toBeHidden();
+
+      const again = await sendOtp(page, user.phoneNumber);
+      await expect(otpInput(page)).toHaveValue("");
+      await expect(newPassword(page)).toHaveValue("");
+      await expect(confirmPassword(page)).toHaveValue("");
+      await expect(
+        again.getByRole("button", { name: "Reset Password", exact: true }),
+      ).toBeDisabled();
+    });
+
+    await test.step("The resent code resets the password", async () => {
+      await otpInput(page).click();
+      await otpInput(page).pressSequentially(PATIENT_TEST_OTP);
+      await newPassword(page).fill(password);
+      await confirmPassword(page).fill(password);
+      await card(page, "Reset Password")
+        .getByRole("button", { name: "Reset Password", exact: true })
+        .click();
+      await expectToast(page, "Password Reset successfully");
+      await expect(card(page, "Staff sign-in")).toBeVisible();
+    });
+
+    await expectSignInSucceeds(browser, { username: user.username, password });
+  });
+
+  test("Back to email reset opens the username form", async ({ page }) => {
+    await openPhoneReset(page);
+
+    await card(page, "Reset using phone number")
+      .getByRole("button", { name: "Back to email reset", exact: true })
+      .click();
+
+    const usernameForm = card(page, "Forgot password?");
+    await expect(usernameForm).toBeVisible();
+    await expect(
+      usernameForm.getByRole("textbox", { name: "Username", exact: true }),
+    ).toBeVisible();
+    await expect(
+      usernameForm.getByRole("button", { name: "Send Reset Link" }),
+    ).toBeVisible();
+    await expect(card(page, "Reset using phone number")).toBeHidden();
+  });
+});
