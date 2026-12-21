@@ -9,6 +9,7 @@ import { ReportConclusion } from "@/components/Common/ReportConclusion";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 
 import type { ReportWorkspaceEditorProps } from "./diagnosticReportFormTypes";
+import { StudyReview } from "./ReportAssistant";
 import { ReportWorkspaceActions } from "./ReportWorkspaceActions";
 import { ReportWorkspaceHeader } from "./ReportWorkspaceHeader";
 import { ReportWorkspaceObservations } from "./ReportWorkspaceObservations";
@@ -114,7 +115,17 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
           />
         ) : (
           <>
+            {controls.assistant?.analyze && (
+              <StudyReview
+                key={controls.assistant.id}
+                assistant={controls.assistant}
+                reportId={reportId}
+                text={text}
+                edit={edit}
+              />
+            )}
             <RichTextEditor
+              reportAssistant={controls.assistant}
               label={t("report")}
               value={text}
               onChange={edit}

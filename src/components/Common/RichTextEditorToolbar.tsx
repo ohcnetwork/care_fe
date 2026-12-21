@@ -70,6 +70,7 @@ import { TooltipComponent } from "@/components/ui/tooltip";
 
 import { ReportImagePicker } from "@/components/Common/ReportImagePicker";
 import { useIncomingReportImage } from "@/components/Common/useIncomingReportImage";
+import { useReportEnhance } from "@/components/Common/useReportEnhance";
 
 /** A paragraph, a quote, or a heading of a level. */
 type TextStyle =
@@ -152,6 +153,7 @@ export function RichTextEditorToolbar() {
     editorInTable$,
     readOnly$,
   );
+  const enhance = useReportEnhance(readOnly);
   const applyFormat = usePublisher(applyFormat$);
   const applyListType = usePublisher(applyListType$);
   const [canUndo, setCanUndo] = useState(false);
@@ -471,6 +473,7 @@ export function RichTextEditorToolbar() {
           ),
         )}
         <ReportImagePicker />
+        {enhance.button}
         <span className="flex-1" />
         <ToolbarPrimitive.Button
           render={<Button type="button" variant="ghost" size="sm" />}
@@ -512,6 +515,7 @@ export function RichTextEditorToolbar() {
             mobile: true,
           })}
           <ReportImagePicker compact />
+          {enhance.button}
           {iconButton(
             t("rich_text_clear_formatting"),
             RemoveFormatting,
@@ -522,6 +526,7 @@ export function RichTextEditorToolbar() {
           )}
         </ToolbarPrimitive.Root>
       </div>
+      {enhance.message}
     </>
   );
 }

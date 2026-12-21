@@ -253,6 +253,14 @@ function OrderContent({
               )}
               <PLUGIN_Component
                 __name="ServiceRequestActions"
+                supportsReportAssistant={
+                  !disableEdit &&
+                  (!diagnosticReports.length ||
+                    diagnosticReports.some(
+                      (report) =>
+                        report.status === DiagnosticReportStatus.preliminary,
+                    ))
+                }
                 renderReport={renderReport}
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}

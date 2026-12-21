@@ -4,6 +4,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 import type { ReportImages } from "@/components/Common/reportImageContext";
 
+import type { ReportAssistant } from "@/pluginTypes";
+
 const RichTextEditorContent = lazy(
   () => import("@/components/Common/RichTextEditorContent"),
 );
@@ -15,6 +17,7 @@ export interface RichTextEditorProps {
   placeholder?: string;
   disabled?: boolean;
   reportImages?: ReportImages;
+  reportAssistant?: Pick<ReportAssistant, "id" | "provider" | "draft">;
 }
 
 export function RichTextEditor(props: RichTextEditorProps) {
