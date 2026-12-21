@@ -235,7 +235,9 @@ export default function CreateScheduleExceptionSheet({
                       <FormLabel aria-required>{t("reason")}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g. Holiday Leave, Conference, etc."
+                          placeholder={t(
+                            "schedule_exception_reason_placeholder",
+                          )}
                           {...field}
                         />
                       </FormControl>

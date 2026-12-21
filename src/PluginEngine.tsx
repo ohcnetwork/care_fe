@@ -174,7 +174,7 @@ export default function PluginEngine({
       <ErrorBoundary
         fallback={
           <div className="flex h-screen w-screen items-center justify-center">
-            Care has encountered an unexpected error.
+            {t("care_encountered_unexpected_error")}
           </div>
         }
       >
