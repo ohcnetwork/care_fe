@@ -197,14 +197,14 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
-  test("retaking or closing the camera discards the photo, even while it is still being saved", async ({
+  test("retaking, closing or pressing Escape on the camera discards the photo, even while it is still being saved", async ({
     page,
   }) => {
     await holdPhotos(page);
     await openFiles(page);
-    const camera = await openCamera(page);
-    const buttons = cameraButtons(camera);
-    const preview = camera.getByRole("img", { name: "Camera preview" });
+    let camera = await openCamera(page);
+    let buttons = cameraButtons(camera);
+    let preview = camera.getByRole("img", { name: "Camera preview" });
     const uploadDialog = page.getByRole("dialog", { name: "Upload File" });
 
     await test.step("Retake goes back to the live camera", async () => {
@@ -217,6 +217,20 @@ test.describe("Take a photo or record audio", () => {
       await expect(preview).toBeHidden();
       await expectLiveCamera(camera);
       await expect(uploadDialog).toBeHidden();
+    });
+
+    await test.step("Escape discards the photo, and the camera reopens live", async () => {
+      await buttons.capture.click();
+      await expect(preview).toBeVisible();
+      await page.keyboard.press("Escape");
+      await releasePhotos(page);
+      await expect(camera).toBeHidden();
+      await expect(uploadDialog).toBeHidden();
+      camera = await openCamera(page);
+      buttons = cameraButtons(camera);
+      preview = camera.getByRole("img", { name: "Camera preview" });
+      await expectLiveCamera(camera);
+      await expect(preview).toHaveCount(0);
     });
 
     await test.step("Close discards the photo", async () => {

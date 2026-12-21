@@ -133,7 +133,11 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    // Escape (or any other dismissal) discards the photo, as Close does.
+    <Sheet
+      open={open}
+      onOpenChange={(isOpen) => (isOpen ? onOpenChange(true) : handleClose())}
+    >
       <SheetContent
         side="bottom"
         className="[&>button:first-of-type]:hidden h-[100vh] w-full p-0"
