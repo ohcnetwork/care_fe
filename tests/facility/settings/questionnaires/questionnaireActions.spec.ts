@@ -1,10 +1,20 @@
+import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { createDepartment } from "tests/helper/facilitySeed";
+import {
+  openQuestionnaireStudio,
+  openStudioActions,
+  pickActionInstruction,
+  studioActionCard,
+  studioQuestion,
+} from "tests/helper/questionnaireStudio";
 import {
   adminApiHeaders,
   apiBaseUrl,
   createQuestionnaireAndOpenBuilder,
 } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
+import { apiRequest } from "tests/helper/roleUser";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -239,6 +249,124 @@ test.describe("Questionnaire v2 actions authoring", () => {
       await expect(
         page.getByRole("spinbutton", { name: "Condition 2 Value" }),
       ).toHaveValue("38");
+    });
+  });
+});
+
+test.describe("Questionnaire v2 actions authoring (facility admin)", () => {
+  test.use({ storageState: "tests/.auth/facilityAdmin.json" });
+
+  test("a facility admin authors a tag action; a tag managed by another department is refused on save", async ({
+    page,
+    request,
+  }) => {
+    const facilityId = getFacilityId();
+    const stamp = faker.string.alphanumeric(8);
+    const createTag = (display: string, facilityOrganization?: string) =>
+      apiRequest<{ id: string; display: string }>("/api/v1/tag_config/", {
+        body: {
+          display,
+          description: "Facility admin tag action fixture",
+          category: "admin",
+          status: "active",
+          resource: "encounter",
+          facility: facilityId,
+          ...(facilityOrganization && {
+            facility_organization: facilityOrganization,
+          }),
+        },
+      });
+    // The facility admin holds a role only in the facility's root
+    // organization, not in this new department.
+    const department = await createDepartment(request, facilityId, {
+      name: `Tag owners ${stamp}`,
+    });
+    const [facilityTag, departmentTag] = await Promise.all([
+      createTag(`Facility triage tag ${stamp}`),
+      createTag(`Department triage tag ${stamp}`, department.id),
+    ]);
+    const questionnaire = await apiRequest<{ id: string }>(
+      "/api/v1/questionnaire/",
+      {
+        body: {
+          title: `QV2 Facility Admin Actions ${stamp}`,
+          slug: `qv2-fac-admin-actions-${stamp.toLowerCase()}`,
+          description: "",
+          version: "1.0",
+          status: "draft",
+          subject_type: "encounter",
+          auth_context: "facility",
+          facility: facilityId,
+          organizations: [],
+          questions: [studioQuestion("Fever", "boolean", { link_id: "fever" })],
+          actions: [],
+        },
+      },
+    );
+    const basePath = `/facility/${facilityId}/settings/questionnaires`;
+    const tagPicker = studioActionCard(page, 1).getByRole("combobox", {
+      name: "Tag",
+      exact: true,
+    });
+
+    await test.step("Edit Questions is offered to the facility admin", async () => {
+      await page.goto(`${basePath}/${questionnaire.id}`);
+      await expect(
+        page.getByRole("link", { name: "Edit Questions" }),
+      ).toBeVisible();
+    });
+
+    await test.step("A tag of the facility saves", async () => {
+      await openQuestionnaireStudio(page, questionnaire.id, basePath);
+      await openStudioActions(page);
+      await page.getByRole("button", { name: "Add action" }).click();
+      await studioActionCard(page, 1)
+        .getByRole("button", { name: "Add instruction" })
+        .click();
+      await pickActionInstruction(
+        studioActionCard(page, 1).getByRole("combobox", {
+          name: "Instruction",
+        }),
+        "Tag the encounter",
+      );
+      await tagPicker.click();
+      await page
+        .getByRole("option", { name: facilityTag.display, exact: true })
+        .click();
+      await page.getByRole("button", { name: /^Save Changes/ }).click();
+      await expectAndDismissToast(page, "Questionnaire updated successfully");
+      const saved = await fetchQuestionnaire(questionnaire.id);
+      expect(saved.actions).toHaveLength(1);
+      expect(saved.actions[0].instructions).toMatchObject([
+        { slug: "tag_encounter", params: { tag: facilityTag.id } },
+      ]);
+    });
+
+    await test.step("A tag managed by another department is refused, and nothing changes", async () => {
+      await tagPicker.click();
+      await page
+        .getByRole("option", { name: departmentTag.display, exact: true })
+        .click();
+      await expect(tagPicker).toHaveText(departmentTag.display);
+      const update = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            `/api/v1/questionnaire/${questionnaire.id}/` &&
+          response.request().method() === "PUT",
+      );
+      await page.getByRole("button", { name: /^Save Changes/ }).click();
+      expect((await update).status()).toBe(400);
+      await expectToast(
+        page,
+        `You are not allowed to apply tag “${departmentTag.display}”`,
+      );
+      await expect(
+        page.getByText("Questionnaire updated successfully"),
+      ).toHaveCount(0);
+      const saved = await fetchQuestionnaire(questionnaire.id);
+      expect(saved.actions[0].instructions).toMatchObject([
+        { slug: "tag_encounter", params: { tag: facilityTag.id } },
+      ]);
     });
   });
 });
