@@ -135,12 +135,7 @@ export function StaffLoginForm({
             )}
             {t("sign_in")}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="underline underline-offset-4"
-            onClick={onForgotPassword}
-          >
+          <Button type="button" variant="tertiary" onClick={onForgotPassword}>
             {t("forgot_password")}
           </Button>
         </div>

@@ -1,15 +1,24 @@
 import { faker } from "@faker-js/faker";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   adminApiHeaders,
   apiBaseUrl,
   createQuestionnaire,
   createQuestionnaireViaApi,
+  fetchQuestionnaireViaApi,
   openQuestionBuilder,
   questionBlock,
+  type QuestionDefinition,
   questionnaireHeaderBadges,
   saveQuestionnaireStatus,
+  stringQuestion,
 } from "tests/helper/questionnaireV2";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { DEFAULT_DISPOSABLE_USER_PASSWORD, signIn } from "tests/helper/user";
@@ -126,10 +135,64 @@ function organizationChip(page: Page, name: string) {
   return page.locator('[data-slot="badge"]', { hasText: name });
 }
 
+/** Submits `answers` to the questionnaire on the encounter. */
+async function submitResponseViaApi(
+  questionnaireId: string,
+  { patientId, encounterId }: { patientId: string; encounterId: string },
+  answers: [question: QuestionDefinition, value: string][],
+) {
+  return api<{ id: string }>(
+    `/api/v1/questionnaire/${questionnaireId}/submit/`,
+    {
+      resource_id: encounterId,
+      encounter: encounterId,
+      patient: patientId,
+      results: answers.map(([question, value]) => ({
+        question_id: question.id,
+        values: [{ value }],
+      })),
+    },
+  );
+}
+
+/** The submitted responses listed on the encounter's Updates page. */
+async function openEncounterResponses(
+  page: Page,
+  encounterPath: string,
+): Promise<Locator> {
+  await page.goto(`${encounterPath}/updates`);
+  return page.getByRole("region", { name: "Questionnaire Responses" });
+}
+
+/** Expects one answer row labelled `question` that reads `answer`. */
+async function expectAnswerRow(
+  scope: Locator,
+  question: string,
+  answer: string,
+) {
+  const row = scope
+    .locator("tr, dl > div")
+    .filter({ has: scope.page().getByText(question, { exact: true }) });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator("td, dd").last()).toHaveText(answer);
+}
+
+/** Expects the response's own page to show `question` answered `answer`. */
+async function expectResponsePageAnswer(
+  page: Page,
+  responsePath: string,
+  question: string,
+  answer: string,
+) {
+  await page.goto(responsePath);
+  await expect(page.getByText(answer, { exact: true })).toBeVisible();
+  await expect(page.getByText(question, { exact: true })).toBeVisible();
+}
+
 /**
  * What a change saved on the admin detail page does to the encounters that
  * fill the questionnaire: which forms are offered, to whom, and how earlier
- * responses read after the questions change.
+ * responses read after the questions or the status change.
  */
 test.describe("Questionnaire v2 detail changes in encounters", () => {
   test("the status saved on the detail page decides whether encounter Forms offer it", async ({
@@ -303,6 +366,116 @@ test.describe("Questionnaire v2 detail changes in encounters", () => {
       await page.goto(`${encounterPath}/questionnaire/${questionnaire.id}`);
       await expect(questionBlock(page, revised)).toHaveCount(1);
       await expect(questionBlock(page, original)).toHaveCount(0);
+    });
+  });
+
+  test("a response keeps the answer to a question deleted after it was filled", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const encounter = await createQuestionnaireEncounter(facilityId);
+    const stamp = faker.string.alphanumeric(8).toLowerCase();
+    const kept = stringQuestion(`Kept question ${stamp}`);
+    const removed = stringQuestion(`Removed question ${stamp}`);
+    const keptAnswer = `Kept answer ${stamp}`;
+    const removedAnswer = `Removed answer ${stamp}`;
+    const questionnaire = await createQuestionnaireViaApi({
+      title: `QV2 Deleted Question ${stamp}`,
+      slug: `qv2-deleted-question-${stamp}`,
+      status: "active",
+      questions: [kept, removed],
+    });
+    const response = await submitResponseViaApi(questionnaire.id, encounter, [
+      [kept, keptAnswer],
+      [removed, removedAnswer],
+    ]);
+    const encounterPath = `/facility/${facilityId}/patient/${encounter.patientId}/encounter/${encounter.encounterId}`;
+
+    await test.step("Delete the answered question in the studio (v2)", async () => {
+      await page.goto(`${LIST_PATH}/${questionnaire.id}`);
+      await openQuestionBuilder(page);
+      const nav = page.getByRole("navigation");
+      await nav.getByRole("button", { name: removed.text }).click();
+      await page.getByRole("button", { name: "More options" }).click();
+      await page.getByRole("menuitem", { name: "Delete question" }).click();
+      await expect(
+        nav.getByRole("button", { name: removed.text }),
+      ).toBeHidden();
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expectToast(page, "Questionnaire updated successfully");
+      await page.goto(`${LIST_PATH}/${questionnaire.id}`);
+      await expect(
+        questionnaireHeaderBadges(page, questionnaire.title),
+      ).toHaveText(["Instance", "Active", "v2"]);
+      const saved = await fetchQuestionnaireViaApi(questionnaire.id);
+      expect(saved.questions.map((question) => question.id)).toEqual([kept.id]);
+    });
+
+    await test.step("Encounter Updates still lists the deleted question's answer", async () => {
+      const responses = await openEncounterResponses(page, encounterPath);
+      await expectAnswerRow(responses, kept.text, keptAnswer);
+      await expectAnswerRow(responses, removed.text, removedAnswer);
+    });
+
+    await test.step("The response page still shows the deleted question's answer", async () => {
+      await expectResponsePageAnswer(
+        page,
+        `${encounterPath}/questionnaire_response/${response.id}`,
+        removed.text,
+        removedAnswer,
+      );
+    });
+
+    await test.step("A new fill no longer asks the deleted question", async () => {
+      await page.goto(`${encounterPath}/questionnaire/${questionnaire.id}`);
+      await expect(questionBlock(page, kept.text)).toHaveCount(1);
+      await expect(questionBlock(page, removed.text)).toHaveCount(0);
+    });
+  });
+
+  test("a response stays readable after its questionnaire is retired", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const encounter = await createQuestionnaireEncounter(facilityId);
+    const stamp = faker.string.alphanumeric(8).toLowerCase();
+    const question = stringQuestion(`Retired form question ${stamp}`);
+    const answer = `Retired form answer ${stamp}`;
+    const questionnaire = await createQuestionnaireViaApi({
+      title: `QV2 Retired Response ${stamp}`,
+      slug: `qv2-retired-response-${stamp}`,
+      status: "active",
+      questions: [question],
+    });
+    const response = await submitResponseViaApi(questionnaire.id, encounter, [
+      [question, answer],
+    ]);
+    const encounterPath = `/facility/${facilityId}/patient/${encounter.patientId}/encounter/${encounter.encounterId}`;
+
+    await test.step("Retire it on the detail page", async () => {
+      await page.goto(`${LIST_PATH}/${questionnaire.id}`);
+      await saveQuestionnaireStatus(page, "Retired");
+      await expect(
+        questionnaireHeaderBadges(page, questionnaire.title),
+      ).toHaveText(["Instance", "Retired", "v1"]);
+    });
+
+    await test.step("Encounter Updates still lists the response", async () => {
+      const responses = await openEncounterResponses(page, encounterPath);
+      const card = responses
+        .locator('[data-slot="card"]')
+        .filter({ hasText: questionnaire.title });
+      await expect(card).toHaveCount(1);
+      await expectAnswerRow(card, question.text, answer);
+    });
+
+    await test.step("The response page still shows the answer", async () => {
+      await expectResponsePageAnswer(
+        page,
+        `${encounterPath}/questionnaire_response/${response.id}`,
+        question.text,
+        answer,
+      );
     });
   });
 });

@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import fs from "fs";
 import {
+  countQuestionnairesViaApi,
   createQuestionnaireViaApi,
   QUESTIONNAIRE_DETAIL_URL,
   stringQuestion,
@@ -208,6 +209,49 @@ test.describe("Questionnaire v2 clone and export (admin)", () => {
       await expect(titleBox).toHaveValue(`${source.title} (Copy)`);
       await expect(slugBox).toHaveValue(`${base}-copy`);
       await expect(titleBox).toHaveAttribute("aria-invalid", "false");
+    });
+  });
+
+  test("a clone whose slug is already taken is rejected and the dialog stays open", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(8).toLowerCase();
+    const source = await createQuestionnaireViaApi({
+      title: `QV2 Clone Twice ${stamp}`,
+      slug: `qv2-clone-twice-${stamp}`,
+      questions: [stringQuestion("Clone note")],
+    });
+    const sourcePath = `${LIST_PATH}/${source.id}`;
+    const copySlug = `${source.slug}-copy`;
+    const dialog = page.getByRole("dialog", { name: "Clone Questionnaire" });
+    const submit = dialog.getByRole("button", { name: "Clone Questionnaire" });
+
+    await test.step("The first clone takes the proposed slug", async () => {
+      await page.goto(sourcePath);
+      await page.getByRole("button", { name: "Clone Questionnaire" }).click();
+      await submit.click();
+      await expectToast(page, "Questionnaire cloned successfully");
+      await waitForOtherDetailPage(page, sourcePath);
+    });
+
+    await test.step("A second clone with the same slug is rejected", async () => {
+      await page.goto(sourcePath);
+      await page.getByRole("button", { name: "Clone Questionnaire" }).click();
+      await expect(dialog.getByRole("textbox", { name: "Slug" })).toHaveValue(
+        copySlug,
+      );
+      const create = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          new URL(response.url()).pathname === "/api/v1/questionnaire/",
+      );
+      await submit.click();
+      const response = await create;
+      expect(response.status()).toBe(400);
+      await expectToast(page, "Questionnaire with this slug already exists.");
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(sourcePath);
+      expect(await countQuestionnairesViaApi({ slug: copySlug })).toBe(1);
     });
   });
 

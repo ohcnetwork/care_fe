@@ -1,9 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import {
   departmentCards,
   selectDepartment,
 } from "tests/helper/departmentSelect";
+import { serveExampleObservationCharts } from "tests/helper/observationCharts";
 
 import type { UserReadMinimal } from "../../../src/types/user/user";
 import type {
@@ -14,6 +16,10 @@ import type {
   WorkspaceUpdate,
 } from "../../../src/types/workspace/workspace";
 
+// UI-contract tests: every API call is answered in the page (empty storage
+// state, no backend), so they check what the editor shows and sends, not the
+// backend's permission, sharing or persistence rules. Those are covered
+// against the real backend in tests/facility/settings/workspaces/.
 test.use({
   storageState: { cookies: [], origins: [] },
   viewport: { width: 1440, height: 1000 },
@@ -211,6 +217,7 @@ async function mockWorkspaceApi(
   await page.addInitScript(() => {
     localStorage.setItem("care_access_token", "workspace-editor-test");
   });
+  await serveExampleObservationCharts(page);
   // Isolate every API request, including all mutations. This contract test
   // must never authenticate against or modify a configured remote backend.
   await page.route(
@@ -748,6 +755,7 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
                   questionnaire_slug: "daily-progress-note",
                   limit: 1,
                   only_unstructured: true,
+                  include_other_encounters: true,
                   role: api.roleOrganizations[0].id,
                 },
               },
@@ -884,6 +892,9 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     await dailyNote.click();
     await settings
       .getByRole("checkbox", { name: "Form responses only", exact: true })
+      .check();
+    await settings
+      .getByRole("checkbox", { name: "Include other encounters", exact: true })
       .check();
     await settings
       .getByRole("combobox", { name: "Author role", exact: true })
@@ -1079,6 +1090,12 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
     await expect(
       settings.getByRole("checkbox", {
         name: "Form responses only",
+        exact: true,
+      }),
+    ).toBeChecked();
+    await expect(
+      settings.getByRole("checkbox", {
+        name: "Include other encounters",
         exact: true,
       }),
     ).toBeChecked();
@@ -2671,6 +2688,7 @@ test("history screens reject encounter status filters and offer to clear them", 
                 visible_when: { "encounter.status": ["in_progress"] },
               },
               { type: "allergies", title: "Allergy history" },
+              { type: "questionnaire_responses", title: "Earlier notes" },
             ],
           },
         ],
@@ -2691,6 +2709,22 @@ test("history screens reject encounter status filters and offer to clear them", 
   const settings = sectionSettings(page);
   await expect(
     settings.getByRole("combobox", { name: "Show this section", exact: true }),
+  ).toHaveCount(0);
+  await closeSectionSettings(page);
+
+  // History screens already list every encounter's responses.
+  await openSectionSettings(page, "Earlier notes");
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Form responses only",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Include other encounters",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await closeSectionSettings(page);
 
@@ -2760,6 +2794,7 @@ test("history screens reject encounter status filters and offer to clear them", 
               widgets: [
                 { type: "diagnosis", title: "Past diagnoses" },
                 { type: "allergies", title: "Allergy history" },
+                { type: "questionnaire_responses", title: "Earlier notes" },
               ],
             },
           ],
@@ -2776,7 +2811,7 @@ test("history screens reject encounter status filters and offer to clear them", 
   ).not.toHaveProperty("visible_when");
 });
 
-test("studio picks vital sign codes from observation charts and saves them as section settings", async ({
+test("studio customises vitals rows with names and ranges, keeping the rest", async ({
   page,
 }) => {
   const record = workspace("instance");
@@ -2797,70 +2832,294 @@ test("studio picks vital sign codes from observation charts and saves them as se
   await page.goto(`/admin/workspaces/${record.data.id}/edit`);
   await openSectionSettings(page, "Latest vitals");
   const drawer = sectionSettings(page);
-  await expect(
-    drawer.getByText("No codes selected: the standard vital signs are shown."),
-  ).toBeVisible();
-  const quickAdd = drawer.getByRole("group", {
-    name: "Primary Parameters",
-    exact: true,
-  });
-  await quickAdd.getByRole("button", { name: "Pulse", exact: true }).click();
-  await quickAdd.getByRole("button", { name: "SpO2", exact: true }).click();
-  const selected = drawer.getByRole("list", {
-    name: "Vital signs to show",
-    exact: true,
-  });
-  await expect(selected.getByRole("listitem")).toHaveText(["Pulse", "SpO2"]);
-  await expect(
-    quickAdd.getByRole("button", { name: "Pulse", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  // Chart entries without a code cannot become section settings.
-  await drawer.getByText("More charted observations", { exact: true }).click();
-  await expect(drawer.getByRole("button", { name: /TODO/ })).toHaveCount(0);
-  await expect(
-    drawer.getByRole("group", { name: "ABG Analysis", exact: true }),
-  ).toBeVisible();
-  await drawer
-    .getByRole("button", { name: "Remove SpO2", exact: true })
-    .click();
-  await expect(selected.getByRole("listitem")).toHaveText(["Pulse"]);
-  await closeSectionSettings(page);
+  const rows = drawer.getByRole("list", { name: "Rows", exact: true });
 
+  await test.step("List the standard vital signs with their normal ranges", async () => {
+    await expect(drawer.getByText("The standard vital signs")).toBeVisible();
+    await expect(rows.locator(":scope > li")).toHaveCount(6);
+    await expect(
+      rows.getByRole("button", { name: /^Pulse\s*Normal 50–90/ }),
+    ).toBeVisible();
+  });
+
+  await test.step("Remove a row, rename one and change its normal range", async () => {
+    await rows
+      .getByRole("button", { name: "Remove Diastolic", exact: true })
+      .click();
+    await expect(rows.locator(":scope > li")).toHaveCount(5);
+    await expect(drawer.getByText("The standard vital signs")).toHaveCount(0);
+    await rows
+      .getByRole("button", { name: /^Pulse/ })
+      .first()
+      .click();
+    await rows.getByLabel("Name", { exact: true }).fill("Heart rate");
+    await rows
+      .getByRole("textbox", { name: "Normal to", exact: true })
+      .fill("100");
+    // Units and decimal places wait under More options.
+    await expect(
+      rows.getByRole("textbox", { name: "Decimal places", exact: true }),
+    ).toBeHidden();
+    await rows
+      .getByRole("button", { name: "More options", exact: true })
+      .click();
+    await expect(
+      rows.getByRole("textbox", { name: "Decimal places", exact: true }),
+    ).toBeVisible();
+  });
+
+  await test.step("Keep critical limits outside the normal range", async () => {
+    const criticalBelow = rows.getByRole("textbox", {
+      name: "Critical at or below",
+      exact: true,
+    });
+    await criticalBelow.fill("60");
+    await expect(
+      rows.getByText("Critical limits must lie outside the normal range."),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeDisabled();
+    await criticalBelow.fill("40");
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeEnabled();
+  });
+
+  await test.step("Add a row from the observation charts", async () => {
+    await drawer
+      .getByRole("button", { name: "Add a row", exact: true })
+      .click();
+    await page
+      .getByRole("combobox", { name: "Search the observation charts" })
+      .fill("weight");
+    await page
+      .getByRole("option", { name: "Body weight", exact: true })
+      .click();
+    await expect(rows.locator(":scope > li")).toHaveCount(6);
+  });
+
+  await closeSectionSettings(page);
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(
     page.getByText("Workspace updated", { exact: true }),
   ).toBeVisible();
-  expect(api.writes).toHaveLength(1);
-  expect(api.writes[0].body).toMatchObject({
-    template: {
-      pages: [
-        {
-          columns: [
-            {
-              widgets: [
-                {
-                  type: "vitals",
-                  title: "Latest vitals",
-                  config: {
-                    codes: [
-                      {
-                        system: "http://loinc.org",
-                        code: "8867-4",
-                        display: "Pulse",
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
+
+  await test.step("Verify the rows are saved with their units and limits", async () => {
+    expect(api.writes).toHaveLength(1);
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    expect(config).not.toHaveProperty("codes");
+    expect(config.rows).toHaveLength(6);
+    expect(config.rows).toMatchObject([
+      { codes: [{ code: "8480-6" }], unit: { code: "mm[Hg]" } },
+      {
+        label: "Heart rate",
+        codes: [{ code: "8867-4" }],
+        unit: { code: "/min" },
+        // The adult set of plots.json, with its condition.
+        qualified_ranges: [
+          {
+            conditions: [{ metric: "patient_age", operation: "in_range" }],
+            ranges: [
+              { max: 40, interpretation: { code: { code: "LL" } } },
+              { min: 40, max: 50, interpretation: { code: { code: "L" } } },
+              { min: 50, max: 100, interpretation: { code: { code: "N" } } },
+              { min: 100, max: 130, interpretation: { code: { code: "H" } } },
+              { min: 130, interpretation: { code: { code: "HH" } } },
+            ],
+          },
+        ],
+      },
+      { codes: [{ code: "8310-5" }] },
+      { codes: [{ code: "9279-1" }] },
+      { codes: [{ code: "2708-6" }, { code: "59408-5" }, { code: "20564-1" }] },
+      {
+        label: "Weight",
+        codes: [{ code: "29463-7" }, { code: "3141-9" }],
+        unit: { code: "kg" },
+      },
+    ]);
+  });
+
+  await test.step("Start from no rows, then reset to the standard vital signs", async () => {
+    await openSectionSettings(page, "Latest vitals");
+    await drawer
+      .getByRole("button", { name: "More row options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Remove all rows", exact: true })
+      .click();
+    await expect(drawer.getByText(/^No rows yet/)).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeDisabled();
+    await drawer
+      .getByRole("button", { name: "More row options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", {
+        name: "Reset to the standard vital signs",
+        exact: true,
+      })
+      .click();
+    await expect(drawer.getByText("The standard vital signs")).toBeVisible();
+    await expect(rows.locator(":scope > li")).toHaveCount(6);
   });
 });
 
-test("studio picks a chart set and narrows its charts without emptying it", async ({
+test("studio adds ranges for patients with a tag, above the adult ones", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "summary",
+        title: "Summary",
+        columns: [
+          { span: 12, widgets: [{ type: "vitals", title: "Latest vitals" }] },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const pregnant = {
+    id: faker.string.uuid(),
+    display: "Pregnant",
+    category: "clinical",
+    description: "",
+    level_cache: 0,
+    cache_expiry: "2099-01-01T00:00:00Z",
+    metadata: {},
+    priority: 100,
+    status: "active",
+    system_generated: false,
+    has_children: false,
+    resource: "patient",
+  };
+  // Registered after the workspace mock, so these answer first.
+  await page.route("**/api/v1/observation_definition/metrics/", (route) =>
+    route.fulfill({
+      json: [
+        { name: "patient_age", allowed_operations: ["in_range", "equality"] },
+        { name: "patient_gender", allowed_operations: ["equality"] },
+        { name: "patient_tag", allowed_operations: ["has_tag"] },
+        { name: "encounter_tag", allowed_operations: ["has_tag"] },
+      ].map((metric) => ({ ...metric, verbose_name: metric.name })),
+    }),
+  );
+  await page.route(/\/api\/v1\/tag_config\//, (route) =>
+    route.fulfill({
+      json: new URL(route.request().url()).pathname.endsWith(`/${pregnant.id}/`)
+        ? pregnant
+        : { count: 1, results: [pregnant] },
+    }),
+  );
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Latest vitals");
+  const drawer = sectionSettings(page);
+  const rows = drawer.getByRole("list", { name: "Rows", exact: true });
+  await rows
+    .getByRole("button", { name: /^Pulse/ })
+    .first()
+    .click();
+
+  await test.step("Show the adult ranges with their age condition", async () => {
+    const adults = rows.getByRole("group", { name: "Range set 1" });
+    await expect(adults.getByLabel("Range set name")).toHaveValue(
+      "NEWS2, adults (16 and over)",
+    );
+    await expect(
+      adults.getByText("Patient Age is in range 16 to 150 years"),
+    ).toBeVisible();
+  });
+
+  await test.step("Add a set for the pregnancy tag above them", async () => {
+    await rows
+      .getByRole("button", { name: "Add ranges for some patients" })
+      .click();
+    const pregnancy = rows.getByRole("group", { name: "Range set 1" });
+    await expect(
+      rows
+        .getByRole("group", { name: "Range set 2" })
+        .getByLabel("Range set name"),
+    ).toHaveValue("NEWS2, adults (16 and over)");
+    await pregnancy.getByLabel("Range set name").fill("Pregnancy");
+    await pregnancy.getByRole("button", { name: "Add Condition" }).click();
+    await pregnancy.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: "Patient Tags" }).click();
+    await pregnancy.getByRole("button", { name: "Add tags" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Pregnant" }).click();
+    await page.keyboard.press("Escape");
+    await pregnancy.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(
+      pregnancy.getByText(/patient tag\(s\): Pregnant/),
+    ).toBeVisible();
+    await pregnancy.getByRole("textbox", { name: "Normal above" }).fill("60");
+    await pregnancy.getByRole("textbox", { name: "Normal to" }).fill("120");
+  });
+
+  await closeSectionSettings(page);
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(
+    page.getByText("Workspace updated", { exact: true }),
+  ).toBeVisible();
+
+  await test.step("Verify the sets are saved in order", async () => {
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    const pulse = (
+      config.rows as { codes: { code: string }[]; qualified_ranges?: unknown }[]
+    ).find((row) => row.codes[0].code === "8867-4");
+    expect(pulse?.qualified_ranges).toEqual([
+      {
+        title: "Pregnancy",
+        conditions: [
+          {
+            metric: "patient_tag",
+            operation: "has_tag",
+            value: { value: pregnant.id, value_type: "patient" },
+          },
+        ],
+        // A normal range, with low and high beyond it, lowest first.
+        ranges: [
+          expect.objectContaining({ max: 60 }),
+          expect.objectContaining({
+            min: 60,
+            max: 120,
+            interpretation: expect.objectContaining({
+              code: expect.objectContaining({ code: "N" }),
+            }),
+          }),
+          expect.objectContaining({ min: 120 }),
+        ],
+      },
+      expect.objectContaining({
+        title: "NEWS2, adults (16 and over)",
+        conditions: [expect.objectContaining({ metric: "patient_age" })],
+      }),
+    ]);
+  });
+});
+
+test("studio picks a widget's charts and saves them in its settings", async ({
   page,
 }) => {
   const record = workspace("instance");
@@ -2884,52 +3143,445 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
   await page.goto(`/admin/workspaces/${record.data.id}/edit`);
   await openSectionSettings(page, "Vital trends");
   const drawer = sectionSettings(page);
-  const chartSet = drawer.getByRole("combobox", {
-    name: "Chart set",
-    exact: true,
-  });
-  // Without a saved plot the first chart set is shown with every chart on.
-  await expect(chartSet).toHaveText("Primary Parameters");
-  const charts = drawer.getByRole("group", {
-    name: "Charts to show",
-    exact: true,
-  });
-  await expect(
-    charts.getByRole("checkbox", { name: "Pulse", exact: true }),
-  ).toBeChecked();
+  const charts = drawer.getByRole("list", { name: "Charts", exact: true });
 
-  await chartSet.click();
-  await page.getByRole("option", { name: "ABG Analysis", exact: true }).click();
-  await expect(
-    charts.getByRole("checkbox", { name: "PH", exact: true }),
-  ).toBeChecked();
-  await expect(
-    charts.getByRole("checkbox", { name: "Pulse", exact: true }),
-  ).toHaveCount(0);
-  for (const title of [
-    "PCO2",
-    "PO2",
-    "HCO3",
-    "Base Excess",
-    "Lactate",
-    "Sodium",
-  ]) {
-    await charts.getByRole("checkbox", { name: title, exact: true }).click();
-  }
-  await charts
-    .getByRole("checkbox", { name: "Potassium", exact: true })
-    .click();
-  // The last remaining chart cannot be removed.
-  await expect(
-    charts.getByRole("checkbox", { name: "PH", exact: true }),
-  ).toBeDisabled();
+  await test.step("Show another chart set", async () => {
+    await expect(
+      drawer.getByText("From the Primary Parameters chart set"),
+    ).toBeVisible();
+    // Layout options wait under More options.
+    await expect(
+      drawer.getByRole("spinbutton", { name: "Chart height" }),
+    ).toBeHidden();
+    await drawer
+      .getByRole("button", { name: "More chart options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Show a chart set", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "ABG Analysis", exact: true })
+      .click();
+    await expect(
+      drawer.getByText("From the ABG Analysis chart set"),
+    ).toBeVisible();
+    await expect(charts.locator(":scope > li")).toHaveCount(8);
+  });
+
+  await test.step("Edit a chart and remove another", async () => {
+    await charts
+      .getByRole("button", { name: "Remove Potassium", exact: true })
+      .click();
+    await expect(charts.locator(":scope > li")).toHaveCount(7);
+    await charts.getByRole("button", { name: /^PH/ }).click();
+    await charts
+      .getByRole("textbox", { name: "Chart title", exact: true })
+      .fill("pH");
+    await charts
+      .getByRole("button", { name: "More options", exact: true })
+      .click();
+    await charts
+      .getByRole("textbox", { name: "Decimal places", exact: true })
+      .fill("3");
+  });
+
+  await test.step("Move the open chart and keep editing it", async () => {
+    const title = charts.getByRole("textbox", {
+      name: "Chart title",
+      exact: true,
+    });
+    await charts
+      .getByRole("button", { name: "Move pH down", exact: true })
+      .click();
+    await expect(title).toHaveValue("pH");
+    await charts
+      .getByRole("button", { name: "Move pH up", exact: true })
+      .click();
+    await expect(title).toHaveValue("pH");
+  });
+
+  await test.step("Add a chart from the observation charts", async () => {
+    await drawer
+      .getByRole("button", { name: "Add a chart", exact: true })
+      .click();
+    await page.getByRole("option", { name: "Pulse", exact: true }).click();
+    await expect(charts.locator(":scope > li")).toHaveCount(8);
+  });
+
+  await test.step("Set the chart height under More options", async () => {
+    await drawer
+      .getByRole("button", { name: "More options", exact: true })
+      .last()
+      .click();
+    await drawer.getByRole("spinbutton", { name: "Chart height" }).fill("240");
+  });
+
   await closeSectionSettings(page);
-
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(
     page.getByText("Workspace updated", { exact: true }),
   ).toBeVisible();
-  expect(api.writes).toHaveLength(1);
+
+  await test.step("Verify the charts are saved in the section settings", async () => {
+    expect(api.writes).toHaveLength(1);
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    expect(config).not.toHaveProperty("plot");
+    expect(config).not.toHaveProperty("groups");
+    expect(config.height).toBe(240);
+    const saved = config.charts as { title: string }[];
+    expect(saved.map((chart) => chart.title)).toEqual([
+      "pH",
+      "PCO2",
+      "PO2",
+      "HCO3",
+      "Base Excess",
+      "Lactate",
+      "Sodium",
+      "Pulse",
+    ]);
+    expect(saved[0]).toMatchObject({
+      precision: 3,
+      series: [
+        {
+          codes: [{ code: "2744-1" }, { code: "11558-4" }],
+          qualified_ranges: [
+            expect.objectContaining({
+              ranges: expect.arrayContaining([
+                expect.objectContaining({ min: 7.35, max: 7.45 }),
+              ]),
+            }),
+          ],
+        },
+      ],
+    });
+    expect(saved[7]).toMatchObject({
+      type: "line",
+      unit: { code: "/min" },
+      series: [{ codes: [{ code: "8867-4" }, { code: "8889-8" }] }],
+    });
+  });
+});
+
+test("studio builds a growth chart widget from measurements outside the observation charts", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "growth",
+        title: "Growth",
+        columns: [
+          {
+            span: 12,
+            widgets: [{ type: "observation_chart", title: "Growth chart" }],
+          },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  // Measurements the observation charts do not have, from the value set.
+  const measurements = [
+    {
+      system: "http://loinc.org",
+      code: "9843-4",
+      display: "Head Occipital-frontal circumference",
+    },
+    {
+      system: "http://loinc.org",
+      code: "8306-3",
+      display: "Body height --lying",
+    },
+  ];
+  await page.route("**/api/v1/valueset/expand_slug/", async (route) => {
+    const { search = "" } = route.request().postDataJSON() as {
+      search?: string;
+    };
+    await route.fulfill({
+      json: {
+        valueset: {
+          id: "observation-valueset",
+          slug: "system-observation",
+          name: "Observation",
+        },
+        results: measurements.filter((code) =>
+          code.display.toLowerCase().includes(search.toLowerCase()),
+        ),
+      },
+    });
+  });
+  await page.route(
+    /\/api\/v1\/valueset\/(favourites|recent_views)_by_slug\//,
+    (route) => route.fulfill({ json: [] }),
+  );
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Growth chart");
+  const drawer = sectionSettings(page);
+  const charts = drawer.getByRole("list", { name: "Charts", exact: true });
+  const done = drawer.getByRole("button", { name: "Done", exact: true });
+
+  await test.step("Start from no charts", async () => {
+    await drawer
+      .getByRole("button", { name: "More chart options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Remove all charts", exact: true })
+      .click();
+    await expect(drawer.getByText(/^No charts yet/)).toBeVisible();
+    await expect(done).toBeDisabled();
+  });
+
+  const addMeasurement = async (search: string, display: RegExp) => {
+    await drawer
+      .getByRole("button", { name: "Add a chart", exact: true })
+      .click();
+    await page
+      .getByRole("combobox", { name: "Search the observation charts" })
+      .fill(search);
+    await page
+      .getByRole("button", {
+        name: `Search all measurements for “${search}”`,
+        exact: true,
+      })
+      .click();
+    await page.getByRole("option", { name: display }).click();
+  };
+
+  await test.step("Add a chart for any measurement and name it", async () => {
+    await addMeasurement("head", /^Head Occipital-frontal circumference/);
+    await expect(charts.locator(":scope > li")).toHaveCount(1);
+    // The new chart opens, ready to name.
+    const title = charts.getByRole("textbox", {
+      name: "Chart title",
+      exact: true,
+    });
+    await expect(title).toHaveValue("Head Occipital-frontal circumference");
+    await title.fill("Head circumference");
+    await addMeasurement("lying", /^Body height --lying/);
+    await expect(charts.locator(":scope > li")).toHaveCount(2);
+    await expect(done).toBeEnabled();
+  });
+
+  await closeSectionSettings(page);
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(
+    page.getByText("Workspace updated", { exact: true }),
+  ).toBeVisible();
+
+  await test.step("Verify the widget saves its own charts", async () => {
+    const config = (
+      api.writes[0].body as {
+        template: {
+          pages: {
+            columns: { widgets: { config: Record<string, unknown> }[] }[];
+          }[];
+        };
+      }
+    ).template.pages[0].columns[0].widgets[0].config;
+    expect(config).not.toHaveProperty("plot");
+    expect(config.charts).toEqual([
+      {
+        title: "Head circumference",
+        type: "line",
+        series: [{ codes: [measurements[0]] }],
+      },
+      {
+        title: "Body height --lying",
+        type: "line",
+        series: [{ codes: [measurements[1]] }],
+      },
+    ]);
+  });
+});
+
+test("studio keeps a chart draft its cards cannot read for fixing", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "trends",
+        title: "Trends",
+        columns: [
+          {
+            span: 12,
+            widgets: [{ type: "observation_chart", title: "Vital trends" }],
+          },
+        ],
+      },
+    ],
+  };
+  await mockWorkspaceApi(page, { records: [record] });
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Vital trends");
+  const drawer = sectionSettings(page);
+
+  const configuration = drawer.getByRole("textbox", {
+    name: "Widget configuration (JSON)",
+    exact: true,
+  });
+  await drawer.getByText("Advanced configuration", { exact: true }).click();
+
+  // A chart without a title or series, and one of a type the cards do not
+  // know (a name every object has, which a lookup by type would find).
+  const drafts = [
+    { charts: [{}] },
+    { charts: [{ title: "Pulse", type: "toString", series: [{ codes: [] }] }] },
+  ].map((draft) => JSON.stringify(draft));
+
+  for (const draft of drafts) {
+    await test.step(`Enter charts the cards cannot read: ${draft}`, async () => {
+      await configuration.fill(draft);
+    });
+
+    await test.step("Verify the draft stays for fixing, without a crash", async () => {
+      await expect(
+        drawer.getByText(
+          "These settings can’t be shown here until the advanced configuration below is fixed.",
+        ),
+      ).toBeVisible();
+      await expect(configuration).toHaveValue(draft);
+      expect(pageErrors).toEqual([]);
+    });
+  }
+});
+
+test("studio imports a widget's charts from a file and exports them", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "trends",
+        title: "Trends",
+        columns: [
+          {
+            span: 12,
+            widgets: [{ type: "observation_chart", title: "Vital trends" }],
+          },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openSectionSettings(page, "Vital trends");
+  const drawer = sectionSettings(page);
+  const pulse = {
+    system: "http://loinc.org",
+    code: "8867-4",
+    display: "Pulse",
+  };
+
+  await test.step("Import charts, skipping those a widget cannot save", async () => {
+    await drawer.locator('input[type="file"]').setInputFiles({
+      name: "charts.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          charts: [
+            {
+              title: "Heart rate",
+              unit: {
+                system: "http://unitsofmeasure.org",
+                code: "/min",
+                display: "bpm",
+              },
+              series: [
+                {
+                  codes: [pulse],
+                  qualified_ranges: [
+                    {
+                      ranges: [
+                        {
+                          min: 50,
+                          max: 90,
+                          interpretation: { display: "Normal" },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            { title: "Broken" },
+            // A widget allows five codes per measurement.
+            {
+              title: "Too many codes",
+              series: [
+                {
+                  codes: Array.from({ length: 6 }, (_, index) => ({
+                    ...pulse,
+                    code: `8867-${index}`,
+                  })),
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    });
+    await expect(
+      page.getByText("Imported 1 chart. Skipped 2 invalid charts."),
+    ).toBeVisible();
+    await expect(
+      drawer
+        .getByRole("list", { name: "Charts", exact: true })
+        .locator(":scope > li"),
+    ).toHaveCount(1);
+  });
+
+  await test.step("Export the charts as a file", async () => {
+    const download = page.waitForEvent("download");
+    await drawer
+      .getByRole("button", { name: "More chart options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Export charts to a file", exact: true })
+      .click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("observation-charts.json");
+    const exported = JSON.parse(readFileSync(await file.path(), "utf8"));
+    expect(exported).toMatchObject({
+      charts: [
+        {
+          title: "Heart rate",
+          unit: { code: "/min" },
+          series: [
+            {
+              codes: [{ code: "8867-4" }],
+              qualified_ranges: [{ ranges: [{ min: 50, max: 90 }] }],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  await closeSectionSettings(page);
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(
+    page.getByText("Workspace updated", { exact: true }),
+  ).toBeVisible();
   expect(api.writes[0].body).toMatchObject({
     template: {
       pages: [
@@ -2939,8 +3591,7 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
               widgets: [
                 {
                   type: "observation_chart",
-                  title: "Vital trends",
-                  config: { plot: "abg-analysis", groups: ["PH"] },
+                  config: { charts: [{ title: "Heart rate" }] },
                 },
               ],
             },
@@ -2949,32 +3600,6 @@ test("studio picks a chart set and narrows its charts without emptying it", asyn
       ],
     },
   });
-
-  // Re-selecting every chart clears the filter instead of listing them all.
-  await openSectionSettings(page, "Vital trends");
-  for (const title of [
-    "PCO2",
-    "PO2",
-    "HCO3",
-    "Base Excess",
-    "Lactate",
-    "Sodium",
-    "Potassium",
-  ]) {
-    await charts.getByRole("checkbox", { name: title, exact: true }).click();
-  }
-  await closeSectionSettings(page);
-  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
-  await expect.poll(() => api.writes.length).toBe(2);
-  expect(
-    (
-      api.writes[1].body as {
-        template: {
-          pages: { columns: { widgets: { config: object }[] }[] }[];
-        };
-      }
-    ).template.pages[0].columns[0].widgets[0].config,
-  ).toEqual({ plot: "abg-analysis" });
 });
 
 test("studio explains the tab limit beside Add tab and clears it after removal", async ({
@@ -3222,4 +3847,683 @@ test("studio saves tab subsets as checkboxes", async ({ page }) => {
     }
   ).template.pages[0].columns[1].widgets;
   expect(summary.config?.tabs).toHaveLength(2);
+});
+
+test("each starter builds its documented tabs and sections", async ({
+  page,
+}) => {
+  const api = await mockWorkspaceApi(page);
+  const design = page.getByRole("region", { name: "Design", exact: true });
+  const tabs = design.getByRole("navigation", { name: "Tabs", exact: true });
+  const column = (label: string) =>
+    design.getByRole("region", { name: label, exact: true });
+  const starterHeading = design.getByRole("heading", {
+    name: "What would you like to design?",
+  });
+  const expectTabs = async (names: string[]) => {
+    await expect(tabs.getByRole("button")).toHaveText(names);
+  };
+  const expectSections = async (label: string, names: string[]) => {
+    await expect(column(label).getByRole("article")).toHaveCount(names.length);
+    for (const name of names) {
+      await expect(
+        column(label).getByRole("article", { name, exact: true }),
+      ).toBeVisible();
+    }
+  };
+  const backToStarters = async () => {
+    await design.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(starterHeading).toBeVisible();
+  };
+
+  await page.goto("/admin/workspaces/create");
+  await page
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(`Starters ${faker.string.alphanumeric(8)}`);
+  await expect(starterHeading).toBeVisible();
+
+  await test.step("Standard encounter: the familiar overview plus every encounter tab", async () => {
+    await expect(
+      design.getByRole("button", { name: "Standard encounter", exact: true }),
+    ).toContainText("Recommended");
+    await design
+      .getByRole("button", { name: "Standard encounter", exact: true })
+      .click();
+    await expectTabs([
+      "Overview",
+      "Detected issues",
+      "Responses",
+      "Observations",
+      "Medications",
+      "Immunizations",
+      "Service Requests",
+      "Referrals",
+      "Diagnostic Reports",
+      "Observation charts",
+      "Files",
+      "Notes",
+      "Devices",
+      "Consents",
+    ]);
+    await expect(design).toContainText("14 tabs · 13 sections");
+    await expectSections("Main", [
+      "Quick Actions",
+      "Favorite Forms",
+      "Detected issues",
+      "App overview content",
+      "Draft Forms",
+      "Referrals",
+      "Allergies",
+      "Symptoms",
+      "Diagnoses",
+      "Procedures",
+      "Vitals",
+      "Questionnaire Responses",
+    ]);
+    await expectSections("Side", ["Encounter summary"]);
+    await backToStarters();
+  });
+
+  await test.step("Ward rounds: a rounds board with medicines, notes and files", async () => {
+    await design
+      .getByRole("button", { name: "Ward rounds", exact: true })
+      .click();
+    await expectTabs(["Ward rounds", "Medications", "Notes", "Files"]);
+    await expect(design).toContainText("4 tabs · 10 sections");
+    await expectSections("Main", [
+      "Vitals",
+      "Diagnoses",
+      "Symptoms",
+      "Questionnaire Responses",
+      "Service Requests",
+    ]);
+    await expectSections("Side", [
+      "Quick Actions",
+      "Draft Forms",
+      "Care Team",
+      "Locations",
+      "Encounter Actions",
+    ]);
+    await backToStarters();
+  });
+
+  await test.step("Outpatient visit: one visit column with orders and notes", async () => {
+    await design
+      .getByRole("button", { name: "Outpatient visit", exact: true })
+      .click();
+    await expectTabs(["Outpatient visit", "Service Requests", "Notes"]);
+    await expect(design).toContainText("3 tabs · 6 sections");
+    await expect(
+      design.getByRole("button", { name: "One column", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expectSections("Main", [
+      "Quick Actions",
+      "Favorite Forms",
+      "Vitals",
+      "Diagnoses",
+      "Questionnaire Responses",
+      "Current medication",
+    ]);
+  });
+
+  await test.step("The chosen starter is what gets saved", async () => {
+    await page
+      .getByRole("button", { name: "Create workspace", exact: true })
+      .click();
+    await page.waitForURL(/\/admin\/workspaces\/[\da-f-]+\/edit$/);
+    expect(api.writes).toHaveLength(1);
+    expect(api.writes[0].body).toMatchObject({
+      template: {
+        schema_version: 2,
+        pages: [
+          {
+            key: "visit",
+            kind: "custom",
+            title: "Outpatient visit",
+            columns: [{ span: 12 }],
+          },
+          { key: "service_requests", kind: "system" },
+          { key: "notes", kind: "system" },
+        ],
+      },
+    });
+  });
+});
+
+test("tab addresses must be unique and not reserved", async ({ page }) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "rounds",
+        title: "Rounds",
+        columns: [{ span: 12, widgets: [{ type: "vitals" }] }],
+      },
+      { kind: "system", key: "medicines" },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const dialog = page.getByRole("dialog", { name: "New tab…", exact: true });
+  const tabName = dialog.getByRole("textbox", {
+    name: "Tab name",
+    exact: true,
+  });
+  const address = dialog.getByRole("textbox", {
+    name: "Address in the URL",
+    exact: true,
+  });
+  const addTab = dialog.getByRole("button", { name: "Add tab", exact: true });
+  const error = dialog.getByRole("alert");
+  const taken =
+    "Another tab already uses this address. Choose a different one under Advanced.";
+  const invalid =
+    "This address is reserved or invalid. Choose a different one under Advanced.";
+
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await page.getByRole("button", { name: "Add tab", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New tab…", exact: true }).click();
+  await expect(dialog).toBeVisible();
+
+  await test.step("A tab needs a name", async () => {
+    await addTab.click();
+    await expect(error).toHaveText("Enter a tab name.");
+  });
+
+  await test.step("A name whose address another tab uses is refused", async () => {
+    await tabName.fill("Rounds");
+    await addTab.click();
+    await expect(error).toHaveText(taken);
+    // The error opens Advanced to show the generated address.
+    await expect(address).toBeVisible();
+    await expect(address).toHaveValue("rounds");
+    await expect(address).toHaveAttribute("aria-invalid", "true");
+  });
+
+  await test.step("Addresses of other tabs, reserved routes and malformed addresses are refused", async () => {
+    // The Medications tab already uses "medicines".
+    await address.fill("medicines");
+    await addTab.click();
+    await expect(error).toHaveText(taken);
+    for (const key of ["prescriptions", "questionnaire", "Ward Two", "2nd"]) {
+      await address.fill(key);
+      await addTab.click();
+      await expect(error).toHaveText(invalid);
+    }
+  });
+
+  await test.step("A unique address adds the tab", async () => {
+    await tabName.fill("Evening rounds");
+    await address.fill("evening_rounds");
+    await addTab.click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: "Evening rounds", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Main", exact: true })
+        .getByText("Not shown to users while empty", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Save Changes", exact: true })
+      .click();
+    await expect(
+      page.getByText("Workspace updated", { exact: true }),
+    ).toBeVisible();
+    expect(api.writes).toHaveLength(1);
+    expect(api.writes[0].body).toMatchObject({
+      template: {
+        pages: [
+          { key: "rounds", title: "Rounds" },
+          { key: "medicines", kind: "system" },
+          {
+            key: "evening_rounds",
+            kind: "custom",
+            title: "Evening rounds",
+            columns: [{ span: 12, widgets: [] }],
+          },
+        ],
+      },
+    });
+  });
+});
+
+test("section picker search, duplicate and summary default-tab validation", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "ward",
+        title: "Ward",
+        columns: [
+          { span: 8, widgets: [{ type: "vitals", title: "Vitals" }] },
+          {
+            span: 4,
+            widgets: [{ type: "encounter_summary", title: "Summary" }],
+          },
+        ],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const main = page.getByRole("region", { name: "Main", exact: true });
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+
+  await test.step("The section picker says when nothing matches the search", async () => {
+    await page
+      .getByRole("button", { name: "Add a section to Main", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", {
+      name: "Add a section",
+      exact: true,
+    });
+    const search = picker.getByRole("textbox", {
+      name: "Search sections",
+      exact: true,
+    });
+    await search.fill(`zz-${faker.string.alphanumeric(8)}`);
+    await expect(
+      picker.getByText("No widgets match your search.", { exact: true }),
+    ).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Vitals" })).toHaveCount(0);
+    await search.fill("Allerg");
+    await expect(
+      picker.getByText("No widgets match your search.", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      picker.getByRole("button", { name: "Allergies", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+  });
+
+  await test.step("Duplicate copies a section right below it", async () => {
+    await sectionAction(page, "Vitals", "Duplicate");
+    await expect(
+      main.getByRole("article", { name: "Vitals", exact: true }),
+    ).toHaveCount(2);
+    await expect(page.getByText("1 tabs · 3 sections")).toBeVisible();
+  });
+
+  await test.step("The summary's opening tab must be one of its tabs", async () => {
+    await openSectionSettings(page, "Summary");
+    const drawer = sectionSettings(page);
+    const done = drawer.getByRole("button", { name: "Done", exact: true });
+    await drawer
+      .getByRole("combobox", { name: "Open on", exact: true })
+      .click();
+    await page.getByRole("option", { name: "Reports", exact: true }).click();
+    const tabs = drawer.getByRole("group", {
+      name: "Tabs to show",
+      exact: true,
+    });
+    await tabs
+      .getByRole("checkbox", { name: "Reports", exact: true })
+      .uncheck();
+    await expect(
+      drawer.getByText("Choose one of the selected tabs as the default tab.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(done).toBeDisabled();
+    await tabs.getByRole("checkbox", { name: "Reports", exact: true }).check();
+    await expect(
+      drawer.getByText("Choose one of the selected tabs as the default tab.", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await closeSectionSettings(page);
+  });
+
+  await test.step("Save keeps the duplicate and the opening tab", async () => {
+    await page
+      .getByRole("button", { name: "Save Changes", exact: true })
+      .click();
+    await expect(
+      page.getByText("Workspace updated", { exact: true }),
+    ).toBeVisible();
+    expect(api.writes).toHaveLength(1);
+    expect(api.writes[0].body).toMatchObject({
+      template: {
+        pages: [
+          {
+            columns: [
+              {
+                widgets: [
+                  { type: "vitals", title: "Vitals" },
+                  { type: "vitals", title: "Vitals" },
+                ],
+              },
+              {
+                widgets: [
+                  {
+                    type: "encounter_summary",
+                    config: {
+                      tabs: expect.arrayContaining(["reports"]),
+                      default_tab: "reports",
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+});
+
+test("invalid JSON settings and layouts are held in the JSON editor", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  const validTemplate = {
+    schema_version: 2,
+    pages: [
+      {
+        kind: "custom",
+        key: "ward",
+        title: "Ward",
+        columns: [{ span: 12, widgets: [{ type: "symptoms" }] }],
+      },
+    ],
+  };
+  record.data.template = validTemplate;
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const save = page.getByRole("button", { name: "Save Changes", exact: true });
+  const status = page.getByRole("status").filter({
+    hasText: /Unsaved configuration changes|No changes to save/,
+  });
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await expect(status).toHaveText("No changes to save");
+  await expect(save).toBeDisabled();
+
+  await test.step("An invalid section configuration holds the drawer and the save", async () => {
+    await openSectionSettings(page, "Symptoms");
+    const drawer = sectionSettings(page);
+    await drawer.getByText("Advanced configuration", { exact: true }).click();
+    const config = drawer.getByRole("textbox", {
+      name: "Widget configuration (JSON)",
+      exact: true,
+    });
+    await config.fill('{"compact": ');
+    await expect(
+      drawer.getByText(
+        "Enter a valid JSON object before saving the workspace.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Done", exact: true }),
+    ).toBeDisabled();
+    await config.fill("{}");
+    await expect(
+      drawer.getByText(
+        "Enter a valid JSON object before saving the workspace.",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    await closeSectionSettings(page);
+    // The section now carries an explicit (empty) configuration.
+    await expect(status).toHaveText("Unsaved configuration changes");
+    await expect(save).toBeEnabled();
+  });
+
+  await test.step("A layout the visual editor cannot show stays in the JSON editor", async () => {
+    await openJsonEditor(page);
+    const json = page.getByRole("textbox", {
+      name: "Template (JSON)",
+      exact: true,
+    });
+    const unsupported = JSON.stringify({
+      schema_version: 2,
+      pages: "rounds",
+    });
+    await json.fill(unsupported);
+    await expect(
+      page.getByText(
+        "This configuration needs the JSON editor. Its content is preserved. Use a valid encounter page configuration to return to the visual editor.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Back to design", exact: true }),
+    ).toBeDisabled();
+    await expect(status).toHaveText("Unsaved configuration changes");
+    await save.click();
+    await expect(
+      page.getByText(
+        "Use schema version 1 or 2 with valid pages, unique page keys, and up to 4 columns with positive spans totaling at most 12.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(json).toHaveValue(unsupported);
+    expect(api.writes).toHaveLength(0);
+
+    // The saved template, as the editor formats it.
+    await json.fill(JSON.stringify(validTemplate, null, 2));
+    await page
+      .getByRole("button", { name: "Back to design", exact: true })
+      .click();
+    await expect(
+      page.getByRole("article", { name: "Symptoms", exact: true }),
+    ).toBeVisible();
+    await expect(status).toHaveText("No changes to save");
+    expect(api.writes).toHaveLength(0);
+  });
+});
+
+test("history screen offers Standard history, refuses encounter-only sections and can return to standard", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  record.data.template = {
+    schema_version: 2,
+    pages: [{ kind: "system", key: "updates" }],
+    history_pages: [
+      {
+        kind: "custom",
+        key: "background",
+        title: "Background",
+        columns: [{ span: 12, widgets: [{ type: "diagnosis" }] }],
+      },
+    ],
+  };
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const design = page.getByRole("region", { name: "Design", exact: true });
+  const tabs = design.getByRole("navigation", { name: "Tabs", exact: true });
+  const historySurface = design
+    .getByRole("group", { name: "Screen being designed", exact: true })
+    .getByRole("button", { name: /^Clinical history\b/ });
+  const standardHeading = design.getByRole("heading", {
+    name: "Clinical history uses the standard tabs",
+    exact: true,
+  });
+  const save = page.getByRole("button", { name: "Save Changes", exact: true });
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+
+  await test.step("A history tab cannot use sections that need an encounter", async () => {
+    await historySurface.click();
+    await expect(tabs.getByRole("button")).toHaveText(["Background"]);
+    await page
+      .getByRole("button", { name: "Add a section to Main", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", {
+      name: "Add a section",
+      exact: true,
+    });
+    for (const name of ["Quick Actions", "Encounter Actions", "Care Team"]) {
+      const option = picker.getByRole("button", { name, exact: true });
+      await expect(option).toBeDisabled();
+      await expect(option).toHaveAttribute(
+        "title",
+        "This section needs an encounter, so it can't be used on a patient history screen.",
+      );
+    }
+    await expect(
+      picker.getByRole("button", { name: "Allergies", exact: true }),
+    ).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+  });
+
+  await test.step("Use standard clinical history drops the designed history tabs", async () => {
+    await design
+      .getByRole("button", { name: "More options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", {
+        name: "Use standard clinical history",
+        exact: true,
+      })
+      .click();
+    await expect(standardHeading).toBeVisible();
+    await expect(
+      design.getByText(
+        "Anyone who chooses this workspace sees the standard clinical history. Pick a starting point to design it, for example a page that shows only your forms.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(historySurface).toContainText("Standard");
+    for (const starter of ["Standard history", "My forms", "Blank"]) {
+      await expect(
+        design.getByRole("button", { name: starter, exact: true }),
+      ).toBeVisible();
+    }
+  });
+
+  await test.step("The Standard history starter lists the standard history tabs", async () => {
+    await expect(
+      design.getByRole("button", { name: "Standard history", exact: true }),
+    ).toContainText("Recommended");
+    await design
+      .getByRole("button", { name: "Standard history", exact: true })
+      .click();
+    await expect(tabs.getByRole("button")).toHaveText([
+      "Responses",
+      "Diagnostic Reports",
+      "Past Symptoms",
+      "Past Diagnoses",
+      "Past Procedures",
+      "Allergies",
+      "Past Medications",
+      "Immunizations",
+    ]);
+    await design.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(standardHeading).toBeVisible();
+  });
+
+  await test.step("Saving keeps the standard clinical history", async () => {
+    await save.click();
+    await expect(
+      page.getByText("Workspace updated", { exact: true }),
+    ).toBeVisible();
+    expect(api.writes).toHaveLength(1);
+    expect(api.writes[0].body).toMatchObject({
+      template: { pages: [{ kind: "system", key: "updates" }] },
+    });
+    expect(
+      (api.writes[0].body as { template: Record<string, unknown> }).template,
+    ).not.toHaveProperty("history_pages");
+  });
+});
+
+test("facility access explains an empty selection and keeps failed saves; a failed delete keeps the dialog open", async ({
+  page,
+}) => {
+  const facilityId = faker.string.uuid();
+  const record = workspace("facility", facilityId);
+  const api = await mockWorkspaceApi(page, { facilityId, records: [record] });
+  api.assignments.set(record.data.id, []);
+  const access = page.getByRole("region", {
+    name: "Departments with access",
+    exact: true,
+  });
+  const saveAccess = access.getByRole("button", {
+    name: "Save access",
+    exact: true,
+  });
+  const basePath = `/facility/${facilityId}/settings/workspaces`;
+  await page.goto(`${basePath}/${record.data.id}/edit`);
+  await openGeneralSettings(page);
+
+  await test.step("No department selected limits access to administrators", async () => {
+    await expect(
+      access.getByText(
+        "No departments selected. Access is limited to administrators with workspace management permission.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      access.getByText("Access is saved separately from the configuration.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(saveAccess).toBeDisabled();
+  });
+
+  await test.step("A failed access save keeps the selection to retry", async () => {
+    const setPath = `/api/v1/workspace/${record.data.id}/set_facility_organizations/`;
+    api.rejectedWrites.add(`POST ${setPath}`);
+    await selectDepartment(page, access, api.organizations[1].name, {
+      multiple: true,
+    });
+    await saveAccess.click();
+    await expect(
+      access.getByText(
+        "Unable to save workspace access. Your selection is still here. Please try again.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      departmentCard(access, api.organizations[1].name),
+    ).toBeVisible();
+    await expect(saveAccess).toBeEnabled();
+    expect(api.assignments.get(record.data.id)).toEqual([]);
+    api.rejectedWrites.delete(`POST ${setPath}`);
+    await saveAccess.click();
+    await expect(
+      page.getByText("Workspace access saved", { exact: true }),
+    ).toBeVisible();
+    expect(api.assignments.get(record.data.id)).toEqual([
+      api.organizations[1].id,
+    ]);
+  });
+
+  await test.step("A failed delete keeps the dialog open with the error", async () => {
+    const deletePath = `/api/v1/workspace/${record.data.id}/`;
+    const isDelete = (url: URL) => url.pathname === deletePath;
+    await page.route(isDelete, async (route) => {
+      if (route.request().method() !== "DELETE") return route.fallback();
+      await route.fulfill({
+        status: 500,
+        json: { detail: "Workspace temporarily unavailable" },
+      });
+    });
+    await page
+      .getByRole("button", { name: "Delete workspace", exact: true })
+      .click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(
+      dialog.getByText("Unable to delete the workspace. Please try again.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname.endsWith("/edit"));
+    expect(api.records).toContain(record);
+    await page.unroute(isDelete);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("textbox", { name: "Name", exact: true }),
+    ).toHaveValue(record.data.name);
+  });
 });

@@ -51,11 +51,17 @@ export function scrollFillQuestionIntoView(
   const style = getComputedStyle(question);
   const marginTop = Number.parseFloat(style.scrollMarginTop) || 0;
   const marginBottom = Number.parseFloat(style.scrollMarginBottom) || 0;
+  const containerStyle = getComputedStyle(container);
+  const paddingTop = Number.parseFloat(containerStyle.scrollPaddingTop) || 0;
+  const paddingBottom =
+    Number.parseFloat(containerStyle.scrollPaddingBottom) || 0;
   const centerOffset =
     block === "center"
       ? Math.max(
           0,
           (container.clientHeight -
+            paddingTop -
+            paddingBottom -
             questionBounds.height -
             marginTop -
             marginBottom) /
@@ -69,6 +75,7 @@ export function scrollFillQuestionIntoView(
       questionBounds.top -
       containerBounds.top -
       container.clientTop -
+      paddingTop -
       marginTop -
       centerOffset,
     behavior,

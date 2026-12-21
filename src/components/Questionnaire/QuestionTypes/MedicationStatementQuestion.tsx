@@ -51,6 +51,7 @@ import { DosageTextInput } from "@/components/Medicine/DosageTextInput";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
+import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -344,7 +345,7 @@ export function MedicationStatementQuestion({
         variant="destructive"
       />
 
-      <div className="flex flex-wrap items-center justify-end">
+      <QuestionHeaderAction>
         <HistoricalRecordSelector<
           MedicationRequestRead | MedicationStatementRead
         >
@@ -405,7 +406,7 @@ export function MedicationStatementQuestion({
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -473,13 +474,13 @@ export function MedicationStatementQuestion({
                 },
                 {
                   key: "created_by",
-                  label: t("prescribed_by"),
+                  label: t("logged_by"),
                   render: (created_by) => (
                     <div className="flex items-center gap-2">
                       <Avatar
                         imageUrl={created_by?.profile_picture_url}
                         name={formatName(created_by, true)}
-                        className="size-6 rounded-full"
+                        className="size-6"
                       />
                       <span className="text-sm truncate">
                         {formatName(created_by)}
@@ -519,7 +520,7 @@ export function MedicationStatementQuestion({
           disableAPI={isPreview}
           disabled={disabled}
         />
-      </div>
+      </QuestionHeaderAction>
 
       {medications.length > 0 && (
         <div className="md:overflow-x-auto w-auto">

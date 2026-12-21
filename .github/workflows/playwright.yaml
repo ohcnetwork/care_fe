@@ -29,7 +29,7 @@ env:
   REACT_CARE_API_URL: http://localhost:9000
   REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   BACKEND_STARTUP_TIMEOUT: 120
-  TEST_SHARDS: 8
+  TEST_SHARDS: 16
   TEST_WORKERS: 6
   # care backend ref to test against. `develop` uses the published
   # ghcr.io/ohcnetwork/care:latest image; any other branch, tag or commit is
@@ -200,14 +200,15 @@ jobs:
     if: "!cancelled() && github.repository == 'ohcnetwork/care_fe' && needs.changes.outputs.tests == 'true'"
     needs: [changes, backend]
     timeout-minutes: 30
-    runs-on: ubuntu-latest-m
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        # Keep in sync with TEST_SHARDS.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 
     steps:
       - name: Checkout
@@ -236,7 +237,13 @@ jobs:
           if [ -f care-backend/care-image.tar.gz ]; then
             docker load < care-backend/care-image.tar.gz
           fi
-          docker compose pull --quiet --policy missing
+          # Docker Hub sometimes resets a download, so retry the pull.
+          for attempt in 1 2 3 4 5; do
+            docker compose pull --quiet --policy missing && break
+            if [ "$attempt" -eq 5 ]; then exit 1; fi
+            echo "::warning::docker compose pull failed (attempt $attempt), retrying"
+            sleep $((attempt * 10))
+          done
           docker compose up -d --wait db
           docker compose exec -T db pg_restore -U postgres -d care --no-owner --exit-on-error < care-backend/care-db.dump
           docker compose up -d backend celery
@@ -457,6 +464,7 @@ jobs:
           PASSED_TESTS=0
           FAILED_TESTS=0
           SKIPPED_TESTS=0
+          : > flaky-tests.txt
 
           # Parse test results from each shard
           for file in all-results/playwright-results-shard-*/test-results*.json; do
@@ -476,12 +484,33 @@ jobs:
                 FAILED_TESTS=$((FAILED_TESTS + SHARD_FAILED))
                 SKIPPED_TESTS=$((SKIPPED_TESTS + SHARD_SKIPPED))
 
+                # Tests that failed and then passed on a retry. Playwright marks
+                # them "flaky"; they also count as passed above.
+                jq -r '
+                  .. | objects | select(has("specs")) | .specs[] | . as $spec
+                  | .tests[] | select(.status == "flaky")
+                  | "- `\($spec.file):\($spec.line)` › \($spec.title) (\(.projectName), passed on retry #\((.results | length) - 1))"
+                ' "$file" >> flaky-tests.txt
+
                 echo "  Shard stats: Total=$SHARD_TOTAL, Passed=$SHARD_PASSED, Failed=$SHARD_FAILED, Skipped=$SHARD_SKIPPED"
               fi
             fi
           done
 
+          FLAKY_TESTS=$(grep -c . flaky-tests.txt || true)
+
+          {
+            if [ "$FLAKY_TESTS" -gt 0 ]; then
+              echo "### 🔁 Flaky tests (failed, then passed on retry)"
+              echo
+              sort flaky-tests.txt
+            else
+              echo "No tests needed a retry to pass."
+            fi
+          } > flaky-tests.md
+
           echo "total=$TOTAL_TESTS" >> "$GITHUB_OUTPUT"
+          echo "flaky=$FLAKY_TESTS" >> "$GITHUB_OUTPUT"
           echo "passed=$PASSED_TESTS" >> "$GITHUB_OUTPUT"
           echo "failed=$FAILED_TESTS" >> "$GITHUB_OUTPUT"
           echo "skipped=$SKIPPED_TESTS" >> "$GITHUB_OUTPUT"
@@ -518,11 +547,17 @@ jobs:
           | ✅ Passed | ${{ steps.merge.outputs.passed }} |
           | ❌ Failed | ${{ steps.merge.outputs.failed }} |
           | ⏭️ Skipped | ${{ steps.merge.outputs.skipped }} |
+          | 🔁 Flaky (passed on retry) | ${{ steps.merge.outputs.flaky }} |
+
+          FLAKY_SECTION
 
           📊 Detailed results are available in the [playwright-final-report](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}) artifact.
 
           <sub>Run: [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})</sub>
           EOF
+          # Put the flaky test list in place of its marker line.
+          sed -i -e '/^FLAKY_SECTION$/{r flaky-tests.md' -e 'd}' pr-comment.md
+          cat pr-comment.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload PR comment
         if: always()

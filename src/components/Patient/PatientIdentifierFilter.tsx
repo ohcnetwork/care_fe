@@ -1108,13 +1108,14 @@ export function PatientIdentifierFilter({
           setPending(null);
         }}
       >
-        {/* Grows taller when the chips and the input wrap; the addons
-            center without padding, so one line keeps the field's height. */}
+        {/* Grows taller when the chips and the input wrap. The addons center
+            without padding, and their field-height buttons overlap the border
+            as in a fixed-height group, so one line keeps the field's height. */}
         <InputGroup
           ref={anchorRef}
           data-slot="patient-search"
           className={cn(
-            "h-auto min-h-(--input-group-height) *:data-[slot=input-group-addon]:py-0",
+            "h-auto min-h-(--input-group-height) *:data-[slot=input-group-addon]:-my-px *:data-[slot=input-group-addon]:py-0",
             className,
           )}
         >
@@ -1375,7 +1376,7 @@ export function PatientIdentifierFilter({
                       // w-0: its default width mustn't count toward the
                       // chip's room; it still fills what is left.
                       locked &&
-                        "w-0 caret-transparent placeholder:text-transparent focus:placeholder:text-muted-foreground",
+                        "w-0 caret-transparent placeholder:text-transparent focus:placeholder:text-placeholder-foreground",
                     )}
                   />
                 }
