@@ -1,5 +1,5 @@
 import { format, formatDistanceToNow } from "date-fns";
-import { ChevronDown, ChevronRight, CircleStop } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,14 +14,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
+import { MedicationStatusMenu } from "@/components/Medicine/MedicationStatusMenu";
 import { formatDosage, formatFrequency } from "@/components/Medicine/utils";
 
 import { MedicationAdministrationRead } from "@/types/emr/medicationAdministration/medicationAdministration";
@@ -72,8 +68,7 @@ interface GroupedMedicationRowProps {
   onToggleExpand: (productId: string) => void;
   onAdminister: (medication: MedicationRequestRead) => void;
   onAdministerGroup: (group: GroupedMedication) => void;
-  onDiscontinue: (medication: MedicationRequestRead) => void;
-  onDiscontinueGroup: (group: GroupedMedication) => void;
+  patientId: string;
   onEditAdministration: (
     medication: MedicationRequestRead,
     admin: MedicationAdministrationRead,
@@ -93,7 +88,7 @@ const IndividualMedicationRow: React.FC<{
     admin: MedicationAdministrationRead,
   ) => void;
   onAdminister: (medication: MedicationRequestRead) => void;
-  onDiscontinue: (medication: MedicationRequestRead) => void;
+  patientId: string;
   canWrite: boolean;
   productType: AdministrableProductType;
 }> = ({
@@ -103,7 +98,7 @@ const IndividualMedicationRow: React.FC<{
   administrations,
   onEditAdministration,
   onAdminister,
-  onDiscontinue,
+  patientId,
   canWrite,
   productType,
 }) => {
@@ -256,26 +251,30 @@ const IndividualMedicationRow: React.FC<{
             </div>
             {/* Administer targets this row's medication, so gate on this row's
                 own active status — not the group's. */}
-            {isCurrentSlot && isActive && canWrite && windowState.inWindow && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full h-7 mt-1 text-primary-700 border-primary-500 hover:bg-primary-50 font-medium text-xs"
-                onClick={() => onAdminister(medication)}
-              >
-                <CareIcon
-                  icon={
-                    productType === ProductKnowledgeType.medication
-                      ? "l-syringe"
-                      : "l-utensils"
-                  }
-                  className="size-3 mr-1"
-                />
-                {productType === ProductKnowledgeType.medication
-                  ? t("administer")
-                  : t("record_intake")}
-              </Button>
-            )}
+            {isCurrentSlot &&
+              isActive &&
+              medication.status !== "on_hold" &&
+              canWrite &&
+              windowState.inWindow && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-1 w-full"
+                  onClick={() => onAdminister(medication)}
+                >
+                  <CareIcon
+                    icon={
+                      productType === ProductKnowledgeType.medication
+                        ? "l-syringe"
+                        : "l-utensils"
+                    }
+                    className="size-4"
+                  />
+                  {productType === ProductKnowledgeType.medication
+                    ? t("administer")
+                    : t("record_intake")}
+                </Button>
+              )}
           </div>
         );
       })}
@@ -287,17 +286,12 @@ const IndividualMedicationRow: React.FC<{
           isInactive && "opacity-50",
         )}
       >
-        {isActive && canWrite && (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className="h-auto flex-col gap-1 p-1"
-            onClick={() => onDiscontinue(medication)}
-          >
-            <CircleStop className="size-4" />
-            <span className="text-xs">{t("stop")}</span>
-          </Button>
+        {canWrite && (
+          <MedicationStatusMenu
+            subtle
+            patientId={patientId}
+            medications={[medication]}
+          />
         )}
       </div>
     </React.Fragment>
@@ -315,8 +309,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
   onAdminister,
   onAdministerGroup,
   onEditAdministration,
-  onDiscontinue,
-  onDiscontinueGroup,
+  patientId,
   canWrite,
   productType,
 }) => {
@@ -330,6 +323,11 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
       r.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
     ),
   );
+
+  // A medicine whose every running request is on hold is not given for now.
+  const allOnHold =
+    activeRequests.length > 0 &&
+    activeRequests.every((request) => request.status === "on_hold");
 
   // Get the latest active prescription (most recently authored)
   const latestActiveRequest =
@@ -440,10 +438,20 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
               {/* Status and route badges */}
               <div className="flex flex-wrap gap-1 mt-1">
                 <Badge
-                  variant={group.hasActiveRequests ? "green" : "secondary"}
+                  variant={
+                    allOnHold
+                      ? "yellow"
+                      : group.hasActiveRequests
+                        ? "green"
+                        : "secondary"
+                  }
                   className="text-xs"
                 >
-                  {group.hasActiveRequests ? t("active") : t("stopped")}
+                  {allOnHold
+                    ? t("on_hold")
+                    : group.hasActiveRequests
+                      ? t("active")
+                      : t("stopped")}
                 </Badge>
                 {group.hasPRN && (
                   <Badge variant="pink" className="text-xs">
@@ -554,12 +562,13 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
               {/* Administer button */}
               {isCurrentSlot &&
                 group.hasActiveRequests &&
+                !allOnHold &&
                 canWrite &&
                 windowState.inWindow && (
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full h-8 text-primary-700 border-primary-500 hover:bg-primary-50 font-medium"
+                    className="w-full"
                     onClick={() => onAdministerGroup(group)}
                   >
                     <CareIcon
@@ -568,7 +577,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
                           ? "l-syringe"
                           : "l-utensils"
                       }
-                      className="size-4 mr-1"
+                      className="size-4"
                     />
                     {productType === ProductKnowledgeType.medication
                       ? t("administer")
@@ -580,22 +589,13 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
         })}
 
         {/* Actions column */}
-        <div className="p-3 flex items-center justify-center border-t border-gray-200">
-          {group.hasActiveRequests && canWrite && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="icon-sm"
-                  aria-label={t("discontinue")}
-                  onClick={() => onDiscontinueGroup(group)}
-                >
-                  <CircleStop className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t("discontinue")}</TooltipContent>
-            </Tooltip>
+        <div className="flex items-start justify-center border-t border-gray-200 px-1 pt-3">
+          {canWrite && (
+            <MedicationStatusMenu
+              subtle
+              patientId={patientId}
+              medications={activeRequests}
+            />
           )}
         </div>
       </div>
@@ -611,7 +611,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
             administrations={administrations}
             onEditAdministration={onEditAdministration}
             onAdminister={onAdminister}
-            onDiscontinue={onDiscontinue}
+            patientId={patientId}
             canWrite={canWrite}
             productType={productType}
           />

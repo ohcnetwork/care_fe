@@ -1,11 +1,11 @@
 import TagBadge from "@/components/Tags/TagBadge";
 import { cn } from "@/lib/utils";
 import {
+  getPatientTags,
   PatientListRead,
   PatientRead,
   PublicPatientRead,
 } from "@/types/emr/patient/patient";
-import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
 import { useTranslation } from "react-i18next";
 
 interface PatientTagsDisplayProps {
@@ -21,15 +21,7 @@ export const PatientTagsDisplay = ({
 }: PatientTagsDisplayProps) => {
   const { t } = useTranslation();
 
-  const allTags: TagConfig[] = [];
-
-  if ("instance_tags" in patient) {
-    allTags.push(...patient.instance_tags);
-  }
-
-  if ("facility_tags" in patient && patient.facility_tags) {
-    allTags.push(...patient.facility_tags);
-  }
+  const allTags = getPatientTags(patient);
 
   if (allTags.length === 0) {
     return null;

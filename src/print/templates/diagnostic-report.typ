@@ -19,8 +19,9 @@
 
 #let results-table(results) = {
   let n = results.header.len()
-  table(
-    columns: (1fr,) * n,
+  let columns = (1fr,) * n
+  fit-cells(columns, table(
+    columns: columns,
     inset: px(6),
     stroke: border,
     align: left + top,
@@ -38,13 +39,13 @@
         cell,
       ),
     ))).flatten(),
-  )
+  ))
 }
 
-#let labelled-text(item) = block(above: px(12), width: 100%, {
+#let labelled-text(item, rich: false) = block(above: px(12), width: 100%, {
   text(weight: "medium", fill: gray(700), item.label)
   linebreak()
-  item.text
+  if rich { rich-text(item.text) } else { item.text }
 })
 
 #for report in c.reports {
@@ -65,19 +66,25 @@
   v(px(16))
   if report.results != none { results-table(report.results) }
   if report.note != none { labelled-text(report.note) }
-  if report.conclusion != none { labelled-text(report.conclusion) }
+  if report.conclusion != none { labelled-text(report.conclusion, rich: true) }
 }
 
 #print-meta(left: c.footer.left, right: c.footer.right)
 
+// Attachments follow all reports, so each page names its report
 #for report in c.reports {
   for path in report.attachments {
     pagebreak()
-    block(width: 100%, height: 100%, align(center + horizon, image(
-      path,
-      width: 100%,
-      height: 100%,
-      fit: "contain",
-    )))
+    block(width: 100%, height: 100%, grid(
+      rows: (auto, 1fr),
+      row-gutter: px(8),
+      text(weight: "medium", fill: gray(700), report.title),
+      align(center + horizon, image(
+        path,
+        width: 100%,
+        height: 100%,
+        fit: "contain",
+      )),
+    ))
   }
 }

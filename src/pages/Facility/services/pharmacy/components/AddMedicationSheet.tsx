@@ -462,7 +462,7 @@ export function AddMedicationSheet({
                                 ),
                               )
                             }
-                            className="w-24"
+                            className="w-24 shrink-0"
                             placeholder="0"
                             disabled={isSaving || isAutoSelectingInventoryItems}
                           />

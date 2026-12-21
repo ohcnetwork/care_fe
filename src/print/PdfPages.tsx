@@ -12,7 +12,7 @@ import "@/lib/pdfWorker";
 
 const MAX_PAGE_WIDTH = 900;
 
-export function PdfPages({ url }: { url: string }) {
+export default function PdfPages({ url }: { url: string }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>();

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArrowUpRightSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +29,7 @@ import {
   dateTimeQueryString,
   formatDateTime,
 } from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -377,22 +377,21 @@ export default function MedicationDispenseHistory({
                     </TableCell>
 
                     <TableCell>
-                      <Button variant="outline" asChild>
-                        <Link
-                          to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
-                          params={{
-                            facilityId,
-                            locationId,
-                            dispenseOrderId: item.id,
-                          }}
-                        >
-                          <ArrowUpRightSquare
-                            strokeWidth={1.5}
-                            className="size-4"
-                          />
-                          {t("view_order")}
-                        </Link>
-                      </Button>
+                      <ButtonLink
+                        variant="outline"
+                        to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+                        params={{
+                          facilityId,
+                          locationId,
+                          dispenseOrderId: item.id,
+                        }}
+                      >
+                        <ArrowUpRightSquare
+                          strokeWidth={1.5}
+                          className="size-4"
+                        />
+                        {t("view_order")}
+                      </ButtonLink>
                     </TableCell>
                   </TableRow>
                 );

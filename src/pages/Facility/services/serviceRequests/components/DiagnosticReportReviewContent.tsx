@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Check, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,7 @@ import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import { FileListTable } from "@/components/Files/FileListTable";
 import { Button } from "@/components/ui/button";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Markdown } from "@/components/ui/markdown";
@@ -130,34 +130,32 @@ export function DiagnosticReportReviewContent({
 
         {isFinal && (
           <div className="flex flex-col sm:flex-row gap-2 justify-end">
-            <Button variant="outline" className="gap-2" asChild>
-              <Link
-                to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId/print"
-                params={{
-                  facilityId,
-                  patientId,
-                  diagnosticReportId: report.id,
-                }}
-                className="flex items-center gap-2"
-              >
-                <Printer className="size-4" />
-                {t("print_report")}
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId"
-                params={{
-                  facilityId,
-                  patientId,
-                  diagnosticReportId: report.id,
-                }}
-                className="flex items-center gap-2"
-              >
-                <FileText className="size-4" />
-                {t("view_report")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              className="flex items-center gap-2"
+              to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportIds/print"
+              params={{
+                facilityId,
+                patientId,
+                diagnosticReportIds: report.id,
+              }}
+            >
+              <Printer className="size-4" />
+              {t("print_report")}
+            </ButtonLink>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/patient/$patientId/diagnostic_reports/$diagnosticReportId"
+              params={{
+                facilityId,
+                patientId,
+                diagnosticReportId: report.id,
+              }}
+              className="flex items-center gap-2"
+            >
+              <FileText className="size-4" />
+              {t("view_report")}
+            </ButtonLink>
           </div>
         )}
       </div>

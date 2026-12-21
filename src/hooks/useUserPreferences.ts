@@ -29,7 +29,10 @@ enum ActionType {
 // Action types for preferences reducer
 type PreferencesAction =
   | { type: ActionType.ADD_CUSTOM_LINK; payload: QuickLinkCustom }
-  | { type: ActionType.REMOVE_CUSTOM_LINK; payload: string }
+  | {
+      type: ActionType.REMOVE_CUSTOM_LINK;
+      payload: { link: string; facilityId?: string };
+    }
   | { type: ActionType.UPDATE_CUSTOM_LINK; payload: QuickLinkCustom }
   | { type: ActionType.BLACKLIST_SHORTCUT; payload: string }
   | { type: ActionType.UNBLACKLIST_SHORTCUT; payload: string }
@@ -69,7 +72,9 @@ function preferencesReducer(
         facility_quick_links: {
           ...facilityQuickLinks,
           custom_links: facilityQuickLinks.custom_links?.filter(
-            (link) => link.link !== action.payload,
+            (link) =>
+              link.link !== action.payload.link ||
+              link.facilityId !== action.payload.facilityId,
           ),
         },
       };
@@ -80,7 +85,10 @@ function preferencesReducer(
         facility_quick_links: {
           ...facilityQuickLinks,
           custom_links: facilityQuickLinks.custom_links?.map((link) =>
-            link.link === action.payload.link ? action.payload : link,
+            link.link === action.payload.link &&
+            link.facilityId === action.payload.facilityId
+              ? action.payload
+              : link,
           ),
         },
       };
@@ -145,16 +153,12 @@ function getFacilityQuickLinks(
   );
 }
 
-// Links without a facilityId are admin/global links and are shown for every facility.
 function getLinksForFacility(
   links: QuickLinkCustom[] | undefined,
   facilityId?: string,
 ): QuickLinkCustom[] {
-  return (
-    links?.filter(
-      (link) => !link.facilityId || link.facilityId === facilityId,
-    ) ?? []
-  );
+  if (!facilityId) return [];
+  return links?.filter((link) => link.facilityId === facilityId) ?? [];
 }
 
 interface UserPreferencesContext {
@@ -257,10 +261,10 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
     (linkHref: string) => {
       updatePreferences({
         type: ActionType.REMOVE_CUSTOM_LINK,
-        payload: linkHref,
+        payload: { link: linkHref, facilityId },
       });
     },
-    [updatePreferences],
+    [updatePreferences, facilityId],
   );
 
   const updateCustomLink = useCallback(
@@ -304,7 +308,7 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
   // Resets the custom links for the current facility. Other facilities' links remain unchanged.
   const resetCustomLinks = useCallback(() => {
     const filteredCustomLinks = facilityQuickLinks.custom_links?.filter(
-      (link) => !!link.facilityId && link.facilityId !== facilityId,
+      (link) => link.facilityId !== facilityId,
     );
     updatePreferences({
       type: ActionType.SET_CUSTOM_LINKS,
@@ -321,16 +325,9 @@ function useUserPreferences({ facilityId }: UserPreferencesContext) {
     [facilityQuickLinks.blacklist],
   );
 
-  // Helper to check if a link is a custom link
   const isCustomLink = useCallback(
-    (linkHref: string) => {
-      return (
-        facilityQuickLinks.custom_links?.some(
-          (link) => link.link === linkHref,
-        ) ?? false
-      );
-    },
-    [facilityQuickLinks.custom_links],
+    (linkHref: string) => customLinks.some((link) => link.link === linkHref),
+    [customLinks],
   );
 
   return {

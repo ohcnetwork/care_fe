@@ -7,7 +7,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
 import useAuthUser from "@/hooks/useAuthUser";
-import { buildDiagnosticReportPrintContent } from "@/pages/Facility/services/diagnosticReports/diagnosticReportPrintData";
+import {
+  buildDiagnosticReportPrintContent,
+  sharedServiceRequestTitle,
+} from "@/pages/Facility/services/diagnosticReports/diagnosticReportPrintData";
 import {
   type ReportAttachment,
   renderReportAttachments,
@@ -122,7 +125,12 @@ export const DiagnosticReportPrintPreview = ({
   return (
     <TypstPrintPreview
       template="diagnostic-report"
-      title={`${t("diagnostic_report", { count: diagnosticReportLength })} - ${diagnosticReports[0]?.service_request?.title || t("diagnostic_report", { count: diagnosticReportLength })}`}
+      title={[
+        t("diagnostic_report", { count: diagnosticReportLength }),
+        sharedServiceRequestTitle(diagnosticReports),
+      ]
+        .filter(Boolean)
+        .join(" - ")}
       content={
         isReady
           ? buildDiagnosticReportPrintContent({

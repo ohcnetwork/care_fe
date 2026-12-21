@@ -3,7 +3,7 @@ export interface QuickLinkCustom {
   title: string;
   icon?: string;
   description?: string;
-  facilityId?: string;
+  facilityId: string;
 }
 
 export interface QuickLinksPreferences {

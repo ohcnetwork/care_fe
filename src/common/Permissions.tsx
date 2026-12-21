@@ -141,8 +141,11 @@ export const PERMISSION_WRITE_SPECIMEN = "can_write_specimen";
 // Payment Reconciliation Permissions
 export const PERMISSION_WRITE_PAYMENT_RECONCILIATION =
   "can_write_payment_reconciliation";
+export const PERMISSION_READ_PAYMENT_RECONCILIATION =
+  "can_read_payment_reconciliation";
 
 // Invoice Permissions
+export const PERMISSION_READ_INVOICE = "can_read_invoice";
 export const PERMISSION_MANAGE_LOCKED_INVOICE =
   "can_manage_locked_invoice_in_facility";
 
@@ -152,11 +155,19 @@ export const PERMISSION_CREATE_REFERRAL = "can_create_referral";
 export const PERMISSION_READ_REFERRAL = "can_read_referral";
 export const PERMISSION_WRITE_REFERRAL = "can_write_referral";
 
+// Detected Issue Permissions
+export const PERMISSION_READ_DETECTED_ISSUE = "can_read_detected_issue";
+export const PERMISSION_WRITE_DETECTED_ISSUE = "can_write_detected_issue";
+
 export interface Permissions {
   canManageReferralAvailability: boolean;
   canCreateReferral: boolean;
   canReadReferral: boolean;
   canWriteReferral: boolean;
+  /** Permission slug: "can_read_detected_issue" */
+  canReadDetectedIssue: boolean;
+  /** Permission slug: "can_write_detected_issue" */
+  canWriteDetectedIssue: boolean;
   // Patient Permissions
   /** Permission slug: "can_create_patient" */
   canCreatePatient: boolean;
@@ -343,7 +354,11 @@ export interface Permissions {
 
   /** Permission slug: "can_write_payment_reconciliation" */
   canWritePaymentReconciliation: boolean;
+  /** Permission slug: "can_read_payment_reconciliation" */
+  canReadPaymentReconciliation: boolean;
 
+  /** Permission slug: "can_read_invoice" */
+  canReadInvoice: boolean;
   /** Permission slug: "can_manage_locked_invoice_in_facility" */
   canManageLockedInvoice: boolean;
 }
@@ -365,6 +380,14 @@ export function getPermissions(
     canCreateReferral: hasPermission(PERMISSION_CREATE_REFERRAL, permissions),
     canReadReferral: hasPermission(PERMISSION_READ_REFERRAL, permissions),
     canWriteReferral: hasPermission(PERMISSION_WRITE_REFERRAL, permissions),
+    canReadDetectedIssue: hasPermission(
+      PERMISSION_READ_DETECTED_ISSUE,
+      permissions,
+    ),
+    canWriteDetectedIssue: hasPermission(
+      PERMISSION_WRITE_DETECTED_ISSUE,
+      permissions,
+    ),
     // Patients
     canCreatePatient: hasPermission(PERMISSION_CREATE_PATIENT, permissions),
     canWritePatient: hasPermission(PERMISSION_WRITE_PATIENT, permissions),
@@ -623,8 +646,13 @@ export function getPermissions(
       PERMISSION_WRITE_PAYMENT_RECONCILIATION,
       permissions,
     ),
+    canReadPaymentReconciliation: hasPermission(
+      PERMISSION_READ_PAYMENT_RECONCILIATION,
+      permissions,
+    ),
 
     // Invoice
+    canReadInvoice: hasPermission(PERMISSION_READ_INVOICE, permissions),
     canManageLockedInvoice: hasPermission(
       PERMISSION_MANAGE_LOCKED_INVOICE,
       permissions,

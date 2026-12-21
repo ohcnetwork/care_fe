@@ -1,15 +1,18 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
 test("shows Inventory and Pharmacy only when the location uses inventory", async ({
   baseURL,
   page,
+  request,
 }) => {
-  const facilityId = getFacilityId();
+  // A facility of its own, so the location never shows in the shared
+  // facility's location lists.
+  const facilityId = (await createFacility(request)).id;
   const locationUrl = `${getApiUrl()}/api/v1/facility/${facilityId}/location/`;
   const headers = getApiHeaders();
   const name = `Inventory ${faker.string.alphanumeric(8)}`;

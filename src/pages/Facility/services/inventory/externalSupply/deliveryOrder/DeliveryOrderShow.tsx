@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import {
   ChevronLeft,
   Edit,
@@ -15,6 +14,8 @@ import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import Page from "@/components/Common/Page";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
@@ -45,7 +46,6 @@ import {
   NamespacedExtensionData,
 } from "@/hooks/useExtensions";
 import useExtensionSchemas from "@/hooks/useExtensionSchemas";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";
 import { cn } from "@/lib/utils";
 import UpsertLimitCallout from "@/pages/Facility/services/inventory/externalSupply/components/UpsertLimitCallout";
@@ -479,29 +479,26 @@ export function DeliveryOrderShow({
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {supplyOrderId && (
-              <Button variant="outline" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id"
-                  params={{
-                    facilityId,
-                    locationId,
-                    type: isRequester ? "receive" : "dispatch",
-                    id: supplyOrderId,
-                  }}
-                >
-                  <Eye className="size-4" />{" "}
-                  {isRequester
-                    ? t("view_stock_request")
-                    : t("view_dispatch_request")}
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="outline"
+                to="/facility/$facilityId/locations/$locationId/inventory/internal/$type/orders/$id"
+                params={{
+                  facilityId,
+                  locationId,
+                  type: isRequester ? "receive" : "dispatch",
+                  id: supplyOrderId,
+                }}
+              >
+                <Eye className="size-4" />{" "}
+                {isRequester
+                  ? t("view_stock_request")
+                  : t("view_dispatch_request")}
+              </ButtonLink>
             )}
-            <Button variant="outline" asChild>
-              <HrefLink href={`${pathname}/print`}>
-                <Printer className="size-4" /> {t("print")}
-                <ShortcutBadge actionId="print-delivery-order" />
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink variant="outline" href={`${pathname}/print`}>
+              <Printer className="size-4" /> {t("print")}
+              <ShortcutBadge actionId="print-delivery-order" />
+            </ButtonHrefLink>
 
             {(!isRequester || !internal) &&
               deliveryOrder.status === DeliveryOrderStatus.draft &&
@@ -510,12 +507,10 @@ export function DeliveryOrderShow({
                   <Edit /> {t("edit_order")}
                 </Button>
               ) : (
-                <Button variant="outline" asChild>
-                  <HrefLink href={`${pathname}/edit`}>
-                    <Edit /> {t("edit_order")}
-                    <ShortcutBadge actionId="edit-order" />
-                  </HrefLink>
-                </Button>
+                <ButtonHrefLink variant="outline" href={`${pathname}/edit`}>
+                  <Edit /> {t("edit_order")}
+                  <ShortcutBadge actionId="edit-order" />
+                </ButtonHrefLink>
               ))}
 
             {deliveryOrder.status === DeliveryOrderStatus.draft && (
