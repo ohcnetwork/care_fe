@@ -110,6 +110,13 @@ test.describe("Print template output", () => {
     facilityId = getFacilityId();
   });
 
+  // A page the test ends on (such as the overview Auto Print goes back to)
+  // can still be loading the facility through the route. Let that handler
+  // finish, or closing the page disposes the response it is reading.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
   test("a document prints with its own template while others use the default", async ({
     page,
   }) => {

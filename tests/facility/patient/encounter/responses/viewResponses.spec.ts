@@ -404,11 +404,14 @@ test.describe("View questionnaire responses", () => {
       await page.keyboard.press("Escape");
     });
 
-    await test.step("Its header still expands it to show the answer", async () => {
+    await test.step("Its header still expands it to show the answer, still with no actions", async () => {
       await card.getByText(form.title, { exact: true }).click();
       await expect(answerRow(card, "Chief complaint")).toContainText(
         `Wrong patient ${stamp}`,
       );
+      await expect(
+        card.getByRole("button", { name: "More Actions" }),
+      ).toHaveCount(0);
     });
   });
 
