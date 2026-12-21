@@ -17,6 +17,7 @@ import ErrorBoundary from "@/components/Common/ErrorBoundary";
 import Loading from "@/components/Common/Loading";
 import { PluginErrorBoundary } from "@/components/Common/PluginErrorBoundary";
 import { registerQuestionGroup } from "@/components/QuestionnaireV2/groups/registry";
+import { setPluginTranslations } from "@/i18n";
 import { addOverride } from "@/lib/override";
 import { PlugConfig, PlugConfigMeta } from "@/types/plugConfig";
 import plugConfigApi from "@/types/plugConfig/plugConfigApi";
@@ -84,6 +85,10 @@ export default function PluginEngine({
     () => mergePlugConfigs(enabledPlugins?.configs ?? []),
     [enabledPlugins?.configs],
   );
+
+  useEffect(() => {
+    setPluginTranslations(resolvedPlugins);
+  }, [resolvedPlugins]);
 
   const pluginsQuery = useQueries({
     queries: resolvedPlugins.map((config) => ({
@@ -184,6 +189,7 @@ export default function PluginEngine({
 type PluginProps<K extends keyof SupportedPluginComponents> =
   React.ComponentProps<SupportedPluginComponents[K]> & {
     __meta?: PluginManifestWithMeta["meta"];
+    __fallback?: React.ReactNode;
   };
 
 type PluginComponentProps = {
@@ -191,7 +197,7 @@ type PluginComponentProps = {
 }[keyof SupportedPluginComponents];
 
 export function PLUGIN_Component(props: PluginComponentProps) {
-  const { __name, ...restProps } = props;
+  const { __name, __fallback, ...restProps } = props;
   const careApps = useCareApps();
 
   return (
@@ -217,14 +223,18 @@ export function PLUGIN_Component(props: PluginComponentProps) {
           <PluginErrorBoundary key={plugin.slug} pluginName={plugin.slug}>
             <React.Suspense
               fallback={
-                <div className="flex items-center justify-center gap-2">
-                  <Spinner
-                    role="status"
-                    aria-label={t("loading")}
-                    className="size-4 animate-spin"
-                  />
-                  <p className="text-sm text-gray-600">{t("loading")}</p>
-                </div>
+                __fallback !== undefined ? (
+                  __fallback
+                ) : (
+                  <div className="flex items-center justify-center gap-2">
+                    <Spinner
+                      role="status"
+                      aria-label={t("loading")}
+                      className="size-4 animate-spin"
+                    />
+                    <p className="text-sm text-gray-600">{t("loading")}</p>
+                  </div>
+                )
               }
             >
               <Component {...propsWithMeta} />
