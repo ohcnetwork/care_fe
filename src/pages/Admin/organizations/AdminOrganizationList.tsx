@@ -38,6 +38,7 @@ import {
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import AdminOrganizationView from "./AdminOrganizationView";
 import AdminOrganizationFormSheet from "./components/AdminOrganizationFormSheet";
 
@@ -110,15 +111,6 @@ export default function AdminOrganizationList({
     }
   }, [org?.parent]);
 
-  const handleParentClick = useCallback(
-    (parentId: string) => {
-      navigate({
-        href: `/admin/organizations/${organizationType}/${parentId}`,
-      });
-    },
-    [organizationType],
-  );
-
   if (isGovernance || isSupplier) {
     const title = isSupplier ? t("suppliers") : t("admin_nav_governance");
 
@@ -163,7 +155,6 @@ export default function AdminOrganizationList({
                 isError={isOrganizationError}
                 isFetching={isFetchingOrganization}
                 onRetry={refetchOrganization}
-                onParentClick={handleParentClick}
               />
             </div>
           ) : (
@@ -187,7 +178,6 @@ export default function AdminOrganizationList({
                   isError={isOrganizationError}
                   isFetching={isFetchingOrganization}
                   onRetry={refetchOrganization}
-                  onParentClick={handleParentClick}
                 />
               </main>
             </div>
@@ -248,19 +238,14 @@ export default function AdminOrganizationList({
                         <BreadcrumbLink
                           asChild
                           className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                          onClick={() =>
-                            navigate({
-                              href: `/admin/organizations/${organizationType}`,
-                            })
-                          }
                         >
-                          <Button
+                          <ButtonHrefLink
                             variant="link"
-                            type="button"
                             className="h-auto p-0"
+                            href={`/admin/organizations/${organizationType}`}
                           >
                             {t("organizations")}
-                          </Button>
+                          </ButtonHrefLink>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
                       <BreadcrumbSeparator />
@@ -270,15 +255,14 @@ export default function AdminOrganizationList({
                             <BreadcrumbLink
                               asChild
                               className="text-sm text-gray-900 cursor-pointer hover:underline hover:underline-offset-2"
-                              onClick={() => handleParentClick(parent.id)}
                             >
-                              <Button
+                              <ButtonHrefLink
                                 variant="link"
-                                type="button"
                                 className="h-auto p-0"
+                                href={`/admin/organizations/${organizationType}/${parent.id}`}
                               >
                                 {parent.name}
-                              </Button>
+                              </ButtonHrefLink>
                             </BreadcrumbLink>
                           </BreadcrumbItem>
                           <BreadcrumbSeparator />
@@ -338,7 +322,6 @@ function OrganizationDetailPanel({
   isError,
   isFetching,
   onRetry,
-  onParentClick,
 }: {
   organizationId?: string;
   organization?: Organization;
@@ -347,7 +330,6 @@ function OrganizationDetailPanel({
   isError: boolean;
   isFetching: boolean;
   onRetry: () => void;
-  onParentClick: (parentId: string) => void;
 }) {
   const { t } = useTranslation();
 
@@ -408,15 +390,14 @@ function OrganizationDetailPanel({
               <BreadcrumbLink
                 asChild
                 className="text-sm text-gray-600 hover:text-gray-900"
-                onClick={() =>
-                  navigate({
-                    href: `/admin/organizations/${organizationType}`,
-                  })
-                }
               >
-                <Button variant="link" type="button" className="h-auto p-0">
+                <ButtonHrefLink
+                  variant="link"
+                  className="h-auto p-0"
+                  href={`/admin/organizations/${organizationType}`}
+                >
                   {t("organizations")}
-                </Button>
+                </ButtonHrefLink>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
@@ -426,11 +407,14 @@ function OrganizationDetailPanel({
                   <BreadcrumbLink
                     asChild
                     className="text-sm text-gray-600 hover:text-gray-900"
-                    onClick={() => onParentClick(parent.id)}
                   >
-                    <Button variant="link" type="button" className="h-auto p-0">
+                    <ButtonHrefLink
+                      variant="link"
+                      className="h-auto p-0"
+                      href={`/admin/organizations/${organizationType}/${parent.id}`}
+                    >
                       {parent.name}
-                    </Button>
+                    </ButtonHrefLink>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />

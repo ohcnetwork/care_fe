@@ -103,6 +103,8 @@ import { TAB_ICONS } from "./workspaceTabIcons";
 interface WorkspaceStudioProps {
   value: string;
   onChange: (value: string) => void;
+  /** The workspace's facility; unset for instance workspaces. */
+  facilityId?: string;
   disabled?: boolean;
   onValidityChange?: (valid: boolean) => void;
 }
@@ -155,6 +157,7 @@ const PREVIEW_ACCESS_KEYS: Record<PreviewAccess, string> = {
 export function WorkspaceStudio({
   value,
   onChange,
+  facilityId,
   disabled = false,
   onValidityChange,
 }: WorkspaceStudioProps) {
@@ -1131,6 +1134,7 @@ export function WorkspaceStudio({
           key={`${settingsTarget.tabKey}:${settingsTarget.column}:${settingsTarget.widget}:${settingsWidget.type}`}
           widget={settingsWidget}
           surface={surface}
+          facilityId={facilityId}
           disabled={disabled}
           onValidityChange={handleSettingsValidity}
           onClose={() => setSettingsTarget(null)}

@@ -34,6 +34,11 @@ interface Props {
   otherGroupRequests?: MedicationRequestRead[];
   productType: AdministrableProductType;
   onMedicationChange?: (medication: MedicationRequestRead) => void;
+  /**
+   * Set when the order can no longer be given, such as one put on hold after
+   * the dialog opened. Shown in place of saving.
+   */
+  blockedReason?: string;
 }
 
 export const MedicineAdminDialog = ({
@@ -47,6 +52,7 @@ export const MedicineAdminDialog = ({
   otherGroupRequests,
   productType,
   onMedicationChange,
+  blockedReason,
 }: Props) => {
   const { t } = useTranslation();
 
@@ -122,11 +128,20 @@ export const MedicineAdminDialog = ({
           />
         </div>
 
+        {blockedReason && (
+          <p role="alert" className="text-sm text-destructive">
+            {blockedReason}
+          </p>
+        )}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("cancel")}
           </Button>
-          <Button onClick={handleSubmit} disabled={isPending || !isFormValid}>
+          <Button
+            onClick={handleSubmit}
+            disabled={isPending || !isFormValid || !!blockedReason}
+          >
             {getButtonText()}
           </Button>
         </DialogFooter>

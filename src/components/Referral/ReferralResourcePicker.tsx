@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAuthContext } from "@/hooks/useAuthUser";
+import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
 import { EncounterRead } from "@/types/emr/encounter/encounter";
 import { ReferralRetrieve } from "@/types/emr/referral/referral";
 import {
@@ -50,6 +50,7 @@ import {
   ReferralResourceCandidate,
 } from "./referralResourceCandidates";
 import { referralResourceError } from "./referralResourceError";
+import { useReferralPermissions } from "./useReferralPermissions";
 
 export function useReferralFacilities() {
   const { user } = useAuthContext();
@@ -110,7 +111,18 @@ export function ReferralResourcePicker({
 }: ReferralResourcePickerProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const facilities = useReferralFacilities();
+  const user = useAuthUser();
+  const { sourceEncounter } = useReferralPermissions(referral);
+  // Listing needs a role on the visit, not just read access, and uses its facility.
+  const anchorEncounter = receivingEncounter ?? sourceEncounter;
+  const serviceRequestContext =
+    anchorEncounter &&
+    (user.is_superuser || anchorEncounter.permissions.length > 0)
+      ? {
+          encounterId: anchorEncounter.id,
+          facilityId: anchorEncounter.facility.id,
+        }
+      : undefined;
   const [resourceType, setResourceType] =
     useState<ReferralResourceType>("diagnostic_report");
   const [selectedCategory, setCategory] = useState<ReferralResourceCategory>(
@@ -119,9 +131,6 @@ export function ReferralResourcePicker({
   const category = categories.includes(selectedCategory)
     ? selectedCategory
     : categories[0];
-  const [facilityId, setFacilityId] = useState(
-    receivingEncounter?.facility.id ?? facilities[0]?.id ?? "",
-  );
   const [recordScope, setRecordScope] = useState(
     receivingEncounter ? "encounter" : "patient",
   );
@@ -157,11 +166,13 @@ export function ReferralResourcePicker({
           ? "consent"
           : "service_request"
     : resourceType;
-  const needsFacility =
+  const usesServiceRequests =
     resourceType === "specimen" ||
-    resourceType === "service_request" ||
-    resourceType === "appointment" ||
     (resourceType === "file_upload" && fileScope === FileType.SERVICE_REQUEST);
+  const listingEncounterId =
+    listingType === "service_request"
+      ? serviceRequestContext?.encounterId
+      : encounterId;
   const associationId =
     parent?.id ??
     (fileScope === FileType.REFERRAL
@@ -176,8 +187,8 @@ export function ReferralResourcePicker({
       referral.patient,
       "candidates",
       listingType,
-      encounterId,
-      facilityId,
+      listingEncounterId,
+      serviceRequestContext?.facilityId,
       offset,
       fileScope,
       parent?.id,
@@ -186,15 +197,15 @@ export function ReferralResourcePicker({
       loadReferralCandidates({
         resourceType: listingType,
         patientId: referral.patient,
-        encounterId,
-        facilityId,
+        encounterId: listingEncounterId,
+        facilityId: serviceRequestContext?.facilityId ?? "",
         offset,
         fileType: fileScope,
         parentId: resourceType === "specimen" ? parent?.id : associationId,
         signal,
       }),
     enabled:
-      (!needsFacility || !!facilityId) &&
+      (!usesServiceRequests || !!serviceRequestContext) &&
       (listingType !== "file_upload" || !!associationId),
     retry: false,
   });
@@ -255,7 +266,9 @@ export function ReferralResourcePicker({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {REFERRAL_ATTACHABLE_RESOURCE_TYPES.map((type) => (
+                {REFERRAL_ATTACHABLE_RESOURCE_TYPES.filter(
+                  (type) => type !== "specimen" || !!serviceRequestContext,
+                ).map((type) => (
                   <SelectItem key={type} value={type}>
                     {t(`referral_resource_${type}`)}
                   </SelectItem>
@@ -323,35 +336,17 @@ export function ReferralResourcePicker({
                   FileType.REFERRAL,
                   FileType.DIAGNOSTIC_REPORT,
                   FileType.SERVICE_REQUEST,
-                ].map((scope) => (
-                  <SelectItem key={scope} value={scope}>
-                    {t(`referral_file_source_${scope}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
-        {needsFacility && (
-          <Field>
-            <FieldLabel>{t("facility")}</FieldLabel>
-            <Select
-              value={facilityId}
-              disabled={add.isPending}
-              onValueChange={(value) => {
-                setFacilityId(value);
-                resetSelection();
-              }}
-            >
-              <SelectTrigger aria-label={t("facility")}>
-                <SelectValue placeholder={t("select_facility")} />
-              </SelectTrigger>
-              <SelectContent>
-                {facilities.map((facility) => (
-                  <SelectItem key={facility.id} value={facility.id}>
-                    {facility.name}
-                  </SelectItem>
-                ))}
+                ]
+                  .filter(
+                    (scope) =>
+                      scope !== FileType.SERVICE_REQUEST ||
+                      !!serviceRequestContext,
+                  )
+                  .map((scope) => (
+                    <SelectItem key={scope} value={scope}>
+                      {t(`referral_file_source_${scope}`)}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </Field>
@@ -397,9 +392,7 @@ export function ReferralResourcePicker({
             </div>
           ) : choices.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">
-              {needsFacility && !facilityId
-                ? t("select_facility")
-                : t("referral_no_available_records")}
+              {t("referral_no_available_records")}
             </p>
           ) : (
             choices.map((candidate) => {

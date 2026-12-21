@@ -21,6 +21,7 @@ import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import ColoredIndicator from "@/CAREUI/display/ColoredIndicator";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { usePermissions } from "@/context/PermissionContext";
 import { navigate } from "@/lib/router/navigate";
@@ -139,16 +140,12 @@ export default function SettingsHealthcareServiceShow({
                 {t("delete")}
               </Button>
             )}
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/healthcare_services/$id/edit",
-                  params: { facilityId, id: healthcareServiceId },
-                })
-              }
+            <ButtonLink
+              to="/facility/$facilityId/settings/healthcare_services/$id/edit"
+              params={{ facilityId, id: healthcareServiceId }}
             >
               {t("edit")}
-            </Button>
+            </ButtonLink>
           </div>
           <ConfirmActionDialog
             open={showDeleteDialog}

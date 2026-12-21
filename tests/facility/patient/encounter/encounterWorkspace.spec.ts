@@ -14,6 +14,10 @@ import { draftFormCount, draftFormNoteText } from "../../../helper/fillDrafts";
 import { verifyLabelledValues } from "../../../helper/questionnaire";
 import { installEncounterWidgetRemote } from "../../../support/encounterWidgetRemote";
 
+// UI-contract tests: every API call is answered in the page (empty storage
+// state, no backend), so they check what the encounter screens show and send,
+// not the backend's access or persistence rules. The saved workspace choice
+// is covered against the real backend in encounterWorkspaceChoice.spec.ts.
 test.use({
   storageState: { cookies: [], origins: [] },
   viewport: { width: 1440, height: 1000 },
@@ -1013,7 +1017,10 @@ async function mockEncounterWorkspaceApi(
                   item.created_by.id === url.searchParams.get("created_by")) &&
                 (!url.searchParams.has("questionnaire_slug") ||
                   item.questionnaire.slug ===
-                    url.searchParams.get("questionnaire_slug")),
+                    url.searchParams.get("questionnaire_slug")) &&
+                (!url.searchParams.has("questionnaire") ||
+                  item.questionnaire.id ===
+                    url.searchParams.get("questionnaire")),
             )
             .sort(
               (a, b) => Date.parse(b.created_date) - Date.parse(a.created_date),
@@ -1640,6 +1647,37 @@ test("organization history filters use each primary encounter's facility scope",
 });
 
 test.describe("Encounter workspace rendering", () => {
+  test("returning to Overview reuses workspace settings and still refreshes vitals", async ({
+    page,
+  }) => {
+    const fixture = await mockEncounterWorkspaceApi(page, {
+      includeOverview: true,
+    });
+    fixture.defaults.length = 0;
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/v1/workspace/")) reads.push(path);
+    });
+    await page.goto(`${fixture.basePath}/updates`);
+    await expect.poll(() => fixture.analyseRequests.length).toBeGreaterThan(0);
+    const initialReads = [...reads];
+    expect(initialReads).toContain(
+      "/api/v1/workspace/get_user_default_attributes/",
+    );
+    expect(initialReads).toContain("/api/v1/workspace/");
+
+    const observations = page.getByRole("tab", { name: /^Observations\b/ });
+    await observations.click();
+    await expect(observations).toHaveAttribute("aria-selected", "true");
+    const before = fixture.analyseRequests.length;
+    await page.getByRole("tab", { name: /^Overview\b/ }).click();
+    await expect
+      .poll(() => fixture.analyseRequests.length)
+      .toBeGreaterThan(before);
+    expect(reads).toEqual(initialReads);
+  });
+
   test("hides empty custom clinical sections while retaining populated sections", async ({
     page,
   }) => {
@@ -1692,6 +1730,25 @@ test.describe("Encounter workspace rendering", () => {
     await expect(
       page.getByRole("heading", { name: "Ward rounds", exact: true }),
     ).toBeVisible();
+    // The encounter bar carries the only clinical history link, on every tab.
+    const clinicalHistory = page
+      .getByRole("region", { name: "Encounter", exact: true })
+      .getByRole("link", { name: "Clinical History", exact: true });
+    await expect(clinicalHistory).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/rounds`)}`,
+    );
+    await expect(
+      page.getByRole("link", { name: "Clinical History", exact: true }),
+    ).toHaveCount(1);
+    await page.keyboard.press("h");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await page
+      .getByRole("button", { name: "Back to Encounter", exact: true })
+      .click();
+    await expect(page).toHaveURL((url) => url.pathname.endsWith("/rounds"));
     await expect(
       page.getByRole("button", { name: fixture.patient.name, exact: true }),
     ).toBeVisible();
@@ -1892,6 +1949,9 @@ test.describe("Encounter workspace rendering", () => {
           .getByText("Fever today 15", { exact: true })
           .filter({ visible: true }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Clinical History", exact: true }),
+      ).toHaveCount(1);
       await page.evaluate(() =>
         window.scrollTo({ top: 0, behavior: "instant" }),
       );
@@ -1985,8 +2045,25 @@ test.describe("Encounter workspace rendering", () => {
       page.getByRole("heading", { name: "Medications", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("No Active Medication Recorded", { exact: true }),
+      page.getByText("No prescriptions", { exact: true }),
     ).toBeVisible();
+    // A system tab of a past encounter: Back returns to the same tab and encounter.
+    await expect(clinicalHistory).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history/responses?sourceUrl=${encodeURIComponent(`${fixture.basePath}/medicines?selectedEncounter=${fixture.pastEncounter.id}`)}`,
+    );
+    await page.keyboard.press("h");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await page
+      .getByRole("button", { name: "Back to Encounter", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname.endsWith("/medicines") &&
+        url.searchParams.get("selectedEncounter") === fixture.pastEncounter.id,
+    );
     await page
       .getByRole("button", { name: "Back to current encounter", exact: true })
       .click();
@@ -2081,7 +2158,7 @@ test.describe("Encounter workspace rendering", () => {
       const picker = await openPicker();
       await expect(
         picker.getByRole("heading", {
-          name: "Standard encounter",
+          name: "Standard workspace",
           exact: true,
         }),
       ).toBeVisible();
@@ -2286,7 +2363,7 @@ test.describe("Encounter workspace rendering", () => {
       );
       await expect(
         picker.getByRole("heading", {
-          name: "Standard encounter",
+          name: "Standard workspace",
           exact: true,
         }),
       ).toBeVisible();
@@ -2370,7 +2447,7 @@ test.describe("Encounter workspace rendering", () => {
         page.getByRole("tab", { name: "Ward rounds", exact: true }),
       ).toHaveCount(0);
       await expect(header).toHaveAccessibleName(
-        "Workspace: Standard encounter",
+        "Workspace: Standard workspace",
       );
       expect(fixture.defaultWrites.slice(writesBefore)).toEqual([
         {
@@ -2428,7 +2505,7 @@ test.describe("Encounter workspace rendering", () => {
     const picker = page.getByRole("dialog", { name: "Workspace", exact: true });
     await expect(
       picker.getByRole("heading", {
-        name: "Standard encounter",
+        name: "Standard workspace",
         exact: true,
       }),
     ).toBeVisible();
@@ -2632,7 +2709,7 @@ test.describe("Encounter workspace rendering", () => {
         .click();
       await page
         .getByRole("region", { name: "Pending ward forms", exact: true })
-        .getByRole("button", {
+        .getByRole("link", {
           name: `Continue ${fixture.questionnaire.title}`,
           exact: true,
         })
@@ -2665,7 +2742,7 @@ test.describe("Encounter workspace rendering", () => {
       await expect(
         page
           .getByRole("region", { name: "Draft Forms", exact: true })
-          .getByRole("button", {
+          .getByRole("link", {
             name: `Continue ${fixture.questionnaire.title}`,
             exact: true,
           }),
@@ -2807,6 +2884,7 @@ test.describe("Encounter workspace rendering", () => {
                   type: "questionnaire_responses",
                   title: "Last five progress notes",
                   config: {
+                    questionnaire: fixture.questionnaire.id,
                     questionnaire_slug: "daily-progress-note",
                     limit: 5,
                   },
@@ -2887,11 +2965,21 @@ test.describe("Encounter workspace rendering", () => {
       const requests = fixture.sectionReads.filter((url) =>
         url.pathname.endsWith("/questionnaire_response/"),
       );
+      // A section saved with a form id filters by it; older ones by slug.
       expect(
         requests.every(
           (url) =>
             url.searchParams.get("questionnaire_slug") ===
-            "daily-progress-note",
+              "daily-progress-note" ||
+            url.searchParams.get("questionnaire") === fixture.questionnaire.id,
+        ),
+      ).toBe(true);
+      expect(
+        requests.some(
+          (url) =>
+            url.searchParams.get("questionnaire") ===
+              fixture.questionnaire.id &&
+            !url.searchParams.has("questionnaire_slug"),
         ),
       ).toBe(true);
       expect(
@@ -3086,6 +3174,95 @@ test.describe("Encounter workspace rendering", () => {
       await page.keyboard.press("Escape");
     });
 
+    expect(fixture.writes).toEqual([]);
+  });
+
+  test("lists other encounters' responses only in sections that include them", async ({
+    page,
+  }) => {
+    const fixture = await mockEncounterWorkspaceApi(page, {
+      includeSectionData: true,
+    });
+    fixture.workspace.template = {
+      schema_version: 1,
+      pages: [
+        {
+          key: "rounds",
+          kind: "custom",
+          title: "Ward rounds",
+          columns: [
+            {
+              span: 1,
+              widgets: [
+                { type: "questionnaire_responses", title: "This visit" },
+                {
+                  type: "questionnaire_responses",
+                  title: "Every visit",
+                  config: { include_other_encounters: true },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const thisVisit = page.getByRole("region", {
+      name: "This visit",
+      exact: true,
+    });
+    const everyVisit = page.getByRole("region", {
+      name: "Every visit",
+      exact: true,
+    });
+    await page.goto(`${fixture.basePath}/rounds`);
+
+    await expect(
+      everyVisit.getByText("Prior admission note", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      everyVisit.getByText("Current ward note", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      thisVisit.getByText("Current ward note", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      thisVisit.getByText("Prior admission note", { exact: true }),
+    ).toHaveCount(0);
+    const requests = fixture.sectionReads.filter((url) =>
+      url.pathname.endsWith("/questionnaire_response/"),
+    );
+    expect(
+      requests.some(
+        (url) =>
+          url.searchParams.get("encounter") === fixture.currentEncounter.id,
+      ),
+    ).toBe(true);
+    expect(requests.some((url) => !url.searchParams.has("encounter"))).toBe(
+      true,
+    );
+
+    // Like Clinical history: read-only, and prints are not tied to this visit.
+    const prior = fixture.questionnaireResponses.find(
+      (response) => response.encounter === fixture.pastEncounter.id,
+    );
+    await everyVisit
+      .getByRole("listitem")
+      .filter({ hasText: "Prior admission note" })
+      .getByRole("button", { name: "More Actions", exact: true })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "Print this response", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/questionnaire_response/${prior!.id}/print`,
+    );
+    await expect(
+      page.getByRole("menuitem", {
+        name: "Mark as entered in error",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
     expect(fixture.writes).toEqual([]);
   });
 
@@ -3514,6 +3691,13 @@ test.describe("Encounter workspace rendering", () => {
       const pendingConfig =
         '{"opaque_metadata":{"nested":["keep",5]},"caption":"Draft review","pending_schema":';
       try {
+        // Until the app loads, the sheet can only name the widget by its type.
+        await expect(
+          drawer.getByRole("heading", {
+            name: `${remote.config.slug}.review`,
+            exact: true,
+          }),
+        ).toBeVisible();
         await showAdvanced();
         await configJson.fill(pendingConfig);
         await expect(configJson).toHaveValue(pendingConfig);
@@ -3524,6 +3708,16 @@ test.describe("Encounter workspace rendering", () => {
       }
       await expect(
         drawer.getByRole("textbox", { name: "Review caption", exact: true }),
+      ).toBeVisible();
+      // The manifest's title is a translation key in the app's namespace; its
+      // description is literal text.
+      await expect(
+        drawer.getByRole("heading", { name: "Revue clinique", exact: true }),
+      ).toBeVisible();
+      await expect(
+        drawer.getByText("Consultant notes and sign-off for this encounter.", {
+          exact: true,
+        }),
       ).toBeVisible();
       await showAdvanced();
       await expect(configJson).toHaveValue(pendingConfig);
@@ -3588,6 +3782,33 @@ test.describe("Encounter workspace rendering", () => {
       await expect(labels.nth(1)).toHaveValue("discharge");
       await closeDrawer();
       await expect(save).toBeEnabled();
+
+      // The picker lists app widgets by their manifest title and description,
+      // and by type with the generic hint when the manifest sets neither.
+      await page
+        .getByRole("button", { name: /^Add a section to/ })
+        .first()
+        .click();
+      const picker = page.getByRole("dialog", { name: "Add a section" });
+      const titledWidget = picker.getByRole("button", {
+        name: "Revue clinique",
+        exact: true,
+      });
+      const untitledWidget = picker.getByRole("button", {
+        name: `${remote.config.slug}.unstable`,
+        exact: true,
+      });
+      await expect(titledWidget).toContainText(
+        "Consultant notes and sign-off for this encounter.",
+      );
+      await expect(untitledWidget).toContainText("Provided by an enabled app.");
+      await picker
+        .getByRole("textbox", { name: "Search sections", exact: true })
+        .fill(`${remote.config.slug}.review`);
+      await expect(titledWidget).toBeVisible();
+      await expect(untitledWidget).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
 
       await openSettings("Missing extension");
       await showAdvanced();
@@ -3829,7 +4050,7 @@ test.describe("Encounter workspace rendering", () => {
       page.getByRole("link", { name: "Add Allergy", exact: true }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", {
+      page.getByRole("link", {
         name: `Continue ${fixture.questionnaire.title}`,
         exact: true,
       }),
@@ -4516,13 +4737,23 @@ test("studio response lists and location history stay read-only on closed encoun
   await expect(
     sheet.getByRole("tab", { name: /assign location/i }),
   ).toHaveCount(0);
+  // The sheet takes focus a frame after it shows. An Escape before then
+  // still targets View History, and the global Escape shortcut swallows it
+  // (useKeyboardShortcuts looks for an open overlay by data-state="open",
+  // which Base UI sheets do not set), so press it once the sheet has focus,
+  // as a keyboard user would.
+  await expect(sheet.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 
   await page.getByRole("tab", { name: "Responses", exact: true }).click();
   await expect(
     page.getByText("Prior admission note", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "More Actions", exact: true }).click();
+  await page
+    .getByRole("tabpanel", { name: "Responses", exact: true })
+    .getByRole("button", { name: "More Actions", exact: true })
+    .click();
   await expect(
     page.getByRole("menuitem", { name: "Print this response", exact: true }),
   ).toBeVisible();
@@ -4591,6 +4822,23 @@ test("one workspace selection configures encounter and clinical history layouts"
         body: { attribute: "scope", value: "all" },
       },
     ]);
+  // H opens the layout's own first history tab, not Responses.
+  await expect(
+    page
+      .getByRole("region", { name: "Encounter", exact: true })
+      .getByRole("link", { name: "Clinical History", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("h");
+  await expect(page).toHaveURL((url) =>
+    url.pathname.endsWith("/history/background"),
+  );
+  await expect(
+    page.getByRole("tab", { name: "Medical background", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page
+    .getByRole("button", { name: "Back to Encounter", exact: true })
+    .click();
+  await expect(page).toHaveURL((url) => url.pathname.endsWith("/updates"));
   // A deep link keeps its standard history tab reachable beside the chosen
   // layout's own history pages.
   await page.goto(`${historyPath}/diagnoses`);
@@ -4617,6 +4865,33 @@ test("one workspace selection configures encounter and clinical history layouts"
       ),
     )
     .toBe(true);
+
+  await test.step("Clinical history switches the shared workspace from its header", async () => {
+    await expect(header).toHaveAccessibleName(`Workspace: ${history.name}`);
+    await header.click();
+    await picker
+      .getByRole("button", {
+        name: "Reset to standard workspace",
+        exact: true,
+      })
+      .click();
+    await expect(picker).toBeHidden();
+    await expect(header).toHaveAccessibleName("Workspace: Standard workspace");
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/responses"),
+    );
+    await expect(
+      page.getByRole("tab", { name: "Medical background", exact: true }),
+    ).toHaveCount(0);
+    await header.click();
+    await picker.getByRole("option").filter({ hasText: history.name }).click();
+    await expect(picker).toBeHidden();
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/background"),
+    );
+    await expect(diagnoses).toBeVisible();
+  });
+
   await page.screenshot({
     path: testInfo.outputPath("clinical-history-workspace.png"),
     fullPage: true,
@@ -4632,7 +4907,7 @@ test("one workspace selection configures encounter and clinical history layouts"
       })
       .click();
     await expect(picker).toBeHidden();
-    await expect(header).toHaveAccessibleName("Workspace: Standard encounter");
+    await expect(header).toHaveAccessibleName("Workspace: Standard workspace");
     await expect(page).toHaveURL((url) => url.pathname.endsWith("/updates"));
     expect(fixture.defaultWrites.at(-1)).toEqual({
       workspaceId: history.id,
@@ -4869,7 +5144,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(observationHistory).toBeVisible();
   await expect(observationHistory).toContainText("All Encounters");
   await expect(observationHistory).toContainText("3 recordings");
-  // The sheet opens on its plots; the reading-time matrix is the Table tab.
+  // The sheet opens on its charts; the reading-time matrix is the Table tab.
   const historyTable = observationHistory.getByRole("tab", {
     name: "Table",
     exact: true,
@@ -4908,10 +5183,28 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   ).toHaveText("-");
   await expect(temperature).not.toContainText(/\d/);
   await expect(vitals).toContainText(`by ${actorName}`);
+  // An ambulatory visit picks its window from the readings. These are months
+  // old, so the chart opens on all of them, across encounters.
+  const pulseTrend = page.getByRole("region", {
+    name: "Pulse trend",
+    exact: true,
+  });
   await expect(
-    page
-      .getByRole("region", { name: "Pulse trend", exact: true })
-      .locator(".recharts-line-curve"),
+    pulseTrend.getByRole("tab", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    pulseTrend.getByText(
+      "No readings in the last 7 days, so this shows all readings.",
+    ),
+  ).toBeVisible();
+  await expect(
+    pulseTrend.getByRole("group", { name: /^Pulse: 3 readings/ }),
+  ).toBeVisible();
+  await pulseTrend
+    .getByRole("tab", { name: "This encounter", exact: true })
+    .click();
+  await expect(
+    pulseTrend.getByRole("group", { name: /^Pulse: 2 readings/ }),
   ).toBeVisible();
   // The tiles ask the analysis endpoint for the latest valid readings per
   // code, scoped to the current encounter, instead of listing every
@@ -5040,7 +5333,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(outside).toContainText("Metformin 500 mg tablet");
   await expect(outside).not.toContainText("Paracetamol");
 
-  // Chart: only the selected group renders, with its analysis request.
+  // Chart: only the selected group renders, loaded from the list of its codes.
   const chart = page.getByRole("region", { name: "Pulse trend", exact: true });
   await expect(
     chart.getByRole("heading", { name: "Pulse", exact: true }),
@@ -5052,7 +5345,8 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   expect(
     fixture.sectionReads.some(
       (url) =>
-        url.pathname.endsWith("/observation/analyse/") &&
+        url.pathname === `/api/v1/patient/${fixture.patient.id}/observation/` &&
+        url.searchParams.get("codes") === "8867-4" &&
         url.searchParams.get("encounter") === fixture.currentEncounter.id,
     ),
   ).toBe(true);
@@ -5085,4 +5379,386 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
   await expect(vitalRow("Pulse")).not.toContainText("82");
   await expect(medication).toBeVisible();
   await expect(orders).toHaveCount(0);
+});
+
+test("the picker reports an empty search and a failed workspace list", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page);
+  fixture.defaults.splice(0);
+  const header = page.getByRole("button", { name: /^Workspace: / });
+  const picker = page.getByRole("dialog", { name: "Workspace", exact: true });
+  const search = picker.getByRole("combobox", {
+    name: "Search workspaces by name",
+    exact: true,
+  });
+  const listError = picker.getByRole("alert").filter({
+    hasText:
+      "Unable to load available workspaces. You can continue using the current encounter pages.",
+  });
+
+  await test.step("A search that matches nothing says so", async () => {
+    await page.goto(`${fixture.basePath}/updates`);
+    await header.click();
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toBeVisible();
+    await search.fill(`zz-${faker.string.alphanumeric(8)}`);
+    await expect(
+      picker.getByText("No workspaces found", { exact: true }),
+    ).toBeVisible();
+    await expect(picker.getByRole("option")).toHaveCount(0);
+    await search.fill(fixture.workspace.name);
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  // Fails the list until released; registered last, so it answers first.
+  let failList = true;
+  await page.route(
+    (url) => url.pathname === "/api/v1/workspace/",
+    async (route) => {
+      if (!failList) return route.fallback();
+      await route.fulfill({
+        status: 503,
+        json: { detail: "Workspace list temporarily unavailable" },
+      });
+    },
+  );
+
+  await test.step("A failed list keeps the standard pages and offers a retry", async () => {
+    await page.reload();
+    await expect(
+      page.getByRole("tab", { name: "Overview", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await header.click();
+    await expect(listError).toBeVisible();
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toHaveCount(0);
+    expect(fixture.defaultWrites).toHaveLength(0);
+  });
+
+  await test.step("Try Again loads the list once the server answers", async () => {
+    failList = false;
+    await listError
+      .getByRole("button", { name: "Try Again", exact: true })
+      .click();
+    await expect(listError).toHaveCount(0);
+    await expect(
+      picker.getByRole("option").filter({ hasText: fixture.workspace.name }),
+    ).toBeEnabled();
+  });
+});
+
+test("history falls back to standard tabs when the workspace fails to load", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page);
+  const history: WorkspaceRead = {
+    ...fixture.workspace,
+    id: faker.string.uuid(),
+    name: `History workspace ${faker.string.alphanumeric(8)}`,
+    template: {
+      schema_version: 2,
+      pages: [{ kind: "system", key: "updates" }],
+      history_pages: [
+        {
+          kind: "custom",
+          key: "background",
+          title: "Medical background",
+          columns: [
+            {
+              span: 12,
+              widgets: [{ type: "diagnosis", title: "All diagnoses" }],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  fixture.workspaces.push(history);
+  fixture.defaults.splice(0);
+  fixture.defaults.push({
+    attribute: "scope",
+    value: "all",
+    workspace: history,
+  });
+  fixture.failures.defaultLoad = true;
+  const historyPath = `/facility/${fixture.facility.id}/patient/${fixture.patient.id}/history`;
+  const loadError = page.getByRole("alert").filter({
+    hasText:
+      "Your workspace could not be loaded, so standard clinical history is shown.",
+  });
+  const customTab = page.getByRole("tab", {
+    name: "Medical background",
+    exact: true,
+  });
+
+  await test.step("The standard history tabs show with a notice", async () => {
+    await page.goto(`${historyPath}/diagnoses`);
+    await expect(loadError).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: "Past Diagnoses", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("tab", { name: "Responses", exact: true }),
+    ).toBeVisible();
+    await expect(customTab).toHaveCount(0);
+    expect(fixture.defaultWrites).toHaveLength(0);
+  });
+
+  await test.step("Try Again applies the chosen layout once it loads", async () => {
+    fixture.failures.defaultLoad = false;
+    await loadError
+      .getByRole("button", { name: "Try Again", exact: true })
+      .click();
+    await expect(loadError).toHaveCount(0);
+    await expect(customTab).toBeVisible();
+    await customTab.click();
+    await expect(page).toHaveURL((url) =>
+      url.pathname.endsWith("/history/background"),
+    );
+    await expect(
+      page.getByRole("region", { name: "All diagnoses", exact: true }),
+    ).toBeVisible();
+  });
+});
+
+test("vitals rows and charts defined in a widget name, flag and draw their readings", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page, {
+    includeSectionData: true,
+    includeWidgetData: true,
+  });
+  const loinc = (code: string, display: string) => ({
+    system: "http://loinc.org",
+    code,
+    display,
+  });
+  const perMinute = {
+    system: "http://unitsofmeasure.org",
+    code: "/min",
+    display: "/min",
+  };
+  const flag = (code: string, display: string) => ({
+    display,
+    highlight: true,
+    code: {
+      system:
+        "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+      code,
+      display,
+    },
+  });
+  // Ranges that list only what is out of range, as authors often do: a
+  // reading that no range holds is not flagged with the nearest one.
+  const pulseRanges = [
+    { min: 80, max: 100, interpretation: flag("H", "High") },
+    { min: 120, interpretation: flag("HH", "Critical high") },
+  ];
+  fixture.workspace.template = {
+    schema_version: 2,
+    surface: "encounter",
+    pages: [
+      {
+        kind: "custom",
+        key: "summary",
+        title: "Clinical summary",
+        // Quarter-width columns at the sides, as on a bed-side monitor.
+        columns: [
+          {
+            span: 3,
+            widgets: [
+              {
+                type: "vitals",
+                title: "Ward vitals",
+                config: {
+                  rows: [
+                    {
+                      label: "Heart rate",
+                      codes: [loinc("8867-4", "Pulse")],
+                      unit: perMinute,
+                      qualified_ranges: [{ ranges: pulseRanges }],
+                    },
+                    {
+                      codes: [loinc("2708-6", "Oxygen saturation")],
+                      qualified_ranges: [
+                        {
+                          ranges: [
+                            {
+                              max: 98,
+                              interpretation: flag("LL", "Critical low"),
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            span: 6,
+            widgets: [
+              {
+                // A chart the observation charts do not have.
+                type: "observation_chart",
+                title: "Growth",
+                config: {
+                  charts: [
+                    {
+                      title: "Head circumference",
+                      unit: {
+                        system: "http://unitsofmeasure.org",
+                        code: "cm",
+                        display: "cm",
+                      },
+                      series: [
+                        {
+                          codes: [
+                            loinc(
+                              "9843-4",
+                              "Head Occipital-frontal circumference",
+                            ),
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            span: 3,
+            widgets: [
+              {
+                type: "observation_chart",
+                title: "Heart rate trend",
+                config: {
+                  charts: [
+                    {
+                      title: "Heart rate",
+                      type: "line",
+                      unit: perMinute,
+                      series: [
+                        {
+                          codes: [loinc("8867-4", "Pulse")],
+                          qualified_ranges: [{ ranges: pulseRanges }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  await page.route(
+    /\/api\/v1\/patient\/[^/]+\/observation\/\?/,
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("codes") !== "9843-4") return route.fallback();
+      await route.fulfill({
+        json: {
+          count: 2,
+          results: [34.2, 35.5].map((value, index) => ({
+            id: `head-circumference-${index}`,
+            status: "final",
+            main_code: loinc("9843-4", "Head Occipital-frontal circumference"),
+            effective_datetime: hoursAgo(index ? 10 : 40),
+            value: {
+              value: String(value),
+              unit: { system: "http://unitsofmeasure.org", code: "cm" },
+            },
+          })),
+        },
+      });
+    },
+  );
+  const vitals = page.getByRole("region", { name: "Ward vitals", exact: true });
+  const vitalRow = (name: string) =>
+    vitals.getByRole("row").filter({
+      has: page.getByRole("button", { name, exact: true }),
+    });
+
+  await page.goto(`${fixture.basePath}/summary`);
+
+  await test.step("Verify the rows use their names and flag by their ranges", async () => {
+    const heartRate = vitalRow("Heart rate");
+    await expect(heartRate.getByRole("cell").first()).toHaveAccessibleName(
+      "82 /min High",
+    );
+    // Below every range, so nothing says it is out of range.
+    await expect(
+      heartRate.getByRole("cell", { name: "76 /min", exact: true }),
+    ).toBeVisible();
+    await expect(
+      vitalRow("Oxygen saturation").getByRole("cell", {
+        name: "97 % Critical low",
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+
+  await test.step("Verify the latest reading shows in a narrow column without scrolling", async () => {
+    const latest = vitalRow("Heart rate").getByRole("cell").first();
+    const [cell, panel] = await Promise.all([
+      latest.boundingBox(),
+      vitals.boundingBox(),
+    ]);
+    expect(cell!.x + cell!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
+  });
+
+  const chart = page.getByRole("region", {
+    name: "Heart rate trend",
+    exact: true,
+  });
+
+  await test.step("Verify the widget draws its own chart with the same flags", async () => {
+    await expect(
+      chart.getByRole("group", {
+        name: /^Heart rate: 3 readings, latest 82 \/min, 1 outside the normal range/,
+      }),
+    ).toBeVisible();
+  });
+
+  await test.step("Verify the time windows stay inside a narrow column", async () => {
+    const windows = chart.getByRole("tablist", {
+      name: "Time window",
+      exact: true,
+    });
+    await expect(
+      windows.getByRole("tab", { name: "All", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    const [frame, panel] = await Promise.all([
+      windows.locator("..").boundingBox(),
+      chart.boundingBox(),
+    ]);
+    expect(frame!.x + frame!.width).toBeLessThanOrEqual(
+      panel!.x + panel!.width,
+    );
+  });
+
+  await test.step("Verify a chart the observation charts do not have draws its readings", async () => {
+    await expect(
+      page
+        .getByRole("region", { name: "Growth", exact: true })
+        .getByRole("group", {
+          name: /^Head circumference: 2 readings, latest 35\.5 cm/,
+        }),
+    ).toBeVisible();
+  });
+
+  expect(fixture.writes).toEqual([]);
 });

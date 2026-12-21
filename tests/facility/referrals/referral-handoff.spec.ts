@@ -20,16 +20,16 @@ import {
   questionBlock,
 } from "tests/helper/questionnaireV2";
 import { createReferralAvailabilityFixture } from "tests/helper/referrals";
+import {
+  createRoleUser,
+  setFacilityOrganizationRole,
+  signInOnPage,
+} from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 interface Entity {
   id: string;
   name: string;
-}
-
-interface Login {
-  access: string;
-  refresh: string;
 }
 
 async function api<T>(
@@ -47,14 +47,6 @@ async function api<T>(
   return response.json() as Promise<T>;
 }
 
-interface DoctorIdentity {
-  id: string;
-  username: string;
-  is_superuser: boolean;
-  is_service_account: boolean;
-  facilities: Entity[];
-}
-
 async function doctorContext(browser: Browser, baseURL: string) {
   return browser.newContext({
     baseURL,
@@ -63,46 +55,23 @@ async function doctorContext(browser: Browser, baseURL: string) {
   });
 }
 
+/** Signs the doctor in on the login page and checks who signed in. */
 async function signInDoctor(
   page: Page,
   account: { id: string; username: string; password: string },
   facilityId: string,
 ) {
-  await page.goto("/login");
-  await page.getByRole("textbox", { name: /username/i }).fill(account.username);
-  await page.getByLabel(/^password$/i).fill(account.password);
-  const loginResponse = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/login/" &&
-      response.request().method() === "POST",
-  );
-  const identityResponse = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/v1/users/getcurrentuser/",
-  );
-  await page.getByRole("button", { name: /^sign in$/i }).click();
-  const login = await loginResponse;
-  expect(login.ok()).toBeTruthy();
-  const tokens = (await login.json()) as Login;
-  const identityResult = await identityResponse;
-  expect(identityResult.ok()).toBeTruthy();
-  const identity = (await identityResult.json()) as DoctorIdentity;
-  expect(identity).toMatchObject({
+  const session = await signInOnPage(page, account);
+  expect(session.identity).toMatchObject({
     id: account.id,
     username: account.username,
     is_superuser: false,
     is_service_account: false,
   });
-  expect(identity.facilities.map((facility) => facility.id)).toEqual([
+  expect(session.identity.facilities.map((facility) => facility.id)).toEqual([
     facilityId,
   ]);
-  return {
-    identity,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${tokens.access}`,
-    },
-  };
+  return session;
 }
 
 async function completeReferralHandoff(
@@ -149,51 +118,24 @@ async function completeReferralHandoff(
       description: "Receiving referral team",
     },
   );
-  const roles = await api<{ results: (Entity & { contexts: string[] })[] }>(
-    request,
-    "/api/v1/role/?name=Doctor&limit=100",
-  );
-  const doctorRole = roles.results.find(
-    (role) => role.name === "Doctor" && role.contexts.includes("FACILITY"),
-  );
-  expect(
-    doctorRole,
-    "The standard facility Doctor role is required",
-  ).toBeTruthy();
-
-  const createDoctor = async (facilityId: string, label: string) => {
-    const username = `referral-${label}-${suffix}`;
-    const password = `Referral-${suffix}-8!`;
-    const user = await api<{ id: string }>(request, "/api/v1/users/", {
-      username,
-      password,
-      first_name: label,
-      last_name: suffix,
-      email: `${username}@example.test`,
-      phone_number: `+91${faker.helpers.fromRegExp(/[6-9][0-9]{9}/)}`,
+  const createDoctor = (facilityId: string, label: string) =>
+    createRoleUser({
+      role: "Doctor",
+      facilityId,
+      username: `referral-${label}-${suffix}`,
+      firstName: label,
+      lastName: suffix,
       gender: "male",
-      role_orgs: [],
     });
-    const roots = await api<{ results: Entity[] }>(
-      request,
-      `/api/v1/facility/${facilityId}/organizations/?org_type=root`,
-    );
-    expect(roots.results).toHaveLength(1);
-    await api(
-      request,
-      `/api/v1/facility/${facilityId}/organizations/${roots.results[0].id}/users/`,
-      { user: user.id, role: doctorRole!.id },
-    );
-    return { ...user, username, password };
-  };
   const sender = await createDoctor(sourceFacilityId, "sender");
   const recipient = await createDoctor(destination.id, "recipient");
   // The receiving department grants referral access separately from the facility root.
-  await api(
-    request,
-    `/api/v1/facility/${destination.id}/organizations/${department.id}/users/`,
-    { user: recipient.id, role: doctorRole!.id },
-  );
+  await setFacilityOrganizationRole({
+    userId: recipient.id,
+    role: recipient.role,
+    facilityId: destination.id,
+    organizationId: department.id,
+  });
   const { patientId, encounterId } =
     await createQuestionnaireEncounter(sourceFacilityId);
   const patient = await api<{ name: string; date_of_birth: string }>(

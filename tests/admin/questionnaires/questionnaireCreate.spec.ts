@@ -5,6 +5,7 @@ import {
   QUESTIONNAIRE_DETAIL_URL,
   adminApiHeaders,
   apiBaseUrl,
+  countQuestionnairesViaApi,
   isQuestionnaireCreateRequest,
   questionnaireStatusRadio,
   questionnaireSubjectTypeRadio,
@@ -32,15 +33,6 @@ async function fetchQuestionnaire(id: string) {
   });
   expect(res.ok).toBe(true);
   return (await res.json()) as Record<string, unknown>;
-}
-
-async function countQuestionnairesTitled(title: string) {
-  const res = await fetch(
-    `${apiBaseUrl()}/api/v1/questionnaire/?${new URLSearchParams({ title })}`,
-    { headers: adminApiHeaders() },
-  );
-  expect(res.ok).toBe(true);
-  return ((await res.json()) as { count: number }).count;
 }
 
 /**
@@ -192,7 +184,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
 
     await page.goto(LIST_PATH);
     await page
-      .getByRole("button", { name: "Create Questionnaire", exact: true })
+      .getByRole("link", { name: "Create Questionnaire", exact: true })
       .first()
       .click();
     await expect(page).toHaveURL(atPath(CREATE_PATH));
@@ -227,7 +219,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
       await cancel.click();
       await expect(page).toHaveURL(atPath(LIST_PATH));
       expect(posts).toHaveLength(0);
-      expect(await countQuestionnairesTitled(titleText)).toBe(0);
+      expect(await countQuestionnairesViaApi({ title: titleText })).toBe(0);
     });
   });
 
@@ -297,7 +289,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
     await test.step("It starts with no questions; Edit Questions adds them", async () => {
       await expect(page.getByText("No questions added yet!")).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Edit Questions" }),
+        page.getByRole("link", { name: "Edit Questions" }),
       ).toBeVisible();
     });
 
@@ -324,7 +316,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
 
     await test.step("The create URL has no query string", async () => {
       await page
-        .getByRole("button", { name: "Create Questionnaire", exact: true })
+        .getByRole("link", { name: "Create Questionnaire", exact: true })
         .first()
         .click();
       await expect(page).toHaveURL(

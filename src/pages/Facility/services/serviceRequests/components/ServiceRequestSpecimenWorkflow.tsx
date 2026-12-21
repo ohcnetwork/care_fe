@@ -99,11 +99,7 @@ export function ServiceRequestSpecimenWorkflow({
     cameraFor,
     setCameraFor,
     handleCameraScan,
-  } = useSpecimenEntries(
-    pending,
-    ({ requirement }) => requirement.title,
-    false,
-  );
+  } = useSpecimenEntries(pending, false);
   const queryKey = ["serviceRequest", facilityId, serviceRequestId];
   // The tube whose ID field gets focus once the current collect saves.
   const focusAfterCollect = useRef<string | null>(null);

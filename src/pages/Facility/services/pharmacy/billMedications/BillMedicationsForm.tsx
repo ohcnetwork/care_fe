@@ -130,8 +130,6 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
           }
         />
 
-        <div className="h-20" />
-
         <BillMedicationsFooter
           isBillingMedications={mode.isSubmitting}
           items={[

@@ -4,13 +4,12 @@ import { useTranslation } from "react-i18next";
 import { EncounterActions } from "@/components/Encounter/EncounterActions";
 import TagBadge from "@/components/Tags/TagBadge";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 
 import { getPermissions } from "@/common/Permissions";
 import { formatDateTime } from "@/common/utils";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { usePermissions } from "@/context/PermissionContext";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { cn } from "@/lib/utils";
 import {
   ENCOUNTER_PRIORITY_COLORS,
@@ -141,17 +140,17 @@ export function TimelineEncounterCard({
         </CardContent>
         <CardFooter className="p-1">
           <div className="flex justify-between bg-gray-100 p-2 rounded-b-lg w-full">
-            <Button asChild variant="outline" disabled={!canAccess}>
-              <HrefLink
-                href={
-                  facilityId
-                    ? `/facility/${facilityId}/patient/${encounter.patient.id}/encounter/${encounter.id}/updates`
-                    : `/organization/organizationId/patient/${encounter.patient.id}/encounter/${encounter.id}/updates`
-                }
-              >
-                {t("view_encounter")}
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink
+              variant="outline"
+              disabled={!canAccess}
+              href={
+                facilityId
+                  ? `/facility/${facilityId}/patient/${encounter.patient.id}/encounter/${encounter.id}/updates`
+                  : `/organization/organizationId/patient/${encounter.patient.id}/encounter/${encounter.id}/updates`
+              }
+            >
+              {t("view_encounter")}
+            </ButtonHrefLink>
             {actions}
           </div>
         </CardFooter>

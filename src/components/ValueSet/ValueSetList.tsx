@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ExpandableText,
@@ -40,7 +39,6 @@ import {
 import useFilters from "@/hooks/useFilters";
 import { valueSetListSearch } from "@/lib/router/search/admin";
 
-import { HrefLink } from "@/lib/router/HrefLink";
 import {
   VALUESET_STATUS_COLORS,
   VALUESET_STATUS_ICONS,
@@ -52,6 +50,7 @@ import valueSetApi from "@/types/valueSet/valueSetApi";
 import query from "@/Utils/request/query";
 import { valuesOf } from "@/Utils/utils";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useCanWriteValueSet } from "./useCanWriteValueSet";
 import { ValueSetListActions } from "./ValueSetListActions";
 
@@ -280,12 +279,13 @@ export function ValueSetList({ scope }: { scope: ValueSetScope }) {
 
         {/* The shared catalogue only offers customization, not instance creation. */}
         {canWrite && (!isFacility || source === "facility") && (
-          <Button asChild className="h-10 shrink-0 sm:h-9">
-            <HrefLink href={`${scope.basePath}/create`}>
-              <PlusIcon className="size-4" aria-hidden="true" />
-              {t("create_valueset")}
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            className="h-10 shrink-0 sm:h-9"
+            href={`${scope.basePath}/create`}
+          >
+            <PlusIcon className="size-4" aria-hidden="true" />
+            {t("create_valueset")}
+          </ButtonHrefLink>
         )}
       </div>
 

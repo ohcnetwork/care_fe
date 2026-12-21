@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 import { format } from "date-fns";
 
+import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -36,13 +37,18 @@ const appointmentListRequest = (
     );
   });
 
-async function currentUserId(request: APIRequestContext) {
+async function scheduledUserId(page: Page, request: APIRequestContext) {
   const response = await request.get(
     `${getApiUrl()}/api/v1/users/getcurrentuser/`,
     { headers: getApiHeaders() },
   );
   expect(response.ok()).toBe(true);
-  return ((await response.json()) as { id: string }).id;
+  // URL round-trips need a selectable practitioner even for an admin without a schedule.
+  const user = (await response.json()) as { id: string };
+  await page.route("**/appointments/available_users/", (route) =>
+    route.fulfill({ json: { users: [user] } }),
+  );
+  return user.id;
 }
 
 // The page has one switch, next to its "Auto Refresh" label.
@@ -67,7 +73,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledUserId(page, request);
     // With the default configuration, the list opens on today. The day can
     // change while the page loads, so the day after navigation also counts.
     const dayBefore = format(new Date(), "yyyy-MM-dd");
@@ -88,7 +94,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledUserId(page, request);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -122,7 +128,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledUserId(page, request);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -157,7 +163,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledUserId(page, request);
     const listRequests: URLSearchParams[] = [];
     page.on("request", (req) => {
       const url = new URL(req.url());
@@ -213,7 +219,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledUserId(page, request);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -244,7 +250,7 @@ test.describe("Appointment list search params", () => {
     page,
     request,
   }) => {
-    const userId = await currentUserId(request);
+    const userId = await scheduledUserId(page, request);
     await page.goto(
       listUrl({
         practitioners: userId,
@@ -266,7 +272,7 @@ test.describe("Appointment list search params", () => {
         url.searchParams.get("limit") !== "15"
       );
     });
-    await page.getByRole("button", { name: /^print/i }).click();
+    await page.getByRole("link", { name: /^print/i }).click();
     await printRequest;
 
     await expect(page).toHaveURL(
@@ -281,22 +287,11 @@ test.describe("Appointment list search params", () => {
 });
 
 test.describe("Location appointment list search params", () => {
-  test("restores the status from a bookmarked URL", async ({
-    page,
-    request,
-  }) => {
+  test("restores the status from a bookmarked URL", async ({ page }) => {
     const facilityId = getFacilityId();
-    const locations = await request.get(
-      `${getApiUrl()}/api/v1/facility/${facilityId}/location/?limit=1&mode=kind`,
-      { headers: getApiHeaders() },
-    );
-    expect(locations.ok()).toBe(true);
-    const [location] = (
-      (await locations.json()) as {
-        results: { id: string }[];
-      }
-    ).results;
-    expect(location, "The facility needs a location").toBeDefined();
+    // The fixture Pharmacy, by name: the facility's newest location is
+    // another test's, which it may change or delete meanwhile.
+    const location = await getPharmacyLocation(facilityId);
 
     await page.goto(
       `/facility/${facilityId}/locations/${location.id}/appointments?${new URLSearchParams(

@@ -41,6 +41,16 @@ import { HrefLink } from "@/lib/router/HrefLink";
 import facilityApi from "@/types/facility/facilityApi";
 import careConfig from "@careConfig";
 
+function isExternalLink(href: string) {
+  try {
+    return (
+      new URL(href, window.location.origin).origin !== window.location.origin
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface FacilityOverviewProps {
   facilityId: string;
 }
@@ -67,10 +77,8 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
     }),
   });
 
-  const { canViewAppointments, canListEncounters } = getPermissions(
-    hasPermission,
-    facilityData?.permissions ?? [],
-  );
+  const { canViewAppointments, canListEncounters, canReadHealthcareService } =
+    getPermissions(hasPermission, facilityData?.permissions ?? []);
 
   // Default shortcuts
   const defaultShortcuts: Array<{
@@ -106,7 +114,7 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
       description: t("view_services"),
       icon: HeartDuoIcon,
       href: `/facility/${facilityId}/services`,
-      visible: true,
+      visible: canReadHealthcareService,
     },
   ];
 
@@ -122,7 +130,9 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
   );
 
   // Combine default and custom dashboard links
-  const shortcuts = [...defaultShortcuts, ...customDashboardLinks];
+  const shortcuts = [...defaultShortcuts, ...customDashboardLinks].filter(
+    (shortcut) => shortcut.visible,
+  );
 
   return (
     <Page
@@ -158,20 +168,19 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
         </div>
 
         {/* Quick Actions Section */}
-        <div className="">
-          <h2 className="text-lg pl-1 font-semibold text-foreground">
-            {t("quick_links")}
-          </h2>
-          <div
-            className="grid auto-rows-fr gap-3 sm:gap-4 mt-1"
-            style={{
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(min(100%, max(14rem, 20%)), 1fr))",
-            }}
-          >
-            {shortcuts
-              .filter((shortcut) => shortcut.visible)
-              .map((shortcut) => (
+        {shortcuts.length > 0 && (
+          <div className="">
+            <h2 className="text-lg pl-1 font-semibold text-foreground">
+              {t("quick_links")}
+            </h2>
+            <div
+              className="grid auto-rows-fr gap-3 sm:gap-4 mt-1"
+              style={{
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(min(100%, max(14rem, 20%)), 1fr))",
+              }}
+            >
+              {shortcuts.map((shortcut) => (
                 <HrefLink
                   key={shortcut.href}
                   href={shortcut.href}
@@ -200,8 +209,9 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
                   </Card>
                 </HrefLink>
               ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Pinned Links Section */}
         {customLinks.length > 0 && (
@@ -243,6 +253,10 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
                   </Button>
                   <HrefLink
                     href={link.link}
+                    {...(isExternalLink(link.link) && {
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                    })}
                     className="block h-full rounded-xl ring-primary-400 ring-offset-2 transition-all duration-200 hover:ring-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
                   >
                     <Card className="h-full rounded-xl border border-border bg-muted p-1">

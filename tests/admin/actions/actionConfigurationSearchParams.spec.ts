@@ -27,7 +27,7 @@ test.describe("Action configuration list search params", () => {
     await expect(page).not.toHaveURL(/page=abc/);
     await expect(page.getByRole("heading", { name: "Actions" })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "New action configuration" }),
+      page.getByRole("link", { name: "New action configuration" }),
     ).toBeVisible();
     api.expectNotSent("abc");
   });

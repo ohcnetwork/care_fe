@@ -1,12 +1,10 @@
 import { GitPullRequestArrow, Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { buttonVariants } from "@/components/ui/button";
-
 import { usePermissions } from "@/context/PermissionContext";
 import { Organization } from "@/types/organization/organization";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 
 export function OrganizationReferralLinks({
   organization,
@@ -26,22 +24,24 @@ export function OrganizationReferralLinks({
   return (
     <div className="flex flex-wrap gap-2">
       {canRead && (
-        <HrefLink
+        <ButtonHrefLink
           href={`/${base}/${organization.id}/referrals`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          variant="outline"
+          size="sm"
         >
           <GitPullRequestArrow className="size-4" />
           {t("referrals")}
-        </HrefLink>
+        </ButtonHrefLink>
       )}
       {canManage && (
-        <HrefLink
+        <ButtonHrefLink
           href={`/${base}/${organization.id}/settings/referrals`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          variant="outline"
+          size="sm"
         >
           <Settings2 className="size-4" />
           {t("referral_availability_settings")}
-        </HrefLink>
+        </ButtonHrefLink>
       )}
     </div>
   );

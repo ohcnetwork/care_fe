@@ -1,8 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 
 import { getPermissions } from "@/common/Permissions";
 import { viewEncounterParams } from "@/components/Encounter/EncounterCardParts";
@@ -36,15 +35,15 @@ export function ServiceRequestEncounter({
       currentFacilityId={facilityId}
       actions={
         canReadEncounter && (
-          <Button variant="outline" className="w-full sm:w-auto" asChild>
-            <Link
-              to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
-              params={viewEncounterParams(encounter, facilityId)}
-            >
-              {t("view_encounter")}
-              <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="outline"
+            className="w-full sm:w-auto"
+            to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
+            params={viewEncounterParams(encounter, facilityId)}
+          >
+            {t("view_encounter")}
+            <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+          </ButtonLink>
         )
       }
       actionsClassName="w-full sm:w-auto"

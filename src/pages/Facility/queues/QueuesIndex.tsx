@@ -63,6 +63,7 @@ import ManageServicePointSheet from "./ManageServicePointSheet";
 import QueueFormSheet from "./QueueFormSheet";
 import SubQueueFormSheet from "./SubQueueFormSheet";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { getQueueBoardPath } from "./utils";
 
 interface QueueRowProps {
@@ -123,14 +124,14 @@ function QueueRow({
               </Badge>
             )}
           </div>
-          <Button
+          <ButtonHrefLink
             variant="outline"
             size="sm"
             className="h-7 px-3 text-xs border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-            asChild
+            href={queueLink}
           >
-            <HrefLink href={queueLink}>{t("open")}</HrefLink>
-          </Button>
+            {t("open")}
+          </ButtonHrefLink>
         </div>
       </TableCell>
       <TableCell className="border-r border-gray-200 bg-white">

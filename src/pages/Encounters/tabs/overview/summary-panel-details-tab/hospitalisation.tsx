@@ -2,13 +2,12 @@ import { SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { usePathname } from "@/lib/router/location";
 
 interface HospitalizationDetailsProps {
@@ -47,14 +46,15 @@ export const HospitalizationDetails = ({
           {title ?? t("hospitalisation_details")}
         </span>
         {canWriteSelectedEncounter && (
-          <Button variant="ghost" size="sm" className="shrink-0" asChild>
-            <HrefLink
-              href={`/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/encounter?${new URLSearchParams({ return_page: returnPage })}`}
-              aria-label={t("edit")}
-            >
-              <SquarePen className="size-4 cursor-pointer" strokeWidth={1.5} />
-            </HrefLink>
-          </Button>
+          <ButtonHrefLink
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            href={`/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/encounter?${new URLSearchParams({ return_page: returnPage })}`}
+            aria-label={t("edit")}
+          >
+            <SquarePen className="size-4 cursor-pointer" strokeWidth={1.5} />
+          </ButtonHrefLink>
         )}
       </div>
       <div className="flex flex-col gap-3 p-3">

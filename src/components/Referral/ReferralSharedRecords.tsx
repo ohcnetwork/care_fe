@@ -16,6 +16,7 @@ import {
   FlaskConical,
   Link2,
   type LucideIcon,
+  Pill,
   Plus,
   ShieldAlert,
   Stethoscope,
@@ -93,6 +94,7 @@ const RECORD_GROUPS = [
   { type: "observation", label: "observations", icon: Activity },
   { type: "allergy_intolerance", label: "allergies", icon: ShieldAlert },
   { type: "service_request", label: "service_requests", icon: ClipboardPlus },
+  { type: "medication_request", label: "medication_requests", icon: Pill },
   { type: "immunization", label: "immunizations", icon: Syringe },
   { type: "appointment", label: "appointments", icon: CalendarDays },
 ] as const satisfies readonly {
@@ -235,7 +237,7 @@ function SharedRecordRow({
               disabled={!fileUrl || unavailable}
               onClick={() => setPreview(true)}
               aria-label={t("referral_preview_record", { name: title })}
-              className="h-11 gap-1.5 px-2 underline underline-offset-4 sm:h-9"
+              className="h-11 gap-1.5 px-2 sm:h-9"
             >
               <Eye aria-hidden="true" className="size-4" />
               {t("view")}

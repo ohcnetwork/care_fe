@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { PERMISSION_WRITE_REFERRAL } from "@/common/Permissions";
 import useAuthUser from "@/hooks/useAuthUser";
+import { EncounterRead } from "@/types/emr/encounter/encounter";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import patientApi from "@/types/emr/patient/patientApi";
 import { ReferralRetrieve } from "@/types/emr/referral/referral";
@@ -18,6 +19,7 @@ interface ReferralPermissions {
   isLoading: boolean;
   facilityId?: string;
   sourceFacilityId?: string;
+  sourceEncounter?: EncounterRead;
   canWriteAtDestination: boolean;
   destinationFacility?: FacilityRead;
   destinationDepartment?: FacilityOrganizationRead;
@@ -235,6 +237,7 @@ export function useReferralPermissions(
         (!!externalOrganizationId && externalOrganizationQuery.isPending)),
     facilityId: sourceFacilityId ?? destinationFacility?.id,
     sourceFacilityId,
+    sourceEncounter,
     canWriteAtDestination,
     destinationFacility,
     destinationDepartment,

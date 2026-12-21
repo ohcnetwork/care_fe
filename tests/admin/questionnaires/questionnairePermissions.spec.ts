@@ -45,7 +45,7 @@ test.describe("Questionnaire v2 permissions (nurse)", () => {
     await search.fill("E2E Pagination 001");
     await expect(page.getByText("e2e-pagination-001")).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Create Questionnaire" }),
+      page.getByRole("link", { name: "Create Questionnaire" }),
     ).toBeHidden();
   });
 
@@ -82,7 +82,7 @@ test.describe("Questionnaire v2 permissions (nurse)", () => {
         page.getByRole("button", { name: "Save Questionnaire" }),
       ).toBeHidden();
       await expect(
-        page.getByRole("button", { name: "Edit Questions" }),
+        page.getByRole("link", { name: "Edit Questions" }),
       ).toBeHidden();
       await expect(
         page.getByRole("button", { name: "Clone Questionnaire" }),
@@ -95,7 +95,7 @@ test.describe("Questionnaire v2 permissions (nurse)", () => {
 
     await test.step("Read affordances stay available", async () => {
       await expect(
-        page.getByRole("button", { name: "Preview questionnaire" }),
+        page.getByRole("link", { name: "Preview questionnaire" }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Download JSON" }),

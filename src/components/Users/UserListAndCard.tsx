@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 
-import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -20,6 +19,7 @@ import { formatName, isUserOnline } from "@/Utils/utils";
 import { UserRead, UserReadMinimal } from "@/types/user/user";
 import { Bot } from "lucide-react";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { useRouteParams } from "@/hooks/useRouteParams";
 
 interface UserCardProps {
@@ -94,22 +94,6 @@ export function UserCard(props: UserCardProps) {
   ) : (
     <Link to="/users/$username" params={{ username: user.username }} />
   );
-  const handleExit = () => {
-    if (facility) {
-      navigate({
-        to: "/facility/$facilityId/users/$username",
-        params: {
-          facilityId: facility,
-          username: user.username,
-        },
-      });
-    } else {
-      navigate({
-        to: "/users/$username",
-        params: { username: user.username },
-      });
-    }
-  };
   return (
     <Card key={user.id} className={cn("h-full", user.deleted && "opacity-60")}>
       <CardContent className="p-4 flex flex-col h-full justify-between">
@@ -194,7 +178,7 @@ export function UserCard(props: UserCardProps) {
           {!user.deleted ? (
             <>
               {actions}
-              <Button variant="outline" size="sm" onClick={handleExit}>
+              <Button variant="outline" size="sm" render={detailsLink}>
                 <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
                 <span>{t("see_details")}</span>
               </Button>
@@ -275,20 +259,16 @@ const UserListRow = ({ user }: { user: UserReadMinimal }) => {
         {user.phone_number ? formatPhoneNumberIntl(user.phone_number) : "-"}
       </td>
       <td className="px-4 py-4">
-        <Button
-          asChild
+        <ButtonLink
           id={`see-details-${user.username}`}
           variant="outline"
           size="sm"
+          to="/facility/$facilityId/users/$username"
+          params={{ facilityId, username: user.username }}
         >
-          <Link
-            to="/facility/$facilityId/users/$username"
-            params={{ facilityId, username: user.username }}
-          >
-            <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
-            <span>{t("see_details")}</span>
-          </Link>
-        </Button>
+          <CareIcon icon="l-arrow-up-right" className="text-lg mr-1" />
+          <span>{t("see_details")}</span>
+        </ButtonLink>
       </td>
     </tr>
   );
