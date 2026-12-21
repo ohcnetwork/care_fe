@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { ReferralStatus } from "@/types/emr/referral/referral";
 
 const statusVariants = {
+  draft: "secondary",
   pending: "warning",
   in_progress: "info",
   completed: "success",

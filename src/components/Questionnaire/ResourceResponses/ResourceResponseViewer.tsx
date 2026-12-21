@@ -144,7 +144,7 @@ export default function ResourceResponseViewer({
               {onCopyLink && (
                 <Button
                   variant="ghost"
-                  className="h-12 px-3 text-neutral-950 underline underline-offset-4 hover:bg-neutral-200/75 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 md:h-10 [&_svg]:size-5"
+                  className="h-12 px-3 text-neutral-950 hover:bg-neutral-200/75 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 md:h-10 [&_svg]:size-5"
                   onClick={onCopyLink}
                 >
                   <Link2 className="size-4" />

@@ -14,7 +14,6 @@ import {
 } from "@/components/Common/Table";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -24,7 +23,7 @@ import { medicationReturnListSearch } from "@/lib/router/search/pharmacy";
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { CreateMedicationReturnSheet } from "@/pages/Facility/services/pharmacy/CreateMedicationReturnSheet";
 import {
   DELIVERY_ORDER_STATUS_COLORS,
@@ -205,23 +204,19 @@ function MedicationReturnTable({
               </Badge>
             </TableCell>
             <TableCell>
-              <Button
+              <ButtonLink
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  navigate({
-                    to: "/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId",
-                    params: {
-                      facilityId,
-                      locationId,
-                      deliveryOrderId: delivery.id,
-                    },
-                  })
-                }
+                to="/facility/$facilityId/locations/$locationId/medication_return/order/$deliveryOrderId"
+                params={{
+                  facilityId,
+                  locationId,
+                  deliveryOrderId: delivery.id,
+                }}
               >
                 <Eye className="mr-1 size-4" />
                 {t("view")}
-              </Button>
+              </ButtonLink>
             </TableCell>
           </TableRow>
         ))}

@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
-
 import { PERMISSION_LIST_TEMPLATE } from "@/common/Permissions";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { useHasPermission } from "@/context/PermissionContext";
@@ -96,27 +94,23 @@ export const SummaryPanelReportsTab = ({
           <p className="text-sm text-gray-500">{t("no_templates_found")}</p>
         )}
         {templates.map((template) => (
-          <Button
+          <ButtonLink
             key={template.id}
             variant="outline"
             className="h-auto min-h-9 justify-start w-full whitespace-normal"
-            asChild
+            to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/report/template/$templateSlug"
+            params={{
+              facilityId,
+              patientId: selectedEncounter.patient.id,
+              encounterId: selectedEncounter.id,
+              templateSlug: template.slug,
+            }}
           >
-            <Link
-              to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/report/template/$templateSlug"
-              params={{
-                facilityId,
-                patientId: selectedEncounter.patient.id,
-                encounterId: selectedEncounter.id,
-                templateSlug: template.slug,
-              }}
-            >
-              <FileText className="size-4 shrink-0" />
-              <span className="min-w-0 text-left [overflow-wrap:anywhere]">
-                {template.name}
-              </span>
-            </Link>
-          </Button>
+            <FileText className="size-4 shrink-0" />
+            <span className="min-w-0 text-left [overflow-wrap:anywhere]">
+              {template.name}
+            </span>
+          </ButtonLink>
         ))}
       </div>
     </section>

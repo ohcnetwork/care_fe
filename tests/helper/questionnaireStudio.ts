@@ -20,6 +20,8 @@ export interface StudioQuestion {
   repeats?: boolean;
   answer_option?: { value: string }[];
   enable_when?: { question: string; operator: string; answer: unknown }[];
+  /** `containerClasses` holds a group's sub-question layout preset. */
+  styling_metadata?: { classes?: string; containerClasses?: string };
   questions?: StudioQuestion[];
 }
 
@@ -143,6 +145,31 @@ export async function openQuestionnaireStudio(
   ).toBeVisible();
 }
 
+/** The selected question's Answer type picker in the studio inspector. */
+export function studioTypePicker(page: Page): Locator {
+  return page.getByRole("combobox", { name: "Question Type", exact: true });
+}
+
+/**
+ * Picks the selected question's answer type by its rows in the type picker:
+ * the type, then Group's or Structured's sub-type. With `label`, waits for
+ * the picker to show it; a blocked change keeps the old type, so specs
+ * checking one leave `label` out.
+ */
+export async function pickAnswerType(
+  page: Page,
+  pick: [type: string] | [type: string, subType: string],
+  label?: string,
+): Promise<void> {
+  await studioTypePicker(page).click();
+  for (const value of pick) {
+    await page
+      .locator(`[data-slot="command-item"][data-value="${value}"]`)
+      .click();
+  }
+  if (label) await expect(studioTypePicker(page)).toContainText(label);
+}
+
 /** The badges beside the studio header's title: the saved version and status. */
 export function studioHeaderBadges(page: Page, title: string): Locator {
   return page
@@ -169,6 +196,72 @@ export function studioTopLevelRows(page: Page): Locator {
 export async function saveStudioChanges(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^Save Changes/ }).click();
   await expectAndDismissToast(page, "Questionnaire updated successfully");
+}
+
+/** Opens `question` in the studio of questionnaire `id`. */
+export async function editInStudio(
+  page: Page,
+  id: string,
+  question: StudioQuestion,
+): Promise<void> {
+  await openQuestionnaireStudio(page, id);
+  await studioOutline(page)
+    .getByRole("button", { name: question.text, exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Question Title" }),
+  ).toHaveValue(question.text);
+}
+
+export type StudioBehaviour = "Required" | "Repeatable" | "Read only";
+
+/** Sets one of the selected question's behaviour checkboxes. */
+export async function setBehaviour(
+  page: Page,
+  name: StudioBehaviour,
+  checked: boolean,
+): Promise<void> {
+  const toggle = page.getByRole("checkbox", { name, exact: true });
+  await toggle.setChecked(checked);
+  await expect(toggle).toHaveAttribute("aria-checked", String(checked));
+}
+
+/** Ticks `name` on each of `questions` in the studio, then saves once. */
+export async function setBehaviourOnEach(
+  page: Page,
+  id: string,
+  questions: StudioQuestion[],
+  name: StudioBehaviour,
+): Promise<void> {
+  await setBehaviours(
+    page,
+    id,
+    questions.map((question) => [question, { [name]: true }]),
+  );
+}
+
+/** Sets behaviour checkboxes on each question in the studio, then saves once. */
+export async function setBehaviours(
+  page: Page,
+  id: string,
+  settings: [
+    question: StudioQuestion,
+    behaviours: Partial<Record<StudioBehaviour, boolean>>,
+  ][],
+): Promise<void> {
+  await openQuestionnaireStudio(page, id);
+  for (const [question, behaviours] of settings) {
+    await studioOutline(page)
+      .getByRole("button", { name: question.text, exact: true })
+      .click();
+    await expect(
+      page.getByRole("textbox", { name: "Question Title" }),
+    ).toHaveValue(question.text);
+    for (const [name, checked] of Object.entries(behaviours)) {
+      await setBehaviour(page, name as StudioBehaviour, checked);
+    }
+  }
+  await saveStudioChanges(page);
 }
 
 /** Records the full-body saves (PUT) the studio sends for questionnaire `id`. */

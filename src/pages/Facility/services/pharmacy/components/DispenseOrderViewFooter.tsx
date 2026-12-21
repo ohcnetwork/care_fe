@@ -52,6 +52,7 @@ import {
   MedicationDispenseStatus,
 } from "@/types/emr/medicationDispense/medicationDispense";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
@@ -294,33 +295,28 @@ export function DispenseOrderViewFooter({
                 }
               />
             )}
-            <Button
+            <ButtonLink
               variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print",
-                  params: {
-                    facilityId,
-                    locationId,
-                    dispenseOrderId: dispenseOrder.id,
-                  },
-                })
-              }
+              to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId/print"
+              params={{
+                facilityId,
+                locationId,
+                dispenseOrderId: dispenseOrder.id,
+              }}
             >
               <PrinterIcon className="size-4" />
               {t("print")}
-            </Button>
+            </ButtonLink>
             {/* Next pharmacy actions — primary split button */}
             <ButtonGroup>
-              <Button variant="primary" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_requests"
-                  params={{ facilityId, locationId }}
-                >
-                  {t("prescription_queue")}
-                  <ShortcutBadge actionId="cancel-action" />
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="primary"
+                to="/facility/$facilityId/locations/$locationId/medication_requests"
+                params={{ facilityId, locationId }}
+              >
+                {t("prescription_queue")}
+                <ShortcutBadge actionId="cancel-action" />
+              </ButtonLink>
               <ButtonGroupSeparator />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  searchAppPath,
   searchEnum,
   searchPositiveInt,
   searchString,
@@ -23,6 +24,16 @@ export const questionnaireFillSearch = z.object({
    * with `encounterPageKeySchema`.
    */
   return_page: searchString(),
+  /**
+   * An app path that Close and a finished submission return to, such as a
+   * plugin page that opened the form. Wins over `return_page`.
+   */
+  return_to: searchAppPath(),
+  /**
+   * The id of a completed response to edit. The form opens with its
+   * answers, and saving marks it as entered in error.
+   */
+  edit_response: searchString(),
 });
 
 /** The responses of a facility, a location or a device. */

@@ -1,5 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Request } from "@playwright/test";
+import { createStockRequest, SEEDED_MEDICINES } from "tests/helper/inventory";
+import { getPharmacyLocation } from "tests/helper/pharmacy";
+import { getLocationByName } from "tests/helper/supply";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -12,57 +15,30 @@ test("an internal stock request shows requested quantities without retired API f
   const facilityId = getFacilityId();
   const headers = getApiHeaders();
   const api = getApiUrl();
-  const locationsResponse = await request.get(
-    `${api}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
-    { headers },
-  );
-  expect(locationsResponse.ok()).toBe(true);
-  const locations = (await locationsResponse.json()) as {
-    results: { id: string; name: string }[];
-  };
-  expect(locations.results.length).toBeGreaterThan(1);
-  const origin = locations.results[0];
-  const destination = locations.results[1];
+  // Fixture locations by name: other specs add and change locations, and the
+  // list is newest first.
+  const origin = await getPharmacyLocation(facilityId);
+  const destination = await getLocationByName("Bio-Chemistry Lab", facilityId);
+  // Filtered to the seeded Paracetamol: other specs' products push it past
+  // the first page of the facility's products.
   const productsResponse = await request.get(
-    `${api}/api/v1/facility/${facilityId}/product/?limit=100`,
+    `${api}/api/v1/facility/${facilityId}/product/?product_knowledge=i-paracetamol&limit=100`,
     { headers },
   );
   expect(productsResponse.ok()).toBe(true);
   const products = (await productsResponse.json()) as {
     results: { product_knowledge: { id: string; name: string } }[];
   };
-  const product = products.results.find(
-    (item) => item.product_knowledge.name === "Paracetamol",
+  const product = products.results.find((item) =>
+    SEEDED_MEDICINES.paracetamol.name.test(item.product_knowledge.name),
   )!.product_knowledge;
   expect(product).toBeDefined();
-  const created = await request.post(
-    `${api}/api/v1/facility/${facilityId}/order/request/`,
-    {
-      headers,
-      data: {
-        name: `Stock review ${faker.string.alphanumeric(8)}`,
-        status: "draft",
-        origin: origin.id,
-        destination: destination.id,
-        intent: "order",
-        category: "nonstock",
-        priority: "routine",
-        reason: "ward_stock",
-      },
-    },
-  );
-  expect(created.ok(), await created.text()).toBe(true);
-  const order = (await created.json()) as { id: string; name: string };
-  const added = await request.post(`${api}/api/v1/supply_request/`, {
-    headers,
-    data: {
-      order: order.id,
-      item: product.id,
-      status: "active",
-      quantity: "5",
-    },
+  const order = await createStockRequest({
+    name: `Stock review ${faker.string.alphanumeric(8)}`,
+    origin: origin.id,
+    destination: destination.id,
+    items: [{ productKnowledgeId: product.id, quantity: 5 }],
   });
-  expect(added.ok(), await added.text()).toBe(true);
   // Delivery reads the page starts; their responses are checked below.
   const deliveryReads: Request[] = [];
   page.on("request", (request) => {

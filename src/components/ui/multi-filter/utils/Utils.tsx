@@ -16,6 +16,7 @@ import { GenericSelectedBadge } from "@/components/ui/multi-filter/genericFilter
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
+import { Organization } from "@/types/organization/organization";
 import { UserReadMinimal } from "@/types/user/user";
 
 // Generic color palette for cycling through options
@@ -51,7 +52,15 @@ export type FilterValues =
   | FacilityOrganizationRead[]
   | LocationRead[]
   | ActivityDefinitionFilterValue[]
-  | UserReadMinimal[];
+  | UserReadMinimal[]
+  | QuestionnaireFilterValue[]
+  | Organization[];
+
+/** A form, as the questionnaire filter keeps it. */
+export interface QuestionnaireFilterValue {
+  id: string;
+  title: string;
+}
 
 export type FilterMode = "single" | "multi";
 
@@ -76,6 +85,14 @@ export type ActivityDefinitionFilterMeta = {
 
 export type FacilityUserFilterMeta = {
   facilityId?: string;
+};
+
+export type QuestionnaireFilterMeta = {
+  subjectType?: string;
+};
+
+export type OrganizationFilterMeta = {
+  orgType: string;
 };
 
 export interface BaseFilterConfig {
@@ -136,6 +153,16 @@ export interface FacilityUserFilterConfig extends BaseFilterConfig {
   meta: FacilityUserFilterMeta;
 }
 
+export interface QuestionnaireFilterConfig extends BaseFilterConfig {
+  type: "questionnaire";
+  meta: QuestionnaireFilterMeta;
+}
+
+export interface OrganizationFilterConfig extends BaseFilterConfig {
+  type: "organization";
+  meta: OrganizationFilterMeta;
+}
+
 export type FilterConfig =
   | CommandFilterConfig
   | TagFilterConfig
@@ -144,13 +171,15 @@ export type FilterConfig =
   | LocationFilterConfig
   | ActivityDefinitionFilterConfig
   | CareTeamFilterConfig
-  | FacilityUserFilterConfig;
+  | FacilityUserFilterConfig
+  | QuestionnaireFilterConfig
+  | OrganizationFilterConfig;
 
 /**
  * Whether a filter's picker takes one value. Picking it applies the value and
  * closes the picker, as a select does, so the picker has no Done button.
- * Multi-select pickers stay open until Done. Tags and locations always take
- * several values. A date takes one range: a preset, or a custom range once
+ * Multi-select pickers stay open until Done. Tags always take several
+ * values. A date takes one range: a preset, or a custom range once
  * it is applied (opening the calendar is not a pick).
  */
 export function isSingleSelectFilter(filter: FilterConfig): boolean {
@@ -159,8 +188,11 @@ export function isSingleSelectFilter(filter: FilterConfig): boolean {
     case "activity_definition":
       return filter.mode !== "multi";
     case "department":
+    case "location":
     case "care_team":
     case "facility_user":
+    case "questionnaire":
+    case "organization":
     case "date":
       return true;
     default:
@@ -236,7 +268,9 @@ export function createFilterConfig(
     | "location"
     | "activity_definition"
     | "care_team"
-    | "facility_user",
+    | "facility_user"
+    | "questionnaire"
+    | "organization",
   options: FilterOption[],
   meta?: {
     resource?: TagResource;
@@ -254,6 +288,8 @@ export function createFilterConfig(
     disableClear?: boolean;
     showColorIndicators?: boolean;
     facilityId?: string;
+    subjectType?: string;
+    orgType?: string;
   },
 ): FilterConfig {
   const {
@@ -268,6 +304,8 @@ export function createFilterConfig(
     disableClear,
     showColorIndicators,
     facilityId,
+    subjectType,
+    orgType,
   } = meta || {};
   const baseConfig: BaseFilterConfig = {
     key,
@@ -328,6 +366,23 @@ export function createFilterConfig(
         type: "care_team",
         meta: { facilityId },
       } as CareTeamFilterConfig;
+    case "questionnaire":
+      return {
+        ...baseConfig,
+        type: "questionnaire",
+        meta: { subjectType },
+      } as QuestionnaireFilterConfig;
+    case "organization":
+      if (!orgType) {
+        throw new Error(
+          "Organization type is required for organization filters",
+        );
+      }
+      return {
+        ...baseConfig,
+        type: "organization",
+        meta: { orgType },
+      } as OrganizationFilterConfig;
     case "command":
       return {
         ...baseConfig,

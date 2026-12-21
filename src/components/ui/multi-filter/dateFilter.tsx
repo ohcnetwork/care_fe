@@ -1,4 +1,5 @@
 import { format, isSameDay, isValid } from "date-fns";
+import type { TFunction } from "i18next";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import {
   type Ref,
@@ -347,6 +348,32 @@ export function DateFilterButton({
   );
 }
 
+/** A date range as text: its preset's name, or the dates. Empty if unset. */
+export function dateRangeLabel(
+  selected: FilterDateRange,
+  filter: FilterConfig,
+  t: TFunction,
+): string {
+  const hasValidFrom = !!selected.from && isValid(selected.from);
+  const hasValidTo = !!selected.to && isValid(selected.to);
+  if (!hasValidFrom && !hasValidTo) return "";
+  const isSameDate =
+    selected.from && selected.to && isSameDay(selected.from, selected.to);
+  const presentDate = isSameDate ? selected.from : selected.from || selected.to;
+
+  const preset = (filter.meta as DateFilterMeta)?.presetOptions?.find(
+    (option) => isSameDateRange(selected, option.getDateRange()),
+  );
+  if (preset) return t(preset.label, { count: preset.count });
+  if (selected.from && selected.to && !isSameDate) {
+    const needsYear = selected.from.getFullYear() !== selected.to.getFullYear();
+    return [selected.from, selected.to]
+      .map((date) => format(date, needsYear ? "d MMM yy" : "d MMM"))
+      .join(" - ");
+  }
+  return presentDate ? format(presentDate, "d MMM yyyy") : "";
+}
+
 export const SelectedDateBadge = ({
   selected,
   filter,
@@ -361,33 +388,8 @@ export const SelectedDateBadge = ({
   const { t } = useTranslation();
   const draftRef = useRef<DateFilterHandle>(null);
   const [open, setOpen] = useState(false);
-  const hasValidFrom = !!selected.from && isValid(selected.from);
-  const hasValidTo = !!selected.to && isValid(selected.to);
-  if (!hasValidFrom && !hasValidTo) return <></>;
-  const isSameDate =
-    selected.from && selected.to && isSameDay(selected.from, selected.to);
-  const presentDate = isSameDate ? selected.from : selected.from || selected.to;
-
-  const isSameRange = (option: DateRangeOption) =>
-    isSameDateRange(selected, option.getDateRange());
-
-  const isRangeSelected = (filter.meta as DateFilterMeta)?.presetOptions?.find(
-    (option) => isSameRange(option),
-  );
-
-  const selectedDateLabel = isRangeSelected
-    ? t(isRangeSelected.label, { count: isRangeSelected?.count })
-    : selected.from && selected.to && !isSameDate
-      ? (() => {
-          const needsYear =
-            selected.from.getFullYear() !== selected.to.getFullYear();
-          return [selected.from, selected.to]
-            .map((date) => format(date, needsYear ? "d MMM yy" : "d MMM"))
-            .join(" - ");
-        })()
-      : presentDate
-        ? format(presentDate, "d MMM yyyy")
-        : "";
+  const selectedDateLabel = dateRangeLabel(selected, filter, t);
+  if (!selectedDateLabel) return <></>;
 
   if (!interactive || !onFilterChange) {
     return (

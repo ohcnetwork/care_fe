@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,6 +16,7 @@ import Page from "@/components/Common/Page";
 import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
 
 import query from "@/Utils/request/query";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   type Organization,
   getOrgLabel,
@@ -83,16 +82,15 @@ export default function OrganizationIndex() {
             </CardHeader>
 
             <CardFooter>
-              <Button variant="outline" asChild className="w-full">
-                <Link
-                  to="/organization/$id"
-                  params={{ id: org.id }}
-                  className="flex items-center justify-center gap-2"
-                >
-                  {t("view_details")}
-                  <CareIcon icon="l-arrow-right" className="size-4" />
-                </Link>
-              </Button>
+              <ButtonLink
+                variant="outline"
+                className="flex w-full items-center justify-center gap-2"
+                to="/organization/$id"
+                params={{ id: org.id }}
+              >
+                {t("view_details")}
+                <CareIcon icon="l-arrow-right" className="size-4" />
+              </ButtonLink>
             </CardFooter>
           </Card>
         ))}

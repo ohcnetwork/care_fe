@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { navigate } from "@/lib/router/navigate";
+import { cn } from "@/lib/utils";
 
 import {
   PatientFilterActionGroup,
@@ -81,7 +82,8 @@ export function PatientSearchDialog({
     // against the page underneath.
     <div
       data-shortcut-command-dialog
-      className="flex min-h-0 flex-1 flex-col gap-1"
+      // The drawer's body clips its edges; the inset keeps focus rings whole.
+      className={cn("flex min-h-0 flex-1 flex-col gap-1", isMobile && "p-1")}
     >
       <PatientIdentifierFilter
         inline
@@ -109,8 +111,8 @@ export function PatientSearchDialog({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent height="fixed" className="p-1.5" initialFocus={inputRef}>
-          <DrawerHeader className="pl-1 md:pb-2" showCloseButton>
+        <DrawerContent height="fixed" className="p-0.5" initialFocus={inputRef}>
+          <DrawerHeader className="py-1 pr-3 pl-2 md:pb-2" showCloseButton>
             <DrawerTitle>{t("search")}</DrawerTitle>
             <DrawerDescription className="sr-only">
               {t("patient_search_dialog_description")}

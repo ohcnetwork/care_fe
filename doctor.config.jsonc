@@ -1,0 +1,32 @@
+// React Doctor config. CI runs it on every PR (.github/workflows/react-doctor.yml).
+//
+// The rules below are off because, on the PRs reviewed in December 2026
+// (#17603–#17662), every one of their findings was noise. Each of them can only
+// be "fixed" by moving code into another file, which fills the repo with small
+// single-use files.
+// Keep the bug-finding rules on (for example no-pass-data-to-parent and
+// no-adjust-state-on-prop-change): those found real extra renders.
+{
+  "rules": {
+    // Fired 12 times on ordinary page and detail components (ServiceRequestShow,
+    // AppointmentsPage, FileListItem, nav-user). Their branches follow the
+    // page's states (loading, empty, error, permissions). The only fix it
+    // accepts is splitting the component up.
+    "react-doctor/no-high-complexity-react-function": "off",
+
+    // Fired on EncounterProvider, FileViewer, RichTextEditorToolbar and
+    // DetectedIssueFormDialog whenever a PR made them bigger. It reports the
+    // whole component again, even when the PR touched one line of it.
+    "react-doctor/no-giant-component": "off",
+
+    // Fired when a component file also exports a small helper or constant
+    // (for example isAwaitingPluginRoute in pluginRoutes.tsx, the
+    // multi-filter helpers). It only affects hot reload in the dev server,
+    // and fixing it means one new file per helper.
+    "react-doctor/only-export-components": "off",
+
+    // Fired on two similar JSX blocks in ObservationDefinitionList. A
+    // preference about style, not a defect.
+    "react-doctor/duplicate-jsx-subtree": "off",
+  },
+}

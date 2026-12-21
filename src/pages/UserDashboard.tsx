@@ -6,7 +6,7 @@ import {
   SquarePen,
   User2Icon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -24,11 +24,15 @@ import { TooltipComponent } from "@/components/ui/tooltip";
 
 import { Avatar } from "@/components/Common/Avatar";
 
+import { useShortcutSubContext } from "@/context/ShortcutContext";
+
 import { useAccessibleRoleOrganizationsList } from "@/hooks/useAccessibleRoleOrganizationsList";
 import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
 
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { formatName } from "@/Utils/utils";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { FacilityBareMinimum } from "@/types/facility/facility";
@@ -53,6 +57,7 @@ export default function UserDashboard() {
   const { signOut } = useAuthContext();
   const facilities = user.facilities || [];
   const { t } = useTranslation();
+  useShortcutSubContext("dashboard");
 
   const organizations = user.organizations || [];
   const governance = organizations.filter((org) => org.org_type === "govt");
@@ -147,38 +152,29 @@ export default function UserDashboard() {
             </div>
             <div className="flex flex-col gap-2 w-full sm:flex-row sm:items-center sm:w-auto">
               {user.is_superuser && (
-                <Button
+                <ButtonLink
                   variant="outline"
                   size="sm"
-                  className="w-auto min-w-max"
-                  asChild
+                  className="flex w-auto min-w-max items-center gap-2 text-inherit"
+                  to="/admin/questionnaires"
                 >
-                  <Link
-                    to="/admin/questionnaires"
-                    className="gap-2 text-inherit flex items-center"
-                  >
-                    <User2Icon className="size-4" />
-                    {t("admin_dashboard")}
-                  </Link>
-                </Button>
+                  <User2Icon className="size-4" />
+                  {t("admin_dashboard")}
+                </ButtonLink>
               )}
 
               {isMobile ? (
                 <div className="flex gap-2 w-full">
-                  <Button
+                  <ButtonLink
                     variant="outline"
                     size="sm"
                     className="flex items-center gap-2 flex-1"
-                    asChild
+                    to="/users/$username"
+                    params={{ username: user.username }}
                   >
-                    <Link
-                      to="/users/$username"
-                      params={{ username: user.username }}
-                    >
-                      <SquarePen className="size-4" />
-                      {t("edit_profile")}
-                    </Link>
-                  </Button>
+                    <SquarePen className="size-4" />
+                    {t("edit_profile")}
+                  </ButtonLink>
                   <Button
                     variant="outline"
                     size="sm"
@@ -383,6 +379,8 @@ const TabContent = ({
 }: TabContentProps) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
   const filteredItems = useMemo(() => {
     if (tabItems.length <= 1) return tabItems;
     const query = search.trim().toLowerCase();
@@ -401,12 +399,25 @@ const TabContent = ({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
           <Input
+            ref={searchRef}
             placeholder={t("search")}
             aria-label={t("search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="bg-card pl-9"
+            className="bg-card pl-9 md:pr-10"
           />
+          {/* The "/" shortcut finds the search box through this badge, so the
+              badge stays mounted, hidden, while the box has text. */}
+          <div
+            data-shortcut-target
+            onClick={() => searchRef.current?.focus()}
+            className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2"
+          >
+            <ShortcutBadge
+              actionId="search-input-shortcut"
+              className={search ? "hidden" : undefined}
+            />
+          </div>
         </div>
       )}
 

@@ -18,6 +18,7 @@ interface FillPageDraftsOptions {
   resumeLocalDraft: boolean;
   prescription?: string;
   toDischarge?: string;
+  editResponseId?: string;
 }
 
 /** Resolve draft recovery for a session without rereading autosaved edits on refetch. */
@@ -29,6 +30,7 @@ export function useFillPageDrafts({
   resumeLocalDraft,
   prescription,
   toDischarge,
+  editResponseId,
 }: FillPageDraftsOptions) {
   const user = useAuthUser();
   useEffect(() => {
@@ -49,6 +51,9 @@ export function useFillPageDrafts({
   const contextParams = new URLSearchParams();
   if (prescription) contextParams.set("prescription", prescription);
   if (toDischarge === "true") contextParams.set("toDischarge", "true");
+  // An edit's local draft must neither resume as, nor clear, a draft of a
+  // new response; the overview's Continue link reopens it as an edit.
+  if (editResponseId) contextParams.set("edit_response", editResponseId);
   const contextKey = contextParams.toString() || undefined;
   const scope: FillDraftScope | undefined = questionnaire
     ? {

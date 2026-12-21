@@ -66,17 +66,16 @@ test.describe("Encounter Keyboard Shortcuts", () => {
   // --- Navigation Shortcuts (g + key sequences) ---
 
   test.describe("Tab Navigation Shortcuts", () => {
-    test("should navigate to Plots tab using 'g p' shortcut", async ({
+    test("should navigate to the observation charts tab using 'g p' shortcut", async ({
       page,
     }) => {
       // Press 'g' then 'p' for plots tab
       await page.keyboard.press("g");
       await page.keyboard.press("p");
 
-      await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(
+        page.getByRole("tab", { name: "Observation charts", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
 
       await expect(page.getByText("Primary Parameters").first()).toBeVisible();
     });
@@ -91,7 +90,9 @@ test.describe("Encounter Keyboard Shortcuts", () => {
         page.getByRole("tab", { name: "Medications" }),
       ).toHaveAttribute("aria-selected", "true");
 
-      await expect(page.getByText("All Prescriptions").first()).toBeVisible();
+      await expect(
+        page.getByRole("tabpanel", { name: "Prescriptions" }),
+      ).toBeVisible();
     });
 
     test("should navigate to Notes tab using 'g n' shortcut", async ({

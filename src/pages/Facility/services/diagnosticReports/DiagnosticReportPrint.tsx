@@ -1,7 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
-import "@/lib/pdfWorker";
 import { DiagnosticReportPrintPreview } from "@/pages/Facility/services/diagnosticReports/DiagnosticReportPrintPreview";
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";

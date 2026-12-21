@@ -51,7 +51,7 @@
 
 #if c.tags != none {
   v(px(6))
-  labelled(c.tags.label, c.tags.value)
+  fit-words(labelled(c.tags.label, c.tags.value))
 }
 
 #if c.charges != none {
@@ -99,7 +99,7 @@
     stroke: (bottom: px(1) + gray(200)),
     text(weight: "semibold", fill: gray(700), c.note.label),
   )
-  block(width: 100%, fill: soft-background, inset: px(6), radius: px(4), c.note.text)
+  block(width: 100%, fill: soft-background, inset: px(6), radius: px(4), rich-text(c.note.text))
 }
 
 #print-meta(left: c.footer.left, right: c.footer.right)

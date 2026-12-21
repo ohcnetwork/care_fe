@@ -2,16 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 import Page from "@/components/Common/Page";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import query from "@/Utils/request/query";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import chargeItemDefinitionApi from "@/types/billing/chargeItemDefinition/chargeItemDefinitionApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ChargeItemDefinitionForm } from "./ChargeItemDefinitionForm";
 
 interface UpdateChargeItemDefinitionProps {
@@ -60,14 +59,13 @@ export function UpdateChargeItemDefinition({
             </AlertDescription>
           </Alert>
           <div className="flex justify-end">
-            <Button variant="link" asChild>
-              <HrefLink
-                href={`/facility/${facilityId}/settings/charge_item_definitions`}
-                back
-              >
-                {t("return_to_list")}
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink
+              variant="link"
+              href={`/facility/${facilityId}/settings/charge_item_definitions`}
+              back
+            >
+              {t("return_to_list")}
+            </ButtonHrefLink>
           </div>
         </div>
       </Page>
