@@ -3,17 +3,13 @@ import { useTranslation } from "react-i18next";
 
 import Callout from "@/CAREUI/display/Callout";
 
-import {
-  getAppointmentsSchedulingTimeZone,
-  getSchedulingTimeZoneAbbreviation,
-  shouldShowSchedulingTimeZoneHint,
-} from "@/pages/Appointments/schedulingTimeZone";
+import { getSchedulingTimeZoneLabel } from "@/pages/Appointments/schedulingTimeZone";
 
 export function SchedulingTimeZoneCallout() {
   const { t } = useTranslation();
-  const schedulingTimeZone = getAppointmentsSchedulingTimeZone();
+  const timeZoneLabel = getSchedulingTimeZoneLabel();
 
-  if (!shouldShowSchedulingTimeZoneHint(schedulingTimeZone)) {
+  if (!timeZoneLabel) {
     return null;
   }
 
@@ -28,10 +24,7 @@ export function SchedulingTimeZoneCallout() {
         </>
       }
     >
-      {t("appointment_times_in_timezone", {
-        abbreviation: getSchedulingTimeZoneAbbreviation(schedulingTimeZone),
-        timezone: schedulingTimeZone.replace(/_/g, " "),
-      })}
+      {t("appointment_times_in_timezone", { timezone: timeZoneLabel })}
     </Callout>
   );
 }

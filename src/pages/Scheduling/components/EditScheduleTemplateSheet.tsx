@@ -46,7 +46,10 @@ import query from "@/Utils/request/query";
 import { Time } from "@/Utils/types";
 import { dateQueryString } from "@/Utils/utils";
 import { Checkbox } from "@/components/ui/checkbox";
-import { clinicCalendarDate } from "@/pages/Appointments/schedulingTimeZone";
+import {
+  clinicCalendarDate,
+  getSchedulingTimeZoneLabel,
+} from "@/pages/Appointments/schedulingTimeZone";
 import { ScheduleEncounterDefaultsFields } from "@/pages/Scheduling/components/ScheduleEncounterDefaultsFields";
 import { ScheduleValidityField } from "@/pages/Scheduling/components/ScheduleValidityField";
 import { isScheduleTimeBefore } from "@/pages/Scheduling/dateValidation";
@@ -468,6 +471,7 @@ const AvailabilityEditor = ({
     },
     {} as Record<DayOfWeek, AvailabilityDateTime[]>,
   );
+  const timeZoneLabel = getSchedulingTimeZoneLabel();
 
   // Calculate slots and duration for appointment type
   const { totalSlots, tokenDuration } = (() => {
@@ -577,6 +581,12 @@ const AvailabilityEditor = ({
         <div>
           <span className="text-sm font-medium text-gray-500">
             {t("schedule")}
+            {timeZoneLabel && (
+              <span className="font-normal text-gray-400">
+                {" · "}
+                {timeZoneLabel}
+              </span>
+            )}
           </span>
           <div className="mt-2 space-y-1 pl-2">
             {Object.entries(availabilitiesByDay).map(([day, times]) => (
@@ -587,7 +597,9 @@ const AvailabilityEditor = ({
                 </span>
                 <span className="text-gray-500">
                   {times
-                    .map((time) => formatAvailabilityTime([time]))
+                    .map((time) =>
+                      formatAvailabilityTime([time], { showTimeZone: false }),
+                    )
                     .join(", ")}
                 </span>
               </p>

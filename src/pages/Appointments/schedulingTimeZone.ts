@@ -208,6 +208,14 @@ export function getSchedulingTimeZoneAbbreviation(
   return parts.find((part) => part.type === "timeZoneName")?.value ?? timeZone;
 }
 
+/** "IST (Asia/Kolkata)", or "" when the viewer is already in the clinic zone. */
+export function getSchedulingTimeZoneLabel(
+  schedulingTimeZone: string = getAppointmentsSchedulingTimeZone(),
+): string {
+  if (!shouldShowSchedulingTimeZoneHint(schedulingTimeZone)) return "";
+  return `${getSchedulingTimeZoneAbbreviation(schedulingTimeZone)} (${schedulingTimeZone.replace(/_/g, " ")})`;
+}
+
 /**
  * Optional clinic timezone suffix with a leading space. Dated appointments use
  * the instant's abbreviation; undated schedules use a stable IANA timezone name.

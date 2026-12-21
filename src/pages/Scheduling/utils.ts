@@ -167,8 +167,10 @@ export const calculateSlotDuration = (
 // TODO: remove this in favour of supporting flexible day of week availability
 export const formatAvailabilityTime = (
   availability: AvailabilityDateTime[],
+  { showTimeZone = true }: { showTimeZone?: boolean } = {},
 ) => {
   const startTime = availability[0].start_time;
   const endTime = availability[0].end_time;
-  return `${formatTimeShort(startTime)} - ${formatTimeShort(endTime)}${getSchedulingTimeZoneSuffix()}`;
+  const suffix = showTimeZone ? getSchedulingTimeZoneSuffix() : "";
+  return `${formatTimeShort(startTime)} - ${formatTimeShort(endTime)}${suffix}`;
 };
