@@ -143,10 +143,18 @@ function BatchSpecimenCollectionForm({
   const draftsToMake = toLabel.filter(({ draft }) => !draft);
   const labelDrafts = toLabel.flatMap(({ draft }) => (draft ? [draft] : []));
   const labels = new Map(
-    pending.map(({ draft, request }) => [
-      draft?.id,
-      `${request.encounter.patient.name} · ${request.title}`,
-    ]),
+    pending.map(({ draft, request }) => {
+      const patient = request.encounter.patient;
+      const birthYear = patient.year_of_birth;
+      const age =
+        birthYear != null ? new Date().getFullYear() - birthYear : null;
+      const gender =
+        patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1);
+      return [
+        draft?.id,
+        `${patient.name} · ${request.title}\n${birthYear ?? "Unknown"}${age != null ? ` (${age}y)` : ""} · ${gender}`,
+      ];
+    }),
   );
 
   const handleSave = () => {
