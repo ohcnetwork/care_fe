@@ -9,6 +9,13 @@ import path from "path";
 dotenv.config({ path: path.resolve(import.meta.dirname, ".env.local") });
 dotenv.config({ path: path.resolve(import.meta.dirname, ".env") });
 
+/**
+ * Preview server for every other project. Set `PLAYWRIGHT_PORT` to run
+ * several checkouts side by side.
+ */
+const PREVIEW_PORT = Number(process.env.PLAYWRIGHT_PORT) || 4000;
+const PREVIEW_URL = `http://localhost:${PREVIEW_PORT}`;
+
 /** Dev server for the `vite-modules` project. */
 const VITE_DEV_PORT = 4100;
 const VITE_DEV_URL = `http://localhost:${VITE_DEV_PORT}`;
@@ -91,7 +98,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: "http://localhost:4000",
+    baseURL: PREVIEW_URL,
     video: "on-first-retry",
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
@@ -194,8 +201,8 @@ export default defineConfig({
     ...(runsPreviewProjects
       ? [
           {
-            command: "npm run preview",
-            url: "http://localhost:4000",
+            command: `npm run preview -- --port ${PREVIEW_PORT} --strictPort`,
+            url: PREVIEW_URL,
             reuseExistingServer: !process.env.CI,
             timeout: 120000,
           },

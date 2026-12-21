@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type APIResponse } from "@playwright/test";
 import { SEEDED_MEDICINES } from "tests/helper/inventory";
+import { findSeededMedicine } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
@@ -64,9 +65,15 @@ test("auto-selects the earliest purchased lot when lots share an expiry date", a
       );
       expect(pharmacy, "The test facility must have a Pharmacy").toBeDefined();
 
+      // Filtered by the medicine: specs add products, which can push the
+      // fixture's past the first page.
+      const paracetamol = await findSeededMedicine(
+        SEEDED_MEDICINES.paracetamol,
+        facilityId,
+      );
       const products = await responseData<{ results: ProductRead[] }>(
         await page.request.get(
-          `${apiUrl}/api/v1/facility/${facilityId}/product/?limit=100`,
+          `${apiUrl}/api/v1/facility/${facilityId}/product/?product_knowledge=${encodeURIComponent(paracetamol.slug)}&ordering=created_date&limit=100`,
           { headers },
         ),
       );

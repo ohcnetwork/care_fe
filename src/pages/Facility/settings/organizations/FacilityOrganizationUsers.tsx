@@ -182,9 +182,9 @@ export default function FacilityOrganizationUsers({
                         userRole={userRole}
                         trigger={
                           <Button
-                            variant="link"
+                            variant="tertiary"
                             size="sm"
-                            className="underline text-gray-500"
+                            className="text-gray-500"
                           >
                             <span>{t("edit")}</span>
                           </Button>

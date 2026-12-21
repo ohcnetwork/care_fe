@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
@@ -109,9 +110,12 @@ test.describe("P1-10: batch size cap preflight", () => {
   }) => {
     test.slow();
     const posts = trackBatchRequests(page);
+    // Its own encounter: the submitted files stay on the encounter.
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(getFacilityId());
 
     await page.goto(
-      `/facility/${getFacilityId()}/patient/${getPatientId()}/encounter/${getEncounterId()}/questionnaire/files`,
+      `/facility/${getFacilityId()}/patient/${patientId}/encounter/${encounterId}/questionnaire/files`,
     );
 
     const block = questionBlock(page, "Files");
