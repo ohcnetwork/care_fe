@@ -1,10 +1,13 @@
 import { faker } from "@faker-js/faker";
 import { type Page, expect, test } from "@playwright/test";
+import { retryOnCreateLock } from "tests/helper/createLock";
+import { createTestEncounter } from "tests/helper/encounter";
 import {
   adminApiHeaders,
   apiBaseUrl,
   getQuestionnaireIdBySlug,
 } from "tests/helper/questionnaireV2";
+import { apiRequest } from "tests/helper/roleUser";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
@@ -72,25 +75,20 @@ async function createPatient(): Promise<{ id: string; name: string }> {
   }
 
   const name = `Mount Guard Other Patient ${faker.string.alphanumeric(6)}`;
-  const res = await fetch(`${apiBaseUrl()}/api/v1/patient/`, {
-    method: "POST",
-    headers: adminApiHeaders(),
-    body: JSON.stringify({
-      name,
-      gender: "male",
-      phone_number: phone,
-      date_of_birth: "1990-01-15",
-      geo_organization: geoOrg,
-      identifiers: [],
+  // The backend creates one patient at a time.
+  const { id } = await retryOnCreateLock(() =>
+    apiRequest<{ id: string }>("/api/v1/patient/", {
+      body: {
+        name,
+        gender: "male",
+        phone_number: phone,
+        date_of_birth: "1990-01-15",
+        geo_organization: geoOrg,
+        identifiers: [],
+      },
     }),
-  });
-  if (!res.ok) {
-    throw new Error(
-      `Failed to create patient: ${res.status} — ${await res.text()}`,
-    );
-  }
-  const data = (await res.json()) as { id: string };
-  return { id: data.id, name };
+  );
+  return { id, name };
 }
 
 /** Creates an encounter for the given patient — the "different patient's
@@ -112,26 +110,10 @@ async function createEncounter(
     throw new Error(`No organization found for facility ${facilityId}`);
   }
 
-  const res = await fetch(`${apiBaseUrl()}/api/v1/encounter/`, {
-    method: "POST",
-    headers: adminApiHeaders(),
-    body: JSON.stringify({
-      patient: patientId,
-      facility: facilityId,
-      status: "in_progress",
-      encounter_class: "amb",
-      period: { start: new Date().toISOString() },
-      priority: "routine",
-      organizations: [organizationId],
-    }),
+  // The helper retries the facility's encounter-create lock.
+  return createTestEncounter(facilityId, patientId, {
+    organizations: [organizationId],
   });
-  if (!res.ok) {
-    throw new Error(
-      `Failed to create encounter: ${res.status} — ${await res.text()}`,
-    );
-  }
-  const data = (await res.json()) as { id: string };
-  return data.id;
 }
 
 test.describe("Fill mount guards", () => {

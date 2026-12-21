@@ -6,11 +6,19 @@ import {
   Response,
   test,
 } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import {
+  apiLogin,
+  createRoleUser,
+  newSignedInPage,
+  type RoleUser,
+} from "tests/helper/roleUser";
 import { getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
-const staffStorageState = "tests/.auth/staff.json";
+// Every test works on a disposable Staff user of its own, so the appearance
+// it saves never reaches care-staff, whom other specs sign in as, and copies
+// of this file can run at the same time.
+
 const preferencePath = "/api/v1/users/set_preferences/";
 const preferenceRoute = `**${preferencePath}`;
 const initialAppearance = {
@@ -81,53 +89,40 @@ async function chooseRadio(page: Page, group: string, name: string) {
   await expect(radio).toBeChecked();
 }
 
-async function openTheme(page: Page) {
-  await page.goto("/users/care-staff");
+async function openTheme(page: Page, username: string) {
+  await page.goto(`/users/${username}`);
   await page.getByRole("tab", { name: "Theme", exact: true }).click();
   await expect(
     page.getByRole("radiogroup", { name: "Theme", exact: true }),
   ).toBeVisible();
 }
 
-// All three editing cases use the same real staff account and must not race.
-test.describe.configure({ mode: "default" });
-
 test.describe("Own account appearance preferences", () => {
-  test.use({ storageState: staffStorageState });
-
+  let staff: RoleUser;
+  let context: BrowserContext | undefined;
+  let page: Page;
   let headers: Record<string, string>;
-  let originalPreferences: Record<string, unknown> | undefined;
+  let originalPreferences: Record<string, unknown>;
 
-  test.beforeEach(async ({ context, request }) => {
-    originalPreferences = undefined;
+  test.beforeEach(async ({ browser, request }) => {
+    context = undefined;
+    staff = await createRoleUser({ role: "Staff" });
+    ({ context, page } = await newSignedInPage(browser, staff));
     headers = authHeaders(await context.storageState());
     const user = await currentUser(request, headers);
-    expect(user.username).toBe("care-staff");
+    expect(user.username).toBe(staff.username);
     originalPreferences = user.preferences;
     await saveAppearance(request, headers, initialAppearance);
   });
 
-  test.afterEach(async ({ page, request }) => {
-    // Unmount the writer before restoring only the preference this suite owns.
-    try {
-      await page.goto("about:blank");
-      await page.unrouteAll({ behavior: "wait" });
-    } finally {
-      if (originalPreferences) {
-        await saveAppearance(
-          request,
-          headers,
-          originalPreferences.appearance ?? {},
-        );
-      }
-    }
+  test.afterEach(async () => {
+    await context?.close();
   });
 
   test("saves the latest rapid edits and applies them after reload and navigation", async ({
-    page,
     request,
   }) => {
-    await openTheme(page);
+    await openTheme(page, staff.username);
     const themeTab = page.getByRole("tab", { name: "Theme", exact: true });
     const defaultPrimary = await themeTab.evaluate(
       (element) => getComputedStyle(element).color,
@@ -252,10 +247,9 @@ test.describe("Own account appearance preferences", () => {
   });
 
   test("retains an unsaved draft after failure and retries a real server save", async ({
-    page,
     request,
   }) => {
-    await openTheme(page);
+    await openTheme(page, staff.username);
     const themeTab = page.getByRole("tab", { name: "Theme", exact: true });
     const defaultPrimary = await themeTab.evaluate(
       (element) => getComputedStyle(element).color,
@@ -315,14 +309,13 @@ test.describe("Own account appearance preferences", () => {
   });
 
   test("keeps themes light for system and legacy settings while respecting motion preferences", async ({
-    page,
     request,
   }) => {
     await page.emulateMedia({
       colorScheme: "light",
       reducedMotion: "no-preference",
     });
-    await openTheme(page);
+    await openTheme(page, staff.username);
     const themes = page.getByRole("radiogroup", { name: "Theme", exact: true });
     await expect(
       themes.getByRole("radio", { name: /^(Dark|System)\b/ }),
@@ -437,24 +430,39 @@ test.describe("Another user's appearance preferences", () => {
     context,
     request,
   }) => {
+    // A Staff user of the fixture facility, with an appearance of its own.
+    const staff = await createRoleUser({ role: "Staff" });
+    const { headers: staffHeaders } = await apiLogin(staff);
+    await saveAppearance(request, staffHeaders, {
+      ...initialAppearance,
+      theme: "light-protanopia",
+    });
     const adminHeaders = authHeaders(await context.storageState());
-    const staffHeaders = authHeaders(
-      JSON.parse(await readFile(staffStorageState, "utf-8")) as StorageState,
-    );
     const adminBefore = await currentUser(request, adminHeaders);
     const staffBefore = await currentUser(request, staffHeaders);
     expect(adminBefore.username).toBe("admin");
-    expect(staffBefore.username).toBe("care-staff");
+    expect(staffBefore.username).toBe(staff.username);
+    // Other specs save the admin's own preferences (pinned links) while this
+    // runs, so check that this page writes none instead of comparing them all.
+    let preferenceWrites = 0;
+    page.on("request", (sent) => {
+      if (
+        new URL(sent.url()).pathname === preferencePath &&
+        sent.method() === "POST"
+      ) {
+        preferenceWrites++;
+      }
+    });
 
     for (const profile of [
-      "/users/care-staff",
-      `/facility/${getFacilityId()}/users/care-staff`,
+      `/users/${staff.username}`,
+      `/facility/${getFacilityId()}/users/${staff.username}`,
     ]) {
       await page.goto(profile);
       await expect(
         page.getByRole("tab", { name: "Profile", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
-      await expect(page.locator("#username")).toHaveText("care-staff");
+      await expect(page.locator("#username")).toHaveText(staff.username);
       await expect(
         page.getByRole("tab", { name: "Theme", exact: true }),
       ).toHaveCount(0);
@@ -486,9 +494,10 @@ test.describe("Another user's appearance preferences", () => {
       ).toHaveCount(0);
     }
 
-    expect((await currentUser(request, adminHeaders)).preferences).toEqual(
-      adminBefore.preferences,
-    );
+    expect(preferenceWrites).toBe(0);
+    expect(
+      (await currentUser(request, adminHeaders)).preferences.appearance,
+    ).toEqual(adminBefore.preferences.appearance);
     expect((await currentUser(request, staffHeaders)).preferences).toEqual(
       staffBefore.preferences,
     );

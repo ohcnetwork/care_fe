@@ -38,6 +38,14 @@
     { "key": "shift+enter", "action": "submit-action", "description": "Submit Current Action" }
   ],
 
+  "dashboard": [
+    { "key": "/", "action": "search-input-shortcut", "description": "Search" }
+  ],
+
+  "admin:apps": [
+    { "key": "/", "action": "search-input-shortcut", "description": "Search" }
+  ],
+
   "facility:patient:home": [
     { "key": "p", "action": "print-token", "description": "Print Token" },
     { "key": "e", "action": "create-encounter", "description": "Create Encounter" },

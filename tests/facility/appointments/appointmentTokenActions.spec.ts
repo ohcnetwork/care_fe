@@ -1,118 +1,46 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { addDays, format } from "date-fns";
 
-import { createTestPatient } from "tests/helper/patient";
+import { createPractitioner } from "tests/helper/appointments";
+import {
+  createTestAppointment,
+  ensureTokenCategory,
+  generateToken,
+  tokenUrl,
+} from "tests/helper/scheduling";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
-
-import type { TokenRead } from "@/types/tokens/token/token";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
 async function createAppointmentWithToken(request: APIRequestContext) {
-  const facilityId = getFacilityId();
-  const headers = getApiHeaders();
-  const api = getApiUrl();
-  const currentUser = await request.get(`${api}/api/v1/users/getcurrentuser/`, {
-    headers,
-  });
-  expect(currentUser.ok()).toBe(true);
-  const user = (await currentUser.json()) as { id: string };
-  const day = format(addDays(new Date(), 2), "yyyy-MM-dd");
-  const scheduleResponse = await request.post(
-    `${api}/api/v1/facility/${facilityId}/schedule/`,
+  const { facilityId, appointment, path } = await createTestAppointment(
+    request,
     {
-      headers,
-      data: {
-        name: `Token actions ${faker.string.alphanumeric(8)}`,
-        resource_type: "practitioner",
-        resource_id: user.id,
-        is_public: false,
-        valid_from: `${day}T00:00:00`,
-        valid_to: `${day}T23:59:59`,
-        availabilities: [
-          {
-            name: "Token session",
-            slot_type: "appointment",
-            slot_size_in_minutes: 15,
-            tokens_per_slot: 10,
-            reason: "Token actions regression",
-            availability: Array.from({ length: 7 }, (_, day_of_week) => ({
-              day_of_week,
-              start_time: "02:00:00",
-              end_time: "02:30:00",
-            })),
-          },
-        ],
-      },
+      // A practitioner of its own: the shared admin's schedules would pile
+      // up on the day in every run.
+      resourceId: (await createPractitioner()).id,
+      patientNamePrefix: "Appointment token",
+      name: `Token actions ${faker.string.alphanumeric(8)}`,
+      sessionName: "Token session",
+      reason: "Token actions regression",
+      start: "02:00",
+      end: "02:30",
     },
   );
-  expect(scheduleResponse.ok(), await scheduleResponse.text()).toBe(true);
-  const schedule = (await scheduleResponse.json()) as { id: string };
-  const slotsResponse = await request.post(
-    `${api}/api/v1/facility/${facilityId}/slots/get_slots_for_day/`,
-    {
-      headers,
-      data: { resource_type: "practitioner", resource_id: user.id, day },
-    },
-  );
-  expect(slotsResponse.ok(), await slotsResponse.text()).toBe(true);
-  const slots = (await slotsResponse.json()) as {
-    results: { id: string; availability: { schedule: { id: string } } }[];
-  };
-  const slot = slots.results.find(
-    (item) => item.availability.schedule.id === schedule.id,
-  );
-  expect(slot).toBeDefined();
-  const patientId = await createTestPatient("Appointment token");
-  const created = await request.post(
-    `${api}/api/v1/facility/${facilityId}/slots/${slot!.id}/create_appointment/`,
-    { headers, data: { patient: patientId, note: "", tags: [] } },
-  );
-  expect(created.ok(), await created.text()).toBe(true);
-  const appointment = (await created.json()) as { id: string };
-  const appointmentUrl = `${api}/api/v1/facility/${facilityId}/appointments/${appointment.id}/`;
-  const categoryResponse = await request.get(
-    `${api}/api/v1/facility/${facilityId}/token/category/?resource_type=practitioner`,
-    { headers },
-  );
-  expect(categoryResponse.ok()).toBe(true);
-  const categories = (await categoryResponse.json()) as {
-    results: { id: string }[];
-  };
-  let categoryId = categories.results[0]?.id;
-  if (!categoryId) {
-    const category = await request.post(
-      `${api}/api/v1/facility/${facilityId}/token/category/`,
-      {
-        headers,
-        data: {
-          name: `Token actions ${faker.string.alphanumeric(8)}`,
-          shorthand: faker.string.alpha(5),
-          resource_type: "practitioner",
-        },
-      },
-    );
-    expect(category.ok(), await category.text()).toBe(true);
-    categoryId = ((await category.json()) as { id: string }).id;
-  }
-  const generated = await request.post(`${appointmentUrl}generate_token/`, {
-    headers,
-    data: {
-      category: categoryId,
-      note: `Preserve token note ${faker.string.alphanumeric(8)}`,
-    },
+  const category = await ensureTokenCategory(request, "practitioner", {
+    facilityId,
   });
-  expect(generated.ok(), await generated.text()).toBe(true);
-  const token = (await generated.json()) as TokenRead;
+  const token = await generateToken(request, appointment.id, category.id, {
+    facilityId,
+    note: `Preserve token note ${faker.string.alphanumeric(8)}`,
+  });
   return {
     facilityId,
-    headers,
+    headers: getApiHeaders(),
     token,
-    appointmentUrl,
-    tokenUrl: `${api}/api/v1/facility/${facilityId}/token/queue/${token.queue.id}/token/${token.id}/`,
-    path: `/facility/${facilityId}/patient/${patientId}/appointments/${appointment.id}`,
+    appointmentUrl: `${getApiUrl()}/api/v1/facility/${facilityId}/appointments/${appointment.id}/`,
+    tokenUrl: tokenUrl(token, facilityId),
+    path,
   };
 }
 
