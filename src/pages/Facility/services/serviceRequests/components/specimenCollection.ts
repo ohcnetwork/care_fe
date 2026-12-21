@@ -1,7 +1,8 @@
-import type { TFunction } from "i18next";
+import { t, type TFunction } from "i18next";
 
 import dayjs from "@/Utils/dayjs";
 import { BatchRequestObject } from "@/Utils/request/batch";
+import { formatPatientAge } from "@/Utils/utils";
 import { Code } from "@/types/base/code/code";
 import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
 import {
@@ -274,4 +275,10 @@ export function collectRequest(
         referenceId: key,
         body: { specimen_definition: requirement.id, specimen },
       };
+}
+
+/** Formats patient details for specimen QR labels. */
+export function getPatientLabelText(request: ServiceRequestReadSpec) {
+  const patient = request.encounter.patient;
+  return `${patient.name} · ${request.title}\n${formatPatientAge(patient, true)} · ${t(`GENDER__${patient.gender}`)}`;
 }

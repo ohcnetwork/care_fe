@@ -47,6 +47,7 @@ import { SpecimenHistorySheet } from "./SpecimenHistorySheet";
 import {
   type PendingSpecimen,
   drawOrder,
+  getPatientLabelText,
   matchRequirements,
 } from "./specimenCollection";
 import { useServiceRequestSpecimens } from "./useServiceRequestSpecimens";
@@ -168,15 +169,6 @@ export function ServiceRequestSpecimenWorkflow({
     </div>
   );
 
-  const getPatientLabelText = () => {
-    const patient = request.encounter.patient;
-    const birthYear = patient.year_of_birth;
-    const age = birthYear != null ? new Date().getFullYear() - birthYear : null;
-    const gender =
-      patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1);
-    return `${patient.name} · ${request.title}\n${birthYear ?? "Unknown"}${age != null ? ` (${age}y)` : ""} · ${gender}`;
-  };
-
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-white shadow-xs">
       {/* The count drops under the title on phones, so the buttons keep the title row */}
@@ -202,7 +194,7 @@ export function ServiceRequestSpecimenWorkflow({
             open={isQRCodeSheetOpen}
             onOpenChange={setIsQRCodeSheetOpen}
             isLoading={isPrintingAllQRCodes}
-            getLabelText={getPatientLabelText}
+            getLabelText={() => getPatientLabelText(request)}
           >
             <Button
               variant="outline"
