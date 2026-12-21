@@ -172,9 +172,8 @@ export function ServiceRequestSpecimenWorkflow({
     const patient = request.encounter.patient;
     const birthYear = patient.year_of_birth;
     const age = birthYear != null ? new Date().getFullYear() - birthYear : null;
-    const gender = patient.gender
-      ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)
-      : "";
+    const gender =
+      patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1);
     return `${patient.name} · ${request.title}\n${birthYear ?? "Unknown"}${age != null ? ` (${age}y)` : ""} · ${gender}`;
   };
 
