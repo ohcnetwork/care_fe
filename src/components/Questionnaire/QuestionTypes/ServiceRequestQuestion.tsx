@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { startOfDay } from "date-fns";
 import { ChevronDown, MoreVerticalIcon, Pencil } from "lucide-react";
 import {
   useEffect,
@@ -30,6 +31,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { CombinedDatePicker } from "@/components/ui/combined-date-picker";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -397,6 +399,27 @@ function ServiceRequestForm({
                   onSelect={(code) => onUpdate?.({ body_site: code })}
                   placeholder={t("select_body_site")}
                   disabled={disabled}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>{t("scheduled_date")}</Label>
+                <CombinedDatePicker
+                  value={
+                    serviceRequest.service_request.occurance
+                      ? new Date(serviceRequest.service_request.occurance)
+                      : undefined
+                  }
+                  onChange={(date) =>
+                    onUpdate?.({
+                      occurance: date ? startOfDay(date).toISOString() : null,
+                    })
+                  }
+                  placeholder={t("select_scheduled_date")}
+                  disabled={disabled}
+                  allowClear
+                  blockDate={(date) => date < startOfDay(new Date())}
+                  buttonClassName="w-full justify-start font-normal"
                 />
               </div>
 
