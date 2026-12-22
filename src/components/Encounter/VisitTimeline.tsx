@@ -34,7 +34,7 @@ type Props =
  */
 export function VisitTimeline(props: Props) {
   const { t } = useTranslation();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey:
       "encounterId" in props
         ? ["encounter", props.encounterId, "timeline"]
@@ -58,11 +58,11 @@ export function VisitTimeline(props: Props) {
     return <Skeleton className="h-40 w-full" />;
   }
 
-  if (!data?.events.length) {
+  if (isError || !data?.events.length) {
     return (
       <EmptyState
         icon={<HistoryIcon className="size-5 text-primary" />}
-        title={t("no_visit_timeline")}
+        title={t(isError ? "visit_timeline_error" : "no_visit_timeline")}
       />
     );
   }

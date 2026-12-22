@@ -42,14 +42,14 @@ export const formatDateTime = (date: DateLike, format?: string) => {
   return obj.format(DATE_TIME_FORMAT);
 };
 
-/** Example: `25 min`, or `1 h 10 min` */
-export const formatMinutes = (minutes: number) =>
-  minutes < 60
-    ? t("duration_minutes", { minutes })
-    : t("duration_hours_minutes", {
-        hours: Math.floor(minutes / 60),
-        minutes: minutes % 60,
-      });
+/** Example: `25 min`, `1 h` or `1 h 10 min` */
+export const formatMinutes = (total: number) => {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (!hours) return t("duration_minutes", { minutes });
+  if (!minutes) return t("duration_hours", { hours });
+  return t("duration_hours_minutes", { hours, minutes });
+};
 
 export const formatTimeShort = (time: Time) => {
   return format(new Date(`1970-01-01T${time}`), "h:mm a").replace(":00", "");
