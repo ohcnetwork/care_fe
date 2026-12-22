@@ -41,6 +41,7 @@ import { Avatar } from "@/components/Common/Avatar";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
 import { COLOR_PALETTE } from "@/components/ui/multi-filter/utils/Utils";
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { useUserDegrees } from "@/hooks/useUserDegrees";
 import { cn } from "@/lib/utils";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrganizationApi";
@@ -88,6 +89,7 @@ export const PractitionerSelector = ({
   >(null);
   const [showAllOrgs, setShowAllOrgs] = useState(false);
   const isMobile = useBreakpoints({ default: true, sm: false });
+  const { degreeName } = useUserDegrees({ enabled: open });
 
   // Fetch root organizations - default to user's departments only
   const { data: organizationsResponse } = useQuery({
@@ -185,6 +187,13 @@ export const PractitionerSelector = ({
   const getItemValue = (user: UserReadMinimal) => {
     return `${formatName(user)} ${user.username}`;
   };
+
+  const renderDegrees = (user: UserReadMinimal) =>
+    !!user.qualification?.length && (
+      <span className="text-xs text-soft-foreground break-words">
+        {user.qualification.map(({ degree }) => degreeName(degree)).join(", ")}
+      </span>
+    );
 
   const handleOrganizationClick = (organization: FacilityOrganizationRead) => {
     if (organization.has_children) {
@@ -393,6 +402,7 @@ export const PractitionerSelector = ({
                         >
                           {formatName(user)}
                         </span>
+                        {renderDegrees(user)}
                       </div>
                       <XIcon className="ml-auto" />
                     </CommandItem>
@@ -470,6 +480,7 @@ export const PractitionerSelector = ({
                           >
                             {formatName(user)}
                           </span>
+                          {renderDegrees(user)}
                         </div>
                         {isSelected && (
                           <CheckIcon className="h-4 w-4 text-gray-700" />
@@ -634,6 +645,7 @@ export const PractitionerSelector = ({
                           >
                             {formatName(user)}
                           </span>
+                          {renderDegrees(user)}
                         </div>
                         {isSelected && (
                           <CheckIcon className="h-4 w-4 text-gray-700" />
