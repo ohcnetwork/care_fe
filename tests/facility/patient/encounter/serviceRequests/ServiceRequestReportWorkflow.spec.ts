@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
+import { mockTestPlugin } from "tests/helper/testPlugin";
 import {
   expectEscapeRestoresFocus,
   openOverlayFromMenu,
@@ -13,6 +14,7 @@ import { reportTypeCombobox } from "./serviceRequest";
 test.use({ storageState: "tests/.auth/user.json" });
 
 interface ReportWorkflowOptions {
+  orderStatus?: "active" | "completed";
   hasReportCode?: boolean;
   hasExistingReport?: boolean;
   reportStatus?: "preliminary" | "final";
@@ -23,6 +25,7 @@ interface ReportWorkflowOptions {
 async function mockReportWorkflow(
   page: Page,
   {
+    orderStatus = "active",
     hasReportCode = false,
     hasExistingReport = false,
     reportStatus = "preliminary",
@@ -138,7 +141,7 @@ async function mockReportWorkflow(
         id: serviceRequestId,
         title: activity.title,
         category: "laboratory",
-        status: "active",
+        status: orderStatus,
         intent: "order",
         priority: "routine",
         activity_definition: activity,
@@ -167,6 +170,7 @@ async function mockReportWorkflow(
   return {
     url: `/facility/${facilityId}/service_requests/${serviceRequestId}`,
     serviceRequestUrl,
+    serviceRequestId,
     activity,
     report,
     reportCollectionUrl,
@@ -178,6 +182,33 @@ async function mockReportWorkflow(
 }
 
 test.describe("Service request report workflow", () => {
+  for (const orderStatus of ["active", "completed"] as const) {
+    test(`exposes the order action before a report exists for a request with status ${orderStatus}`, async ({
+      page,
+    }) => {
+      const fixture =
+        await test.step("Open the order before a report exists", async () => {
+          await mockTestPlugin(page);
+          const fixture = await mockReportWorkflow(page, { orderStatus });
+          await page.goto(fixture.url);
+          return fixture;
+        });
+
+      await test.step("Verify patient context and edit permissions for the order action", async () => {
+        const action = page.getByRole("button", {
+          name: "Order action " + fixture.serviceRequestId,
+          exact: true,
+        });
+        await expect(action).toHaveAttribute("data-patient", getPatientId());
+        if (orderStatus === "completed") await expect(action).toBeDisabled();
+        else await expect(action).toBeEnabled();
+        await expect(
+          page.locator("#service-request-section-review"),
+        ).toHaveCount(0);
+      });
+    });
+  }
+
   test("does not copy a fractional template quantity into the draft", async ({
     page,
   }) => {

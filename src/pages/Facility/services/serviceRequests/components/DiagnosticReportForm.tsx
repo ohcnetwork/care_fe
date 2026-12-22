@@ -12,6 +12,7 @@ import { Status as ServiceRequestStatus } from "@/types/emr/serviceRequest/servi
 import mutate from "@/Utils/request/mutate";
 
 import { CreateDiagnosticReportForm } from "./CreateDiagnosticReportForm";
+import { getDiagnosticReportCategory } from "./diagnosticReportCategory";
 import { getDiagnosticReportCreationState } from "./diagnosticReportCreation";
 import { DiagnosticReportFormProps } from "./diagnosticReportFormTypes";
 import { DiagnosticReportItem } from "./DiagnosticReportItem";
@@ -29,6 +30,7 @@ export function DiagnosticReportForm({
   disableEdit,
   facilityId,
   serviceRequestStatus,
+  serviceRequestCategory,
   onReportSaved,
 }: DiagnosticReportFormProps) {
   const { t } = useTranslation();
@@ -77,15 +79,9 @@ export function DiagnosticReportForm({
       return;
     }
 
-    const category: Code = {
-      code: "LAB",
-      display: "Laboratory",
-      system: "http://terminology.hl7.org/CodeSystem/v2-0074",
-    };
-
     createDiagnosticReport({
       status: DiagnosticReportStatus.preliminary,
-      category,
+      category: getDiagnosticReportCategory(serviceRequestCategory),
       service_request: serviceRequestId,
       code: code || undefined,
     });
