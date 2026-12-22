@@ -14,7 +14,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import type { PlotGroup } from "@/types/emr/observation/plotConfig";
-import dayjs from "@/Utils/dayjs";
+import { formatDateTime } from "@/Utils/utils";
 
 import {
   type BandSegment,
@@ -123,11 +123,11 @@ export function latestReference(series?: PlotSeriesData) {
 }
 
 export function formatTimeTick(time: number, span: number) {
-  const date = dayjs(time);
-  if (span > 120 * 24 * 60 * 60 * 1000) return date.format("MMM YY");
-  return date.hour() === 0 && date.minute() === 0
-    ? date.format("D MMM")
-    : date.format("HH:mm");
+  const date = new Date(time);
+  if (span > 120 * 24 * 60 * 60 * 1000) return formatDateTime(date, "MMM yy");
+  return date.getHours() === 0 && date.getMinutes() === 0
+    ? formatDateTime(date, "d MMM")
+    : formatDateTime(date, "HH:mm");
 }
 
 /** Positions of a time and a value in the chart, in pixels from its top left. */
