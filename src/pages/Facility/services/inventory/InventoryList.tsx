@@ -158,15 +158,12 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
             disableFavorites
           />
           <MultiFilter
+            compact
             selectedFilters={selectedFilters}
             onFilterChange={handleFilterChange}
             onOperationChange={handleOperationChange}
             onClearAll={handleClearAll}
             onClearFilter={handleClearFilter}
-            placeholder={t("filters")}
-            className="flex flex-row flex-wrap sm:items-center"
-            triggerButtonClassName="self-start sm:self-center"
-            clearAllButtonClassName="self-start"
             facilityId={facilityId}
           />
         </div>

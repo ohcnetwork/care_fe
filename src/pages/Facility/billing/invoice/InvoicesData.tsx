@@ -195,14 +195,13 @@ export default function InvoicesData({
 
         <div className="w-full min-w-0 sm:w-auto">
           <MultiFilter
+            compact
             selectedFilters={selectedFilters}
             onFilterChange={handleFilterChange}
             onOperationChange={handleOperationChange}
             onClearAll={handleClearAll}
             onClearFilter={handleClearFilter}
-            className="w-full min-w-0 items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-            triggerButtonClassName="self-start sm:self-center"
-            clearAllButtonClassName="self-center"
+            className="w-full min-w-0 sm:w-auto"
             facilityId={facilityId}
           />
         </div>

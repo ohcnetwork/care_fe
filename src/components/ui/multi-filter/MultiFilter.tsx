@@ -17,7 +17,7 @@ import {
   toDomainValues,
   type CareFilterValue,
 } from "./careuiAdapter";
-import { dateRangeLabel } from "./dateFilter";
+import { dateRangeSummary } from "./dateFilter";
 import { DomainFilterValue } from "./domainFilterValue";
 import { FilterOptionIndicator } from "./filterOptionIndicator";
 import { useFilterI18n } from "./useFilterI18n";
@@ -55,7 +55,7 @@ function summarizeValues(
   return filter.values
     .map((value) => {
       if (config?.type === "date") {
-        return dateRangeLabel(value as FilterDateRange, config, t);
+        return dateRangeSummary(value as FilterDateRange, config, t);
       }
       if (typeof value === "string") {
         return (

@@ -1,8 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  clearAllMultiFilters,
+  clearSelectedMultiFilter,
+  expectNoSelectedMultiFilters,
+  expectSelectedMultiFilter,
   openMultiFilter,
-  selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { genderLabel } from "tests/helper/patient";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
@@ -23,7 +26,7 @@ async function selectDepartment(page: Page, name: string) {
   // Department is single-select: picking a row applies it and closes the picker.
   await page.getByRole("menuitemradio", { name, exact: true }).click();
   await expect(page.getByRole("menu")).toBeHidden();
-  await expect(selectedMultiFilterBar(page, /Department/)).toContainText(name);
+  await expectSelectedMultiFilter(page, /Department/, name);
 }
 
 async function selectReferralFilter(page: Page, label: RegExp, value: string) {
@@ -493,12 +496,10 @@ test.describe("Referrals", () => {
           url.searchParams.get("name") === availabilityName
         );
       });
-      await page
-        .getByRole("button", { name: "Remove filter", exact: true })
-        .click();
+      await clearSelectedMultiFilter(page, /Department/);
       expect((await facilityScopeResponse).ok()).toBeTruthy();
       await expect(row).toBeHidden();
-      await expect(selectedMultiFilterBar(page, /Department/)).toBeHidden();
+      await expectNoSelectedMultiFilters(page);
     });
 
     await test.step("Reload the saved configuration and activate it", async () => {
@@ -954,9 +955,7 @@ test.describe("Referrals", () => {
       const scopedUrl = new URL(page.url());
       const departmentReferralsUrl = scopedUrl.pathname + scopedUrl.search;
       await page.reload();
-      await expect(selectedMultiFilterBar(page, /Department/)).toContainText(
-        departmentName,
-      );
+      await expectSelectedMultiFilter(page, /Department/, departmentName);
       const row = page.getByRole("row").filter({ hasText: referralTitle });
       await expect(row).toHaveCount(1);
       await expect(row).toContainText("Pending");
@@ -973,9 +972,7 @@ test.describe("Referrals", () => {
       ).toBeVisible();
       await page.getByRole("link", { name: "Back", exact: true }).click();
       await expect(page).toHaveURL(departmentReferralsUrl);
-      await expect(selectedMultiFilterBar(page, /Department/)).toContainText(
-        departmentName,
-      );
+      await expectSelectedMultiFilter(page, /Department/, departmentName);
       // Back leaves the pointer over the remounted shell's hover navigation.
       // Move into the results before opening filters beneath that preview.
       await row.hover();
@@ -1030,9 +1027,7 @@ test.describe("Referrals", () => {
       await expect(list.getByRole("status")).toHaveCount(0);
       await expect(list.getByRole("alert")).toHaveCount(0);
       await expect(row).toBeHidden();
-      await selectedMultiFilterBar(page, /^Assigned to me$/)
-        .getByRole("button", { name: "Remove filter", exact: true })
-        .click();
+      await clearSelectedMultiFilter(page, /^Assigned to me$/);
       await expect(row).toBeVisible();
 
       await selectReferralFilter(page, /^Assigned to me\b/, "Yes");
@@ -1043,15 +1038,9 @@ test.describe("Referrals", () => {
           url.searchParams.get("referralStatus") === "pending" &&
           url.searchParams.get("referralAssignedToMe") === "true",
       );
-      await expect(selectedMultiFilterBar(page, /^Department$/)).toContainText(
-        departmentName,
-      );
-      await expect(selectedMultiFilterBar(page, /^Status$/)).toContainText(
-        "Pending",
-      );
-      await expect(
-        selectedMultiFilterBar(page, /^Assigned to me$/),
-      ).toContainText("Yes");
+      await expectSelectedMultiFilter(page, /^Department$/, departmentName);
+      await expectSelectedMultiFilter(page, /^Status$/, "Pending");
+      await expectSelectedMultiFilter(page, /^Assigned to me$/, "Yes");
       await expect(list.getByRole("status")).toHaveCount(0);
       await expect(list.getByRole("alert")).toHaveCount(0);
       await expect(row).toBeHidden();
@@ -1066,9 +1055,7 @@ test.describe("Referrals", () => {
           !url.searchParams.has("assigned_to_me")
         );
       });
-      await page
-        .getByRole("button", { name: "Clear all", exact: true })
-        .click();
+      await clearAllMultiFilters(page);
       expect((await facilityScopeResponse).ok()).toBeTruthy();
       await expect(page).toHaveURL(
         (url) =>
@@ -1076,11 +1063,7 @@ test.describe("Referrals", () => {
           !url.searchParams.get("referralStatus") &&
           !url.searchParams.get("referralAssignedToMe"),
       );
-      await expect(selectedMultiFilterBar(page, /Department/)).toBeHidden();
-      await expect(selectedMultiFilterBar(page, /^Status$/)).toBeHidden();
-      await expect(
-        selectedMultiFilterBar(page, /^Assigned to me$/),
-      ).toBeHidden();
+      await expectNoSelectedMultiFilters(page);
       await expect(list.getByRole("status")).toHaveCount(0);
       await expect(list.getByRole("alert")).toHaveCount(0);
       // Facility scope contains referrals addressed to the facility itself;

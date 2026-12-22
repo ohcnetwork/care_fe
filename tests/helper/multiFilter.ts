@@ -1,22 +1,81 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/**
+ * The row of a selected filter. Compact toolbars list these rows only in the
+ * Active filters popover, so check a selected one with
+ * expectSelectedMultiFilter; this locator alone suits `toBeHidden`.
+ */
 export function selectedMultiFilterBar(page: Page, label: RegExp) {
   return page.getByRole("group", { name: label });
 }
 
+/** The Filters button of a compact toolbar, which opens Active filters. */
+function activeFiltersButton(page: Page) {
+  return page.getByRole("button", { name: /^filters\b/i });
+}
+
+/**
+ * Checks that a compact toolbar has no filter selected: it shows no Filters
+ * button. Waits for the toolbar first, so one not yet on screen can't pass.
+ */
+export async function expectNoSelectedMultiFilters(page: Page) {
+  await expect(
+    page.getByRole("group", { name: "Filters", exact: true }),
+  ).toBeVisible();
+  await expect(activeFiltersButton(page)).toBeHidden();
+}
+
+/** Opens Active filters, waiting for the toolbar to show the selection. */
+async function openActiveFilters(page: Page) {
+  const summary = activeFiltersButton(page);
+  if ((await summary.getAttribute("aria-expanded")) !== "true") {
+    await summary.click();
+  }
+}
+
+/**
+ * Checks that a filter is selected and, if given, the values its row shows.
+ * Opens Active filters to read the row, and closes it again when it was
+ * closed.
+ */
+export async function expectSelectedMultiFilter(
+  page: Page,
+  label: RegExp,
+  ...values: (string | RegExp)[]
+) {
+  const summary = activeFiltersButton(page);
+  const wasOpen = (await summary.getAttribute("aria-expanded")) === "true";
+  if (!wasOpen) await summary.click();
+  const bar = selectedMultiFilterBar(page, label);
+  await expect(bar).toBeVisible();
+  for (const value of values) await expect(bar).toContainText(value);
+  if (!wasOpen) {
+    await page.keyboard.press("Escape");
+    // The popover fades out: wait until it has gone, or its own Add Filter
+    // button doubles the toolbar's for the next openMultiFilter.
+    await expect(bar).toBeHidden();
+  }
+}
+
 export async function clearSelectedMultiFilter(page: Page, label: RegExp) {
   await page.keyboard.press("Escape");
-  // Compact toolbars list the selected filters in the Filters button's popover.
-  const summary = page.getByRole("button", { name: /^filters\b/i });
-  if (await summary.isVisible()) await summary.click();
-  await selectedMultiFilterBar(page, label)
-    .getByRole("button", { name: "Remove filter", exact: true })
-    .click();
+  await openActiveFilters(page);
+  const removeFilter = { name: "Remove filter", exact: true };
+  const bar = selectedMultiFilterBar(page, label);
+  await bar.getByRole("button", removeFilter).click();
+  // Its row goes while Active filters is still open, if other filters remain.
+  await expect(bar).toBeHidden();
+  // Active filters stays open while other filters remain: close it and wait
+  // until it has gone, or its Add Filter button doubles the toolbar's.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", removeFilter)).toHaveCount(0);
 }
 
 export async function clearAllMultiFilters(page: Page) {
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^clear all$/i }).click();
+  await page
+    .getByRole("button", { name: "Clear all filters", exact: true })
+    .click();
 }
 
 export async function openMultiFilter(
@@ -54,7 +113,8 @@ export async function applyDateFilterPreset(
   await page.keyboard.press("Escape");
 }
 
-export async function applyCustomDateFilterRange(
+/** Fills a date filter's custom range (YYYY-MM-DD) without applying it. */
+export async function fillCustomDateFilterRange(
   page: Page,
   filterName: RegExp,
   after: string,
@@ -67,6 +127,15 @@ export async function applyCustomDateFilterRange(
   const localFormat = (date: string) => date.split("-").reverse().join("/");
   await dateInputs.first().fill(localFormat(after));
   await dateInputs.nth(1).fill(localFormat(before));
+}
+
+export async function applyCustomDateFilterRange(
+  page: Page,
+  filterName: RegExp,
+  after: string,
+  before: string,
+) {
+  await fillCustomDateFilterRange(page, filterName, after, before);
   await page.getByRole("button", { name: /^apply$/i }).click();
   await page.keyboard.press("Escape");
 }
@@ -86,5 +155,5 @@ export async function applyFacilityUserFilter(
   await page.getByPlaceholder("Search users...").fill(search);
   await page.getByRole("menuitemradio", { name: userName }).click();
   await page.keyboard.press("Escape");
-  await expect(selectedMultiFilterBar(page, filterName)).toBeVisible();
+  await expectSelectedMultiFilter(page, filterName);
 }

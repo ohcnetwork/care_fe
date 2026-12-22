@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectSelectedMultiFilter } from "tests/helper/multiFilter";
 import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -202,8 +203,6 @@ test.describe("Organization pages search params", () => {
     );
     await request;
 
-    await expect(page.getByRole("group", { name: /^Status$/ })).toContainText(
-      "Pending",
-    );
+    await expectSelectedMultiFilter(page, /^Status$/, "Pending");
   });
 });

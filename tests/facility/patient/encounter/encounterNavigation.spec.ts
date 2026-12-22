@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { navigateInApp } from "tests/helper/history";
+import { openMultiFilter } from "tests/helper/multiFilter";
 import { createTestPatient } from "tests/helper/patient";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
@@ -942,12 +943,10 @@ test.describe("Encounter History", () => {
       await historyTrigger(page).click();
       const panel = historyPanel(page);
       await expect(otherEncounterCards(page)).toHaveCount(3);
-      await panel.getByRole("button", { name: /^filter$/i }).click();
-      await page.getByRole("option", { name: /^status$/i }).click();
-      await page.getByRole("option", { name: /^completed$/i }).click();
-      // The menu closes on the pick and the new Status filter then opens its
-      // own value list. Leave that list open: an Escape pressed between the
-      // two closes Encounter History instead.
+      await openMultiFilter(page, /^status$/i, panel);
+      // Status is single-select: the pick applies it and closes the picker.
+      // Don't press Escape: with no picker open, it closes Encounter History.
+      await page.getByRole("menuitemradio", { name: /^completed$/i }).click();
       await expect(panel).toBeVisible();
       await expect(otherEncounterCards(page)).toHaveCount(1);
       await expect(otherEncounterCards(page)).toContainText("Inpatient");

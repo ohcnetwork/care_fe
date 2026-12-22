@@ -4,6 +4,7 @@ import { apiList } from "tests/helper/api";
 import { createTagConfig } from "tests/helper/billing";
 import { createStockRequest } from "tests/helper/inventory";
 import { createLocation } from "tests/helper/locations";
+import { applyOptionFilter } from "tests/helper/multiFilter";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import {
   createProductKnowledge,
@@ -316,15 +317,12 @@ test.describe("Stock request lifecycle", () => {
     await test.step("A priority with no requests shows the empty list", async () => {
       await openRequestsRaised(page, "Requested");
       await expect(orderRow(page, newName)).toContainText("ASAP");
-      await page.getByRole("button", { name: "Filters", exact: true }).click();
-      await page.getByRole("option", { name: "Priority", exact: true }).click();
       const filtered = waitForOrderList(page, "request", {
         destination: lab.id,
         priority: "stat",
       });
-      await page.getByRole("option", { name: "STAT", exact: true }).click();
+      await applyOptionFilter(page, /^Priority$/, /^STAT$/);
       await filtered;
-      await page.keyboard.press("Escape");
       await expect(page).toHaveURL(/[?&]priority=stat(&|$)/);
       await expectRequestListRendered(page);
       await expect(orderRow(page, newName)).toHaveCount(0);

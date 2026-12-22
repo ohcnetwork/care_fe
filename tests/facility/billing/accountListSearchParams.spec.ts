@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { selectedMultiFilterBar } from "tests/helper/multiFilter";
+import { expectSelectedMultiFilter } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -23,8 +23,8 @@ const accountListRequest = (
     );
   });
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /account status/i);
+const expectStatusFilter = (page: Page, value: string | RegExp) =>
+  expectSelectedMultiFilter(page, /account status/i, value);
 
 test.describe("Account list search params", () => {
   let facilityId: string;
@@ -42,7 +42,7 @@ test.describe("Account list search params", () => {
     await page.goto(listUrl());
 
     await expect(page).toHaveURL(/[?&]status=active(&|$)/);
-    await expect(statusFilterBar(page)).toContainText(/active/i);
+    await expectStatusFilter(page, /active/i);
   });
 
   test("restores the account status filter from a bookmarked URL", async ({
@@ -55,7 +55,7 @@ test.describe("Account list search params", () => {
     await page.goto(listUrl({ status: "on_hold" }));
     await request;
 
-    await expect(statusFilterBar(page)).toContainText(/on hold/i);
+    await expectStatusFilter(page, /on hold/i);
     await expect(page).toHaveURL(/[?&]status=on_hold(&|$)/);
   });
 
@@ -65,7 +65,7 @@ test.describe("Account list search params", () => {
     await page.goto(listUrl({ status: "bogus" }));
 
     await expect(page).toHaveURL(/[?&]status=active(&|$)/);
-    await expect(statusFilterBar(page)).toContainText(/active/i);
+    await expectStatusFilter(page, /active/i);
     await expect(page).not.toHaveURL(/bogus/);
   });
 });

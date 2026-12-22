@@ -82,6 +82,7 @@ import { dateQueryString, formatDateTime, goBack } from "@/Utils/utils";
 
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
+import { DateFilterButton } from "@/components/ui/multi-filter/dateFilter";
 import {
   dateFilter,
   tagFilter,
@@ -308,7 +309,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
     selectedFilters,
     handleFilterChange,
     handleOperationChange,
-    handleClearAll,
+    handleClearFilters,
     handleClearFilter,
   } = useMultiFilterState(filters, onFilterUpdate, {
     ...qParams,
@@ -336,6 +337,13 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   ) {
     return <Loading />;
   }
+
+  // The date has its own button beside the filters, as on the encounters
+  // list; the filters toolbar holds the rest.
+  const { date: dateState, ...toolbarFilters } = selectedFilters;
+  const dateRange = Array.isArray(dateState.selected)
+    ? {}
+    : (dateState.selected as FilterDateRange);
 
   const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
   const isPrintDisabled =
@@ -387,17 +395,25 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           {/* Tags Filter */}
           <div className="w-full min-w-0 sm:w-auto">
             <Label className="mt-1 text-black">{t("filter_by_tags")}</Label>
-            <MultiFilter
-              selectedFilters={selectedFilters}
-              onFilterChange={handleFilterChange}
-              onOperationChange={handleOperationChange}
-              onClearAll={handleClearAll}
-              onClearFilter={handleClearFilter}
-              className="mt-2 w-full min-w-0 items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-              triggerButtonClassName="self-start sm:self-center h-9"
-              clearAllButtonClassName="self-center"
-              facilityId={facilityId}
-            />
+            <div className="mt-2 flex items-center gap-2">
+              <MultiFilter
+                compact
+                selectedFilters={toolbarFilters}
+                onFilterChange={handleFilterChange}
+                onOperationChange={handleOperationChange}
+                onClearAll={() =>
+                  handleClearFilters(Object.keys(toolbarFilters))
+                }
+                onClearFilter={handleClearFilter}
+                className="w-full min-w-0 sm:w-auto"
+                facilityId={facilityId}
+              />
+              <DateFilterButton
+                filter={dateState.filter}
+                selected={dateRange}
+                onFilterChange={handleFilterChange}
+              />
+            </div>
           </div>
         </div>
 
