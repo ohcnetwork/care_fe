@@ -7,6 +7,7 @@ import {
   EncounterRead,
 } from "@/types/emr/encounter/encounter";
 import { TagSetRequest } from "@/types/emr/tagConfig/tagConfig";
+import { VisitTimelineRead } from "@/types/visitTimeline/visitTimeline";
 
 export default {
   // Encounter CRUD Operations
@@ -36,6 +37,12 @@ export default {
     path: "/api/v1/encounter/{id}/restart/",
     method: HttpMethod.POST,
     TRes: Type<EncounterRead>(),
+  },
+
+  timeline: {
+    path: "/api/v1/encounter/{id}/timeline/",
+    method: HttpMethod.GET,
+    TRes: Type<VisitTimelineRead>(),
   },
 
   // Organization Management

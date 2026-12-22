@@ -30,6 +30,23 @@ export interface TokenQueueRetrieveSpec extends TokenQueueRead {
   updated_by: UserReadMinimal;
 }
 
+export interface TokenWaitTime {
+  token: string;
+  position: number;
+  estimated_wait_minutes: number;
+  expected_at: string;
+}
+
+/** The times are null and `tokens` is empty for a queue of another day. */
+export interface TokenQueueWaitTimes {
+  calculated_at: string | null;
+  service_minutes: number | null;
+  service_points: number | null;
+  next_token_wait_minutes: number | null;
+  average_wait_minutes: number | null;
+  tokens: TokenWaitTime[];
+}
+
 export interface TokenQueueSummary {
   [categoryName: string]: {
     [status in TokenStatus]: number;

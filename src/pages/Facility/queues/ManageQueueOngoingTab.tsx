@@ -39,9 +39,11 @@ import { usePreferredServicePointCategory } from "@/pages/Facility/queues/usePre
 import { getTokenQueueStatusCount } from "@/pages/Facility/queues/utils";
 import { TokenRead, TokenStatus } from "@/types/tokens/token/token";
 import tokenCategoryApi from "@/types/tokens/tokenCategory/tokenCategoryApi";
+import { TokenQueueWaitTimes } from "@/types/tokens/tokenQueue/tokenQueue";
 import tokenQueueApi from "@/types/tokens/tokenQueue/tokenQueueApi";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { formatMinutes } from "@/Utils/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDownIcon,
@@ -56,6 +58,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ServicePointsDropDown } from "./ServicePointsDropDown";
 import { useQueueServicePoints } from "./useQueueServicePoints";
+import { useQueueWaitTimes } from "./useQueueWaitTimes";
 
 interface Props {
   facilityId: string;
@@ -81,6 +84,11 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
       pathParams: { facility_id: facilityId, id: queueId },
     }),
     refetchInterval: autoRefresh === true ? 10000 : false,
+  });
+  const { data: waitTimes } = useQueueWaitTimes({
+    facilityId,
+    queueId,
+    autoRefresh: autoRefresh === true,
   });
 
   return (
@@ -163,7 +171,14 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
             mobileSection === "waiting" ? "flex" : "hidden lg:flex",
           )}
         >
-          <QueueColumn title={t("waiting")}>
+          <QueueColumn
+            title={t("waiting")}
+            options={
+              typeof waitTimes?.next_token_wait_minutes === "number" && (
+                <QueueWaitSummary waitTimes={waitTimes} />
+              )
+            }
+          >
             <OngoingQueueTokenCardsList
               facilityId={facilityId}
               queueId={queueId}
@@ -173,6 +188,7 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
                 patient_name: search || "",
                 patient: patient,
               }}
+              waitTimes={waitTimes?.tokens}
               emptyState={
                 <div className="flex flex-col gap-2 items-center justify-center bg-gray-100 rounded-lg py-10 border border-gray-100">
                   <DoorOpenIcon className="size-6 text-gray-700" />
@@ -284,6 +300,31 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+function QueueWaitSummary({ waitTimes }: { waitTimes: TokenQueueWaitTimes }) {
+  const { t } = useTranslation();
+  const stats = [
+    { label: t("average_wait"), minutes: waitTimes.average_wait_minutes },
+    {
+      label: t("wait_for_new_token"),
+      minutes: waitTimes.next_token_wait_minutes,
+    },
+  ];
+
+  return (
+    <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {stats.map(
+        ({ label, minutes }) =>
+          minutes !== null && (
+            <div key={label} className="flex gap-1">
+              <dt className="text-gray-600">{label}:</dt>
+              <dd className="font-semibold">{formatMinutes(minutes)}</dd>
+            </div>
+          ),
+      )}
+    </dl>
   );
 }
 

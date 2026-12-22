@@ -36,6 +36,9 @@ test.beforeEach(async ({ page }) => {
           features: [],
         },
       });
+    if (path.endsWith("/timeline/")) {
+      return route.fulfill({ json: { events: [], durations: [] } });
+    }
     return route.fulfill({ json: { count: 0, results: [] } });
   });
 });

@@ -69,6 +69,7 @@ import {
   LogIn as EnterIcon,
   EyeIcon,
   EyeOff as EyeNoneIcon,
+  HistoryIcon,
   Smartphone as MobileIcon,
   UserRound as PersonIcon,
   CirclePlus as PlusCircledIcon,
@@ -91,6 +92,7 @@ import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import CreateEncounterForm from "@/components/Encounter/CreateEncounterForm";
+import { VisitTimeline } from "@/components/Encounter/VisitTimeline";
 import { PatientAddressLink } from "@/components/Patient/PatientAddressLink";
 import { PatientDeceasedInfo } from "@/components/Patient/PatientHeader";
 import { PatientInfoCard } from "@/components/Patient/PatientInfoCard";
@@ -492,6 +494,20 @@ export default function AppointmentDetail(props: Props) {
                 </CardContent>
               </Card>
             )}
+            <Card className="mt-2 rounded-md bg-white p-1 shadow-sm">
+              <CardHeader className="bg-gray-50 p-2">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <HistoryIcon className="size-5 text-primary" />
+                  {t("visit_timeline")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-2">
+                <VisitTimeline
+                  facilityId={facility.id}
+                  appointmentId={appointment.id}
+                />
+              </CardContent>
+            </Card>
             <div>
               <h3 className="text-base font-semibold mt-4">
                 {t("quick_actions")}

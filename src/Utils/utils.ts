@@ -42,6 +42,15 @@ export const formatDateTime = (date: DateLike, format?: string) => {
   return obj.format(DATE_TIME_FORMAT);
 };
 
+/** Example: `25 min`, or `1 h 10 min` */
+export const formatMinutes = (minutes: number) =>
+  minutes < 60
+    ? t("duration_minutes", { minutes })
+    : t("duration_hours_minutes", {
+        hours: Math.floor(minutes / 60),
+        minutes: minutes % 60,
+      });
+
 export const formatTimeShort = (time: Time) => {
   return format(new Date(`1970-01-01T${time}`), "h:mm a").replace(":00", "");
 };

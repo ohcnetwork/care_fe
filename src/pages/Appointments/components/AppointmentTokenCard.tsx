@@ -16,6 +16,7 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { resourceTypeToResourcePathSlug } from "@/components/Schedule/useScheduleResource";
 import TagBadge from "@/components/Tags/TagBadge";
+import { TokenExpectedWait } from "@/components/Tokens/TokenExpectedWait";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
@@ -259,6 +260,12 @@ const TokenCard = ({
                     </>
                   )}
                 </div>
+
+                {facility && token && !inPrintMode && (
+                  <div className="mb-2">
+                    <TokenExpectedWait facilityId={facility.id} token={token} />
+                  </div>
+                )}
 
                 {facility && (
                   <div className="flex-1 min-w-0">

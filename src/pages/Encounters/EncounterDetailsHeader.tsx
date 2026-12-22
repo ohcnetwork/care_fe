@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/pages/Encounters/EncounterProperties";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { VisitTimelineSheet } from "@/components/Encounter/VisitTimelineSheet";
 import {
   ENCOUNTER_PRIORITY_COLORS,
   EncounterRead,
@@ -177,6 +178,7 @@ export default function EncounterDetailsHeader({
             >
               {t(`encounter_priority__${encounter.priority}`)}
             </Badge>
+            <VisitTimelineSheet encounterId={encounter.id} />
           </div>
           {editUrl || leadingActions ? (
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">

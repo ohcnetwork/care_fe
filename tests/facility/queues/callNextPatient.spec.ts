@@ -189,6 +189,12 @@ async function mockApi(page: Page, handlers: Record<string, Handler>) {
         },
       });
     }
+    if (url.pathname.endsWith("/timeline/")) {
+      return route.fulfill({ json: { events: [], durations: [] } });
+    }
+    if (url.pathname.endsWith("/wait_times/")) {
+      return route.fulfill({ json: { tokens: [] } });
+    }
     return route.fulfill({ json: { count: 0, results: [] } });
   });
 }

@@ -7,6 +7,7 @@ import {
   TokenQueueRetrieveSpec,
   TokenQueueSummary,
   TokenQueueUpdate,
+  TokenQueueWaitTimes,
 } from "@/types/tokens/tokenQueue/tokenQueue";
 
 export default {
@@ -53,5 +54,10 @@ export default {
     path: "/api/v1/facility/{facility_id}/token/queue/{id}/summary/",
     method: HttpMethod.GET,
     TRes: Type<TokenQueueSummary>(),
+  },
+  waitTimes: {
+    path: "/api/v1/facility/{facility_id}/token/queue/{id}/wait_times/",
+    method: HttpMethod.GET,
+    TRes: Type<TokenQueueWaitTimes>(),
   },
 } as const;

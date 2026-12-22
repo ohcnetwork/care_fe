@@ -22,6 +22,7 @@ import {
 } from "@/types/scheduling/schedule";
 import { TokenGenerate, TokenRetrieve } from "@/types/tokens/token/token";
 import { PublicUserRead, UserReadMinimal } from "@/types/user/user";
+import { VisitTimelineRead } from "@/types/visitTimeline/visitTimeline";
 
 export default {
   /**
@@ -151,6 +152,11 @@ export default {
       path: "/api/v1/facility/{facilityId}/appointments/{id}/",
       method: HttpMethod.GET,
       TRes: Type<AppointmentRead>(),
+    },
+    timeline: {
+      path: "/api/v1/facility/{facilityId}/appointments/{id}/timeline/",
+      method: HttpMethod.GET,
+      TRes: Type<VisitTimelineRead>(),
     },
     update: {
       path: "/api/v1/facility/{facilityId}/appointments/{id}/",

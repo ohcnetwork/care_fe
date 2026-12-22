@@ -35,8 +35,10 @@ import {
   TokenStatus,
 } from "@/types/tokens/token/token";
 import tokenApi from "@/types/tokens/token/tokenApi";
+import { TokenWaitTime } from "@/types/tokens/tokenQueue/tokenQueue";
 import mutate from "@/Utils/request/mutate";
 import { QueryParams } from "@/Utils/request/types";
+import { formatMinutes } from "@/Utils/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -45,6 +47,7 @@ import {
   Check,
   ChevronDown,
   CircleDot,
+  Clock,
   ExternalLink,
   Megaphone,
   MoreHorizontal,
@@ -245,10 +248,12 @@ function useTokenActions({
 export function OngoingQueueTokenCard({
   facilityId,
   token,
+  waitTime,
   options,
 }: {
   facilityId: string;
   token: TokenRead | null;
+  waitTime?: TokenWaitTime;
   options?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -269,6 +274,7 @@ export function OngoingQueueTokenCard({
     <OngoingQueueTokenCardInner
       facilityId={facilityId}
       token={token}
+      waitTime={waitTime}
       options={options}
       showCancelDialog={showCancelDialog}
       setShowCancelDialog={setShowCancelDialog}
@@ -282,6 +288,7 @@ export function OngoingQueueTokenCard({
 function OngoingQueueTokenCardInner({
   facilityId,
   token,
+  waitTime,
   options,
   showCancelDialog,
   setShowCancelDialog,
@@ -291,6 +298,7 @@ function OngoingQueueTokenCardInner({
 }: {
   facilityId: string;
   token: TokenRead;
+  waitTime?: TokenWaitTime;
   options?: React.ReactNode;
   showCancelDialog: boolean;
   setShowCancelDialog: (open: boolean) => void;
@@ -365,6 +373,20 @@ function OngoingQueueTokenCardInner({
             </DropdownMenu>
           </div>
           <div className="flex w-full md:w-auto items-center flex-wrap gap-2 md:gap-3">
+            {waitTime && (
+              <span
+                className="flex items-center gap-1 text-sm whitespace-nowrap text-gray-700"
+                title={t("expected_wait")}
+              >
+                <Clock aria-hidden="true" className="size-4" />
+                <span className="sr-only">{t("expected_wait")}: </span>
+                {waitTime.estimated_wait_minutes === 0
+                  ? t("next")
+                  : t("about_duration", {
+                      duration: formatMinutes(waitTime.estimated_wait_minutes),
+                    })}
+              </span>
+            )}
             <TokenEncounterButton facilityId={facilityId} token={token} />
             <div className="flex gap-2 items-center justify-center p-1 bg-gray-100 border border-gray-200 rounded-lg">
               <Badge
@@ -589,10 +611,12 @@ export function OngoingQueueTokenCardsList({
   emptyState,
   header,
   qParams,
+  waitTimes,
 }: {
   facilityId: string;
   queueId: string;
   qParams: QueryParams;
+  waitTimes?: TokenWaitTime[];
   emptyState?: React.ReactNode;
   header?: React.ReactNode;
 }) {
@@ -623,6 +647,7 @@ export function OngoingQueueTokenCardsList({
               key={token.id}
               token={token}
               facilityId={facilityId}
+              waitTime={waitTimes?.find(({ token: id }) => id === token.id)}
             />
           ))}
           <div ref={ref} className="-mt-3" />

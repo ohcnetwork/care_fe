@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { PatientAge } from "@/components/Patient/PatientAge";
+import { TokenExpectedWait } from "@/components/Tokens/TokenExpectedWait";
 import { Separator } from "@/components/ui/separator";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { cn } from "@/lib/utils";
@@ -115,6 +116,9 @@ const TokenCard = ({
                     {token.resource.extra_details}
                   </p>
                 )}
+            </div>
+            <div className="pt-2">
+              <TokenExpectedWait facilityId={facility.id} token={token} />
             </div>
             <Separator className="my-2.5" />
             <div className="flex-1 min-w-0">
