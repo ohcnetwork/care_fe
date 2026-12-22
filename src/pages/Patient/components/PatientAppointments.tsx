@@ -16,8 +16,11 @@ import {
 } from "@/types/scheduling/schedule";
 import { renderTokenNumber } from "@/types/tokens/token/token";
 
-import { formatDateTime, relativeTime } from "@/Utils/utils";
-import { appointmentTimeRange } from "@/pages/Patient/appointmentUtils";
+import { relativeTime } from "@/Utils/utils";
+import {
+  appointmentTimeRange,
+  formatClinicDateTime,
+} from "@/pages/Patient/appointmentUtils";
 
 function DateBlock({
   appointment,
@@ -51,7 +54,10 @@ function DateBlock({
           !isPast && "text-primary",
         )}
       >
-        {formatDateTime(start, showWeekday && size !== "lg" ? "EEE" : "MMM")}
+        {formatClinicDateTime(
+          start,
+          showWeekday && size !== "lg" ? "EEE" : "MMM",
+        )}
       </span>
       <span
         className={cn(
@@ -61,11 +67,11 @@ function DateBlock({
           size === "lg" && "text-4xl",
         )}
       >
-        {formatDateTime(start, "dd")}
+        {formatClinicDateTime(start, "dd")}
       </span>
       {size === "lg" && (
         <span className="mt-1 text-xs text-muted-foreground">
-          {formatDateTime(start, "EEEE")}
+          {formatClinicDateTime(start, "EEEE")}
         </span>
       )}
     </div>
@@ -183,7 +189,7 @@ export function PatientAppointmentRow({
     <Link
       to="/patient/visits/$appointmentId"
       params={{ appointmentId: appointment.id }}
-      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${formatDateTime(start, "dd MMMM yyyy")}`}
+      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${formatClinicDateTime(start, "dd MMMM yyyy")}`}
       className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
     >
       <DateBlock appointment={appointment} size="sm" />
@@ -194,7 +200,7 @@ export function PatientAppointmentRow({
         <span className="wrap-break-word text-xs text-muted-foreground">
           {isPast
             ? appointment.facility?.name
-            : `${formatDateTime(start, "hh:mm aaa")} · ${appointment.facility?.name}`}
+            : `${formatClinicDateTime(start, "hh:mm aaa")} · ${appointment.facility?.name}`}
         </span>
       </span>
       <StatusBadge appointment={appointment} />
@@ -214,7 +220,7 @@ export function PatientAppointmentCard({
     <Link
       to="/patient/visits/$appointmentId"
       params={{ appointmentId: appointment.id }}
-      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${formatDateTime(start, "dd MMMM yyyy, hh:mm aaa")}`}
+      aria-label={`${t("view_details")}: ${formatScheduleResourceName(appointment)}, ${formatClinicDateTime(start, "dd MMMM yyyy, hh:mm aaa")}`}
       className="group flex w-full min-w-0 items-center gap-4 rounded-xl border bg-card p-3 text-left shadow-xs transition-[box-shadow,border-color] hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
     >
       <DateBlock appointment={appointment} showWeekday />

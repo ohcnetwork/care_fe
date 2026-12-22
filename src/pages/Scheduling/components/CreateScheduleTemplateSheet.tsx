@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { getClinicTodayDate } from "@/pages/Appointments/schedulingTimeZone";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
@@ -85,6 +86,7 @@ export default function CreateScheduleTemplateSheet({
   // Voluntarily masking the setQParams function to merge with other query params if any (since path is not unique within the user availability tab)
   const [qParams, _setQParams] = useQueryParams(scheduleHomeSearch);
   const setQParams = (p: QueryParams) => _setQParams(p, { overwrite: false });
+  const clinicToday = getClinicTodayDate();
 
   const weekdayFormat = useBreakpoints({
     default: "alphabet",
@@ -96,7 +98,7 @@ export default function CreateScheduleTemplateSheet({
       name: z.string().trim().min(1, t("field_required")),
       valid_from: z
         .date({ error: t("field_required") })
-        .min(startOfDay(new Date()), {
+        .min(startOfDay(clinicToday), {
           message: t("schedule_creation_for_past_validation_error"),
         }),
       valid_to: z.date({ error: t("field_required") }),

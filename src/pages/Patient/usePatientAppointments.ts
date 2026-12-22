@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { endOfDay, format, isBefore, isFuture } from "date-fns";
+import { isFuture } from "date-fns";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
 import { silentUnlessSignedOut } from "@/Utils/patientToken";
 import query from "@/Utils/request/query";
+import {
+  clinicCalendarYmd,
+  getClinicTodayYmd,
+} from "@/pages/Appointments/schedulingTimeZone";
+import { formatClinicDateTime } from "@/pages/Patient/appointmentUtils";
 import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import {
   AppointmentFinalStatuses,
@@ -12,10 +17,13 @@ import {
   PublicAppointment,
 } from "@/types/scheduling/schedule";
 
-/** Upcoming until the end of its day: clinics run late. */
+/** Upcoming until the end of its clinic day: clinics run late. */
 function isScheduled(appointment: PublicAppointment) {
   if (AppointmentFinalStatuses.includes(appointment.status)) return false;
-  return isBefore(new Date(), endOfDay(appointment.token_slot.start_datetime));
+  return (
+    getClinicTodayYmd() <=
+    clinicCalendarYmd(appointment.token_slot.start_datetime)
+  );
 }
 
 const CALLED_OFF_STATUSES: AppointmentStatus[] = [
@@ -88,7 +96,10 @@ export function usePatientAppointments() {
 export function groupAppointmentsByMonth(appointments: PublicAppointment[]) {
   const groups: { label: string; items: PublicAppointment[] }[] = [];
   for (const appointment of appointments) {
-    const label = format(appointment.token_slot.start_datetime, "MMMM yyyy");
+    const label = formatClinicDateTime(
+      appointment.token_slot.start_datetime,
+      "MMMM yyyy",
+    );
     const group = groups.at(-1);
     if (group?.label === label) {
       group.items.push(appointment);

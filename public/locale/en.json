@@ -736,6 +736,7 @@
   "appointment_rescheduled": "Appointment rescheduled",
   "appointment_slot": "Appointment Slot",
   "appointment_time": "Appointment Time",
+  "appointment_times_in_timezone": "Schedules, appointment slots, and date filters use {{timezone}}.",
   "appointment_with": "Appointment with {{name}}",
   "appointments": "Appointments",
   "appointments_board": "Appointments board",
