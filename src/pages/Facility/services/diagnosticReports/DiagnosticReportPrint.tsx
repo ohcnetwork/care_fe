@@ -45,6 +45,7 @@ export default function DiagnosticReportPrint({
         queryParams: {
           file_type: "diagnostic_report",
           associating_id: report.id,
+          limit: 100,
         },
       }),
     })),

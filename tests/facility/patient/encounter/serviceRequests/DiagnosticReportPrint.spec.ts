@@ -11,6 +11,17 @@ test.use({ storageState: "tests/.auth/user.json" });
 const LOAD_ERROR =
   "Unable to load all reports and attachments. Please reload the page and try again.";
 
+function reportFile(reportId: string, id: string, extension = "pdf") {
+  return {
+    id,
+    extension,
+    file_type: "diagnostic_report",
+    associating_id: reportId,
+    is_archived: false,
+    upload_completed: true,
+  };
+}
+
 function createIdentifier(autoMaintained = false, use = "official") {
   return {
     config: {
@@ -221,11 +232,8 @@ test.describe("Diagnostic report printing", () => {
                 count: 1,
                 results: [
                   {
-                    id: fileId,
+                    ...reportFile(first.id, fileId),
                     name: "scan",
-                    extension: "pdf",
-                    is_archived: false,
-                    upload_completed: true,
                     created_date: new Date().toISOString(),
                     uploaded_by: {
                       username: "lab",
@@ -239,7 +247,9 @@ test.describe("Diagnostic report printing", () => {
       }),
     );
     await page.route(`**/api/v1/files/${fileId}/?*`, (route) =>
-      route.fulfill({ json: { id: fileId, read_signed_url: scanUrl } }),
+      route.fulfill({
+        json: { ...reportFile(first.id, fileId), read_signed_url: scanUrl },
+      }),
     );
     await page.route(`**${scanUrl}`, (route) =>
       route.fulfill({
@@ -318,19 +328,14 @@ test.describe("Diagnostic report printing", () => {
       route.fulfill({
         json: {
           count: 1,
-          results: [
-            {
-              id: fileId,
-              extension: "pdf",
-              is_archived: false,
-              upload_completed: true,
-            },
-          ],
+          results: [reportFile(report.id, fileId)],
         },
       }),
     );
     await page.route(`**/api/v1/files/${fileId}/?*`, (route) =>
-      route.fulfill({ json: { id: fileId, read_signed_url: pdfUrl } }),
+      route.fulfill({
+        json: { ...reportFile(report.id, fileId), read_signed_url: pdfUrl },
+      }),
     );
 
     let releasePdf = () => {};
@@ -366,6 +371,46 @@ test.describe("Diagnostic report printing", () => {
     }
   });
 
+  test("blocks printing when a file detail belongs to another report", async ({
+    page,
+  }) => {
+    const report = createReport(patientId, serviceRequestId);
+    const file = reportFile(report.id, faker.string.uuid(), "png");
+    await page.route(
+      `**/api/v1/patient/${patientId}/diagnostic_report/?*`,
+      (route) => route.fulfill({ json: { count: 1, results: [report] } }),
+    );
+    await mockReport(page, patientId, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 1, results: [file] } }),
+    );
+    await page.route(`**/api/v1/files/${file.id}/?*`, (route) =>
+      route.fulfill({
+        json: {
+          ...file,
+          associating_id: faker.string.uuid(),
+          read_signed_url: "/different-report.png",
+        },
+      }),
+    );
+    let downloaded = false;
+    await page.route("**/different-report.png", (route) => {
+      downloaded = true;
+      return route.abort();
+    });
+
+    await test.step("Verify a mismatched file blocks printing before download", async () => {
+      await page.goto(printUrl);
+      await expect(
+        page.getByRole("alert").filter({ hasText: LOAD_ERROR }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /^print/i }),
+      ).toBeDisabled();
+      expect(downloaded).toBe(false);
+    });
+  });
+
   test("shows the report but blocks printing when one attachment fails", async ({
     page,
   }) => {
@@ -389,18 +434,12 @@ test.describe("Diagnostic report printing", () => {
           count: 2,
           results: [
             {
-              id: pdfFileId,
+              ...reportFile(report.id, pdfFileId, "pdf"),
               name: "lab-result",
-              extension: "pdf",
-              is_archived: false,
-              upload_completed: true,
             },
             {
-              id: brokenFileId,
+              ...reportFile(report.id, brokenFileId, "png"),
               name: brokenFileName,
-              extension: "png",
-              is_archived: false,
-              upload_completed: true,
             },
           ],
         },
@@ -411,7 +450,16 @@ test.describe("Diagnostic report printing", () => {
       [brokenFileId, brokenUrl],
     ]) {
       await page.route(`**/api/v1/files/${fileId}/?*`, (route) =>
-        route.fulfill({ json: { id: fileId, read_signed_url: url } }),
+        route.fulfill({
+          json: {
+            ...reportFile(
+              report.id,
+              fileId,
+              fileId === pdfFileId ? "pdf" : "png",
+            ),
+            read_signed_url: url,
+          },
+        }),
       );
     }
     await page.route(`**${pdfUrl}`, (route) =>

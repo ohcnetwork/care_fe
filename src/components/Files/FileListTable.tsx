@@ -48,6 +48,7 @@ interface FileListTableProps {
   type: "diagnostic_report" | "patient" | "encounter";
   associatingId: string;
   canEdit?: boolean;
+  protectedFileIds?: string[];
 }
 
 interface FileActionProps {
@@ -125,12 +126,14 @@ export function FileListTable({
   type,
   associatingId,
   canEdit = false,
+  protectedFileIds,
 }: FileListTableProps) {
   const { t } = useTranslation();
   const [selectedArchivedFile, setSelectedArchivedFile] =
     useState<FileReadMinimal | null>(null);
   const [openArchivedFileDialog, setOpenArchivedFileDialog] = useState(false);
 
+  const protectedIds = new Set(protectedFileIds);
   const fileManager = useFileManager({
     type,
     uploadedFiles: files
@@ -222,7 +225,7 @@ export function FileListTable({
                     file={file}
                     fileManager={fileManager}
                     associatingId={associatingId}
-                    canEdit={canEdit}
+                    canEdit={canEdit && !protectedIds.has(file.id)}
                   />
                 </div>
               )}

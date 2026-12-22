@@ -1,4 +1,5 @@
 import { fetchPrintImage } from "@/print/printAssets";
+import type { ReportPage } from "@/print/reportImages";
 
 /** Wide enough for a printed page; keeps the files small. */
 const MAX_WIDTH = 1600;
@@ -69,10 +70,13 @@ export interface ReportAttachment {
  */
 export async function renderReportAttachments(attachments: ReportAttachment[]) {
   const files: Record<string, Uint8Array> = {};
-  const paths: Record<string, string[]> = {};
+  const pagesByReport: Record<string, ReportPage[]> = {};
   const failedFileIds: string[] = [];
   // One at a time: each page is rasterised on a large canvas.
-  for (const { reportId, fileId, url, isPdf } of attachments) {
+  for (const [
+    fileIndex,
+    { reportId, fileId, url, isPdf },
+  ] of attachments.entries()) {
     let pages: Uint8Array[];
     try {
       pages = isPdf ? await pdfToJpegs(url) : await imageToJpeg(url);
@@ -82,10 +86,10 @@ export async function renderReportAttachments(attachments: ReportAttachment[]) {
       continue;
     }
     pages.forEach((bytes, index) => {
-      const path = `/assets/attachment-${fileId}-${index}.jpg`;
+      const path = `/assets/attachment-${fileIndex}-${index}.jpg`;
       files[path] = bytes;
-      (paths[reportId] ??= []).push(path);
+      (pagesByReport[reportId] ??= []).push({ fileId, isPdf, path });
     });
   }
-  return { files, paths, failedFileIds };
+  return { files, pagesByReport, failedFileIds };
 }

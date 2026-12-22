@@ -27,6 +27,8 @@ export interface TypstPdfOptions<TContent> {
   facility?: FacilityRead;
   templateSlug: string;
   hideFacilityHeader?: boolean;
+  /** Reviewing a preliminary report should never start a print job. */
+  suppressAutoPrint?: boolean;
   /** For wide documents: landscape whatever the facility's template says. */
   landscape?: boolean;
   /** Margin in mm when the template sets none (10 if omitted). */
@@ -73,6 +75,7 @@ export function useTypstPdf<TContent>({
   title,
   facility,
   templateSlug,
+  suppressAutoPrint,
   hideFacilityHeader,
   landscape,
   defaultMargin,
@@ -171,6 +174,6 @@ export function useTypstPdf<TContent>({
     retry: pdf.refetch,
     /** Branding images that couldn't be loaded and were left out. */
     failedAssets: assets.data?.failed ?? [],
-    autoPrint: isAutoPrintEnabled(facility, templateSlug),
+    autoPrint: !suppressAutoPrint && isAutoPrintEnabled(facility, templateSlug),
   };
 }
