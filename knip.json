@@ -9,7 +9,8 @@
     "public/loading-screen.js",
     "public/runtime-env.js",
     "tests/globalSetup.ts",
-    "tests/setup/*.setup.ts"
+    "tests/setup/*.setup.ts",
+    "tests/fixtures/rich-text-editor/main.tsx"
   ],
   "ignoreExportsUsedInFile": true,
   "exclude": ["types", "nsExports", "nsTypes", "enumMembers", "duplicates"],
@@ -26,8 +27,7 @@
     "tests/fixtures/plugin/slotsRemoteEntry.js",
     "tests/fixtures/date-range-picker/main.tsx",
     "tests/fixtures/date-picker-single/main.tsx",
-    "tests/fixtures/diagnosis-order/main.tsx",
-    "tests/fixtures/rich-text-editor/main.tsx"
+    "tests/fixtures/diagnosis-order/main.tsx"
   ],
   "ignoreUnresolved": ["__federation__"],
   "ignoreDependencies": ["workbox-core", "workbox-precaching", "pdfjs-dist"]
