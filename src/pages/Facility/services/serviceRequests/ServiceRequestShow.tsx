@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,27 +9,35 @@ import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
-import useBreakpoints from "@/hooks/useBreakpoints";
+import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import { cn } from "@/lib/utils";
+import type { ReportPanelControls } from "@/pluginTypes";
 import { Classification } from "@/types/emr/activityDefinition/activityDefinition";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { EDITABLE_SERVICE_REQUEST_STATUSES } from "@/types/emr/serviceRequest/serviceRequest";
 import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
+import {
+  ReportConclusionDrafts,
+  useHasPendingReportEdits,
+} from "./components/ReportConclusionDrafts";
+import { ReportWorkspace } from "./components/ReportWorkspace";
+import { ReportWorkspaceSheet } from "./components/ReportWorkspaceSheet";
 import { ServiceRequestCompletion } from "./components/ServiceRequestCompletion";
 import { ServiceRequestEncounter } from "./components/ServiceRequestEncounter";
 import { ServiceRequestHeader } from "./components/ServiceRequestHeader";
 import {
   SECTION_HIGHLIGHT_CLASS,
-  SERVICE_REQUEST_REPORT_SECTION_IDS,
   ServiceRequestReportWorkflow,
 } from "./components/ServiceRequestReportWorkflow";
 import { ServiceRequestSpecimenWorkflow } from "./components/ServiceRequestSpecimenWorkflow";
 import { getDiagnosticReportCreationState } from "./components/diagnosticReportCreation";
 import { matchRequirements } from "./components/specimenCollection";
-
-const REQUEST_SECTION_ID = "service-request-section-request";
-const SPECIMEN_SECTION_ID = "service-request-section-specimen";
+import {
+  REQUEST_SECTION_ID,
+  SPECIMEN_SECTION_ID,
+  useOrderSections,
+} from "./useOrderSections";
 
 interface ServiceRequestShowProps {
   facilityId: string;
@@ -43,17 +50,22 @@ const CLASSIFICATIONS_CAN_BE_MARKED_AS_COMPLETE = [
   Classification.counselling,
 ]; // TODO: Procedure won’t be in this list, so remove this variable and directly check for the AD slug instead
 
-export default function ServiceRequestShow({
+export default function ServiceRequestShow(props: ServiceRequestShowProps) {
+  return (
+    <ReportConclusionDrafts key={props.serviceRequestId}>
+      <OrderContent {...props} />
+    </ReportConclusionDrafts>
+  );
+}
+
+function OrderContent({
   facilityId,
   serviceRequestId,
   locationId,
 }: ServiceRequestShowProps) {
   const { t } = useTranslation();
-  const isMobile = useBreakpoints({ default: true, sm: false });
-  const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
-  // Set only by a tab click; scrolling never highlights, and it fades after a moment
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
-  const ignoreScrollUntil = useRef(0);
+  const hasEdits = useHasPendingReportEdits();
+  useNavigationBlocker(hasEdits, t("unsaved_changes_warning"));
   const { data: request, isLoading: isLoadingRequest } = useQuery({
     queryKey: ["serviceRequest", facilityId, serviceRequestId],
     queryFn: query(serviceRequestApi.retrieveServiceRequest, {
@@ -87,66 +99,12 @@ export default function ServiceRequestShow({
           serviceRequestStatus: request.status,
         }).showResultsSection
       : false;
-  const mobileSections = [
-    { id: REQUEST_SECTION_ID, label: t("request"), show: true },
-    {
-      id: SPECIMEN_SECTION_ID,
-      label: t("specimen"),
-      show: !!activityDefinition?.specimen_requirements?.length,
-    },
-    {
-      id: SERVICE_REQUEST_REPORT_SECTION_IDS.results,
-      label: t("results"),
-      show: hasResultsSection,
-    },
-    {
-      id: SERVICE_REQUEST_REPORT_SECTION_IDS.review,
-      label: t("review"),
-      show: !!request?.diagnostic_reports.length,
-    },
-  ].filter((section) => section.show);
-
-  useEffect(() => {
-    if (!isMobile || mobileSections.length <= 1) return;
-
-    const onScroll = (event: Event) => {
-      // Don't fight the smooth scroll started by a tab click
-      if (Date.now() < ignoreScrollUntil.current) return;
-      const scroller =
-        event.target instanceof Element
-          ? event.target
-          : document.scrollingElement;
-      const firstSection = document.getElementById(mobileSections[0].id);
-      // At the end of the page the last sections can't scroll up to the line
-      const atEnd =
-        !!scroller &&
-        !!firstSection &&
-        scroller.contains(firstSection) &&
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-      const line = window.innerHeight * (atEnd ? 1 : 0.4);
-      const focused = mobileSections
-        .filter(
-          ({ id }) =>
-            (document.getElementById(id)?.getBoundingClientRect().top ??
-              Infinity) <= line,
-        )
-        .at(-1);
-      setFocusedSectionId(focused?.id ?? mobileSections[0].id);
-    };
-    // Capture so scrolling inside any layout container is caught
-    document.addEventListener("scroll", onScroll, {
-      capture: true,
-      passive: true,
+  const { mobileSections, focusedSectionId, activeSectionId, goToSection } =
+    useOrderSections({
+      hasResultsSection,
+      hasSpecimens: !!activityDefinition?.specimen_requirements?.length,
+      hasReview: !!request?.diagnostic_reports.length,
     });
-    return () =>
-      document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [isMobile, mobileSections]);
-
-  useEffect(() => {
-    if (!activeSectionId) return;
-    const timeoutId = setTimeout(() => setActiveSectionId(null), 1200);
-    return () => clearTimeout(timeoutId);
-  }, [activeSectionId]);
 
   if (
     isLoadingRequest ||
@@ -195,15 +153,28 @@ export default function ServiceRequestShow({
   const collectedSpecimens = matchRequirements(request, specimenRequirements)
     .collected.length;
 
-  const goToSection = (id: string) => {
-    ignoreScrollUntil.current = Date.now() + 800;
-    setFocusedSectionId(id);
-    setActiveSectionId(id);
-    document.getElementById(id)?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
+  const { patient } = request.encounter;
+  const renderReport =
+    hasResultsSection || diagnosticReports.length > 0
+      ? (controls: ReportPanelControls) => (
+          <ReportWorkspace
+            controls={controls}
+            patientId={patient.id}
+            facilityId={facilityId}
+            serviceRequestId={serviceRequestId}
+            diagnosticReports={diagnosticReports}
+            disableEdit={disableEdit}
+            activityDefinition={activityDefinition}
+            specimens={request.specimens ?? []}
+            observationDefinitions={
+              activityDefinition.observation_result_requirements ?? []
+            }
+            serviceRequestStatus={request.status}
+            serviceRequestCategory={request.category}
+            onReportSaved={() => {}}
+          />
+        )
+      : undefined;
 
   return (
     <div className="@container relative min-h-screen bg-soft-background">
@@ -222,7 +193,7 @@ export default function ServiceRequestShow({
                 {t("back")}
               </BackButton>
               <PatientHeader
-                patient={request.encounter.patient}
+                patient={patient}
                 facilityId={facilityId}
                 variant="encounter"
                 className="w-full min-w-0 sm:w-auto sm:flex-1"
@@ -273,11 +244,19 @@ export default function ServiceRequestShow({
                 locationId={locationId}
                 disableEdit={disableEdit}
               />
+              {renderReport && (
+                <ReportWorkspaceSheet
+                  patientName={patient.name}
+                  title={request.title}
+                  renderReport={renderReport}
+                />
+              )}
               <PLUGIN_Component
                 __name="ServiceRequestActions"
+                renderReport={renderReport}
                 serviceRequestId={serviceRequestId}
                 facilityId={facilityId}
-                patientId={request.encounter.patient.id}
+                patientId={patient.id}
                 readOnly={disableEdit}
               />
             </div>

@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
+import { expect, Locator, Page, test } from "@playwright/test";
 import { openOverlayFromMenu } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -109,6 +109,7 @@ async function mockReviewPage(
   page: Page,
   report: ReturnType<typeof createReport>,
   listReport: ReportListSnapshot = report,
+  otherReports: ReturnType<typeof createReport>[] = [],
 ) {
   const facilityId = getFacilityId();
   const activity = {
@@ -116,10 +117,19 @@ async function mockReviewPage(
     slug: faker.string.uuid(),
     title: faker.word.words(3),
     classification: "laboratory",
-    diagnostic_report_codes: [report.code],
+    diagnostic_report_codes: [
+      report.code,
+      ...otherReports.map((other) => other.code),
+    ],
     specimen_requirements: [],
     observation_result_requirements: [],
   };
+  for (const other of otherReports) {
+    await page.route(
+      `**/api/v1/patient/${getPatientId()}/diagnostic_report/${other.id}/`,
+      (route) => route.fulfill({ json: other }),
+    );
+  }
   let reportRequests = 0;
   const reportUrl = `**/api/v1/patient/${getPatientId()}/diagnostic_report/${report.id}/`;
   await page.route(reportUrl, (route) => {
@@ -143,7 +153,7 @@ async function mockReviewPage(
           priority: "routine",
           activity_definition: activity,
           encounter: report.encounter,
-          diagnostic_reports: [listReport],
+          diagnostic_reports: [listReport, ...otherReports],
           specimens: [],
           locations: [],
           tags: [],
@@ -433,6 +443,9 @@ test.describe("Diagnostic report review", () => {
     await expect(save).toHaveCount(0);
     await expect(conclusion).not.toBeEditable();
     await expect(conclusion).toHaveText("Unsubmitted entry draft");
+    await expect(
+      fixture.review.getByText("Saved conclusion", { exact: true }),
+    ).toBeVisible();
     expect(listReport.status).toBe("preliminary");
     expect(report.status).toBe("final");
     expect(batchRequests).toBe(0);
@@ -497,7 +510,7 @@ test.describe("Diagnostic report review", () => {
         name: "Approve Results",
         exact: true,
       });
-      await expect(approve).toBeEnabled();
+      await expect(approve).toBeDisabled();
       const catalogRequested = page.waitForRequest(catalogUrl);
       await entry.getByRole("button", { name: "Save Results" }).click();
       await catalogRequested;
@@ -695,7 +708,9 @@ test.describe("Diagnostic report review", () => {
     });
   });
 
-  test("locks Results while approval is in progress", async ({ page }) => {
+  test("locks Results and the report panel while approval is in progress", async ({
+    page,
+  }) => {
     const report = createReport();
     report.conclusion = "Saved conclusion";
     const fixture = await mockReviewPage(page, report);
@@ -748,6 +763,20 @@ test.describe("Diagnostic report review", () => {
         ).toBeDisabled();
         await expect(conclusion).not.toBeEditable();
         await expect(conclusion).toHaveText(report.conclusion);
+        await page.getByRole("button", { name: "Open report panel" }).click();
+        const panel = page.getByRole("dialog", {
+          name: report.encounter.patient.name,
+        });
+        await expect(
+          panel.getByText(report.conclusion, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          panel.getByRole("textbox", { name: "Report", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("button", { name: "Add observation" }),
+        ).toHaveCount(0);
+        await page.keyboard.press("Escape");
       });
     } finally {
       releaseApproval();
@@ -1142,6 +1171,54 @@ test("report authors can pair and separate ordinary report attachments", async (
   });
 });
 
+test("opens the native report panel and saves a preliminary draft without an extension", async ({
+  page,
+}) => {
+  const { dialog, fixture, report } =
+    await test.step("Open the native panel without extensions", async () => {
+      const report = createReport();
+      const fixture = await mockReviewPage(page, report);
+      await page.route("**/api/v1/files/?*", (route) =>
+        route.fulfill({ json: { count: 0, results: [] } }),
+      );
+      await page.route("**/api/v1/plug_config/", (route) =>
+        route.fulfill({ json: { configs: [] } }),
+      );
+      await page.goto(fixture.url);
+      await page.getByRole("button", { name: "Open report panel" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: report.encounter.patient.name,
+      });
+      await expect(dialog).toBeVisible();
+      return { dialog, fixture, report };
+    });
+
+  await test.step("Save the draft and verify it in Results", async () => {
+    const text = faker.lorem.sentence();
+    const saved = page.waitForRequest(
+      (request) =>
+        request.method() === "PUT" && request.url().includes(report.id),
+    );
+    await dialog
+      .getByRole("textbox", { name: "Report", exact: true })
+      .fill(text);
+    expect((await saved).postDataJSON()).toEqual({
+      id: report.id,
+      category: report.category,
+      code: report.code,
+      note: report.note,
+      conclusion: text,
+      status: "preliminary",
+    });
+    await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(
+      fixture.entry.getByRole("textbox", { name: "Conclusion", exact: true }),
+    ).toHaveText(text);
+  });
+});
+
 test("requires a decodable attachment before approving an illustrated report", async ({
   page,
 }) => {
@@ -1190,5 +1267,397 @@ test("requires a decodable attachment before approving an illustrated report", a
       fixture.review.getByRole("img", { name: "Evidence", exact: true }),
     ).toBeVisible();
     await expect(approve).toBeEnabled();
+  });
+});
+
+/** Choose a report from the panel's report picker by its visible label. */
+async function chooseReport(
+  page: Page,
+  panel: Locator,
+  report: ReturnType<typeof createReport>,
+) {
+  await panel.getByRole("combobox", { name: "Select a report" }).click();
+  await page
+    .getByRole("option")
+    .filter({ hasText: report.code.display })
+    .click();
+}
+
+async function openReportPanel(
+  page: Page,
+  report: ReturnType<typeof createReport>,
+  otherReports: ReturnType<typeof createReport>[] = [],
+) {
+  const fixture = await mockReviewPage(page, report, report, otherReports);
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 0, results: [] } }),
+  );
+  await page.goto(fixture.url);
+  const open = page.getByRole("button", { name: "Open report panel" });
+  await open.click();
+  const panel = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  const editor = panel.getByRole("textbox", { name: "Report", exact: true });
+  const canLeave = () =>
+    page.evaluate(() =>
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    );
+  await expect(panel).toBeVisible();
+  return { fixture, panel, editor, canLeave, open };
+}
+
+for (const { title, editOnReturn, expectedWrites } of [
+  {
+    title: "saves newer panel text after switching reports",
+    editOnReturn: null,
+    expectedWrites: ["First edit", "Latest edit"],
+  },
+  {
+    title:
+      "drops queued panel text when returning to the in-flight edit after switching reports",
+    editOnReturn: "First edit",
+    expectedWrites: ["First edit"],
+  },
+  {
+    title: "queues only the newest panel text after switching reports twice",
+    editOnReturn: "Replacement edit",
+    expectedWrites: ["First edit", "Replacement edit"],
+  },
+]) {
+  test(title, async ({ page }) => {
+    const report = createReport();
+    report.conclusion = "Original";
+    const second = {
+      ...createReport(),
+      encounter: report.encounter,
+      service_request: report.service_request,
+    };
+    const { editor, panel, fixture, canLeave } = await openReportPanel(
+      page,
+      report,
+      [second],
+    );
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const writes: { conclusion: string }[] = [];
+    await page.route(fixture.reportUrl, async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      const payload = route.request().postDataJSON();
+      writes.push(payload);
+      if (writes.length === 1) await pending;
+      report.conclusion = payload.conclusion;
+      await route.fulfill({ json: report });
+    });
+
+    try {
+      await test.step("Leave the first report with a newer edit while its save is in flight", async () => {
+        await chooseReport(page, panel, report);
+        await expect(editor).toHaveText("Original");
+        await editor.fill("First edit");
+        await panel.getByRole("button", { name: "Save draft" }).click();
+        await expect.poll(() => writes.length).toBe(1);
+        await editor.fill("Latest edit");
+        await chooseReport(page, panel, second);
+        await expect(editor).toHaveText("");
+        await expect.poll(canLeave).toBe(false);
+        expect(writes).toHaveLength(1);
+      });
+
+      if (editOnReturn) {
+        await test.step("Revise the queued text before the first save responds", async () => {
+          await chooseReport(page, panel, report);
+          await expect(editor).toHaveText("Latest edit");
+          await editor.fill(editOnReturn);
+          await expect(editor).toHaveText(editOnReturn);
+          if (editOnReturn !== "First edit") {
+            await chooseReport(page, panel, second);
+            await expect(editor).toHaveText("");
+          }
+          expect(writes).toHaveLength(1);
+          await expect.poll(canLeave).toBe(false);
+        });
+      }
+
+      await test.step("Acknowledge only the latest draft and release the navigation guard", async () => {
+        const expectedText = editOnReturn ?? "Latest edit";
+        finish();
+        await expect.poll(() => report.conclusion).toBe(expectedText);
+        await expect.poll(canLeave).toBe(true);
+        if (editOnReturn !== "First edit") {
+          await expect(editor).toHaveText("");
+          await chooseReport(page, panel, report);
+        }
+        await expect(editor).toHaveText(expectedText);
+        await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+        expect(writes).toEqual(
+          expectedWrites.map((conclusion) =>
+            expect.objectContaining({ id: report.id, conclusion }),
+          ),
+        );
+      });
+    } finally {
+      finish();
+    }
+  });
+}
+
+test("reverting report text removes the unsaved navigation warning", async ({
+  page,
+}) => {
+  const { panel, editor, canLeave } =
+    await test.step("Open the saved conclusion", async () => {
+      const report = createReport();
+      report.conclusion = "Saved text";
+      const workspace = await openReportPanel(page, report);
+      await expect(workspace.editor).toHaveText(report.conclusion);
+      return workspace;
+    });
+
+  await test.step("Revert the edit and verify the navigation guard is released", async () => {
+    await editor.fill("Temporary note");
+    await expect(
+      panel.getByText("Unsaved changes", { exact: true }),
+    ).toBeVisible();
+    await expect.poll(canLeave).toBe(false);
+    await editor.fill("Saved text");
+    await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+    await expect.poll(canLeave).toBe(true);
+    await expect(
+      panel.getByRole("button", { name: "Save draft" }),
+    ).toBeDisabled();
+  });
+});
+
+for (const action of ["close", "switch"] as const) {
+  test(`saves pending text on report panel ${action}`, async ({ page }) => {
+    const report = createReport();
+    const second = {
+      ...createReport(),
+      encounter: report.encounter,
+      service_request: report.service_request,
+    };
+
+    const { panel, editor, canLeave } =
+      await test.step("Choose a preliminary report", async () => {
+        const workspace = await openReportPanel(
+          page,
+          report,
+          action === "switch" ? [second] : [],
+        );
+        if (action === "switch") {
+          await workspace.panel
+            .getByRole("combobox", { name: "Select a report" })
+            .click();
+          await expect(page.getByRole("option")).toHaveCount(2);
+          for (const option of await page.getByRole("option").all())
+            await expect(option).toContainText("Preliminary");
+          await page
+            .getByRole("option")
+            .filter({ hasText: report.code.display })
+            .click();
+        }
+        await expect(
+          workspace.panel.getByText("Preliminary", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          workspace.panel.getByRole("button", { name: "Preview", exact: true }),
+        ).toBeEnabled();
+        return workspace;
+      });
+
+    await test.step("Leave the editor before the debounce and check the outgoing report", async () => {
+      const text = faker.lorem.sentence();
+      await editor.fill(text);
+      if (action === "switch") {
+        await chooseReport(page, panel, second);
+        await expect(editor).toHaveText("");
+      } else {
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+      }
+      await expect.poll(() => report.conclusion).toBe(text);
+      await expect.poll(canLeave).toBe(true);
+    });
+  });
+}
+
+test("keeps optional observations local until Save Results", async ({
+  page,
+}) => {
+  const report = createReport();
+  const definition = {
+    ...createObservation().observation_definition,
+    slug: faker.string.uuid(),
+  };
+  const text = faker.lorem.sentence();
+  const batchUrl = "**/api/v1/batch_requests/";
+  let batches = 0;
+
+  const { panel, editor, open } =
+    await test.step("Add an observation without an ordered definition", async () => {
+      await page.route("**/api/v1/observation_definition/?*", (route) =>
+        route.fulfill({ json: { count: 1, results: [definition] } }),
+      );
+      await page.route(batchUrl, (route) => {
+        batches++;
+        return route.fulfill({
+          json: {
+            results: [
+              {
+                reference_id: "upsert-observations",
+                status_code: 200,
+                data: {},
+              },
+              {
+                reference_id: "update-report",
+                status_code: 200,
+                data: { ...report, conclusion: text },
+              },
+            ],
+          },
+        });
+      });
+      const workspace = await openReportPanel(page, report);
+      await workspace.panel
+        .getByRole("button", { name: "Add observation" })
+        .click();
+      await page.getByRole("option", { name: definition.title }).click();
+      await workspace.panel.getByPlaceholder("Result value").fill("101");
+      await workspace.editor.fill(text);
+      return workspace;
+    });
+
+  await test.step("Reopen the unsaved results and explicitly submit the batch", async () => {
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await open.click();
+    await expect(editor).toHaveText(text);
+    await expect(panel.getByPlaceholder("Result value")).toHaveValue("101");
+    expect(report.conclusion).toBe("");
+    expect(batches).toBe(0);
+    const saved = page.waitForRequest(batchUrl);
+    await panel.getByRole("button", { name: "Save Results" }).click();
+    expect((await saved).postDataJSON().requests).toMatchObject([
+      {
+        reference_id: "upsert-observations",
+        body: {
+          observations: [
+            {
+              observation_definition: definition.slug,
+              observation: { value: { value: "101" } },
+            },
+          ],
+        },
+      },
+      { reference_id: "update-report", body: { conclusion: text } },
+    ]);
+  });
+});
+
+test("releases an undo during a failed save only after the server confirms the text", async ({
+  page,
+}) => {
+  const report = createReport();
+  report.conclusion = "Saved text";
+  const { editor, panel, canLeave, fixture } = await openReportPanel(
+    page,
+    report,
+  );
+  let finishWrite = () => {};
+  let finishRead = () => {};
+  const write = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
+  const read = new Promise<void>((resolve) => {
+    finishRead = resolve;
+  });
+  await expect(editor).toHaveText(report.conclusion);
+  await page.route(fixture.reportUrl, async (route) => {
+    if (route.request().method() === "PUT") {
+      await write;
+      return route.fulfill({ status: 409, json: {} });
+    }
+    await read;
+    return route.fulfill({ json: report });
+  });
+  try {
+    await test.step("Undo while the write is pending", async () => {
+      await editor.fill(faker.lorem.sentence());
+      const sent = page.waitForRequest(fixture.reportUrl);
+      await panel.getByRole("button", { name: "Save draft" }).click();
+      await sent;
+      await editor.fill(report.conclusion);
+      await expect.poll(canLeave).toBe(false);
+    });
+
+    await test.step("Keep the guard until the failed save is reconciled", async () => {
+      const refresh = page.waitForRequest(fixture.reportUrl);
+      finishWrite();
+      await refresh;
+      await expect.poll(canLeave).toBe(false);
+      finishRead();
+      await expect.poll(canLeave).toBe(true);
+      await expect(editor).toHaveText(report.conclusion);
+    });
+  } finally {
+    finishWrite();
+    finishRead();
+  }
+});
+
+test("retries the panel attachment list", async ({ page }) => {
+  const report = createReport();
+  report.conclusion = "Saved conclusion";
+  const fixture = await mockReviewPage(page, report);
+  let failFiles = true;
+  let releaseFiles = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseFiles = resolve;
+  });
+  await page.route("**/api/v1/files/?*", async (route) => {
+    if (failFiles) return route.fulfill({ status: 503, json: {} });
+    await gate;
+    await route.fulfill({ json: { count: 0, results: [] } });
+  });
+  const panel = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  const preview = panel.getByRole("button", { name: "Preview", exact: true });
+  const save = panel.getByRole("button", { name: "Save draft", exact: true });
+  const editor = panel.getByRole("textbox", { name: "Report", exact: true });
+  const retry = panel.getByRole("button", { name: "Try Again", exact: true });
+  const text = faker.lorem.sentence();
+
+  await test.step("Allow editing but block preview and saving on a failed check", async () => {
+    await page.goto(fixture.url);
+    await page.getByRole("button", { name: "Open report panel" }).click();
+    await expect(retry).toBeVisible();
+    await expect(preview).toBeDisabled();
+    await editor.fill(text);
+    await expect(save).toBeDisabled();
+  });
+
+  try {
+    await test.step("Keep the draft while the attachment check retries", async () => {
+      failFiles = false;
+      await retry.click();
+      await expect(
+        panel.getByRole("status").filter({ hasText: "Loading..." }),
+      ).toBeVisible();
+      await expect(retry).toHaveCount(0);
+      await expect(save).toBeDisabled();
+      await expect(editor).toHaveText(text);
+    });
+  } finally {
+    releaseFiles();
+  }
+
+  await test.step("Save the retained text and restore preview without reopening", async () => {
+    await expect.poll(() => report.conclusion).toBe(text);
+    await expect(preview).toBeEnabled();
+    await expect(editor).toHaveText(text);
   });
 });

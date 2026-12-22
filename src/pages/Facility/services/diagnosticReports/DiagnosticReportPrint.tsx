@@ -11,9 +11,11 @@ import { useTranslation } from "react-i18next";
 export default function DiagnosticReportPrint({
   patientId,
   diagnosticReportIds,
+  embedded = false,
 }: {
   patientId: string;
   diagnosticReportIds: string[];
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -77,6 +79,7 @@ export default function DiagnosticReportPrint({
 
   return (
     <DiagnosticReportPrintPreview
+      embedded={embedded}
       diagnosticReports={diagnosticReports}
       allFiles={allFiles}
       isLoading={isLoadingFiles}

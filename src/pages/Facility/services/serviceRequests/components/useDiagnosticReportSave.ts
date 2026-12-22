@@ -143,7 +143,17 @@ export function useDiagnosticReportSave({
   });
   const { mutate: saveReport } = useBatchRequest({
     mutationKey,
-    onSuccess: async ({ results }) => {
+    // Capture the comparison against the submitted observations here. A
+    // subsequent render can replace the hook's onSuccess callback.
+    onMutate: () => draft.resetObservations,
+    onSuccess: async ({ results }, _requests, resetSubmittedObservations) => {
+      // The report update runs last so its response includes the saved observations.
+      const updated = results.find(
+        (result) => result.reference_id === "update-report",
+      )?.data as DiagnosticReportRead | undefined;
+      if (updated?.id === report.id) {
+        draft.saved(updated);
+      }
       toast.success(
         t(
           results.some(
@@ -161,10 +171,14 @@ export function useDiagnosticReportSave({
           queryKey: ["diagnosticReport", report.id],
         }),
       ]);
-      draft.resetDraft();
+      resetSubmittedObservations();
       onSaved();
       onReportSaved({ id: report.id, savedAt: Date.now() });
     },
+    onError: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["diagnosticReport", report.id],
+      }),
   });
   const isReadOnly =
     disableEdit ||
