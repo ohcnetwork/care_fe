@@ -39,7 +39,7 @@ export default function UserSummaryTab({ userData, onEdit }: UserSummaryProps) {
   const { t } = useTranslation();
   const authUser = useAuthUser();
   const { languageName } = useUserLanguages();
-  const { degreeName } = useUserDegrees({
+  const { getDegreeName } = useUserDegrees({
     enabled: !userData.is_service_account && !!userData.qualification?.length,
   });
   const editAction = (label: string, section: UserProfileEditSection) =>
@@ -108,7 +108,7 @@ export default function UserSummaryTab({ userData, onEdit }: UserSummaryProps) {
                       </div>
                       <div className="min-w-0 space-y-1.5 break-words">
                         <p className="text-base font-semibold tracking-tight">
-                          {degreeName(qualification.degree)}
+                          {getDegreeName(qualification.degree)}
                         </p>
                         {qualification.issuer && (
                           <p className="text-sm text-soft-foreground">

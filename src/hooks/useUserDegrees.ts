@@ -11,10 +11,10 @@ export function useUserDegrees({ enabled = true }: { enabled?: boolean } = {}) {
     staleTime: 5 * 60 * 1000,
     enabled,
   });
-  const degreeName = ({ code, system }: UserQualification["degree"]) =>
+  const getDegreeName = ({ code, system }: UserQualification["degree"]) =>
     degrees.data?.find(
       (degree) => degree.code === code && degree.system === system,
     )?.display || code;
 
-  return { ...degrees, degreeName };
+  return { ...degrees, getDegreeName };
 }

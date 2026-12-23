@@ -89,7 +89,7 @@ export const PractitionerSelector = ({
   >(null);
   const [showAllOrgs, setShowAllOrgs] = useState(false);
   const isMobile = useBreakpoints({ default: true, sm: false });
-  const { degreeName } = useUserDegrees({ enabled: open });
+  const { getDegreeName } = useUserDegrees({ enabled: open });
 
   // Fetch root organizations - default to user's departments only
   const { data: organizationsResponse } = useQuery({
@@ -191,7 +191,9 @@ export const PractitionerSelector = ({
   const renderDegrees = (user: UserReadMinimal) =>
     !!user.qualification?.length && (
       <span className="text-xs text-soft-foreground break-words">
-        {user.qualification.map(({ degree }) => degreeName(degree)).join(", ")}
+        {user.qualification
+          .map(({ degree }) => getDegreeName(degree))
+          .join(", ")}
       </span>
     );
 
