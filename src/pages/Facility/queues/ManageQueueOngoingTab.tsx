@@ -496,9 +496,9 @@ function AwaitingRecallTrigger({
     <>
       <div className="flex items-center">
         <Button
-          variant="link"
+          variant="tertiary"
           size="lg"
-          className="underline font-semibold px-1 sm:px-3"
+          className="font-semibold px-1 sm:px-3"
           disabled={count === 0}
           onClick={() => setShowAwaitingRecallDialog(true)}
         >

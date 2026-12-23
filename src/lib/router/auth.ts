@@ -4,6 +4,8 @@ import {
   redirect,
 } from "@tanstack/react-router";
 
+import { LocalStorageKeys } from "@/common/constants";
+
 /**
  * - `loading`: a staff token exists and the current user is not loaded yet.
  * - `user`: a signed-in staff user. This wins over a patient token.
@@ -88,12 +90,29 @@ export function redirectKeepingQuery(
  * Sends the user to the staff sign-in. `redirect` holds the absolute URL,
  * which `AuthUserProvider` opens after a successful sign-in.
  */
-export function redirectToLogin(location: ParsedLocation) {
+export function redirectToLogin(
+  location: ParsedLocation,
+  mode?: "staff" | "patient",
+) {
   const target = window.location.origin + location.href;
+  const search = new URLSearchParams({ redirect: target });
+  if (mode) search.set("mode", mode);
   return redirect({
-    href: `/login?${new URLSearchParams({ redirect: target })}`,
+    href: `/login?${search}`,
     replace: true,
   });
+}
+
+function redirectToSessionExpired(location: ParsedLocation) {
+  const target = window.location.origin + location.href;
+  return redirect({
+    href: `/session-expired?${new URLSearchParams({ redirect: target })}`,
+    replace: true,
+  });
+}
+
+function hasExpiredPatientSignIn() {
+  return !!localStorage.getItem(LocalStorageKeys.patientTokenKey);
 }
 
 /** `_app`: staff pages. */
@@ -103,6 +122,8 @@ export function requireStaff({ context, location }: GuardOptions): AreaContext {
       return {};
     case "user":
       return { area: "app" };
+    case "patient":
+      throw notFound();
     default:
       throw redirectToLogin(location);
   }
@@ -121,7 +142,9 @@ export function requirePatient({
     case "user":
       throw notFound();
     default:
-      throw redirectToLogin(location);
+      throw hasExpiredPatientSignIn()
+        ? redirectToSessionExpired(location)
+        : redirectToLogin(location, "patient");
   }
 }
 
@@ -156,6 +179,22 @@ export function staffOrPublic({ context }: GuardOptions): AreaContext {
   }
 }
 
+export function patientOrPublic({
+  context,
+  location,
+}: GuardOptions): AreaContext {
+  switch (context.auth.status) {
+    case "loading":
+      return {};
+    case "user":
+      throw redirectKeepingQuery("/", location);
+    case "patient":
+      return { area: "patient" };
+    default:
+      return { area: "public" };
+  }
+}
+
 /** Shared URL with a staff page and a patient page (`/patient/:id`). */
 export function staffOrPatient({
   context,
@@ -169,6 +208,8 @@ export function staffOrPatient({
     case "patient":
       return { area: "patient" };
     default:
-      throw redirectToLogin(location);
+      throw hasExpiredPatientSignIn()
+        ? redirectToSessionExpired(location)
+        : redirectToLogin(location);
   }
 }

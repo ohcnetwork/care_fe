@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { navigateToOrganizationPatient } from "tests/organization/patient/helpers";
+import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -8,7 +9,7 @@ test.describe("Patient Encounter Access via Organization", () => {
   test("can view encounter from organization patient encounters tab", async ({
     page,
   }) => {
-    await navigateToOrganizationPatient(page);
+    await navigateToOrganizationPatient(page, getFacilityId());
 
     // Go to Encounters tab
     await page.getByRole("tab", { name: "Encounters" }).click();

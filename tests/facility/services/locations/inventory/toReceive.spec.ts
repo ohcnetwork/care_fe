@@ -1,7 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
 import { openFacilityService } from "tests/facility/services/helpers";
-import { waitForOrderUpdate } from "tests/helper/inventory";
+import {
+  setRequestOrderStatus,
+  waitForOrderUpdate,
+} from "tests/helper/inventory";
+import { chooseAutocompleteOption } from "tests/helper/supply";
 
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -34,36 +38,94 @@ test.describe("Facility To-Receive Orders Inventory Flow", () => {
     isInitialized = true;
   }
 
+  /** The Pharmacy, picked by its exact name in Deliver From. */
+  async function chooseDeliverFrom(page: Page) {
+    await chooseAutocompleteOption(
+      page,
+      page.getByRole("combobox").filter({ hasText: "Select Location" }),
+      "Search location",
+      "Pharmacy",
+    );
+  }
+
+  // An approved request a test leaves behind, abandoned afterwards so it
+  // doesn't stay in the Pharmacy's To Dispatch list.
+  let approvedOrderId: string | undefined;
+
   test.beforeEach(async ({ page }) => {
     await setupInitialData(page);
     // Navigate to the To-Receive Orders Inventory page before each test
     await page.goto(bioChembasePath + "/inventory/internal/receive");
   });
 
+  test.afterEach(async () => {
+    if (approvedOrderId) {
+      await setRequestOrderStatus(
+        getFacilityId(),
+        approvedOrderId,
+        "abandoned",
+      );
+    }
+    approvedOrderId = undefined;
+  });
+
   test("raise new stock request and mark as approved", async ({ page }) => {
     orderName = faker.lorem.words(5);
+    await expect(
+      page.getByText(
+        "These items have been requested from other stores and are pending dispatch.",
+      ),
+    ).toBeVisible();
     await page.getByRole("link", { name: "Raise Stock Request" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill(orderName);
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page.getByRole("option", { name: "Pharmacy" }).click();
+    await chooseDeliverFrom(page);
     await page.getByRole("radio", { name: "Urgent" }).check();
     await page.getByRole("button", { name: "Create" }).click();
     const heading = page.getByRole("heading", { name: orderName });
     await expect(heading).toBeVisible();
+    approvedOrderId = page.url().match(/\/orders\/([0-9a-f-]{36})/)?.[1];
+    expect(approvedOrderId, page.url()).toBeTruthy();
+    const approveButton = page.getByRole("button", {
+      name: /^Mark as Approved/,
+    });
     await page.getByRole("combobox").filter({ hasText: "Add Item" }).click();
     await page.getByRole("option", { name: "Medication" }).click();
     await page.getByRole("option", { name: "Paracetamol" }).click();
     await page.getByRole("spinbutton").fill("5");
+    // A second row can be added and removed before saving; the request
+    // cannot be approved while rows are unsaved.
+    await page.getByRole("combobox").filter({ hasText: "Add Item" }).click();
+    await page.getByRole("option", { name: "Medication" }).click();
+    await page.getByRole("option", { name: "Ibuprofen" }).click();
+    await expect(page.getByRole("spinbutton")).toHaveCount(2);
+    await expect(approveButton).toHaveCount(0);
+    await page
+      .getByRole("row")
+      .filter({ hasText: "Ibuprofen" })
+      .getByRole("button", { name: "Remove" })
+      .click();
+    await expect(page.getByRole("spinbutton")).toHaveCount(1);
     await page.getByRole("button", { name: "Save List" }).click();
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Supply requests created successfully" }),
+    ).toBeVisible();
     let tableRow1 = page.locator("table tbody tr").nth(0);
     await expect(tableRow1).toContainText("Paracetamol");
     await expect(tableRow1).toContainText("5");
-    await waitForOrderUpdate(page, "pending", () =>
-      page.getByRole("button", { name: "Mark as Approved" }).click(),
-    );
+    await expect(tableRow1).toContainText("Active");
+    await expect(page.locator("table tbody tr")).toHaveCount(1);
+    await expect(
+      page.getByText("Review and finalise this request order"),
+    ).toBeVisible();
+    await waitForOrderUpdate(page, "pending", () => approveButton.click());
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Order updated successfully" }),
+    ).toBeVisible();
+    await expect(page.getByText("Pending", { exact: true })).toBeVisible();
     await page.goto(bioChembasePath + "/inventory/internal/receive");
     // verify item appears in table
     const orderRow = page
@@ -77,11 +139,7 @@ test.describe("Facility To-Receive Orders Inventory Flow", () => {
     orderName = faker.lorem.words(5);
     await page.getByRole("link", { name: "Raise Stock Request" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill(orderName);
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page.getByRole("option", { name: "Pharmacy" }).click();
+    await chooseDeliverFrom(page);
     await page.getByRole("radio", { name: "Urgent" }).check();
     await page.getByRole("button", { name: "Create" }).click();
     const heading = page.getByRole("heading", { name: orderName });

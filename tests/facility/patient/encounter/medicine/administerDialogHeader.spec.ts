@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -9,7 +10,7 @@ import { getFacilityId } from "tests/support/facilityId";
 test.use({ storageState: "tests/.auth/user.json" });
 
 // A fixture pharmacy product. An order for a product has no coded medication.
-const PRODUCT_NAME = "Paracetamol";
+const PRODUCT = SEEDED_MEDICINES.paracetamol;
 const PRESCRIBER_USERNAME = "care-fac-admin";
 
 interface UserName {
@@ -60,8 +61,8 @@ test("Administer dialog shows the product name, the prescriber and who recorded 
     await page.goto(`${encounterUrl}/questionnaire/medication_request`);
     await page.getByText("Add Medication").click();
     await page.getByRole("tab", { name: "Product" }).click();
-    await page.getByPlaceholder("Search products").fill(PRODUCT_NAME);
-    await page.getByRole("option", { name: PRODUCT_NAME, exact: true }).click();
+    await page.getByPlaceholder("Search products").fill(PRODUCT.search);
+    await page.getByRole("option", { name: PRODUCT.name }).click();
 
     await page.getByText("eg. 1-0-1").first().click();
     await page.getByPlaceholder("Type eg. 1-0-1").fill("Q1H");
@@ -109,7 +110,7 @@ test("Administer dialog shows the product name, the prescriber and who recorded 
       await administerButton.click();
 
       await expect(
-        dialog.getByRole("heading", { name: PRODUCT_NAME, exact: true }),
+        dialog.getByRole("heading", { name: PRODUCT.name }),
       ).toBeVisible();
       await expect(prescribedLine).toHaveText(prescribedText);
       await expect(lastAdministeredLine).toHaveCount(0);
@@ -133,7 +134,7 @@ test("Administer dialog shows the product name, the prescriber and who recorded 
       await administerButton.click();
 
       await expect(
-        dialog.getByRole("heading", { name: PRODUCT_NAME, exact: true }),
+        dialog.getByRole("heading", { name: PRODUCT.name }),
       ).toBeVisible();
       await expect(lastAdministeredLine).toHaveText(
         new RegExp(

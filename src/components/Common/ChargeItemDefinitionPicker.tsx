@@ -122,9 +122,8 @@ export function ChargeItemDefinitionPicker({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => setCreateDrawerOpen(true)}
-            className="h-9 px-2 w-full"
+            className="px-2 w-full"
             disabled={disabled}
           >
             <Plus className="h-3 w-3 mr-1" />

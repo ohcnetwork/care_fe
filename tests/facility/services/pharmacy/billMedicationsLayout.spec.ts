@@ -7,6 +7,8 @@ import {
   test,
 } from "@playwright/test";
 import { createAccount } from "tests/helper/billing";
+import { SEEDED_MEDICINES, type SeededMedicine } from "tests/helper/inventory";
+import { findSeededMedicine, prescribeViaApi } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
@@ -17,7 +19,7 @@ test.use({ storageState: "tests/.auth/user.json" });
 async function setUpBill(page: Page, request: APIRequestContext) {
   const facilityId = getFacilityId();
   const locationsResponse = await request.get(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
     { headers: getApiHeaders() },
   );
   expect(locationsResponse.ok()).toBe(true);
@@ -47,93 +49,23 @@ async function setUpBill(page: Page, request: APIRequestContext) {
  * auto-selects a lot for, and returns the prescription's id
  */
 async function prescribe(
-  request: APIRequestContext,
   bill: { facilityId: string; patientId: string; encounterId: string },
-  medicine: string,
+  medicine: SeededMedicine,
 ) {
-  const headers = getApiHeaders();
-  const productsResponse = await request.get(
-    `${getApiUrl()}/api/v1/product_knowledge/`,
-    {
-      headers,
-      // include_instance also lists products shared by all facilities
-      params: {
-        facility: bill.facilityId,
-        include_instance: true,
-        name: medicine,
-      },
-    },
-  );
-  expect(productsResponse.ok()).toBe(true);
-  const products = (await productsResponse.json()) as {
-    results: { id: string; name: string }[];
-  };
-  const product = products.results.find((p) => p.name === medicine);
-  expect(product, `The seeded facility must have ${medicine}`).toBeDefined();
-
-  const response = await request.post(
-    `${getApiUrl()}/api/v1/patient/${bill.patientId}/medication/request/upsert/`,
-    {
-      headers,
-      data: {
-        datapoints: [
-          {
-            status: "active",
-            intent: "order",
-            category: "outpatient",
-            priority: "routine",
-            do_not_perform: false,
-            requested_product: product!.id,
-            authored_on: new Date().toISOString(),
-            encounter: bill.encounterId,
-            dosage_instruction: [
-              {
-                as_needed_boolean: false,
-                timing: {
-                  code: {
-                    code: "QD",
-                    system:
-                      "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
-                    display: "Once a day",
-                  },
-                  repeat: {
-                    frequency: 1,
-                    period: 1,
-                    period_unit: "d",
-                    bounds_duration: { value: 1, unit: "d" },
-                  },
-                },
-                dose_and_rate: {
-                  type: "ordered",
-                  dose_quantity: {
-                    value: 1,
-                    unit: {
-                      code: "{tbl}",
-                      system: "http://unitsofmeasure.org",
-                      display: "tablets",
-                    },
-                  },
-                },
-              },
-            ],
-            create_prescription: {
-              status: "active",
-              alternate_identifier: `${bill.encounterId}-${faker.string.uuid()}`,
-            },
-          },
-        ],
-      },
-    },
-  );
-  expect(response.ok(), await response.text()).toBe(true);
-  const [created] = (await response.json()) as {
-    prescription: { id: string };
-  }[];
-  return created.prescription.id;
+  const product = await findSeededMedicine(medicine, bill.facilityId);
+  const { prescriptionId } = await prescribeViaApi({
+    patientId: bill.patientId,
+    encounterId: bill.encounterId,
+    productId: product.id,
+    category: "outpatient",
+    frequency: "QD",
+    bounds: { bounds_duration: { value: "1", unit: "d" } },
+  });
+  return prescriptionId;
 }
 
 /** Picks a medicine in Add Medication and returns the sheet */
-async function pickMedication(page: Page, name: string) {
+async function pickMedication(page: Page, name: string | RegExp) {
   await page
     .getByRole("combobox")
     .filter({ hasText: "Add Medication" })
@@ -233,7 +165,10 @@ test.describe("Bill Medications layout", () => {
     const bill = await setUpBill(page, request);
 
     await test.step("Prescribe Paracetamol, whose stock has a long lot number", async () => {
-      const prescriptionId = await prescribe(request, bill, "Paracetamol");
+      const prescriptionId = await prescribe(
+        bill,
+        SEEDED_MEDICINES.paracetamol,
+      );
       // Without an account, billing a prescription asks to create one first
       await createAccount(bill.facilityId, bill.patientId, {
         name: `Account ${faker.string.alphanumeric(8)}`,
@@ -261,7 +196,10 @@ test.describe("Bill Medications layout", () => {
     });
 
     await test.step("The auto-selected lot stays on one line", async () => {
-      const sheet = await pickMedication(page, "Paracetamol");
+      const sheet = await pickMedication(
+        page,
+        SEEDED_MEDICINES.paracetamol.name,
+      );
       await expectLotToFit(sheet, page, longLot);
       // The lot's quantity box sits beside it, inside the sheet
       await expectToFitInside(sheet.getByRole("spinbutton"), sheet);
@@ -380,7 +318,10 @@ test.describe("Bill Medications layout", () => {
       });
 
       await test.step("The lot picker gives way to the quantity box", async () => {
-        const sheet = await pickMedication(page, "Paracetamol");
+        const sheet = await pickMedication(
+          page,
+          SEEDED_MEDICINES.paracetamol.name,
+        );
         const quantity = sheet.getByRole("spinbutton");
         // The lots are at the end of the sheet, below what a phone shows
         await quantity.scrollIntoViewIfNeeded();
@@ -409,7 +350,8 @@ test.describe("Bill Medications layout", () => {
         (url) => url.pathname === "/api/v1/product_knowledge/",
         (body) => {
           for (const item of body.results ?? []) {
-            if (item.name === "Paracetamol") item.name = longName;
+            if (SEEDED_MEDICINES.paracetamol.name.test(item.name))
+              item.name = longName;
           }
         },
       );

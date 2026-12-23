@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createFacility } from "tests/helper/facilitySeed";
+import { createTestPatient } from "tests/helper/patient";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getEncounterId } from "tests/support/encounterId";
-import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -22,20 +22,19 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 test.describe("Facility Patient Identifier - Display", () => {
-  // Both tests share one identifier created in beforeAll; run them in a single
-  // worker so parallel workers don't race on the same patient's identifiers.
-  test.describe.configure({ mode: "serial" });
-
   let facilityId: string;
   let patientId: string;
   let encounterId: string;
   let displayName: string;
   let value: string;
 
-  test.beforeAll(async () => {
-    facilityId = getFacilityId();
-    patientId = getPatientId();
-    encounterId = getEncounterId();
+  // A facility, patient and encounter of its own: an active identifier config
+  // is offered in its facility's patient search and registration, and the
+  // value shows wherever its patient does.
+  test.beforeAll(async ({ request }) => {
+    facilityId = (await createFacility(request)).id;
+    patientId = await createTestPatient("Facility Identifier");
+    encounterId = await createTestEncounter(facilityId, patientId);
     displayName = `Facility MRN ${faker.string.alphanumeric(6)}`;
     value = faker.string.alphanumeric(10).toUpperCase();
 

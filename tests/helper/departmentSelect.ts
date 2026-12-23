@@ -31,6 +31,17 @@ export async function selectDepartment(
   const control = page
     .getByRole(multiple ? "checkbox" : "radio", { name, exact: true })
     .first();
+  // The matches come 20 at a time, newest first, and more load as the list
+  // scrolls. A short name such as "ENT" is also part of every "Department …"
+  // other specs create, so scroll until the department is listed.
+  await expect(async () => {
+    const rows = page.getByRole("tree").getByRole("treeitem");
+    if ((await control.count()) === 0 && (await rows.count()) > 0) {
+      await rows.last().hover();
+      await page.mouse.wheel(0, 1000);
+    }
+    await expect(control).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
   if (multiple) {
     if (!(await control.isChecked())) await control.click();
     await doneButton(page).click();

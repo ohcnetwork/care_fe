@@ -1,5 +1,14 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { trackQuestionnaireCreateRequests } from "tests/helper/questionnaireV2";
+import {
+  createFacilityQuestionnaireViaApi,
+  isQuestionnaireCreateRequest,
+  questionnaireHeaderBadges,
+  stringQuestion,
+  trackQuestionnaireCreateRequests,
+} from "tests/helper/questionnaireV2";
+import { apiRequest } from "tests/helper/roleUser";
+import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 // The backend's SlugType accepts 5–50 characters. Keep this contract
@@ -74,5 +83,71 @@ test.describe("Questionnaire v2 create form validation", () => {
       await expect(page).toHaveURL(/\/questionnaires\/new$/);
       expect(posts).toHaveLength(0);
     });
+  });
+
+  test("the facility create page is badged Facility and says where questions are added", async ({
+    page,
+  }) => {
+    await page.goto(`/facility/${getFacilityId()}/settings/questionnaires/new`);
+
+    await expect(
+      questionnaireHeaderBadges(page, "Create Questionnaire"),
+    ).toHaveText(["Facility"]);
+    await expect(page.getByText("No questions added yet!")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Save the questionnaire, then use Edit Questions to add questions.",
+      ),
+    ).toBeVisible();
+    // Questions are added later in the editor, so the page offers no way to
+    // add one here.
+    await expect(
+      page.getByRole("button", { name: "Add Question" }),
+    ).toBeHidden();
+  });
+
+  test("a slug already used in the facility is refused, in any letter case, and nothing is created", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const slug = `e2e-taken-${faker.string.alphanumeric(8).toLowerCase()}`;
+    await createFacilityQuestionnaireViaApi({
+      facilityId,
+      title: `QV2 Taken Slug ${slug}`,
+      slug,
+      status: "draft",
+      questions: [stringQuestion("Existing question")],
+    });
+
+    const title = `QV2 Duplicate ${faker.string.alphanumeric(10)}`;
+    await page.goto(`/facility/${facilityId}/settings/questionnaires/new`);
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+    for (const [label, attempt] of [
+      ["The same slug", slug],
+      ["The slug in capitals", slug.toUpperCase()],
+    ] as const) {
+      await test.step(label, async () => {
+        await page.getByRole("textbox", { name: "Slug" }).fill(attempt);
+        const refused = page.waitForResponse((response) =>
+          isQuestionnaireCreateRequest(response.request()),
+        );
+        await page.getByRole("button", { name: "Save Questionnaire" }).click();
+        expect((await refused).status()).toBe(400);
+
+        await expectAndDismissToast(
+          page,
+          "Questionnaire with this slug already exists.",
+        );
+        await expect(page).toHaveURL(/\/questionnaires\/new$/);
+        await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(
+          title,
+        );
+        const created = await apiRequest<{ count: number }>(
+          `/api/v1/questionnaire/?title=${encodeURIComponent(title)}`,
+        );
+        expect(created.count).toBe(0);
+      });
+    }
   });
 });

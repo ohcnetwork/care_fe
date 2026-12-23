@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import type { Locator } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -469,6 +470,97 @@ test.describe("Facility forms and responses", () => {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(390);
+    });
+  });
+
+  test("headers count all and matching submissions; an empty filter offers Clear filters", async ({
+    page,
+    request,
+  }) => {
+    // A facility of this test's own, so the counts are exact.
+    const facility = await createFacility(request);
+    const form = await createFacilityForm(facility.id);
+    const first = await submitFacilityResponse(
+      facility.id,
+      form,
+      `First check ${faker.string.alphanumeric(8)}`,
+    );
+    await submitFacilityResponse(
+      facility.id,
+      form,
+      `Second check ${faker.string.alphanumeric(8)}`,
+    );
+    const responsesPath = `/facility/${facility.id}/settings/responses`;
+    const responsePage = page.locator('[data-cy="facility-responses-page"]');
+    const filters = page.locator('[data-cy="facility-response-filters"]');
+    const rows = responsePage.locator('[data-slot="table-body"] tr');
+    const summary = responsePage.getByRole("status").filter({
+      hasText: /submissions/,
+    });
+    const emptyState = (heading: string) =>
+      responsePage
+        .locator("div")
+        .filter({ has: page.getByRole("heading", { name: heading }) })
+        .filter({ hasNot: filters });
+
+    await test.step("All submissions counts every response", async () => {
+      await page.goto(responsesPath);
+      await expect(rows).toHaveCount(2);
+      await expect(summary).toHaveText(/^All submissions\s*2$/);
+    });
+
+    await test.step("Copy link copies the open response's link", async () => {
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await rows
+        .filter({ hasText: first.answer })
+        .getByRole("button", { name: "View", exact: true })
+        .click();
+      const viewer = page.getByRole("dialog", { name: form.title });
+      await expect(
+        viewer.getByText(first.answer, { exact: true }),
+      ).toBeVisible();
+      await viewer
+        .getByRole("button", { name: "Copy link", exact: true })
+        .click();
+      await expectToast(page, "Response link copied");
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      expect(new URL(copied).searchParams.get("response")).toBe(first.id);
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(viewer).toBeHidden();
+    });
+
+    await test.step("A filter with no match says so and offers Clear filters", async () => {
+      await filters
+        .getByRole("combobox", { name: "Status", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: "Entered in Error", exact: true })
+        .click();
+      await expect(summary).toHaveText(/^Matching submissions\s*0$/);
+      const empty = emptyState("No matching responses");
+      await expect(
+        empty.getByText(
+          "Try a different form, submitter, or status, or clear your filters to see all submissions.",
+        ),
+      ).toBeVisible();
+      await expect(rows).toHaveCount(0);
+      await empty.getByRole("button", { name: "Clear filters" }).click();
+      await expect(summary).toHaveText(/^All submissions\s*2$/);
+      await expect(rows).toHaveCount(2);
+      expect(new URL(page.url()).searchParams.has("status")).toBe(false);
+    });
+
+    await test.step("A page past the end offers Back to first page", async () => {
+      await page.goto(`${responsesPath}?page=99`);
+      const empty = emptyState("No responses found");
+      await expect(
+        empty.getByText("Submitted forms for this facility will appear here."),
+      ).toBeVisible();
+      await empty.getByRole("button", { name: "Back to first page" }).click();
+      await expect(rows).toHaveCount(2);
+      expect(new URL(page.url()).searchParams.has("page")).toBe(false);
     });
   });
 });

@@ -9,6 +9,11 @@ import {
 import { addDays, format } from "date-fns";
 import { setTimeout as delay } from "node:timers/promises";
 
+import {
+  choosePractitioner,
+  createPractitioner,
+  type Practitioner,
+} from "tests/helper/appointments";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { questionBlock } from "tests/helper/questionnaireV2";
@@ -45,10 +50,10 @@ const HOURLY_SESSIONS: Session[] = Array.from({ length: 7 }, (_, index) => ({
 }));
 
 /**
- * Creates a schedule for the current user, three days from now, with one
+ * Creates a schedule for a new practitioner, three days from now, with one
  * availability per session. Each availability has a unique name, which the
- * sheet shows for each appointment. Returns the day, the schedule's name,
- * and the name and a slot of each session.
+ * sheet shows for each appointment. Returns the practitioner, the day, the
+ * schedule's name, and the name and a slot of each session.
  */
 async function createSessions<K extends string>(
   request: APIRequestContext,
@@ -57,11 +62,9 @@ async function createSessions<K extends string>(
   const facilityId = getFacilityId();
   const headers = getApiHeaders();
   const api = getApiUrl();
-  const currentUser = await request.get(`${api}/api/v1/users/getcurrentuser/`, {
-    headers,
-  });
-  expect(currentUser.ok()).toBe(true);
-  const user = (await currentUser.json()) as { id: string };
+  // A practitioner of its own: schedules for the shared admin would add
+  // sessions to the admin's slot picker in every other test.
+  const practitioner = await createPractitioner();
 
   const suffix = faker.string.alphanumeric(8);
   const scheduleName = `Upcoming appointments ${suffix}`;
@@ -78,7 +81,7 @@ async function createSessions<K extends string>(
       data: {
         name: scheduleName,
         resource_type: "practitioner",
-        resource_id: user.id,
+        resource_id: practitioner.id,
         is_public: false,
         valid_from: `${day}T00:00:00`,
         valid_to: `${day}T23:59:59`,
@@ -104,7 +107,11 @@ async function createSessions<K extends string>(
     `${api}/api/v1/facility/${facilityId}/slots/get_slots_for_day/`,
     {
       headers,
-      data: { resource_type: "practitioner", resource_id: user.id, day },
+      data: {
+        resource_type: "practitioner",
+        resource_id: practitioner.id,
+        day,
+      },
     },
   );
   expect(slotsResponse.ok(), await slotsResponse.text()).toBe(true);
@@ -125,7 +132,7 @@ async function createSessions<K extends string>(
     }),
   ) as Record<K, string>;
 
-  return { date, scheduleName, names, slotIds };
+  return { practitioner, date, scheduleName, names, slotIds };
 }
 
 async function bookAppointment(
@@ -154,15 +161,22 @@ async function bookAppointment(
 
 /**
  * Opens the appointment questionnaire on a new encounter of the patient, then
- * its "Select appointment slot" sheet.
+ * its "Select appointment slot" sheet, for the practitioner when given (the
+ * question starts on the signed-in user).
  */
-async function openSlotSheet(page: Page, patientId: string) {
+async function openSlotSheet(
+  page: Page,
+  patientId: string,
+  practitioner?: Practitioner,
+) {
   const facilityId = getFacilityId();
   const encounterId = await createTestEncounter(facilityId, patientId);
   await page.goto(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/appointment`,
   );
-  await questionBlock(page, "Appointment")
+  const question = questionBlock(page, "Appointment");
+  if (practitioner) await choosePractitioner(page, question, practitioner);
+  await question
     .getByRole("button", { name: "Select appointment slot" })
     .click();
 
@@ -250,7 +264,7 @@ test.describe("Appointment question upcoming appointments", () => {
     );
     expect(cancelled.ok(), await cancelled.text()).toBe(true);
 
-    const sheet = await openSlotSheet(page, patientId);
+    const sheet = await openSlotSheet(page, patientId, sessions.practitioner);
     const section = upcomingAppointments(sheet);
     await expect(section).toBeVisible();
 
@@ -285,7 +299,7 @@ test.describe("Appointment question upcoming appointments", () => {
       await bookAppointment(request, slotIds[key], patientId);
     }
 
-    const sheet = await openSlotSheet(page, patientId);
+    const sheet = await openSlotSheet(page, patientId, sessions.practitioner);
     const section = upcomingAppointments(sheet);
     const rows = appointmentRows(section);
 

@@ -71,7 +71,7 @@ export function ValueSetForm({
     exclude: number | null;
   }>({
     include: initialData?.compose.include.length ? 0 : null,
-    exclude: initialData?.compose.exclude.length ? 0 : null,
+    exclude: initialData?.compose.exclude?.length ? 0 : null,
   });
   // The seeded parent always comes from the list's Shared catalogue, which is
   // the only place Customize is offered.

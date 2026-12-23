@@ -97,6 +97,11 @@ export async function mockPatientSearchApis(page: Page) {
           preferences: {},
         },
       });
+    if (
+      pathname ===
+      `/api/v1/facility/${searchFacility.id}/appointments/available_users/`
+    )
+      return route.fulfill({ json: { users: [user] } });
     if (pathname === `/api/v1/facility/${searchFacility.id}/`)
       return route.fulfill({
         json: {

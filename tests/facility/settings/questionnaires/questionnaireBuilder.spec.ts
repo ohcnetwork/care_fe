@@ -62,9 +62,11 @@ test.describe("Questionnaire v2 builder", () => {
         .pressSequentially(faker.lorem.words(3));
     });
 
-    const searchTrigger = page.getByRole("combobox", {
-      name: "Search for observation codes",
-    });
+    // In the Coding tab: the picker's search input, in its popover, has the
+    // same name, and stays in the page while the popover closes.
+    const searchTrigger = page
+      .getByRole("tabpanel", { name: "Coding" })
+      .getByRole("combobox", { name: "Search for observation codes" });
 
     await test.step("Open the Coding tab and the code search", async () => {
       await page.getByRole("tab", { name: "Coding" }).click();

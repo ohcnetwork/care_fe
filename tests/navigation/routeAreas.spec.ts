@@ -55,7 +55,7 @@ test.describe("Route areas", () => {
     test("a patient portal page shows not found in the staff shell", async ({
       page,
     }) => {
-      await page.goto("/nearby_facilities");
+      await page.goto("/patient/visits");
 
       await expect(
         page.getByRole("heading", { name: "Page Not Found" }),
@@ -113,8 +113,12 @@ test.describe("Route areas", () => {
       const booking = `/facility/${facilityId}/appointments/${staffId}`;
       await page.goto(`${booking}/patient-select`);
 
-      await expect(page).toHaveURL(new RegExp(`${booking}/book-appointment$`));
-      await expect(page.getByText("Selected Slot Not Found")).toBeVisible();
+      await expect(page).toHaveURL(
+        new RegExp(`${booking}/book-appointment\\?step=time$`),
+      );
+      await expect(
+        page.getByRole("heading", { name: "Choose a date and time" }),
+      ).toBeVisible();
     });
   });
 });

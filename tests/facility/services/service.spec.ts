@@ -1,8 +1,13 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
+import { createFacility } from "tests/helper/facilitySeed";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
-import { createHealthcareService, toggleSidebar } from "./helpers";
+import {
+  createHealthcareService,
+  openFacilityService,
+  toggleSidebar,
+} from "./helpers";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
@@ -31,13 +36,13 @@ test.describe("Services", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto(servicesUrl);
+    // Other specs' services can push this one off the list's first page.
+    await openFacilityService(page, servicesUrl, serviceName);
   });
 
   test("should switch healthcare service (expanded sidebar)", async ({
     page,
   }) => {
-    await page.getByRole("link", { name: serviceName }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: serviceName, exact: true }),
     ).toBeVisible();
@@ -62,7 +67,6 @@ test.describe("Services", () => {
   test("should switch healthcare service (collapsed sidebar)", async ({
     page,
   }) => {
-    await page.getByRole("link", { name: serviceName }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: serviceName, exact: true }),
     ).toBeVisible();
@@ -116,7 +120,11 @@ test.describe("Services list search", () => {
       .locator(`a[href^="/facility/${facilityId}/services/"]`);
 
   test.beforeAll(async ({ playwright }) => {
-    facilityId = getFacilityId();
+    const request = await playwright.request.newContext();
+    // A facility of its own: the list holds only these services, so other
+    // specs' services never change its pages, and its services never push
+    // other specs' services off theirs.
+    facilityId = (await createFacility(request)).id;
     servicesUrl = `/facility/${facilityId}/services`;
     const prefix = `Search ${faker.string.alphanumeric(8)}`;
     // One more than a page so the unfiltered list always paginates
@@ -125,7 +133,6 @@ test.describe("Services list search", () => {
       (_, i) => `${prefix} ${String(i).padStart(2, "0")}`,
     );
 
-    const request = await playwright.request.newContext();
     const headers = getApiHeaders();
     await Promise.all(
       serviceNames.map(async (name) => {

@@ -1,9 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Request } from "@playwright/test";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -31,8 +30,11 @@ test.describe("Encounter Files Pagination", () => {
     request,
   }) => {
     const facilityId = getFacilityId();
-    const patientId = getPatientId();
-    const encounterId = getEncounterId();
+    // An encounter of its own: the list is newest first, so a file that
+    // another test adds between the two page reads would move a file of
+    // page 1 onto page 2.
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId);
     const namePrefix = `pagination-${faker.string.alphanumeric(8)}`;
 
     // Create more files than one page holds, so that a second page exists.

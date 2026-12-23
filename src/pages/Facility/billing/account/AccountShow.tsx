@@ -393,13 +393,13 @@ function AccountShow({
         <CareIcon icon="l-arrow-left" className="size-4" />
         {t("back")}
       </BackButton>
-      <Card className="rounded-none shadow-none border-none flex flex-col md:flex-row md:justify-between bg-transparent gap-4">
+      <Card className="rounded-none shadow-none border-none flex flex-col md:flex-row md:flex-wrap md:justify-between bg-transparent gap-4">
         <PatientHeader
           patient={account.patient}
           facilityId={facilityId}
-          className="flex-1 p-0 bg-transparent shadow-none"
+          className="min-w-0 p-0 bg-transparent shadow-none md:grow md:basis-auto"
         />
-        <div className="flex gap-2">
+        <div className="flex gap-2 md:ml-auto">
           {isAccountBillableAndActive && (
             <div className="hidden lg:flex gap-2">
               <Button
@@ -581,7 +581,7 @@ function AccountShow({
           <div className="flex items-center gap-2">
             <ButtonLink
               variant="link"
-              className="text-gray-950 underline"
+              className="text-gray-950"
               to="/facility/$facilityId/patient/$patientId/{-$tab}"
               params={{
                 facilityId,
@@ -711,8 +711,8 @@ function AccountShow({
             </Button>
             {canUpdateAccount && (
               <Button
-                variant="link"
-                className="gap-2 underline"
+                variant="tertiary"
+                className="gap-2"
                 disabled={rebalanceMutation.isPending}
                 onClick={() => rebalanceMutation.mutate({})}
               >

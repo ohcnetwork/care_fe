@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, Page, test } from "@playwright/test";
 import { jsPDF } from "jspdf";
+import { readPrintedPages, readPrintedText } from "tests/helper/printPdf";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
@@ -69,31 +70,6 @@ test.describe("Diagnostic report printing", () => {
   let patientId: string;
   let serviceRequestId: string;
   let printUrl: string;
-
-  async function readPrintedPages(page: Page) {
-    const bytes = await page.evaluate(async () => {
-      const src = document.querySelector("iframe")!.src;
-      return Array.from(new Uint8Array(await (await fetch(src)).arrayBuffer()));
-    });
-    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const pdf = await pdfjs.getDocument({ data: new Uint8Array(bytes) })
-      .promise;
-    const pages: string[] = [];
-    for (let number = 1; number <= pdf.numPages; number++) {
-      const content = await (await pdf.getPage(number)).getTextContent();
-      pages.push(
-        content.items
-          .map((item) => ("str" in item ? item.str : ""))
-          .join(" ")
-          .replace(/\s+/g, " "),
-      );
-    }
-    return pages;
-  }
-
-  async function readPrintedText(page: Page) {
-    return (await readPrintedPages(page)).join(" ");
-  }
 
   test.beforeEach(() => {
     patientId = getPatientId();

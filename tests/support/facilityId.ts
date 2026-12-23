@@ -1,6 +1,8 @@
+import { type APIRequestContext, expect } from "@playwright/test";
 import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 
 const META_PATH = path.resolve("tests/.auth/facilityMeta.json");
 let cachedId: string | null = null;
@@ -40,4 +42,15 @@ export function getFacilityId(): string {
       `Invalid facilityMeta.json: ${err instanceof Error ? err.message : err}`,
     );
   }
+}
+
+export async function getFacilityName(
+  request: APIRequestContext,
+): Promise<string> {
+  const response = await request.get(
+    `${getApiUrl()}/api/v1/facility/${getFacilityId()}/`,
+    { headers: getApiHeaders() },
+  );
+  await expect(response).toBeOK();
+  return (await response.json()).name;
 }

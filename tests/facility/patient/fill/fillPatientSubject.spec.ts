@@ -1,6 +1,14 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { questionBlock } from "tests/helper/questionnaireV2";
+import { createTestEncounter } from "tests/helper/encounter";
+import { listObservations, VITAL_CODES } from "tests/helper/observations";
+import { createTestPatient } from "tests/helper/patient";
+import {
+  createQuestionnaireViaApi,
+  questionBlock,
+  stringQuestion,
+  type QuestionDefinition,
+} from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
@@ -112,6 +120,56 @@ test.describe("Patient-subject questionnaire fill", () => {
       await page.waitForURL(
         `**/facility/${facilityId}/patient/${patientId}/updates`,
       );
+    });
+  });
+
+  test("records no observations for a patient-subject response", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    // A patient of its own, with an open encounter the answer could wrongly
+    // be filed against.
+    const patientId = await createTestPatient("Patient Subject");
+    await createTestEncounter(facilityId, patientId);
+    const question = {
+      ...stringQuestion("Resting heart rate"),
+      type: "integer",
+      code: VITAL_CODES.heartRate,
+    } as QuestionDefinition;
+    const suffix = faker.string.alphanumeric(10).toLowerCase();
+    const questionnaire = await createQuestionnaireViaApi({
+      title: `QV2 PtObs ${suffix}`,
+      slug: `qv2-ptobs-${suffix}`,
+      status: "active",
+      subjectType: "patient",
+      questions: [question],
+    });
+
+    await test.step("Save a coded answer about the patient", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/questionnaire/${questionnaire.id}`,
+      );
+      await questionBlock(page, "Resting heart rate")
+        .getByRole("spinbutton")
+        .fill("67");
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expectToast(page, "Questionnaire submitted successfully");
+      await page.waitForURL(
+        `**/facility/${facilityId}/patient/${patientId}/updates`,
+      );
+    });
+
+    await test.step("The response is saved and shows on the patient's Updates", async () => {
+      const response = page
+        .locator('[data-slot="card"]')
+        .filter({ hasText: questionnaire.title });
+      await expect(response).toBeVisible();
+      await expect(response).toContainText("Resting heart rate");
+      await expect(response).toContainText("67");
+    });
+
+    await test.step("The coded answer recorded no observation", async () => {
+      expect(await listObservations(patientId)).toEqual([]);
     });
   });
 });

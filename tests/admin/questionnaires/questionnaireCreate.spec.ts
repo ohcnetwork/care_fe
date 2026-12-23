@@ -5,6 +5,7 @@ import {
   QUESTIONNAIRE_DETAIL_URL,
   adminApiHeaders,
   apiBaseUrl,
+  countQuestionnairesViaApi,
   isQuestionnaireCreateRequest,
   questionnaireStatusRadio,
   questionnaireSubjectTypeRadio,
@@ -32,15 +33,6 @@ async function fetchQuestionnaire(id: string) {
   });
   expect(res.ok).toBe(true);
   return (await res.json()) as Record<string, unknown>;
-}
-
-async function countQuestionnairesTitled(title: string) {
-  const res = await fetch(
-    `${apiBaseUrl()}/api/v1/questionnaire/?${new URLSearchParams({ title })}`,
-    { headers: adminApiHeaders() },
-  );
-  expect(res.ok).toBe(true);
-  return ((await res.json()) as { count: number }).count;
 }
 
 /**
@@ -227,7 +219,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
       await cancel.click();
       await expect(page).toHaveURL(atPath(LIST_PATH));
       expect(posts).toHaveLength(0);
-      expect(await countQuestionnairesTitled(titleText)).toBe(0);
+      expect(await countQuestionnairesViaApi({ title: titleText })).toBe(0);
     });
   });
 

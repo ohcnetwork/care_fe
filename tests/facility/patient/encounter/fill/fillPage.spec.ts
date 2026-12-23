@@ -77,12 +77,13 @@ test.describe("Fill page shell", () => {
     await outline.getByRole("button", { name: /FiO2/ }).click();
     const targetQuestion = questionBlock(page, "FiO2 (%)");
     await expect(targetQuestion).toBeInViewport({ ratio: 1 });
-    await expect(patient).not.toBeInViewport();
+    // The patient should be fixed at the top of the viewport along with the action buttons.
+    await expect(patient).toBeInViewport();
     await expect(save).toBeInViewport();
     await expect(cancel).toBeInViewport();
     await expect(page.getByText(/^Blood Group:?$/)).toBeInViewport();
-    // A jump must land below the pinned actions, not merely somewhere
-    // inside the viewport where the strip could cover the question.
+    // A jump must land below the pinned header, not merely somewhere
+    // inside the viewport where the header could cover the question.
     await expect
       .poll(async () => {
         const [questionBox, saveBox, cancelBox] = await Promise.all([

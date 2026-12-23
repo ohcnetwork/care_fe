@@ -1,48 +1,87 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { format, subDays } from "date-fns";
+import {
+  createChargeItemDefinition,
+  createResourceCategory,
+  listChargeItems,
+} from "tests/helper/billing";
+import {
+  chargeItemRow,
+  expectRowCells,
+  gotoAccountTab,
+  inr,
+  seedPatientAccount,
+} from "tests/helper/chargeItems";
+import { createTestEncounter } from "tests/helper/encounter";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-const MedicationsList = ["Ibuprofen", "Paracetamol", "Amoxicillin"];
-
 test.describe("Charge Item Questionnaire", () => {
-  let randomMedicationsList: string;
-  const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-  const createdDateBefore = format(new Date(), "yyyy-MM-dd");
-
-  test.beforeEach(async ({ page }) => {
+  test("creates a charge item on the patient's account from the encounter", async ({
+    page,
+  }) => {
     const facilityId = getFacilityId();
-    randomMedicationsList = faker.helpers.arrayElement(MedicationsList);
-
-    await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
-    );
-  });
-
-  test("Create a Medication Charge Item", async ({ page }) => {
-    await page.getByRole("link", { name: "View Encounter" }).first().click();
-    // Wait for URL to change and page to be ready
-    await expect(page).toHaveURL(/\/encounter\/.*\/updates/, {
-      timeout: 10000,
+    const stamp = faker.string.alphanumeric(8);
+    const category = await createResourceCategory(facilityId, {
+      title: `E2E Encounter charges ${stamp}`,
+      resourceType: "charge_item_definition",
     });
-    const currentUrl = page.url();
-    const targetUrl = currentUrl.replace(
-      "/updates",
-      "/questionnaire/charge_item",
+    const definition = await createChargeItemDefinition(facilityId, {
+      title: `E2E Nebulisation ${stamp}`,
+      amount: "215",
+      category: category.slug,
+    });
+    const { patientId, account } = await seedPatientAccount(
+      facilityId,
+      "Charge Questionnaire",
     );
+    const encounterId = await createTestEncounter(facilityId, patientId);
 
-    await page.goto(targetUrl);
+    await test.step("Fill the charge item questionnaire", async () => {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/charge_item`,
+      );
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: "Select charge item definition" })
+        .click();
+      await page.getByRole("option", { name: category.title }).click();
+      await page.getByRole("option", { name: definition.title }).click();
+      const row = page.getByRole("row").filter({ hasText: definition.title });
+      await expect(row).toBeVisible();
+      await row.getByRole("spinbutton").fill("2");
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expect(page.getByText("Questionnaire submitted")).toBeVisible();
+    });
 
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select charge item definition" })
-      .click();
-    await page.getByText("Medications").click();
-    await page.getByText(randomMedicationsList).click();
+    await test.step("The account lists the billable charge item", async () => {
+      const items = await listChargeItems(facilityId, account.id);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        title: definition.title,
+        status: "billable",
+      });
+      expect(Number(items[0].quantity)).toBe(2);
+      expect(Number(items[0].total_price)).toBe(430);
+      expect(items[0].charge_item_definition?.slug).toBe(definition.slug);
 
-    await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(page.getByText("Questionnaire submitted")).toBeVisible();
+      const panel = await gotoAccountTab(
+        page,
+        facilityId,
+        account.id,
+        "charge_items",
+      );
+      await expectRowCells(
+        panel.getByRole("table"),
+        chargeItemRow(panel, definition.title),
+        {
+          "Unit Price": inr(215),
+          Quantity: "2.00",
+          Total: inr(430),
+          Status: "Billable",
+        },
+      );
+    });
   });
 });

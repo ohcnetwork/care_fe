@@ -4,7 +4,9 @@ import {
   recordRequestUrls,
   waitForListRequest,
 } from "tests/facility/services/helpers";
+import { createPurchaseOrder } from "tests/helper/inventory";
 import { filterSelectButton } from "tests/helper/searchParams";
+import { createProductKnowledge } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -132,20 +134,22 @@ test.describe("Delivery order form search params", () => {
   test("fills a new delivery from the request order in the URL", async ({
     page,
   }) => {
-    let orderName: string;
+    // A pending purchase order of its own: another test's order could change
+    // status while this one reads it.
+    const { id, name: orderName } = await createPurchaseOrder({
+      status: "pending",
+      items: [
+        {
+          productKnowledgeId: (await createProductKnowledge()).id,
+          quantity: 1,
+        },
+      ],
+    });
 
     await test.step("Open a pending purchase order", async () => {
-      await page.goto(`${pharmacyPath}/inventory/external/orders/outgoing`);
-      const pendingOrder = page
-        .getByRole("row")
-        .filter({ hasText: "Pending" })
-        .first();
-      await expect(pendingOrder).toBeVisible();
-      orderName = (await pendingOrder
-        .getByRole("cell")
-        .first()
-        .textContent())!.trim();
-      await pendingOrder.getByRole("link", { name: "See Details" }).click();
+      await page.goto(
+        `${pharmacyPath}/inventory/external/orders/outgoing/${id}`,
+      );
       await expect(
         page.getByRole("heading", { name: orderName, exact: true }),
       ).toBeVisible();

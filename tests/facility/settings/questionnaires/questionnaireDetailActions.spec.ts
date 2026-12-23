@@ -5,8 +5,13 @@ import {
   KITCHEN_SINK_FACILITY_SLUG,
   createQuestionnaire,
   getQuestionnaireIdBySlug,
+  loadQuestionnaireListPage,
   openQuestionBuilder,
+  questionnaireHeaderBadges,
+  questionnaireStatusRadio,
+  selectQuestionnaireStatusTab,
 } from "tests/helper/questionnaireV2";
+import { withSearch } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -151,32 +156,75 @@ test.describe("Questionnaire v2 detail page actions", () => {
     ).toBeHidden();
   });
 
-  test("status changes from the detail sidebar and persists", async ({
+  test("retiring on the facility page saves only after a change and moves it to the Retired tab", async ({
     page,
   }) => {
-    const title = `QV2 Status ${Date.now()}`;
+    const facilityId = getFacilityId();
+    const listPath = `/facility/${facilityId}/settings/questionnaires`;
+    const title = `QV2 Retire ${faker.string.alphanumeric(10)}`;
+    const save = page.getByRole("button", { name: "Save Questionnaire" });
     let detailUrl = "";
 
-    await test.step("Create an active questionnaire", async () => {
+    await test.step("Create an active facility questionnaire", async () => {
       detailUrl = await createQuestionnaire(page, {
-        basePath: "/admin/questionnaires",
+        basePath: listPath,
         title,
+        status: "Active",
       });
+      await expect(questionnaireHeaderBadges(page, title)).toHaveText([
+        "Facility",
+        "Active",
+        "v1",
+      ]);
     });
 
-    const statusGroup = page.getByRole("radiogroup", { name: "Status" });
+    await test.step("Save stays disabled until the status really changes", async () => {
+      await expect(save).toBeDisabled();
+      await questionnaireStatusRadio(page, "Retired").click();
+      await expect(save).toBeEnabled();
+      await questionnaireStatusRadio(page, "Active").click();
+      await expect(save).toBeDisabled();
+    });
 
-    await test.step("Switch status to Retired and save", async () => {
-      await statusGroup.getByRole("radio", { name: "Retired" }).click();
-      await page.getByRole("button", { name: "Save Questionnaire" }).click();
+    await test.step("Retire it and save", async () => {
+      await questionnaireStatusRadio(page, "Retired").click();
+      await save.click();
       await expectToast(page, "Questionnaire updated successfully");
+      await expect(questionnaireHeaderBadges(page, title)).toHaveText([
+        "Facility",
+        "Retired",
+        "v1",
+      ]);
+      await expect(save).toBeDisabled();
     });
 
     await test.step("The status survives a reload", async () => {
       await page.goto(detailUrl);
-      await expect(
-        statusGroup.getByRole("radio", { name: "Retired" }),
-      ).toHaveAttribute("aria-checked", "true");
+      await expect(questionnaireStatusRadio(page, "Retired")).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await expect(questionnaireHeaderBadges(page, title)).toHaveText([
+        "Facility",
+        "Retired",
+        "v1",
+      ]);
+    });
+
+    await test.step("The facility list shows it under Retired, not Active", async () => {
+      const active = await loadQuestionnaireListPage(
+        page,
+        () => page.goto(withSearch(listPath, { search: title })),
+        { title, status: "active" },
+      );
+      expect(active.titles).toEqual([]);
+      await expect(page.getByText("No questionnaires found")).toBeVisible();
+      const retired = await loadQuestionnaireListPage(
+        page,
+        () => selectQuestionnaireStatusTab(page, "Retired"),
+        { title, status: "retired" },
+      );
+      expect(retired.titles).toEqual([title]);
     });
   });
 });

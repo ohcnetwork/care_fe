@@ -1,5 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import {
+  expectSignInRefused,
+  expectSignInSucceeds,
+  newStrongPassword,
+} from "tests/helper/accountSecurity";
 import { expectToast } from "tests/helper/ui";
 import {
   createDisposableUserViaUi,
@@ -44,6 +49,7 @@ test.describe("OTP password reset", () => {
     const user = await withAdminPage(browser, (page) =>
       createDisposableUserViaUi(page),
     );
+    const newPassword = newStrongPassword();
 
     const page = await browser.newPage();
 
@@ -56,10 +62,10 @@ test.describe("OTP password reset", () => {
       );
     });
 
-    await test.step("Confirm with OTP and same password", async () => {
+    await test.step("Confirm with OTP and a new password", async () => {
       await fillOtp(page, LOCAL_OTP);
-      await page.getByPlaceholder(/new password/i).fill(user.password);
-      await page.getByPlaceholder(/confirm password/i).fill(user.password);
+      await page.getByPlaceholder(/new password/i).fill(newPassword);
+      await page.getByPlaceholder(/confirm password/i).fill(newPassword);
       await page.getByRole("button", { name: /^reset password$/i }).click();
       await expectToast(page, /password reset successfully/i);
     });
@@ -75,6 +81,14 @@ test.describe("OTP password reset", () => {
     });
 
     await page.close();
+
+    await test.step("The new password signs in and the old one is refused", async () => {
+      await expectSignInSucceeds(browser, {
+        username: user.username,
+        password: newPassword,
+      });
+      await expectSignInRefused(browser, user);
+    });
   });
 
   test("shows error for invalid OTP", async ({ browser }) => {

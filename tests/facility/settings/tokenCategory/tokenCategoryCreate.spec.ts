@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 
+import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.describe("Token Category Create - Permission Tests", () => {
@@ -74,13 +75,17 @@ test.describe("Token Category Create - Permission Tests", () => {
       await sheet
         .getByRole("textbox", { name: "Name" })
         .fill(tokenCategoryName);
-      await sheet.getByRole("textbox", { name: "Shorthand" }).fill(shorthand);
+      // The shorthand takes at most 5 characters: a sixth is not typed.
+      const shorthandField = sheet.getByRole("textbox", { name: "Shorthand" });
+      await shorthandField.pressSequentially(`${shorthand}X`);
+      await expect(shorthandField).toHaveValue(shorthand);
       await expect(sheet).toContainText(
         `Tokens will be issued as ${shorthand}-001`,
       );
       await sheet.getByRole("button", { name: "Create" }).click();
 
       await expect(sheet).toBeHidden();
+      await expectToast(page, "Token category created successfully.");
       await expect(page).toHaveURL(
         /\/facility\/[^/]+\/settings\/token_category$/,
       );
@@ -94,6 +99,9 @@ test.describe("Token Category Create - Permission Tests", () => {
         .filter({ hasText: tokenCategoryName });
       await expect(createdItem).toBeVisible();
       await expect(createdItem).toContainText(shorthand);
+      await expect(
+        createdItem.getByText(`Tokens issued as ${shorthand}-001`),
+      ).toBeVisible();
     });
 
     test("Admin sees no results when searching for non-existent token category", async ({
@@ -164,13 +172,13 @@ test.describe("Token Category Create - Permission Tests", () => {
       // Step 1: Navigate directly to token category page
       await page.goto(`/facility/${facilityId}/settings/token_category`);
 
+      // A nurse can list the token categories, but not add one.
       await expect(
-        page
-          .getByRole("heading", { name: "Token Categories" })
-          .or(
-            page.getByText("Access Denied to Token Category", { exact: true }),
-          ),
+        page.getByRole("heading", { name: "Token Categories" }),
       ).toBeVisible();
+      await expect(
+        page.getByText("Access Denied to Token Category", { exact: true }),
+      ).toHaveCount(0);
       await expect(page).toHaveURL(
         /\/facility\/[^/]+\/settings\/token_category/,
       );

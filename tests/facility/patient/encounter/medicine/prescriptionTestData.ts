@@ -1,11 +1,3 @@
-export const medicineNames = [
-  "Aspirin",
-  "Ibuprofen",
-  "Paracetamol",
-  "Amoxicillin",
-  "Metformin",
-];
-
 export const frequencies = [
   { input: "1-0-1", display: "1-0-1 (Twice a day)" },
   { input: "1-1-1", display: "1-1-1 (Thrice a day)" },

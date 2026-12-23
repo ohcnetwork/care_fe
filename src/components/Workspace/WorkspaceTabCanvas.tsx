@@ -196,7 +196,8 @@ export function WorkspaceTabCanvas({
                 <div className="space-y-3">
                   {column.widgets.map((widget, widgetIndex) => {
                     const title =
-                      widget.title ?? workspaceWidgetLabel(widget.type, t);
+                      widget.title ??
+                      workspaceWidgetLabel(widget.type, plugins, t);
                     const metadata = CORE_WIDGET_CATALOG.find(
                       (item) => item.type === widget.type,
                     );

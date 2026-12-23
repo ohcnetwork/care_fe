@@ -1,5 +1,26 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  categoryUrl,
+  createChargeItemCategory,
+  definitionRow,
+  findChargeItemDefinitions,
+  getChargeItemDefinition,
+  openCategory,
+} from "tests/facility/settings/chargeItemDefinition/chargeItemDefinition";
+import {
+  applyChargeItemDefinitions,
+  chargeItemRow,
+  gotoAccountTab,
+  openChargeItemMenu,
+  seedPatientAccount,
+} from "tests/helper/chargeItems";
+import { getFieldErrorMessage } from "tests/helper/error";
+import {
+  expectToast,
+  getCardByTitle,
+  selectFromFilterSelect,
+} from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -285,5 +306,234 @@ test.describe("Charge Item Definition Creation", () => {
     await expect(
       page.getByText("Patient Age is in range 60 to 120 years"),
     ).toBeVisible();
+  });
+});
+
+/**
+ * Create specs that need a category of their own: the definitions they make
+ * are the only ones in it, so the list shows exactly what they saved.
+ * Docs: flows/definitions/charge-item-definition/create-charge-item-definition.mdx.
+ */
+test.describe("Charge Item Definition Creation in a new category", () => {
+  const facilityId = getFacilityId();
+
+  /** Opens the create form of a new category; returns the category. */
+  async function openCreateForm(page: Page) {
+    const category = await createChargeItemCategory(facilityId);
+    await openCategory(page, facilityId, category.slug);
+    await page.getByRole("button", { name: "Add Definition" }).click();
+    await expect(page).toHaveURL(
+      `${categoryUrl(facilityId, category.slug)}/new`,
+    );
+    return category;
+  }
+
+  async function fillRequired(
+    page: Page,
+    {
+      title,
+      slug,
+      basePrice,
+    }: { title: string; slug?: string; basePrice: string },
+  ) {
+    await page.getByRole("textbox", { name: /title/i }).fill(title);
+    if (slug) await page.getByRole("textbox", { name: /slug/i }).fill(slug);
+    await page.getByRole("textbox", { name: /base price/i }).fill(basePrice);
+  }
+
+  test("a Draft is hidden by default; a non-http URI and a duplicate slug are refused", async ({
+    page,
+  }) => {
+    const title = `E2E Draft CID ${faker.string.alphanumeric(8)}`;
+    const slug = expectedSlug(title);
+    const category = await openCreateForm(page);
+
+    await test.step("A URI without http(s) is refused", async () => {
+      await fillRequired(page, { title, basePrice: "120" });
+      await page.getByRole("combobox", { name: "Status" }).click();
+      await page.getByRole("option", { name: "Draft", exact: true }).click();
+      const uri = page.getByRole("textbox", { name: /uri/i });
+      await uri.fill("ftp://example.com/fee");
+      await page.getByRole("button", { name: /create/i }).click();
+      await expect(getFieldErrorMessage(uri)).toHaveText(
+        "Please enter a valid URL",
+      );
+      await expect(page).toHaveURL(/\/new$/);
+      await uri.fill("https://example.com/fee");
+      await page.getByRole("button", { name: /create/i }).click();
+      await expectToast(page, "Charge item definition created successfully");
+    });
+
+    await test.step("The category's default list hides the Draft; Status = Draft shows it", async () => {
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/charge_item_definitions/categories/${category.slug}(\\?|$)`,
+        ),
+      );
+      await expect(page.getByText("No charge items found")).toBeVisible();
+      await selectFromFilterSelect(page, /status/i, "^draft$");
+      const row = definitionRow(page, title);
+      await expect(row).toBeVisible();
+      await expect(row.getByText("Draft", { exact: true })).toBeVisible();
+    });
+
+    await test.step("The same slug is refused for another definition", async () => {
+      const otherTitle = `E2E Duplicate CID ${faker.string.alphanumeric(8)}`;
+      await page.getByRole("button", { name: "Add Definition" }).click();
+      await fillRequired(page, { title: otherTitle, slug, basePrice: "50" });
+      await page.getByRole("button", { name: /create/i }).click();
+      await expectToast(
+        page,
+        "Charge Item Definition with this slug already exists.",
+      );
+      await expect(page).toHaveURL(/\/new$/);
+      expect(await findChargeItemDefinitions(facilityId, otherTitle)).toEqual(
+        [],
+      );
+      expect(await findChargeItemDefinitions(facilityId, title)).toHaveLength(
+        1,
+      );
+    });
+  });
+
+  test("a single-rate tax is a checkbox, and switching a discount back to global drops its conditions", async ({
+    page,
+  }) => {
+    const title = `E2E Taxed CID ${faker.string.alphanumeric(8)}`;
+    await openCreateForm(page);
+    await fillRequired(page, { title, basePrice: "100" });
+
+    await test.step("GST @ 0 is picked with a checkbox", async () => {
+      await page
+        .locator("div")
+        .filter({ hasText: /^Add tax$/ })
+        .first()
+        .click();
+      const picker = page.getByRole("dialog");
+      await picker
+        .getByRole("textbox", { name: "Search for tax code" })
+        .fill("GST @ 0");
+      await expect(picker.getByRole("radio")).toHaveCount(0);
+      await picker.getByRole("checkbox").click();
+      await picker.getByRole("button", { name: "Done" }).click();
+      await expect(page.getByText("GST @ 0.00%")).toBeVisible();
+    });
+
+    await test.step("A discount's conditions go when it is switched back to the global value", async () => {
+      await page
+        .locator("div")
+        .filter({ hasText: /^Add Discount$/ })
+        .first()
+        .click();
+      await page.getByRole("dialog").getByRole("checkbox").first().click();
+      await page.getByRole("button", { name: "Done" }).click();
+      const globalSwitch = page.getByRole("switch", {
+        name: "Use facility global value",
+      });
+      await expect(globalSwitch).toBeChecked();
+      await globalSwitch.click();
+      await expect(page.getByText("Override with local value")).toBeVisible();
+      await page.getByRole("button", { name: "Add Condition" }).click();
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: /^Metric|Encounter/ })
+        .click();
+      await page.getByRole("option", { name: "Patient Age" }).click();
+      await page.getByRole("combobox").filter({ hasText: "In range" }).click();
+      await page.getByRole("option", { name: "In range" }).click();
+      await page.getByPlaceholder("Min").fill("60");
+      await page.getByPlaceholder("Max").fill("120");
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(
+        page.getByText("Patient Age is in range 60 to 120 years"),
+      ).toBeVisible();
+
+      await globalSwitch.click();
+      await expect(globalSwitch).toBeChecked();
+      await expect(
+        page.getByText("Patient Age is in range 60 to 120 years"),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Add Condition" }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("The saved definition has the tax and the discount, without conditions", async () => {
+      await page.getByRole("button", { name: /create/i }).click();
+      await expectToast(page, "Charge item definition created successfully");
+      await definitionRow(page, title)
+        .getByRole("link", { name: "View" })
+        .click();
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      const prices = getCardByTitle(page, "Price Components");
+      await expect(prices.getByText("GST", { exact: true })).toBeVisible();
+      await expect(prices.getByText("Old Age Discount")).toBeVisible();
+      await expect(prices.getByText(/Patient Age/)).toHaveCount(0);
+
+      const [saved] = await findChargeItemDefinitions(facilityId, title);
+      const definition = await getChargeItemDefinition(facilityId, saved.slug);
+      const discount = definition.price_components.find(
+        (component) => component.monetary_component_type === "discount",
+      ) as { conditions?: unknown[]; global_component?: boolean };
+      expect(discount.global_component).toBe(true);
+      expect(discount.conditions ?? []).toEqual([]);
+      expect(
+        definition.price_components.some(
+          (component) =>
+            component.monetary_component_type === "tax" &&
+            component.code?.code === "gst",
+        ),
+      ).toBe(true);
+    });
+  });
+
+  test("Can Edit Charge Item off is saved, shown, and locks the price of its charge items", async ({
+    page,
+  }) => {
+    const title = `E2E Locked CID ${faker.string.alphanumeric(8)}`;
+    await openCreateForm(page);
+    await fillRequired(page, { title, basePrice: "80" });
+    const canEdit = page.getByRole("checkbox", {
+      name: "Can Edit Charge Item",
+    });
+    await expect(canEdit).toBeChecked();
+    await canEdit.click();
+    await expect(canEdit).not.toBeChecked();
+    await page.getByRole("button", { name: /create/i }).click();
+    await expectToast(page, "Charge item definition created successfully");
+
+    await definitionRow(page, title)
+      .getByRole("link", { name: "View" })
+      .click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    const details = getCardByTitle(page, "Details");
+    await expect(details.getByText("Can Edit Charge Item")).toBeVisible();
+    await expect(details.getByText("No", { exact: true })).toBeVisible();
+
+    const [saved] = await findChargeItemDefinitions(facilityId, title);
+    expect(
+      (await getChargeItemDefinition(facilityId, saved.slug))
+        .can_edit_charge_item,
+    ).toBe(false);
+    const { patientId, account } = await seedPatientAccount(
+      facilityId,
+      "Locked CID",
+    );
+    await applyChargeItemDefinitions(facilityId, [
+      { definitionSlug: saved.slug, accountId: account.id, patientId },
+    ]);
+    const panel = await gotoAccountTab(
+      page,
+      facilityId,
+      account.id,
+      "charge_items",
+    );
+    const menu = await openChargeItemMenu(page, chargeItemRow(panel, title));
+    await menu.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Charge Item" });
+    await expect(dialog).toBeVisible();
+    const row = chargeItemRow(dialog, title);
+    await expect(row.getByRole("textbox")).toBeDisabled();
+    await expect(row.getByRole("spinbutton")).toBeDisabled();
   });
 });

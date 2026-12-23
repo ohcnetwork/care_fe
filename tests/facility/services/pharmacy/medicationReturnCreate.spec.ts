@@ -1,9 +1,9 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
+import { createAccount } from "tests/helper/billing";
 import { getFieldErrorMessage } from "tests/helper/error";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
-import { getPatientId } from "tests/support/patientId";
+import { createPharmacyPatient } from "./pharmacySetup";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -11,20 +11,17 @@ test.describe("Medication return create", () => {
   test("should reject whitespace-only input in required text fields", async ({
     page,
   }) => {
-    const response = await page.request.get(
-      `${getApiUrl()}/api/v1/patient/${getPatientId()}/`,
-      { headers: getApiHeaders() },
-    );
-    await expect(response).toBeOK();
-    const patient: {
-      name: string;
-      phone_number: string;
-      year_of_birth: number;
-    } = await response.json();
+    // A patient of its own with an open account. For a patient without one
+    // (the shared fixture patient's account need not be open), the sheet
+    // covers the form with the "No active account found" warning.
+    const patient = await createPharmacyPatient();
+    await createAccount(patient.facilityId, patient.id, {
+      name: `E2E Return account ${faker.string.alphanumeric(8)}`,
+    });
 
     const pharmacyPath = await openServiceLocation(
       page,
-      getFacilityId(),
+      patient.facilityId,
       "Main Pharmacy",
       "Pharmacy",
     );
@@ -39,7 +36,7 @@ test.describe("Medication return create", () => {
     await test.step("Select the patient", async () => {
       await sheet
         .getByRole("combobox", { name: "Select Patient", exact: true })
-        .pressSequentially(patient.phone_number.replace(/^\+91/, ""), {
+        .pressSequentially(patient.phoneNumber.replace(/^\+91/, ""), {
           delay: 50,
         });
       await page.getByRole("option", { name: patient.name }).click();
@@ -47,7 +44,7 @@ test.describe("Medication return create", () => {
       // A phone search finds a partial record: confirm the year of birth.
       await page
         .getByRole("textbox", { name: /year of birth/i })
-        .fill(String(patient.year_of_birth));
+        .fill(String(patient.yearOfBirth));
       await page.getByRole("button", { name: "Verify" }).click();
     });
 

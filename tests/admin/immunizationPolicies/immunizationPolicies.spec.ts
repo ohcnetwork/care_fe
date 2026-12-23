@@ -106,19 +106,24 @@ async function selectCode(
   group: Locator,
   kind: "vaccine" | "disease" = "vaccine",
 ) {
-  await group
+  const picker = group
     .getByRole("combobox", {
       name: kind === "vaccine" ? "Add vaccine code" : "Add target disease",
       exact: true,
     })
-    .first()
-    .click();
+    .first();
+  await picker.click();
   // routeTerminology serves no starred or recent codes, so the picker's only
   // options are its search results.
   await page
     .getByRole("option")
     .filter({ hasText: kind === "vaccine" ? vaccine.display : disease.display })
     .click();
+  // The popup holds on to focus while it closes: Base UI pulls focus back to
+  // it a frame after the chosen option goes, and hands it to the picker once
+  // the popup unmounts. A fill before then can type into the popup instead
+  // of its field, so wait for the picker to have focus.
+  await expect(picker).toBeFocused();
 }
 
 function isPolicyWrite(request: Request, method: string, id = "") {

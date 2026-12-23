@@ -300,7 +300,7 @@ const TokenCard = ({
             <div className="pt-3 mx-4 flex gap-2 justify-between print:hidden">
               <Button
                 variant="link"
-                className="underline font-semibold text-base capitalize text-gray-950"
+                className="font-semibold text-base capitalize text-gray-950"
               >
                 <HrefLink
                   href={`/facility/${appointment.facility.id}/${resourceTypeToResourcePathSlug[appointment.resource_type]}/${appointment.resource.id}/queues/${appointment.token?.queue.id}`}

@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 
+import { createPractitioner } from "tests/helper/appointments";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -112,10 +113,16 @@ test.describe("Queue board search params", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    const queueName = faker.lorem.words(3);
+    const queueName = `${faker.lorem.words(3)} ${faker.string.alphanumeric(6)}`;
+    // A practitioner of its own: the first queue of a day becomes the
+    // practitioner's primary queue, where the shared admin's walk-in tokens
+    // of the day would go.
+    const practitioner = await createPractitioner();
 
     await test.step("Create a queue for today and open its board", async () => {
-      await page.goto(`/facility/${facilityId}/queues`);
+      await page.goto(
+        `/facility/${facilityId}/queues?resource_id=${practitioner.id}`,
+      );
       await page.getByRole("button", { name: /create queue/i }).click();
       await page.getByRole("textbox", { name: /queue name/i }).fill(queueName);
       await page.getByRole("button", { name: /create queue/i }).click();

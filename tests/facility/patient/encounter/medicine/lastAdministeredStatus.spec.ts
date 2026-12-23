@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -9,7 +10,7 @@ import { getFacilityId } from "tests/support/facilityId";
 test.use({ storageState: "tests/.auth/user.json" });
 
 // A fixture pharmacy product.
-const PRODUCT_NAME = "Paracetamol";
+const PRODUCT = SEEDED_MEDICINES.paracetamol;
 
 // A dose on the chart is a button named by its time, such as "9:41 AM".
 const DOSE_TIME = /^\d{1,2}:\d{2} [AP]M$/;
@@ -25,9 +26,7 @@ async function openAdministrationChart(page: Page, encounterUrl: string) {
 async function openAdministerDialog(page: Page) {
   await page.getByRole("button", { name: "Administer", exact: true }).click();
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("heading", { name: PRODUCT_NAME, exact: true }),
+    page.getByRole("dialog").getByRole("heading", { name: PRODUCT.name }),
   ).toBeVisible();
 }
 
@@ -86,8 +85,8 @@ test("Last administered counts completed and in-progress doses, and the chart sh
     await page.goto(`${encounterUrl}/questionnaire/medication_request`);
     await page.getByText("Add Medication").click();
     await page.getByRole("tab", { name: "Product" }).click();
-    await page.getByPlaceholder("Search products").fill(PRODUCT_NAME);
-    await page.getByRole("option", { name: PRODUCT_NAME, exact: true }).click();
+    await page.getByPlaceholder("Search products").fill(PRODUCT.search);
+    await page.getByRole("option", { name: PRODUCT.name }).click();
 
     await page.getByText("eg. 1-0-1").first().click();
     await page.getByPlaceholder("Type eg. 1-0-1").fill("Q1H");

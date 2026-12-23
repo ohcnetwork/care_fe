@@ -20,6 +20,7 @@ import {
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
+import { cn } from "@/lib/utils";
 import {
   tokenEncounterMutationKey,
   useOpenTokenEncounter,
@@ -41,6 +42,7 @@ import {
   TokenSubQueueStatus,
 } from "@/types/tokens/tokenSubQueue/tokenSubQueue";
 import tokenSubQueueApi from "@/types/tokens/tokenSubQueue/tokenSubQueueApi";
+import { callBatchRequest } from "@/Utils/request/batch";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { QueryParams } from "@/Utils/request/types";
@@ -52,13 +54,19 @@ import { dateQueryString } from "@/Utils/utils";
  * token already called to that service point goes first, else the oldest
  * waiting token (of the category the queue board set for the service point).
  * A token without a service point picks one.
+ *
+ * With `recall`, it shows instead while the token is in service or awaiting
+ * recall (the encounter is still open). A token in service moves to awaiting
+ * recall in the same atomic request that serves the next patient.
  */
 export function CallNextTokenAction({
   appointment,
   asMenuItem = false,
+  recall = false,
 }: {
   appointment: AppointmentRead;
   asMenuItem?: boolean;
+  recall?: boolean;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -81,15 +89,20 @@ export function CallNextTokenAction({
   const { token } = appointment;
   const facilityId = appointment.facility.id;
   const queueId = token?.queue.id ?? "";
-  // The token is done: served, or out of the queue (cancelled, entered in
-  // error) with its appointment closed.
+  // Without `recall`, the token is done: served, or out of the queue
+  // (cancelled, entered in error) with its appointment closed.
   const enabled =
     !!token &&
     canWriteToken &&
-    (token.status === TokenStatus.FULFILLED ||
-      (!TokenActiveStatuses.includes(token.status) &&
-        AppointmentFinalStatuses.includes(appointment.status))) &&
+    (recall
+      ? [TokenStatus.IN_PROGRESS, TokenStatus.UNFULFILLED].includes(
+          token.status,
+        )
+      : token.status === TokenStatus.FULFILLED ||
+        (!TokenActiveStatuses.includes(token.status) &&
+          AppointmentFinalStatuses.includes(appointment.status))) &&
     token.queue.date === dateQueryString(new Date());
+  const recallsToken = recall && token?.status === TokenStatus.IN_PROGRESS;
 
   const { data: subQueues } = useQuery({
     queryKey: [
@@ -154,13 +167,52 @@ export function CallNextTokenAction({
         (await listNextTokens({ sub_queue: servicePoint.id })).results[0] ??
         (await listNextTokens(waitingParams(servicePoint.id))).results[0];
       if (!next) return null;
-      return mutate(tokenApi.update, {
-        pathParams: { facility_id: facilityId, queue_id: queueId, id: next.id },
-      })({
+      const serveNext = {
         status: TokenStatus.IN_PROGRESS,
         note: next.note,
         sub_queue: servicePoint.id,
-      });
+      };
+      if (!recall) {
+        return mutate(tokenApi.update, {
+          pathParams: {
+            facility_id: facilityId,
+            queue_id: queueId,
+            id: next.id,
+          },
+        })(serveNext);
+      }
+      // Both tokens move, or neither does.
+      await callBatchRequest([
+        ...(recallsToken && token
+          ? [
+              {
+                api: tokenApi.update,
+                referenceId: "recall-token",
+                pathParams: {
+                  facility_id: facilityId,
+                  queue_id: queueId,
+                  id: token.id,
+                },
+                body: {
+                  status: TokenStatus.UNFULFILLED,
+                  note: token.note,
+                  sub_queue: null,
+                },
+              },
+            ]
+          : []),
+        {
+          api: tokenApi.update,
+          referenceId: "serve-next-token",
+          pathParams: {
+            facility_id: facilityId,
+            queue_id: queueId,
+            id: next.id,
+          },
+          body: serveNext,
+        },
+      ]);
+      return next;
     },
     onSuccess: (next, servicePoint) => {
       queryClient.invalidateQueries({ queryKey: ["tokens", queueId] });
@@ -196,7 +248,7 @@ export function CallNextTokenAction({
     <span
       className={
         asMenuItem
-          ? "ml-auto text-xs text-gray-500"
+          ? "ml-auto shrink-0 text-xs whitespace-nowrap text-gray-500"
           : "text-xs font-normal opacity-80"
       }
     >
@@ -218,25 +270,41 @@ export function CallNextTokenAction({
   );
 
   if (asMenuItem) {
+    const itemClassName = cn(
+      "min-h-11 gap-2 px-3 py-2",
+      recallsToken && "items-start",
+    );
+    const itemContent = (
+      <>
+        <Megaphone
+          className={cn(recallsToken && "mt-0.5")}
+          aria-hidden="true"
+        />
+        {recallsToken ? (
+          <div className="min-w-0">
+            <div className="font-medium">{t("call_next_patient")}</div>
+            <div className="text-xs text-gray-500">
+              {t("call_next_patient_recall_description")}
+            </div>
+          </div>
+        ) : (
+          t("call_next_patient")
+        )}
+        {count}
+      </>
+    );
     return servicePoint ? (
       <DropdownMenuItem
-        className="min-h-11 gap-2 px-3 py-2"
+        className={itemClassName}
         onSelect={() => callNext(servicePoint)}
         disabled={disabled}
       >
-        <Megaphone aria-hidden="true" />
-        {t("call_next_patient")}
-        {count}
+        {itemContent}
       </DropdownMenuItem>
     ) : (
       <DropdownMenuSub>
-        <DropdownMenuSubTrigger
-          className="min-h-11 gap-2 px-3 py-2"
-          disabled={disabled}
-        >
-          <Megaphone aria-hidden="true" />
-          {t("call_next_patient")}
-          {count}
+        <DropdownMenuSubTrigger className={itemClassName} disabled={disabled}>
+          {itemContent}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent>{servicePointItems}</DropdownMenuSubContent>
       </DropdownMenuSub>

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
+import { createPractitioner } from "tests/helper/appointments";
+import { createTestAppointment } from "tests/helper/scheduling";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -18,19 +18,12 @@ test.describe("Appointment page search params", () => {
   let appointmentPath: string;
 
   test.beforeEach(async ({ request }) => {
-    const facilityId = getFacilityId();
-    const appointments = await request.get(
-      `${getApiUrl()}/api/v1/facility/${facilityId}/appointments/?limit=1&resource_type=practitioner`,
-      { headers: getApiHeaders() },
-    );
-    expect(appointments.ok()).toBe(true);
-    const [appointment] = (
-      (await appointments.json()) as {
-        results: { id: string; patient: { id: string } }[];
-      }
-    ).results;
-    expect(appointment, "The facility needs an appointment").toBeDefined();
-    appointmentPath = `/facility/${facilityId}/patient/${appointment.patient.id}/appointments/${appointment.id}`;
+    // An appointment of its own: another test may reschedule or cancel the
+    // facility's latest one while this test reads it.
+    ({ path: appointmentPath } = await createTestAppointment(request, {
+      resourceId: (await createPractitioner()).id,
+      patientNamePrefix: "Appointment search params",
+    }));
   });
 
   test("shows the success message from the URL and drops it on close", async ({

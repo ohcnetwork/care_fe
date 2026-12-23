@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { getFacilityName } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -8,7 +9,10 @@ test.describe("Dashboard - Search", () => {
     await page.goto(`/`);
   });
 
-  test("should filter facilities in the Dashboard", async ({ page }) => {
+  test("should filter facilities in the Dashboard", async ({
+    page,
+    request,
+  }) => {
     await expect(page.getByRole("tab", { name: "Facilities" })).toBeVisible();
 
     const panel = page.getByRole("tabpanel");
@@ -20,8 +24,8 @@ test.describe("Dashboard - Search", () => {
       return;
     }
 
-    await test.step("Search for a facility FACILITY WITH PATIENTS", async () => {
-      const facilityName = "FACILITY WITH PATIENTS";
+    await test.step("Search for the fixture hospital", async () => {
+      const facilityName = await getFacilityName(request);
 
       await searchInput.fill(facilityName);
 

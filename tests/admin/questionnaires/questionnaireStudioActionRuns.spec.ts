@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { archiveTagConfig } from "tests/helper/patientSeed";
 import {
   createQuestionnaireEncounter,
   selectBooleanOption,
@@ -112,67 +113,73 @@ test.describe("Questionnaire v2 studio actions on submission (admin)", () => {
       createTag("encounter", encounterTag),
       createTag("patient", patientTag),
     ]);
-    const facilityId = getFacilityId();
-    const { patientId, encounterId } =
-      await createQuestionnaireEncounter(facilityId);
-    const questionnaire = await createStudioQuestionnaire({
-      title: `QV2 Studio Action Runs ${stamp}`,
-      slug: `qv2-studio-action-runs-${stamp.toLowerCase()}`,
-      status: "active",
-      questions: [
-        studioQuestion("Fever", "boolean", {
-          link_id: "fever",
-          required: true,
-        }),
-      ],
-    });
-    const fillUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaire.id}`;
+    try {
+      const facilityId = getFacilityId();
+      const { patientId, encounterId } =
+        await createQuestionnaireEncounter(facilityId);
+      const questionnaire = await createStudioQuestionnaire({
+        title: `QV2 Studio Action Runs ${stamp}`,
+        slug: `qv2-studio-action-runs-${stamp.toLowerCase()}`,
+        status: "active",
+        questions: [
+          studioQuestion("Fever", "boolean", {
+            link_id: "fever",
+            required: true,
+          }),
+        ],
+      });
+      const fillUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaire.id}`;
 
-    await test.step("Author: when Fever is Yes, set the priority and tag both", async () => {
-      await openQuestionnaireStudio(page, questionnaire.id);
-      await openStudioActions(page);
-      await page.getByRole("button", { name: "Add action" }).click();
-      await studioActionCard(page, 1)
-        .getByRole("button", { name: "Add a condition" })
-        .click();
-      await addStep(page, "Set encounter priority");
-      await chooseInAction(page, "Priority", 0, "Urgent");
-      await addStep(page, "Tag the encounter");
-      await chooseInAction(page, "Tag", 0, encounterTag);
-      await addStep(page, "Tag the patient");
-      await chooseInAction(page, "Tag", 1, patientTag);
-      await saveStudioChanges(page);
-      const [action] = (await fetchStudioQuestionnaire(questionnaire.id))
-        .actions;
-      expect(action.condition).toBe("q_fever == True");
-      expect(action.instructions).toMatchObject([
-        { slug: "set_encounter_priority", params: { priority: "urgent" } },
-        { slug: "tag_encounter", params: { tag: encounterTagId } },
-        { slug: "tag_patient", params: { tag: patientTagId } },
-      ]);
-    });
+      await test.step("Author: when Fever is Yes, set the priority and tag both", async () => {
+        await openQuestionnaireStudio(page, questionnaire.id);
+        await openStudioActions(page);
+        await page.getByRole("button", { name: "Add action" }).click();
+        await studioActionCard(page, 1)
+          .getByRole("button", { name: "Add a condition" })
+          .click();
+        await addStep(page, "Set encounter priority");
+        await chooseInAction(page, "Priority", 0, "Urgent");
+        await addStep(page, "Tag the encounter");
+        await chooseInAction(page, "Tag", 0, encounterTag);
+        await addStep(page, "Tag the patient");
+        await chooseInAction(page, "Tag", 1, patientTag);
+        await saveStudioChanges(page);
+        const [action] = (await fetchStudioQuestionnaire(questionnaire.id))
+          .actions;
+        expect(action.condition).toBe("q_fever == True");
+        expect(action.instructions).toMatchObject([
+          { slug: "set_encounter_priority", params: { priority: "urgent" } },
+          { slug: "tag_encounter", params: { tag: encounterTagId } },
+          { slug: "tag_patient", params: { tag: patientTagId } },
+        ]);
+      });
 
-    const before = await readTargets(encounterId, patientId);
+      const before = await readTargets(encounterId, patientId);
 
-    await test.step("Fever No: nothing changes", async () => {
-      expect(before.priority).not.toBe("urgent");
-      await page.goto(fillUrl);
-      await selectBooleanOption(page, "Fever", "No");
-      await submitAndExpectSuccess(page);
-      expect(await readTargets(encounterId, patientId)).toEqual(before);
-    });
+      await test.step("Fever No: nothing changes", async () => {
+        expect(before.priority).not.toBe("urgent");
+        await page.goto(fillUrl);
+        await selectBooleanOption(page, "Fever", "No");
+        await submitAndExpectSuccess(page);
+        expect(await readTargets(encounterId, patientId)).toEqual(before);
+      });
 
-    await test.step("Fever Yes: the encounter is urgent and both are tagged", async () => {
-      await page.goto(fillUrl);
-      await selectBooleanOption(page, "Fever", "Yes");
-      await submitAndExpectSuccess(page);
-      await expect
-        .poll(() => readTargets(encounterId, patientId))
-        .toEqual({
-          priority: "urgent",
-          encounterTags: expect.arrayContaining([encounterTagId]),
-          patientTags: expect.arrayContaining([patientTagId]),
-        });
-    });
+      await test.step("Fever Yes: the encounter is urgent and both are tagged", async () => {
+        await page.goto(fillUrl);
+        await selectBooleanOption(page, "Fever", "Yes");
+        await submitAndExpectSuccess(page);
+        await expect
+          .poll(() => readTargets(encounterId, patientId))
+          .toEqual({
+            priority: "urgent",
+            encounterTags: expect.arrayContaining([encounterTagId]),
+            patientTags: expect.arrayContaining([patientTagId]),
+          });
+      });
+    } finally {
+      // Active instance tags join every facility's tag pickers.
+      await archiveTagConfig({ id: encounterTagId, display: encounterTag });
+      await archiveTagConfig({ id: patientTagId, display: patientTag });
+    }
   });
 });

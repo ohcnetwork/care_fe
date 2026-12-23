@@ -1,11 +1,14 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
+import { deactivateIdentifierConfig } from "tests/helper/patientSeed";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
 
 const useOptions = ["usual", "official", "temp", "secondary", "old"];
-const statusOptions = ["Draft", "Active", "Inactive"];
+// Never Active: an active deployment-wide config shows on every registration
+// form and patient search, in the specs running meanwhile too.
+const statusOptions = ["Draft", "Inactive"];
 
 test.describe("Patient Identifier Config - Edit", () => {
   let use: string;
@@ -23,6 +26,16 @@ test.describe("Patient Identifier Config - Edit", () => {
 
     const targetUrl = `/admin/patient_identifier_config`;
     await page.goto(targetUrl);
+  });
+
+  // An active deployment-wide config shows on every registration form and
+  // in every patient search, so set inactive what the test created. The
+  // edited name still contains `displayName`.
+  test.afterEach(async () => {
+    await deactivateIdentifierConfig({
+      display: displayName,
+      system: systemUrl,
+    });
   });
 
   test("should edit a patient identifier config", async ({ page }) => {

@@ -41,6 +41,41 @@ test.describe("Patient files search params", () => {
 
   const statusFilter = (page: Page) => filterSelectButton(page, "Status");
 
+  test("debounces name edits after opening a bookmarked page", async ({
+    page,
+  }) => {
+    const now = new Date();
+    await page.clock.install({ time: now });
+    const initial = fileListRequest(
+      page,
+      (params) => params.get("name") === "old" && params.get("offset") === "15",
+    );
+    await page.goto(filesUrl({ name: "old", page: "2" }));
+    await initial;
+    const search = page.getByRole("textbox", { name: /search files/i });
+    await expect(search).toHaveValue("old");
+    await page.clock.pauseAt(new Date(now.getTime() + 60_000));
+
+    const names: (string | null)[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/v1/files/")
+        names.push(url.searchParams.get("name"));
+    });
+    const final = fileListRequest(
+      page,
+      (params) => params.get("name") === "scan",
+    );
+    await search.fill("sc");
+    await expect(page).toHaveURL(/[?&]name=sc(&|$)/);
+    await page.clock.runFor(200);
+    await search.fill("scan");
+    await expect(page).toHaveURL(/[?&]name=scan(&|$)/);
+    await page.clock.runFor(550);
+    expect(new URL((await final).url()).searchParams.get("offset")).toBe("0");
+    expect(names).toEqual(["scan"]);
+  });
+
   test("writes the archived filter to the URL and the list request", async ({
     page,
   }) => {

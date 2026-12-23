@@ -1,4 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { issueInvoice } from "tests/helper/billing";
+import {
+  addDefinitionChargeItems,
+  chargeItemTitle,
+  createBillingPatient,
+  createDraftInvoice,
+  openInvoice,
+} from "tests/helper/invoices";
 
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -8,15 +16,17 @@ test.use({ storageState: "tests/.auth/user.json" });
 // search schema (`invoiceShowSearch` in `src/lib/router/search/billing.ts`),
 // and keeps its query string when the payment sheet opens and closes.
 
-/** Opens the first issued invoice of the facility; returns its path. */
+/** Seeds a new issued invoice and opens it; returns its path. */
 async function openIssuedInvoice(page: Page, facilityId: string) {
-  await page.goto(`/facility/${facilityId}/billing/invoices?status=issued`);
-  await page
-    .locator('[data-slot="table-body"] [data-slot="table-row"]')
-    .first()
-    .getByRole("link", { name: /see invoice/i })
-    .click();
-  await expect(page).toHaveURL(/\/billing\/invoices\/[0-9a-f-]+$/);
+  const patient = await createBillingPatient(facilityId, "Invoice Params");
+  const [item] = await addDefinitionChargeItems(facilityId, patient, [
+    { title: chargeItemTitle("Search params"), amount: "100" },
+  ]);
+  const invoice = await createDraftInvoice(facilityId, patient.account.id, [
+    item.id,
+  ]);
+  await issueInvoice(facilityId, invoice.id);
+  await openInvoice(page, facilityId, invoice.id, invoice.number);
   return new URL(page.url()).pathname;
 }
 

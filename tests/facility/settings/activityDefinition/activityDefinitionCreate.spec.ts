@@ -1,11 +1,18 @@
+import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
 
 import {
   createActivityDefinition,
+  createActivityDefinitionCategory,
+  createActivityDefinitionViaApi,
+  fillRequiredActivityDefinitionFields,
+  findActivityDefinitions,
+  newActivityDefinitionUrl,
   RESOURCE_CATEGORY_SLUG,
+  uniqueSlugValue,
 } from "tests/facility/settings/activityDefinition/activityDefinition";
 import { getFieldErrorMessage } from "tests/helper/error";
-import { getCardByTitle } from "tests/helper/ui";
+import { expectToast, getCardByTitle } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -196,5 +203,48 @@ test.describe("activity definition form", () => {
         createdData.derivedFromUri!,
       ),
     ).toBeVisible();
+  });
+
+  test("rejects a duplicate slug and keeps the form open", async ({ page }) => {
+    const category = await createActivityDefinitionCategory(
+      facilityId,
+      `E2E AD category ${faker.string.alphanumeric(8)}`,
+    );
+    const slugValue = uniqueSlugValue("e2e-dup");
+    const existing = await createActivityDefinitionViaApi(facilityId, {
+      title: `E2E Existing AD ${faker.string.alphanumeric(8)}`,
+      category: category.slug,
+      slugValue,
+    });
+
+    const data =
+      await test.step("Create with the slug of an existing definition", async () => {
+        await page.goto(newActivityDefinitionUrl(facilityId, category.slug));
+        const filled = await fillRequiredActivityDefinitionFields(page, {
+          slug: slugValue,
+        });
+        await page.getByRole("button", { name: /^create$/i }).click();
+        return filled;
+      });
+
+    await test.step("Create is refused and the form stays open", async () => {
+      await expectToast(
+        page,
+        "Activity Definition with this slug already exists.",
+      );
+      await expect(page).toHaveURL(
+        newActivityDefinitionUrl(facilityId, category.slug),
+      );
+      await expect(page.getByLabel(/title.*\*/i)).toHaveValue(data.title);
+    });
+
+    await test.step("Only the existing definition has the slug", async () => {
+      expect(await findActivityDefinitions(facilityId, data.title)).toEqual([]);
+      const sameSlug = await findActivityDefinitions(
+        facilityId,
+        existing.title,
+      );
+      expect(sameSlug.map(({ slug }) => slug)).toEqual([existing.slug]);
+    });
   });
 });

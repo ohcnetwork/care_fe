@@ -1,0 +1,611 @@
+import { expect, test, type Page } from "@playwright/test";
+import path from "node:path";
+
+const assets = new Map<
+  string,
+  { body: string | Buffer; contentType: string }
+>();
+
+test.describe.configure({ mode: "default" });
+
+test.beforeAll(async () => {
+  const { build } = await import("vite");
+  const { default: react } = await import("@vitejs/plugin-react");
+  const { default: tailwindcss } = await import("@tailwindcss/vite");
+  const result = await build({
+    configFile: false,
+    root: path.resolve("tests/fixtures/rich-text-editor"),
+    base: "/__rich-text-test/",
+    plugins: [react(), tailwindcss()],
+    resolve: { alias: { "@": path.resolve("src") } },
+    logLevel: "error",
+    build: { write: false, target: "esnext" },
+  });
+  for (const bundle of Array.isArray(result) ? result : [result]) {
+    if (!("output" in bundle))
+      throw new Error("Expected an in-memory Vite build");
+    for (const file of bundle.output) {
+      assets.set(`/__rich-text-test/${file.fileName}`, {
+        body: file.type === "chunk" ? file.code : Buffer.from(file.source),
+        contentType: file.fileName.endsWith(".html")
+          ? "text/html"
+          : file.fileName.endsWith(".css")
+            ? "text/css"
+            : "application/javascript",
+      });
+    }
+  }
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/__rich-text-test/**", (route) => {
+    const asset = assets.get(new URL(route.request().url()).pathname);
+    if (!asset) return route.abort();
+    return route.fulfill(asset);
+  });
+});
+
+/** The editor, not the Textarea shown while it loads. */
+const content = (page: Page) =>
+  page
+    .getByRole("textbox", { name: "Note", exact: true })
+    .and(page.locator("[contenteditable]"));
+const toolbar = (page: Page) =>
+  page.getByRole("toolbar", { name: "Formatting options" });
+/** The text-style menu button; its name ends with the style at the caret. */
+const styleMenu = (page: Page) =>
+  toolbar(page).getByRole("button", { name: /^Text style/ });
+const control = (page: Page, name: string) =>
+  toolbar(page).getByRole("button", { name, exact: true });
+const value = (page: Page) => page.getByRole("status", { name: "Value" });
+/** Closes the open menu with Escape, once it is open: a key pressed while it
+ *  is still opening is ignored. */
+async function closeMenu(page: Page) {
+  const menu = page.locator('[role="menu"][data-open]');
+  await expect(menu).toHaveCount(1);
+  await menu.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+/** Lexical draws a checklist item as an li with the checkbox role. */
+const CHECK_ITEM = 'li[role="checkbox"]';
+
+async function open(page: Page, query = "") {
+  await page.goto(`/__rich-text-test/index.html?${query}`);
+  await expect(content(page)).toBeVisible();
+}
+
+/** Puts the caret at the end of the line that contains `text`: a click at the
+ *  text's end, since End does not move the caret in Chromium on macOS. */
+async function caretIn(page: Page, text: string) {
+  const line = content(page).getByText(text, { exact: false }).first();
+  const box = (await line.boundingBox())!;
+  await line.click({ position: { x: box.width - 1, y: box.height / 2 } });
+}
+
+test("the toolbar sits above the content", async ({ page }) => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await open(page);
+    await expect(toolbar(page)).toHaveCount(1);
+    const bar = (await toolbar(page).boundingBox())!;
+    const body = (await content(page).boundingBox())!;
+    expect(bar.y + bar.height).toBeLessThanOrEqual(body.y + 1);
+    await expect(page.getByRole("button", { name: /more/i })).toHaveCount(0);
+    await expect(page.getByText("…", { exact: true })).toHaveCount(0);
+    for (const name of ["Undo", "Redo"]) {
+      await expect(control(page, name)).toBeVisible();
+    }
+  }
+});
+
+test("from md up, every action is a button in the toolbar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await expect(styleMenu(page)).toBeVisible();
+  for (const name of [
+    "Bold",
+    "Italic",
+    "Underline",
+    "Highlight",
+    "Bulleted list",
+    "Numbered list",
+    "Check list",
+  ]) {
+    await expect(control(page, name)).toBeVisible();
+  }
+});
+
+test("on a phone, one row: text style with lists, and formatting, in two menus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const bar = (await toolbar(page).boundingBox())!;
+  const controls = toolbar(page).getByRole("button");
+  await expect(controls).toHaveCount(5);
+  for (const item of await controls.all()) {
+    const box = (await item.boundingBox())!;
+    // One row, every control a 44px target.
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y).toBeLessThan(bar.y + 12);
+  }
+  await expect(control(page, "Hide keyboard")).toHaveCount(0);
+  await expect(control(page, "Bold")).toHaveCount(0);
+  // Text style and lists share the one menu.
+  await expect(styleMenu(page)).toHaveCount(1);
+
+  const style = styleMenu(page);
+  const formatting = control(page, "Formatting");
+  const choose = async (menu: typeof style, name: string) => {
+    await menu.click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+    // Focus goes back to the note.
+    await expect(content(page)).toBeFocused();
+  };
+  await expect(style).toHaveAccessibleName("Text style, Paragraph");
+  await content(page).click();
+  await page.keyboard.type("Twice daily");
+  await page.keyboard.press("Shift+Home");
+
+  await formatting.click();
+  await expect(page.getByRole("menuitemcheckbox")).toHaveText([
+    "Bold",
+    "Italic",
+    "Underline",
+    "Highlight",
+  ]);
+  await closeMenu(page);
+  await choose(formatting, "Bold");
+  await expect(content(page).locator("strong")).toHaveText("Twice daily");
+
+  await style.click();
+  await expect(page.getByRole("menuitemcheckbox")).toHaveText([
+    "Paragraph",
+    "Quote",
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    "Heading 4",
+    "Heading 5",
+    "Heading 6",
+    "Bulleted list",
+    "Numbered list",
+    "Check list",
+  ]);
+  await expect(
+    page.getByRole("menuitemcheckbox", { checked: true }),
+  ).toHaveText("Paragraph");
+  await closeMenu(page);
+
+  await choose(style, "Numbered list");
+  await expect(content(page).locator("ol > li")).toHaveText("Twice daily");
+  await expect(style).toHaveAccessibleName("Text style, Numbered list");
+  await style.click();
+  await expect(
+    page.getByRole("menuitemcheckbox", { checked: true }),
+  ).toHaveText("Numbered list");
+  await closeMenu(page);
+
+  await choose(style, "Check list");
+  await expect(content(page).locator("ol")).toHaveCount(0);
+  await expect(content(page).locator(CHECK_ITEM)).toHaveText("Twice daily");
+
+  // A text style takes the line out of the list.
+  await choose(style, "Heading 2");
+  await expect(content(page).locator("ul")).toHaveCount(0);
+  await expect(content(page).locator("h2")).toHaveText("Twice daily");
+  await expect(style).toHaveAccessibleName("Text style, Heading 2");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type("!");
+  await expect(content(page).locator("h2")).toHaveText("Twice daily!");
+});
+
+test("the toolbar shows the formatting at the caret", async ({ page }) => {
+  await open(page, "sample");
+  await content(page).locator("strong").click();
+  await expect(control(page, "Bold")).toHaveAttribute("aria-pressed", "true");
+
+  await caretIn(page, "Instructions");
+  await expect(control(page, "Bold")).toHaveAttribute("aria-pressed", "false");
+  await expect(styleMenu(page)).toHaveAccessibleName("Text style, Heading 3");
+});
+
+test("list types replace one another, every item with them", async ({
+  page,
+}) => {
+  await open(page);
+  await content(page).click();
+  await page.keyboard.type("First");
+  await control(page, "Bulleted list").click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Second");
+  await expect(control(page, "Bulleted list")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await control(page, "Numbered list").click();
+  await expect(control(page, "Numbered list")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(control(page, "Bulleted list")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(content(page).locator("ol > li")).toHaveCount(2);
+
+  await control(page, "Check list").click();
+  await expect(control(page, "Check list")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(control(page, "Numbered list")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(content(page).locator(CHECK_ITEM)).toHaveCount(2);
+  await expect(content(page).locator("ol")).toHaveCount(0);
+
+  await control(page, "Bulleted list").click();
+  await expect(content(page).locator("ul > li")).toHaveCount(2);
+  await expect(content(page).locator(CHECK_ITEM)).toHaveCount(0);
+  // The caret stays in the second item.
+  await page.keyboard.type("!");
+  await expect(content(page).locator("li").nth(1)).toHaveText("Second!");
+});
+
+test("a checklist item ticks with a click on its box", async ({ page }) => {
+  await open(page);
+  await content(page).click();
+  await page.keyboard.type("Recheck temperature");
+  await control(page, "Check list").click();
+  const item = content(page).locator(CHECK_ITEM);
+  await expect(item).toHaveAttribute("aria-checked", "false");
+  // The box is drawn at the start of the item.
+  await item.click({ position: { x: 6, y: 8 } });
+  await expect(item).toHaveAttribute("aria-checked", "true");
+  await expect(value(page)).toContainText("- [x] Recheck temperature");
+});
+
+test("markdown shortcuts and keyboard shortcuts format as you type", async ({
+  page,
+}) => {
+  await open(page);
+  await content(page).click();
+  await page.keyboard.type("## Plan");
+  await expect(content(page).locator("h2")).toHaveText("Plan");
+  await page.keyboard.press("Enter");
+
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(control(page, "Bold")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("Rest");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type(" well");
+  await expect(content(page).locator("strong")).toHaveText("Rest");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- Fluids");
+  await expect(content(page).locator("ul > li")).toHaveText("Fluids");
+
+  await expect(control(page, "Undo")).toBeEnabled();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(control(page, "Redo")).toBeEnabled();
+});
+
+test("a toolbar button keeps the selection in the editor", async ({ page }) => {
+  await open(page);
+  await content(page).click();
+  await page.keyboard.type("Stop if a rash appears");
+  await page.keyboard.press("Shift+Home");
+  await control(page, "Highlight").click();
+  await expect(content(page)).toBeFocused();
+  await expect(content(page).locator("mark")).toHaveText(
+    "Stop if a rash appears",
+  );
+});
+
+test("markdown round-trips in the forms the note views render", async ({
+  page,
+}) => {
+  await open(page, "sample");
+  await expect(content(page).locator("h3")).toHaveText("Instructions");
+  await expect(content(page).locator("mark")).toHaveText(
+    "Stop if a rash appears.",
+  );
+  await expect(
+    content(page).locator(`${CHECK_ITEM}[aria-checked="true"]`),
+  ).toHaveText("Counsel patient");
+
+  await caretIn(page, "Recheck on day 3");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+u");
+  await page.keyboard.type("Review");
+  const markdown = await value(page).textContent();
+  expect(markdown).toContain("### Instructions");
+  expect(markdown).toContain("**one capsule**");
+  expect(markdown).toContain("==Stop if a rash appears.==");
+  expect(markdown).toContain("- [x] Counsel patient");
+  expect(markdown).toContain("- [ ] Recheck on day 3");
+  expect(markdown).toContain("- [ ] <u>Review</u>");
+});
+
+const PLACEHOLDER = "Add any notes for this prescription…";
+
+test("an empty note shows the placeholder and gives an empty value", async ({
+  page,
+}) => {
+  await open(page, "sample");
+  const line = content(page).locator("[data-placeholder]");
+  await expect(line).toHaveCount(0);
+  await content(page).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(line).toHaveAttribute("data-placeholder", PLACEHOLDER);
+  await expect(value(page)).toHaveText("");
+  await page.keyboard.type("x");
+  await expect(line).toHaveCount(0);
+});
+
+test("the placeholder starts where the caret does, in any style", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await content(page).click();
+  const line = content(page).locator("[data-placeholder]");
+  const offset = () =>
+    line.evaluate((element) => {
+      // An empty line's caret sits at its line break, which has a box.
+      const caret =
+        window.getSelection()!.getRangeAt(0).getClientRects()[0] ??
+        element.querySelector("br")!.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element, "::before");
+      return {
+        text: style.content,
+        // From the start of the content box: past a quote's border too.
+        x: Math.round(
+          caret.left -
+            (box.left +
+              parseFloat(getComputedStyle(element).borderLeftWidth) +
+              parseFloat(getComputedStyle(element).paddingLeft)),
+        ),
+        y: Math.round(caret.top - box.top),
+      };
+    });
+  // The line break's box sits a few pixels inside its line's leading.
+  const expectAligned = async (pseudo = "::before") => {
+    const { x, y } = await offset();
+    const text = await line.evaluate(
+      (element, which) => getComputedStyle(element, which).content,
+      pseudo,
+    );
+    expect(text).toBe(`"${PLACEHOLDER}"`);
+    expect(Math.abs(x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(y)).toBeLessThanOrEqual(4);
+  };
+  await expectAligned();
+
+  for (const style of ["Quote", "Heading 2"]) {
+    await styleMenu(page).click();
+    await page
+      .getByRole("menuitemcheckbox", { name: style, exact: true })
+      .click();
+    await expect(content(page)).toBeFocused();
+    await expect(line).toHaveCount(1);
+    await expectAligned();
+  }
+  await control(page, "Check list").click();
+  await expect(content(page).locator(CHECK_ITEM)).toHaveCount(1);
+  // A checklist item draws its box with ::before; the placeholder is after it.
+  await expectAligned("::after");
+});
+
+test("the arrow keys move along the toolbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await content(page).click();
+  await page.keyboard.type("Text");
+  // Undo is the first enabled control: Tab from before the editor lands on it.
+  // Lexical may still be settling the typed text and take focus back once.
+  await expect(async () => {
+    await control(page, "Undo").focus();
+    await expect(control(page, "Undo")).toBeFocused({ timeout: 500 });
+  }).toPass();
+  await page.keyboard.press("ArrowRight");
+  await expect(styleMenu(page)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(control(page, "Bold")).toBeFocused();
+  // From the first control, ArrowLeft wraps to the last.
+  await control(page, "Undo").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    toolbar(page).getByRole("button", { name: "Clear" }),
+  ).toBeFocused();
+  // One tab stop for the whole toolbar.
+  const tabStops = await toolbar(page)
+    .getByRole("button")
+    .evaluateAll((items) => items.filter((item) => item.tabIndex === 0).length);
+  expect(tabStops).toBe(1);
+});
+
+test("a disabled note can't be edited or formatted", async ({ page }) => {
+  await open(page, "sample&disabled");
+  await expect(content(page)).toHaveAttribute("contenteditable", "false");
+  await expect(toolbar(page)).toHaveCount(0);
+});
+
+test("the text style shows a glyph, and its list each glyph with its name", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const style = styleMenu(page);
+  // Only the glyph of the current style, and the chevron.
+  await expect(style).toHaveText("");
+  await expect(style.locator("svg")).toHaveCount(2);
+  await expect(style).toHaveAccessibleName("Text style, Paragraph");
+
+  await content(page).click();
+  await page.keyboard.type("Keep warm");
+  const pick = async (name: string) => {
+    await style.click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+  };
+
+  await style.click();
+  // The same CareUI menu as the phone toolbar's, not a select list.
+  await expect(
+    page.locator('[data-slot="dropdown-menu-content"]'),
+  ).toBeVisible();
+  const options = page.getByRole("menuitemcheckbox");
+  await expect(options).toHaveText([
+    "Paragraph",
+    "Quote",
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    "Heading 4",
+    "Heading 5",
+    "Heading 6",
+  ]);
+  for (const option of await options.all()) {
+    await expect(option.locator("svg").first()).toBeVisible();
+  }
+  await page
+    .getByRole("menuitemcheckbox", { name: "Quote", exact: true })
+    .click();
+  await expect(content(page).locator("blockquote")).toHaveText("Keep warm");
+  await expect(content(page)).toBeFocused();
+  await expect(style).toHaveAccessibleName("Text style, Quote");
+
+  await pick("Heading 5");
+  await expect(content(page).locator("h5")).toHaveText("Keep warm");
+  await expect(content(page).locator("blockquote")).toHaveCount(0);
+  await expect(content(page)).toBeFocused();
+  await page.keyboard.type("!");
+  await expect(content(page).locator("h5")).toHaveText("Keep warm!");
+
+  await pick("Paragraph");
+  // A heading at the end keeps an empty paragraph after it to type into.
+  await expect(content(page).locator("p").first()).toHaveText("Keep warm!");
+});
+
+test("the toolbar dividers match the controls, clear of its edges", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const bar = (await toolbar(page).boundingBox())!;
+  const bold = (await control(page, "Bold").boundingBox())!;
+  const dividers = toolbar(page).locator('[data-slot="separator"]');
+  await expect(dividers).toHaveCount(3);
+  for (const divider of await dividers.all()) {
+    const box = (await divider.boundingBox())!;
+    expect(box.y).toBeGreaterThan(bar.y + 2);
+    expect(box.y + box.height).toBeLessThan(bar.y + bar.height - 2);
+    expect(box.height).toBeGreaterThanOrEqual(bold.height);
+  }
+});
+
+test("quotes, links and dividers in saved markdown are kept", async ({
+  page,
+}) => {
+  const saved = [
+    "> Quoted advice",
+    "",
+    "See [the protocol](https://example.org/protocol).",
+    "",
+    "***",
+    "",
+    "After the divider",
+  ].join("\n");
+  await open(page, `md=${encodeURIComponent(saved)}`);
+  await expect(content(page).locator("blockquote")).toHaveText("Quoted advice");
+  await expect(content(page).getByRole("link")).toHaveText("the protocol");
+  await expect(content(page).locator("hr")).toHaveCount(1);
+
+  await caretIn(page, "After the divider");
+  await page.keyboard.type("!");
+  const markdown = await value(page).textContent();
+  expect(markdown).toContain("> Quoted advice");
+  expect(markdown).toContain("[the protocol](https://example.org/protocol)");
+  expect(markdown).toMatch(/^(\*\*\*|---)$/m);
+  expect(markdown).toContain("After the divider!");
+  expect(markdown).not.toContain("&nbsp;");
+});
+
+test("the note starts small, grows with the text, then scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page);
+  const area = content(page);
+  const empty = (await area.boundingBox())!.height;
+  expect(empty).toBeLessThan(120);
+
+  await content(page).click();
+  for (let line = 0; line < 4; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  const grown = (await area.boundingBox())!.height;
+  expect(grown).toBeGreaterThan(empty);
+
+  for (let line = 4; line < 20; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  const full = (await area.boundingBox())!.height;
+  expect(full).toBeLessThanOrEqual(321);
+  expect(
+    await area.evaluate(
+      (element) => element.scrollHeight > element.clientHeight,
+    ),
+  ).toBe(true);
+});
+
+test("when the keyboard opens, the caret stays in view in a long paragraph", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // One paragraph taller than the space left above the keyboard.
+  const paragraph = "Take one capsule after food. ".repeat(60).trim();
+  await open(page, `md=${encodeURIComponent(paragraph)}`);
+  await content(page).click();
+  // The caret at the end of the paragraph's text, and a letter typed there,
+  // so the editor has scrolled to it.
+  await content(page).evaluate((editor) => {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let last: Node | null = null;
+    while (walker.nextNode()) last = walker.currentNode;
+    const range = document.createRange();
+    range.setStart(last!, last!.textContent!.length);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await page.keyboard.type(".");
+  // The keyboard takes most of the screen: the page resizes.
+  await page.setViewportSize({ width: 390, height: 300 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const box = document
+          .getSelection()!
+          .getRangeAt(0)
+          .getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      }),
+    )
+    .toBe(true);
+});

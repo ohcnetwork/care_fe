@@ -1,10 +1,17 @@
 import type { Page } from "@playwright/test";
 import { devices, expect, test } from "@playwright/test";
 import {
+  createFacility,
+  createHealthcareService,
+  createLocation,
+  linkLocationToDepartment,
+} from "tests/helper/facilitySeed";
+import {
   adminApiHeaders,
   apiBaseUrl,
   createQuestionnaire,
 } from "tests/helper/questionnaireV2";
+import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -604,35 +611,38 @@ test.describe("Shared workspace navigation", () => {
       endpoint: "healthcare_service",
       route: "services",
       page: "locations",
-      query: "limit=1",
     },
     {
       name: "location",
       endpoint: "location",
       route: "locations",
       page: "overview",
-      query: "mode=kind&mine=true&limit=1&ordering=sort_index",
     },
   ]) {
     test(`${workspace.name} sidebar preview retains its context picker and Home navigation`, async ({
       page,
       request,
     }) => {
-      const apiPath = `/api/v1${facilityPath}/${workspace.endpoint}/`;
-      const response = await request.get(
-        `${apiBaseUrl()}${apiPath}?${workspace.query}`,
-        { headers: adminApiHeaders() },
-      );
-      expect(response.ok()).toBe(true);
-      const { results } = (await response.json()) as {
-        results: { id: string; name: string }[];
-      };
-      expect(
-        results.length,
-        `An existing ${workspace.name} fixture is required`,
-      ).toBeGreaterThan(0);
-      const fixture = results[0];
-      const workspacePath = `${facilityPath}/${workspace.route}/${fixture.id}/${workspace.page}`;
+      // A facility of the test's own with one service or location: the
+      // fixture facility's are created, renamed and deleted by other specs
+      // while this runs. The location belongs to the admin's department, so
+      // it is one of "My Locations".
+      const facility = await createFacility(request);
+      const ownFacilityPath = `/facility/${facility.id}`;
+      let fixture: { id: string; name: string };
+      if (workspace.name === "service") {
+        fixture = await createHealthcareService(request, facility.id);
+      } else {
+        fixture = await createLocation(request, facility.id);
+        await linkLocationToDepartment(
+          request,
+          facility.id,
+          fixture.id,
+          await facilityRootOrganizationId(facility.id),
+        );
+      }
+      const apiPath = `/api/v1${ownFacilityPath}/${workspace.endpoint}/`;
+      const workspacePath = `${ownFacilityPath}/${workspace.route}/${fixture.id}/${workspace.page}`;
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(workspacePath);
       const navigation = sidebar(page);
@@ -722,7 +732,7 @@ test.describe("Shared workspace navigation", () => {
 
       await test.step("Home returns to the facility overview without pinning the sidebar", async () => {
         await home.click();
-        await expect(page).toHaveURL(`${facilityPath}/overview`);
+        await expect(page).toHaveURL(`${ownFacilityPath}/overview`);
         await expect(state).toHaveAttribute("data-app-sidebar-pinned", "false");
         await expect(navigation).toBeHidden();
       });
