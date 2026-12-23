@@ -24,6 +24,8 @@ interface ObservationChartWidgetProps {
   patientId: string;
   /** Omit on history pages to chart readings across encounters. */
   encounterId?: string;
+  /** The encounter on screen: its ranges hold for its own readings even when charting every encounter. */
+  viewedEncounterId?: string;
   canRead: boolean;
   title?: string;
   config?: Record<string, unknown>;
@@ -33,6 +35,7 @@ interface ObservationChartWidgetProps {
 export function ObservationChartWidget({
   patientId,
   encounterId,
+  viewedEncounterId = encounterId,
   canRead: canReadClinicalData,
   title,
   config = {},
@@ -47,7 +50,7 @@ export function ObservationChartWidget({
     columns,
   } = parsedConfig.data ?? {};
   const encounter = useEncounterSilently();
-  const subject = usePlotSubject(patientId, encounterId);
+  const subject = usePlotSubject(patientId, viewedEncounterId);
   const [chosenWindow, setChosenWindow] = useState<PlotWindow>();
   const [view, setView] = useState<PlotView>("chart");
   const { data, isLoading, isError, isFetching, refetch } = useQuery({

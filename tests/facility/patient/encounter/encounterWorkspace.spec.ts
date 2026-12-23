@@ -3183,7 +3183,44 @@ test.describe("Encounter workspace rendering", () => {
     const fixture = await mockEncounterWorkspaceApi(page, {
       includeSectionData: true,
     });
-    const pulseChart = { plot: "primary-parameters", groups: ["Pulse"] };
+    // Pulse above 70 /min is out of range in an ambulatory encounter.
+    const pulseChart = {
+      charts: [
+        {
+          title: "Pulse",
+          unit: {
+            system: "http://unitsofmeasure.org",
+            code: "/min",
+            display: "/min",
+          },
+          series: [
+            {
+              codes: [
+                {
+                  system: "http://loinc.org",
+                  code: "8867-4",
+                  display: "Pulse",
+                },
+              ],
+              qualified_ranges: [
+                {
+                  conditions: [
+                    {
+                      metric: "encounter_class",
+                      operation: "equality",
+                      value: "amb",
+                    },
+                  ],
+                  ranges: [
+                    { min: 50, max: 70, interpretation: { display: "Normal" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
     fixture.workspace.template = {
       schema_version: 1,
       pages: [
@@ -3253,7 +3290,7 @@ test.describe("Encounter workspace rendering", () => {
     );
 
     // A chart that includes other encounters has no window for this one
-    // alone.
+    // alone, and this encounter's ranges still flag its own reading.
     const pulse = (title: string) =>
       page
         .getByRole("region", { name: title, exact: true })
@@ -3264,7 +3301,7 @@ test.describe("Encounter workspace rendering", () => {
         .getByRole("tab", { name: "This encounter", exact: true });
     for (const title of ["Pulse every visit", "Pulse this visit"]) {
       await expect(pulse(title)).toHaveAccessibleName(
-        /^Pulse: 2 readings, latest 82\b/,
+        /^Pulse: 2 readings, latest 82\b.*, 1 outside the normal range/,
       );
     }
     await expect(thisEncounter("Pulse every visit")).toHaveCount(0);

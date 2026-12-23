@@ -246,6 +246,7 @@ function WorkspaceWidgetContent({
         <ObservationChartWidget
           {...scope}
           encounterId={allEncounters ? undefined : selectedEncounterId}
+          viewedEncounterId={selectedEncounterId}
           canRead={
             allEncounters ? historyGrants.clinicalData : canReadClinicalData
           }
