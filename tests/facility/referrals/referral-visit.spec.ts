@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { facilityDay } from "tests/helper/appointments";
 import {
   createDepartment,
   createFacility,
@@ -146,8 +147,10 @@ test.describe("Book the referred patient's visit", () => {
       facilityId: facility.id,
       resourceType: "healthcare_service",
       resourceId: service.id,
-      day: start,
-      until: new Date(start.getTime() + 7 * 86400000),
+      // From today in the facility's time zone, the backend's: the runner's
+      // (UTC) date is a day behind it from 00:00 to 05:30 IST.
+      day: facilityDay(0),
+      until: facilityDay(7),
       start: "08:00",
       end: "18:00",
       slotMinutes: 60,
