@@ -31,9 +31,7 @@ async function useFacilityPrintTemplates(
     (url) => url.pathname === `/api/v1/facility/${facilityId}/`,
     async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      // A page that navigates away (Auto Print goes back to the overview) or
-      // closes at the end of the test disposes of the response while this
-      // handler still reads it. Such a request has no one left to answer.
+      // The page can navigate or close while this handler runs.
       try {
         const response = await route.fetch();
         const facility = await response.json();
@@ -43,8 +41,6 @@ async function useFacilityPrintTemplates(
         });
       } catch (error) {
         if (page.isClosed()) return;
-        // Let the request through unchanged, so a real failure still shows
-        // up as a wrong template, not as a hung page.
         await route.fallback().catch(() => {});
         console.warn("Facility route handler failed:", error);
       }
