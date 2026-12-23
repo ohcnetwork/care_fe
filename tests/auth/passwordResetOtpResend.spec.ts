@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "tests/test";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   expectSignInSucceeds,
@@ -22,6 +22,20 @@ const OTP_SENT = "If this phone number is registered, you will receive an OTP.";
 // The clock is fake, so earlier toasts stay up until it runs on.
 const otpSentToasts = (page: Page) =>
   page.locator(".toaster.group").getByText(OTP_SENT, { exact: true });
+
+/**
+ * Waits for `locator` to show. While the clock is paused, each check moves it
+ * on 1 ms, so the page can finish work it runs on timers (TanStack Query
+ * passes results on with setTimeout) while the countdown stays put.
+ */
+async function expectShown(page: Page, locator: Locator) {
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1);
+      return locator.isVisible();
+    })
+    .toBe(true);
+}
 
 const card = (page: Page, title: string) =>
   page.getByRole("region", { name: title, exact: true });
@@ -48,7 +62,7 @@ async function sendOtp(page: Page, phoneNumber: string) {
   );
   await phoneStep.getByRole("button", { name: "Send OTP" }).click();
   await sent;
-  await expect(otpSentToasts(page).last()).toBeVisible();
+  await expectShown(page, otpSentToasts(page).last());
   return card(page, "Reset Password");
 }
 
@@ -66,6 +80,9 @@ test.describe("Password reset with a phone number", () => {
     const password = newStrongPassword();
     await page.clock.install();
     await openPhoneReset(page);
+    // Pause the clock before the countdown starts, so it reads 30 however
+    // long the page takes to show it; the checks below move it on.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
     const codeStep = await sendOtp(page, user.phoneNumber);
 
     const resend = (seconds?: number) =>
@@ -78,6 +95,7 @@ test.describe("Password reset with a phone number", () => {
       });
 
     await test.step("Resend OTP counts down from 30 seconds", async () => {
+      await expectShown(page, resend(30));
       await expect(resend(30)).toBeDisabled();
       await page.clock.runFor(1_000);
       await expect(resend(29)).toBeDisabled();
@@ -96,8 +114,11 @@ test.describe("Password reset with a phone number", () => {
       );
       await resend().click();
       await sent;
-      await expect(otpSentToasts(page).last()).toBeVisible();
+      await expectShown(page, otpSentToasts(page).last());
+      await expectShown(page, resend(30));
       await expect(resend(30)).toBeDisabled();
+      // The countdown is checked; let the clock run again for the rest.
+      await page.clock.resume();
     });
 
     await test.step("Change Phone Number opens the phone step and clears the code step", async () => {

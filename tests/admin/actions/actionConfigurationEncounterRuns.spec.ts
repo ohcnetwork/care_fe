@@ -155,7 +155,8 @@ test("an Encounters configuration tags each new encounter it matches, and runs n
 
       await page.getByRole("button", { name: "Add action" }).click();
       // Only the encounter this test creates matches, so the encounters of
-      // specs running in parallel are left alone.
+      // specs running in parallel are left alone. The conditions can't name
+      // a patient, so encounter.spec.ts never makes this combination.
       const conditions = [
         ["Encounter class", ENCOUNTER.encounterClass.code],
         ["Status", ENCOUNTER.status.code],

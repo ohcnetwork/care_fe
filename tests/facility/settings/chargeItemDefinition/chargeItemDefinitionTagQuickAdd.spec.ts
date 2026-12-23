@@ -65,18 +65,32 @@ test("a definition tagged with a package shows under that package in Quick Add",
     "E2E Package CID",
     { amount: "45" },
   );
-  const group = await createTag(`E2E Packages ${token}`);
-  const [first, second] = await Promise.all([
-    createTag(`E2E Package A ${token}`, group.id),
-    createTag(`E2E Package B ${token}`, group.id),
-  ]);
-  const { account } = await seedPatientAccount(facilityId, "Quick Add Tag");
   const tagIds = async () =>
     (await getChargeItemDefinition(facilityId, definition.slug)).tags.map(
       ({ id }) => id,
     );
+  // Every tag made is archived at the end, even if later setup fails: an
+  // active package would show in other specs' Quick Add.
+  const made: TagRead[] = [];
+  const make = async (name: string, parent?: string) => {
+    const tag = await createTag(name, parent);
+    made.push(tag);
+    return tag;
+  };
 
   try {
+    const group = await make(`E2E Packages ${token}`);
+    // Both settle before a failure is thrown, so neither escapes cleanup.
+    const children = await Promise.allSettled([
+      make(`E2E Package A ${token}`, group.id),
+      make(`E2E Package B ${token}`, group.id),
+    ]);
+    const [first, second] = children.map((child) => {
+      if (child.status === "rejected") throw child.reason;
+      return child.value;
+    });
+    const { account } = await seedPatientAccount(facilityId, "Quick Add Tag");
+
     await test.step("Add Tags tags the definition with a package", async () => {
       await page.goto(definitionUrl(facilityId, definition.slug));
       await expect(
@@ -133,7 +147,8 @@ test("a definition tagged with a package shows under that package in Quick Add",
       ).toBeEnabled();
     });
   } finally {
-    for (const tag of [first, second, group]) {
+    // Children before their group.
+    for (const tag of made.reverse()) {
       await archiveTagConfig(tag);
     }
   }

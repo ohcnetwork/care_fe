@@ -109,6 +109,35 @@ async function holdPhotos(page: Page) {
   });
 }
 
+/** Records the camera streams the page opens; see {@link liveCameraTracks}. */
+async function trackCameraStreams(page: Page) {
+  await page.addInitScript(() => {
+    const streams: MediaStream[] = [];
+    const devices = navigator.mediaDevices;
+    const getUserMedia = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async (constraints) => {
+      const stream = await getUserMedia(constraints);
+      streams.push(stream);
+      return stream;
+    };
+    Object.assign(window, {
+      liveCameraTracks: () =>
+        streams
+          .flatMap((stream) => stream.getVideoTracks())
+          .filter((track) => track.readyState === "live").length,
+    });
+  });
+}
+
+/** How many camera tracks the page still holds open. */
+function liveCameraTracks(page: Page) {
+  return page.evaluate(() =>
+    (
+      window as unknown as { liveCameraTracks: () => number }
+    ).liveCameraTracks(),
+  );
+}
+
 /**
  * Hands the held photos to the page, or with `fail` reports that they could
  * not be saved; see {@link holdPhotos}.
@@ -266,6 +295,7 @@ test.describe("Take a photo or record audio", () => {
     page,
   }) => {
     await holdPhotos(page);
+    await trackCameraStreams(page);
     await openFiles(page);
     const takePhoto = async (camera: Locator) => {
       await expectLiveCamera(camera);
@@ -319,6 +349,8 @@ test.describe("Take a photo or record audio", () => {
       await cameraButtons(camera).keep.click();
       await expect(waitingKeep(camera)).toBeDisabled();
       await expect(camera).toBeVisible();
+      // The photo is taken, so the camera itself is let go while it saves.
+      await expect.poll(() => liveCameraTracks(page)).toBe(0);
       await releasePhotos(page);
       await expect(camera).toBeHidden();
       await expect(

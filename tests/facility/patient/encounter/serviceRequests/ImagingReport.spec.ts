@@ -171,6 +171,10 @@ test("an imaging request without specimens or results reports a conclusion and a
         name: `${state} ${CHEST_XRAY.display}`,
         exact: true,
       });
+    // Each try clicks Expand if the card is closed, then gives it a moment
+    // to open. The short timeout is deliberate: the card can open by itself
+    // between the check and the click (which closes it again), and the next
+    // try must come soon rather than after the default timeout.
     await expect(async () => {
       if (await toggle("Expand").isVisible()) await toggle("Expand").click();
       await expect(toggle("Collapse")).toBeVisible({ timeout: 2_000 });

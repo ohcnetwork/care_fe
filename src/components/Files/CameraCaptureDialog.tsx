@@ -145,6 +145,9 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     }
     capture.kept = true;
     setKeepPending(true);
+    // The photo is taken, so let go of the camera while it saves. If the
+    // save fails, the live picture opens its own stream again.
+    stopStream();
   };
 
   useEffect(() => {
