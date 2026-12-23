@@ -255,14 +255,11 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
-  test("a kept photo reaches the upload dialog once saved, whatever the camera does meanwhile", async ({
+  test("Keep pressed while the photo is still being saved waits for it, then hands it over", async ({
     page,
   }) => {
     await holdPhotos(page);
     await openFiles(page);
-    const previews = page
-      .getByRole("dialog", { name: "Upload Files", exact: true })
-      .getByRole("img", { name: /^Preview of capture\./ });
     const takePhoto = async (camera: Locator) => {
       await expectLiveCamera(camera);
       await cameraButtons(camera).capture.click();
@@ -270,35 +267,36 @@ test.describe("Take a photo or record audio", () => {
         camera.getByRole("img", { name: "Camera preview" }),
       ).toBeVisible();
     };
+    // While Keep waits, it shows a spinner in place of its check mark.
+    const waitingKeep = (camera: Locator) =>
+      camera.locator("button", {
+        has: page.getByRole("status", { name: "Loading" }),
+      });
 
-    await test.step("Keep a photo while it is still being saved", async () => {
+    await test.step("Close while Keep waits drops the photo", async () => {
       const camera = await openCamera(page);
       await takePhoto(camera);
       await cameraButtons(camera).keep.click();
-      await expect(camera).toBeHidden();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-    });
-
-    await test.step("Reopen the camera: retake one photo, then keep another", async () => {
-      const camera = await openCamera(page);
-      await takePhoto(camera);
-      await cameraButtons(camera).retake.click();
-      await takePhoto(camera);
-      await cameraButtons(camera).keep.click();
-      await expect(camera).toBeHidden();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-    });
-
-    await test.step("Reopen the camera and press Escape", async () => {
-      const camera = await openCamera(page);
-      await expectLiveCamera(camera);
-      await page.keyboard.press("Escape");
-      await expect(camera).toBeHidden();
-    });
-
-    await test.step("Once saved, the two kept photos open in the upload dialog", async () => {
+      await expect(waitingKeep(camera)).toBeDisabled();
+      await cameraButtons(camera).close.click();
       await releasePhotos(page);
-      await expect(previews).toHaveCount(2);
+      await expect(camera).toBeHidden();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+
+    await test.step("Keep waits with the camera open, then opens the photo in the upload dialog", async () => {
+      const camera = await openCamera(page);
+      await takePhoto(camera);
+      await cameraButtons(camera).keep.click();
+      await expect(waitingKeep(camera)).toBeDisabled();
+      await expect(camera).toBeVisible();
+      await releasePhotos(page);
+      await expect(camera).toBeHidden();
+      await expect(
+        page
+          .getByRole("dialog", { name: "Upload File" })
+          .getByRole("img", { name: /^Preview of capture\./ }),
+      ).toHaveCount(1);
     });
   });
 

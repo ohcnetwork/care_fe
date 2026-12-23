@@ -39,7 +39,6 @@ const lastUsedCameraDeviceIdAtom = atomWithStorage<string | null>(
 
 interface Capture {
   kept: boolean;
-  dropped: boolean;
   file?: File;
 }
 
@@ -56,14 +55,16 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   );
   const webRef = useRef<Webcam>(null);
   // A photo's file is saved after its preview shows, so Keep can come first:
-  // the caller then gets the file once it is saved. Retake, Close and the
-  // camera closing drop the photo on screen; a kept photo is not theirs.
+  // the camera then stays open until the file is saved, and hands it over.
+  // Retake, Close and the camera closing drop the photo on screen, so a
+  // photo never reaches the caller after the camera closed.
   const shownCaptureRef = useRef<Capture | null>(null);
+  const [keepPending, setKeepPending] = useState(false);
 
   const dropCapture = () => {
-    if (shownCaptureRef.current) shownCaptureRef.current.dropped = true;
     shownCaptureRef.current = null;
     setPreviewImage(null);
+    setKeepPending(false);
   };
 
   const videoConstraints =
@@ -105,47 +106,45 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     }
   }, [setCameraFacingMode]);
 
+  const deliverCapture = (file: File) => {
+    onCapture(file, file.name);
+    dropCapture();
+    setPreview?.(false);
+    onOpenChange(false);
+  };
+
   const captureImage = () => {
     if (!webRef.current) return;
-    const capture: Capture = { kept: false, dropped: false };
+    const capture: Capture = { kept: false };
     shownCaptureRef.current = capture;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (capture.dropped) return;
+      if (shownCaptureRef.current !== capture) return;
       if (!blob) {
         toast.error(t("camera_photo_not_saved"));
-        if (shownCaptureRef.current === capture) {
-          dropCapture();
-          setPreview?.(false);
-        }
+        dropCapture();
+        setPreview?.(false);
         return;
       }
       const extension = blob.type.split("/").pop();
-      const file = new File([blob], `capture.${extension}`, {
+      capture.file = new File([blob], `capture.${extension}`, {
         type: blob.type,
       });
-      if (!capture.kept) {
-        capture.file = file;
-        return;
-      }
-      onCapture(file, file.name);
-      // A caller can turn its preview state on as it takes the photo (the
-      // avatar editor does). Turn it off, unless another photo is on screen.
-      if (!shownCaptureRef.current) setPreview?.(false);
+      if (capture.kept) deliverCapture(capture.file);
     });
   };
 
   const keepCapture = () => {
     const capture = shownCaptureRef.current;
     if (!capture) return;
+    if (capture.file) {
+      deliverCapture(capture.file);
+      return;
+    }
     capture.kept = true;
-    shownCaptureRef.current = null;
-    setPreviewImage(null);
-    if (capture.file) onCapture(capture.file, capture.file.name);
-    setPreview?.(false);
-    onOpenChange(false);
+    setKeepPending(true);
   };
 
   useEffect(() => {
@@ -340,9 +339,15 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="primary"
                     onClick={keepCapture}
+                    disabled={keepPending}
+                    aria-busy={keepPending}
                     className="size-18 rounded-full flex items-center justify-center [&_svg]:size-7"
                   >
-                    <Check className="text-white" />
+                    {keepPending ? (
+                      <Spinner className="text-white" />
+                    ) : (
+                      <Check className="text-white" />
+                    )}
                   </Button>
                   <Button
                     variant="secondary"
