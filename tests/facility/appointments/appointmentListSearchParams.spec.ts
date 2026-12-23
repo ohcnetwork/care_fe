@@ -1,10 +1,5 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
 import { format } from "date-fns";
+import { expect, test, type APIRequestContext, type Page } from "tests/test";
 
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";

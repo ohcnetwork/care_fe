@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import {
   administerViaApi,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   atTime,

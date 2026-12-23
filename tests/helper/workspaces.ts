@@ -8,9 +8,9 @@
  * `finally` with {@link clearWorkspaceChoice}.
  */
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { ApiError, apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page } from "tests/test";
 
 export type WorkspaceStatus = "active" | "draft" | "archived";
 

@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { pickRole } from "tests/helper/responsibility";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Page helpers for the facility Departments/Teams settings

@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { administerViaApi, prescribeViaApi } from "tests/helper/medication";
 import { readPrintedText, stubWindowPrint } from "tests/helper/printPdf";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   atTime,

@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { format, parseISO } from "date-fns";
 import {
   appointmentStatus,
@@ -25,9 +24,10 @@ import {
   setAppointmentStatus,
 } from "tests/helper/scheduling";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 import type { AppointmentRead } from "@/types/scheduling/schedule";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext } from "tests/test";
 
 test.use({
   storageState: "tests/.auth/user.json",

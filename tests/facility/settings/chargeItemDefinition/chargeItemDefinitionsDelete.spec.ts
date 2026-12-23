@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   activityDefinitionUrl,
   createActivityDefinitionCategory,
@@ -19,6 +18,7 @@ import {
 } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 /**
  * Retiring (Delete) and reactivating a charge item definition.

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createDepartment } from "tests/helper/facilitySeed";
 import {
   createQuestionnaireEncounter,
@@ -18,6 +17,7 @@ import { questionBlock } from "tests/helper/questionnaireV2";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * What the actions of a form report when staff submit it

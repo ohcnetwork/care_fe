@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import {
   listObservations,
@@ -19,6 +18,7 @@ import {
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, test } from "tests/test";
 
 /**
  * Marking a response as entered in error

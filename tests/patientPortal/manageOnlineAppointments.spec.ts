@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 import type { TokenSlot } from "@/types/scheduling/schedule";
 

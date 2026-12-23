@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { accountMoreOptions, openAccountPage } from "tests/helper/accounts";
 import { seedPatientAccount } from "tests/helper/chargeItems";
 import { createFacility } from "tests/helper/facilitySeed";
@@ -9,6 +8,7 @@ import {
   listReports,
 } from "tests/helper/reportTemplates";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

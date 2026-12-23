@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Dialog, expect, type Page, test } from "@playwright/test";
 import {
   departmentCards,
   departmentTrigger,
@@ -21,6 +20,7 @@ import {
 import { withSearch } from "tests/helper/searchParams";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Dialog, expect, type Page, test } from "tests/test";
 
 /**
  * Department sharing of facility questionnaires (docs: "Share a

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "tests/test";
 
 /**
  * TanStack Router's position in the session history. The router keeps it in

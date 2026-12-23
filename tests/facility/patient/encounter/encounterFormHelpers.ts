@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
 import { ENCOUNTER_CLASSES } from "tests/facility/patient/encounter/encounterClasses";
 import { createTestPatient } from "tests/helper/patient";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page } from "tests/test";
 
 export async function openCreateEncounterDialog(
   page: Page,

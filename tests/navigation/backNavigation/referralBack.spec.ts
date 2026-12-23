@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import {
   atPath,
   expectHistoryIndex,
   navigateInApp,
 } from "tests/helper/history";
 import { createReferralFixture } from "tests/helper/referrals";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
