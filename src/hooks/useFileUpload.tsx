@@ -329,16 +329,19 @@ export default function useFileUpload(
     } else {
       // Clear files on successful upload
       clearFiles();
-      setCameraModalOpen(false);
     }
   };
 
   // Stable identity so consumers can safely list it in effect dependency
   // arrays without triggering re-runs on every render.
+  // Clearing ends this upload, so a camera still open for it closes too: a
+  // photo it is still saving must not arrive in the next one (e.g. the next
+  // consent draft, after this one saved).
   const clearFiles = useCallback(() => {
     setFiles([]);
     setError(null);
     setUploadFileNames([]);
+    setCameraModalOpen(false);
   }, []);
 
   const Dialogues = (

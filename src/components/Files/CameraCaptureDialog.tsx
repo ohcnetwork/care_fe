@@ -90,6 +90,9 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
   const handleSwitchCamera = useCallback(async () => {
     const devices = await navigator.mediaDevices.enumerateDevices();
+    // A photo taken meanwhile owns the camera now; switching would start a
+    // new stream behind its preview.
+    if (shownCaptureRef.current) return;
     const videoInputs = devices.filter(
       (device) => device.kind === "videoinput",
     );
