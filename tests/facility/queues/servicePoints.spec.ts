@@ -10,7 +10,7 @@ import {
   servicePointsSelector,
 } from "tests/helper/queueBoard";
 import { createHealthcareService } from "tests/helper/scheduling";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast } from "tests/helper/ui";
 
 // Setting up service points (flows/scheduling/token/set-up-service-points.mdx)
 // from the Service Points panel of a queue list, on the real backend. Each
@@ -107,7 +107,7 @@ test.describe("Service points", () => {
     await test.step("Create adds it to the panel as Active", async () => {
       await nameField.fill(name);
       await sheet.getByRole("button", { name: "Create", exact: true }).click();
-      await expectToast(page, "Service point created successfully");
+      await expectAndDismissToast(page, "Service point created successfully");
       await expect(sheet).toBeHidden();
       await expect(
         page.getByText("Service Points - 1", { exact: true }),
@@ -123,7 +123,7 @@ test.describe("Service points", () => {
       await nameField.fill(inactiveName);
       await sheet.getByRole("radio", { name: "Inactive" }).click();
       await sheet.getByRole("button", { name: "Create", exact: true }).click();
-      await expectToast(page, "Service point created successfully");
+      await expectAndDismissToast(page, "Service point created successfully");
       await expect(
         servicePointCard(panel, inactiveName).getByText("Inactive", {
           exact: true,
@@ -186,7 +186,7 @@ test.describe("Service points", () => {
       await editing.getByRole("radio", { name: "Inactive" }).click();
       await expect(save).toBeEnabled();
       await save.click();
-      await expectToast(page, "Service point updated successfully");
+      await expectAndDismissToast(page, "Service point updated successfully");
       await expect(editing).toHaveCount(0);
       await expect(
         servicePointCard(sheet, roomTwo.name).getByText("Inactive", {
@@ -199,7 +199,7 @@ test.describe("Service points", () => {
       await servicePointCard(sheet, roomOne.name).getByRole("button").click();
       await editing.getByRole("textbox").fill(renamed);
       await save.click();
-      await expectToast(page, "Service point updated successfully");
+      await expectAndDismissToast(page, "Service point updated successfully");
       await expect(
         servicePointCard(sheet, renamed).getByText("Active", { exact: true }),
       ).toBeVisible();
