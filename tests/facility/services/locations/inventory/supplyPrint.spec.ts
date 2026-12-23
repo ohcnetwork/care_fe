@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createPurchaseOrder,
   createStockRequest,
@@ -27,6 +26,7 @@ import {
   stockRequestUrl,
 } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

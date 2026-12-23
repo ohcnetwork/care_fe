@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createSeededPatient,
   leafGovtOrganizationId,
   randomPhoneNumber,
   type SeededPatient,
 } from "tests/helper/patientSeed";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

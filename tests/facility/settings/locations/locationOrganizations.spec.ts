@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   departmentCards,
   departmentTrigger,
@@ -12,6 +11,7 @@ import { createLocation } from "tests/helper/locations";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   editSheet,

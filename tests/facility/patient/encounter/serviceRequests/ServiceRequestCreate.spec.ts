@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { setEncounterStatus } from "tests/helper/encounter";
 import {
@@ -13,6 +12,7 @@ import {
 } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 import {
   ACTIVITY_DEFINITIONS,
   categoryDefinition,

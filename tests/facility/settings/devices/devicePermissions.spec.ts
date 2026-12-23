@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { departmentCards } from "tests/helper/departmentSelect";
 import {
   deviceInfoRow,
@@ -11,6 +10,7 @@ import { createDevice, createLocation } from "tests/helper/facilitySeed";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * Device permissions against the real backend. The fixture Nurse and Staff

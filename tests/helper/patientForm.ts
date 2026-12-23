@@ -4,15 +4,15 @@
  * (`src/components/Patient/PatientRegistration.tsx`).
  */
 import { faker } from "@faker-js/faker";
+import { parsePhoneNumberWithError } from "libphonenumber-js";
+import { selectComboboxOption } from "tests/helper/ui";
 import {
   expect,
   type Locator,
   type Page,
   type Response,
   test,
-} from "@playwright/test";
-import { parsePhoneNumberWithError } from "libphonenumber-js";
-import { selectComboboxOption } from "tests/helper/ui";
+} from "tests/test";
 
 /** Random data for every field of the registration form. */
 export function generatePatientData() {

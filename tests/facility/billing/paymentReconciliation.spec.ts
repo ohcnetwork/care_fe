@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { getAccount, type SeededAccount } from "tests/helper/billing";
 import { inr, seedPatientAccount } from "tests/helper/chargeItems";
 import { createLocationHierarchy } from "tests/helper/locations";
@@ -12,6 +11,7 @@ import {
 } from "tests/helper/payments";
 import { locationTrigger } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

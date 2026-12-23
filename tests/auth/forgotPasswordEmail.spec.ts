@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   newStrongPassword,
   staffSignInCard,
 } from "tests/helper/accountSecurity";
 import { createUserViaApi } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 // Signed-out pages: the reset flow starts from the sign-in page.
 test.use({ storageState: { cookies: [], origins: [] } });

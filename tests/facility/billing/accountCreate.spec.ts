@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   accountDate,
   accountField,
@@ -14,6 +13,7 @@ import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * Creating an account from the patient's Accounts tab.

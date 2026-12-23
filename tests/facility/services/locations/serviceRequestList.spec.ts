@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import { openFacilityService } from "../helpers";
 

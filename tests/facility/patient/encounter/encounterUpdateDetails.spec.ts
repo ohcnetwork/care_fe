@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { encounterStatusCombobox } from "tests/facility/patient/encounter/encounterFormHelpers";
 import {
   createLifecycleEncounter,
@@ -19,6 +18,7 @@ import {
 import { setEncounterStatus } from "tests/helper/encounter";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

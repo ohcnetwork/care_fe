@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   createTestEncounter,
   setEncounterStatus,
@@ -12,6 +11,7 @@ import {
 } from "tests/helper/patientSeed";
 import { userIdByUsername } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 // Patient Home: the patient card, the actions the user's role allows, and the
 // patient's encounters, opened the way a patient search opens it (phone
