@@ -1,6 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
+  chooseConsentSheetFiles,
+  createConsentEncounter,
+  goToConsentsTab,
+} from "tests/helper/consent";
+import {
   adminDisplayName,
   expectFileRow,
   fileRow,
@@ -25,6 +30,9 @@ test.use({
     ],
   },
 });
+
+const PNG = "tests/fixtures/images/sample_img1.png";
+const STAGED_NAME = "Signed consent scan";
 
 /**
  * The buttons of the camera. They show only an icon and have no accessible
@@ -247,33 +255,89 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
-  test("a kept photo still reaches the upload dialog when another photo is taken before it saves", async ({
+  test("Keep waits until the photo is saved, then hands it over", async ({
     page,
   }) => {
     await holdPhotos(page);
     await openFiles(page);
-    const previews = page
-      .getByRole("dialog", { name: "Upload Files", exact: true })
-      .getByRole("img", { name: /^Preview of capture\./ });
+    const camera = await openCamera(page);
+    const buttons = cameraButtons(camera);
+    const dialog = page.getByRole("dialog", { name: "Upload File" });
 
-    for (const photo of ["first", "second"]) {
-      await test.step(`Take and keep the ${photo} photo while it is still being saved`, async () => {
-        const camera = await openCamera(page);
-        const buttons = cameraButtons(camera);
-        await expectLiveCamera(camera);
+    await test.step("While the photo is being saved, Keep is disabled", async () => {
+      await expectLiveCamera(camera);
+      await buttons.capture.click();
+      await expect(
+        camera.getByRole("img", { name: "Camera preview" }),
+      ).toBeVisible();
+      await expect(buttons.keep).toBeDisabled();
+    });
+
+    await test.step("Once saved, Keep opens the upload dialog with the photo", async () => {
+      await releasePhotos(page);
+      await expect(buttons.keep).toBeEnabled();
+      await buttons.keep.click();
+      await expect(camera).toBeHidden();
+      await expect(
+        dialog.getByRole("img", { name: /^Preview of capture\./ }),
+      ).toHaveCount(1);
+    });
+  });
+
+  test("the camera leaves the files already chosen on a consent form", async ({
+    page,
+  }) => {
+    const { consentsUrl } = await createConsentEncounter("Camera Consent");
+    await goToConsentsTab(page, consentsUrl);
+    await page.getByRole("button", { name: "Add Consent" }).click();
+    const sheet = page.getByRole("dialog", { name: "Add Consent" });
+    const nameFields = sheet.getByPlaceholder("File Name", { exact: true });
+    const openSheetCamera = async () => {
+      await sheet.getByRole("button", { name: "Select Files" }).click();
+      await page.getByRole("menuitem", { name: "Open Camera" }).click();
+      const camera = page.getByRole("dialog", { name: "Camera", exact: true });
+      await expectLiveCamera(camera);
+      return { camera, buttons: cameraButtons(camera) };
+    };
+
+    await test.step("Choose a file", async () => {
+      await chooseConsentSheetFiles(page, [PNG]);
+      await expect(nameFields).toHaveCount(1);
+      await nameFields.fill(STAGED_NAME);
+    });
+
+    for (const dismissal of ["Escape", "Close", "Retake, then Close"]) {
+      await test.step(`${dismissal} on the camera keeps the chosen file`, async () => {
+        const { camera, buttons } = await openSheetCamera();
         await buttons.capture.click();
-        await expect(
-          camera.getByRole("img", { name: "Camera preview" }),
-        ).toBeVisible();
-        await buttons.keep.click();
+        await expect(buttons.keep).toBeEnabled();
+        if (dismissal === "Escape") {
+          await page.keyboard.press("Escape");
+        } else {
+          if (dismissal.startsWith("Retake")) {
+            await buttons.retake.click();
+            await expectLiveCamera(camera);
+            await expect(buttons.close).toBeVisible();
+          }
+          await buttons.close.click();
+        }
         await expect(camera).toBeHidden();
-        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(sheet).toBeVisible();
+        await expect(nameFields).toHaveCount(1);
+        await expect(nameFields).toHaveValue(STAGED_NAME);
+        await expect(sheet.getByText("sample_img1.png")).toBeVisible();
       });
     }
 
-    await test.step("Both photos open in the upload dialog once saved", async () => {
-      await releasePhotos(page);
-      await expect(previews).toHaveCount(2);
+    await test.step("A kept photo is added beside the chosen file", async () => {
+      const { camera, buttons } = await openSheetCamera();
+      await buttons.capture.click();
+      await buttons.keep.click();
+      await expect(camera).toBeHidden();
+      await expect(nameFields).toHaveCount(2);
+      await expect(nameFields.first()).toHaveValue(STAGED_NAME);
+      await expect(sheet.getByText("sample_img1.png")).toBeVisible();
+      await expect(sheet.getByText(/^capture\./)).toBeVisible();
     });
   });
 

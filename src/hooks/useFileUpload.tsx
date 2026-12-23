@@ -349,7 +349,6 @@ export default function useFileUpload(
         onCapture={(file) => {
           setFiles((prev) => [...prev, file]);
         }}
-        onResetCapture={clearFiles}
         setPreview={setPreviewing}
       />
       {audioModalOpen && (

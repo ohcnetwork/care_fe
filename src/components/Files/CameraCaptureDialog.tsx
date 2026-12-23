@@ -29,7 +29,6 @@ export interface CameraCaptureDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCapture: (file: File, fileName: string) => void;
-  onResetCapture: () => void;
   setPreview?: (isPreview: boolean) => void;
 }
 
@@ -41,7 +40,7 @@ const lastUsedCameraDeviceIdAtom = atomWithStorage<string | null>(
 export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   const { t } = useTranslation();
 
-  const { open, onOpenChange, onCapture, onResetCapture, setPreview } = props;
+  const { open, onOpenChange, onCapture, setPreview } = props;
   const isLaptopScreen = useBreakpoints({ lg: true, default: false });
   const [cameraFacingMode, setCameraFacingMode] = useState("environment");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -50,14 +49,16 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     lastUsedCameraDeviceIdAtom,
   );
   const webRef = useRef<Webcam>(null);
-  // Saving a photo finishes after its preview shows. Retake and Close
-  // discard the photo on screen, so its save must not deliver it. A photo
-  // the user kept is delivered even if they take another before it saves.
-  const shownCaptureRef = useRef<{ discarded: boolean } | null>(null);
+  // A photo's file is saved after its preview shows. The caller gets the
+  // file only when the user keeps the photo, so Keep waits for it, and
+  // Retake and Close just drop the photo, with a save still running for it.
+  const captureIdRef = useRef(0);
+  const [capturedFile, setCapturedFile] = useState<File | null>(null);
 
-  const discardShownCapture = () => {
-    if (shownCaptureRef.current) shownCaptureRef.current.discarded = true;
-    shownCaptureRef.current = null;
+  const dropCapture = () => {
+    captureIdRef.current += 1;
+    setCapturedFile(null);
+    setPreviewImage(null);
   };
 
   const videoConstraints =
@@ -101,19 +102,25 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
   const captureImage = () => {
     if (!webRef.current) return;
-    const capture = { discarded: false };
-    shownCaptureRef.current = capture;
+    const captureId = ++captureIdRef.current;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob || capture.discarded) return;
+      if (!blob || captureId !== captureIdRef.current) return;
       const extension = blob.type.split("/").pop();
-      const myFile = new File([blob], `capture.${extension}`, {
-        type: blob.type,
-      });
-      onCapture(myFile, `capture.${extension}`);
+      setCapturedFile(
+        new File([blob], `capture.${extension}`, { type: blob.type }),
+      );
     });
+  };
+
+  const keepCapture = () => {
+    if (!capturedFile) return;
+    onCapture(capturedFile, capturedFile.name);
+    dropCapture();
+    setPreview?.(false);
+    onOpenChange(false);
   };
 
   useEffect(() => {
@@ -131,9 +138,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   }, [open, cameraFacingMode]);
 
   const handleClose = () => {
-    discardShownCapture();
-    setPreviewImage(null);
-    onResetCapture();
+    dropCapture();
     setPreview?.(false);
     onOpenChange(false);
     setCameraFacingMode("environment");
@@ -292,9 +297,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      discardShownCapture();
-                      setPreviewImage(null);
-                      onResetCapture();
+                      dropCapture();
                       setPreview?.(false);
                     }}
                     className="rounded-full size-13"
@@ -304,12 +307,8 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
                   <Button
                     variant="primary"
-                    onClick={() => {
-                      shownCaptureRef.current = null;
-                      onOpenChange(false);
-                      setPreviewImage(null);
-                      setPreview?.(false);
-                    }}
+                    disabled={!capturedFile}
+                    onClick={keepCapture}
                     className="size-18 rounded-full flex items-center justify-center [&_svg]:size-7"
                   >
                     <Check className="text-white" />
