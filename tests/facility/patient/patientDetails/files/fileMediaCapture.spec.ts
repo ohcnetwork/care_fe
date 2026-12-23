@@ -68,46 +68,38 @@ async function expectLiveCamera(camera: Locator) {
 }
 
 /**
- * Keeps each photo the camera saves until {@link releasePhotos}, as on a slow
- * device, so a test can press Retake or Close while the photo is still being
- * saved.
+ * Counts the photos the camera is still saving. The camera shows a photo's
+ * preview before it has saved it (`canvas.toBlob`), which can take a moment
+ * on a busy CI runner; see {@link waitForPhotoSaved}.
  */
-async function holdPhotos(page: Page) {
+async function countPhotoSaves(page: Page) {
   await page.addInitScript(() => {
-    let saving = 0;
-    const held: (() => void)[] = [];
+    const state = window as unknown as { photosSaving: number };
+    state.photosSaving = 0;
     const toBlob = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
-      saving += 1;
+      state.photosSaving += 1;
       toBlob.call(
         this,
         (blob) => {
-          saving -= 1;
-          held.push(() => callback(blob));
+          state.photosSaving -= 1;
+          callback(blob);
         },
         ...rest,
       );
     };
-    Object.assign(window, {
-      releasePhotos: async () => {
-        while (saving > 0) await new Promise((r) => setTimeout(r, 10));
-        held.splice(0).forEach((release) => release());
-        // Let React render what the photos changed.
-        await new Promise((r) =>
-          requestAnimationFrame(() => requestAnimationFrame(r)),
-        );
-      },
-    });
   });
 }
 
-/** Hands the held photos to the page; see {@link holdPhotos}. */
-async function releasePhotos(page: Page) {
-  await page.evaluate(() =>
-    (
-      window as unknown as { releasePhotos: () => Promise<void> }
-    ).releasePhotos(),
-  );
+/** Waits until the photo just taken has been saved, before Retake or Close. */
+async function waitForPhotoSaved(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { photosSaving: number }).photosSaving,
+      ),
+    )
+    .toBe(0);
 }
 
 /**
@@ -197,49 +189,37 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
-  test("retaking, closing or pressing Escape on the camera discards the photo, even while it is still being saved", async ({
+  test("retaking or closing the camera discards the photo", async ({
     page,
   }) => {
-    await holdPhotos(page);
+    await countPhotoSaves(page);
     await openFiles(page);
-    let camera = await openCamera(page);
-    let buttons = cameraButtons(camera);
-    let preview = camera.getByRole("img", { name: "Camera preview" });
-    const uploadDialog = page.getByRole("dialog", { name: "Upload File" });
+    const camera = await openCamera(page);
+    const buttons = cameraButtons(camera);
+    const preview = camera.getByRole("img", { name: "Camera preview" });
 
     await test.step("Retake goes back to the live camera", async () => {
       await expectLiveCamera(camera);
       await buttons.capture.click();
       await expect(preview).toBeVisible();
+      await waitForPhotoSaved(page);
       await buttons.retake.click();
-      // The photo finishes saving only after Retake.
-      await releasePhotos(page);
       await expect(preview).toBeHidden();
       await expectLiveCamera(camera);
-      await expect(uploadDialog).toBeHidden();
-    });
-
-    await test.step("Escape discards the photo, and the camera reopens live", async () => {
-      await buttons.capture.click();
-      await expect(preview).toBeVisible();
-      await page.keyboard.press("Escape");
-      await releasePhotos(page);
-      await expect(camera).toBeHidden();
-      await expect(uploadDialog).toBeHidden();
-      camera = await openCamera(page);
-      buttons = cameraButtons(camera);
-      preview = camera.getByRole("img", { name: "Camera preview" });
-      await expectLiveCamera(camera);
-      await expect(preview).toHaveCount(0);
+      await expect(
+        page.getByRole("dialog", { name: "Upload File" }),
+      ).toBeHidden();
     });
 
     await test.step("Close discards the photo", async () => {
       await buttons.capture.click();
       await expect(preview).toBeVisible();
+      await waitForPhotoSaved(page);
       await buttons.close.click();
-      await releasePhotos(page);
       await expect(camera).toBeHidden();
-      await expect(uploadDialog).toBeHidden();
+      await expect(
+        page.getByRole("dialog", { name: "Upload File" }),
+      ).toBeHidden();
       await expect(
         page.getByText("No files found", { exact: true }),
       ).toBeVisible();

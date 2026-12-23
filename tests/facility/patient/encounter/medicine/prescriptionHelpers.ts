@@ -169,7 +169,13 @@ export async function addMedicineToForm(page: Page, medicine: Coding) {
     .getByRole("combobox")
     .filter({ hasText: /Add (another )?Medication/i })
     .click();
-  await page.getByRole("tab", { name: "Medication" }).click();
+  // The picker keeps the tab it showed last, so only switch when needed. A
+  // picker opened low in the window can reach above it, where its tabs are
+  // out of view and can't be clicked; the search box still takes typing.
+  const medicationTab = page.getByRole("tab", { name: "Medication" });
+  if ((await medicationTab.getAttribute("aria-selected")) !== "true") {
+    await medicationTab.click();
+  }
   await page.getByPlaceholder(/Search Medications/i).fill(medicine.display);
   await page
     .getByRole("option", { name: medicine.display, exact: true })

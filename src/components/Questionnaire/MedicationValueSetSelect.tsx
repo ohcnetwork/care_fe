@@ -280,10 +280,7 @@ export default function MedicationValueSetSelect({
           <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        className="max-h-(--available-height) w-150 p-0 gap-1 overflow-clip"
-        align="start"
-      >
+      <PopoverContent className="w-150 p-0 gap-1 overflow-clip" align="start">
         <div className="p-2 pb-0">
           <MedicationValueSetSelectTabs
             activeTab={activeTab}
