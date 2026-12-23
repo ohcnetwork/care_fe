@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createChargeItemDefinition,
   createResourceCategory,
@@ -14,6 +13,7 @@ import {
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import { getResourceCategory } from "./chargeItemDefinition";
 

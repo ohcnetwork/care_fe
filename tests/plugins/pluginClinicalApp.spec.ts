@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { clinicalApp, mockClinicalApp } from "tests/helper/clinicalTestPlugin";
 import { associateDeviceToEncounterViaApi } from "tests/helper/devices";
 import { createTestEncounter } from "tests/helper/encounter";
@@ -22,6 +21,7 @@ import {
   searchWorkspacePicker,
   setWorkspaceDepartments,
 } from "tests/helper/workspaces";
+import { expect, type Page, test } from "tests/test";
 
 // A clinical CARE app (a fake one, `tests/fixtures/plugin/clinicalAppRemoteEntry.js`)
 // installed on the instance: the page is told it is the only app, and its

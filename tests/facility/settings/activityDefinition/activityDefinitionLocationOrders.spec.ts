@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { openFacilityService } from "tests/facility/services/helpers";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
@@ -21,6 +20,7 @@ import {
   selectFromCommand,
   selectFromLocationMultiSelect,
 } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   createActivityDefinitionCategory,

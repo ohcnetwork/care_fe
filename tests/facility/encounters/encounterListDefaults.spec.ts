@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { format } from "date-fns";
 import {
   createTestEncounter,
@@ -7,6 +6,7 @@ import {
 import { selectedMultiFilterBar } from "tests/helper/multiFilter";
 import { createTestPatient } from "tests/helper/patient";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({
   storageState: "tests/.auth/nurse.json",

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   createResponseForm,
@@ -14,6 +13,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/nurse.json" });
 

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   assignLocationToEncounter,
   createLocation,
@@ -7,6 +6,7 @@ import {
 import { readPrintedText } from "tests/helper/printPdf";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import { createFinalReport } from "./diagnosticReport";
 import { createSingleResultLabTest } from "./labTest";

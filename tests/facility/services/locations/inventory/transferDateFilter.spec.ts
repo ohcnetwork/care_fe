@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { apiList } from "tests/helper/api";
 import {
   createStockRequest,
@@ -13,6 +12,7 @@ import {
   type SupplyLocation,
 } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * Filters > Date > Today on a location's Requests Raised (To Receive) and

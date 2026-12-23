@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/roleUser";
 import { mockNavItemsPlugin } from "tests/helper/testPlugin";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * A CARE app that adds facility pages, seen by the facility's Staff: its

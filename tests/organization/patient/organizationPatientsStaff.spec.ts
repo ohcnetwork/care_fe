@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   createArea,
   governmentOrganizationIdByName,
@@ -7,6 +6,7 @@ import {
 import { createTestPatient } from "tests/helper/patient";
 import { getPatient } from "tests/helper/patientSeed";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expect, type Page, test } from "tests/test";
 
 // A district's Staff member, with no facility role, works with the patients
 // of the district (and its areas) from the organization's Patients tab.

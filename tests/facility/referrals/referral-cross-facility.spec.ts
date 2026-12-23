@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createDepartment, createFacility } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
@@ -11,6 +10,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 import {
   expectCurrentStep,

@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   fillAdditionalDetails,
   fillBasicInfo,
@@ -8,6 +7,7 @@ import {
 } from "tests/helper/patientForm";
 import { getPatient } from "tests/helper/patientSeed";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 // The case is about the facility's Staff, who register patients.
 test.use({ storageState: "tests/.auth/staff.json" });

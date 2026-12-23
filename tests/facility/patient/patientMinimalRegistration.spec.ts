@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   addressInput,
   fillBasicInfo,
@@ -10,6 +9,7 @@ import {
 import { getPatient } from "tests/helper/patientSeed";
 import { selectComboboxOption } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/staff.json" });
 

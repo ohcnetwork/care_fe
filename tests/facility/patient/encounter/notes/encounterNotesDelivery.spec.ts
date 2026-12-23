@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Browser, expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createThreadViaApi, noteItem } from "tests/helper/notes";
 import { createTestPatient } from "tests/helper/patient";
@@ -10,6 +9,7 @@ import {
   type RoleUser,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Browser, expect, type Page, test } from "tests/test";
 
 // A message whose delivery the discussion cannot confirm (the connection
 // drops while it is sent) stays in the box, and is never sent again on its

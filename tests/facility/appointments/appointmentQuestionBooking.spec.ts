@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { format, parseISO } from "date-fns";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   FACILITY_TIME_ZONE,

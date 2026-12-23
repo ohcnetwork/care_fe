@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createResourceCategory } from "tests/helper/billing";
 import {
@@ -11,6 +10,7 @@ import {
 import { waitForApiList } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * A facility admin gives a product knowledge a product code and moves it to

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, test } from "@playwright/test";
 import {
   createPharmacyPatient,
   dispenseViaApi,
@@ -23,6 +22,7 @@ import {
   createSchedule,
   getSlots,
 } from "tests/helper/scheduling";
+import { expect, type Locator, test } from "tests/test";
 
 import {
   LAB_TESTS,

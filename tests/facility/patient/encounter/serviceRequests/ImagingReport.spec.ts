@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { linkCard } from "tests/facility/settings/services/serviceForm";
 import { apiList } from "tests/helper/api";
 import { FILE_FIXTURES } from "tests/helper/files";
@@ -8,6 +7,7 @@ import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { apiStorageState } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   getDiagnosticReport,

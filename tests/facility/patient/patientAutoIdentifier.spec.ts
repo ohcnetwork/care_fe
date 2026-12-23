@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createFacility } from "tests/helper/facilitySeed";
 import { createSeededPatient } from "tests/helper/patientSeed";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expect, type Page, test } from "tests/test";
 
 // A facility identifier whose serial number Care generates: the patient gets
 // one on their first encounter at the facility. The case is about a Facility

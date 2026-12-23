@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { getEncounterCreateDialog } from "tests/facility/patient/encounter/encounterFormHelpers";
 import { openServiceLocation } from "tests/facility/services/helpers";
 import { apiList } from "tests/helper/api";
@@ -12,6 +11,7 @@ import {
 import { getPharmacyLocation, listOrderDispenses } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   addMedicationPicker,

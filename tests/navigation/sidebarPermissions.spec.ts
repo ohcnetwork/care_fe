@@ -4,7 +4,7 @@ import {
   type Browser,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "tests/test";
 
 import { deleteRoles } from "tests/helper/rbac";
 import {

@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { userDisplayName } from "tests/helper/files";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   expandReview,

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { apiList } from "tests/helper/api";
 import {
   type ChargeItemRead,
@@ -22,6 +21,7 @@ import {
 import { gotoPaymentPage, recordInvoicePayment } from "tests/helper/payments";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   completeServiceRequestViaApi,

@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   createFinalReport,
   type SeededReport,
@@ -11,6 +10,7 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 // Clinical History > Diagnostic Reports lists a patient's reports from all
 // their encounters. The case is about a Doctor of the facility.

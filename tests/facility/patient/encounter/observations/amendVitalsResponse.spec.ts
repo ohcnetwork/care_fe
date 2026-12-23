@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { listObservations, VITAL_CODES } from "tests/helper/observations";
 import { createTestPatient } from "tests/helper/patient";
@@ -8,6 +7,7 @@ import { questionBlock } from "tests/helper/questionnaireV2";
 import { apiRequest, facilityRootOrganizationId } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   chartCard,

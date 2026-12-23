@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   createStockRequest,
   locationStock,
@@ -18,6 +17,7 @@ import {
 } from "tests/helper/supply";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 /**
  * A facility admin fills a ward's stock request of 10 units in two

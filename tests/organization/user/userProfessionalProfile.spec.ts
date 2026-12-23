@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createArea,
   deleteOrganizationIfPresent,
 } from "tests/helper/governmentOrganization";
 import { expectToast } from "tests/helper/ui";
 import { DEFAULT_DISPOSABLE_USER_PASSWORD } from "tests/helper/user";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

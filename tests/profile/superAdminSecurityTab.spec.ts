@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 import { apiRequest } from "tests/helper/roleUser";
 

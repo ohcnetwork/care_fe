@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { format, subHours, subMinutes } from "date-fns";
 import {
   createLifecycleEncounter,
@@ -12,6 +11,7 @@ import {
   createLocationHierarchy,
 } from "tests/helper/locations";
 import { expectAndDismissToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/facilityAdmin.json" });
 

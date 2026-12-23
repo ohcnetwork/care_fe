@@ -1,10 +1,4 @@
 import { faker } from "@faker-js/faker";
-import {
-  type APIRequestContext,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
 import { retryLockedBillingWrites } from "tests/facility/services/pharmacy/pharmacySetup";
 import {
   createAccount,
@@ -14,6 +8,7 @@ import {
 import { seedStock } from "tests/helper/inventory";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { type APIRequestContext, expect, type Page, test } from "tests/test";
 
 import {
   addDrawerItem,

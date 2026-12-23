@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createArea,
   governmentOrganizationIdByName,
   testDistrict,
 } from "tests/helper/governmentOrganization";
 import { apiRequest } from "tests/helper/roleUser";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

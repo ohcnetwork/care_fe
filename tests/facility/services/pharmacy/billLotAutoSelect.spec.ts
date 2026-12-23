@@ -1,16 +1,16 @@
 import { faker } from "@faker-js/faker";
+import { createAccount } from "tests/helper/billing";
+import type { SeededStock } from "tests/helper/inventory";
+import { TABLET } from "tests/helper/medication";
+import { listOrderDispenses } from "tests/helper/pharmacy";
+import { expectToast } from "tests/helper/ui";
 import {
   expect,
   type Page,
   type Request,
   type Response,
   test,
-} from "@playwright/test";
-import { createAccount } from "tests/helper/billing";
-import type { SeededStock } from "tests/helper/inventory";
-import { TABLET } from "tests/helper/medication";
-import { listOrderDispenses } from "tests/helper/pharmacy";
-import { expectToast } from "tests/helper/ui";
+} from "tests/test";
 
 import {
   createPharmacyPatient,

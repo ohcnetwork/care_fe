@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { subDays } from "date-fns";
 import { createTestEncounter } from "tests/helper/encounter";
 import { VITAL_CODES } from "tests/helper/observations";
@@ -9,6 +8,7 @@ import {
   type RoleUser,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   chartCard,

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { apiList } from "tests/helper/api";
 import {
   categoryPath,
@@ -9,6 +8,7 @@ import { filterSelectButton, waitForApiList } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 /**
  * A facility admin builds a product knowledge category tree in Settings >

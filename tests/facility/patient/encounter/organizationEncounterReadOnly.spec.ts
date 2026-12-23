@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { consentCards, createTestConsent } from "tests/helper/consent";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createThreadViaApi } from "tests/helper/notes";
@@ -8,6 +7,7 @@ import {
   leafGovtOrganizationId,
 } from "tests/helper/patientSeed";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

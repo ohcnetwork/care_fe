@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   addReferralFormResponse,
@@ -12,6 +11,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   encounterReferralsUrl,

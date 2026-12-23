@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
 import { deleteValueSet } from "tests/helper/valueSet";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

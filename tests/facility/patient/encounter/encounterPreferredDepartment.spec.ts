@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   departmentCards,
   departmentTrigger,
@@ -18,6 +17,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Browser, expect, type Page, test } from "tests/test";
 
 import { getEncounterCreateDialog } from "./encounterFormHelpers";
 

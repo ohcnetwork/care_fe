@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   createPharmacyPatient,

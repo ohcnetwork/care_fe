@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { locationStock } from "tests/helper/inventory";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import {
@@ -15,6 +14,7 @@ import {
 } from "tests/helper/supply";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * A facility admin sends a ward's expired lot back to the store: unlike a

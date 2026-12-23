@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   adminApiHeaders,
@@ -10,6 +9,7 @@ import { createReferralAvailabilityFixture } from "tests/helper/referrals";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import { encounterReferralsUrl, referralRow } from "./referralUi";
 

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import {
   createChargeItemDefinition,
@@ -20,6 +19,7 @@ import {
 } from "tests/helper/supply";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 /**
  * Sale prices set on a purchase delivery's item, as a facility admin: a new

@@ -1,13 +1,13 @@
 import { faker } from "@faker-js/faker";
+import { apiRequest } from "tests/helper/api";
+import { createLocation } from "tests/helper/locations";
+import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import {
   type APIRequestContext,
   expect,
   type Locator,
   type Page,
-} from "@playwright/test";
-import { apiRequest } from "tests/helper/api";
-import { createLocation } from "tests/helper/locations";
-import { facilityRootOrganizationId } from "tests/helper/roleUser";
+} from "tests/test";
 
 /**
  * Steps for the encounter's Dispense drawer (Medications > Dispense History >

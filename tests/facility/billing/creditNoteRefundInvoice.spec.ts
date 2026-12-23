@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   createPharmacyPatient,
   dispenseViaApi,
@@ -15,6 +14,7 @@ import {
   submitPaymentSheet,
 } from "tests/helper/payments";
 import { completeOrder } from "tests/helper/pharmacy";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/staff.json" });
 

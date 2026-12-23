@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   addDrawerItem,
   createDispensary,
@@ -15,6 +14,7 @@ import {
   setDeliveryOrderStatus,
 } from "tests/helper/inventory";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   createPharmacyPatient,

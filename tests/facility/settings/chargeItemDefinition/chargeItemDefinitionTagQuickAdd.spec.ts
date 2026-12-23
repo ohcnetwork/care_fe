@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { gotoAccountTab, seedPatientAccount } from "tests/helper/chargeItems";
 import { archiveTagConfig } from "tests/helper/patientSeed";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   definitionUrl,

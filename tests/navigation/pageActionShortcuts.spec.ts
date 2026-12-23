@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import { getDispenseOrder, getPharmacyLocation } from "tests/helper/pharmacy";
 import {

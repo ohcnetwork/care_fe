@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   openMedications,
   prescriptionsPanel,
@@ -7,6 +6,7 @@ import {
 import { apiRequest } from "tests/helper/api";
 import { createTagConfig } from "tests/helper/billing";
 import { expectAndDismissToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   createPharmacyPatient,

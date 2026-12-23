@@ -1,6 +1,6 @@
-import { type Page } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { type Page } from "tests/test";
 
 /**
  * A fake clinical CARE app (`tests/fixtures/plugin/clinicalAppRemoteEntry.js`):

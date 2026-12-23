@@ -1,9 +1,9 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { retryOnCreateLock } from "tests/helper/createLock";
 import { createFacility } from "tests/helper/facilitySeed";
 import { createTestPatient } from "tests/helper/patient";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 // The case is about the facility's Nurse.
 test.use({ storageState: "tests/.auth/nurse.json" });

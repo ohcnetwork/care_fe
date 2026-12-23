@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createChargeItemDefinition,
   createResourceCategory,
@@ -22,6 +21,7 @@ import {
 } from "tests/helper/chargeItems";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expect, type Page, test } from "tests/test";
 
 // The discount configuration is facility-wide, so the test sets it on a
 // facility of its own, with a Staff user of its own there.

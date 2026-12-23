@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { createSeededPatient } from "tests/helper/patientSeed";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -9,6 +8,7 @@ import {
   setReferralStatus,
 } from "tests/helper/referrals";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expect, test } from "tests/test";
 
 import { expectCurrentStep, responsesSection } from "./referralUi";
 

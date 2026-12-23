@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import {
   addPurchaseDeliveryItem,
@@ -13,6 +12,7 @@ import {
 } from "tests/helper/supply";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * Keyboard shortcuts of the inventory pages, as a facility admin: R raises a

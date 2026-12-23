@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createDepartment, createFacility } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { createReferralFixture } from "tests/helper/referrals";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import { referralRow } from "./referralUi";
 

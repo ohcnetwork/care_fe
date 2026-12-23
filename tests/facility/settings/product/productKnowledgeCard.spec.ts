@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { SEEDED_MEDICINES } from "tests/helper/inventory";
 import { findSeededMedicine } from "tests/helper/medication";
 import {
@@ -10,6 +9,7 @@ import {
 } from "tests/helper/productKnowledge";
 import { createProduct } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * A nurse opens a batch from Settings > Products. The batch's Product
