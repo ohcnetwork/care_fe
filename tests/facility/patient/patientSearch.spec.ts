@@ -493,8 +493,11 @@ test.describe("Search by another identifier", () => {
       });
       await expect(field).toHaveText("Auto");
       await field.click();
+      // The visit search's fields come first, then the identifiers.
       await expect(page.getByRole("option")).toHaveText([
         "Auto",
+        "Name",
+        "Visit ID",
         ...deploymentWide,
         display,
       ]);
