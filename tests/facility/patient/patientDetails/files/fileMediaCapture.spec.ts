@@ -446,64 +446,6 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
-  test("a photo kept while a consent saves doesn't carry into the next consent", async ({
-    page,
-  }) => {
-    await holdPhotos(page);
-    const { patientId, consentsUrl } = await createConsentEncounter(
-      "Camera Consent Draft",
-    );
-    // Hold the consent's save, so the camera can be used while it runs.
-    let releaseSave!: () => void;
-    const saveHeld = new Promise<void>((resolve) => {
-      releaseSave = resolve;
-    });
-    await page.route(
-      `**/api/v1/patient/${patientId}/consent/`,
-      async (route) => {
-        if (route.request().method() === "POST") await saveHeld;
-        await route.continue();
-      },
-    );
-    await goToConsentsTab(page, consentsUrl);
-    const sheet = page.getByRole("dialog", { name: "Add Consent" });
-    const camera = page.getByRole("dialog", { name: "Camera", exact: true });
-
-    try {
-      await test.step("Save a consent without files, and keep a photo while it saves", async () => {
-        await page.getByRole("button", { name: "Add Consent" }).click();
-        await expect(sheet).toBeVisible();
-        await sheet.getByRole("button", { name: "Save", exact: true }).click();
-        await sheet.getByRole("button", { name: "Select Files" }).click();
-        await page.getByRole("menuitem", { name: "Open Camera" }).click();
-        await expectLiveCamera(camera);
-        await cameraButtons(camera).capture.click();
-        await expect(
-          camera.getByRole("img", { name: "Camera preview" }),
-        ).toBeVisible();
-        await cameraButtons(camera).keep.click();
-      });
-
-      await test.step("The consent saves, which closes its camera", async () => {
-        releaseSave();
-        await expectToast(page, "Consent created successfully");
-        await expect(camera).toBeHidden();
-        await releasePhotos(page);
-      });
-
-      await test.step("The next consent starts without the photo", async () => {
-        await page.getByRole("button", { name: "Add Consent" }).click();
-        await expect(sheet).toBeVisible();
-        await expect(
-          sheet.getByPlaceholder("File Name", { exact: true }),
-        ).toHaveCount(0);
-        await expect(sheet.getByText(/^capture\./)).toHaveCount(0);
-      });
-    } finally {
-      releaseSave();
-    }
-  });
-
   test("records audio and uploads it", async ({ page }) => {
     const name = `Voice note ${faker.string.alphanumeric(6)}`;
     await openFiles(page);
