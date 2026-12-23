@@ -68,7 +68,6 @@ const DESTINATION_LEVELS = [
 
 interface Props {
   scope: ReferralAvailabilityScope;
-  /** The department `scope` names, so the picker shows its name without a request. */
   department?: FacilityOrganizationRead;
   availability?: ReferralAvailabilityRetrieve;
   onSaved: () => void;
@@ -106,8 +105,6 @@ export function ReferralAvailabilityForm({
   const questionnairesChanged =
     JSON.stringify(serializeQuestionnaires(questionnaires)) !==
     JSON.stringify(serializeQuestionnaires(availability?.questionnaires ?? []));
-  // A facility's destinations can go to the facility or to one of its
-  // departments. An organization's destinations have no such choice.
   const facilityId = scope.facilityId;
   const canChooseLevel =
     !!facilityId && scope.entityType !== "external_organization";
@@ -296,7 +293,6 @@ export function ReferralAvailabilityForm({
                               onValueChange={(value: DestinationLevel) => {
                                 field.onChange(value);
                                 form.clearErrors("department");
-                                // Members picked for one level don't carry over.
                                 setCareTeam([]);
                               }}
                               disabled={!!availability || isPending}
@@ -357,7 +353,6 @@ export function ReferralAvailabilityForm({
                               }
                               onChange={(ids) => {
                                 const next = ids?.[0] ?? "";
-                                // A department's care team comes from its own members.
                                 if (next !== field.value) setCareTeam([]);
                                 field.onChange(next);
                                 form.clearErrors("department");
