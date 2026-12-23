@@ -976,3 +976,64 @@ test.describe("Encounter History", () => {
     await expect(otherEncounterCards(page)).toHaveCount(3);
   });
 });
+
+test.describe("Encounter tab links", () => {
+  // A staff user sees the clinical tabs through the patient's permissions,
+  // which load apart from the encounter's.
+  test.use({ storageState: "tests/.auth/staff.json" });
+
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test("a link to a clinical tab stays on it when the patient loads last", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(facilityId);
+    let releasePatient!: () => void;
+    const patientHeld = new Promise<void>((resolve) => {
+      releasePatient = resolve;
+    });
+    await page.route(`**/api/v1/patient/${patientId}/?*`, async (route) => {
+      await patientHeld;
+      await route.continue();
+    });
+    const loaded = (path: string) =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === "GET" &&
+          new URL(response.url()).pathname === path,
+      );
+    const encounterAndWorkspaces = Promise.all([
+      loaded(`/api/v1/encounter/${encounterId}/`),
+      loaded("/api/v1/workspace/get_user_default_attributes/"),
+      loaded("/api/v1/workspace/"),
+    ]);
+
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/medicines`,
+    );
+
+    await test.step("While the patient loads, the page stays on the tab", async () => {
+      await encounterAndWorkspaces;
+      // Let the page render what those responses changed.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => setTimeout(resolve, 0)),
+          ),
+      );
+      await expect(page).toHaveURL(/\/encounter\/[^/]+\/medicines$/);
+    });
+
+    await test.step("Once the patient loads, the Medications tab opens", async () => {
+      releasePatient();
+      await expect(
+        page.getByRole("tab", { name: "Medications" }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(/\/encounter\/[^/]+\/medicines$/);
+    });
+  });
+});

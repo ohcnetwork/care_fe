@@ -821,15 +821,44 @@ test.describe("Diagnostic report review", () => {
       );
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    // Wait for the controls to settle back into one row: a menu follows its
+    // trigger, so an item clicked while the toolbar still moves is missed.
+    await expect
+      .poll(() =>
+        toolbar.evaluate((element) => {
+          const centers = Array.from(element.querySelectorAll("button"))
+            .filter((control) => control.checkVisibility())
+            .map((control) => {
+              const rect = control.getBoundingClientRect();
+              return rect.top + rect.height / 2;
+            });
+          return Math.max(...centers) - Math.min(...centers);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
 
     await conclusion.press("ControlOrMeta+a");
     await expect(
       toolbar.getByRole("button", { name: "Undo", exact: true }),
     ).toBeEnabled();
     await formatting.click();
-    await page
-      .getByRole("menuitemcheckbox", { name: "Highlight", exact: true })
-      .click();
+    const highlight = page.getByRole("menuitemcheckbox", {
+      name: "Highlight",
+      exact: true,
+    });
+    await highlight.click();
+    // A click that lands while the menu is still placing itself can be
+    // missed: the menu then stays open with Highlight off. Click it again.
+    const menuClosed = await expect(page.getByRole("menu"))
+      .toHaveCount(0, { timeout: 3000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!menuClosed) {
+      await expect(highlight).toHaveAttribute("aria-checked", "false");
+      await highlight.click();
+    }
     await expect(page.getByRole("menu")).toHaveCount(0);
     await textStyle.press("Enter");
     await page
