@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { format, parseISO } from "date-fns";
+import { expect, test, type Page } from "tests/test";
 
 import type { TokenRead } from "@/types/tokens/token/token";
 import type { TokenCategoryRead } from "@/types/tokens/tokenCategory/tokenCategory";

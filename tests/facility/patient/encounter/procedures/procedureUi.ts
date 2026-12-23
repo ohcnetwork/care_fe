@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import {
   clinicalPanel,
   encounterPath,
@@ -7,6 +6,7 @@ import {
   visibleText,
 } from "tests/helper/clinicalRecordsUi";
 import { valueSetColumn } from "tests/helper/ui";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Page helpers for the Procedure form, the encounter's Procedures panel and

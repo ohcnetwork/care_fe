@@ -1,4 +1,3 @@
-import { expect, type Page, type Response, test } from "@playwright/test";
 import {
   getEncounterCreateDialog as getEncounterDialog,
   getFutureDateButtonFromCalendar,
@@ -7,6 +6,7 @@ import {
   selectRandomEncounterClass,
 } from "tests/facility/patient/encounter/encounterFormHelpers";
 import { selectDepartment } from "tests/helper/departmentSelect";
+import { expect, type Page, type Response, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

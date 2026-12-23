@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { addDays, format, subDays } from "date-fns";
 import {
   consentCards,
@@ -9,6 +8,7 @@ import {
   openConsentDetail,
 } from "tests/helper/consent";
 import { expectToast } from "tests/helper/ui";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

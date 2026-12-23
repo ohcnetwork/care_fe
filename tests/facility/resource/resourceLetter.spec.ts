@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   printCalls,
   readPrintedText,
@@ -9,6 +8,7 @@ import {
 } from "tests/helper/printPdf";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   createResourceRequest,

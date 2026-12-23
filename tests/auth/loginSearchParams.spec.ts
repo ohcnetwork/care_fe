@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 // The sign-in page reads `mode` with `loginPageSearch`
 // (`src/lib/router/search/auth.ts`), and every page reads `debug` with

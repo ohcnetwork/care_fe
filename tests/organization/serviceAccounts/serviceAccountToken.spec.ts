@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   createServiceAccount,
   generateServiceAccountToken,
@@ -11,6 +10,7 @@ import {
 import { ApiError, apiLogin, apiRequest } from "tests/helper/roleUser";
 import { currentUserWithToken } from "tests/helper/serviceAccounts";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 // Flows: "Generate a token for a service account" and "Revoke a service
 // account's token". The admin creates each service account through the API,

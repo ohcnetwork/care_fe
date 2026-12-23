@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import {
   createChargeItemDefinition,
@@ -7,6 +6,7 @@ import {
   type PriceComponent,
   type SeededDefinition,
 } from "tests/helper/billing";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Seeding and page helpers for the charge item definition specs. For

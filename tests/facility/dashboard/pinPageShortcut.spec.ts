@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type BrowserContext, type Page } from "tests/test";
 
 async function unpinCurrentPage(page: Page) {
   await expect(

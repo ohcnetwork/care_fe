@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { applyCustomDateFilterRange } from "tests/helper/multiFilter";
 import { markResponseEnteredInError } from "tests/helper/observations";
@@ -19,6 +18,7 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * Viewing questionnaire responses

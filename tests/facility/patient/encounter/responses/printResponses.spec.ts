@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { markResponseEnteredInError } from "tests/helper/observations";
 import {
@@ -20,6 +19,7 @@ import {
 } from "tests/helper/questionnaireResponses";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * Printing questionnaire responses

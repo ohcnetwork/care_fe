@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   openMultiFilter,
   selectedMultiFilterBar,
@@ -7,6 +6,7 @@ import {
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getEncounterId } from "tests/support/encounterId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

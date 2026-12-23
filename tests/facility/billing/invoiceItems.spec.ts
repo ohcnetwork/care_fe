@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { getInvoice, listChargeItems } from "tests/helper/billing";
 import {
   addDefinitionChargeItems,
@@ -11,6 +10,7 @@ import {
 } from "tests/helper/invoices";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 // Change the items of a draft invoice
 // (flows/billing/invoice/edit-invoice-items.mdx): add account items, remove a

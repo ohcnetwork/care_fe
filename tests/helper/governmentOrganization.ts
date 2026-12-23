@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import {
   createOrganization,
   type OrganizationRead,
 } from "tests/helper/governanceApi";
 import { pickRole } from "tests/helper/responsibility";
 import { ApiError, apiRequest } from "tests/helper/roleUser";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Helpers for government organization tests (the admin Governance page and

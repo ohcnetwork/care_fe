@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page, type Request } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
   adminDisplayName,
@@ -21,6 +20,7 @@ import { createTestPatient } from "tests/helper/patient";
 import { filterSelectButton } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page, type Request } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

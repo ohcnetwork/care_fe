@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   BLOOD_PRESSURE_PANEL_CODE,
   listObservations,
@@ -11,6 +10,7 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   adminDisplayName,
