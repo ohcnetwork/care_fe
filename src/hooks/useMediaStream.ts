@@ -18,6 +18,9 @@ export const useMediaStream = ({
   onError,
 }: useMediaStreamProps) => {
   const streamRef = useRef<MediaStream | null>(null);
+  // Counts starts and stops, so a start that resolves after a stop (or a
+  // newer start) knows it is stale.
+  const startIdRef = useRef(0);
   const { requestPermission } = useMediaDevicePermission();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraPermission, setcameraPermission] =
@@ -41,10 +44,16 @@ export const useMediaStream = ({
   }, [updateDevices]);
 
   const startStream = useCallback(async () => {
+    const startId = ++startIdRef.current;
     try {
       setcameraPermission("loading");
       const { hasPermission, mediaStream } =
         await requestPermission(constraints);
+
+      if (startId !== startIdRef.current) {
+        mediaStream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
       if (!hasPermission || !mediaStream) {
         setcameraPermission("denied");
@@ -63,6 +72,7 @@ export const useMediaStream = ({
   }, [constraints, onError]);
 
   const stopStream = useCallback(() => {
+    startIdRef.current += 1;
     if (!streamRef.current) return;
 
     try {

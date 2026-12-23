@@ -77,8 +77,8 @@ async function expectLiveCamera(camera: Locator) {
 
 /**
  * Keeps each photo the camera saves until {@link releasePhotos}, as on a slow
- * device, so a test can press Retake or Close while the photo is still being
- * saved.
+ * device, so a test can press Keep, Retake or Close while the photo is still
+ * being saved.
  */
 async function holdPhotos(page: Page) {
   await page.addInitScript(() => {
@@ -255,33 +255,77 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
-  test("Keep waits until the photo is saved, then hands it over", async ({
+  test("a kept photo reaches the upload dialog once saved, whatever the camera does meanwhile", async ({
     page,
   }) => {
     await holdPhotos(page);
     await openFiles(page);
-    const camera = await openCamera(page);
-    const buttons = cameraButtons(camera);
-    const dialog = page.getByRole("dialog", { name: "Upload File" });
-
-    await test.step("While the photo is being saved, Keep is disabled", async () => {
+    const previews = page
+      .getByRole("dialog", { name: "Upload Files", exact: true })
+      .getByRole("img", { name: /^Preview of capture\./ });
+    const takePhoto = async (camera: Locator) => {
       await expectLiveCamera(camera);
-      await buttons.capture.click();
+      await cameraButtons(camera).capture.click();
       await expect(
         camera.getByRole("img", { name: "Camera preview" }),
       ).toBeVisible();
-      await expect(buttons.keep).toBeDisabled();
+    };
+
+    await test.step("Keep a photo while it is still being saved", async () => {
+      const camera = await openCamera(page);
+      await takePhoto(camera);
+      await cameraButtons(camera).keep.click();
+      await expect(camera).toBeHidden();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     });
 
-    await test.step("Once saved, Keep opens the upload dialog with the photo", async () => {
-      await releasePhotos(page);
-      await expect(buttons.keep).toBeEnabled();
-      await buttons.keep.click();
+    await test.step("Reopen the camera: retake one photo, then keep another", async () => {
+      const camera = await openCamera(page);
+      await takePhoto(camera);
+      await cameraButtons(camera).retake.click();
+      await takePhoto(camera);
+      await cameraButtons(camera).keep.click();
       await expect(camera).toBeHidden();
-      await expect(
-        dialog.getByRole("img", { name: /^Preview of capture\./ }),
-      ).toHaveCount(1);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     });
+
+    await test.step("Reopen the camera and press Escape", async () => {
+      const camera = await openCamera(page);
+      await expectLiveCamera(camera);
+      await page.keyboard.press("Escape");
+      await expect(camera).toBeHidden();
+    });
+
+    await test.step("Once saved, the two kept photos open in the upload dialog", async () => {
+      await releasePhotos(page);
+      await expect(previews).toHaveCount(2);
+    });
+  });
+
+  test("a photo that can't be saved shows an error, and the camera goes back to live", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.toBlob = function (callback) {
+        setTimeout(() => callback(null));
+      };
+    });
+    await openFiles(page);
+    const camera = await openCamera(page);
+    const buttons = cameraButtons(camera);
+    await expectLiveCamera(camera);
+    await buttons.capture.click();
+    await expectToast(
+      page,
+      "The photo could not be saved. Please take it again.",
+    );
+    await expect(
+      camera.getByRole("img", { name: "Camera preview" }),
+    ).toHaveCount(0);
+    await expectLiveCamera(camera);
+    await expect(page.getByRole("dialog", { name: "Upload File" })).toHaveCount(
+      0,
+    );
   });
 
   test("the camera leaves the files already chosen on a consent form", async ({
@@ -310,7 +354,9 @@ test.describe("Take a photo or record audio", () => {
       await test.step(`${dismissal} on the camera keeps the chosen file`, async () => {
         const { camera, buttons } = await openSheetCamera();
         await buttons.capture.click();
-        await expect(buttons.keep).toBeEnabled();
+        await expect(
+          camera.getByRole("img", { name: "Camera preview" }),
+        ).toBeVisible();
         if (dismissal === "Escape") {
           await page.keyboard.press("Escape");
         } else {

@@ -968,6 +968,7 @@
   "called_plus_now_serving": "Called + Now Serving",
   "camera": "Camera",
   "camera_permission_denied": "Camera permission denied",
+  "camera_photo_not_saved": "The photo could not be saved. Please take it again.",
   "can_edit_charge_item": "Can Edit Charge Item",
   "cancel": "Cancel",
   "cancel_appointment": "Cancel Appointment",
