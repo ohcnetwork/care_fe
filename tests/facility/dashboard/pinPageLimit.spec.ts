@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
   apiLogin,
   createRoleUser,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/roleUser";
 import { getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type BrowserContext, type Page } from "tests/test";
 
 const MAX_PINNED_LINKS = 10;
 

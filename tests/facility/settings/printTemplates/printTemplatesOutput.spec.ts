@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
 import { seedPatientAccount } from "tests/helper/chargeItems";
 import { navigateInApp } from "tests/helper/history";
 import { printCalls, stubWindowPrint } from "tests/helper/printPdf";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import type { PrintTemplate } from "@/types/facility/printTemplate";
 

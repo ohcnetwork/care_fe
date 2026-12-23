@@ -1,11 +1,4 @@
 import {
-  expect,
-  test,
-  type Browser,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import {
   enableTotpViaApi,
   homeGreeting,
   submitSignIn,
@@ -20,6 +13,13 @@ import {
 } from "tests/helper/roleUser";
 import { freshTotp } from "tests/helper/totp";
 import { expectToast } from "tests/helper/ui";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "tests/test";
 
 // Every test turns 2FA on for its own disposable Staff user only.
 

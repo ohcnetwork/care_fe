@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
 import { createFacility } from "tests/helper/facilitySeed";

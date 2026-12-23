@@ -1,9 +1,3 @@
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-} from "@playwright/test";
 import Decimal from "decimal.js";
 import { gotoWithFormsReady } from "tests/helper/accounts";
 import { apiRequest } from "tests/helper/api";
@@ -14,6 +8,7 @@ import {
   type InvoiceRead,
 } from "tests/helper/billing";
 import { locationTrigger, selectLocation } from "tests/helper/ui";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 /**
  * Seeding and UI helpers for the payment reconciliation specs. The basic

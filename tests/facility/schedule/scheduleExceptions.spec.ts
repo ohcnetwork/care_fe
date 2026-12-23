@@ -1,11 +1,6 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
 import { addMonths, format, parseISO } from "date-fns";
+import { expect, test, type APIRequestContext, type Page } from "tests/test";
 
 import {
   FACILITY_TIME_ZONE,

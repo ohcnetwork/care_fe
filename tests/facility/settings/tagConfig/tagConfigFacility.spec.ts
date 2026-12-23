@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { selectDepartment } from "tests/helper/departmentSelect";
 import { createTestEncounter } from "tests/helper/encounter";
 import { getFieldErrorMessage } from "tests/helper/error";
@@ -13,6 +12,7 @@ import {
   selectFromFilterSelect,
 } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * Facility Settings > Tag config (flows/platform/tagging/*): the list and

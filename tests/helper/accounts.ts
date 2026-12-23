@@ -4,7 +4,7 @@ import {
   type Locator,
   type Page,
   type Request,
-} from "@playwright/test";
+} from "tests/test";
 
 /**
  * Locators and steps for the account page

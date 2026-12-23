@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page } from "tests/test";
 
 /**
  * Helpers for the print pages (`TypstPrintPreview`): read the text of the

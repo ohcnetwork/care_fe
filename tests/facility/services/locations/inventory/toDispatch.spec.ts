@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   createStockRequest,
@@ -7,6 +6,7 @@ import {
   waitForOrderUpdate,
 } from "tests/helper/inventory";
 import { createLocation } from "tests/helper/locations";
+import { expect, Page, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

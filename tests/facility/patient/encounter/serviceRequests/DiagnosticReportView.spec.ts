@@ -1,6 +1,6 @@
-import { expect, type Locator, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, test } from "tests/test";
 
 import {
   createFinalReport,

@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { addHours } from "date-fns";
 import {
   createLifecycleEncounter,
@@ -12,6 +11,7 @@ import {
   statusBadge,
 } from "tests/facility/patient/encounter/encounterLifecycle";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

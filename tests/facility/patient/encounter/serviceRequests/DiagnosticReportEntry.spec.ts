@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   createReportViaApi,

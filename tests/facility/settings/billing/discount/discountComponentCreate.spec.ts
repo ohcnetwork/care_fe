@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   createBillingSettingsFacility,
   discountCode,
@@ -8,6 +7,7 @@ import {
 import { getFieldErrorMessage } from "tests/helper/error";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * Creating a facility discount component. Tests that save use a facility of

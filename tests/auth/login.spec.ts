@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 test.describe("Login", () => {
   test("should scroll the footer with the page on mobile after the viewport shrinks", async ({

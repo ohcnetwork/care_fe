@@ -1,13 +1,13 @@
 import { faker } from "@faker-js/faker";
+import { addDays, format } from "date-fns";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   expect,
   test,
   type APIRequestContext,
   type Locator,
   type Page,
-} from "@playwright/test";
-import { addDays, format } from "date-fns";
-import { setTimeout as delay } from "node:timers/promises";
+} from "tests/test";
 
 import {
   choosePractitioner,

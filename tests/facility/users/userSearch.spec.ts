@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { parsePhoneNumberWithError } from "libphonenumber-js";
 import { createDepartment } from "tests/helper/facilitySeed";
 import {
@@ -9,6 +8,7 @@ import {
 } from "tests/helper/governanceApi";
 import { setFacilityOrganizationRole } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

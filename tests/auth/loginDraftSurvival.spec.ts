@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 /**
  * Guards the auth-boundary lifecycle of local questionnaire fill drafts

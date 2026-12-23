@@ -1,10 +1,10 @@
-import { expect, test, type Page, type Response } from "@playwright/test";
 import {
   createRoleUser,
   newSignedInPage,
   type RoleUser,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page, type Response } from "tests/test";
 
 // Each test uses its own disposable Staff user, so the language, Developer
 // Mode and appearance it sets never reach a shared account or browser state.

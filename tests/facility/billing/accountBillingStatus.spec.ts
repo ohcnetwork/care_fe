@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   accountBillingActions,
   accountField,
@@ -12,6 +11,7 @@ import { createAccount, getAccount } from "tests/helper/billing";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 /**
  * Advancing an account through the Billing Status stepper.

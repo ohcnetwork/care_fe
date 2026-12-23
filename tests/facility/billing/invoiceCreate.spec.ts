@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createServiceRequest } from "tests/facility/patient/encounter/serviceRequests/serviceRequest";
 import { apiList } from "tests/helper/api";
 import {
@@ -20,6 +19,7 @@ import {
 } from "tests/helper/invoices";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

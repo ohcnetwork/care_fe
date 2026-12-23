@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { searchRequirementPicker } from "tests/helper/definitionRequirements";
 import { expectToast, selectFromFilterSelect } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   createObservationDefinition,
