@@ -1,6 +1,6 @@
 import { addDays, format, isSameMonth } from "date-fns";
 import { pickCondition } from "tests/helper/conditionQuestion";
-import { valueSetColumn } from "tests/helper/ui";
+import { expectAndDismissToast, valueSetColumn } from "tests/helper/ui";
 import { expect, type Locator, type Page } from "tests/test";
 
 /**
@@ -227,13 +227,12 @@ export function visibleText(scope: Locator, text: string) {
 /**
  * Asserts the fill page refused the save: the "Failed to submit
  * questionnaire" toast and the error panel at the top of the form.
+ *
+ * Closes the toast, so that a second refused save in the same test does not
+ * find this one still on screen (two toasts break the strict locator).
  */
 export async function expectSubmitRefused(page: Page) {
-  await expect(
-    page
-      .locator(".toaster.group [data-sonner-toast]")
-      .filter({ hasText: "Failed to submit questionnaire" }),
-  ).toBeVisible();
+  await expectAndDismissToast(page, "Failed to submit questionnaire");
   await expect(
     page
       .getByRole("alert")
