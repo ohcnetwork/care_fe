@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext } from "tests/test";
 import {
   FACILITY_TIME_ZONE,
   createPractitioner,
-  facilityDay,
+  facilityDay as facilityDayFrom,
   readPatient,
   slotAllocated,
 } from "tests/helper/appointments";
@@ -50,6 +50,16 @@ test.use({
   storageState: "tests/.auth/user.json",
   timezoneId: FACILITY_TIME_ZONE,
 });
+
+// Each test works out its days from when it starts, so a test that runs
+// across the facility's midnight checks the days it created.
+let testStart = Date.now();
+
+test.beforeEach(() => {
+  testStart = Date.now();
+});
+
+const facilityDay = (offset = 0) => facilityDayFrom(offset, testStart);
 
 /**
  * A new practitioner with one template (one session, 09:00–10:00 in 15

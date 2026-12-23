@@ -36,6 +36,20 @@ test.use({
  * today works at any time of day.
  */
 async function todaysSlot(request: APIRequestContext) {
+  // The slot ends at 23:59, so in the day's last minutes none is left.
+  const [hours, minutes] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: FACILITY_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+    .format(new Date())
+    .split(":")
+    .map(Number);
+  test.skip(
+    hours * 60 + minutes >= 23 * 60 + 57,
+    "Today's slot has ended or is about to",
+  );
   const practitioner = await createPractitioner();
   const schedule = await createSchedule(request, {
     resourceId: practitioner.id,

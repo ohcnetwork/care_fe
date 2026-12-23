@@ -289,6 +289,10 @@ test.describe("Bed board", () => {
             ? { json: found }
             : { status: 404, json: { detail: "Not found" } },
         );
+      } else if (/^\/api\/v1\/(encounter|patient)\/[^/]+\/$/.test(path)) {
+        // The encounter page a tile opens isn't under test, and its records
+        // aren't mocked: a list in their place would crash it.
+        await route.fulfill({ status: 404, json: { detail: "Not found" } });
       } else if (route.request().method() === "GET") {
         await route.fulfill({ json: { count: 0, results: [] } });
       } else {

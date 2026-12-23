@@ -37,6 +37,19 @@ async function expectShown(page: Page, locator: Locator) {
     .toBe(true);
 }
 
+/**
+ * Runs the paused clock on by `seconds`, one second at a time, waiting each
+ * time for the countdown on `button` to change. The countdown restarts its
+ * timer each time it shows a new second, so a longer jump loses a tick.
+ */
+async function passSeconds(page: Page, button: Locator, seconds: number) {
+  for (let second = 0; second < seconds; second += 1) {
+    const before = (await button.textContent()) ?? "";
+    await page.clock.runFor(1_000);
+    await expect(button).not.toHaveText(before);
+  }
+}
+
 const card = (page: Page, title: string) =>
   page.getByRole("region", { name: title, exact: true });
 
@@ -95,13 +108,14 @@ test.describe("Password reset with a phone number", () => {
       });
 
     await test.step("Resend OTP counts down from 30 seconds", async () => {
+      const countdown = codeStep.getByRole("button", { name: /^Resend OTP/ });
       await expectShown(page, resend(30));
       await expect(resend(30)).toBeDisabled();
-      await page.clock.runFor(1_000);
+      await passSeconds(page, countdown, 1);
       await expect(resend(29)).toBeDisabled();
-      await page.clock.runFor(10_000);
+      await passSeconds(page, countdown, 10);
       await expect(resend(19)).toBeDisabled();
-      await page.clock.runFor(19_000);
+      await passSeconds(page, countdown, 19);
       await expect(resend()).toBeEnabled();
     });
 

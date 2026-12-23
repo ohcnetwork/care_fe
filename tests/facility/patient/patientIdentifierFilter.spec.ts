@@ -229,7 +229,21 @@ test("Search Patients keeps registration secondary when lookup fails and lets st
   await page.route(api, (route) =>
     route.fulfill({ status: 400, json: { detail: "Search unavailable" } }),
   );
+  // A phone is looked up as it's typed only once the facility's identifier
+  // configs are in; typed before, it waits to be picked from the menu.
+  const facilityLoaded = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+      `/api/v1/facility/${searchFacility.id}/`,
+  );
   await page.goto(`${facilityPath}/patients`);
+  await facilityLoaded;
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve, 0)),
+      ),
+  );
   await patientSearchBox(page).fill(fullPatient.phone_number);
   const results = page.locator("#patient-search-results");
   const retry = results.getByRole("button", { name: "Retry" });
