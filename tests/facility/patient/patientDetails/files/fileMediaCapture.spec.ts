@@ -129,6 +129,50 @@ async function trackCameraStreams(page: Page) {
   });
 }
 
+/**
+ * Once {@link startHoldingDeviceLists} is called, keeps the page's device
+ * lists (`enumerateDevices`) until {@link releaseDeviceLists}, as on a slow
+ * device, so a test can close the camera while it is still starting.
+ */
+async function holdDeviceLists(page: Page) {
+  await page.addInitScript(() => {
+    let holding = false;
+    const held: (() => void)[] = [];
+    const devices = navigator.mediaDevices;
+    const enumerateDevices = devices.enumerateDevices.bind(devices);
+    devices.enumerateDevices = () =>
+      holding
+        ? new Promise((resolve) => held.push(() => resolve(enumerateDevices())))
+        : enumerateDevices();
+    Object.assign(window, {
+      deviceLists: {
+        hold: () => (holding = true),
+        held: () => held.length,
+        release: () => {
+          holding = false;
+          held.splice(0).forEach((release) => release());
+        },
+      },
+    });
+  });
+}
+
+type DeviceLists = { hold(): void; held(): number; release(): void };
+const deviceLists = (page: Page) => ({
+  hold: () =>
+    page.evaluate(() =>
+      (window as unknown as { deviceLists: DeviceLists }).deviceLists.hold(),
+    ),
+  held: () =>
+    page.evaluate(() =>
+      (window as unknown as { deviceLists: DeviceLists }).deviceLists.held(),
+    ),
+  release: () =>
+    page.evaluate(() =>
+      (window as unknown as { deviceLists: DeviceLists }).deviceLists.release(),
+    ),
+});
+
 /** How many camera tracks the page still holds open. */
 function liveCameraTracks(page: Page) {
   return page.evaluate(() =>
@@ -358,6 +402,30 @@ test.describe("Take a photo or record audio", () => {
           .getByRole("dialog", { name: "Upload File" })
           .getByRole("img", { name: /^Preview of capture\./ }),
       ).toHaveCount(1);
+    });
+  });
+
+  test("closing the camera while it is still starting leaves no camera on", async ({
+    page,
+  }) => {
+    await trackCameraStreams(page);
+    await holdDeviceLists(page);
+    await openFiles(page);
+    const lists = deviceLists(page);
+
+    await test.step("Open the camera; it has its stream and waits for the device list", async () => {
+      await lists.hold();
+      const camera = await openCamera(page);
+      await expect.poll(lists.held).toBeGreaterThan(0);
+      await expect.poll(() => liveCameraTracks(page)).toBeGreaterThan(0);
+
+      await page.keyboard.press("Escape");
+      await expect(camera).toBeHidden();
+    });
+
+    await test.step("Once the device list comes back, no camera track is left on", async () => {
+      await lists.release();
+      await expect.poll(() => liveCameraTracks(page)).toBe(0);
     });
   });
 

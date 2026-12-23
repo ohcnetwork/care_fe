@@ -61,9 +61,12 @@ export const useMediaStream = ({
         return;
       }
 
-      setDevices(await getCameraDevices());
-      setcameraPermission("accepted");
+      // Store the stream before waiting again, so a stop meanwhile ends it.
       streamRef.current = mediaStream;
+      const devices = await getCameraDevices();
+      if (startId !== startIdRef.current) return;
+      setDevices(devices);
+      setcameraPermission("accepted");
 
       return mediaStream;
     } catch (err) {
