@@ -19,12 +19,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent } from "@/components/ui/sheet";
 
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 import {
@@ -181,110 +176,115 @@ function RequirementsContent({
   }
 
   return (
-    <Command filter={() => 1}>
-      {value.length > 0 && (
-        <div className="flex flex-nowrap sm:flex-wrap border-b gap-2 p-1.5 overflow-x-auto shrink-0 sm:max-h-28">
-          {value.map((item, index) => (
-            <SmallSelectedItemCard
-              key={`${item.value}-${index}`}
-              title={item.label}
-              onRemove={() => removeItem(index)}
-            />
-          ))}
-        </div>
-      )}
-      {canCreate && (
-        <div className="p-2 border-b">
-          <Sheet open={isCreateSheetOpen} onOpenChange={setIsCreateSheetOpen}>
-            <SheetTrigger asChild>
-              <Button
-                variant="outline"
-                className="w-full justify-start gap-2"
-                onClick={() => setIsCreateSheetOpen(true)}
-                size="sm"
-              >
-                <Plus className="size-4" />
-                {t("create_new")}
-              </Button>
-            </SheetTrigger>
-            <SheetContent size="lg" showCloseButton>
-              <SheetBody className="py-0">
-                {createForm?.(
-                  () => setIsCreateSheetOpen(false),
-                  () => setIsCreateSheetOpen(false),
-                )}
-              </SheetBody>
-            </SheetContent>
-          </Sheet>
-        </div>
-      )}
-      <CommandInput
-        placeholder={t("search")}
-        aria-label={t("search")}
-        onValueChange={onSearch}
-        wrapperClassName="border-b border-gray-100 p-2 shadow-xs md:pt-2"
-        className="text-base sm:text-sm"
-      />
-      <CommandList className="max-h-[50dvh] lg:max-h-[40dvh] scrollbar-gutter-auto">
-        {isLoading ? (
-          <div className="p-2">
-            <FormSkeleton rows={3} />
+    <>
+      <Command filter={() => 1}>
+        {value.length > 0 && (
+          <div className="flex flex-nowrap sm:flex-wrap border-b gap-2 p-1.5 overflow-x-auto shrink-0 sm:max-h-28">
+            {value.map((item, index) => (
+              <SmallSelectedItemCard
+                key={`${item.value}-${index}`}
+                title={item.label}
+                onRemove={() => removeItem(index)}
+              />
+            ))}
           </div>
-        ) : (
-          <CommandEmpty className="text-center font-medium">
-            <Card className="flex flex-col items-center justify-center p-8 text-center border-none shadow-none ">
-              <div className="rounded-full bg-primary/10 p-3 mb-2">
-                <Search className="size-4 text-primary" />
-              </div>
-              <p className="text-sm sm:text-base font-medium text-gray-500">
-                {t("no_results_found")}
-              </p>
-            </Card>
-          </CommandEmpty>
         )}
-        <CommandGroup>
+        {canCreate && (
+          <div className="p-2 border-b">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start gap-2"
+              onClick={() => setIsCreateSheetOpen(true)}
+              size="sm"
+              aria-haspopup="dialog"
+              aria-expanded={isCreateSheetOpen}
+            >
+              <Plus className="size-4" />
+              {t("create_new")}
+            </Button>
+          </div>
+        )}
+        <CommandInput
+          placeholder={t("search")}
+          aria-label={t("search")}
+          onValueChange={onSearch}
+          wrapperClassName="border-b border-gray-100 p-2 shadow-xs md:pt-2"
+          className="text-base sm:text-sm"
+        />
+        <CommandList className="max-h-[50dvh] lg:max-h-[40dvh] scrollbar-gutter-auto">
           {isLoading ? (
             <div className="p-2">
-              <FormSkeleton rows={5} />
+              <FormSkeleton rows={3} />
             </div>
           ) : (
-            <div>
-              {options.map((option) => {
-                const isSelected = value.some(
-                  (item) => item.value === option.value,
-                );
-                const showPlusButton = allowDuplicate || !isSelected;
-
-                return (
-                  <CommandItem
-                    key={option.value}
-                    value={option.label}
-                    onSelect={() => addOption(option)}
-                    className="flex cursor-pointer items-center justify-between rounded-md px-2 [&>svg:last-child]:hidden"
-                  >
-                    <span className="min-w-0 flex-1">{option.label}</span>
-                    {showPlusButton && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="ml-auto h-8 w-8 shrink-0 p-0"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          addOption(option);
-                        }}
-                      >
-                        <Plus className="size-4" />
-                      </Button>
-                    )}
-                  </CommandItem>
-                );
-              })}
-            </div>
+            <CommandEmpty className="text-center font-medium">
+              <Card className="flex flex-col items-center justify-center p-8 text-center border-none shadow-none ">
+                <div className="rounded-full bg-primary/10 p-3 mb-2">
+                  <Search className="size-4 text-primary" />
+                </div>
+                <p className="text-sm sm:text-base font-medium text-gray-500">
+                  {t("no_results_found")}
+                </p>
+              </Card>
+            </CommandEmpty>
           )}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+          <CommandGroup>
+            {isLoading ? (
+              <div className="p-2">
+                <FormSkeleton rows={5} />
+              </div>
+            ) : (
+              <div>
+                {options.map((option) => {
+                  const isSelected = value.some(
+                    (item) => item.value === option.value,
+                  );
+                  const showPlusButton = allowDuplicate || !isSelected;
+
+                  return (
+                    <CommandItem
+                      key={option.value}
+                      value={option.label}
+                      onSelect={() => addOption(option)}
+                      className="flex cursor-pointer items-center justify-between rounded-md px-2 [&>svg:last-child]:hidden"
+                    >
+                      <span className="min-w-0 flex-1">{option.label}</span>
+                      {showPlusButton && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="ml-auto h-8 w-8 shrink-0 p-0"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            addOption(option);
+                          }}
+                        >
+                          <Plus className="size-4" />
+                        </Button>
+                      )}
+                    </CommandItem>
+                  );
+                })}
+              </div>
+            )}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+      {canCreate && (
+        <Sheet open={isCreateSheetOpen} onOpenChange={setIsCreateSheetOpen}>
+          <SheetContent size="lg" showCloseButton>
+            <SheetBody className="py-0">
+              {createForm?.(
+                () => setIsCreateSheetOpen(false),
+                () => setIsCreateSheetOpen(false),
+              )}
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
+      )}
+    </>
   );
 }
 
