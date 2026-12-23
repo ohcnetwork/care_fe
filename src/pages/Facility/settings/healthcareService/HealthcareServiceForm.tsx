@@ -42,31 +42,6 @@ import {
 } from "@/types/healthcareService/healthcareService";
 import healthcareServiceApi from "@/types/healthcareService/healthcareServiceApi";
 
-const formSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  //   service_type: z.object({
-  //     code: z.string().min(1, "Code is required"),
-  //     display: z.string().min(1, "Display name is required"),
-  //     system: z.string().min(1, "System is required"),
-  //   }),
-  styling_metadata: z.object({
-    careIcon: z.string().optional(),
-  }),
-  extra_details: z.string(),
-  internal_type: z.enum(InternalType).optional(),
-  locations: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-      }),
-    )
-    .min(1, "At least one location is required"),
-  managing_organization: z.string().nullable().optional(),
-});
-
-type FormValues = z.infer<typeof formSchema>;
-
 export default function HealthcareServiceForm({
   facilityId,
   healthcareServiceId,
@@ -128,6 +103,32 @@ function HealthcareServiceFormContent({
   existingData?: HealthcareServiceReadSpec;
 }) {
   const { t } = useTranslation();
+
+  const formSchema = z.object({
+    name: z.string().trim().min(1, t("name_is_required")),
+    //   service_type: z.object({
+    //     code: z.string().min(1, "Code is required"),
+    //     display: z.string().min(1, "Display name is required"),
+    //     system: z.string().min(1, "System is required"),
+    //   }),
+    styling_metadata: z.object({
+      careIcon: z.string().optional(),
+    }),
+    extra_details: z.string(),
+    internal_type: z.enum(InternalType).optional(),
+    locations: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+        }),
+      )
+      .min(1, t("at_least_one_location_required")),
+    managing_organization: z.string().nullable().optional(),
+  });
+
+  type FormValues = z.infer<typeof formSchema>;
+
   const queryClient = useQueryClient();
   const isEditMode = Boolean(healthcareServiceId);
 

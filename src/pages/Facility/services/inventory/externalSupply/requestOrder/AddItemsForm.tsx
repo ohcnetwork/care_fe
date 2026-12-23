@@ -41,20 +41,6 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { Box, Check, Trash2 } from "lucide-react";
 
-const supplyRequestFormSchema = z.object({
-  requests: z.array(
-    z.object({
-      item: z.object({
-        id: z.string().min(1, "Item ID is required"),
-        name: z.string().min(1, "Item name is required"),
-      }),
-      quantity: zodDecimal({ min: 1 }),
-    }),
-  ),
-});
-
-type SupplyRequestFormValues = z.infer<typeof supplyRequestFormSchema>;
-
 interface AddItemsFormProps {
   requestOrderId: string;
   onSuccess: () => void;
@@ -69,6 +55,20 @@ export function AddItemsForm({
   isUpdatingOrder,
 }: AddItemsFormProps) {
   const { t } = useTranslation();
+
+  const supplyRequestFormSchema = z.object({
+    requests: z.array(
+      z.object({
+        item: z.object({
+          id: z.string().min(1, t("item_id_required")),
+          name: z.string().min(1, t("item_name_required")),
+        }),
+        quantity: zodDecimal({ min: 1 }),
+      }),
+    ),
+  });
+
+  type SupplyRequestFormValues = z.infer<typeof supplyRequestFormSchema>;
 
   const {
     data: supplyRequestsCountData,
