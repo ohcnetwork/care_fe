@@ -51,8 +51,12 @@ test.describe("Questionnaire v2 organizations field", () => {
       await page
         .getByPlaceholder("Search Organizations")
         .fill("Health Department");
+      // By its name alone: an option's name also has the description.
       await page
-        .getByRole("option", { name: "Health Department", exact: true })
+        .getByRole("option")
+        .filter({
+          has: page.getByText("Health Department", { exact: true }),
+        })
         .click();
       await expect(chip).toBeVisible();
       expect(writes).toHaveLength(0);
