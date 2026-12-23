@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -42,7 +42,6 @@ export default function TagConfigView({
   const queryClient = useQueryClient();
   const [childTagToEdit, setChildTagToEdit] = useState<TagConfig | null>(null);
   const [isChildEditOpen, setIsChildEditOpen] = useState(false);
-  const activeChildEditIdRef = useRef<string | null>(null);
 
   // Fetch tag details
   const { data: tagConfig, isLoading } = useQuery({
@@ -117,21 +116,16 @@ export default function TagConfigView({
     });
   };
   const handleEditChild = (child: TagConfig) => {
-    activeChildEditIdRef.current = child.id ?? null;
     setChildTagToEdit(child);
     setIsChildEditOpen(true);
   };
 
-  const handleEditChildSuccess = (childId: string) => {
+  const handleEditChildSuccess = () => {
     queryClient.invalidateQueries({
       queryKey: ["tagConfig", "children", tagId, facilityId],
     });
-
-    if (activeChildEditIdRef.current === childId) {
-      activeChildEditIdRef.current = null;
-      setIsChildEditOpen(false);
-      setChildTagToEdit(null);
-    }
+    setIsChildEditOpen(false);
+    setChildTagToEdit(null);
   };
 
   const handleViewChild = (configId: string) => {
@@ -363,11 +357,10 @@ export default function TagConfigView({
                 onOpenChange={(open) => {
                   setIsChildEditOpen(open);
                   if (!open) {
-                    activeChildEditIdRef.current = null;
                     setChildTagToEdit(null);
                   }
                 }}
-                onSuccess={() => handleEditChildSuccess(childTagToEdit!.id!)}
+                onSuccess={handleEditChildSuccess}
                 trigger={<Button type="button" className="hidden" />}
               />
 

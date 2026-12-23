@@ -24,7 +24,6 @@ import facilityOrganizationApi from "@/types/facilityOrganization/facilityOrgani
 
 interface FacilityOrganizationTreeSelectProps {
   facilityId: string;
-  disabled?: boolean;
   value?: string[] | null;
   onChange: (
     value: string[] | null,
@@ -316,7 +315,6 @@ export default function FacilityOrganizationTreeSelect(
 ) {
   const {
     facilityId,
-    disabled,
     favoriteList,
     singleSelection,
     currentOrganizations,
@@ -407,7 +405,6 @@ export default function FacilityOrganizationTreeSelect(
   );
 
   const common = {
-    disabled,
     tree,
     itemLabel: {
       singular: t("department").toLowerCase(),
