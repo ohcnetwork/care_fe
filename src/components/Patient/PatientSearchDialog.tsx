@@ -24,6 +24,7 @@ import {
   PatientIdentifierFilter,
 } from "@/components/Patient/PatientIdentifierFilter";
 
+import { useFacilityVisitSearch } from "@/pages/Encounters/encounter-search/EncounterSearch";
 import { PatientRead } from "@/types/emr/patient/patient";
 
 interface PatientSearchDialogProps {
@@ -47,6 +48,9 @@ export function PatientSearchDialog({
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const inputRef = useRef<HTMLInputElement>(null);
+  const visitSearch = useFacilityVisitSearch(facilityId, () =>
+    onOpenChange(false),
+  );
 
   // A patient found by an identifier opens on Patient Home, which confirms
   // them by phone number and year of birth as the patient search page does.
@@ -91,6 +95,7 @@ export function PatientSearchDialog({
         label={t("search_patients_and_actions")}
         placeholder={t("patient_search_dialog_placeholder")}
         onSelect={openPatient}
+        textSearch={visitSearch}
         actions={actions}
         onDismiss={() => onOpenChange(false)}
         // The form starts with the phone number searched for, if any.
