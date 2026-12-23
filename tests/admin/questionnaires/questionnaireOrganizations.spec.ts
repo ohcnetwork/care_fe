@@ -51,7 +51,9 @@ test.describe("Questionnaire v2 organizations field", () => {
       await page
         .getByPlaceholder("Search Organizations")
         .fill("Health Department");
-      await page.getByRole("option", { name: "Health Department" }).click();
+      await page
+        .getByRole("option", { name: "Health Department", exact: true })
+        .click();
       await expect(chip).toBeVisible();
       expect(writes).toHaveLength(0);
       await page.keyboard.press("Escape");
