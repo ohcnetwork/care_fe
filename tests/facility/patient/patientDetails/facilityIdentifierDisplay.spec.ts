@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createFacility } from "tests/helper/facilitySeed";
 import { createTestPatient } from "tests/helper/patient";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

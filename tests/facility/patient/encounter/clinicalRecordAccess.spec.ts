@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { startOfDay } from "date-fns";
 import {
   CLINICAL_VALUE_SETS,
@@ -42,6 +41,7 @@ import {
   newSignedInPage,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /** The quick action that opens each kind's form on the encounter Overview. */
 const QUICK_ACTION: Record<ClinicalKind, string> = {

@@ -1,4 +1,3 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
 import {
   adminListFixtureQuery,
   expectNoRepeatedRows,
@@ -9,6 +8,7 @@ import {
   type QuestionnaireListResult,
 } from "tests/helper/questionnaireV2";
 import { queryParam } from "tests/helper/searchParams";
+import { expect, test, type Page, type Request } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

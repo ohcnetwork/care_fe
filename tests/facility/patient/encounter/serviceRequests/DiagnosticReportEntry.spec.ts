@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   createReportViaApi,
@@ -109,7 +109,12 @@ test.describe("Enter diagnostic report results", () => {
         page,
         "Cannot add conclusion without results",
       );
-      await conclusion.clear();
+      // Clear it as a user does: the editor (Lexical) can put back text that
+      // locator.clear() removes from the page directly.
+      await conclusion.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Backspace");
+      await expect(conclusion).toHaveText("");
       await saveResults.click();
       await expectAndDismissToast(page, "Please fill all results");
       const saved = await getDiagnosticReport(patientId, reportId);

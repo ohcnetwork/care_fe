@@ -1,4 +1,3 @@
-import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   createOrganization,
   createUserViaApi,
@@ -12,6 +11,7 @@ import {
   setManagingResponsibility,
 } from "tests/helper/responsibility";
 import { newSignedInPage } from "tests/helper/roleUser";
+import { type Locator, type Page, expect, test } from "tests/test";
 
 // Flows: "View your responsibilities" and the effect of "Link
 // responsibilities to each other". The fixture "Health Department" manages

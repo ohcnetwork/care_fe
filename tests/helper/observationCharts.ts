@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import type { Page } from "tests/test";
 
 /**
  * CARE ships only the core vital signs in `public/config/plots.json`, and an

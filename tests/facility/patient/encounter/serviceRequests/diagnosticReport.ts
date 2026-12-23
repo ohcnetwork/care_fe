@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
+import { expect, type Locator, type Page } from "tests/test";
 
 import {
   type ActivityDefinition,

@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 const assets = new Map<
   string,
