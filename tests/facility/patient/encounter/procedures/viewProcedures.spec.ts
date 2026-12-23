@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { format } from "date-fns";
 import { nthValueSetCoding, type Coding } from "tests/helper/clinicalRecords";
 import { updatesUrl, visibleText } from "tests/helper/clinicalRecordsUi";
@@ -11,6 +10,7 @@ import { seedProcedures } from "tests/helper/procedure";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   expectTableHeader,

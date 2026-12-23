@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "tests/test";
 
 /** The button that opens the location tree select (single or multi). */
 export const locationTrigger = (scope: Page | Locator) =>

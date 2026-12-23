@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { expect, test, type Page } from "tests/test";
 
 import { queryParam, withSearch } from "tests/helper/searchParams";
 import { testPluginRemoteEntryUrl } from "tests/helper/testPlugin";

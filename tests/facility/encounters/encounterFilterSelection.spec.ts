@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import { waitForListRequest } from "tests/facility/services/helpers";
 import { expectDrawerBottomCoverage } from "tests/helper/drawer";

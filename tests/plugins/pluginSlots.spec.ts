@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { nameInput } from "tests/helper/patientForm";
 import {
   mockSlotsPlugin,
   testPluginRemoteEntryUrl,
 } from "tests/helper/testPlugin";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // care_fe owns the plugin slots; the apps that fill them (ABDM, AI Vision,
 // Filly) live in their own repositories. A fake app

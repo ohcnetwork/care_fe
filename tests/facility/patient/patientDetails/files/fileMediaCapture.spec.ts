@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   adminDisplayName,
   expectFileRow,
@@ -12,6 +11,7 @@ import {
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 test.use({
   storageState: "tests/.auth/user.json",
@@ -65,6 +65,41 @@ async function expectLiveCamera(camera: Locator) {
         ),
     )
     .toBe(true);
+}
+
+/**
+ * Counts the photos the camera is still saving. The camera shows a photo's
+ * preview before it has saved it (`canvas.toBlob`), which can take a moment
+ * on a busy CI runner; see {@link waitForPhotoSaved}.
+ */
+async function countPhotoSaves(page: Page) {
+  await page.addInitScript(() => {
+    const state = window as unknown as { photosSaving: number };
+    state.photosSaving = 0;
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
+      state.photosSaving += 1;
+      toBlob.call(
+        this,
+        (blob) => {
+          state.photosSaving -= 1;
+          callback(blob);
+        },
+        ...rest,
+      );
+    };
+  });
+}
+
+/** Waits until the photo just taken has been saved, before Retake or Close. */
+async function waitForPhotoSaved(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { photosSaving: number }).photosSaving,
+      ),
+    )
+    .toBe(0);
 }
 
 /**
@@ -157,6 +192,7 @@ test.describe("Take a photo or record audio", () => {
   test("retaking or closing the camera discards the photo", async ({
     page,
   }) => {
+    await countPhotoSaves(page);
     await openFiles(page);
     const camera = await openCamera(page);
     const buttons = cameraButtons(camera);
@@ -166,6 +202,7 @@ test.describe("Take a photo or record audio", () => {
       await expectLiveCamera(camera);
       await buttons.capture.click();
       await expect(preview).toBeVisible();
+      await waitForPhotoSaved(page);
       await buttons.retake.click();
       await expect(preview).toBeHidden();
       await expectLiveCamera(camera);
@@ -177,6 +214,7 @@ test.describe("Take a photo or record audio", () => {
     await test.step("Close discards the photo", async () => {
       await buttons.capture.click();
       await expect(preview).toBeVisible();
+      await waitForPhotoSaved(page);
       await buttons.close.click();
       await expect(camera).toBeHidden();
       await expect(

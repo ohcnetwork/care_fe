@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { getInvoice } from "tests/helper/billing";
 import { getDispenseOrder, listOrderDispenses } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   billPrescribedMedicine,

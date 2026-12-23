@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "tests/test";
 
 import { mockTestPlugin } from "tests/helper/testPlugin";
 import { getFacilityId } from "tests/support/facilityId";

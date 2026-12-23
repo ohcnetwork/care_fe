@@ -1,16 +1,11 @@
 import {
-  type Browser,
-  expect,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import {
   createTestEncounter,
   type EncounterStatus,
 } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Browser, expect, type Locator, type Page } from "tests/test";
 
 import type {
   EncounterClass,

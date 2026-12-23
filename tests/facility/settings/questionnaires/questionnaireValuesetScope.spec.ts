@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   addTopLevelQuestion,
@@ -11,6 +10,7 @@ import {
   deleteFacilityValueSetsBySlug,
   getInstanceValueSetIdBySlug,
 } from "tests/helper/valueSet";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

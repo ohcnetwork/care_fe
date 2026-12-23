@@ -1,4 +1,3 @@
-import { expect, type Page, type Response } from "@playwright/test";
 import Decimal from "decimal.js";
 import { apiList, apiRequest } from "tests/helper/api";
 import {
@@ -10,6 +9,7 @@ import {
 } from "tests/helper/billing";
 import { submitCreateInvoice } from "tests/helper/invoices";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, type Response } from "tests/test";
 
 /**
  * Helpers for pharmacy specs: the fixture Pharmacy, its stock, billing

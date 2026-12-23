@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { format } from "date-fns";
 import { apiRequest } from "tests/helper/roleUser";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Helpers for the device pages (facility settings → Devices) and the

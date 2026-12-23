@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, test, type Page } from "tests/test";
 
 import type { FacilityRead } from "@/types/facility/facility";
 

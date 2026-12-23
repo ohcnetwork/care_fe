@@ -1,4 +1,3 @@
-import { expect, Page, test } from "@playwright/test";
 import { createTestPatient } from "tests/helper/patient";
 import {
   archiveTagConfig,
@@ -7,6 +6,7 @@ import {
 import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

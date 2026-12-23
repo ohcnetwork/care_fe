@@ -1,7 +1,7 @@
-import { expect, type Page } from "@playwright/test";
 import type { Coding } from "tests/helper/clinicalRecords";
 import { apiRequest, createUserViaApi } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page } from "tests/test";
 
 /**
  * Shared setup and locators for the care team specs (add, modify, view).

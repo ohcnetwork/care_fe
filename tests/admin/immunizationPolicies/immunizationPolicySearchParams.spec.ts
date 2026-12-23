@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 import {
   queryParam,
@@ -25,7 +25,8 @@ test.describe("Immunization policy list search params", () => {
     const name = faker.string.alpha({ length: 8, casing: "lower" });
     await page.goto(listPath);
     await expect(
-      page.getByRole("heading", { name: "Immunization policies" }),
+      // Exact: the empty state's "No immunization policies yet" matches too.
+      page.getByRole("heading", { name: "Immunization policies", exact: true }),
     ).toBeVisible();
 
     const request = waitForApiList(

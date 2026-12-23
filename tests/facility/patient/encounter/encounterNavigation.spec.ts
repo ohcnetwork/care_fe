@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page, type Request } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { navigateInApp } from "tests/helper/history";
 import { createTestPatient } from "tests/helper/patient";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { dismissToasts } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page, type Request } from "tests/test";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type {

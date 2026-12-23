@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 import { KNOWN_USERNAMES } from "tests/helper/commonConstants";
 import { getFacilityId } from "tests/support/facilityId";

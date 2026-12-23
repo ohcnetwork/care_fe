@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   accountField,
   accountListRow,
@@ -17,6 +16,7 @@ import { createTestPatient } from "tests/helper/patient";
 import { archiveTagConfig } from "tests/helper/patientSeed";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * Adding and removing the tags of an account, on the account page and in the

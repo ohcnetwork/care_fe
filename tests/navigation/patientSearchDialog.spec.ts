@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 import { expectDrawerBottomCoverage } from "tests/helper/drawer";
 import {
@@ -353,12 +353,14 @@ test("lists the page's actions after the patients and runs them", async ({
     await expect(toggleSidebar).toBeVisible();
   });
 
-  await test.step("Typed text looks up a patient first", async () => {
+  await test.step("Typed text searches visits and patients before the actions", async () => {
     await searchBox(page).pressSequentially("toggle", { delay: 50 });
     const options = searchDialog(page).getByRole("option");
-    await expect(options).toHaveCount(3);
-    await expect(options.first()).toHaveText(/hospital id toggle/i);
-    await expect(options.nth(1)).toHaveText(/^toggle sidebar/i);
+    await expect(options).toHaveCount(5);
+    await expect(options.first()).toHaveText(/^name contains toggle/i);
+    await expect(options.nth(1)).toHaveText(/^visit id contains toggle/i);
+    await expect(options.nth(2)).toHaveText(/hospital id toggle/i);
+    await expect(options.nth(3)).toHaveText(/^toggle sidebar/i);
     await expect(options.last()).toHaveText("Add New Patient");
   });
 

@@ -1,11 +1,4 @@
 import {
-  expect,
-  test,
-  type Browser,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import {
   enableTotpViaApi,
   homeGreeting,
   submitSignIn,
@@ -20,6 +13,13 @@ import {
 } from "tests/helper/roleUser";
 import { freshTotp } from "tests/helper/totp";
 import { expectToast } from "tests/helper/ui";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "tests/test";
 
 // Every test turns 2FA on for its own disposable Staff user only.
 
@@ -134,12 +134,13 @@ async function readBackupCodes(dialog: Locator): Promise<string[]> {
 }
 
 test.describe("Two-factor authentication", () => {
+  // Each test signs in several times in fresh browsers and can wait for the
+  // next TOTP window, so it takes 40-60s on a busy runner.
+  test.slow();
+
   test("turns on 2FA, then signs in with an app code and a single-use backup code", async ({
     browser,
   }) => {
-    // Five sign-ins, each in a new browser, plus TOTP waits: 40 to 60 s on
-    // a loaded CI shard, at the edge of the 60 s default.
-    test.slow();
     const user = await createRoleUser({ role: "Staff" });
     const { context, page } = await newSignedInPage(browser, user, {
       permissions: ["clipboard-read", "clipboard-write"],
@@ -317,8 +318,6 @@ test.describe("Two-factor authentication", () => {
   test("regenerating backup codes cancels the old ones, and turning 2FA off removes the challenge", async ({
     browser,
   }) => {
-    // Several sign-ins, each in a new browser: 30 to 45 s on CI.
-    test.slow();
     const user = await createRoleUser({ role: "Staff" });
     // Sign the browser in before 2FA is on; the session stays valid.
     const { context, page } = await newSignedInPage(browser, user);

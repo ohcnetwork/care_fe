@@ -5,7 +5,7 @@ import {
   type APIRequestContext,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "tests/test";
 
 import {
   FACILITY_TIME_ZONE,
