@@ -66,6 +66,17 @@ async function mockReport(
   );
 }
 
+/**
+ * Waits for the print preview's PDF. Compiling it (Typst) after the reports
+ * load can take longer than the default timeout on a busy CI runner, as in
+ * the other print specs.
+ */
+async function expectPrintReady(page: Page) {
+  await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled({
+    timeout: 30_000,
+  });
+}
+
 test.describe("Diagnostic report printing", () => {
   let patientId: string;
   let serviceRequestId: string;
@@ -162,7 +173,7 @@ test.describe("Diagnostic report printing", () => {
 
     await page.goto(printUrl);
 
-    await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+    await expectPrintReady(page);
     await expect(page.locator(".react-pdf__Page__canvas")).toHaveCount(1);
     const text = await readPrintedText(page);
     expect(text).toContain(report.code.display);
@@ -262,7 +273,7 @@ test.describe("Diagnostic report printing", () => {
     await expect(page).toHaveURL(
       new RegExp(`/diagnostic_reports/${first.id},${last.id}/print$`),
     );
-    await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+    await expectPrintReady(page);
     const pages = await readPrintedPages(page);
     const text = pages.join(" ");
     expect(text).toContain(first.code.display);
